@@ -766,6 +766,52 @@ impl State {
         self.validity_reading(condition, || BTreeSet::from([path.clone()]))
     }
 
+    /// The analysis validity of a fact claimed under `condition` whose subject only inspects the
+    /// interior (emptiness/truthiness or top-level keys, not descendants) of `path`.
+    pub(super) fn validity_reading_interior_path(
+        &self,
+        condition: &Predicate,
+        path: &ValuesPath,
+    ) -> Option<helm_schema_core::Validity> {
+        if self.validity.is_empty() {
+            return None;
+        }
+        if !self.validity.has_instance_scopes() {
+            return self.heap.arena.validity_of(&self.validity, |_| true);
+        }
+        let instance = super::operations::executing_values_path(self);
+        self.heap
+            .arena
+            .validity_reading_predicate_and_interior_path(
+                &self.validity,
+                condition,
+                path,
+                instance.as_ref(),
+            )
+    }
+
+    /// The analysis validity of a fact claimed under `condition` whose subject only inspects the
+    /// header (type, presence, or scalar value) of `path`.
+    pub(super) fn validity_reading_header_path(
+        &self,
+        condition: &Predicate,
+        path: &ValuesPath,
+    ) -> Option<helm_schema_core::Validity> {
+        if self.validity.is_empty() {
+            return None;
+        }
+        if !self.validity.has_instance_scopes() {
+            return self.heap.arena.validity_of(&self.validity, |_| true);
+        }
+        let instance = super::operations::executing_values_path(self);
+        self.heap.arena.validity_reading_predicate_and_header_path(
+            &self.validity,
+            condition,
+            path,
+            instance.as_ref(),
+        )
+    }
+
     /// The analysis validity of a fact claimed under `condition` whose subject reads the
     /// paths `subjects` returns, resolved against `heads`.
     pub(super) fn validity_reading_heads(
@@ -780,17 +826,14 @@ impl State {
         if !heads.has_instance_scopes() {
             return self.heap.arena.validity_of(heads, |_| true);
         }
-        let mut paths = condition.value_paths();
-        paths.extend(subjects());
-        // A fact that reads no values path still reads what every instance's program reaches:
-        // the shared `.Release` and `.Capabilities` objects.
-        if paths.is_empty() {
-            return self.heap.arena.validity_of(heads, |_| true);
-        }
+        let subjects = subjects();
         let instance = super::operations::executing_values_path(self);
-        self.heap
-            .arena
-            .validity_reading(heads, &paths, instance.as_ref())
+        self.heap.arena.validity_reading_predicate_and_paths(
+            heads,
+            condition,
+            &subjects,
+            instance.as_ref(),
+        )
     }
 
     /// The analysis validity of a fact claimed under `condition` whose subject renders `value`,
@@ -817,7 +860,7 @@ impl State {
         let val_summary = cache.frozen_summary(value);
         let combined = cond_summary.join(val_summary);
         if !combined.any_read {
-            return self.heap.arena.validity_of(&self.validity, |_| true);
+            return self.heap.arena.validity_for_zero_reads(&self.validity);
         }
         let uncond_mask = cache.root_mask() | cond_summary.mask;
         if !cond_summary.overflow && !val_summary.has_unselected_scope(uncond_mask) {
@@ -1500,7 +1543,19 @@ impl State {
         condition: Predicate,
         coverage: super::ReadCoverage,
     ) {
-        let validity = self.validity_reading_path(&condition, &path);
+        let validity = match coverage {
+            super::ReadCoverage::MemberHost { .. } | super::ReadCoverage::MapArgument { .. } => {
+                self.validity_reading_header_path(&condition, &path)
+            }
+            super::ReadCoverage::ExactPath
+            | super::ReadCoverage::UnknownRegion
+            | super::ReadCoverage::DefaultFallback
+            | super::ReadCoverage::RootMergeFallback
+            | super::ReadCoverage::OpaqueValuesRoot
+            | super::ReadCoverage::SerializedInfluence => {
+                self.validity_reading_path(&condition, &path)
+            }
+        };
         self.reads.insert(super::RuntimeRead {
             coverage,
             path,

@@ -3267,3 +3267,433 @@ fn subchart_default_false_ok_widens_subchart_without_disabling_root() -> eyre::R
     sim_assert_eq!(have: have, want: want, "{schema:#}");
     Ok(())
 }
+
+fn subchart_widening_law_schema(sub_body: &str) -> eyre::Result<serde_json::Value> {
+    super::r3b_laws::law_schema(&[
+        (
+            "Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: root
+                version: 0.1.0
+                dependencies:
+                  - name: sub
+                    version: 0.1.0
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc::indoc! {"
+                sub:
+                  widen: true
+                  first: ''
+                  second: ''
+                  flag: false
+                  nested:
+                    flag: false
+            "},
+        ),
+        (
+            "charts/sub/Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: sub
+                version: 0.1.0
+            "},
+        ),
+        (
+            "charts/sub/values.yaml",
+            indoc::indoc! {"
+                widen: true
+                first: ''
+                second: ''
+                flag: false
+                nested:
+                  flag: false
+            "},
+        ),
+        (
+            "charts/sub/templates/_helpers.tpl",
+            indoc::indoc! {r#"
+                {{- define "sub.hx" -}}{{ b64dec .Values.first }}{{- end -}}
+                {{- define "sub.hy" -}}{{ b64dec .Values.second }}{{- end -}}
+            "#},
+        ),
+        ("charts/sub/templates/cm.yaml", sub_body),
+    ])
+}
+
+/// Law (`review-fix-1` #1 + `Layers::is_widened_under`): after an earlier opaque `tpl` widens a
+/// subchart's `.Values`, exact field writes (`set .Values "flag" true`), nested writes
+/// (`set .Values.nested "flag" true`), or `merge` layers written since must still be widened by a
+/// later opaque `tpl` (verified against Helm 4.2.3).
+#[test]
+fn set_then_tpl_after_subchart_widening_does_not_falsely_reject() -> eyre::Result<()> {
+    let defaults = json!({
+        "sub": {
+            "widen": true,
+            "first": "",
+            "second": "",
+            "flag": false,
+            "nested": {"flag": false},
+        }
+    });
+    // Base64 of `{{ $_ := set .Values "flag" false }}` and `{{ $_ := set .Values.nested "flag" false }}`.
+    let repair_direct = "e3sgJF8gOj0gc2V0IC5WYWx1ZXMgImZsYWciIGZhbHNlIH19";
+    let repair_nested = "e3sgJF8gOj0gc2V0IC5WYWx1ZXMubmVzdGVkICJmbGFnIiBmYWxzZSB9fQ==";
+    for (label, body, repair) in [
+        (
+            "direct set-then-tpl",
+            indoc::indoc! {r#"
+                {{- $w := .Values.widen }}
+                {{- if $w }}{{- $_ := tpl (include "sub.hx" .) $ }}{{- end }}
+                {{- if $w }}
+                {{- $_ := set .Values "flag" true }}
+                {{- $_ := tpl (include "sub.hy" .) $ }}
+                {{- if .Values.flag }}{{- fail "flag still true" }}{{- end }}
+                {{- end }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: ok
+            "#},
+            repair_direct,
+        ),
+        (
+            "nested set-then-tpl",
+            indoc::indoc! {r#"
+                {{- $w := .Values.widen }}
+                {{- $_ := .Values.nested.flag }}
+                {{- if $w }}{{- $_ := tpl (include "sub.hx" .) $ }}{{- end }}
+                {{- if $w }}
+                {{- $_ := set .Values.nested "flag" true }}
+                {{- $_ := tpl (include "sub.hy" .) $ }}
+                {{- if .Values.nested.flag }}{{- fail "nested flag still true" }}{{- end }}
+                {{- end }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: ok
+            "#},
+            repair_nested,
+        ),
+        (
+            "merge-then-tpl",
+            indoc::indoc! {r#"
+                {{- $w := .Values.widen }}
+                {{- if $w }}{{- $_ := tpl (include "sub.hx" .) $ }}{{- end }}
+                {{- if $w }}
+                {{- $_ := mergeOverwrite .Values (dict "flag" true) }}
+                {{- $_ := tpl (include "sub.hy" .) $ }}
+                {{- if .Values.flag }}{{- fail "merged flag still true" }}{{- end }}
+                {{- end }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: ok
+            "#},
+            repair_direct,
+        ),
+    ] {
+        let schema = subchart_widening_law_schema(body)?;
+        let validator = jsonschema::validator_for(&schema)?;
+        sim_assert_eq!(
+            have: validator.is_valid(&coalesced(&defaults, &json!({"sub": {"second": repair}}))),
+            want: true,
+            "{label} after widening must not falsely reject valid repair: {schema:#}"
+        );
+    }
+    Ok(())
+}
+
+/// Law (`review-fix-1` #2): ranged default-program recovery must require certified branch coverage
+/// (not `Coverage::Partial` "possible" predicates like `Capabilities.APIVersions.Has` or the
+/// uncertified `no` arm of `typeIs "string"`) before claiming a ranged default is read-only
+/// (verified against Helm 4.2.3).
+#[test]
+fn ranged_default_tpl_requires_certified_branch_coverage() -> eyre::Result<()> {
+    let defaults = json!({
+        "locked": false,
+        "programs": {"a": r#"{{ $_ := pick .Values "locked" }}"#},
+    });
+    for (label, template) in [
+        (
+            "capabilities_replace",
+            indoc::indoc! {r#"
+                {{- range $k, $_ := .Values.programs }}
+                {{- $p := index $.Values.programs $k }}
+                {{- $q := $.Capabilities.APIVersions.Has "x/v1" | ternary (replace "pick" "unset" $p) $p }}
+                {{- $_ := tpl $q $ }}
+                {{- end }}
+                {{- if .Values.locked }}{{- fail "locked" }}{{- end }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: ok
+            "#},
+        ),
+        (
+            "type_is_string_replace",
+            indoc::indoc! {r#"
+                {{- range $k, $_ := .Values.programs }}
+                {{- $p := index $.Values.programs $k }}
+                {{- $q := typeIs "string" $p | ternary (replace "pick" "unset" $p) $p }}
+                {{- $_ := tpl $q $ }}
+                {{- end }}
+                {{- if .Values.locked }}{{- fail "locked" }}{{- end }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: ok
+            "#},
+        ),
+    ] {
+        let schema = super::r3b_laws::law_schema(&[
+            (
+                "Chart.yaml",
+                indoc::indoc! {"
+                    apiVersion: v2
+                    name: law
+                    version: 0.1.0
+                "},
+            ),
+            ("values.yaml", &serde_json::to_string(&defaults)?),
+            ("templates/cm.yaml", template),
+        ])?;
+        let validator = jsonschema::validator_for(&schema)?;
+        sim_assert_eq!(
+            have: validator.is_valid(&coalesced(&defaults, &json!({"locked": true}))),
+            want: true,
+            "{label}: Helm renders with locked=true when replace turns pick into unset: {schema:#}"
+        );
+    }
+    Ok(())
+}
+
+/// Law (`review-fix-1` #7): a validity atom with `ok = None` nested inside a disjunctive/conjunctive
+/// `Widen` condition must still narrow (not be dropped as valid), matching top-level validity
+/// encoding (verified against Helm 4.2.3).
+#[test]
+fn nested_validity_atom_without_ok_under_widen_does_not_falsely_reject() -> eyre::Result<()> {
+    let defaults = json!({
+        "a": false,
+        "b": false,
+        "x": "",
+        "target": "ok",
+    });
+    let helpers = indoc::indoc! {r#"
+        {{- define "r7.hx" -}}{{ regexReplaceAll "ZZZ" .Values.x "" }}{{- end -}}
+    "#};
+    let cm = indoc::indoc! {r#"
+        {{- if or .Values.a .Values.b }}
+        {{- $_ := tpl (include "r7.hx" .) . }}
+        {{- end }}
+        {{- if or .Values.a .Values.b }}
+        {{- if not (kindIs "string" .Values.target) }}{{- fail "bad target" }}{{- end }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ok
+    "#};
+    assert_chart_cases(
+        &defaults,
+        &[
+            ("templates/_helpers.tpl", helpers),
+            ("templates/cm.yaml", cm),
+        ],
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "a_true_x_repairs_target_renders",
+                json!({
+                    "a": true,
+                    "x": r#"{{ $_ := set .Values "target" "ok" }}"#,
+                    "target": 123,
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`review-fix-1` #8): `FilePlacement::seal` must conjoin `file_survival_predicate` into
+/// direct failure proofs so an exit whose `path_predicate()` over-covers `file_survival_predicate`
+/// cannot reject documents that take a disjoint valid sibling exit (verified against Helm 4.2.3).
+#[test]
+fn file_placement_seal_conjoins_file_survival_condition() -> eyre::Result<()> {
+    let defaults = json!({
+        "safe": true,
+        "x": "foo",
+    });
+    // Two continuing exits with disjoint `file_survival_predicate`s (`!safe` vs `safe`) where the
+    // broken arm's `safe=false` link is a `Survival` link (omitted from `path_predicate()`), while
+    // `define` keeps the two exits distinct at `FilePlacement::seal`.
+    let cm = indoc::indoc! {r#"
+        {{- if .Capabilities.APIVersions.Has "x/v1" }}
+          {{- if .Values.safe }}{{- fail "early" }}{{- end }}
+          {{- define "r8.arm" }}a{{- end }}
+        k: [
+        {{- else }}
+          {{- if .Values.safe }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ok
+          {{- else }}{{- fail "other" }}{{- end }}
+        {{- end }}
+    "#};
+    assert_chart_cases(
+        &defaults,
+        &[("templates/cm.yaml", cm)],
+        &[("safe_true_renders_without_x_v1", json!({}), true)],
+    )
+}
+
+fn shared_nested_global_law_schema() -> eyre::Result<serde_json::Value> {
+    super::r3b_laws::law_schema(&[
+        (
+            "Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: root
+                version: 0.1.0
+                dependencies:
+                  - name: sub
+                    version: 0.1.0
+                    condition: sub.enabled
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc::indoc! {r#"
+                rootTarget: ok
+                global:
+                  imageRegistry: docker.io
+                  storageClass: null
+                  a:
+                    scalar: orig
+                    b:
+                      flag: orig
+                    emptied:
+                      k: orig
+                sub:
+                  enabled: true
+                  x: '{{ $_ := set .Values.global.a.b "flag" "repaired" }}{{ $_ := unset .Values.global.a.emptied "k" }}'
+            "#},
+        ),
+        (
+            "templates/b.yaml",
+            indoc::indoc! {r#"
+                {{- if eq .Values.global.a.b.flag "orig" }}{{- fail "still orig" }}{{- end }}
+                {{- if .Values.global.a.emptied }}{{- fail "still nonempty" }}{{- end }}
+                {{- if .Values.global.storageClass }}
+                {{- if eq "-" .Values.global.storageClass }}{{- end }}
+                {{- end }}
+                {{- if not (kindIs "string" .Values.rootTarget) }}{{- fail "bad rootTarget" }}{{- end }}
+                {{- if not (kindIs "string" .Values.global.imageRegistry) }}{{- fail "bad imageRegistry" }}{{- end }}
+                {{- if not (kindIs "string" .Values.global.a.scalar) }}{{- fail "bad depth3 scalar" }}{{- end }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: ok
+            "#},
+        ),
+        (
+            "charts/sub/Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: sub
+                version: 0.1.0
+            "},
+        ),
+        (
+            "charts/sub/values.yaml",
+            indoc::indoc! {"
+                enabled: true
+                x: ''
+            "},
+        ),
+        (
+            "charts/sub/templates/_helpers.tpl",
+            indoc::indoc! {r#"
+                {{- define "sub.hx" -}}{{ regexReplaceAll "ZZZ" .Values.x "" }}{{- end -}}
+            "#},
+        ),
+        (
+            "charts/sub/templates/a.yaml",
+            indoc::indoc! {r#"
+                {{- if .Values.enabled }}{{- $_ := tpl (include "sub.hx" .) $ }}{{- end }}
+            "#},
+        ),
+    ])
+}
+
+/// Law (`review-fix-1` #9): Helm's `coalesceGlobals` (`coalesceTables`) creates fresh maps for
+/// `global` (depth 1) and `global.<k1>` (depth 2) while copying entries of `global.<k1>` one level
+/// deep, so maps at depth >= 3 (`global.<k1>.<k2>...`) are shared across parent and sibling charts
+/// while depth-2 `global.<k1>` maps/entries (header & interior) and depth-3 headers remain
+/// isolated per chart instance (verified against Helm 4.2.3).
+#[test]
+fn subchart_tpl_widening_tracks_shared_nested_global_maps() -> eyre::Result<()> {
+    let schema = shared_nested_global_law_schema()?;
+    let defaults = json!({
+        "rootTarget": "ok",
+        "global": {
+            "imageRegistry": "docker.io",
+            "storageClass": null,
+            "a": {
+                "scalar": "orig",
+                "b": {"flag": "orig"},
+                "emptied": {"k": "orig"},
+            },
+        },
+        "sub": {
+            "enabled": true,
+            "x": r#"{{ $_ := set .Values.global.a.b "flag" "repaired" }}{{ $_ := unset .Values.global.a.emptied "k" }}"#,
+        },
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        (
+            "defaults_sub_repairs_shared_global_renders",
+            json!({}),
+            true,
+        ),
+        (
+            "sub_disabled_root_sees_orig_aborts",
+            json!({"sub": {"enabled": false}}),
+            false,
+        ),
+        (
+            "unrelated_root_target_still_rejected",
+            json!({"rootTarget": 123}),
+            false,
+        ),
+        (
+            "shallow_global_scalar_still_rejected",
+            json!({"global": {"imageRegistry": 123}}),
+            false,
+        ),
+        (
+            "depth2_global_map_eq_string_still_rejected",
+            json!({"global": {"storageClass": {"name": "standard"}}}),
+            false,
+        ),
+        (
+            "depth3_global_scalar_header_still_rejected",
+            json!({"global": {"a": {"scalar": 123}}}),
+            false,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}

@@ -1376,17 +1376,33 @@ impl FilePlacement {
             let memo = &exit.state.heap.arena.predicate_memo;
             let placement = seal_exit_placement(exit, &reached, output, &mut syntax);
             if super::output::exit_may_continue(exit) {
-                let disjoint_exit = continuing.len() == 1
+                let reached_disjoint = continuing.len() == 1
                     || continuing.iter().all(|(other, other_cond)| {
+                        *other == exit_index
+                            || !memo.may_be_true(Predicate::all(vec![
+                                reached.clone(),
+                                other_cond.clone(),
+                            ]))
+                    });
+                let condition_disjoint = !reached_disjoint
+                    && continuing.iter().all(|(other, other_cond)| {
                         *other == exit_index
                             || !memo.may_be_true(Predicate::all(vec![
                                 condition.clone(),
                                 other_cond.clone(),
                             ]))
                     });
-                if disjoint_exit {
+                if reached_disjoint || condition_disjoint {
                     for term in placement.invalid_proofs(memo) {
-                        let proof = memo.normalize(Predicate::all(vec![reached.clone(), term]));
+                        let proof = if reached_disjoint {
+                            memo.normalize(Predicate::all(vec![reached.clone(), term]))
+                        } else {
+                            memo.normalize(Predicate::all(vec![
+                                reached.clone(),
+                                condition.clone(),
+                                term,
+                            ]))
+                        };
                         if proof != Predicate::False {
                             let validity = exit.state.validity_reading(&proof, BTreeSet::new);
                             direct_proofs.push(FailureProof {
@@ -1673,7 +1689,7 @@ fn stamp_layout_validities<'a>(
         .zip(doc_summaries)
     {
         if !doc_summary.any_read {
-            document.validity = arena.validity_of(&exit.state.validity, |_| true);
+            document.validity = arena.validity_for_zero_reads(&exit.state.validity);
             continue;
         }
         if !doc_summary.has_unselected_scope(cache.root_mask()) {

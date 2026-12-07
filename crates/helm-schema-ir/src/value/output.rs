@@ -754,22 +754,12 @@ impl ExecutedSite {
         )
         .raw_format_inputs(&self.value);
         for super::RawFormatInput { condition, path } in &raw_inputs {
-            for (schema_type, kind) in [
-                ("object", crate::ValueKind::GoFormattedMap),
-                ("array", crate::ValueKind::GoFormattedSequence),
+            for kind in [
+                crate::ValueKind::GoFormattedMap,
+                crate::ValueKind::GoFormattedSequence,
             ] {
                 uses.push(super::RenderedContainerUse {
-                    condition: self
-                        .condition
-                        .arena
-                        .predicate_memo
-                        .normalize(Predicate::all(vec![
-                            condition.clone(),
-                            Predicate::from(helm_schema_core::Guard::TypeIs {
-                                path: path.clone(),
-                                schema_type: schema_type.to_owned(),
-                            }),
-                        ])),
+                    condition: condition.clone(),
                     path: path.clone(),
                     kind,
                 });

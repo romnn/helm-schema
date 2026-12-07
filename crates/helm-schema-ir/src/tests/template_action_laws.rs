@@ -492,3 +492,222 @@ fn quoted_falsy_inputs_certify_substring_absence_without_deciding_live_payloads(
     sim_assert_eq!(have: test.when_false.clone(), want: Predicate::truthy_path("volumes").negated());
     Ok(())
 }
+
+/// Law (`review-fix-1` #6): wrapped `tpl` default recovery must encode and re-parse with the Go
+/// template parser (ADR 0006): `toYaml` single-quotes `'{{ "a" }}'` cleanly (preserving read-only
+/// actions in Helm 4.2.3), while `quote` escapes `'{{ "a" }}'` into a parse abort, and `toYaml`
+/// doubles single quotes in `"{{ 'a' }}"` into a parse abort.
+#[test]
+fn wrapped_default_tpl_uses_parser_for_yaml_and_quote_escaping() -> eyre::Result<()> {
+    let mut policy = crate::SymbolicPolicy::default();
+    policy
+        .chart_default_strings
+        .insert("single".to_owned(), "{{ 'a' }}".to_owned());
+    policy
+        .chart_default_strings
+        .insert("double".to_owned(), r#"{{ "a" }}"#.to_owned());
+    policy
+        .chart_default_strings
+        .insert("plain".to_owned(), "{{ .Values.a }}".to_owned());
+    let db = IrAnalysisDb::with_policy(&DefineIndex::new(), policy);
+    let has_exact_default =
+        |template: &str, key: &str, expected_default: &str| -> eyre::Result<bool> {
+            let execution = execute_document(template, Some("templates/cm.yaml"), &db);
+            let exit = execution.exits.first().ok_or_eyre("missing exit")?;
+            let Some(validity) = exit.state.fact_validity() else {
+                return Ok(false);
+            };
+            let target = Predicate::from(Guard::Eq {
+                path: ValuesPath::parse(key),
+                value: helm_schema_core::GuardValue::String(expected_default.to_owned()),
+            });
+            let memo = helm_schema_core::PredicateMemo::default();
+            Ok(validity.atoms().iter().any(|atom| {
+                atom.ok()
+                    .is_some_and(|ok| memo.exactly_implies(&target, ok))
+            }))
+        };
+    sim_assert_eq!(
+        have: has_exact_default("{{ tpl (toYaml .Values.single) . }}", "single", "{{ 'a' }}")?,
+        want: false,
+        "toYaml doubles single quotes and aborts tpl in Helm 4.2.3"
+    );
+    sim_assert_eq!(
+        have: has_exact_default("{{ tpl (toYaml .Values.double) . }}", "double", r#"{{ "a" }}"#)?,
+        want: true,
+        "toYaml single-quotes double-quoted string literal cleanly in Helm 4.2.3"
+    );
+    sim_assert_eq!(
+        have: has_exact_default("{{ tpl (quote .Values.double) . }}", "double", r#"{{ "a" }}"#)?,
+        want: false,
+        "quote backslash-escapes double quotes and aborts tpl in Helm 4.2.3"
+    );
+    sim_assert_eq!(
+        have: has_exact_default("{{ tpl (quote .Values.plain) . }}", "plain", "{{ .Values.a }}")?,
+        want: true,
+        "quote preserves plain action cleanly in Helm 4.2.3"
+    );
+    Ok(())
+}
+
+/// Law (`review-fix-1` #8): `FilePlacement::seal` must conjoin `file_survival_predicate` into
+/// direct failure proofs so an exit whose `path_predicate()` omits its `Survival` link cannot
+/// reject inputs that belong to a disjoint valid sibling exit.
+#[test]
+fn file_placement_seal_direct_proof_conjoins_file_survival_predicate() {
+    use super::super::{DocumentExecution, Exit, FileOutput, Flow, Normal, State, Value};
+    use helm_schema_core::PredicateMemo;
+
+    let base = State::new(Value::nil());
+    let safe_pred = Predicate::truthy_path("safe");
+    let safe_test = base.heap.arena.decision(
+        safe_pred.clone(),
+        safe_pred.negated(),
+        super::super::Coverage::Exact,
+    );
+
+    let mut broken = base.clone();
+    broken = broken.survive(std::rc::Rc::clone(&safe_test), false);
+    broken.output.bytes("k: [\n");
+
+    let mut valid = base;
+    valid = valid.survive(safe_test, true);
+    valid.output.bytes(indoc::indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ok
+    "});
+
+    let execution = DocumentExecution::new(
+        vec![
+            Exit {
+                state: broken,
+                flow: Flow::Normal(Normal {
+                    value: Value::nil(),
+                }),
+            },
+            Exit {
+                state: valid,
+                flow: Flow::Normal(Normal {
+                    value: Value::nil(),
+                }),
+            },
+        ],
+        FileOutput::Manifest,
+    );
+    let memo = PredicateMemo::default();
+    assert!(
+        !execution.placement.failures.is_empty(),
+        "broken exit must still record a failure proof for !safe"
+    );
+    for proof in &execution.placement.failures {
+        let on_safe = memo.may_be_true(Predicate::all(vec![
+            proof.condition.clone(),
+            safe_pred.clone(),
+        ]));
+        sim_assert_eq!(
+            have: on_safe,
+            want: false,
+            "direct failure proof leaked onto the disjoint valid `safe=true` exit: {:?}",
+            proof.condition
+        );
+    }
+}
+
+/// Law (`review-fix-1` #9): `guard_holds_on_defaults` must match Go/Helm `eq`/`ne` semantics on
+/// missing keys (`missing == nil`, so `Eq(missing, Null)` is `true` and `NotEq(missing, Null)` is
+/// `false`, matching Helm 4.2.3).
+#[test]
+fn guard_holds_on_defaults_treats_missing_keys_as_nil() {
+    use helm_schema_core::{ConditionalGuard, GuardValue};
+
+    let defaults = serde_json::json!({
+        "presentNull": null,
+        "presentString": "a",
+    });
+    let missing = ValuesPath::parse("missing");
+    let present_null = ValuesPath::parse("presentNull");
+    let present_string = ValuesPath::parse("presentString");
+
+    sim_assert_eq!(
+        have: super::super::validity::guard_holds_on_defaults(
+            &ConditionalGuard::Eq {
+                path: missing.clone(),
+                value: GuardValue::Null,
+            },
+            &defaults,
+        ),
+        want: Some(true),
+    );
+    sim_assert_eq!(
+        have: super::super::validity::guard_holds_on_defaults(
+            &ConditionalGuard::NotEq {
+                path: missing.clone(),
+                value: GuardValue::Null,
+            },
+            &defaults,
+        ),
+        want: Some(false),
+    );
+    sim_assert_eq!(
+        have: super::super::validity::guard_holds_on_defaults(
+            &ConditionalGuard::Eq {
+                path: missing.clone(),
+                value: GuardValue::String("a".to_owned()),
+            },
+            &defaults,
+        ),
+        want: Some(false),
+    );
+    sim_assert_eq!(
+        have: super::super::validity::guard_holds_on_defaults(
+            &ConditionalGuard::NotEq {
+                path: missing,
+                value: GuardValue::String("a".to_owned()),
+            },
+            &defaults,
+        ),
+        want: Some(true),
+    );
+    sim_assert_eq!(
+        have: super::super::validity::guard_holds_on_defaults(
+            &ConditionalGuard::Eq {
+                path: present_null.clone(),
+                value: GuardValue::Null,
+            },
+            &defaults,
+        ),
+        want: Some(true),
+    );
+    sim_assert_eq!(
+        have: super::super::validity::guard_holds_on_defaults(
+            &ConditionalGuard::NotEq {
+                path: present_null,
+                value: GuardValue::Null,
+            },
+            &defaults,
+        ),
+        want: Some(false),
+    );
+    sim_assert_eq!(
+        have: super::super::validity::guard_holds_on_defaults(
+            &ConditionalGuard::Eq {
+                path: present_string.clone(),
+                value: GuardValue::Null,
+            },
+            &defaults,
+        ),
+        want: Some(false),
+    );
+    sim_assert_eq!(
+        have: super::super::validity::guard_holds_on_defaults(
+            &ConditionalGuard::NotEq {
+                path: present_string,
+                value: GuardValue::Null,
+            },
+            &defaults,
+        ),
+        want: Some(true),
+    );
+}

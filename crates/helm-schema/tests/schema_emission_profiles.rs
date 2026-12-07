@@ -339,6 +339,38 @@ fn validate_helm_adjudication_coverage_with_contexts(
 }
 
 #[derive(Clone, Copy)]
+struct KnownDeclaredTypesTightening {
+    chart: &'static str,
+    probe: &'static str,
+    owner: &'static str,
+    observed_on: &'static str,
+}
+
+impl KnownDeclaredTypesTightening {
+    fn lists(&self, case: &str) -> bool {
+        case == format!("{}: {}", self.chart, self.probe)
+    }
+}
+
+/// Shrink-only roster of declared-types tightenings observed against `ROSTER_BASELINE` or an
+/// external baseline. Unrostered or over-cap `TighteningMatchedDeclaredTypesPolicy` flips fail
+/// adjudication on both `round74` and `external`.
+const KNOWN_DECLARED_TYPES_TIGHTENINGS: &[KnownDeclaredTypesTightening] = &[];
+const MAX_DECLARED_TYPES_TIGHTENINGS: usize = KNOWN_DECLARED_TYPES_TIGHTENINGS.len();
+
+#[derive(Clone, Copy)]
+enum DeclaredTypesPolicy<'a> {
+    /// Enforce exact roster membership and cap on `tightenings_attributed_to_declared_types`.
+    Rostered {
+        roster: &'a [KnownDeclaredTypesTightening],
+        cap: usize,
+        check_stale: bool,
+    },
+    /// Used only by synthetic flip-accounting unit helpers without a declared-types roster.
+    UncheckedForAccountingTests,
+}
+
+#[derive(Clone, Copy)]
 struct AdjudicationPolicy<'a> {
     inherited_failures: &'a [KnownInheritedFailure],
     inherited_scope: InheritedFailureScope,
@@ -347,6 +379,7 @@ struct AdjudicationPolicy<'a> {
     context_false_acceptances: &'a [ContextFalseAcceptance],
     context_undecided_acceptances: &'a [ContextUndecidedAcceptance],
     exact: ExactRosters<'a>,
+    declared_types: DeclaredTypesPolicy<'a>,
 }
 
 impl AdjudicationPolicy<'static> {
@@ -362,13 +395,19 @@ impl AdjudicationPolicy<'static> {
                 false_acceptances: KNOWN_EXACT_FALSE_ACCEPTANCES,
                 undecided_acceptances: KNOWN_EXACT_UNDECIDED_ACCEPTANCES,
             },
+            declared_types: DeclaredTypesPolicy::Rostered {
+                roster: KNOWN_DECLARED_TYPES_TIGHTENINGS,
+                cap: MAX_DECLARED_TYPES_TIGHTENINGS,
+                check_stale: true,
+            },
         }
     }
 
     /// An external pair does not compare against `ROSTER_BASELINE`, so the
     /// baseline-relative false/undecided rosters never apply; a registered
     /// corpus chart still shares `KNOWN_INHERITED_FAILURES` for observed
-    /// chart and oracle failures.
+    /// chart and oracle failures, and declared-types tightenings remain gated
+    /// by the same roster and cap discipline as `round74`.
     fn external(registered_corpus_chart: bool) -> Self {
         Self {
             inherited_failures: if registered_corpus_chart {
@@ -382,6 +421,19 @@ impl AdjudicationPolicy<'static> {
             context_false_acceptances: &[],
             context_undecided_acceptances: &[],
             exact: ExactRosters::default(),
+            declared_types: DeclaredTypesPolicy::Rostered {
+                roster: if registered_corpus_chart {
+                    KNOWN_DECLARED_TYPES_TIGHTENINGS
+                } else {
+                    &[]
+                },
+                cap: if registered_corpus_chart {
+                    MAX_DECLARED_TYPES_TIGHTENINGS
+                } else {
+                    0
+                },
+                check_stale: false,
+            },
         }
     }
 }
@@ -438,6 +490,7 @@ fn validate_helm_adjudication_coverage_with_rosters(
             context_false_acceptances: contextual_false,
             context_undecided_acceptances: contextual_undecided,
             exact,
+            declared_types: DeclaredTypesPolicy::UncheckedForAccountingTests,
         },
     )
 }
@@ -458,6 +511,7 @@ fn validate_helm_adjudication_coverage_with_policy(
                 false_acceptances: exact_false,
                 undecided_acceptances: exact_undecided,
             },
+        declared_types,
     } = policy;
     let mut problems = helm_outcome_accounting_problems(coverage);
     for observed in &coverage.loosenings_with_uncertain_kubernetes {
@@ -523,6 +577,7 @@ fn validate_helm_adjudication_coverage_with_policy(
         contextual_false,
         contextual_undecided,
     )?);
+    validate_declared_types_tightenings(coverage, declared_types, &mut problems, &mut fixed);
     if !fixed.is_empty() {
         problems.push(format!(
             "roster entries that no longer fail alike; remove or re-adjudicate them: {fixed:?}"
@@ -530,6 +585,63 @@ fn validate_helm_adjudication_coverage_with_policy(
     }
     eyre::ensure!(problems.is_empty(), "{}", problems.join("\n"));
     Ok(())
+}
+
+fn validate_declared_types_tightenings(
+    coverage: &HelmAdjudicationCoverage,
+    policy: DeclaredTypesPolicy<'_>,
+    problems: &mut Vec<String>,
+    fixed: &mut Vec<String>,
+) {
+    let DeclaredTypesPolicy::Rostered {
+        roster,
+        cap,
+        check_stale,
+    } = policy
+    else {
+        return;
+    };
+    let mut identities = std::collections::BTreeSet::new();
+    for row in roster {
+        if !identities.insert((row.chart, row.probe)) {
+            problems.push(format!(
+                "duplicate declared-types tightening entry: {}: {}",
+                row.chart, row.probe
+            ));
+        }
+        if row.owner.trim().is_empty() || row.observed_on.trim().is_empty() {
+            problems.push(format!(
+                "declared-types tightening entry has no owner or observation: {}: {}",
+                row.chart, row.probe
+            ));
+        }
+    }
+    if coverage.tightenings_attributed_to_declared_types.len() > cap {
+        problems.push(format!(
+            "declared-types tightenings exceed cap ({} > {cap}): {:?}",
+            coverage.tightenings_attributed_to_declared_types.len(),
+            coverage.tightenings_attributed_to_declared_types
+        ));
+    }
+    for case in &coverage.tightenings_attributed_to_declared_types {
+        if !roster.iter().any(|row| row.lists(case)) {
+            problems.push(format!(
+                "declared-types tightening missing from KNOWN_DECLARED_TYPES_TIGHTENINGS: {case}"
+            ));
+        }
+    }
+    if check_stale {
+        for row in roster {
+            if coverage.charts_adjudicated.contains(row.chart)
+                && !coverage
+                    .tightenings_attributed_to_declared_types
+                    .iter()
+                    .any(|case| row.lists(case))
+            {
+                fixed.push(format!("{}: {} (declared types)", row.chart, row.probe));
+            }
+        }
+    }
 }
 
 impl ExactFalseAcceptance {

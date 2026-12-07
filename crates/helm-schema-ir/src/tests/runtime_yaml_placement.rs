@@ -726,14 +726,14 @@ fn range_boundary_witness_keeps_the_real_suffix_in_its_probe() -> eyre::Result<(
             ]);
             let placement = memo.normalize(document.placement_guard(scalar));
             let joined = path.join(".");
-            if joined == "spec.template.spec.containers.readinessProbe.httpGet.port" {
-                sim_assert_eq!(have: placement.clone(), want: Predicate::False);
-            }
+            sim_assert_eq!(have: placement.clone(), want: Predicate::False, "path={joined}");
             candidates.push((joined, selected, placement));
         }
     }
-    // Test the structural owner on the selected arm. The opaque repetition still
-    // prevents a placement claim after it.
+    // Two-variable `range` inside `if .Values.probes` cannot complete with zero iterations without
+    // aborting (verified in Helm 4.2.3 on `probes` in {-1, 1, 1.5, true, "x"}), so only the
+    // non-empty probe arm survives, where the opaque repetition keeps every candidate's placement
+    // guard `Predicate::False`.
     let probe = [
         json!({"path": "/first", "grpcService": "first"}),
         json!({"path": "/second", "grpcService": "second"}),

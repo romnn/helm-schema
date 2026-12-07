@@ -354,22 +354,84 @@ impl Heads {
     }
 }
 
+/// Scope classification for an opaque `tpl` write effect.
+#[derive(Clone, Copy)]
+pub(super) struct OpaqueWriteScope {
+    pub(super) in_subchart: bool,
+    pub(super) subchart_own_scope_only: bool,
+    pub(super) reaches_shared_global: bool,
+}
+
 /// Outcome of attempting to record one lowered validity atom on `scopes`.
 pub(super) enum AppendValidity {
     /// Atom recorded on `scopes`; heap remains untouched.
     Appended(Heads),
     /// Defaults-active `ok: None` subchart effect confined to the subchart's own scope: widen
-    /// only that subchart's `.Values` subtree without appending a defaults-false validity atom
-    /// and without widening shared `.Release`.
-    WidenValues,
-    /// No satisfiable atom can be stated (or the effect requires full argument widening).
-    Unsatisfiable,
+    /// only that subchart's `.Values` subtree (and shared nested `global.<k>.*` maps) without
+    /// appending a defaults-false validity atom to the subchart's own scope or widening shared
+    /// `.Release`, while carrying any updated shared-global scope heads.
+    WidenValues(Heads),
+    /// No satisfiable atom can be stated (or the effect requires full argument widening), while
+    /// carrying any updated shared-global scope heads.
+    Unsatisfiable(Heads),
+}
+
+/// Dedicated non-root scope tracking opaque subchart writes that may mutate nested maps shared
+/// across chart instances through Helm's shallow copy of `.Values.global` (`copyValues`).
+pub(super) fn shared_nested_global_scope() -> ValuesPath {
+    ValuesPath::from_segments([
+        helm_schema_core::Segment::Literal("global".to_owned()),
+        helm_schema_core::Segment::EachMember,
+        helm_schema_core::Segment::EachMember,
+    ])
+}
+
+fn is_shared_nested_global_scope(scope: &ValuesPath) -> bool {
+    let mut segments = scope.segments();
+    matches!(
+        (
+            segments.next(),
+            segments.next(),
+            segments.next(),
+            segments.next(),
+        ),
+        (
+            Some(helm_schema_core::Segment::Literal(first)),
+            Some(helm_schema_core::Segment::EachMember),
+            Some(helm_schema_core::Segment::EachMember),
+            None,
+        ) if first == "global"
+    )
+}
+
+/// Whether `path` is a container at or below depth 3 under `.Values.global`
+/// (`global.<k1>.<k2>...`). Helm's `coalesceGlobals` (`coalesceTables`) creates fresh maps for
+/// `global` (depth 1) and each `global.<k1>` table (depth 2) while copying entries of
+/// `global.<k1>` one level deep, so maps at depth >= 3 (including maps inside a `global.<k1>`
+/// slice) are shared by reference across chart instances and another instance can mutate their
+/// interior (keys, emptiness/truthiness, member count).
+pub(super) fn path_is_shared_global_container(path: &ValuesPath) -> bool {
+    path_is_global(path) && path.segments().len() >= 3
+}
+
+/// Whether `path` is a member living inside a shared depth >= 3 `global` map
+/// (`global.<k1>.<k2>.<k3>...`), so another chart instance can mutate its header (presence, Go
+/// type, or scalar value) via `set`/`unset`/`merge`.
+pub(super) fn path_is_shared_global_member(path: &ValuesPath) -> bool {
+    path_is_global(path) && path.segments().len() >= 4
+}
+
+fn paths_contain_shared_global_container(paths: &BTreeSet<ValuesPath>) -> bool {
+    paths.iter().any(path_is_shared_global_container)
+}
+
+fn paths_contain_shared_global_member(paths: &BTreeSet<ValuesPath>) -> bool {
+    paths.iter().any(path_is_shared_global_member)
 }
 
 impl super::Arena {
     /// The heads after an effect whose reachable objects span `scopes`.
-    #[cfg(test)]
-    pub(super) fn append_validity(
+    pub(super) fn append_validity_scopes(
         &self,
         heads: &Heads,
         scopes: &[ValuesPath],
@@ -378,6 +440,17 @@ impl super::Arena {
         let mut chain = self.validity.borrow_mut();
         let id = chain.intern_atom(atom);
         Self::append_validity_id(&mut chain, heads, scopes, id)
+    }
+
+    /// The heads after an effect whose reachable objects span `scopes`.
+    #[cfg(test)]
+    pub(super) fn append_validity(
+        &self,
+        heads: &Heads,
+        scopes: &[ValuesPath],
+        atom: Atom,
+    ) -> Heads {
+        self.append_validity_scopes(heads, scopes, atom)
     }
 
     /// Whether `heads` already holds an atom with the same `(reach, ok)` on every scope in
@@ -423,23 +496,34 @@ impl super::Arena {
         heads: &Heads,
         scopes: &[ValuesPath],
         atom: Atom,
-        in_subchart: bool,
-        subchart_own_scope_only: bool,
+        write_scope: OpaqueWriteScope,
         chart_defaults: Option<&serde_json::Value>,
     ) -> AppendValidity {
+        let OpaqueWriteScope {
+            in_subchart,
+            subchart_own_scope_only,
+            reaches_shared_global,
+        } = write_scope;
         let exact_reach = atom.exact_reach;
         let mut chain = self.validity.borrow_mut();
         let id = chain.intern_atom(atom);
+        let shared_global_heads = |chain: &mut Chain| {
+            if reaches_shared_global {
+                Self::append_validity_id(chain, heads, &[shared_nested_global_scope()], id)
+            } else {
+                heads.clone()
+            }
+        };
         let Some(lowered) = chain
             .atoms
             .get(id as usize)
             .map(|atom| atom.lowered().clone())
         else {
-            return AppendValidity::Unsatisfiable;
+            return AppendValidity::Unsatisfiable(shared_global_heads(&mut chain));
         };
         if lowered.ok.is_none() {
             let Some(lowered_reach) = lowered.reach.as_ref() else {
-                return AppendValidity::Unsatisfiable;
+                return AppendValidity::Unsatisfiable(shared_global_heads(&mut chain));
             };
             let enabled_implies = self
                 .instance_enabled
@@ -452,10 +536,11 @@ impl super::Arena {
                     })
                 });
             if enabled_implies {
+                let updated = shared_global_heads(&mut chain);
                 if !in_subchart || exact_reach || !subchart_own_scope_only {
-                    return AppendValidity::Unsatisfiable;
+                    return AppendValidity::Unsatisfiable(updated);
                 }
-                return AppendValidity::WidenValues;
+                return AppendValidity::WidenValues(updated);
             }
         }
         if subchart_own_scope_only
@@ -466,7 +551,7 @@ impl super::Arena {
                 guard_holds_on_defaults(lowered_ok, defaults) == Some(false)
             })
         {
-            return AppendValidity::WidenValues;
+            return AppendValidity::WidenValues(shared_global_heads(&mut chain));
         }
         AppendValidity::Appended(Self::append_validity_id(&mut chain, heads, scopes, id))
     }
@@ -543,44 +628,6 @@ impl super::Arena {
         stated
     }
 
-    /// The conjunction of the heads of the scopes a fact reading `paths` in `instance` depends on:
-    /// those whose values region overlaps a read one, plus the executing instance (and its
-    /// ancestors) when a read targets `.Values.global`. An effect writes only what its data
-    /// argument reaches of the values: its own instance's region (`engine.go` scopes each
-    /// subchart's `.Values` to its own subtree and copies `global` per instance). The root
-    /// instance's region is every values path.
-    pub(super) fn validity_reading(
-        &self,
-        heads: &Heads,
-        paths: &BTreeSet<ValuesPath>,
-        instance: Option<&ValuesPath>,
-    ) -> Option<Validity> {
-        if heads.is_empty() {
-            return None;
-        }
-        if !heads.has_instance_scopes() {
-            return heads.0.values().next().cloned();
-        }
-        let reads_global = !paths.is_empty() && paths_contain_global(paths);
-        let mut chain = self.validity.borrow_mut();
-        let mut conjoined: Option<Validity> = None;
-        for (scope, head) in heads.0.iter() {
-            let selected = scope.segments().next().is_none()
-                || (reads_global
-                    && instance
-                        .is_some_and(|owner| owner == scope || owner.is_descendant_of(scope)))
-                || chain.paths_overlap_scope(paths, scope);
-            if !selected {
-                continue;
-            }
-            conjoined = Some(match conjoined {
-                Some(existing) => chain.both(&existing, head),
-                None => head.clone(),
-            });
-        }
-        conjoined
-    }
-
     /// Bitmask of scopes in `heads` selected by `paths` (for `heads.len() <= 128`).
     pub(super) fn validity_scope_mask_for_paths(
         &self,
@@ -592,11 +639,15 @@ impl super::Arena {
         let mut chain = self.validity.borrow_mut();
         let mut mask = 0_u128;
         for (bit, scope) in heads.0.keys().enumerate() {
-            let selected = scope.segments().next().is_none()
-                || (reads_global
-                    && instance
-                        .is_some_and(|owner| owner == scope || owner.is_descendant_of(scope)))
-                || chain.paths_overlap_scope(paths, scope);
+            let selected = if is_shared_nested_global_scope(scope) {
+                reads_global
+            } else {
+                scope.segments().next().is_none()
+                    || (reads_global
+                        && instance
+                            .is_some_and(|owner| owner == scope || owner.is_descendant_of(scope)))
+                    || chain.paths_overlap_scope(paths, scope)
+            };
             if selected && bit < 128 {
                 mask |= 1_u128 << bit;
             }
@@ -613,13 +664,17 @@ impl super::Arena {
         let reads_global = path_is_global(path);
         let mut mask = 0_u128;
         for (bit, scope) in heads.0.keys().enumerate() {
-            let selected = scope.segments().next().is_none()
-                || (reads_global
-                    && instance
-                        .is_some_and(|owner| owner == scope || owner.is_descendant_of(scope)))
-                || path == scope
-                || path.is_descendant_of(scope)
-                || scope.is_descendant_of(path);
+            let selected = if is_shared_nested_global_scope(scope) {
+                reads_global
+            } else {
+                scope.segments().next().is_none()
+                    || (reads_global
+                        && instance
+                            .is_some_and(|owner| owner == scope || owner.is_descendant_of(scope)))
+                    || path == scope
+                    || path.is_descendant_of(scope)
+                    || scope.is_descendant_of(path)
+            };
             if selected && bit < 128 {
                 mask |= 1_u128 << bit;
             }
@@ -661,6 +716,11 @@ impl super::Arena {
                 || instance == scope
                 || instance.is_descendant_of(scope)
         })
+    }
+
+    /// The conjunction of all non-shared-global heads when a fact reads no `.Values` paths.
+    pub(super) fn validity_for_zero_reads(&self, heads: &Heads) -> Option<Validity> {
+        self.validity_of(heads, |scope| !is_shared_nested_global_scope(scope))
     }
 
     /// The conjunction of the heads of every scope `reads` selects.
@@ -879,6 +939,63 @@ impl super::Arena {
         subjects: &BTreeSet<ValuesPath>,
         instance: Option<&ValuesPath>,
     ) -> Option<Validity> {
+        self.validity_reading_predicate_and_scoped_paths(
+            heads,
+            condition,
+            subjects,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+            instance,
+        )
+    }
+
+    /// Resolves validity for a fact whose condition is `condition` and whose subject only inspects
+    /// the interior (emptiness/truthiness or top-level keys, not descendants) of `path`.
+    pub(super) fn validity_reading_predicate_and_interior_path(
+        &self,
+        heads: &Heads,
+        condition: &Predicate,
+        path: &ValuesPath,
+        instance: Option<&ValuesPath>,
+    ) -> Option<Validity> {
+        self.validity_reading_predicate_and_scoped_paths(
+            heads,
+            condition,
+            &BTreeSet::new(),
+            &BTreeSet::from([path.clone()]),
+            &BTreeSet::new(),
+            instance,
+        )
+    }
+
+    /// Resolves validity for a fact whose condition is `condition` and whose subject only inspects
+    /// the header (type, presence, or scalar value) of `path`.
+    pub(super) fn validity_reading_predicate_and_header_path(
+        &self,
+        heads: &Heads,
+        condition: &Predicate,
+        path: &ValuesPath,
+        instance: Option<&ValuesPath>,
+    ) -> Option<Validity> {
+        self.validity_reading_predicate_and_scoped_paths(
+            heads,
+            condition,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+            &BTreeSet::from([path.clone()]),
+            instance,
+        )
+    }
+
+    fn validity_reading_predicate_and_scoped_paths(
+        &self,
+        heads: &Heads,
+        condition: &Predicate,
+        deep_subjects: &BTreeSet<ValuesPath>,
+        interior_subjects: &BTreeSet<ValuesPath>,
+        header_subjects: &BTreeSet<ValuesPath>,
+        instance: Option<&ValuesPath>,
+    ) -> Option<Validity> {
         if heads.is_empty() {
             return None;
         }
@@ -886,29 +1003,57 @@ impl super::Arena {
             return heads.0.values().next().cloned();
         }
         let mut cache = ScopeMaskCache::new(self, heads, instance);
-        let combined = cache
-            .deep_paths_summary(subjects)
+        let mut combined = cache
+            .deep_paths_summary(deep_subjects)
             .join(cache.predicate_summary(condition));
+        for path in interior_subjects {
+            combined = combined.join(cache.shallow_interior_path_summary(path));
+        }
+        for path in header_subjects {
+            combined = combined.join(cache.header_path_summary(path));
+        }
         if !combined.overflow {
             return cache.resolve_unconditional(combined);
         }
-        let mut unconditional = subjects.clone();
-        let mut unconditional_shallow = BTreeSet::new();
-        collect_predicate_scoped_paths(condition, &mut unconditional_shallow, &mut unconditional);
-        if unconditional.is_empty() && unconditional_shallow.is_empty() {
-            return self.validity_of(heads, |_| true);
+        let mut unconditional = deep_subjects.clone();
+        let mut unconditional_interior = interior_subjects.clone();
+        let mut unconditional_header = header_subjects.clone();
+        collect_predicate_scoped_paths(
+            condition,
+            &mut unconditional_header,
+            &mut unconditional_interior,
+            &mut unconditional,
+        );
+        if unconditional.is_empty()
+            && unconditional_interior.is_empty()
+            && unconditional_header.is_empty()
+        {
+            return self.validity_for_zero_reads(heads);
         }
         let reads_global = (!unconditional.is_empty() && paths_contain_global(&unconditional))
-            || (!unconditional_shallow.is_empty() && paths_contain_global(&unconditional_shallow));
+            || (!unconditional_interior.is_empty()
+                && paths_contain_global(&unconditional_interior))
+            || (!unconditional_header.is_empty() && paths_contain_global(&unconditional_header));
+        let reads_shared_global = (!unconditional.is_empty()
+            && paths_contain_global(&unconditional))
+            || (!unconditional_interior.is_empty()
+                && paths_contain_shared_global_container(&unconditional_interior))
+            || (!unconditional_header.is_empty()
+                && paths_contain_shared_global_member(&unconditional_header));
         let mut chain = self.validity.borrow_mut();
         let mut conjoined: Option<Validity> = None;
         for (scope, head) in heads.0.iter() {
-            let selected = scope.segments().next().is_none()
-                || (reads_global
-                    && instance
-                        .is_some_and(|owner| owner == scope || owner.is_descendant_of(scope)))
-                || chain.paths_overlap_scope(&unconditional, scope)
-                || chain.shallow_paths_overlap_scope(&unconditional_shallow, scope);
+            let selected = if is_shared_nested_global_scope(scope) {
+                reads_shared_global
+            } else {
+                scope.segments().next().is_none()
+                    || (reads_global
+                        && instance
+                            .is_some_and(|owner| owner == scope || owner.is_descendant_of(scope)))
+                    || chain.paths_overlap_scope(&unconditional, scope)
+                    || chain.shallow_paths_overlap_scope(&unconditional_interior, scope)
+                    || chain.shallow_paths_overlap_scope(&unconditional_header, scope)
+            };
             if !selected {
                 continue;
             }
@@ -941,38 +1086,20 @@ impl super::Arena {
         if reads.unconditional_mask == 0
             && reads.guarded_by_scope.is_empty()
             && reads.unconditional.is_empty()
-            && reads.unconditional_shallow.is_empty()
+            && reads.unconditional_interior.is_empty()
+            && reads.unconditional_header.is_empty()
             && reads.guarded.is_empty()
-            && reads.guarded_shallow.is_empty()
+            && reads.guarded_interior.is_empty()
+            && reads.guarded_header.is_empty()
             && !reads.saw_any_read
         {
-            return self.validity_of(heads, |_| true);
+            return self.validity_for_zero_reads(heads);
         }
         let (mut direct, mut reguarded_scopes) =
             self.collect_conditional_scopes(heads, reads, instance);
         let mut selected = std::mem::take(&mut direct);
         for (head, guards) in reguarded_scopes.drain(..) {
-            let mut budget = 256_usize;
-            let combined = match guards.as_slice() {
-                [single] => Some(single.clone()),
-                _ => self
-                    .predicate_memo
-                    .normalize_bounded(Predicate::Or(guards), &mut budget),
-            };
-            let Some(combined) = combined else {
-                selected.push(head);
-                continue;
-            };
-            let exact = !combined.contains_approximation();
-            let over = over_approximate(&combined);
-            if over == Predicate::False {
-                continue;
-            }
-            if over == Predicate::True {
-                selected.push(head);
-                continue;
-            }
-            if let Some(reguarded) = self.reguard_validity_bounded(&head, &over, exact) {
+            if let Some(reguarded) = self.reguard_head_under_guards(&head, guards) {
                 selected.push(reguarded);
             }
         }
@@ -982,7 +1109,73 @@ impl super::Arena {
             .reduce(|left, right| chain.both(&left, &right))
     }
 
+    fn reguard_head_under_guards(
+        &self,
+        head: &Validity,
+        guards: Vec<Predicate>,
+    ) -> Option<Validity> {
+        let mut budget = 256_usize;
+        let combined = match guards.as_slice() {
+            [single] => Some(single.clone()),
+            _ => self
+                .predicate_memo
+                .normalize_bounded(Predicate::Or(guards), &mut budget),
+        };
+        let Some(combined) = combined else {
+            return Some(head.clone());
+        };
+        let exact = !combined.contains_approximation();
+        let over = over_approximate(&combined);
+        if over == Predicate::False {
+            return None;
+        }
+        if over == Predicate::True {
+            return Some(head.clone());
+        }
+        self.reguard_validity_bounded(head, &over, exact)
+    }
+
     fn collect_conditional_scopes(
+        &self,
+        heads: &Heads,
+        reads: &ConditionalReads,
+        instance: Option<&ValuesPath>,
+    ) -> (Vec<Validity>, Vec<(Validity, Vec<Predicate>)>) {
+        let has_overflow_paths = !reads.unconditional.is_empty()
+            || !reads.unconditional_interior.is_empty()
+            || !reads.unconditional_header.is_empty()
+            || !reads.guarded.is_empty()
+            || !reads.guarded_interior.is_empty()
+            || !reads.guarded_header.is_empty();
+        if has_overflow_paths {
+            return self.collect_overflow_conditional_scopes(heads, reads, instance);
+        }
+        let mut direct = Vec::new();
+        let mut reguarded_scopes = Vec::new();
+        for (bit, (scope, head)) in heads.0.iter().enumerate() {
+            if scope.segments().next().is_none()
+                || (bit < 128 && (reads.unconditional_mask & (1_u128 << bit)) != 0)
+            {
+                direct.push(head.clone());
+                continue;
+            }
+            if let Some(guards) = u8::try_from(bit)
+                .ok()
+                .and_then(|index| reads.guarded_by_scope.get(&index))
+                && !guards.is_empty()
+            {
+                let mut sorted = guards.clone();
+                if sorted.len() > 1 {
+                    sorted.sort();
+                    sorted.dedup();
+                }
+                reguarded_scopes.push((head.clone(), sorted));
+            }
+        }
+        (direct, reguarded_scopes)
+    }
+
+    fn collect_overflow_conditional_scopes(
         &self,
         heads: &Heads,
         reads: &ConditionalReads,
@@ -990,56 +1183,59 @@ impl super::Arena {
     ) -> (Vec<Validity>, Vec<(Validity, Vec<Predicate>)>) {
         let mut direct = Vec::new();
         let mut reguarded_scopes = Vec::new();
-        let has_overflow_paths = !reads.unconditional.is_empty()
-            || !reads.unconditional_shallow.is_empty()
-            || !reads.guarded.is_empty()
-            || !reads.guarded_shallow.is_empty();
-        if !has_overflow_paths {
-            for (bit, (scope, head)) in heads.0.iter().enumerate() {
-                if scope.segments().next().is_none()
-                    || (bit < 128 && (reads.unconditional_mask & (1_u128 << bit)) != 0)
-                {
-                    direct.push(head.clone());
-                    continue;
-                }
-                if let Some(guards) = u8::try_from(bit)
-                    .ok()
-                    .and_then(|index| reads.guarded_by_scope.get(&index))
-                    && !guards.is_empty()
-                {
-                    let mut sorted = guards.clone();
-                    if sorted.len() > 1 {
-                        sorted.sort();
-                        sorted.dedup();
-                    }
-                    reguarded_scopes.push((head.clone(), sorted));
-                }
-            }
-            return (direct, reguarded_scopes);
-        }
         let unconditional_global = (!reads.unconditional.is_empty()
             && paths_contain_global(&reads.unconditional))
-            || (!reads.unconditional_shallow.is_empty()
-                && paths_contain_global(&reads.unconditional_shallow));
+            || (!reads.unconditional_interior.is_empty()
+                && paths_contain_global(&reads.unconditional_interior))
+            || (!reads.unconditional_header.is_empty()
+                && paths_contain_global(&reads.unconditional_header));
+        let unconditional_shared_global = (!reads.unconditional.is_empty()
+            && paths_contain_global(&reads.unconditional))
+            || (!reads.unconditional_interior.is_empty()
+                && paths_contain_shared_global_container(&reads.unconditional_interior))
+            || (!reads.unconditional_header.is_empty()
+                && paths_contain_shared_global_member(&reads.unconditional_header));
         let guarded_global: Vec<bool> = reads
             .guarded
             .values()
             .map(|paths| !paths.is_empty() && paths_contain_global(paths))
             .collect();
-        let guarded_shallow_global: Vec<bool> = reads
-            .guarded_shallow
+        let guarded_interior_global: Vec<(bool, bool)> = reads
+            .guarded_interior
             .values()
-            .map(|paths| !paths.is_empty() && paths_contain_global(paths))
+            .map(|paths| {
+                (
+                    !paths.is_empty() && paths_contain_global(paths),
+                    !paths.is_empty() && paths_contain_shared_global_container(paths),
+                )
+            })
+            .collect();
+        let guarded_header_global: Vec<(bool, bool)> = reads
+            .guarded_header
+            .values()
+            .map(|paths| {
+                (
+                    !paths.is_empty() && paths_contain_global(paths),
+                    !paths.is_empty() && paths_contain_shared_global_member(paths),
+                )
+            })
             .collect();
         let mut chain = self.validity.borrow_mut();
         for (bit, (scope, head)) in heads.0.iter().enumerate() {
+            let shared_global_scope = is_shared_nested_global_scope(scope);
             let in_instance =
                 instance.is_some_and(|owner| owner == scope || owner.is_descendant_of(scope));
-            let unconditional_selected = scope.segments().next().is_none()
-                || (bit < 128 && (reads.unconditional_mask & (1_u128 << bit)) != 0)
-                || (unconditional_global && in_instance)
-                || chain.paths_overlap_scope(&reads.unconditional, scope)
-                || chain.shallow_paths_overlap_scope(&reads.unconditional_shallow, scope);
+            let unconditional_selected = if shared_global_scope {
+                (bit < 128 && (reads.unconditional_mask & (1_u128 << bit)) != 0)
+                    || unconditional_shared_global
+            } else {
+                scope.segments().next().is_none()
+                    || (bit < 128 && (reads.unconditional_mask & (1_u128 << bit)) != 0)
+                    || (unconditional_global && in_instance)
+                    || chain.paths_overlap_scope(&reads.unconditional, scope)
+                    || chain.shallow_paths_overlap_scope(&reads.unconditional_interior, scope)
+                    || chain.shallow_paths_overlap_scope(&reads.unconditional_header, scope)
+            };
             if unconditional_selected {
                 direct.push(head.clone());
                 continue;
@@ -1050,16 +1246,29 @@ impl super::Arena {
                 .cloned()
                 .unwrap_or_default();
             for ((guard, paths), &has_global) in reads.guarded.iter().zip(guarded_global.iter()) {
-                if (has_global && in_instance) || chain.paths_overlap_scope(paths, scope) {
+                if (shared_global_scope && has_global)
+                    || (!shared_global_scope
+                        && ((has_global && in_instance) || chain.paths_overlap_scope(paths, scope)))
+                {
                     guards.push(guard.clone());
                 }
             }
-            for ((guard, paths), &has_global) in reads
-                .guarded_shallow
+            for ((guard, paths), &(has_global, has_shared)) in reads
+                .guarded_interior
                 .iter()
-                .zip(guarded_shallow_global.iter())
+                .zip(guarded_interior_global.iter())
+                .chain(
+                    reads
+                        .guarded_header
+                        .iter()
+                        .zip(guarded_header_global.iter()),
+                )
             {
-                if (has_global && in_instance) || chain.shallow_paths_overlap_scope(paths, scope) {
+                if (shared_global_scope && has_shared)
+                    || (!shared_global_scope
+                        && ((has_global && in_instance)
+                            || chain.shallow_paths_overlap_scope(paths, scope)))
+                {
                     guards.push(guard.clone());
                 }
             }
@@ -1444,6 +1653,7 @@ pub(super) struct ScopeMaskCache<'a> {
     all_mask: u128,
     non_root_all_mask: u128,
     global_mask: u128,
+    shared_global_mask: u128,
     non_root_scopes: Vec<(u128, &'a ValuesPath, Option<&'a str>)>,
     predicates: AHashMap<Predicate, ScopeSummary>,
     parts: AHashMap<*const super::text_dag::TextParts, ScopeSummary>,
@@ -1463,6 +1673,7 @@ impl<'a> ScopeMaskCache<'a> {
         let mut all_mask = 0_u128;
         let mut non_root_all_mask = 0_u128;
         let mut global_mask = 0_u128;
+        let mut shared_global_mask = 0_u128;
         let mut non_root_scopes = Vec::with_capacity(heads.0.len());
         for (bit, scope) in heads.0.keys().enumerate() {
             if bit >= 128 {
@@ -1476,6 +1687,10 @@ impl<'a> ScopeMaskCache<'a> {
                 }
                 Some(first) => {
                     non_root_all_mask |= mask_bit;
+                    if is_shared_nested_global_scope(scope) {
+                        shared_global_mask |= mask_bit;
+                        continue;
+                    }
                     if instance.is_some_and(|owner| owner == scope || owner.is_descendant_of(scope))
                     {
                         global_mask |= mask_bit;
@@ -1492,6 +1707,7 @@ impl<'a> ScopeMaskCache<'a> {
             all_mask,
             non_root_all_mask,
             global_mask,
+            shared_global_mask,
             non_root_scopes,
             predicates: AHashMap::new(),
             parts: AHashMap::new(),
@@ -1515,7 +1731,7 @@ impl<'a> ScopeMaskCache<'a> {
 
     pub(super) fn resolve_unconditional(&self, summary: ScopeSummary) -> Option<Validity> {
         if !summary.any_read {
-            return self.arena.validity_of(self.heads, |_| true);
+            return self.arena.validity_for_zero_reads(self.heads);
         }
         self.arena
             .validity_for_scope_mask(self.heads, self.root_mask | summary.mask)
@@ -1534,7 +1750,7 @@ impl<'a> ScopeMaskCache<'a> {
             },
             Some(helm_schema_core::Segment::Literal(first)) => {
                 let mut mask = if first == "global" {
-                    self.global_mask
+                    self.global_mask | self.shared_global_mask
                 } else {
                     0
                 };
@@ -1573,7 +1789,27 @@ impl<'a> ScopeMaskCache<'a> {
         }
     }
 
-    fn shallow_path_summary(&self, path: &ValuesPath) -> ScopeSummary {
+    /// Summary for a shallow check that inspects only the Go type, presence, or scalar value at
+    /// `path` (never a map's entries). Under Helm's `coalesceGlobals`, `global` (depth 1) and each
+    /// `global.<k1>` table (depth 2) are copied per chart instance, so another instance can alter
+    /// such a header check only at depth >= 4 (`global.<k1>.<k2>.<k3>...`).
+    fn header_path_summary(&self, path: &ValuesPath) -> ScopeSummary {
+        self.shallow_path_summary_with_shared(path, path_is_shared_global_member(path))
+    }
+
+    /// Summary for a shallow check that inspects a container's interior (`Truthy`, `HasKey`,
+    /// `Range`, `MinMembers`). Under Helm's `coalesceGlobals`, `global` (depth 1) and
+    /// `global.<k1>` (depth 2) are copied per instance while maps at depth >= 3
+    /// (`global.<k1>.<k2>...`) are shared by reference.
+    fn shallow_interior_path_summary(&self, path: &ValuesPath) -> ScopeSummary {
+        self.shallow_path_summary_with_shared(path, path_is_shared_global_container(path))
+    }
+
+    fn shallow_path_summary_with_shared(
+        &self,
+        path: &ValuesPath,
+        selects_shared_global: bool,
+    ) -> ScopeSummary {
         match path.segments().next() {
             None => ScopeSummary {
                 mask: 0,
@@ -1583,6 +1819,11 @@ impl<'a> ScopeMaskCache<'a> {
             Some(helm_schema_core::Segment::Literal(first)) => {
                 let mut mask = if first == "global" {
                     self.global_mask
+                        | if selects_shared_global {
+                            self.shared_global_mask
+                        } else {
+                            0
+                        }
                 } else {
                     0
                 };
@@ -1640,11 +1881,12 @@ impl<'a> ScopeMaskCache<'a> {
             }
             return acc;
         }
-        let mut mask = if self.global_mask != 0 && paths_contain_global(paths) {
-            self.global_mask
-        } else {
-            0
-        };
+        let mut mask =
+            if (self.global_mask | self.shared_global_mask) != 0 && paths_contain_global(paths) {
+                self.global_mask | self.shared_global_mask
+            } else {
+                0
+            };
         let mut chain = self.arena.validity.borrow_mut();
         for &(bit, scope, _) in &self.non_root_scopes {
             if (mask & bit) != 0 {
@@ -1714,9 +1956,7 @@ impl<'a> ScopeMaskCache<'a> {
 
     fn guard_summary(&self, guard: &Guard) -> ScopeSummary {
         match guard {
-            Guard::Truthy { path }
-            | Guard::Not { path }
-            | Guard::Eq { path, value: _ }
+            Guard::Eq { path, value: _ }
             | Guard::NotEq { path, value: _ }
             | Guard::Absent { path }
             | Guard::MatchesPattern {
@@ -1725,12 +1965,6 @@ impl<'a> ScopeMaskCache<'a> {
                 templated: _,
             }
             | Guard::NotMatchesPattern { path, pattern: _ }
-            | Guard::RangeKeyPrefix { path, prefix: _ }
-            | Guard::RangeKeyEquals { path, key: _ }
-            | Guard::RangeKeyMatches { path, pattern: _ }
-            | Guard::Range { path }
-            | Guard::With { path }
-            | Guard::Default { path }
             | Guard::TypeIs {
                 path,
                 schema_type: _,
@@ -1740,15 +1974,23 @@ impl<'a> ScopeMaskCache<'a> {
                 schema_type: _,
             }
             | Guard::IntGt { path, bound: _ }
-            | Guard::IntLt { path, bound: _ }
+            | Guard::IntLt { path, bound: _ } => self.header_path_summary(path),
+            Guard::Truthy { path }
+            | Guard::Not { path }
+            | Guard::RangeKeyPrefix { path, prefix: _ }
+            | Guard::RangeKeyEquals { path, key: _ }
+            | Guard::RangeKeyMatches { path, pattern: _ }
+            | Guard::Range { path }
+            | Guard::With { path }
+            | Guard::Default { path }
             | Guard::AtMostOneMember { path }
             | Guard::MinMembers { path, bound: _ }
             | Guard::HasKey { path, key: _ }
-            | Guard::NotHasKey { path, key: _ } => self.shallow_path_summary(path),
+            | Guard::NotHasKey { path, key: _ } => self.shallow_interior_path_summary(path),
             Guard::Or { paths } => {
                 let mut acc = ScopeSummary::EMPTY;
                 for path in paths {
-                    acc = acc.join(self.shallow_path_summary(path));
+                    acc = acc.join(self.shallow_interior_path_summary(path));
                     if self.is_saturated(acc) {
                         break;
                     }
@@ -1961,15 +2203,18 @@ pub(super) struct ConditionalReads {
     pub(super) unconditional_mask: u128,
     pub(super) guarded_by_scope: BTreeMap<u8, Vec<Predicate>>,
     pub(super) unconditional: BTreeSet<ValuesPath>,
-    pub(super) unconditional_shallow: BTreeSet<ValuesPath>,
+    pub(super) unconditional_interior: BTreeSet<ValuesPath>,
+    pub(super) unconditional_header: BTreeSet<ValuesPath>,
     pub(super) guarded: BTreeMap<Predicate, BTreeSet<ValuesPath>>,
-    pub(super) guarded_shallow: BTreeMap<Predicate, BTreeSet<ValuesPath>>,
+    pub(super) guarded_interior: BTreeMap<Predicate, BTreeSet<ValuesPath>>,
+    pub(super) guarded_header: BTreeMap<Predicate, BTreeSet<ValuesPath>>,
     pub(super) saw_any_read: bool,
 }
 
 fn collect_predicate_scoped_paths(
     predicate: &Predicate,
-    shallow: &mut BTreeSet<ValuesPath>,
+    header: &mut BTreeSet<ValuesPath>,
+    interior: &mut BTreeSet<ValuesPath>,
     deep: &mut BTreeSet<ValuesPath>,
 ) {
     if *predicate == Predicate::True || *predicate == Predicate::False {
@@ -1983,7 +2228,9 @@ fn collect_predicate_scoped_paths(
         }
         match current.kind() {
             PredicateKind::True | PredicateKind::False => {}
-            PredicateKind::Guard(guard) => collect_guard_scoped_paths(guard, shallow, deep),
+            PredicateKind::Guard(guard) => {
+                collect_guard_scoped_paths(guard, header, interior, deep);
+            }
             PredicateKind::Not(inner) => stack.push(inner),
             PredicateKind::And(items) | PredicateKind::Or(items) => {
                 stack.extend(items.iter());
@@ -2005,13 +2252,12 @@ fn collect_predicate_scoped_paths(
 
 fn collect_guard_scoped_paths(
     guard: &Guard,
-    shallow: &mut BTreeSet<ValuesPath>,
+    header: &mut BTreeSet<ValuesPath>,
+    interior: &mut BTreeSet<ValuesPath>,
     deep: &mut BTreeSet<ValuesPath>,
 ) {
     match guard {
-        Guard::Truthy { path }
-        | Guard::Not { path }
-        | Guard::Eq { path, value: _ }
+        Guard::Eq { path, value: _ }
         | Guard::NotEq { path, value: _ }
         | Guard::Absent { path }
         | Guard::MatchesPattern {
@@ -2020,12 +2266,6 @@ fn collect_guard_scoped_paths(
             templated: _,
         }
         | Guard::NotMatchesPattern { path, pattern: _ }
-        | Guard::RangeKeyPrefix { path, prefix: _ }
-        | Guard::RangeKeyEquals { path, key: _ }
-        | Guard::RangeKeyMatches { path, pattern: _ }
-        | Guard::Range { path }
-        | Guard::With { path }
-        | Guard::Default { path }
         | Guard::TypeIs {
             path,
             schema_type: _,
@@ -2035,20 +2275,30 @@ fn collect_guard_scoped_paths(
             schema_type: _,
         }
         | Guard::IntGt { path, bound: _ }
-        | Guard::IntLt { path, bound: _ }
+        | Guard::IntLt { path, bound: _ } => {
+            header.insert(path.clone());
+        }
+        Guard::Truthy { path }
+        | Guard::Not { path }
+        | Guard::RangeKeyPrefix { path, prefix: _ }
+        | Guard::RangeKeyEquals { path, key: _ }
+        | Guard::RangeKeyMatches { path, pattern: _ }
+        | Guard::Range { path }
+        | Guard::With { path }
+        | Guard::Default { path }
         | Guard::AtMostOneMember { path }
         | Guard::MinMembers { path, bound: _ }
         | Guard::HasKey { path, key: _ }
         | Guard::NotHasKey { path, key: _ } => {
-            shallow.insert(path.clone());
+            interior.insert(path.clone());
         }
         Guard::Or { paths } => {
-            shallow.extend(paths.iter().cloned());
+            interior.extend(paths.iter().cloned());
         }
         Guard::AnyOf { alternatives } => {
             for branch in alternatives {
                 for inner in branch {
-                    collect_guard_scoped_paths(inner, shallow, deep);
+                    collect_guard_scoped_paths(inner, header, interior, deep);
                 }
             }
         }
@@ -2147,7 +2397,8 @@ impl<'a, 'b, 'c> ConditionalInputCollector<'a, 'b, 'c> {
         if summary.overflow {
             collect_predicate_scoped_paths(
                 predicate,
-                &mut self.reads.unconditional_shallow,
+                &mut self.reads.unconditional_header,
+                &mut self.reads.unconditional_interior,
                 &mut self.reads.unconditional,
             );
         }
@@ -2168,19 +2419,28 @@ impl<'a, 'b, 'c> ConditionalInputCollector<'a, 'b, 'c> {
             if *guard == Predicate::True {
                 collect_predicate_scoped_paths(
                     predicate,
-                    &mut self.reads.unconditional_shallow,
+                    &mut self.reads.unconditional_header,
+                    &mut self.reads.unconditional_interior,
                     &mut self.reads.unconditional,
                 );
             } else {
-                let mut shallow = BTreeSet::new();
+                let mut header = BTreeSet::new();
+                let mut interior = BTreeSet::new();
                 let mut deep = BTreeSet::new();
-                collect_predicate_scoped_paths(predicate, &mut shallow, &mut deep);
-                if !shallow.is_empty() {
+                collect_predicate_scoped_paths(predicate, &mut header, &mut interior, &mut deep);
+                if !header.is_empty() {
                     self.reads
-                        .guarded_shallow
+                        .guarded_header
                         .entry(guard.clone())
                         .or_default()
-                        .extend(shallow);
+                        .extend(header);
+                }
+                if !interior.is_empty() {
+                    self.reads
+                        .guarded_interior
+                        .entry(guard.clone())
+                        .or_default()
+                        .extend(interior);
                 }
                 if !deep.is_empty() {
                     self.reads
@@ -2613,7 +2873,10 @@ fn json_matches_schema_type(value: &serde_json::Value, schema_type: &str) -> boo
 /// Evaluates whether a lowered validity `reach` guard holds on the chart's coalesced `values.yaml`
 /// defaults (`Some(true)` means `¬reach` is false on defaults). Returns `None` when a guard cannot
 /// be decided cheaply or exactly.
-fn guard_holds_on_defaults(guard: &ConditionalGuard, defaults: &serde_json::Value) -> Option<bool> {
+pub(super) fn guard_holds_on_defaults(
+    guard: &ConditionalGuard,
+    defaults: &serde_json::Value,
+) -> Option<bool> {
     let mut budget = 512_usize;
     guard_holds_on_defaults_inner(guard, defaults, &mut budget)
 }
@@ -2665,10 +2928,16 @@ fn guard_leaf_holds_on_defaults(
             })
         }
         ConditionalGuard::Eq { path, value } => eval_default_path(defaults, path, |current| {
-            Some(current.is_some_and(|item| json_equals_guard_value(item, value)))
+            Some(match current {
+                Some(item) => json_equals_guard_value(item, value),
+                None => *value == helm_schema_core::GuardValue::Null,
+            })
         }),
         ConditionalGuard::NotEq { path, value } => eval_default_path(defaults, path, |current| {
-            Some(current.is_none_or(|item| !json_equals_guard_value(item, value)))
+            Some(match current {
+                Some(item) => !json_equals_guard_value(item, value),
+                None => *value != helm_schema_core::GuardValue::Null,
+            })
         }),
         ConditionalGuard::Absent { path } => {
             eval_default_path(defaults, path, |current| Some(current.is_none()))

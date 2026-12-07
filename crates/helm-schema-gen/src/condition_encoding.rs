@@ -70,14 +70,12 @@ impl ConditionPolarity {
         }
     }
 
-    /// Canonical polarity for an analysis-validity node: top-level positive claims use `Narrow`
-    /// via `conjunct_fragment`; nested positive claims stay in `Widen` (enforcing `ok`-bearing
-    /// atoms even when reach is necessary-only while preserving baseline handling of `ok = None`
-    /// atoms); negated positions widen validity (`NegatedTerminal`).
+    /// Canonical polarity for an analysis-validity node: positive claims (both top-level and
+    /// nested under `AllOf`/`AnyOf`) narrow (`Narrow`) so an unstated `ok` is never dropped as
+    /// valid; negated positions widen validity (`NegatedTerminal`).
     fn for_validity(self) -> Self {
         match self {
-            Self::Widen => Self::Widen,
-            Self::Narrow => Self::Narrow,
+            Self::Widen | Self::Narrow => Self::Narrow,
             Self::NegatedClaim | Self::NegatedTerminal => Self::NegatedTerminal,
             Self::Exact => Self::Exact,
         }
@@ -840,13 +838,7 @@ impl ConditionFragmentCache {
         let mut encode = |guard: Option<&ConditionalGuard>, polarity| {
             guard.and_then(|guard| self.fragment(guard, ancestor, values, absence, polarity))
         };
-        let (reach_polarity, ok_polarity) = match polarity {
-            ConditionPolarity::Widen => (
-                ConditionPolarity::NegatedTerminal,
-                ConditionPolarity::Narrow,
-            ),
-            _ => (polarity.flipped(), polarity),
-        };
+        let (reach_polarity, ok_polarity) = (polarity.flipped(), polarity);
         let not_reach = if always_reached {
             Some(SchemaNode::foreign(Value::Bool(false)))
         } else {
@@ -854,7 +846,7 @@ impl ConditionFragmentCache {
         };
         let ok = encode(lowered.ok.as_ref(), ok_polarity);
         let body = match polarity {
-            ConditionPolarity::Narrow | ConditionPolarity::Exact => {
+            ConditionPolarity::Widen | ConditionPolarity::Narrow | ConditionPolarity::Exact => {
                 let alternatives = not_reach.into_iter().chain(ok).collect::<Vec<_>>();
                 Some(if alternatives.is_empty() {
                     let _bound = tracing::debug_span!(
@@ -867,10 +859,6 @@ impl ConditionFragmentCache {
                     SchemaNode::any_of(alternatives)
                 })
             }
-            ConditionPolarity::Widen => ok.map(|ok| {
-                let alternatives = not_reach.into_iter().chain(Some(ok)).collect::<Vec<_>>();
-                SchemaNode::any_of(alternatives)
-            }),
             ConditionPolarity::NegatedClaim | ConditionPolarity::NegatedTerminal => {
                 match (not_reach, ok) {
                     (Some(not_reach), Some(ok)) if atom.exact_reach() => {

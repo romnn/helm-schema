@@ -380,6 +380,56 @@ impl State {
         Some(action_free)
     }
 
+    fn opaque_write_scope(
+        &self,
+        argument: &Value,
+        scopes: &[helm_schema_core::ValuesPath],
+    ) -> super::validity::OpaqueWriteScope {
+        let owner_subchart = super::operations::instance_values_path(argument, self)
+            .filter(|path| path.segments().next().is_some());
+        let exec_subchart = super::operations::executing_values_path(self)
+            .filter(|path| path.segments().next().is_some());
+        let in_subchart = owner_subchart.is_some() || exec_subchart.is_some();
+        let subchart_own_scope_only = owner_subchart
+            .as_ref()
+            .is_some_and(|owner| scopes == std::slice::from_ref(owner));
+        let reaches_shared_global = owner_subchart.is_some()
+            || exec_subchart.as_ref().is_some_and(|owner| {
+                let mut subchart_global = owner.clone();
+                subchart_global.push("global");
+                scopes.iter().any(|scope| {
+                    scope == owner
+                        || owner.is_descendant_of(scope)
+                        || scope == &subchart_global
+                        || scope.is_descendant_of(&subchart_global)
+                })
+            });
+        super::validity::OpaqueWriteScope {
+            in_subchart,
+            subchart_own_scope_only,
+            reaches_shared_global,
+        }
+    }
+
+    fn record_shared_global_atom(
+        &mut self,
+        reach: &helm_schema_core::Predicate,
+        exact_reach: bool,
+        reaches_shared_global: bool,
+    ) {
+        if reaches_shared_global {
+            self.validity = self.heap.arena.append_validity_scopes(
+                &self.validity,
+                &[super::validity::shared_nested_global_scope()],
+                super::validity::Atom {
+                    reach: reach.clone(),
+                    exact_reach,
+                    ok: None,
+                },
+            );
+        }
+    }
+
     /// Records an unknown `tpl` call (ADR 0072 §2, §5): leaves the heap untouched and appends
     /// `reach ⇒ ok` to the validity chains of the scopes `argument` may write, or directs the
     /// caller to widen only the subchart's own `.Values` subtree or `argument`'s full reach.
@@ -415,41 +465,52 @@ impl State {
             }
             super::operations::TplWriteEffect::Scoped(scopes) => scopes,
         };
+        let write_scope = self.opaque_write_scope(argument, &scopes);
+        let mut record_scopes = scopes;
+        if write_scope.reaches_shared_global {
+            record_scopes.push(super::validity::shared_nested_global_scope());
+        }
         let exact_reach = self.active.exported_coverage_exact();
         if self
             .heap
             .arena
-            .validity_covers_atom(&self.validity, &scopes, &reach, ok.as_ref())
+            .validity_covers_atom(&self.validity, &record_scopes, &reach, ok.as_ref())
         {
             return OpaqueTplWrite::Retained;
         }
-        let owner_subchart = super::operations::instance_values_path(argument, self)
-            .filter(|path| path.segments().next().is_some());
-        let in_subchart = owner_subchart.is_some()
-            || super::operations::executing_values_path(self)
-                .is_some_and(|path| path.segments().next().is_some());
-        let subchart_own_scope_only = owner_subchart
-            .as_ref()
-            .is_some_and(|owner| scopes.as_slice() == [owner.clone()]);
         if ok.is_none() {
             if super::operations::tpl_context_already_widened(argument, self) {
-                return if subchart_own_scope_only {
+                self.record_shared_global_atom(
+                    &reach,
+                    exact_reach,
+                    write_scope.reaches_shared_global,
+                );
+                return if write_scope.subchart_own_scope_only {
                     OpaqueTplWrite::Retained
                 } else {
                     OpaqueTplWrite::WidenArgument
                 };
             }
-            if reach == helm_schema_core::Predicate::True {
-                return OpaqueTplWrite::WidenArgument;
-            }
-            if (!in_subchart || exact_reach)
-                && let Some(enabled) = self.heap.arena.instance_enabled.borrow().as_ref()
-                && super::validity::predicate_implies(
-                    enabled,
+            let enabled_implies_reach = (!write_scope.in_subchart || exact_reach)
+                && self
+                    .heap
+                    .arena
+                    .instance_enabled
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|enabled| {
+                        super::validity::predicate_implies(
+                            enabled,
+                            &reach,
+                            &self.heap.arena.predicate_memo,
+                        )
+                    });
+            if reach == helm_schema_core::Predicate::True || enabled_implies_reach {
+                self.record_shared_global_atom(
                     &reach,
-                    &self.heap.arena.predicate_memo,
-                )
-            {
+                    exact_reach,
+                    write_scope.reaches_shared_global,
+                );
                 return OpaqueTplWrite::WidenArgument;
             }
         }
@@ -460,18 +521,23 @@ impl State {
         };
         match self.heap.arena.append_validity_if_satisfiable(
             &self.validity,
-            &scopes,
+            &record_scopes,
             atom,
-            in_subchart,
-            subchart_own_scope_only,
+            write_scope,
             db.chart_defaults(),
         ) {
             super::validity::AppendValidity::Appended(next) => {
                 self.validity = next;
                 OpaqueTplWrite::Retained
             }
-            super::validity::AppendValidity::WidenValues => OpaqueTplWrite::WidenInstanceValues,
-            super::validity::AppendValidity::Unsatisfiable => OpaqueTplWrite::WidenArgument,
+            super::validity::AppendValidity::WidenValues(next) => {
+                self.validity = next;
+                OpaqueTplWrite::WidenInstanceValues
+            }
+            super::validity::AppendValidity::Unsatisfiable(next) => {
+                self.validity = next;
+                OpaqueTplWrite::WidenArgument
+            }
         }
     }
 

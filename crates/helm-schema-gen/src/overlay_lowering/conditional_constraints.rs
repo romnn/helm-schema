@@ -111,23 +111,81 @@ pub(super) fn conditional_ancestor_segments(
     guards: &[ConditionalGuard],
 ) -> Vec<String> {
     let mut shared_prefix = target_segments.to_vec();
+    let mut visited = ahash::AHashSet::new();
     for guard in guards {
-        let paths = match guard {
-            ConditionalGuard::Validity(head) => Cow::Borrowed(head.value_paths_ref()),
-            _ => Cow::Owned(guard.value_paths()),
-        };
-        for path in paths.iter() {
-            let guard_path = path
-                .segments()
-                .map(helm_schema_core::Segment::encode_component)
-                .collect::<Vec<_>>();
-            shared_prefix.truncate(common_prefix_len(&shared_prefix, &guard_path));
-            if shared_prefix.is_empty() {
-                return shared_prefix;
-            }
+        narrow_ancestor_prefix_for_guard(guard, &mut shared_prefix, &mut visited);
+        if shared_prefix.is_empty() {
+            return shared_prefix;
         }
     }
     shared_prefix
+}
+
+fn narrow_ancestor_prefix_for_paths<'path>(
+    paths: impl IntoIterator<Item = &'path ValuesPath>,
+    shared_prefix: &mut Vec<String>,
+) {
+    for path in paths {
+        let guard_path = path
+            .segments()
+            .map(helm_schema_core::Segment::encode_component)
+            .collect::<Vec<_>>();
+        shared_prefix.truncate(common_prefix_len(shared_prefix, &guard_path));
+        if shared_prefix.is_empty() {
+            return;
+        }
+    }
+}
+
+fn narrow_ancestor_prefix_for_guard(
+    guard: &ConditionalGuard,
+    shared_prefix: &mut Vec<String>,
+    visited: &mut ahash::AHashSet<crate::condition_encoding::CompoundGuardId>,
+) {
+    if shared_prefix.is_empty() {
+        return;
+    }
+    if let Some(id) = crate::condition_encoding::CompoundGuardId::of(guard)
+        && !visited.insert(id)
+    {
+        return;
+    }
+    match guard {
+        ConditionalGuard::Validity(head) => {
+            narrow_ancestor_prefix_for_paths(head.value_paths_ref(), shared_prefix);
+        }
+        ConditionalGuard::Not(inner) => {
+            narrow_ancestor_prefix_for_guard(inner, shared_prefix, visited);
+        }
+        ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
+            for child in guards.iter() {
+                narrow_ancestor_prefix_for_guard(child, shared_prefix, visited);
+                if shared_prefix.is_empty() {
+                    return;
+                }
+            }
+        }
+        ConditionalGuard::Requirement(graph) => {
+            for test in graph.guards() {
+                narrow_ancestor_prefix_for_guard(test, shared_prefix, visited);
+                if shared_prefix.is_empty() {
+                    return;
+                }
+            }
+        }
+        ConditionalGuard::Decision(graph) => {
+            for decision in graph.decisions() {
+                narrow_ancestor_prefix_for_guard(&decision.test, shared_prefix, visited);
+                if shared_prefix.is_empty() {
+                    return;
+                }
+            }
+        }
+        _ => {
+            let paths = guard.value_paths();
+            narrow_ancestor_prefix_for_paths(&paths, shared_prefix);
+        }
+    }
 }
 
 pub(super) fn guards_supported_for_conditional_lowering(

@@ -68,13 +68,14 @@ impl Layers {
         }
     }
 
-    /// Whether every live arm of this layer tree under `guard` has an unknown (widened) base.
+    /// Whether every live arm of this layer tree under `guard` has an unknown (widened) base and
+    /// no concrete merge layers applied over it.
     pub(super) fn is_widened_under(
         &self,
         guard: &super::guard::RuntimeGuard,
         depth: usize,
     ) -> bool {
-        if depth == 0 {
+        if depth == 0 || !self.merges.is_empty() {
             return false;
         }
         match &self.base {

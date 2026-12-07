@@ -2482,3 +2482,79 @@ fn conditional_guard_conversion_preserves_self_dispatch_and_member_bound() -> ey
     }
     Ok(())
 }
+
+/// Law (`review-fix-1` #5): chart-authored `kindIs "map"` guards must survive in
+/// `evidence.guard_predicates` on a `GoFormattedMap` row, while plain `note: {{ .Values.x }}`
+/// must not invent synthetic `TypeIs(x, "object"|"array")` entries in `guard_predicates`.
+#[test]
+fn chart_authored_kind_is_map_guard_survives_on_go_formatted_row() -> eyre::Result<()> {
+    let expected_type_is = ConditionalGuard::TypeIs {
+        path: conditional_path("x"),
+        schema_type: "object".to_owned(),
+    };
+    // A `GoFormattedMap` row carrying a chart-authored `TypeIs(x, "object")` guard must retain
+    // that guard in `evidence.guard_predicates` (no post-hoc filter dropping self-`TypeIs`).
+    let row_only_signals = signals_for(vec![ContractUse::new(
+        conditional_path("x"),
+        YamlPath(vec!["data".to_owned(), "note".to_owned()]),
+        ValueKind::GoFormattedMap,
+        vec![Guard::TypeIs {
+            path: conditional_path("x"),
+            schema_type: "object".to_owned(),
+        }],
+        None,
+    )]);
+    let row_only_evidence = row_only_signals
+        .evidence_for(&conditional_path("x"))
+        .ok_or_eyre("missing evidence for GoFormattedMap row")?;
+    assert!(
+        row_only_evidence
+            .guard_predicates
+            .contains(&expected_type_is),
+        "chart-authored TypeIs(x, \"object\") on GoFormattedMap was dropped post-hoc: {:?}",
+        row_only_evidence.guard_predicates
+    );
+
+    let guarded_signals = signals_for_template(indoc::indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: law
+        data:
+          {{- if kindIs "map" .Values.x }}
+          note: {{ .Values.x }}
+          {{- end }}
+    "#});
+    let guarded_evidence = guarded_signals
+        .evidence_for(&conditional_path("x"))
+        .ok_or_eyre("missing evidence for guarded x")?;
+    assert!(
+        guarded_evidence
+            .guard_predicates
+            .contains(&expected_type_is),
+        "chart-authored kindIs \"map\" guard was dropped: {:?}",
+        guarded_evidence.guard_predicates
+    );
+
+    let plain_signals = signals_for_template(indoc::indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: law
+        data:
+          note: {{ .Values.x }}
+    "});
+    let plain_evidence = plain_signals
+        .evidence_for(&conditional_path("x"))
+        .ok_or_eyre("missing evidence for plain x")?;
+    assert!(
+        !plain_evidence.guard_predicates.iter().any(|guard| matches!(
+            guard,
+            ConditionalGuard::TypeIs { path, schema_type }
+                if path == &conditional_path("x") && matches!(schema_type.as_str(), "object" | "array")
+        )),
+        "plain scalar formatting leaked synthetic TypeIs into guard_predicates: {:?}",
+        plain_evidence.guard_predicates
+    );
+    Ok(())
+}

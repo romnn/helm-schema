@@ -3816,16 +3816,19 @@ pub(super) fn widen_instance_values(
         if release_id.as_ref() == Some(&id) {
             continue;
         }
-        let foreign = input_paths.get(&id).is_some_and(|path| !in_subtree(path))
-            || instance_objects
-                .get(&id)
-                .is_some_and(|path| !in_subtree(path));
+        let foreign = input_paths.get(&id).is_some_and(|path| {
+            !in_subtree(path) && !super::validity::path_is_shared_global_container(path)
+        }) || instance_objects
+            .get(&id)
+            .is_some_and(|path| !in_subtree(path));
         if !foreign {
             objects.insert(id);
         }
     }
     for id in state.heap.version.store.objects() {
-        if input_paths.get(&id).is_some_and(in_subtree) {
+        if input_paths.get(&id).is_some_and(|path| {
+            in_subtree(path) || super::validity::path_is_shared_global_container(path)
+        }) {
             objects.insert(id);
         }
     }
@@ -3885,17 +3888,34 @@ pub(super) fn instance_values_object(argument: &Value, state: &State) -> Option<
     Some(values.clone())
 }
 
-/// Returns `true` when `argument` is a map (or chart-instance context) whose mutable target
-/// map is already widened on every live arm of `state.active`, so widening it again via
-/// [`opaque_call`] loses no further heap precision and avoids appending spurious validity atoms
-/// produced by reading already-widened values.
-pub(super) fn tpl_context_already_widened(argument: &Value, state: &State) -> bool {
-    // Only skip recording validity atoms when `argument` is an actual chart-instance root whose
-    // own `.Values` map is already widened. A loop-widened local `deepCopy .` must not trigger
-    // `opaque_call` fallback onto the enclosing chart instance.
-    if instance_values_path(argument, state).is_none() {
+fn field_is_unknown_under(field: &Field, guard: &super::guard::RuntimeGuard, depth: usize) -> bool {
+    if depth == 0 {
         return false;
     }
+    match field {
+        Field::Unknown => true,
+        Field::Absent | Field::Present(_) => false,
+        Field::Select { decision, yes, no } => match guard.implies_test(decision) {
+            Some(true) => field_is_unknown_under(yes, guard, depth - 1),
+            Some(false) => field_is_unknown_under(no, guard, depth - 1),
+            None => {
+                field_is_unknown_under(yes, guard, depth - 1)
+                    && field_is_unknown_under(no, guard, depth - 1)
+            }
+        },
+    }
+}
+
+/// Returns `true` when `argument` is a chart-instance root whose own `.Values` map and every
+/// mutable object in its instance subtree are already completely widened (no exact fields or
+/// concrete merge layers written since widening) on every live arm of `state.active`.
+pub(super) fn tpl_context_already_widened(argument: &Value, state: &State) -> bool {
+    // Only skip recording validity atoms when `argument` is an actual chart-instance root whose
+    // own `.Values` subtree is already widened. A loop-widened local `deepCopy .` must not trigger
+    // `opaque_call` fallback onto the enclosing chart instance.
+    let Some(owner) = instance_values_path(argument, state) else {
+        return false;
+    };
     let ValueNode::Leaf(Leaf {
         datum: Datum::Map {
             view: _,
@@ -3916,41 +3936,61 @@ pub(super) fn tpl_context_already_widened(argument: &Value, state: &State) -> bo
                 inputs: _,
                 reachable: _,
             } => true,
-            ObjectData::Map {
-                fields: _,
-                remainder,
-            } => super::layers::remainder_is_widened(remainder, &guard),
+            ObjectData::Map { fields, remainder } => {
+                super::layers::remainder_is_widened(remainder, &guard)
+                    && fields
+                        .values()
+                        .all(|field| field_is_unknown_under(field, &guard, 32))
+            }
             ObjectData::Strings(_) | ObjectData::Opaque { reachable: _ } => false,
         }
     };
-    if is_object_widened(target) {
-        return true;
+    let root_or_values_widened = if is_object_widened(target) {
+        true
+    } else {
+        let Some(object) = state.heap.version.borrowed_object(target) else {
+            return false;
+        };
+        // An instance root map (`$`) is read-only at its top-level struct; check its `.Values` map.
+        let ObjectData::Map {
+            fields,
+            remainder: _,
+        } = &object.data
+        else {
+            return false;
+        };
+        let Some(Field::Present(values)) = fields.get("Values") else {
+            return false;
+        };
+        let ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Map {
+                    view: _,
+                    target: Some(values_target),
+                },
+            origin: _,
+        }) = values.node.as_ref()
+        else {
+            return false;
+        };
+        is_object_widened(values_target)
+    };
+    if !root_or_values_widened {
+        return false;
     }
-    let Some(object) = state.heap.version.borrowed_object(target) else {
-        return false;
-    };
-    // An instance root map (`$`) is read-only at its top-level struct; check its `.Values` map.
-    let ObjectData::Map {
-        fields,
-        remainder: _,
-    } = &object.data
-    else {
-        return false;
-    };
-    let Some(Field::Present(values)) = fields.get("Values") else {
-        return false;
-    };
-    let ValueNode::Leaf(Leaf {
-        datum: Datum::Map {
-            view: _,
-            target: Some(values_target),
-        },
-        origin: _,
-    }) = values.node.as_ref()
-    else {
-        return false;
-    };
-    is_object_widened(values_target)
+    let in_subtree =
+        |path: &helm_schema_core::ValuesPath| path == &owner || path.is_descendant_of(&owner);
+    let input_paths = state.heap.arena.input_paths.borrow();
+    let read_only = state.heap.arena.read_only_objects.borrow();
+    state.heap.version.store.objects().into_iter().all(|id| {
+        if read_only.contains(&id) {
+            return true;
+        }
+        let in_scope = input_paths.get(&id).is_some_and(|path| {
+            in_subtree(path) || super::validity::path_is_shared_global_container(path)
+        });
+        !in_scope || is_object_widened(&id)
+    })
 }
 
 /// The values path of the chart instance whose root map is `root`.

@@ -46,6 +46,34 @@
     {
       "additionalProperties": {},
       "properties": {
+        "applicationsets": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "additionalProperties": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more@2"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "items": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more@2"
+              },
+              "type": "array"
+            }
+          ],
+          "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
         "projects": {
           "anyOf": [
             {
@@ -78,6 +106,62 @@
             },
             {
               "$ref": "#/definitions/constrains~1@*.additionalAnnotations+@*.additionalAnnotations:t+@*:t"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "applicationsets": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more"
+              },
+              "type": "array"
+            },
+            {
+              "additionalProperties": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more"
+              },
+              "type": "object"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "applicationsets": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+40more"
+              },
+              "type": "array"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "additionalProperties": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+40more"
+              },
+              "type": "object"
             },
             {
               "type": "null"
@@ -290,204 +374,6 @@
       }
     },
     {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1applicationsets"
-              },
-              {
-                "properties": {
-                  "applicationsets": {
-                    "propertyNames": {
-                      "pattern": "^(?:(?:[\\x20])*)$",
-                      "type": "string"
-                    },
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "applicationsets"
-                ],
-                "type": "object"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1applicationsets"
-              },
-              {
-                "properties": {
-                  "applicationsets": {
-                    "propertyNames": {
-                      "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20@2"
-                    },
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "applicationsets"
-                ],
-                "type": "object"
-              }
-            ]
-          },
-          {
-            "properties": {
-              "applicationsets": {
-                "propertyNames": {
-                  "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20"
-                },
-                "type": "object"
-              }
-            },
-            "required": [
-              "applicationsets"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1applicationsets@2"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "applicationsets": {
-                "anyOf": [
-                  {
-                    "items": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more"
-                        }
-                      ]
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "additionalProperties": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more"
-                        }
-                      ]
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "applicationsets": {
-                "anyOf": [
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+40more"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "items": {
-                      "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+40more"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "applicationsets": {
-                "anyOf": [
-                  {
-                    "items": {
-                      "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+41more"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+41more"
-                    },
-                    "type": "object"
-                  }
-                ],
-                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "applicationsets": {
-                "anyOf": [
-                  {
-                    "items": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more@2"
-                        }
-                      ]
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "additionalProperties": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more@2"
-                        }
-                      ]
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
       "additionalProperties": {},
       "properties": {
         "applicationsets": {
@@ -509,6 +395,34 @@
             },
             {
               "type": "null"
+            }
+          ],
+          "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "applicationsets": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "additionalProperties": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+41more"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "items": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+41more"
+              },
+              "type": "array"
             }
           ],
           "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
@@ -892,60 +806,6 @@
       },
       "type": "array"
     },
-    "constrains/additionalAnnotations": {
-      "anyOf": [
-        {
-          "properties": {
-            "additionalAnnotations": {
-              "type": "object"
-            }
-          },
-          "required": [
-            "additionalAnnotations"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "additionalAnnotations": {
-              "type": "array"
-            }
-          },
-          "required": [
-            "additionalAnnotations"
-          ],
-          "type": "object"
-        }
-      ]
-    },
-    "constrains/additionalAnnotations+additionalAnnotations:t": {
-      "anyOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1additionalAnnotations:t"
-          }
-        },
-        {
-          "not": {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalAnnotations@2"
-              }
-            ]
-          }
-        }
-      ]
-    },
     "constrains/additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+40more": {
       "allOf": [
         {
@@ -956,11 +816,19 @@
             "allOf": [
               {
                 "not": {
+                  "$ref": "#/definitions/constrains~1additionalAnnotations:t@3"
+                }
+              },
+              {
+                "not": {
                   "$ref": "#/definitions/constrains~1templatePatch:t@2"
                 }
               },
               {
-                "$ref": "#/definitions/constrains~1group-6"
+                "$ref": "#/definitions/constrains~1group-15"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-14"
               },
               {
                 "$ref": "#/definitions/constrains~1template.spec.ignoreDifferences:t@2"
@@ -976,8 +844,16 @@
     "constrains/additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+41more": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalLabels+finalizers+generators+goTemplate+21more"
+        },
+        {
           "if": {
             "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1additionalAnnotations:t@3"
+                }
+              },
               {
                 "not": {
                   "$ref": "#/definitions/constrains~1template.spec.ignoreDifferences:t@2"
@@ -989,7 +865,10 @@
                 }
               },
               {
-                "$ref": "#/definitions/constrains~1group-6"
+                "$ref": "#/definitions/constrains~1group-15"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-14"
               },
               {
                 "$ref": "#/definitions/constrains~1template.spec.info:t@2"
@@ -999,20 +878,19 @@
           "then": {
             "$ref": "#/definitions/constrains~1goTemplate"
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalLabels+finalizers+generators+goTemplate+21more"
         }
       ]
     },
     "constrains/additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalLabels+finalizers+generators+goTemplate+21more"
-        },
-        {
           "if": {
             "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1additionalAnnotations:t@3"
+                }
+              },
               {
                 "not": {
                   "$ref": "#/definitions/constrains~1template.spec.ignoreDifferences:t@2"
@@ -1029,16 +907,22 @@
                 }
               },
               {
-                "$ref": "#/definitions/constrains~1group-6"
+                "$ref": "#/definitions/constrains~1group-15"
               },
               {
-                "$ref": "#/definitions/constrains~1template.spec.sourceHydrator:t"
+                "$ref": "#/definitions/constrains~1group-14"
+              },
+              {
+                "$ref": "#/definitions/constrains~1template.spec.sourceHydrator:t@2"
               }
             ]
           },
           "then": {
             "$ref": "#/definitions/constrains~1goTemplate"
           }
+        },
+        {
+          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalLabels+finalizers+generators+goTemplate+21more"
         }
       ]
     },
@@ -1049,12 +933,17 @@
             "allOf": [
               {
                 "not": {
+                  "$ref": "#/definitions/constrains~1additionalAnnotations:t@3"
+                }
+              },
+              {
+                "not": {
                   "$ref": "#/definitions/constrains~1template.spec.ignoreDifferences:t@2"
                 }
               },
               {
                 "not": {
-                  "$ref": "#/definitions/constrains~1template.spec.sourceHydrator:t"
+                  "$ref": "#/definitions/constrains~1template.spec.sourceHydrator:t@2"
                 }
               },
               {
@@ -1068,7 +957,10 @@
                 }
               },
               {
-                "$ref": "#/definitions/constrains~1group-6"
+                "$ref": "#/definitions/constrains~1group-15"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-14"
               },
               {
                 "$ref": "#/definitions/constrains~1template.spec.syncPolicy:t"
@@ -1081,172 +973,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1additionalAnnotations+additionalLabels+finalizers+generators+goTemplate+21more"
-        }
-      ]
-    },
-    "constrains/additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+10more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1signatureKeys:t@2"
-        }
-      ]
-    },
-    "constrains/additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+11more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1signatureKeys:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1sourceNamespaces:t"
-        }
-      ]
-    },
-    "constrains/additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+12more": {
-      "allOf": [
-        {
-          "properties": {
-            "syncWindows": {
-              "$ref": "#/definitions/t"
-            }
-          },
-          "required": [
-            "syncWindows"
-          ],
-          "type": "object"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1sourceNamespaces:t"
-          }
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1signatureKeys:t"
-        }
-      ]
-    },
-    "constrains/additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+8more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-5"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-4"
-        },
-        {
-          "$ref": "#/definitions/constrains~1orphanedResources:t@2"
-        }
-      ]
-    },
-    "constrains/additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+9more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-5"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1roles:t@2"
-        }
-      ]
-    },
-    "constrains/additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+15more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-1"
-        },
-        {
-          "$ref": "#/definitions/constrains~1template+template=null"
-        },
-        {
-          "$ref": "#/definitions/constrains~1template.metadata+template.metadata=null"
-        },
-        {
-          "$ref": "#/definitions/constrains~1template.spec+template.spec=null"
-        },
-        {
-          "$ref": "#/definitions/constrains~1templatePatch:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1template.spec.ignoreDifferences:t@2"
-        }
-      ]
-    },
-    "constrains/additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+16more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-0"
-        },
-        {
-          "$ref": "#/definitions/constrains~1template.spec.info:t@2"
-        }
-      ]
-    },
-    "constrains/additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+17more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-0"
-        },
-        {
-          "$ref": "#/definitions/constrains~1template.spec.info:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1template.spec.sourceHydrator:t"
-        }
-      ]
-    },
-    "constrains/additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+17more@2": {
-      "allOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1template.spec.sourceHydrator:t"
-          }
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-0"
-        },
-        {
-          "$ref": "#/definitions/constrains~1template.spec.info:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1template.spec.syncPolicy:t"
-        }
-      ]
-    },
-    "constrains/additionalAnnotations+additionalAnnotations:t@2": {
-      "anyOf": [
-        {
-          "not": {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations:t"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalAnnotations@2"
-              }
-            ]
-          }
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1additionalAnnotations:t"
-          }
         }
       ]
     },
@@ -1285,6 +1011,53 @@
           "type": "array"
         }
       ]
+    },
+    "constrains/additionalAnnotations+additionalLabels+finalizers+generators+goTemplate+18more": {
+      "additionalProperties": {},
+      "properties": {
+        "additionalAnnotations": {
+          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalLabels+clusterResourceBlacklist+14more~1anyOf~1array+object"
+        },
+        "additionalLabels": {},
+        "finalizers": {},
+        "generators": {},
+        "goTemplate": {},
+        "goTemplateOptions": {},
+        "ignoreApplicationDifferences": {},
+        "namespace": {},
+        "strategy": {},
+        "syncPolicy": {},
+        "template": {
+          "additionalProperties": {},
+          "properties": {
+            "metadata": {
+              "additionalProperties": {},
+              "properties": {
+                "annotations": {
+                  "$ref": "#/definitions/constrains~1additionalAnnotations+additionalLabels+clusterResourceBlacklist+14more~1anyOf~1array+object"
+                },
+                "labels": {},
+                "name": {},
+                "namespace": {}
+              }
+            },
+            "spec": {
+              "additionalProperties": {},
+              "properties": {
+                "destination": {},
+                "ignoreDifferences": {},
+                "info": {},
+                "project": {},
+                "source": {},
+                "sourceHydrator": {},
+                "sources": {},
+                "syncPolicy": {}
+              }
+            }
+          }
+        },
+        "templatePatch": {}
+      }
     },
     "constrains/additionalAnnotations+additionalLabels+finalizers+generators+goTemplate+21more": {
       "anyOf": [
@@ -1617,29 +1390,17 @@
       }
     },
     "constrains/additionalAnnotations:t": {
+      "$ref": "#/definitions/constrains~1additionalAnnotations:t@3"
+    },
+    "constrains/additionalAnnotations:t@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1additionalAnnotations:t@3"
+      }
+    },
+    "constrains/additionalAnnotations:t@3": {
       "properties": {
         "additionalAnnotations": {
           "$ref": "#/definitions/t"
-        }
-      },
-      "required": [
-        "additionalAnnotations"
-      ],
-      "type": "object"
-    },
-    "constrains/additionalAnnotations@2": {
-      "properties": {
-        "additionalAnnotations": {
-          "anyOf": [
-            {
-              "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-              "type": "string"
-            },
-            {
-              "exclusiveMinimum": 0,
-              "type": "integer"
-            }
-          ]
         }
       },
       "required": [
@@ -1700,22 +1461,6 @@
           ]
         }
       }
-    },
-    "constrains/applicationsets": {
-      "not": {
-        "$ref": "#/definitions/constrains~1applicationsets@2"
-      }
-    },
-    "constrains/applicationsets@2": {
-      "properties": {
-        "applicationsets": {
-          "type": "array"
-        }
-      },
-      "required": [
-        "applicationsets"
-      ],
-      "type": "object"
     },
     "constrains/clusterResourceBlacklist:t": {
       "properties": {
@@ -1805,71 +1550,56 @@
     "constrains/group-0": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-1"
+          "$ref": "#/definitions/constrains~1template.spec.info:t"
         },
         {
-          "$ref": "#/definitions/constrains~1template+template=null"
+          "$ref": "#/definitions/constrains~1template.spec.syncPolicy:t"
         },
         {
-          "$ref": "#/definitions/constrains~1template.metadata+template.metadata=null"
-        },
-        {
-          "$ref": "#/definitions/constrains~1template.spec+template.spec=null"
-        },
-        {
-          "$ref": "#/definitions/constrains~1templatePatch:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1template.spec.ignoreDifferences:t"
+          "$ref": "#/definitions/constrains~1template.spec.sourceHydrator:t"
         }
       ]
     },
     "constrains/group-1": {
       "allOf": [
         {
-          "$ref": "#/definitions/t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1generators:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1goTemplate?"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-8"
-        },
-        {
           "$ref": "#/definitions/constrains~1group-7"
-        }
-      ]
-    },
-    "constrains/group-2": {
-      "allOf": [
+        },
         {
-          "$ref": "#/definitions/constrains~1group-5"
+          "$ref": "#/definitions/constrains~1group-4"
         },
         {
           "$ref": "#/definitions/constrains~1group-3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1roles:t"
         }
       ]
     },
-    "constrains/group-3": {
+    "constrains/group-10": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-4"
+          "$ref": "#/definitions/constrains~1group-13"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-11"
+        },
+        {
+          "$ref": "#/definitions/constrains~1roles:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1signatureKeys:t"
+        }
+      ]
+    },
+    "constrains/group-11": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-12"
         },
         {
           "$ref": "#/definitions/constrains~1orphanedResources:t"
         }
       ]
     },
-    "constrains/group-4": {
+    "constrains/group-12": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1namespaceResourceBlacklist:t"
@@ -1885,13 +1615,13 @@
         }
       ]
     },
-    "constrains/group-5": {
+    "constrains/group-13": {
       "allOf": [
         {
           "$ref": "#/definitions/t"
         },
         {
-          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t@2"
+          "$ref": "#/definitions/constrains~1additionalAnnotations:t@2"
         },
         {
           "$ref": "#/definitions/constrains~1clusterResourceBlacklist:t"
@@ -1907,7 +1637,17 @@
         }
       ]
     },
-    "constrains/group-6": {
+    "constrains/group-14": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1template.metadata+template.metadata=null@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1template.spec+template.spec=null@2"
+        }
+      ]
+    },
+    "constrains/group-15": {
       "allOf": [
         {
           "$ref": "#/definitions/t"
@@ -1919,29 +1659,23 @@
           "$ref": "#/definitions/constrains~1goTemplate?"
         },
         {
-          "$ref": "#/definitions/constrains~1group-8"
+          "$ref": "#/definitions/constrains~1group-17"
         },
         {
-          "$ref": "#/definitions/constrains~1group-7"
+          "$ref": "#/definitions/constrains~1group-16"
         },
         {
-          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t"
+          "$ref": "#/definitions/constrains~1additionalAnnotations:t@3"
         },
         {
           "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true"
         },
         {
           "$ref": "#/definitions/constrains~1template+template=null@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1template.metadata+template.metadata=null@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1template.spec+template.spec=null@2"
         }
       ]
     },
-    "constrains/group-7": {
+    "constrains/group-16": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1template.metadata.namespace:t"
@@ -1957,7 +1691,7 @@
         }
       ]
     },
-    "constrains/group-8": {
+    "constrains/group-17": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1goTemplateOptions:t"
@@ -1970,6 +1704,110 @@
         },
         {
           "$ref": "#/definitions/constrains~1syncPolicy:t"
+        }
+      ]
+    },
+    "constrains/group-2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-7"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-6"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-3"
+        }
+      ]
+    },
+    "constrains/group-3": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-5"
+        },
+        {
+          "$ref": "#/definitions/constrains~1template.spec.ignoreDifferences:t"
+        }
+      ]
+    },
+    "constrains/group-4": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1additionalAnnotations:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-6"
+        }
+      ]
+    },
+    "constrains/group-5": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1template.spec+template.spec=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1templatePatch:t"
+        }
+      ]
+    },
+    "constrains/group-6": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1template+template=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1template.metadata+template.metadata=null"
+        }
+      ]
+    },
+    "constrains/group-7": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1additionalAnnotations:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1generators:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1goTemplate?"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-17"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-16"
+        }
+      ]
+    },
+    "constrains/group-8": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-13"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-9"
+        },
+        {
+          "$ref": "#/definitions/constrains~1roles:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1signatureKeys:t"
+        }
+      ]
+    },
+    "constrains/group-9": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-12"
+        },
+        {
+          "$ref": "#/definitions/constrains~1additionalAnnotations:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1orphanedResources:t"
         }
       ]
     },
@@ -2096,7 +1934,8 @@
         {
           "properties": {
             "namespace": {
-              "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20"
+              "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
+              "type": "string"
             }
           },
           "required": [
@@ -2223,7 +2062,8 @@
         {
           "properties": {
             "namespace": {
-              "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20@2"
+              "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*)$",
+              "type": "string"
             }
           },
           "required": [
@@ -2310,20 +2150,12 @@
       },
       "type": "object"
     },
-    "constrains/namespace+namespace:t+namespace=false+namespace=null+namespace=true/string;pattern-x20": {
-      "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
-      "type": "string"
-    },
     "constrains/namespace+namespace:t+namespace=false+namespace=null+namespace=true/string;pattern-x20-x2d": {
       "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*(?:|[\\x3a](?:[\\x3a])*))$",
       "type": "string"
     },
     "constrains/namespace+namespace:t+namespace=false+namespace=null+namespace=true/string;pattern-x20-x2d@2": {
       "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
-      "type": "string"
-    },
-    "constrains/namespace+namespace:t+namespace=false+namespace=null+namespace=true/string;pattern-x20@2": {
-      "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*)$",
       "type": "string"
     },
     "constrains/namespace+namespace:t+namespace=false+namespace=null+namespace=true/string;pattern-x3a-x2d": {
@@ -2570,6 +2402,11 @@
       "type": "object"
     },
     "constrains/sourceNamespaces:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1sourceNamespaces:t@2"
+      }
+    },
+    "constrains/sourceNamespaces:t@2": {
       "properties": {
         "sourceNamespaces": {
           "$ref": "#/definitions/t"
@@ -2610,6 +2447,17 @@
       },
       "required": [
         "syncPolicy"
+      ],
+      "type": "object"
+    },
+    "constrains/syncWindows:t": {
+      "properties": {
+        "syncWindows": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "syncWindows"
       ],
       "type": "object"
     },
@@ -2898,6 +2746,11 @@
       "type": "object"
     },
     "constrains/template.spec.sourceHydrator:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1template.spec.sourceHydrator:t@2"
+      }
+    },
+    "constrains/template.spec.sourceHydrator:t@2": {
       "properties": {
         "template": {
           "properties": {
@@ -3074,60 +2927,336 @@
         }
       ]
     },
-    "values/applicationsets/anyOf/allOf/not/array+object+array+object": {
-      "anyOf": [
-        {
-          "propertyNames": {
-            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20"
-          },
-          "type": "object"
-        },
-        {
-          "allOf": [
-            {
-              "propertyNames": {
-                "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20@2"
-              },
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/values~1applicationsets~1not~1array"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/values~1applicationsets~1not~1array"
-            },
-            {
-              "propertyNames": {
-                "pattern": "^(?:(?:[\\x20])*)$",
-                "type": "string"
-              },
-              "type": "object"
-            }
-          ]
-        },
-        {
-          "type": "array"
-        }
-      ]
-    },
-    "values/applicationsets/not/array": {
-      "not": {
-        "type": "array"
-      }
-    },
     "values/integer": {
       "maximum": 0,
       "type": "integer"
+    },
+    "when/additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+10more/then/additionalLabels:helm-marker-free+additionalLabels:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-10"
+          },
+          {
+            "$ref": "#/definitions/constrains~1sourceNamespaces:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
+      }
+    },
+    "when/additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+10more/then/namespace:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-8"
+          },
+          {
+            "$ref": "#/definitions/constrains~1sourceNamespaces:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1namespace:t"
+      }
+    },
+    "when/additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+11more/then/additionalLabels:helm-marker-free+additionalLabels:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-10"
+          },
+          {
+            "$ref": "#/definitions/constrains~1sourceNamespaces:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1syncWindows:t"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
+      }
+    },
+    "when/additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+11more/then/namespace:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-8"
+          },
+          {
+            "$ref": "#/definitions/constrains~1sourceNamespaces:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1syncWindows:t"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1namespace:t"
+      }
+    },
+    "when/additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+7more/then/additionalLabels:helm-marker-free+additionalLabels:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-13"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-12"
+          },
+          {
+            "$ref": "#/definitions/constrains~1orphanedResources:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
+      }
+    },
+    "when/additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+7more/then/namespace:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-13"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-12"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalAnnotations:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1orphanedResources:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1namespace:t"
+      }
+    },
+    "when/additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+8more/then/additionalLabels:helm-marker-free+additionalLabels:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-13"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-11"
+          },
+          {
+            "$ref": "#/definitions/constrains~1roles:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
+      }
+    },
+    "when/additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+8more/then/namespace:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-13"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-9"
+          },
+          {
+            "$ref": "#/definitions/constrains~1roles:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1namespace:t"
+      }
+    },
+    "when/additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+9more/then/additionalLabels:helm-marker-free+additionalLabels:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-13"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-11"
+          },
+          {
+            "$ref": "#/definitions/constrains~1roles:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1signatureKeys:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
+      }
+    },
+    "when/additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+9more/then/namespace:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-13"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-9"
+          },
+          {
+            "$ref": "#/definitions/constrains~1roles:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1signatureKeys:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1namespace:t"
+      }
+    },
+    "when/additionalAnnotations:t+generators:t+goTemplateOptions:t+15more/then/additionalLabels:helm-marker-free+additionalLabels:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-7"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-6"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-5"
+          },
+          {
+            "$ref": "#/definitions/constrains~1template.spec.ignoreDifferences:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
+      }
+    },
+    "when/additionalAnnotations:t+generators:t+goTemplateOptions:t+15more/then/namespace:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-7"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-4"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-5"
+          },
+          {
+            "$ref": "#/definitions/constrains~1template.spec.ignoreDifferences:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1namespace:t"
+      }
+    },
+    "when/additionalAnnotations:t+generators:t+goTemplateOptions:t+16more/then/additionalLabels:helm-marker-free+additionalLabels:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1template.spec.info:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
+      }
+    },
+    "when/additionalAnnotations:t+generators:t+goTemplateOptions:t+16more/then/namespace:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-1"
+          },
+          {
+            "$ref": "#/definitions/constrains~1template.spec.info:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1namespace:t"
+      }
+    },
+    "when/additionalAnnotations:t+generators:t+goTemplateOptions:t+17more/then/additionalLabels:helm-marker-free+additionalLabels:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-0"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
+      }
+    },
+    "when/additionalAnnotations:t+generators:t+goTemplateOptions:t+17more/then/additionalLabels:helm-marker-free+additionalLabels:t@2": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1template.spec.info:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1template.spec.sourceHydrator:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
+      }
+    },
+    "when/additionalAnnotations:t+generators:t+goTemplateOptions:t+17more/then/namespace:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-1"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-0"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1namespace:t"
+      }
+    },
+    "when/additionalAnnotations:t+generators:t+goTemplateOptions:t+17more/then/namespace:t@2": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-1"
+          },
+          {
+            "$ref": "#/definitions/constrains~1template.spec.info:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1template.spec.sourceHydrator:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1namespace:t"
+      }
     },
     "when/additionalAnnotations:t/then/additionalAnnotations": {
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1additionalAnnotations:t"
+            "$ref": "#/definitions/constrains~1additionalAnnotations:t@3"
           },
           {
             "$ref": "#/definitions/t"
@@ -3432,157 +3561,82 @@
     "applicationsets": {
       "allOf": [
         {
-          "if": {
-            "$ref": "#/definitions/values~1applicationsets~1anyOf~1allOf~1not~1array+object+array+object"
+          "additionalProperties": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+15more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
           },
-          "then": {
-            "allOf": [
-              {
-                "additionalProperties": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+15more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                },
-                "items": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+15more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                }
-              },
-              {
-                "additionalProperties": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+16more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                },
-                "items": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+16more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                }
-              },
-              {
-                "additionalProperties": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+17more@2"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                },
-                "items": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+17more@2"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                }
-              },
-              {
-                "additionalProperties": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+17more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                },
-                "items": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+17more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                }
-              }
-            ]
+          "items": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+15more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
           }
         },
         {
           "additionalProperties": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+15more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+16more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
           },
           "items": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+15more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+16more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
           }
         },
         {
           "additionalProperties": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+17more@2"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+16more~1then~1namespace:t"
           },
           "items": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+17more@2"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+16more~1then~1namespace:t"
           }
         },
         {
           "additionalProperties": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+16more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+17more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
           },
           "items": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+16more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+17more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
           }
         },
         {
           "additionalProperties": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+17more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+17more~1then~1namespace:t@2"
           },
           "items": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+17more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+17more~1then~1namespace:t@2"
           }
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+17more~1then~1namespace:t"
+          },
+          "items": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+17more~1then~1namespace:t"
+          }
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+17more~1then~1additionalLabels:helm-marker-free+additionalLabels:t@2"
+          },
+          "items": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+17more~1then~1additionalLabels:helm-marker-free+additionalLabels:t@2"
+          }
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+15more~1then~1namespace:t"
+          },
+          "items": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+generators:t+goTemplateOptions:t+15more~1then~1namespace:t"
+          }
+        }
+      ],
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/definitions/constrains~1additionalAnnotations+additionalLabels+finalizers+generators+goTemplate+18more"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/constrains~1additionalAnnotations+additionalLabels+finalizers+generators+goTemplate+18more"
+          },
+          "type": "object"
         }
       ],
       "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
@@ -3612,191 +3666,82 @@
       "allOf": [
         {
           "additionalProperties": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+9more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+11more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
           },
           "items": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+9more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+11more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
           }
         },
         {
           "additionalProperties": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+8more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+8more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
           },
           "items": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+8more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
-          }
-        },
-        {
-          "if": {
-            "$ref": "#/definitions/values~1applicationsets~1anyOf~1allOf~1not~1array+object+array+object"
-          },
-          "then": {
-            "allOf": [
-              {
-                "additionalProperties": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+9more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                },
-                "items": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+9more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                }
-              },
-              {
-                "additionalProperties": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+10more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                },
-                "items": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+10more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                }
-              },
-              {
-                "additionalProperties": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+12more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                },
-                "items": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+12more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                }
-              },
-              {
-                "additionalProperties": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+8more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                },
-                "items": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+8more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                }
-              },
-              {
-                "additionalProperties": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+11more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                },
-                "items": {
-                  "if": {
-                    "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+11more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1namespace:t"
-                  }
-                }
-              }
-            ]
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+8more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
           }
         },
         {
           "additionalProperties": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+12more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+7more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
           },
           "items": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+12more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+7more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
           }
         },
         {
           "additionalProperties": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+11more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+10more~1then~1namespace:t"
           },
           "items": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+11more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+10more~1then~1namespace:t"
           }
         },
         {
           "additionalProperties": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+10more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+8more~1then~1namespace:t"
           },
           "items": {
-            "if": {
-              "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+clusterResourceBlacklist:t+10more"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1additionalLabels:helm-marker-free+additionalLabels:t"
-            }
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+8more~1then~1namespace:t"
+          }
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+9more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
+          },
+          "items": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+9more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
+          }
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+11more~1then~1namespace:t"
+          },
+          "items": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+11more~1then~1namespace:t"
+          }
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+9more~1then~1namespace:t"
+          },
+          "items": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+9more~1then~1namespace:t"
+          }
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+10more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
+          },
+          "items": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+10more~1then~1additionalLabels:helm-marker-free+additionalLabels:t"
+          }
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+7more~1then~1namespace:t"
+          },
+          "items": {
+            "$ref": "#/definitions/when~1additionalAnnotations:t+clusterResourceBlacklist:t+clusterResourceWhitelist:t+7more~1then~1namespace:t"
           }
         }
       ],

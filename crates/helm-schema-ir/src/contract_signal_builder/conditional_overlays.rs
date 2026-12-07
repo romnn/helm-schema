@@ -65,6 +65,26 @@ pub(super) fn lowerable_conditional_guard_set(
         }
         extend_lowerable_predicate(predicate, &source_path, &mut guards, queries)?;
     }
+    // Go-formatted container rows apply only to object/array values; scope their overlay lane
+    // directly from `ValueKind` rather than synthesizing a `TypeIs` guard into `ContractUse.condition`.
+    match contract_use.kind {
+        ValueKind::GoFormattedMap => guards.push(ConditionalGuard::TypeIs {
+            path: source_path.clone(),
+            schema_type: "object".to_owned(),
+        }),
+        ValueKind::GoFormattedSequence => guards.push(ConditionalGuard::TypeIs {
+            path: source_path.clone(),
+            schema_type: "array".to_owned(),
+        }),
+        ValueKind::Scalar
+        | ValueKind::PartialScalar
+        | ValueKind::Fragment
+        | ValueKind::Serialized
+        | ValueKind::YamlSerialized
+        | ValueKind::TemplatedYamlSerialized
+        | ValueKind::WidenedDependency
+        | ValueKind::WidenedRegion => {}
+    }
     guards.extend(
         contract_use
             .validity

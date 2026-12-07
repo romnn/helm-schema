@@ -832,6 +832,10 @@ pub(super) fn record_contract_use_conjunction(
                             if row_guards.tests_source_type(inner, &source_path)
                     )
             });
+    let go_formatted = matches!(
+        contract_use.kind,
+        ValueKind::GoFormattedMap | ValueKind::GoFormattedSequence
+    );
     let total_stringified = contract_use.stringified
         && !matches!(
             contract_use.kind,
@@ -849,6 +853,7 @@ pub(super) fn record_contract_use_conjunction(
     if has_source && has_approximate {
         let serialized_tolerant = matches!(contract_use.kind, ValueKind::Serialized)
             || (contract_use.kind == ValueKind::PartialScalar && !path_is_empty)
+            || go_formatted
             || total_stringified
             || type_dispatched;
         // A direct splice beside template-supplied keys consumes mapping entries.
@@ -872,6 +877,7 @@ pub(super) fn record_contract_use_conjunction(
             ),
             used_as_serialized: matches!(contract_use.kind, ValueKind::Serialized)
                 || (contract_use.kind == ValueKind::PartialScalar && !path_is_empty)
+                || go_formatted
                 || total_stringified
                 || type_dispatched,
             used_as_yaml_serialized: matches!(
@@ -911,7 +917,7 @@ pub(super) fn record_contract_use_conjunction(
                 Some(has_matching_self_guard || falsy_tolerant_use),
             );
             facts.has_unconditional_render_use =
-                predicates.is_empty() && contract_use.validity.is_none();
+                predicates.is_empty() && contract_use.validity.is_none() && !go_formatted;
         }
 
         let positive_header = contract_use.kind == ValueKind::Scalar
@@ -954,8 +960,9 @@ pub(super) fn record_contract_use_conjunction(
         let metadata_field_kind = if matches!(
             contract_use.kind,
             ValueKind::PartialScalar | ValueKind::Serialized
-        ) || (contract_use.kind == ValueKind::TemplatedYamlSerialized
-            && contract_use.resource.is_none())
+        ) || go_formatted
+            || (contract_use.kind == ValueKind::TemplatedYamlSerialized
+                && contract_use.resource.is_none())
             || (contract_use.stringified
                 && !matches!(
                     contract_use.kind,
@@ -984,6 +991,7 @@ pub(super) fn record_contract_use_conjunction(
         // A positive guard excluding null makes its consumer dormant for null, even
         // when normalization factors that guard through every arm of a disjunction.
         let source_null_tolerant = path_is_empty
+            || go_formatted
             || has_matching_self_guard
             || predicates
                 .iter()
@@ -1126,25 +1134,6 @@ pub(super) fn record_contract_use_conjunction(
                 guard,
                 paths: guard_paths,
             } = evidence.as_ref();
-            // `GoFormattedMap` and `GoFormattedSequence` carry a synthetic self-`TypeIs` guard
-            // partitioning plain-scalar Go formatting (`map[...]` / `[...]`), not a chart-authored
-            // type-dispatch guard on the path.
-            let synthetic_go_format_guard = matches!(
-                (contract_use.kind, guard),
-                (
-                    ValueKind::GoFormattedMap,
-                    ConditionalGuard::TypeIs { path, schema_type }
-                ) if *path == source_path && schema_type == "object"
-            ) || matches!(
-                (contract_use.kind, guard),
-                (
-                    ValueKind::GoFormattedSequence,
-                    ConditionalGuard::TypeIs { path, schema_type }
-                ) if *path == source_path && schema_type == "array"
-            );
-            if synthetic_go_format_guard {
-                continue;
-            }
             for path in guard_paths {
                 let acc = path_accumulator(paths, path);
                 if !acc.guard_predicates.contains(guard) {

@@ -305,19 +305,13 @@ fn write_external_lint_stage(
     Ok(())
 }
 
-#[test]
-fn external_inherited_failure_requires_unchanged_pure_schema_lint_rejection() -> eyre::Result<()> {
-    use super::known_false_acceptances::{ContextSelector, ContextTransport};
-    use super::known_inherited_failures::{
-        FailureClass, FailureInput, FailureSelector, InheritedFailureScope, KnownInheritedFailure,
-        ObservedFailure, validate_inherited_failures_with_scope,
-    };
-
-    let evidence = ScratchDir::new("external-inherited-lint")?;
-    let values = br#"{"grafana-agent-operator":{"affinity":{}}}"#;
-    let input = FailureInput::new(values, &[json!({})])?;
-    fs::write(evidence.path().join("values.json"), values)?;
-    let verdicts_path = evidence.path().join("schema-verdicts.json");
+fn write_external_lint_fixture(
+    evidence: &std::path::Path,
+    values: &[u8],
+    rejection: &str,
+) -> eyre::Result<std::path::PathBuf> {
+    fs::write(evidence.join("values.json"), values)?;
+    let verdicts_path = evidence.join("schema-verdicts.json");
     fs::write(
         &verdicts_path,
         serde_json::to_vec(&json!({
@@ -326,18 +320,28 @@ fn external_inherited_failure_requires_unchanged_pure_schema_lint_rejection() ->
             "candidate_rejects_for_a_new_reason": false,
         }))?,
     )?;
-    let schema_rejection = indoc::indoc! {"
-        [ERROR] values.yaml: - at '': 'allOf' failed
-          - at '': 'not' failed
-        [ERROR] templates/: values don't meet the specifications of the schema(s) in the following chart(s):
-        loki:
-        - at '': 'allOf' failed
-          - at '': 'not' failed
-    "};
-    write_external_lint_stage(evidence.path(), "baseline", 1, schema_rejection)?;
-    write_external_lint_stage(evidence.path(), "candidate", 1, schema_rejection)?;
-    write_external_lint_stage(evidence.path(), "schema-free", 0, "")?;
+    write_external_lint_stage(evidence, "baseline", 1, rejection)?;
+    write_external_lint_stage(evidence, "candidate", 1, rejection)?;
+    write_external_lint_stage(evidence, "schema-free", 0, "")?;
+    Ok(verdicts_path)
+}
 
+fn external_loki_inherited_fixture(
+    evidence: &std::path::Path,
+    recorded_digest: &'static str,
+) -> eyre::Result<(
+    super::known_inherited_failures::KnownInheritedFailure,
+    super::HelmAdjudicationCoverage,
+    std::path::PathBuf,
+)> {
+    use super::known_false_acceptances::{ContextSelector, ContextTransport};
+    use super::known_inherited_failures::{
+        FailureClass, FailureInput, FailureSelector, KnownInheritedFailure, ObservedFailure,
+    };
+
+    let values = br#"{"grafana-agent-operator":{"affinity":{}}}"#;
+    let input = FailureInput::new(values, &[json!({})])?;
+    let verdicts_path = write_external_lint_fixture(evidence, values, LOKI_SCHEMA_REJECTION)?;
     let selector = ContextSelector {
         document: test_util::helm_values::AcceptanceDocument::LintRaw,
         overlay: r#"{"grafana-agent-operator":{"affinity":{}}}"#,
@@ -350,9 +354,7 @@ fn external_inherited_failure_requires_unchanged_pure_schema_lint_rejection() ->
         selector: FailureSelector::Context(selector),
         failure: FailureClass::Adjudication { reason },
         input: input.clone(),
-        lint_diagnostics_sha256: Some(
-            "0000000000000000000000000000000000000000000000000000000000000000".into(),
-        ),
+        lint_diagnostics_sha256: Some(recorded_digest.into()),
         owner: "chart: loki defaults abort",
         observed_on: "lint10c/d3cf7a2f",
     };
@@ -364,37 +366,86 @@ fn external_inherited_failure_requires_unchanged_pure_schema_lint_rejection() ->
             kubernetes_version: "1.29.0".into(),
             reason: reason.into(),
             input: Some(input),
-            evidence: Some(evidence.path().to_owned()),
+            evidence: Some(evidence.to_owned()),
         }],
         ..Default::default()
     };
-    let check = |scope| {
-        validate_inherited_failures_with_scope(&coverage, std::slice::from_ref(&row), scope)
+    Ok((row, coverage, verdicts_path))
+}
+
+const LOKI_SCHEMA_REJECTION: &str = indoc::indoc! {"
+    [ERROR] values.yaml: - at '': 'allOf' failed
+      - at '': 'not' failed
+    [ERROR] templates/: values don't meet the specifications of the schema(s) in the following chart(s):
+    loki:
+    - at '': 'allOf' failed
+      - at '': 'not' failed
+"};
+
+#[test]
+fn external_inherited_failure_requires_unchanged_pure_schema_lint_rejection() -> eyre::Result<()> {
+    use super::known_inherited_failures::{
+        ExternalLintDiagnostics, InheritedFailureScope, lint_diagnostics_sha256,
+        validate_inherited_failures_with_external_diagnostics,
+        validate_inherited_failures_with_scope,
     };
 
-    // Complete (round74) still demands the exact recorded digest.
+    let evidence = ScratchDir::new("external-inherited-lint")?;
+    let recorded_digest = "0000000000000000000000000000000000000000000000000000000000000000";
+    let (row, coverage, verdicts_path) =
+        external_loki_inherited_fixture(evidence.path(), recorded_digest)?;
+    let observed_digest = lint_diagnostics_sha256(evidence.path())?;
+    let external_entry = ExternalLintDiagnostics {
+        chart: "loki",
+        values_file_sha256: row.input.values_file_sha256.as_ref(),
+        recorded_lint_diagnostics_sha256: recorded_digest,
+        observed_lint_diagnostics_sha256: observed_digest.as_str(),
+        owner: "chart: loki defaults abort",
+        observed_on: "review-fix-1/e5498ce3",
+    };
+    // Without a matching recorded external digest, BOTH Complete and ObservedOnly must reject.
+    for scope in [
+        InheritedFailureScope::Complete,
+        InheritedFailureScope::ObservedOnly,
+    ] {
+        assert!(
+            validate_inherited_failures_with_scope(&coverage, std::slice::from_ref(&row), scope)
+                .is_err()
+        );
+    }
+    let check = |scope| {
+        validate_inherited_failures_with_external_diagnostics(
+            &coverage,
+            std::slice::from_ref(&row),
+            scope,
+            std::slice::from_ref(&external_entry),
+        )
+    };
+    // Complete (round74) still demands the exact ROSTER_BASELINE digest.
     assert!(check(InheritedFailureScope::Complete).is_err());
     // ObservedOnly (external pair) accepts when baseline and candidate emit the
-    // exact same pure schema-validation rejection and schema-free lint passes.
+    // exact recorded pure schema-validation rejection and schema-free lint passes.
     check(InheritedFailureScope::ObservedOnly)?;
 
-    // Any replacement metaschema error must fail even if both sides emit it.
     let metaschema = indoc::indoc! {r#"
         [ERROR] values.yaml: "file:///values.schema.json#" is not valid against metaschema
         - at '/properties/loki/pattern': '[' is not valid regex
     "#};
-    write_external_lint_stage(evidence.path(), "baseline", 1, metaschema)?;
-    write_external_lint_stage(evidence.path(), "candidate", 1, metaschema)?;
-    assert!(check(InheritedFailureScope::ObservedOnly).is_err());
-
-    // Any diagnostic change between baseline and candidate must fail.
-    write_external_lint_stage(evidence.path(), "baseline", 1, schema_rejection)?;
-    let changed_candidate = schema_rejection.replace("'not' failed", "'anyOf' failed");
-    write_external_lint_stage(evidence.path(), "candidate", 1, &changed_candidate)?;
-    assert!(check(InheritedFailureScope::ObservedOnly).is_err());
+    let different_schema = LOKI_SCHEMA_REJECTION.replace("'not' failed", "'anyOf' failed");
+    // Reject replacement metaschema errors, different pure schema rejections even when both sides
+    // agree, and any baseline-vs-candidate diagnostic change.
+    for (baseline, candidate) in [
+        (metaschema, metaschema),
+        (different_schema.as_str(), different_schema.as_str()),
+        (LOKI_SCHEMA_REJECTION, different_schema.as_str()),
+    ] {
+        write_external_lint_stage(evidence.path(), "baseline", 1, baseline)?;
+        write_external_lint_stage(evidence.path(), "candidate", 1, candidate)?;
+        assert!(check(InheritedFailureScope::ObservedOnly).is_err());
+    }
 
     // A new rejection reason reported by Rust screening must fail.
-    write_external_lint_stage(evidence.path(), "candidate", 1, schema_rejection)?;
+    write_external_lint_stage(evidence.path(), "candidate", 1, LOKI_SCHEMA_REJECTION)?;
     fs::write(
         &verdicts_path,
         serde_json::to_vec(&json!({
@@ -404,5 +455,175 @@ fn external_inherited_failure_requires_unchanged_pure_schema_lint_rejection() ->
         }))?,
     )?;
     assert!(check(InheritedFailureScope::ObservedOnly).is_err());
+    Ok(())
+}
+
+/// Law (`review-fix-1` #4a): `ObservedOnly` must compare against the row's recorded diagnostics so
+/// a different false rejection on the same case (even when baseline and candidate agree on it)
+/// never matches the inherited row.
+#[test]
+fn observed_only_rejects_different_false_rejection_on_same_case() -> eyre::Result<()> {
+    use super::known_false_acceptances::{ContextSelector, ContextTransport};
+    use super::known_inherited_failures::{
+        FailureClass, FailureInput, FailureSelector, InheritedFailureScope, KnownInheritedFailure,
+        ObservedFailure, lint_diagnostics_sha256, validate_inherited_failures_with_scope,
+    };
+
+    let recorded_dir = ScratchDir::new("external-inherited-recorded")?;
+    let values = br#"{"eck-kibana":{"annotations":{},"enabled":true}}"#;
+    let input = FailureInput::new(values, &[json!({})])?;
+    let verdicts = serde_json::to_vec(&json!({
+        "baseline_accepts": false,
+        "candidate_accepts": false,
+        "candidate_rejects_for_a_new_reason": false,
+    }))?;
+    let recorded_rejection = indoc::indoc! {"
+        [ERROR] values.yaml: - at '/eck-kibana/annotations': got object, want null
+        [ERROR] templates/: values don't meet the specifications of the schema(s) in the following chart(s):
+        eck-stack:
+        - at '/eck-kibana/annotations': got object, want null
+    "};
+    fs::write(recorded_dir.path().join("values.json"), values)?;
+    fs::write(recorded_dir.path().join("schema-verdicts.json"), &verdicts)?;
+    write_external_lint_stage(recorded_dir.path(), "baseline", 1, recorded_rejection)?;
+    write_external_lint_stage(recorded_dir.path(), "candidate", 1, recorded_rejection)?;
+    write_external_lint_stage(recorded_dir.path(), "schema-free", 0, "")?;
+    let recorded_digest = lint_diagnostics_sha256(recorded_dir.path())?;
+
+    let different_dir = ScratchDir::new("external-inherited-different")?;
+    let different_rejection = indoc::indoc! {"
+        [ERROR] values.yaml: - at '/eck-kibana/foo': got string, want integer
+        [ERROR] templates/: values don't meet the specifications of the schema(s) in the following chart(s):
+        eck-stack:
+        - at '/eck-kibana/foo': got string, want integer
+    "};
+    fs::write(different_dir.path().join("values.json"), values)?;
+    fs::write(different_dir.path().join("schema-verdicts.json"), &verdicts)?;
+    write_external_lint_stage(different_dir.path(), "baseline", 1, different_rejection)?;
+    write_external_lint_stage(different_dir.path(), "candidate", 1, different_rejection)?;
+    write_external_lint_stage(different_dir.path(), "schema-free", 0, "")?;
+
+    let selector = ContextSelector {
+        document: test_util::helm_values::AcceptanceDocument::LintRaw,
+        overlay: r#"{"eck-kibana":{"annotations":{},"enabled":true}}"#,
+        transport: ContextTransport::ValuesFile,
+        kubernetes_version: "1.29.0",
+    };
+    let reason = "tightening rejects a lint document without a new Kubernetes violation in every applicable context; inherited errors cannot establish attribution";
+    let row = KnownInheritedFailure {
+        chart: "eck-stack",
+        selector: FailureSelector::Context(selector),
+        failure: FailureClass::Adjudication { reason },
+        input: input.clone(),
+        lint_diagnostics_sha256: Some(recorded_digest.into()),
+        owner: "generator: quarantined defaults false rejection",
+        observed_on: "lint10c/d3cf7a2f",
+    };
+    let coverage = super::HelmAdjudicationCoverage {
+        enabled: true,
+        charts_adjudicated: ["eck-stack".into()].into(),
+        adjudication_failures: vec![ObservedFailure {
+            case: selector.case("eck-stack")?,
+            kubernetes_version: "1.29.0".into(),
+            reason: reason.into(),
+            input: Some(input),
+            evidence: Some(different_dir.path().to_owned()),
+        }],
+        ..Default::default()
+    };
+    assert!(
+        validate_inherited_failures_with_scope(
+            &coverage,
+            std::slice::from_ref(&row),
+            InheritedFailureScope::ObservedOnly
+        )
+        .is_err(),
+        "ObservedOnly must reject a different false rejection path on the same case"
+    );
+    Ok(())
+}
+
+/// Law (`review-fix-1` #4b): `AdjudicationPolicy::external` must not excuse unrostered or over-cap
+/// `TighteningMatchedDeclaredTypesPolicy` flips without the same roster/cap discipline round74
+/// applies.
+#[test]
+fn external_policy_requires_roster_and_cap_for_declared_types_tightenings() -> eyre::Result<()> {
+    let chart = external_chart()?;
+    let mut comparison = external_comparison(screen_external(&chart, None)?)?;
+    comparison.helm_adjudication.enabled = true;
+    comparison
+        .helm_adjudication
+        .charts_adjudicated
+        .insert("okteto".into());
+    comparison.helm_adjudication.screened_flips = 1;
+    let case = "okteto: registry.port <- coercible string".to_owned();
+    comparison
+        .flips
+        .push(format!("{case}: candidate accepts=false"));
+    comparison.helm_adjudication.record_verdict(
+        super::HelmFlipVerdict::TighteningMatchedDeclaredTypesPolicy,
+        case,
+        None,
+    );
+    assert!(
+        super::validate_external_comparison_for(
+            &comparison,
+            Some(super::registry::ChartId::Okteto)
+        )
+        .is_err(),
+        "external comparison must not excuse an unrostered declared-types tightening"
+    );
+    assert!(
+        super::validate_external_comparison_for(&comparison, None).is_err(),
+        "unregistered external comparison must not excuse a declared-types tightening"
+    );
+    assert!(
+        super::validate_helm_adjudication_coverage_with_policy(
+            &comparison.helm_adjudication,
+            &super::AdjudicationPolicy::round74(),
+        )
+        .is_err(),
+        "round74 policy must also reject an unrostered declared-types tightening"
+    );
+
+    let rostered_row = super::KnownDeclaredTypesTightening {
+        chart: "okteto",
+        probe: "registry.port <- coercible string",
+        owner: "policy: declared-types assert",
+        observed_on: "review-fix-1/e5498ce3",
+    };
+    let rostered_policy = |cap, check_stale| super::AdjudicationPolicy {
+        declared_types: super::DeclaredTypesPolicy::Rostered {
+            roster: std::slice::from_ref(&rostered_row),
+            cap,
+            check_stale,
+        },
+        ..super::AdjudicationPolicy::external(true)
+    };
+    super::validate_helm_adjudication_coverage_with_policy(
+        &comparison.helm_adjudication,
+        &rostered_policy(1, true),
+    )?;
+    assert!(
+        super::validate_helm_adjudication_coverage_with_policy(
+            &comparison.helm_adjudication,
+            &rostered_policy(0, false),
+        )
+        .is_err(),
+        "declared-types tightenings exceeding cap must fail"
+    );
+    let cleared = super::HelmAdjudicationCoverage {
+        enabled: true,
+        charts_adjudicated: ["okteto".into()].into(),
+        ..Default::default()
+    };
+    assert!(
+        super::validate_helm_adjudication_coverage_with_policy(
+            &cleared,
+            &rostered_policy(1, true),
+        )
+        .is_err(),
+        "stale declared-types entry must fail when check_stale is enabled"
+    );
     Ok(())
 }

@@ -6,11 +6,26 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+          },
+          {
             "properties": {
               "accountserver": {
                 "properties": {
                   "image": {
-                    "type": "array"
+                    "type": "object"
                   }
                 },
                 "required": [
@@ -25,21 +40,6 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
-          },
-          {
             "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
           }
         ]
@@ -52,52 +52,7 @@
             "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
             "properties": {
               "image": {
-                "$ref": "#/definitions/constrains~1configMap.name~1not~1array"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "operator": {
-            "additionalProperties": {},
-            "properties": {
-              "operatorjwt": {
-                "$ref": "#/definitions/constrains~1configMap.name"
+                "$ref": "#/definitions/constrains~1configMap.name~1not~1object"
               }
             }
           }
@@ -114,9 +69,6 @@
             "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
           },
           {
-            "$ref": "#/definitions/constrains~1nats:t"
-          },
-          {
             "properties": {
               "nats": {
                 "properties": {
@@ -125,7 +77,7 @@
                       "secret": {
                         "properties": {
                           "name": {
-                            "type": "array"
+                            "type": "object"
                           }
                         },
                         "required": [
@@ -150,6 +102,9 @@
               "nats"
             ],
             "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nats:t"
           }
         ]
       },
@@ -166,7 +121,7 @@
                     "additionalProperties": {},
                     "properties": {
                       "name": {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1array"
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1object"
                       }
                     }
                   }
@@ -179,37 +134,122 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@10"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-          },
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@10"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "operator": {
+            "additionalProperties": {},
+            "properties": {
+              "operatorjwt": {
+                "$ref": "#/definitions/constrains~1configMap.name@2"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "nats": {
+                        "properties": {
+                          "credentials": {
+                            "properties": {
+                              "secret": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            },
+                            "required": [
+                              "secret"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "credentials"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "nats"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "nats": {
+                          "properties": {
+                            "credentials": {
+                              "properties": {
+                                "secret": {}
+                              },
+                              "required": [
+                                "secret"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "credentials"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "nats"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats+nats=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats:t"
+              }
+            ]
           },
           {
             "properties": {
               "accountserver": {
-                "properties": {
-                  "pullPolicy": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "pullPolicy"
-                ],
-                "type": "object"
+                "enum": [
+                  null
+                ]
               }
             },
             "required": [
@@ -217,539 +257,6 @@
             ],
             "type": "object"
           },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "accountserver": {
-            "additionalProperties": {},
-            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
-            "properties": {
-              "pullPolicy": {
-                "$ref": "#/definitions/constrains~1configMap.name~1not~1object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1operator:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "operator": {
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "operator": {
-            "additionalProperties": {},
-            "properties": {
-              "systemaccountjwt": {
-                "$ref": "#/definitions/constrains~1configMap.name@3"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
-          },
-          {
-            "anyOf": [
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1object"
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20@2"
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1accountserver+accountserver.pullPolicy@2"
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "pullPolicy": {
-                            "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1object"
-                          }
-                        },
-                        "required": [
-                          "pullPolicy"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "enum": [
-                          true
-                        ]
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1accountserver.pullPolicy"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20@3"
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "type": "null"
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "type": "number"
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20"
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "enum": [
-                          false
-                        ]
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "accountserver": {
-            "additionalProperties": {},
-            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
-            "properties": {
-              "resources": {
-                "anyOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/helm-marker-free"
-                    }
-                  },
-                  {
-                    "additionalProperties": false,
-                    "description": "ResourceRequirements describes the compute resource requirements.",
-                    "properties": {
-                      "claims": {
-                        "description": "Claims lists the names of resources, defined in spec.resourceClaims, that are used by this container.\n\nThis is an alpha field and requires enabling the DynamicResourceAllocation feature gate.\n\nThis field is immutable. It can only be set for containers.",
-                        "items": {
-                          "additionalProperties": false,
-                          "description": "ResourceClaim references one entry in PodSpec.ResourceClaims.",
-                          "properties": {
-                            "name": {
-                              "description": "Name must match the name of one entry in pod.spec.resourceClaims of the Pod where this field is used. It makes that resource available inside a container.",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "name"
-                          ],
-                          "type": [
-                            "object",
-                            "null"
-                          ]
-                        },
-                        "type": [
-                          "array",
-                          "null"
-                        ],
-                        "x-kubernetes-list-map-keys": [
-                          "name"
-                        ],
-                        "x-kubernetes-list-type": "map"
-                      },
-                      "limits": {
-                        "additionalProperties": {
-                          "oneOf": [
-                            {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
-                          ]
-                        },
-                        "description": "Limits describes the maximum amount of compute resources allowed. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
-                        "type": [
-                          "object",
-                          "null"
-                        ]
-                      },
-                      "requests": {
-                        "additionalProperties": {
-                          "oneOf": [
-                            {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
-                          ]
-                        },
-                        "description": "Requests describes the minimum amount of compute resources required. If Requests is omitted for a container, it defaults to Limits if that is explicitly specified, otherwise to an implementation-defined value. Requests cannot exceed Limits. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
-                        "type": [
-                          "object",
-                          "null"
-                        ]
-                      }
-                    },
-                    "type": [
-                      "object",
-                      "null"
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "accountserver": {
-            "additionalProperties": {},
-            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
-            "properties": {
-              "image": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-r-n"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configMap.name~1string@2"
-                  },
-                  {
-                    "description": "Container image name. More info: https://kubernetes.io/docs/concepts/containers/images This field is optional to allow higher level config management to default or override container images in workload controllers like Deployments and StatefulSets.",
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-a-za-z0-9-t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configMap.name~1object"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "pattern": "^[-?:]([ \\t]|$)"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@6"
-                      },
-                      {
-                        "not": {
-                          "pattern": "[ \\t]#"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@5"
-                      },
-                      {
-                        "not": {
-                          "pattern": ":[ \\t]|:$"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "[\\r\\n]"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@3"
-                      }
-                    ],
-                    "description": "Container image name. More info: https://kubernetes.io/docs/concepts/containers/images This field is optional to allow higher level config management to default or override container images in workload controllers like Deployments and StatefulSets.",
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-null-null-null"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
           {
             "allOf": [
               {
@@ -762,10 +269,10 @@
                 "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
               },
               {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
               },
               {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
               },
               {
                 "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
@@ -945,69 +452,28 @@
             ]
           },
           {
-            "properties": {
-              "accountserver": {
-                "enum": [
-                  null
-                ]
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1operator+operator=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null"
               }
-            },
-            "required": [
-              "accountserver"
-            ],
-            "type": "object"
+            ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1nats+nats=null@2"
+                "$ref": "#/definitions/constrains~1operator+operator=null"
               },
               {
-                "$ref": "#/definitions/constrains~1nats:t"
+                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null"
               },
               {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "nats": {
-                        "properties": {
-                          "credentials": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "credentials"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "nats"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "nats": {
-                          "properties": {
-                            "credentials": {}
-                          },
-                          "required": [
-                            "credentials"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "nats"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1operator:t"
               }
             ]
           },
@@ -1023,10 +489,10 @@
                 "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
               },
               {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
               },
               {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
               },
               {
                 "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
@@ -1058,10 +524,10 @@
                 "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
               },
               {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
               },
               {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
               },
               {
                 "anyOf": [
@@ -1234,6 +700,60 @@
               },
               {
                 "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nats+nats=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "nats": {
+                        "properties": {
+                          "credentials": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "credentials"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "nats"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "nats": {
+                          "properties": {
+                            "credentials": {}
+                          },
+                          "required": [
+                            "credentials"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "nats"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
               }
             ]
           },
@@ -1514,38 +1034,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1accountserver+accountserver.image"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1accountserver.image@2"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "anyOf": [
                   {
                     "not": {
@@ -1603,29 +1091,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1operator+operator=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+1more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
               },
               {
@@ -1635,185 +1100,157 @@
                 "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
               },
               {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
               },
               {
-                "$ref": "#/definitions/constrains~1operator:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+1more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+1more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+1more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nats+nats=null@2"
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
               },
               {
                 "anyOf": [
                   {
-                    "properties": {
-                      "nats": {
-                        "properties": {
-                          "credentials": {
-                            "properties": {
-                              "secret": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            },
-                            "required": [
-                              "secret"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "credentials"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "nats"
-                    ],
-                    "type": "object"
+                    "$ref": "#/definitions/constrains~1accountserver+accountserver.image"
                   },
                   {
-                    "not": {
-                      "properties": {
-                        "nats": {
-                          "properties": {
-                            "credentials": {
-                              "properties": {
-                                "secret": {}
-                              },
-                              "required": [
-                                "secret"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "credentials"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "nats"
-                      ],
-                      "type": "object"
-                    }
+                    "$ref": "#/definitions/constrains~1accountserver.image@2"
                   }
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1nats:t"
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+1more@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+1more@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more"
               }
             ]
           },
@@ -1840,19 +1277,6 @@
               ],
               "type": "object"
             }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1operator+operator=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null"
-              }
-            ]
           },
           {
             "allOf": [
@@ -1917,9 +1341,787 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/constrains~1operator:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "operator": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "accountserver": {
+            "additionalProperties": {},
+            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
+            "properties": {
+              "image": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-r-n"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configMap.name~1string@2"
+                  },
+                  {
+                    "description": "Container image name. More info: https://kubernetes.io/docs/concepts/containers/images This field is optional to allow higher level config management to default or override container images in workload controllers like Deployments and StatefulSets.",
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-a-za-z0-9-t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configMap.name~1object"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "pattern": "^[-?:]([ \\t]|$)"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@6"
+                      },
+                      {
+                        "not": {
+                          "pattern": "[ \\t]#"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@5"
+                      },
+                      {
+                        "not": {
+                          "pattern": ":[ \\t]|:$"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "[\\r\\n]"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@3"
+                      }
+                    ],
+                    "description": "Container image name. More info: https://kubernetes.io/docs/concepts/containers/images This field is optional to allow higher level config management to default or override container images in workload controllers like Deployments and StatefulSets.",
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-null-null-null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1nats+nats=null@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nats:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nats": {
+            "additionalProperties": {},
+            "properties": {
+              "credentials": {
+                "additionalProperties": {},
+                "properties": {
+                  "secret": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "name": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-r-n"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1configMap.name~1string@2"
+                          },
+                          {
+                            "description": "secretName is the name of the secret in the pod's namespace to use. More info: https://kubernetes.io/docs/concepts/storage/volumes#secret",
+                            "type": "null"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "not": {
+                                  "pattern": "^[-?:]([ \\t]|$)"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@6"
+                              },
+                              {
+                                "not": {
+                                  "pattern": "[ \\t]#"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@4"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@5"
+                              },
+                              {
+                                "not": {
+                                  "pattern": ":[ \\t]|:$"
+                                }
+                              },
+                              {
+                                "not": {
+                                  "pattern": "[\\r\\n]"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@3"
+                              }
+                            ],
+                            "description": "secretName is the name of the secret in the pod's namespace to use. More info: https://kubernetes.io/docs/concepts/storage/volumes#secret",
+                            "type": "string"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-a-za-z0-9-t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1configMap.name~1object"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-null-null-null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@9"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@9"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "operator": {
+            "additionalProperties": {},
+            "properties": {
+              "systemaccountjwt": {
+                "$ref": "#/definitions/constrains~1configMap.name"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1nats+nats=null@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nats:t"
+          },
+          {
+            "properties": {
+              "nats": {
+                "properties": {
+                  "credentials": {
+                    "properties": {
+                      "secret": {
+                        "properties": {
+                          "name": {
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "name"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "secret"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "credentials"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "nats"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nats": {
+            "additionalProperties": {},
+            "properties": {
+              "credentials": {
+                "additionalProperties": {},
+                "properties": {
+                  "secret": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "name": {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1array"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@2"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "operator": {
+            "additionalProperties": {},
+            "properties": {
+              "operatorjwt": {
+                "$ref": "#/definitions/constrains~1configMap.name"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+          },
+          {
+            "anyOf": [
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1object"
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20@2"
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1accountserver+accountserver.pullPolicy@2"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "pullPolicy": {
+                            "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1object"
+                          }
+                        },
+                        "required": [
+                          "pullPolicy"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "enum": [
+                          true
+                        ]
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1accountserver.pullPolicy"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20@3"
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20"
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "enum": [
+                          false
+                        ]
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "accountserver": {
+            "additionalProperties": {},
+            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
+            "properties": {
+              "resources": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/helm-marker-free"
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "ResourceRequirements describes the compute resource requirements.",
+                    "properties": {
+                      "claims": {
+                        "description": "Claims lists the names of resources, defined in spec.resourceClaims, that are used by this container.\n\nThis is an alpha field and requires enabling the DynamicResourceAllocation feature gate.\n\nThis field is immutable. It can only be set for containers.",
+                        "items": {
+                          "additionalProperties": false,
+                          "description": "ResourceClaim references one entry in PodSpec.ResourceClaims.",
+                          "properties": {
+                            "name": {
+                              "description": "Name must match the name of one entry in pod.spec.resourceClaims of the Pod where this field is used. It makes that resource available inside a container.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "type": [
+                          "array",
+                          "null"
+                        ],
+                        "x-kubernetes-list-map-keys": [
+                          "name"
+                        ],
+                        "x-kubernetes-list-type": "map"
+                      },
+                      "limits": {
+                        "additionalProperties": {
+                          "oneOf": [
+                            {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          ]
+                        },
+                        "description": "Limits describes the maximum amount of compute resources allowed. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "requests": {
+                        "additionalProperties": {
+                          "oneOf": [
+                            {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          ]
+                        },
+                        "description": "Requests describes the minimum amount of compute resources required. If Requests is omitted for a container, it defaults to Limits if that is explicitly specified, otherwise to an implementation-defined value. Requests cannot exceed Limits. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "operator": {
+            "additionalProperties": {},
+            "properties": {
+              "systemaccountjwt": {
+                "$ref": "#/definitions/constrains~1configMap.name@3"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1nats+nats=null@3"
           },
           {
             "$ref": "#/definitions/constrains~1nats:t"
@@ -1972,6 +2174,60 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@8"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "operator": {
+            "additionalProperties": {},
+            "properties": {
+              "systemaccountjwt": {
+                "$ref": "#/definitions/constrains~1configMap.name@2"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
@@ -1983,10 +2239,10 @@
             "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
           },
           {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
           },
           {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
           },
           {
             "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
@@ -2082,26 +2338,11 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
-          },
-          {
             "properties": {
               "accountserver": {
                 "properties": {
                   "image": {
-                    "type": "object"
+                    "type": "array"
                   }
                 },
                 "required": [
@@ -2116,6 +2357,21 @@
             "type": "object"
           },
           {
+            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+          },
+          {
             "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
           }
         ]
@@ -2128,165 +2384,6 @@
             "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
             "properties": {
               "image": {
-                "$ref": "#/definitions/constrains~1configMap.name~1not~1object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "operator": {
-            "additionalProperties": {},
-            "properties": {
-              "operatorjwt": {
-                "$ref": "#/definitions/constrains~1configMap.name@3"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@10"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@10"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "operator": {
-            "additionalProperties": {},
-            "properties": {
-              "operatorjwt": {
-                "$ref": "#/definitions/constrains~1configMap.name@2"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
-          },
-          {
-            "properties": {
-              "accountserver": {
-                "properties": {
-                  "pullPolicy": {
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "pullPolicy"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "accountserver"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "accountserver": {
-            "additionalProperties": {},
-            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
-            "properties": {
-              "pullPolicy": {
                 "$ref": "#/definitions/constrains~1configMap.name~1not~1array"
               }
             }
@@ -2300,17 +2397,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@8"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@8"
+                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null@2"
               },
               {
                 "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
@@ -2319,7 +2406,7 @@
                 "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
               },
               {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null@2"
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
               },
               {
                 "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
@@ -2331,6 +2418,13 @@
                 "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
               }
             ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              }
+            ]
           }
         ]
       },
@@ -2340,8 +2434,8 @@
           "operator": {
             "additionalProperties": {},
             "properties": {
-              "systemaccountjwt": {
-                "$ref": "#/definitions/constrains~1configMap.name@2"
+              "operatorjwt": {
+                "$ref": "#/definitions/constrains~1configMap.name@3"
               }
             }
           }
@@ -2390,125 +2484,58 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@9"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@9"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "operator": {
-            "additionalProperties": {},
-            "properties": {
-              "systemaccountjwt": {
-                "$ref": "#/definitions/constrains~1configMap.name"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1nats+nats=null@2"
-          },
           {
             "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
           },
           {
+            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
+          },
+          {
             "properties": {
-              "nats": {
+              "accountserver": {
                 "properties": {
-                  "credentials": {
-                    "properties": {
-                      "secret": {
-                        "properties": {
-                          "name": {
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "name"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "secret"
-                    ],
+                  "pullPolicy": {
                     "type": "object"
                   }
                 },
                 "required": [
-                  "credentials"
+                  "pullPolicy"
                 ],
                 "type": "object"
               }
             },
             "required": [
-              "nats"
+              "accountserver"
             ],
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1nats:t"
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "nats": {
+          "accountserver": {
             "additionalProperties": {},
+            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
             "properties": {
-              "credentials": {
-                "additionalProperties": {},
-                "properties": {
-                  "secret": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "name": {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1object"
-                      }
-                    }
-                  }
-                }
+              "pullPolicy": {
+                "$ref": "#/definitions/constrains~1configMap.name~1not~1object"
               }
             }
           }
@@ -2580,100 +2607,53 @@
             "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
           },
           {
-            "not": {
-              "$ref": "#/definitions/constrains~1nats+nats=null"
-            }
+            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
           },
           {
-            "$ref": "#/definitions/constrains~1nats:t"
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
+          },
+          {
+            "properties": {
+              "accountserver": {
+                "properties": {
+                  "pullPolicy": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "pullPolicy"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "accountserver"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "nats": {
+          "accountserver": {
             "additionalProperties": {},
+            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
             "properties": {
-              "credentials": {
-                "additionalProperties": {},
-                "properties": {
-                  "secret": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "name": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-r-n"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1configMap.name~1string@2"
-                          },
-                          {
-                            "description": "secretName is the name of the secret in the pod's namespace to use. More info: https://kubernetes.io/docs/concepts/storage/volumes#secret",
-                            "type": "null"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "not": {
-                                  "pattern": "^[-?:]([ \\t]|$)"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@6"
-                              },
-                              {
-                                "not": {
-                                  "pattern": "[ \\t]#"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@4"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@5"
-                              },
-                              {
-                                "not": {
-                                  "pattern": ":[ \\t]|:$"
-                                }
-                              },
-                              {
-                                "not": {
-                                  "pattern": "[\\r\\n]"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@3"
-                              }
-                            ],
-                            "description": "secretName is the name of the secret in the pod's namespace to use. More info: https://kubernetes.io/docs/concepts/storage/volumes#secret",
-                            "type": "string"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-a-za-z0-9-t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1configMap.name~1object"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-null-null-null"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                }
+              "pullPolicy": {
+                "$ref": "#/definitions/constrains~1configMap.name~1not~1array"
               }
             }
           }
@@ -4346,9 +4326,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@7"
-        },
-        {
-          "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@9"
         }
       ]
     },
@@ -4365,7 +4342,7 @@
     "constrains/group-4": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-6"
+          "$ref": "#/definitions/constrains~1group-9"
         },
         {
           "$ref": "#/definitions/constrains~1operator:t"
@@ -4381,16 +4358,7 @@
     "constrains/group-5": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1operator:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+          "$ref": "#/definitions/constrains~1group-8"
         },
         {
           "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t"
@@ -4409,11 +4377,49 @@
           "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
         },
         {
-          "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+          "$ref": "#/definitions/constrains~1operator:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null@2"
         }
       ]
     },
     "constrains/group-7": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-8"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t"
+        }
+      ]
+    },
+    "constrains/group-8": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-9"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+        }
+      ]
+    },
+    "constrains/group-9": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
@@ -4425,13 +4431,7 @@
           "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
         },
         {
-          "$ref": "#/definitions/constrains~1operator:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+          "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
         }
       ]
     },
@@ -5497,6 +5497,11 @@
         "$ref": "#/definitions/constrains~1nats+nats=null"
       }
     },
+    "constrains/nats+nats=null@3": {
+      "not": {
+        "$ref": "#/definitions/constrains~1nats+nats=null"
+      }
+    },
     "constrains/nats.credentials+nats.credentials.secret+nats.credentials.secret.name": {
       "allOf": [
         {
@@ -5823,6 +5828,9 @@
           "$ref": "#/definitions/constrains~1group-2"
         },
         {
+          "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@9"
+        },
+        {
           "$ref": "#/definitions/constrains~1operator.operatorjwt:t+operator.systemaccountjwt:t+operator:t"
         }
       ]
@@ -5846,6 +5854,9 @@
         },
         {
           "$ref": "#/definitions/constrains~1group-2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@9"
         }
       ]
     },
@@ -5854,7 +5865,9 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null@2"
+              "not": {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null"
+              }
             },
             {
               "$ref": "#/definitions/constrains~1operator:t"
@@ -6106,7 +6119,9 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null@2"
+              "not": {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null"
+              }
             },
             {
               "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
@@ -6255,11 +6270,6 @@
       ]
     },
     "constrains/operator.operatorjwt+operator.operatorjwt=null@2": {
-      "not": {
-        "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null"
-      }
-    },
-    "constrains/operator.operatorjwt+operator.operatorjwt=null@3": {
       "not": {
         "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null"
       }
@@ -6675,11 +6685,6 @@
       ]
     },
     "constrains/operator.systemaccountjwt+operator.systemaccountjwt=null@2": {
-      "not": {
-        "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null"
-      }
-    },
-    "constrains/operator.systemaccountjwt+operator.systemaccountjwt=null@3": {
       "not": {
         "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null"
       }

@@ -75,6 +75,47 @@ pub(crate) struct KnownInheritedFailure {
     pub(crate) observed_on: &'static str,
 }
 
+pub(crate) struct ExternalLintDiagnostics<'a> {
+    pub(crate) chart: &'a str,
+    pub(crate) values_file_sha256: &'a str,
+    pub(crate) recorded_lint_diagnostics_sha256: &'a str,
+    pub(crate) observed_lint_diagnostics_sha256: &'a str,
+    pub(crate) owner: &'a str,
+    pub(crate) observed_on: &'a str,
+}
+
+impl ExternalLintDiagnostics<'_> {
+    fn matches(&self, row: &KnownInheritedFailure, actual_digest: &str) -> bool {
+        self.chart == row.chart
+            && self.values_file_sha256 == row.input.values_file_sha256.as_ref()
+            && row.lint_diagnostics_sha256.as_deref() == Some(self.recorded_lint_diagnostics_sha256)
+            && self.observed_lint_diagnostics_sha256 == actual_digest
+    }
+}
+
+/// Exact lint-diagnostic digests recorded on the current value-algebra line for inherited rows
+/// whose schema-validation pointer moved relative to `ROSTER_BASELINE` (verified with pinned
+/// `helm lint`). `ObservedOnly` only accepts an alternate digest listed here, alongside an
+/// unchanged pure schema-validation rejection on both sides.
+pub(crate) const KNOWN_EXTERNAL_LINT_DIAGNOSTICS: &[ExternalLintDiagnostics<'static>] = &[
+    ExternalLintDiagnostics {
+        chart: "loki",
+        values_file_sha256: "690456f495583cddf90632dd843bbe053e08695bdd935773a9916c8098255492",
+        recorded_lint_diagnostics_sha256: "83db049ac1de818e6808a634360605a79a7ae03b8467b02519d4968cf82bea3f",
+        observed_lint_diagnostics_sha256: "1b1355f226e4e7a930df7bbaf2d67d587176bd65ef954d4987061901eb9cb668",
+        owner: "chart: loki defaults abort (value-algebra line root allOf/not rejection)",
+        observed_on: "review-fix-1/e5498ce3",
+    },
+    ExternalLintDiagnostics {
+        chart: "loki",
+        values_file_sha256: "ae9098c096715f1d93650f212efa650dae5171e387e62d9ff7a3a039389ddbfd",
+        recorded_lint_diagnostics_sha256: "83db049ac1de818e6808a634360605a79a7ae03b8467b02519d4968cf82bea3f",
+        observed_lint_diagnostics_sha256: "1b1355f226e4e7a930df7bbaf2d67d587176bd65ef954d4987061901eb9cb668",
+        owner: "chart: loki defaults abort (value-algebra line root allOf/not rejection)",
+        observed_on: "review-fix-1/e5498ce3",
+    },
+];
+
 impl KnownInheritedFailure {
     pub(crate) fn lists(&self, observed: &ObservedFailure) -> eyre::Result<bool> {
         self.lists_with_scope(observed, InheritedFailureScope::Complete)
@@ -85,6 +126,15 @@ impl KnownInheritedFailure {
         observed: &ObservedFailure,
         scope: InheritedFailureScope,
     ) -> eyre::Result<bool> {
+        self.lists_with_external_diagnostics(observed, scope, KNOWN_EXTERNAL_LINT_DIAGNOSTICS)
+    }
+
+    fn lists_with_external_diagnostics(
+        &self,
+        observed: &ObservedFailure,
+        scope: InheritedFailureScope,
+        external_diagnostics: &[ExternalLintDiagnostics<'_>],
+    ) -> eyre::Result<bool> {
         let FailureClass::Adjudication { reason } = self.failure else {
             return Ok(false);
         };
@@ -92,13 +142,18 @@ impl KnownInheritedFailure {
             && self.selector.kubernetes_version() == observed.kubernetes_version
             && reason == observed.reason
             && observed.input.as_ref() == Some(&self.input)
-            && self.matches_lint_evidence(observed.evidence.as_deref(), scope)?)
+            && self.matches_lint_evidence(
+                observed.evidence.as_deref(),
+                scope,
+                external_diagnostics,
+            )?)
     }
 
     fn matches_lint_evidence(
         &self,
         evidence: Option<&std::path::Path>,
         scope: InheritedFailureScope,
+        external_diagnostics: &[ExternalLintDiagnostics<'_>],
     ) -> eyre::Result<bool> {
         let Some(expected) = self.lint_diagnostics_sha256.as_deref() else {
             return Ok(true);
@@ -112,11 +167,15 @@ impl KnownInheritedFailure {
             return Ok(false);
         }
         let (report, executions) = collect_lint_executions(evidence)?;
-        if lint_executions_sha256(&executions)? == expected {
+        let actual = lint_executions_sha256(&executions)?;
+        if actual == expected {
             return Ok(true);
         }
         Ok(scope == InheritedFailureScope::ObservedOnly
-            && external_baseline_preserves_schema_lint_rejection(&report, &executions))
+            && external_baseline_preserves_schema_lint_rejection(&report, &executions)
+            && external_diagnostics
+                .iter()
+                .any(|entry| entry.matches(self, &actual)))
     }
 }
 
@@ -397,6 +456,7 @@ impl KnownInheritedFailure {
             || !self.matches_lint_evidence(
                 observed.evidence.as_deref(),
                 InheritedFailureScope::Complete,
+                &[],
             )?
         {
             return Ok(false);
@@ -438,7 +498,46 @@ pub(crate) fn validate_inherited_failures_with_scope(
     rows: &[KnownInheritedFailure],
     scope: InheritedFailureScope,
 ) -> eyre::Result<usize> {
+    let external_diagnostics = if rows.is_empty() {
+        &[][..]
+    } else {
+        KNOWN_EXTERNAL_LINT_DIAGNOSTICS
+    };
+    validate_inherited_failures_with_external_diagnostics(
+        coverage,
+        rows,
+        scope,
+        external_diagnostics,
+    )
+}
+
+pub(crate) fn validate_inherited_failures_with_external_diagnostics(
+    coverage: &HelmAdjudicationCoverage,
+    rows: &[KnownInheritedFailure],
+    scope: InheritedFailureScope,
+    external_diagnostics: &[ExternalLintDiagnostics<'_>],
+) -> eyre::Result<usize> {
     let mut problems = Vec::new();
+    let mut external_identities = std::collections::BTreeSet::new();
+    for entry in external_diagnostics {
+        eyre::ensure!(
+            external_identities.insert((
+                entry.chart,
+                entry.values_file_sha256,
+                entry.recorded_lint_diagnostics_sha256,
+                entry.observed_lint_diagnostics_sha256,
+            )),
+            "duplicate external lint diagnostics entry: {} ({})",
+            entry.chart,
+            entry.values_file_sha256
+        );
+        eyre::ensure!(
+            !entry.owner.trim().is_empty() && !entry.observed_on.trim().is_empty(),
+            "external lint diagnostics entry has no owner or observation: {} ({})",
+            entry.chart,
+            entry.values_file_sha256
+        );
+    }
     let mut identities = std::collections::BTreeSet::new();
     for row in rows {
         let case = row.selector.case(row.chart)?;
@@ -458,7 +557,8 @@ pub(crate) fn validate_inherited_failures_with_scope(
         match row.failure {
             FailureClass::Adjudication { .. } => {
                 for failure in &coverage.adjudication_failures {
-                    observed |= row.lists_with_scope(failure, scope)?;
+                    observed |=
+                        row.lists_with_external_diagnostics(failure, scope, external_diagnostics)?;
                 }
             }
             FailureClass::OracleFalseAcceptance { .. } => {
@@ -482,7 +582,7 @@ pub(crate) fn validate_inherited_failures_with_scope(
     for observed in &coverage.adjudication_failures {
         let mut listed = false;
         for row in rows {
-            listed |= row.lists_with_scope(observed, scope)?;
+            listed |= row.lists_with_external_diagnostics(observed, scope, external_diagnostics)?;
         }
         if !listed {
             problems.push(format!("unlisted hard failure: {observed:?}"));

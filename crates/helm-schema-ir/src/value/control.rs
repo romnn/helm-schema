@@ -404,6 +404,58 @@ fn input_range_enter(state: &State, path: &ValuesPath) -> Rc<super::FrozenTest> 
         .decision(nonempty.clone(), nonempty.negated(), Coverage::Exact)
 }
 
+/// Two-variable `range` in Go `text/template` accepts only maps, slices, and nil (never integers).
+/// When the collection is an unmodified input whose reach guard already proves it truthy (with no
+/// prior opaque write able to clear it), zero iterations can occur only on non-iterable inputs
+/// where `range` aborts.
+fn range_zero_iterations_possible(
+    state: &State,
+    input: Option<&ValuesPath>,
+    two_variables: bool,
+) -> bool {
+    !input.is_some_and(|path| {
+        two_variables
+            && state
+                .validity_reading_path(&Predicate::True, path)
+                .is_none()
+            && !state
+                .heap
+                .arena
+                .predicate_memo
+                .may_be_true(Predicate::all(vec![
+                    super::validity::over_approximate(&state.path_predicate()),
+                    Predicate::truthy_path(path.encode()).negated(),
+                ]))
+    })
+}
+
+fn enter_range_iteration(
+    mut state: State,
+    bindings: &RangeBindings,
+    input: Option<&ValuesPath>,
+    source: &Value,
+    entry_value: &Value,
+    entry: Option<&RangeEntry>,
+    id: Option<super::LoopId>,
+) -> State {
+    state.enter_scope(Some(entry_value.clone()));
+    if let Some(name) = &bindings.key {
+        // An index or a map key carries no heap reference.
+        let key = entry.map_or_else(
+            || summarized_range_key(&state, input, source),
+            |entry| entry.key.clone(),
+        );
+        bind_range(&mut state, name, key, bindings.assignment);
+    }
+    if let Some(name) = &bindings.value {
+        bind_range(&mut state, name, entry_value.clone(), bindings.assignment);
+    }
+    if let Some(id) = id {
+        state.loops.push(id);
+    }
+    state
+}
+
 fn summarized_range_key(state: &State, input: Option<&ValuesPath>, source: &Value) -> Value {
     input.map_or_else(
         || super::heap::unknown_member(&[], source.inputs(), lost!(flat Range)),
@@ -906,27 +958,22 @@ impl Executor<'_> {
         } else {
             None
         };
-        let iteration = |mut state: State, entry_value: &Value, entry: Option<&RangeEntry>| {
-            state.enter_scope(Some(entry_value.clone()));
-            if let Some(name) = &bindings.key {
-                // An index or a map key carries no heap reference.
-                let key = entry.map_or_else(
-                    || summarized_range_key(&state, input.as_ref(), value),
-                    |entry| entry.key.clone(),
-                );
-                bind_range(&mut state, name, key, bindings.assignment);
-            }
-            if let Some(name) = &bindings.value {
-                bind_range(&mut state, name, entry_value.clone(), bindings.assignment);
-            }
-            if let Some(id) = id {
-                state.loops.push(id);
-            }
-            state
+        let iteration = |state: State, entry_value: &Value, entry: Option<&RangeEntry>| {
+            enter_range_iteration(
+                state,
+                bindings,
+                input.as_ref(),
+                value,
+                entry_value,
+                entry,
+                id,
+            )
         };
         let mut exits = Vec::new();
         let mut entry_state = state.clone();
         let enter = input.as_ref().map(|path| input_range_enter(state, path));
+        let zero_iterations_possible =
+            range_zero_iterations_possible(state, input.as_ref(), bindings.key.is_some());
         let members = input
             .as_ref()
             .zip(enter.as_ref())
@@ -946,11 +993,13 @@ impl Executor<'_> {
                         )
                     },
                 )?;
-                exits.extend(self.range_else(
-                    program,
-                    boundaries,
-                    state.fork(Rc::clone(enter), false),
-                ));
+                if zero_iterations_possible {
+                    exits.extend(self.range_else(
+                        program,
+                        boundaries,
+                        state.fork(Rc::clone(enter), false),
+                    ));
+                }
                 Some(pass)
             });
         let range = if let Some(pass) = members {
@@ -977,11 +1026,13 @@ impl Executor<'_> {
                         .arena
                         .decision(Predicate::False, Predicate::False, Coverage::Partial)
                 });
-                exits.extend(self.range_else(
-                    program,
-                    boundaries,
-                    entry_state.fork(Rc::clone(&test), false),
-                ));
+                if zero_iterations_possible {
+                    exits.extend(self.range_else(
+                        program,
+                        boundaries,
+                        entry_state.fork(Rc::clone(&test), false),
+                    ));
+                }
                 entry_state = entry_state.fork(test, true);
             }
             self.iterate_members(

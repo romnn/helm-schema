@@ -4,171 +4,6 @@
   "allOf": [
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.pod+resources.pod=null"
-              },
-              {
-                "properties": {
-                  "resources": {
-                    "properties": {
-                      "pod": {
-                        "$ref": "#/definitions/constrains~1resources.ingress:t~1anyOf~1:t+object"
-                      }
-                    },
-                    "required": [
-                      "pod"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "resources"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.pod+resources.pod=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.pod:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "resources": {
-            "additionalProperties": {},
-            "description": "Configure K8s resources",
-            "properties": {
-              "pod": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "properties": {
-                  "resources": {
-                    "properties": {
-                      "deployment": {
-                        "properties": {
-                          "replicas": {
-                            "$ref": "#/definitions/t"
-                          }
-                        },
-                        "required": [
-                          "replicas"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "deployment"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "resources"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.deployment.replicas+resources.deployment.replicas=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.deployment.replicas+resources.deployment.replicas=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "properties": {
-                  "resources": {
-                    "properties": {
-                      "deployment": {
-                        "properties": {
-                          "replicas": {
-                            "$ref": "#/definitions/constrains~1resources.ingress:t~1anyOf~1:t+object"
-                          }
-                        },
-                        "required": [
-                          "replicas"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "deployment"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "resources"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.deployment.replicas+resources.deployment.replicas=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "resources": {
-            "additionalProperties": {},
-            "description": "Configure K8s resources",
-            "properties": {
-              "deployment": {
-                "additionalProperties": {},
-                "properties": {
-                  "replicas": {
-                    "description": "How many instances of imgproxy you desire to spin up.\nIf `maxCount > minCount` then autoscaling is configured using\nthe `stabilizationInterval` and `cpuUtilizationAverage` settings.\nhttps://kubernetes.io/docs/reference/kubernetes-api/workload-resources/horizontal-pod-autoscaler-v2beta2/#HorizontalPodAutoscalerSpec:\nThis part can be skipped, in that case 1 replica will be used.",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1resources.serviceMonitor+resources.serviceMonitor=null@3"
@@ -272,6 +107,109 @@
                         }
                       }
                     ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.deployment.readinessProbe+resources.deployment.readinessProbe=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "properties": {
+                  "resources": {
+                    "properties": {
+                      "deployment": {
+                        "properties": {
+                          "readinessProbe": {
+                            "$ref": "#/definitions/constrains~1resources.ingress:t~1anyOf~1:t+object"
+                          }
+                        },
+                        "required": [
+                          "readinessProbe"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "deployment"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "resources"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.deployment.readinessProbe+resources.deployment.readinessProbe=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.deployment.readinessProbe+resources.deployment.readinessProbe=null@2"
+              },
+              {
+                "properties": {
+                  "resources": {
+                    "properties": {
+                      "deployment": {
+                        "properties": {
+                          "readinessProbe": {
+                            "$ref": "#/definitions/t"
+                          }
+                        },
+                        "required": [
+                          "readinessProbe"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "deployment"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "resources"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "additionalProperties": {},
+            "description": "Configure K8s resources",
+            "properties": {
+              "deployment": {
+                "additionalProperties": {},
+                "properties": {
+                  "readinessProbe": {
+                    "description": "Timeuouts and counters options for Readiness probe",
+                    "type": "object"
                   }
                 }
               }
@@ -389,48 +327,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "resources": {
-            "additionalProperties": {},
-            "description": "Configure K8s resources",
-            "properties": {
-              "serviceMonitor": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1nameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1image.pullSecrets.enabled:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "type": "string"
           }
         }
       }
@@ -608,34 +504,83 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1resources.pod+resources.pod=null@2"
-          },
-          {
-            "properties": {
-              "resources": {
+            "allOf": [
+              {
                 "properties": {
-                  "pod": {
-                    "$ref": "#/definitions/constrains~1labels:t"
+                  "resources": {
+                    "properties": {
+                      "deployment": {
+                        "properties": {
+                          "replicas": {
+                            "$ref": "#/definitions/t"
+                          }
+                        },
+                        "required": [
+                          "replicas"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "deployment"
+                    ],
+                    "type": "object"
                   }
                 },
                 "required": [
-                  "pod"
+                  "resources"
                 ],
                 "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.deployment.replicas+resources.deployment.replicas=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.deployment.replicas+resources.deployment.replicas=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
               }
-            },
-            "required": [
-              "resources"
-            ],
-            "type": "object"
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1resources.pod:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+            "allOf": [
+              {
+                "properties": {
+                  "resources": {
+                    "properties": {
+                      "deployment": {
+                        "properties": {
+                          "replicas": {
+                            "$ref": "#/definitions/constrains~1resources.ingress:t~1anyOf~1:t+object"
+                          }
+                        },
+                        "required": [
+                          "replicas"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "deployment"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "resources"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.deployment.replicas+resources.deployment.replicas=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              }
+            ]
           }
         ]
       },
@@ -646,15 +591,288 @@
             "additionalProperties": {},
             "description": "Configure K8s resources",
             "properties": {
-              "pod": {
+              "deployment": {
                 "additionalProperties": {},
                 "properties": {
-                  "labels": {
+                  "replicas": {
+                    "description": "How many instances of imgproxy you desire to spin up.\nIf `maxCount > minCount` then autoscaling is configured using\nthe `stabilizationInterval` and `cpuUtilizationAverage` settings.\nhttps://kubernetes.io/docs/reference/kubernetes-api/workload-resources/horizontal-pod-autoscaler-v2beta2/#HorizontalPodAutoscalerSpec:\nThis part can be skipped, in that case 1 replica will be used.",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources.service.type=NodePort"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "additionalProperties": {},
+            "description": "Configure K8s resources",
+            "properties": {
+              "service": {
+                "additionalProperties": {},
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "resources": {
+                "additionalProperties": {},
+                "description": "Configure K8s resources",
+                "properties": {
+                  "addSecrets": {
+                    "description": "List names of the custom secrets with env variables to be added\nfrom the external resources (like Vault, AWS etc.)\nYou're up to generating those secrets in any way, either manually\nor via some CRD like https://github.com/external-secrets/kubernetes-external-secrets\nWe won't make any suggestions about the content of the secrets,\nit will be added to the imgproxy pods as a plain lists of environment variables.\nThese variables would overload those passed through the secret provided by the chart.\nExample:\nexternalSecrets:\n- my_manual_secret",
                     "type": [
                       "array",
+                      "integer",
                       "null",
                       "object"
                     ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "image": {
+                "additionalProperties": {},
+                "description": "Docker image repository, tag, policy and secrets for Kubernetes to pull it.",
+                "properties": {
+                  "pullSecrets": {
+                    "description": "create new image-pull-secret if enabled: true",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "persistence": {
+                "description": "Configure persistence layer",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "env": {
+                "description": "Configure environment variables for the image proxy server\nsee https://docs.imgproxy.net/configuration",
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "image": {
+                "description": "Docker image repository, tag, policy and secrets for Kubernetes to pull it.",
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "resources": {
+                    "properties": {
+                      "deployment": {
+                        "properties": {
+                          "livenessProbe": {
+                            "$ref": "#/definitions/constrains~1resources.ingress:t~1anyOf~1:t+object"
+                          }
+                        },
+                        "required": [
+                          "livenessProbe"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "deployment"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "resources"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.deployment.livenessProbe+resources.deployment.livenessProbe=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.deployment.livenessProbe+resources.deployment.livenessProbe=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.deployment.livenessProbe+resources.deployment.livenessProbe=null@2"
+              },
+              {
+                "properties": {
+                  "resources": {
+                    "properties": {
+                      "deployment": {
+                        "properties": {
+                          "livenessProbe": {
+                            "$ref": "#/definitions/t"
+                          }
+                        },
+                        "required": [
+                          "livenessProbe"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "deployment"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "resources"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "additionalProperties": {},
+            "description": "Configure K8s resources",
+            "properties": {
+              "deployment": {
+                "additionalProperties": {},
+                "properties": {
+                  "livenessProbe": {
+                    "description": "Timeuouts and counters options for Liveness probe",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "additionalProperties": {},
+            "description": "Configure K8s resources",
+            "properties": {
+              "serviceMonitor": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.ingress+resources.ingress=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.ingress:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.ingress+resources.ingress:t+resources.ingress=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "additionalProperties": {},
+            "description": "Configure K8s resources",
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "properties": {
+                  "health": {
+                    "type": "object"
                   }
                 }
               }
@@ -682,10 +900,10 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1resources.serviceAccount.existingName:t"
+                "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@3"
               },
               {
-                "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@3"
+                "$ref": "#/definitions/constrains~1resources.serviceAccount.existingName:t"
               },
               {
                 "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
@@ -696,10 +914,10 @@
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount:t+1more"
+            "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount.annotations:t+4more"
           },
           {
-            "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount.annotations:t+4more"
+            "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount:t+1more"
           }
         ]
       },
@@ -718,6 +936,969 @@
                     "type": "object"
                   }
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount.existingName:t+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "resources": {
+                        "$ref": "#/definitions/constrains~1serviceAccount.aws=null"
+                      }
+                    },
+                    "required": [
+                      "resources"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "resources": {
+                          "$ref": "#/definitions/constrains~1serviceAccount.aws"
+                        }
+                      },
+                      "required": [
+                        "resources"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "image": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "image"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1resources+resources=null"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1resources.ingress+resources.ingress=null"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1image.pullSecrets"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1persistence"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1resources+resources=null"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1resources.deployment.podSecurityContext:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1resources.deployment.securityContext:t"
+                              }
+                            ]
+                          },
+                          {
+                            "not": {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1resources.deployment.resources@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1resources.deployment.resources"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1resources.deployment.resources=null"
+                                },
+                                {
+                                  "not": {
+                                    "$ref": "#/definitions/constrains~1resources.deployment.resources:t"
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "not": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1resources.deployment.resources:t"
+                            },
+                            {
+                              "not": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1resources.deployment.resources"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1resources.deployment.resources=null"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1resources.deployment.resources@2"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1persistence=null"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1resources+resources=null"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1resources.service.type=NodePort"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1resources.service.type"
+                              }
+                            ]
+                          },
+                          {
+                            "not": {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1resources.service.type=null"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1resources.service.type@3"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1resources.service.type@2"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1resources+resources=null"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1image.pullSecrets.enabled:t"
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@5"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1image.pullSecrets.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1image.pullSecrets:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1image.pullSecrets.registry"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1image.pullSecrets.registry=null"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1image.pullSecrets.registry=''"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1image.pullSecrets+image.pullSecrets=null@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1image.pullSecrets.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1image.pullSecrets:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1image.pullSecrets.username"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1image.pullSecrets.username=''"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1image.pullSecrets.username=null"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1image.pullSecrets+image.pullSecrets=null@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1image.pullSecrets.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1image.pullSecrets:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1image.pullSecrets.password"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1image.pullSecrets.password=''"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1image.pullSecrets.password=null"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1image.pullSecrets+image.pullSecrets=null@2"
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "image": {}
+                      },
+                      "required": [
+                        "image"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1image.pullSecrets=null"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1image.pullSecrets+image.pullSecrets=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.serviceMonitor+resources.serviceMonitor=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.serviceMonitor.namespace:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+              },
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+                    },
+                    {
+                      "not": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1resources.serviceMonitor+resources.serviceMonitor=null@3"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1resources.serviceMonitor.namespace:t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1resources+resources.serviceMonitor+resources.serviceMonitor.namespace@3"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1resources.serviceMonitor:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1resources.serviceMonitor.enabled:t"
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.serviceMonitor+resources.serviceMonitor.namespace@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.serviceMonitor:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.serviceMonitor.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.ingress+resources.ingress:t+resources.ingress=null"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "resources": {
+                        "$ref": "#/definitions/constrains~1ingress.health=null"
+                      }
+                    },
+                    "required": [
+                      "resources"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "resources": {
+                          "$ref": "#/definitions/constrains~1ingress.health"
+                        }
+                      },
+                      "required": [
+                        "resources"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.serviceMonitor+resources.serviceMonitor=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.serviceMonitor.namespace:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.serviceMonitor+resources.serviceMonitor.namespace@2"
+              },
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+                    },
+                    {
+                      "not": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1resources.serviceMonitor+resources.serviceMonitor=null@3"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1resources.serviceMonitor.namespace:t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1resources+resources.serviceMonitor+resources.serviceMonitor.namespace@2"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1resources.serviceMonitor:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1resources.serviceMonitor.enabled:t"
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.serviceMonitor:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.serviceMonitor.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.serviceMonitor+resources.serviceMonitor=null@2"
+              }
+            ]
+          },
+          {
+            "properties": {
+              "env": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "env"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources=null"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.ingress+resources.ingress=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.service.type+resources.service.type=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.service.type=NodePort"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "image": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "image"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "image": {}
+                      },
+                      "required": [
+                        "image"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "resources": {}
+              },
+              "required": [
+                "resources"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "not": {
+              "properties": {
+                "env": {}
+              },
+              "required": [
+                "env"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "else": {
+                  "$ref": "#/definitions/when~1resources.deployment.podSecurityContext:t~1then~1resources.deployment.securityContext:t+resources.service+resources.service.type+1more~1else~1any"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1image.pullSecrets:t"
+                },
+                "then": {
+                  "else": {
+                    "$ref": "#/definitions/when~1resources.deployment.podSecurityContext:t~1then~1resources.deployment.securityContext:t+resources.service+resources.service.type+1more~1else~1any"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1image.pullSecrets.enabled:t"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/when~1image.pullSecrets+image.pullSecrets=null~1then~1resources.service+resources.service.type+resources.service.type=null~1else~1image.pullSecrets.password+image.pullSecrets.password=''+7more"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1resources.deployment.podSecurityContext:t"
+                    },
+                    "then": {
+                      "else": {
+                        "$ref": "#/definitions/when~1image.pullSecrets+image.pullSecrets=null~1then~1resources.service+resources.service.type+resources.service.type=null~1else~1image.pullSecrets.password+image.pullSecrets.password=''+7more"
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1resources.deployment.securityContext:t"
+                      },
+                      "then": true
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources+resources=null"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "resources": {
+                        "$ref": "#/definitions/constrains~1deployment=null"
+                      }
+                    },
+                    "required": [
+                      "resources"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "resources": {
+                          "properties": {
+                            "deployment": {}
+                          },
+                          "required": [
+                            "deployment"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "resources"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "resources": {
+                          "properties": {
+                            "common": {}
+                          },
+                          "required": [
+                            "common"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "resources"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "resources": {
+                        "properties": {
+                          "common": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "common"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "resources"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources=null"
+              }
+            ]
+          },
+          {
+            "not": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                },
+                {
+                  "properties": {
+                    "fullnameOverride": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "fullnameOverride"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1env:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.service:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1env+env=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.service:t"
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1resources.service.type=null"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1resources.service=null"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1resources.service"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1resources.service.type@3"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1resources.service.type@2"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1persistence"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1persistence=null"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.pod+resources.pod=null"
+              },
+              {
+                "properties": {
+                  "resources": {
+                    "properties": {
+                      "pod": {
+                        "$ref": "#/definitions/constrains~1resources.ingress:t~1anyOf~1:t+object"
+                      }
+                    },
+                    "required": [
+                      "pod"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "resources"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.pod+resources.pod=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.pod:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "additionalProperties": {},
+            "description": "Configure K8s resources",
+            "properties": {
+              "pod": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "image": {
+                "properties": {
+                  "addPullSecrets": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "addPullSecrets"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "image"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "image": {
+            "additionalProperties": {},
+            "description": "Docker image repository, tag, policy and secrets for Kubernetes to pull it.",
+            "properties": {
+              "addPullSecrets": {
+                "description": "list of existing image-pull-secrets",
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
               }
             }
           }
@@ -885,50 +2066,68 @@
     },
     {
       "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.ingress+resources.ingress=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.ingress:t@2"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1resources.ingress.enabled:t"
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.ingress+resources.ingress:t+resources.ingress=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
           }
         ]
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "resources": {
+        "allOf": [
+          {
             "additionalProperties": {},
-            "description": "Configure K8s resources",
             "properties": {
-              "ingress": {
+              "resources": {
                 "additionalProperties": {},
+                "description": "Configure K8s resources",
                 "properties": {
-                  "health": {
-                    "type": "object"
+                  "ingress": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "hosts": {
+                        "description": "kubernetes.io/ingress.class: nginx\nkubernetes.io/tls-acme: \"true\"",
+                        "type": [
+                          "array",
+                          "integer",
+                          "null",
+                          "object"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "resources": {
+                "additionalProperties": {},
+                "description": "Configure K8s resources",
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "tls": {
+                        "description": "- example.com\n- www.example.com\n- secretName: example-com-tls\nhosts:\n- example.com\n- www.example.com",
+                        "type": [
+                          "array",
+                          "integer",
+                          "null",
+                          "object"
+                        ]
+                      }
+                    }
                   }
                 }
               }
             }
           }
-        }
+        ]
       }
     },
     {
@@ -942,6 +2141,9 @@
           },
           {
             "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount.annotations:t+4more"
           },
           {
             "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount:t+1more"
@@ -974,9 +2176,6 @@
                 "$ref": "#/definitions/constrains~1resources.serviceAccount.aws.accountId:t@2"
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount.annotations:t+4more"
           }
         ]
       },
@@ -988,6 +2187,42 @@
             "description": "Configure K8s resources",
             "properties": {
               "serviceAccount": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.ingress+resources.ingress=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.ingress:t@2"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "additionalProperties": {},
+            "description": "Configure K8s resources",
+            "properties": {
+              "ingress": {
                 "type": "object"
               }
             }
@@ -1075,10 +2310,32 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+            "$ref": "#/definitions/constrains~1resources.pod+resources.pod=null@2"
           },
           {
-            "$ref": "#/definitions/constrains~1resources.service.type=NodePort"
+            "properties": {
+              "resources": {
+                "properties": {
+                  "pod": {
+                    "$ref": "#/definitions/constrains~1labels:t"
+                  }
+                },
+                "required": [
+                  "pod"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "resources"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources.pod:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
           }
         ]
       },
@@ -1089,170 +2346,17 @@
             "additionalProperties": {},
             "description": "Configure K8s resources",
             "properties": {
-              "service": {
+              "pod": {
                 "additionalProperties": {},
                 "properties": {
-                  "type": {
-                    "type": "string"
+                  "labels": {
+                    "type": [
+                      "array",
+                      "null",
+                      "object"
+                    ]
                   }
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "properties": {
-                  "resources": {
-                    "properties": {
-                      "deployment": {
-                        "properties": {
-                          "livenessProbe": {
-                            "$ref": "#/definitions/constrains~1resources.ingress:t~1anyOf~1:t+object"
-                          }
-                        },
-                        "required": [
-                          "livenessProbe"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "deployment"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "resources"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.deployment.livenessProbe+resources.deployment.livenessProbe=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.deployment.livenessProbe+resources.deployment.livenessProbe=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.deployment.livenessProbe+resources.deployment.livenessProbe=null@2"
-              },
-              {
-                "properties": {
-                  "resources": {
-                    "properties": {
-                      "deployment": {
-                        "properties": {
-                          "livenessProbe": {
-                            "$ref": "#/definitions/t"
-                          }
-                        },
-                        "required": [
-                          "livenessProbe"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "deployment"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "resources"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "resources": {
-            "additionalProperties": {},
-            "description": "Configure K8s resources",
-            "properties": {
-              "deployment": {
-                "additionalProperties": {},
-                "properties": {
-                  "livenessProbe": {
-                    "description": "Timeuouts and counters options for Liveness probe",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
-                }
-              },
-              {
-                "properties": {
-                  "resources": {
-                    "properties": {
-                      "service": {
-                        "$ref": "#/definitions/constrains~1resources.ingress:t~1anyOf~1:t+object"
-                      }
-                    },
-                    "required": [
-                      "service"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "resources"
-                ],
-                "type": "object"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "resources": {
-            "additionalProperties": {},
-            "description": "Configure K8s resources",
-            "properties": {
-              "service": {
-                "type": "object"
               }
             }
           }
@@ -1263,23 +2367,10 @@
       "if": {
         "allOf": [
           {
-            "properties": {
-              "image": {
-                "properties": {
-                  "addPullSecrets": {
-                    "$ref": "#/definitions/t"
-                  }
-                },
-                "required": [
-                  "addPullSecrets"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "image"
-            ],
-            "type": "object"
+            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1image.pullSecrets.enabled:t"
           },
           {
             "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
@@ -1289,20 +2380,8 @@
       "then": {
         "additionalProperties": {},
         "properties": {
-          "image": {
-            "additionalProperties": {},
-            "description": "Docker image repository, tag, policy and secrets for Kubernetes to pull it.",
-            "properties": {
-              "addPullSecrets": {
-                "description": "list of existing image-pull-secrets",
-                "type": [
-                  "array",
-                  "integer",
-                  "null",
-                  "object"
-                ]
-              }
-            }
+          "nameOverride": {
+            "type": "string"
           }
         }
       }
@@ -1386,158 +2465,6 @@
             "properties": {
               "podDisruptionBudget": {
                 "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.deployment.readinessProbe+resources.deployment.readinessProbe=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              },
-              {
-                "properties": {
-                  "resources": {
-                    "properties": {
-                      "deployment": {
-                        "properties": {
-                          "readinessProbe": {
-                            "$ref": "#/definitions/constrains~1resources.ingress:t~1anyOf~1:t+object"
-                          }
-                        },
-                        "required": [
-                          "readinessProbe"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "deployment"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "resources"
-                ],
-                "type": "object"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.deployment.readinessProbe+resources.deployment.readinessProbe=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.deployment.readinessProbe+resources.deployment.readinessProbe=null@2"
-              },
-              {
-                "properties": {
-                  "resources": {
-                    "properties": {
-                      "deployment": {
-                        "properties": {
-                          "readinessProbe": {
-                            "$ref": "#/definitions/t"
-                          }
-                        },
-                        "required": [
-                          "readinessProbe"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "deployment"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "resources"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "resources": {
-            "additionalProperties": {},
-            "description": "Configure K8s resources",
-            "properties": {
-              "deployment": {
-                "additionalProperties": {},
-                "properties": {
-                  "readinessProbe": {
-                    "description": "Timeuouts and counters options for Readiness probe",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.deployment.resources:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.deployment.resources:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "resources": {
-            "additionalProperties": {},
-            "description": "Configure K8s resources",
-            "properties": {
-              "deployment": {
-                "additionalProperties": {},
-                "properties": {
-                  "resources": {
-                    "description": "Set kubernetes specific resource limits.\nWe claim `cpu: 1` for both limits and requests by default.\nTo skip these defaults, set `cpu: ~` explicitly.\nlimits:\ncpu: 700m\nmemory: 700Mi\nrequests:\ncpu: 700m\nmemory: 700Mi",
-                    "type": [
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
               }
             }
           }
@@ -1661,9 +2588,37 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1resources.ingress.enabled:t"
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
+                }
+              },
+              {
+                "properties": {
+                  "resources": {
+                    "properties": {
+                      "service": {
+                        "$ref": "#/definitions/constrains~1resources.ingress:t~1anyOf~1:t+object"
+                      }
+                    },
+                    "required": [
+                      "service"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "resources"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
           },
           {
             "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
@@ -1671,987 +2626,19 @@
         ]
       },
       "then": {
-        "allOf": [
-          {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
             "additionalProperties": {},
+            "description": "Configure K8s resources",
             "properties": {
-              "resources": {
-                "additionalProperties": {},
-                "description": "Configure K8s resources",
-                "properties": {
-                  "ingress": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "hosts": {
-                        "description": "kubernetes.io/ingress.class: nginx\nkubernetes.io/tls-acme: \"true\"",
-                        "type": [
-                          "array",
-                          "integer",
-                          "null",
-                          "object"
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "resources": {
-                "additionalProperties": {},
-                "description": "Configure K8s resources",
-                "properties": {
-                  "ingress": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "tls": {
-                        "description": "- example.com\n- www.example.com\n- secretName: example-com-tls\nhosts:\n- example.com\n- www.example.com",
-                        "type": [
-                          "array",
-                          "integer",
-                          "null",
-                          "object"
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "resources": {
-                "additionalProperties": {},
-                "description": "Configure K8s resources",
-                "properties": {
-                  "addSecrets": {
-                    "description": "List names of the custom secrets with env variables to be added\nfrom the external resources (like Vault, AWS etc.)\nYou're up to generating those secrets in any way, either manually\nor via some CRD like https://github.com/external-secrets/kubernetes-external-secrets\nWe won't make any suggestions about the content of the secrets,\nit will be added to the imgproxy pods as a plain lists of environment variables.\nThese variables would overload those passed through the secret provided by the chart.\nExample:\nexternalSecrets:\n- my_manual_secret",
-                    "type": [
-                      "array",
-                      "integer",
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "image": {
-                "additionalProperties": {},
-                "description": "Docker image repository, tag, policy and secrets for Kubernetes to pull it.",
-                "properties": {
-                  "pullSecrets": {
-                    "description": "create new image-pull-secret if enabled: true",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "persistence": {
-                "description": "Configure persistence layer",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "env": {
-                "description": "Configure environment variables for the image proxy server\nsee https://docs.imgproxy.net/configuration",
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "image": {
-                "description": "Docker image repository, tag, policy and secrets for Kubernetes to pull it.",
+              "service": {
                 "type": "object"
               }
             }
           }
-        ]
+        }
       }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1image.pullSecrets+image.pullSecrets=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.serviceMonitor+resources.serviceMonitor=null@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.ingress+resources.ingress=null"
-              }
-            ]
-          },
-          {
-            "properties": {
-              "env": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "env"
-            ],
-            "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.ingress+resources.ingress:t+resources.ingress=null"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "resources": {
-                        "$ref": "#/definitions/constrains~1ingress.health=null"
-                      }
-                    },
-                    "required": [
-                      "resources"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "resources": {
-                          "$ref": "#/definitions/constrains~1ingress.health"
-                        }
-                      },
-                      "required": [
-                        "resources"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources=null"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1resources=null"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.service.type+resources.service.type=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.service.type=NodePort"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount.existingName:t+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "resources": {
-                        "$ref": "#/definitions/constrains~1serviceAccount.aws=null"
-                      }
-                    },
-                    "required": [
-                      "resources"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "resources": {
-                          "$ref": "#/definitions/constrains~1serviceAccount.aws"
-                        }
-                      },
-                      "required": [
-                        "resources"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources=null"
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "resources": {}
-              },
-              "required": [
-                "resources"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.serviceMonitor+resources.serviceMonitor=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.serviceMonitor.namespace:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.serviceMonitor+resources.serviceMonitor.namespace@2"
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
-                    },
-                    {
-                      "not": {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1resources.serviceMonitor+resources.serviceMonitor=null@3"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1resources.serviceMonitor.namespace:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1resources+resources.serviceMonitor+resources.serviceMonitor.namespace@2"
-                          }
-                        ]
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1resources.serviceMonitor:t@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1resources.serviceMonitor.enabled:t"
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.serviceMonitor:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.serviceMonitor.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "image": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "image"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "image": {}
-                      },
-                      "required": [
-                        "image"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1persistence"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1persistence=null"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "env": {}
-              },
-              "required": [
-                "env"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.serviceMonitor+resources.serviceMonitor=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.serviceMonitor.namespace:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
-                    },
-                    {
-                      "not": {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1resources.serviceMonitor+resources.serviceMonitor=null@3"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1resources.serviceMonitor.namespace:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1resources+resources.serviceMonitor+resources.serviceMonitor.namespace@3"
-                          }
-                        ]
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1resources.serviceMonitor:t@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1resources.serviceMonitor.enabled:t"
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.serviceMonitor+resources.serviceMonitor.namespace@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.serviceMonitor:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.serviceMonitor.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources+resources=null"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "resources": {
-                        "$ref": "#/definitions/constrains~1deployment=null"
-                      }
-                    },
-                    "required": [
-                      "resources"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "resources": {
-                          "properties": {
-                            "deployment": {}
-                          },
-                          "required": [
-                            "deployment"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "resources"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "resources": {
-                          "properties": {
-                            "common": {}
-                          },
-                          "required": [
-                            "common"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "resources"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "resources": {
-                        "properties": {
-                          "common": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "common"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "resources"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              },
-              {
-                "else": {
-                  "$ref": "#/definitions/when~1resources.deployment.podSecurityContext:t~1then~1resources.deployment.securityContext:t+resources.service+resources.service.type+1more~1else~1any"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1image.pullSecrets:t"
-                },
-                "then": {
-                  "else": {
-                    "$ref": "#/definitions/when~1resources.deployment.podSecurityContext:t~1then~1resources.deployment.securityContext:t+resources.service+resources.service.type+1more~1else~1any"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1image.pullSecrets.enabled:t"
-                  },
-                  "then": {
-                    "else": {
-                      "$ref": "#/definitions/when~1image.pullSecrets+image.pullSecrets=null~1then~1resources.service+resources.service.type+resources.service.type=null~1else~1image.pullSecrets.password+image.pullSecrets.password=''+7more"
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1resources.deployment.podSecurityContext:t"
-                    },
-                    "then": {
-                      "else": {
-                        "$ref": "#/definitions/when~1image.pullSecrets+image.pullSecrets=null~1then~1resources.service+resources.service.type+resources.service.type=null~1else~1image.pullSecrets.password+image.pullSecrets.password=''+7more"
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1resources.deployment.securityContext:t"
-                      },
-                      "then": true
-                    }
-                  }
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "image": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "image"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1resources.deployment.resources:t"
-                            },
-                            {
-                              "not": {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1resources.deployment.resources"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1resources.deployment.resources=null"
-                                  }
-                                ]
-                              }
-                            },
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1resources.deployment.resources@2"
-                              }
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1resources.deployment.podSecurityContext:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1resources.deployment.securityContext:t"
-                              }
-                            ]
-                          },
-                          {
-                            "not": {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1resources.deployment.resources@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1resources.deployment.resources"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1resources.deployment.resources=null"
-                                },
-                                {
-                                  "not": {
-                                    "$ref": "#/definitions/constrains~1resources.deployment.resources:t"
-                                  }
-                                }
-                              ]
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1resources+resources=null"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1resources.ingress+resources.ingress=null"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1image.pullSecrets"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1persistence"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1resources+resources=null"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@2"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1persistence=null"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1resources+resources=null"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1resources.service.type=NodePort"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1resources.service.type"
-                              }
-                            ]
-                          },
-                          {
-                            "not": {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1resources.service.type=null"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1resources.service.type@3"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1resources.service.type@2"
-                                }
-                              ]
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1resources+resources=null"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1image.pullSecrets.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1image.pullSecrets:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1image.pullSecrets.registry"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1image.pullSecrets.registry=null"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1image.pullSecrets.registry=''"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1image.pullSecrets+image.pullSecrets=null@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1image.pullSecrets.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1image.pullSecrets:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1image.pullSecrets.username"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1image.pullSecrets.username=''"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1image.pullSecrets.username=null"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1image.pullSecrets+image.pullSecrets=null@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1image.pullSecrets.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1image.pullSecrets:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1image.pullSecrets.password"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1image.pullSecrets.password=''"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1image.pullSecrets.password=null"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1image.pullSecrets+image.pullSecrets=null@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1image.pullSecrets.enabled:t"
-                      },
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@5"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "image": {}
-                      },
-                      "required": [
-                        "image"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1image.pullSecrets=null"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1env:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.service:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1env+env=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND"
-              }
-            ]
-          },
-          {
-            "not": {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                },
-                {
-                  "properties": {
-                    "fullnameOverride": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "fullnameOverride"
-                  ],
-                  "type": "object"
-                }
-              ]
-            }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.service:t"
-              },
-              {
-                "not": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1resources.service.type=null"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1resources.service=null"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1resources.service"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1resources.service.type@3"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1resources.service.type@2"
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": false
     },
     {
       "if": {
@@ -2711,6 +2698,55 @@
                     "type": [
                       "array",
                       "integer",
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.deployment.resources:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.deployment.resources:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "additionalProperties": {},
+            "description": "Configure K8s resources",
+            "properties": {
+              "deployment": {
+                "additionalProperties": {},
+                "properties": {
+                  "resources": {
+                    "description": "Set kubernetes specific resource limits.\nWe claim `cpu: 1` for both limits and requests by default.\nTo skip these defaults, set `cpu: ~` explicitly.\nlimits:\ncpu: 700m\nmemory: 700Mi\nrequests:\ncpu: 700m\nmemory: 700Mi",
+                    "type": [
                       "null",
                       "object"
                     ]
@@ -2825,42 +2861,6 @@
         "properties": {
           "fullnameOverride": {
             "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1resources.ingress+resources.ingress=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.ingress:t@2"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1resources+resources.ingress+resources.ingress.annotations+4more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "resources": {
-            "additionalProperties": {},
-            "description": "Configure K8s resources",
-            "properties": {
-              "ingress": {
-                "type": "object"
-              }
-            }
           }
         }
       }
@@ -6612,12 +6612,12 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1serviceAccount.aws.accountId:t+serviceAccount.aws.iamRoleName:t@2"
+            },
+            {
               "not": {
                 "$ref": "#/definitions/constrains~1serviceAccount.annotations:t"
               }
-            },
-            {
-              "$ref": "#/definitions/constrains~1serviceAccount.aws.accountId:t+serviceAccount.aws.iamRoleName:t@2"
             }
           ]
         }
@@ -7493,6 +7493,92 @@
               {
                 "allOf": [
                   {
+                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1service.type+service.type=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1service.type=NodePort"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.health=null"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1ingress.health"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1ingress:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1ingress+ingress=null"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1ingress+ingress=null@2"
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "deployment": {}
+                  },
+                  "required": [
+                    "deployment"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1serviceAccount.existingName:t"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount.aws+serviceAccount.aws=null@2"
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "common": {}
+                  },
+                  "required": [
+                    "common"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "allOf": [
+                  {
                     "$ref": "#/definitions/constrains~1serviceAccount:t"
                   },
                   {
@@ -7504,7 +7590,95 @@
                 ]
               },
               {
+                "properties": {
+                  "common": {
+                    "enum": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "common"
+                ],
+                "type": "object"
+              },
+              {
                 "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@2"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1serviceAccount:t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@3"
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1serviceAccount:t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@4"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1serviceAccount.annotations:t+serviceAccount.aws.accountId:t+1more"
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1serviceAccount:t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@3"
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1serviceAccount.existingName:t"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount.aws+serviceAccount.aws=null@2"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1ingress+ingress=null"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
+                  },
                   {
                     "anyOf": [
                       {
@@ -7591,180 +7765,6 @@
                         "$ref": "#/definitions/constrains~1ingress=null"
                       }
                     ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service.type+service.type=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service.type=NodePort"
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "properties": {
-                    "deployment": {}
-                  },
-                  "required": [
-                    "deployment"
-                  ],
-                  "type": "object"
-                }
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@2"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1serviceAccount.existingName:t"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.aws+serviceAccount.aws=null@2"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1serviceAccount:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@3"
-                          },
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1serviceAccount.existingName:t"
-                            }
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1serviceAccount:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@3"
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1serviceAccount:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@4"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1serviceAccount.annotations:t+serviceAccount.aws.accountId:t+1more"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.aws+serviceAccount.aws=null@2"
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "properties": {
-                    "common": {}
-                  },
-                  "required": [
-                    "common"
-                  ],
-                  "type": "object"
-                }
-              },
-              {
-                "properties": {
-                  "common": {
-                    "enum": [
-                      null
-                    ]
-                  }
-                },
-                "required": [
-                  "common"
-                ],
-                "type": "object"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1ingress.health=null"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1ingress.health"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1ingress:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1ingress+ingress=null"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1ingress+ingress=null@2"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:t+ingress.enabled:t+ingress:t+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1ingress+ingress=null"
                   }
                 ]
               },
@@ -7939,28 +7939,6 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1serviceAccount:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.aws:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.annotations:t+serviceAccount.aws.accountId:t+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.aws.accountId:t+serviceAccount.aws.iamRoleName:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.aws+serviceAccount.aws=null"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
                     "$ref": "#/definitions/constrains~1serviceAccount.existingName:t"
                   },
                   {
@@ -7989,12 +7967,6 @@
                     "$ref": "#/definitions/constrains~1serviceAccount.annotations:t+serviceAccount.aws.accountId:t+1more"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1serviceAccount.aws.accountId:t+serviceAccount.aws.iamRoleName:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.aws+serviceAccount.aws=null@3"
-                  },
-                  {
                     "anyOf": [
                       {
                         "$ref": "#/definitions/constrains~1serviceAccount.aws.accountId"
@@ -8006,6 +7978,12 @@
                         "$ref": "#/definitions/constrains~1serviceAccount.aws.accountId=''"
                       }
                     ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount.aws.accountId:t+serviceAccount.aws.iamRoleName:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount.aws+serviceAccount.aws=null@3"
                   }
                 ]
               },
@@ -8043,7 +8021,26 @@
                     "$ref": "#/definitions/constrains~1serviceAccount.aws.accountId:t+serviceAccount.aws.iamRoleName:t"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1serviceAccount.aws+serviceAccount.aws=null@3"
+                    "$ref": "#/definitions/constrains~1serviceAccount.aws+serviceAccount.aws=null"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount.aws:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@4"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount.annotations:t+serviceAccount.aws.accountId:t+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount.aws.accountId:t+serviceAccount.aws.iamRoleName:t"
                   },
                   {
                     "anyOf": [
@@ -8057,6 +8054,9 @@
                         "$ref": "#/definitions/constrains~1serviceAccount.aws.iamRoleName=null"
                       }
                     ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount.aws+serviceAccount.aws=null@3"
                   }
                 ]
               }

@@ -114,6 +114,59 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-89"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "nats": {
+                "additionalProperties": {},
+                "properties": {
+                  "credentials": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "secret": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "name": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1group-88"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1string;pattern-t"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1string@2"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1null;secretname-is-the-name"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1string;secretname-is-the-name"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1natskafka.additionalArguments:t"
       },
       "then": {
@@ -176,121 +229,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@10"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1natskafka.monitoring.httpsPort:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "monitoring": {
-                "additionalProperties": {},
-                "properties": {
-                  "httpPort": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/values~1allOf~1not~1object"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-                      }
-                    ],
-                    "description": "0 means no monitoring, -1 means some available port"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-91"
-              },
-              {
-                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@7"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpsPort:t"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "monitoring": {
-                "additionalProperties": {},
-                "properties": {
-                  "httpPort": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/values~1not~1array"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-                      }
-                    ],
-                    "description": "0 means no monitoring, -1 means some available port"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1group-89"
+            "$ref": "#/definitions/constrains~1group-86"
           },
           {
             "$ref": "#/definitions/constrains~1natskafka.additionalVolumeMounts:t"
@@ -317,6 +256,65 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1natskafka.nats.credentials:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1natskafka.nats.credentials+natskafka.nats.credentials!=null"
+            }
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "natskafka": {
+                "additionalProperties": {},
+                "properties": {
+                  "nats": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "credentials": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "natskafka": {
+                "additionalProperties": {},
+                "properties": {
+                  "nats": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "credentials": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "secret": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -441,81 +439,6 @@
         "allOf": [
           {
             "properties": {
-              "natskafka": {
-                "properties": {
-                  "nats": {
-                    "properties": {
-                      "credentials": {
-                        "not": {
-                          "properties": {
-                            "secret": {
-                              "properties": {
-                                "name": {
-                                  "not": {
-                                    "type": "object"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "required": [
-                      "credentials"
-                    ]
-                  }
-                },
-                "required": [
-                  "nats"
-                ]
-              }
-            },
-            "required": [
-              "natskafka"
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1group-85"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "nats": {
-                "additionalProperties": {},
-                "properties": {
-                  "credentials": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "secret": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "name": {
-                            "not": {
-                              "$ref": "#/definitions/values~1object@2"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
               "image": {
                 "properties": {
                   "pullPolicy": {
@@ -532,7 +455,7 @@
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1group-82"
+            "$ref": "#/definitions/constrains~1group-83"
           }
         ]
       },
@@ -557,7 +480,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1group-81"
+            "$ref": "#/definitions/constrains~1group-82"
           }
         ]
       },
@@ -651,7 +574,7 @@
                           "secret": {
                             "anyOf": [
                               {
-                                "$ref": "#/definitions/constrains~1group-79"
+                                "$ref": "#/definitions/constrains~1group-81"
                               },
                               {
                                 "$ref": "#/definitions/values~1null;secretname-is-the-name"
@@ -938,6 +861,56 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@10"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1natskafka.monitoring.httpsPort:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "monitoring": {
+                "additionalProperties": {},
+                "properties": {
+                  "httpPort": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/values~1allOf~1not~1object"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+                      }
+                    ],
+                    "description": "0 means no monitoring, -1 means some available port"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
       },
       "then": {
@@ -945,6 +918,70 @@
         "properties": {
           "fullnameOverride": {
             "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-79"
+              },
+              {
+                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@7"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpsPort:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "monitoring": {
+                "additionalProperties": {},
+                "properties": {
+                  "httpPort": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/values~1not~1array"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+                      }
+                    ],
+                    "description": "0 means no monitoring, -1 means some available port"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1009,6 +1046,59 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1natskafka.monitoring.httpsPort:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "monitoring": {
+                "additionalProperties": {},
+                "properties": {
+                  "httpPort": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-r-n"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1integer:int32;the-port-that-will"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-0-1-9"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+                      }
+                    ],
+                    "description": "0 means no monitoring, -1 means some available port"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1nameOverride:t@2"
       },
       "then": {
@@ -1024,7 +1114,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1group-87"
+            "$ref": "#/definitions/constrains~1group-91"
           },
           {
             "$ref": "#/definitions/constrains~1natskafka+natskafka.nats+natskafka.nats.credentials+6more"
@@ -1560,7 +1650,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-84"
+                        "$ref": "#/definitions/constrains~1group-85"
                       },
                       {
                         "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -1573,7 +1663,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-84"
+                        "$ref": "#/definitions/constrains~1group-85"
                       },
                       {
                         "$ref": "#/definitions/constrains~1group-78"
@@ -1607,7 +1697,7 @@
                           "not": {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1group-84"
+                                "$ref": "#/definitions/constrains~1group-85"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1image+image.pullPolicy@3"
@@ -1626,7 +1716,7 @@
                           "not": {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1group-84"
+                                "$ref": "#/definitions/constrains~1group-85"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1nameOverride+nameOverride!=false+nameOverride!=null+nameOverride!=true+1more"
@@ -1854,7 +1944,7 @@
                           "not": {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1group-88"
+                                "$ref": "#/definitions/constrains~1group-92"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1group-68"
@@ -1920,7 +2010,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-81"
+                        "$ref": "#/definitions/constrains~1group-82"
                       },
                       {
                         "$ref": "#/definitions/constrains~1group-68"
@@ -2366,7 +2456,7 @@
                           "not": {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1group-90"
+                                "$ref": "#/definitions/constrains~1group-87"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1group-62"
@@ -2384,7 +2474,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-89"
+                        "$ref": "#/definitions/constrains~1group-86"
                       },
                       {
                         "$ref": "#/definitions/constrains~1group-62"
@@ -2516,7 +2606,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-86"
+                        "$ref": "#/definitions/constrains~1group-90"
                       },
                       {
                         "$ref": "#/definitions/constrains~1natskafka.nats+natskafka.nats.credentials+natskafka.nats.credentials.secret+1more"
@@ -3483,7 +3573,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-82"
+                        "$ref": "#/definitions/constrains~1group-83"
                       },
                       {
                         "$ref": "#/definitions/constrains~1image+image.pullPolicy@2"
@@ -3545,7 +3635,7 @@
                           "not": {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1group-83"
+                                "$ref": "#/definitions/constrains~1group-84"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1image+image.pullPolicy@2"
@@ -4946,7 +5036,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-87"
+                        "$ref": "#/definitions/constrains~1group-91"
                       },
                       {
                         "$ref": "#/definitions/constrains~1group-48"
@@ -5060,7 +5150,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-87"
+                        "$ref": "#/definitions/constrains~1group-91"
                       },
                       {
                         "$ref": "#/definitions/constrains~1group-47"
@@ -5126,7 +5216,7 @@
                           "not": {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1group-88"
+                                "$ref": "#/definitions/constrains~1group-92"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1group-46"
@@ -5164,7 +5254,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-81"
+                        "$ref": "#/definitions/constrains~1group-82"
                       },
                       {
                         "$ref": "#/definitions/constrains~1group-46"
@@ -5347,7 +5437,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1group-82"
+            "$ref": "#/definitions/constrains~1group-83"
           }
         ]
       },
@@ -5437,7 +5527,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1group-89"
+            "$ref": "#/definitions/constrains~1group-86"
           }
         ]
       },
@@ -5585,7 +5675,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1group-91"
+            "$ref": "#/definitions/constrains~1group-79"
           },
           {
             "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@10"
@@ -5839,12 +5929,85 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1group-79"
+                    "$ref": "#/definitions/constrains~1group-81"
                   },
                   {
                     "$ref": "#/definitions/values~1string@3"
                   }
                 ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "natskafka": {
+                "properties": {
+                  "nats": {
+                    "properties": {
+                      "credentials": {
+                        "not": {
+                          "properties": {
+                            "secret": {
+                              "properties": {
+                                "name": {
+                                  "not": {
+                                    "type": "array"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "credentials"
+                    ]
+                  }
+                },
+                "required": [
+                  "nats"
+                ]
+              }
+            },
+            "required": [
+              "natskafka"
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-89"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "nats": {
+                "additionalProperties": {},
+                "properties": {
+                  "credentials": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "secret": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "name": {
+                            "$ref": "#/definitions/values~1not~1array"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -5887,7 +6050,7 @@
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1group-81"
+            "$ref": "#/definitions/constrains~1group-82"
           }
         ]
       },
@@ -5942,7 +6105,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1group-91"
+            "$ref": "#/definitions/constrains~1group-79"
           }
         ]
       },
@@ -6028,12 +6191,43 @@
       "if": {
         "allOf": [
           {
-            "not": {
-              "$ref": "#/definitions/constrains~1natskafka.nats.credentials+natskafka.nats.credentials!=null"
-            }
+            "properties": {
+              "natskafka": {
+                "properties": {
+                  "nats": {
+                    "properties": {
+                      "credentials": {
+                        "not": {
+                          "properties": {
+                            "secret": {
+                              "properties": {
+                                "name": {
+                                  "not": {
+                                    "type": "object"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "credentials"
+                    ]
+                  }
+                },
+                "required": [
+                  "nats"
+                ]
+              }
+            },
+            "required": [
+              "natskafka"
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1group-86"
+            "$ref": "#/definitions/constrains~1group-89"
           }
         ]
       },
@@ -6053,23 +6247,9 @@
                         "additionalProperties": {},
                         "properties": {
                           "name": {
-                            "anyOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1group-80"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1string;pattern-t"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1string@2"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1null;secretname-is-the-name"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1string;secretname-is-the-name"
-                              }
-                            ]
+                            "not": {
+                              "$ref": "#/definitions/values~1object@2"
+                            }
                           }
                         }
                       }
@@ -6126,7 +6306,7 @@
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1group-82"
+            "$ref": "#/definitions/constrains~1group-83"
           }
         ]
       },
@@ -6148,189 +6328,6 @@
             }
           }
         }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1natskafka.monitoring.httpsPort:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "monitoring": {
-                "additionalProperties": {},
-                "properties": {
-                  "httpPort": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-r-n"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1integer:int32;the-port-that-will"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-0-1-9"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-                      }
-                    ],
-                    "description": "0 means no monitoring, -1 means some available port"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "natskafka": {
-                "properties": {
-                  "nats": {
-                    "properties": {
-                      "credentials": {
-                        "not": {
-                          "properties": {
-                            "secret": {
-                              "properties": {
-                                "name": {
-                                  "not": {
-                                    "type": "array"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "required": [
-                      "credentials"
-                    ]
-                  }
-                },
-                "required": [
-                  "nats"
-                ]
-              }
-            },
-            "required": [
-              "natskafka"
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1group-85"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "nats": {
-                "additionalProperties": {},
-                "properties": {
-                  "credentials": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "secret": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "name": {
-                            "$ref": "#/definitions/values~1not~1array"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1natskafka.nats.credentials:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1natskafka.nats.credentials+natskafka.nats.credentials!=null@2"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "natskafka": {
-                "additionalProperties": {},
-                "properties": {
-                  "nats": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "credentials": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "natskafka": {
-                "additionalProperties": {},
-                "properties": {
-                  "nats": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "credentials": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "secret": {
-                            "type": "object"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -6369,7 +6366,7 @@
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1group-81"
+            "$ref": "#/definitions/constrains~1group-82"
           }
         ]
       },
@@ -9197,7 +9194,7 @@
     "constrains/group-44": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-92"
+          "$ref": "#/definitions/constrains~1group-80"
         },
         {
           "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort:t@2"
@@ -9207,7 +9204,7 @@
     "constrains/group-45": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-88"
+          "$ref": "#/definitions/constrains~1group-92"
         },
         {
           "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort:t@2"
@@ -9279,7 +9276,7 @@
     "constrains/group-50": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-84"
+          "$ref": "#/definitions/constrains~1group-85"
         },
         {
           "$ref": "#/definitions/constrains~1image@3"
@@ -9414,7 +9411,7 @@
     "constrains/group-61": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-88"
+          "$ref": "#/definitions/constrains~1group-92"
         },
         {
           "$ref": "#/definitions/constrains~1natskafka+natskafka.monitoring+natskafka.monitoring.tls+5more"
@@ -9506,7 +9503,7 @@
     "constrains/group-69": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-84"
+          "$ref": "#/definitions/constrains~1group-85"
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride"
@@ -9635,18 +9632,12 @@
       ]
     },
     "constrains/group-79": {
-      "anyOf": [
+      "allOf": [
         {
           "$ref": "#/definitions/constrains~1group-80"
         },
         {
-          "$ref": "#/definitions/values~1string;pattern-t"
-        },
-        {
-          "$ref": "#/definitions/values~1string@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
         }
       ]
     },
@@ -9664,6 +9655,101 @@
       ]
     },
     "constrains/group-80": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-96"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-93"
+        },
+        {
+          "$ref": "#/definitions/constrains~1natskafka+natskafka.configPath+natskafka.configPath!=false+3more"
+        }
+      ]
+    },
+    "constrains/group-81": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-88"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t"
+        },
+        {
+          "$ref": "#/definitions/values~1string@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+        }
+      ]
+    },
+    "constrains/group-82": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-92"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        }
+      ]
+    },
+    "constrains/group-83": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-84"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        }
+      ]
+    },
+    "constrains/group-84": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-85"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride"
+        }
+      ]
+    },
+    "constrains/group-85": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-98"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-97"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image+image!=null+image.registry+image.registry!=false+image.registry!=null+10more@5"
+        }
+      ]
+    },
+    "constrains/group-86": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-87"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        }
+      ]
+    },
+    "constrains/group-87": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-96"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride"
+        }
+      ]
+    },
+    "constrains/group-88": {
       "anyOf": [
         {
           "$ref": "#/definitions/values~1object"
@@ -9679,108 +9765,13 @@
         }
       ]
     },
-    "constrains/group-81": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-88"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-        }
-      ]
-    },
-    "constrains/group-82": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-83"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-        }
-      ]
-    },
-    "constrains/group-83": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-84"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
-        }
-      ]
-    },
-    "constrains/group-84": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-98"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-97"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image+image!=null+image.registry+image.registry!=false+image.registry!=null+10more@5"
-        }
-      ]
-    },
-    "constrains/group-85": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-86"
-        },
-        {
-          "$ref": "#/definitions/constrains~1natskafka.nats.credentials+natskafka.nats.credentials!=null@2"
-        }
-      ]
-    },
-    "constrains/group-86": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-87"
-        },
-        {
-          "$ref": "#/definitions/constrains~1natskafka.nats.credentials:t"
-        }
-      ]
-    },
-    "constrains/group-87": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-88"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1natskafka+natskafka.monitoring+natskafka.monitoring.tls+5more"
-        }
-      ]
-    },
-    "constrains/group-88": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-96"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-93"
-        },
-        {
-          "$ref": "#/definitions/constrains~1natskafka+natskafka.configPath+natskafka.configPath!=false+3more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1natskafka+natskafka.monitoring+natskafka.monitoring.httpPort+4more"
-        }
-      ]
-    },
     "constrains/group-89": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1group-90"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          "$ref": "#/definitions/constrains~1natskafka.nats.credentials+natskafka.nats.credentials!=null@2"
         }
       ]
     },
@@ -9803,10 +9794,10 @@
     "constrains/group-90": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-96"
+          "$ref": "#/definitions/constrains~1group-91"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
+          "$ref": "#/definitions/constrains~1natskafka.nats.credentials:t"
         }
       ]
     },
@@ -9817,6 +9808,9 @@
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1natskafka+natskafka.monitoring+natskafka.monitoring.tls+5more"
         }
       ]
     },
@@ -9830,6 +9824,9 @@
         },
         {
           "$ref": "#/definitions/constrains~1natskafka+natskafka.configPath+natskafka.configPath!=false+3more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1natskafka+natskafka.monitoring+natskafka.monitoring.httpPort+4more"
         }
       ]
     },

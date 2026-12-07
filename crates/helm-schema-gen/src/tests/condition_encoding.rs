@@ -1513,3 +1513,65 @@ fn requirement_decisions_test_coalesced_empty_maps_exactly() -> eyre::Result<()>
     assert!(validator.is_valid(&json!({"feature": {"enabled": true}})));
     Ok(())
 }
+
+/// Law (`review-fix-1` #7): a validity atom with `ok = None` nested inside `AllOf`/`AnyOf` under
+/// `ConditionPolarity::Widen` must narrow identically to top-level validity atoms instead of being
+/// dropped as valid.
+#[test]
+fn nested_validity_atom_without_ok_narrows_under_widen() -> eyre::Result<()> {
+    let reach = helm_schema_core::Predicate::from(Guard::Truthy {
+        path: ValuesPath::parse("a"),
+    });
+    let atom = helm_schema_core::ValidityAtom::new(reach, true, None, &mut |predicate| {
+        if let helm_schema_core::PredicateKind::Guard(Guard::Truthy { path }) = predicate.kind() {
+            Some(ConditionalGuard::Truthy { path: path.clone() })
+        } else {
+            None
+        }
+    });
+    let validity = helm_schema_core::Validity::new(None, vec![atom]);
+    let nested = ConditionalGuard::AllOf(
+        vec![
+            ConditionalGuard::Validity(validity),
+            ConditionalGuard::AnyOf(
+                vec![
+                    ConditionalGuard::Truthy {
+                        path: ValuesPath::parse("a"),
+                    },
+                    ConditionalGuard::Truthy {
+                        path: ValuesPath::parse("b"),
+                    },
+                ]
+                .into(),
+            ),
+        ]
+        .into(),
+    );
+    let defaults = serde_yaml::from_str("a: false\nb: false")?;
+    let absent = serde_yaml::Value::Null;
+    let dependency_roots = BTreeSet::new();
+    let absence = AbsenceDefaults {
+        runtime_defaults: &absent,
+        dependency_refill: &absent,
+        dependency_roots: &dependency_roots,
+    };
+    let mut cache = ConditionFragmentCache::new();
+    let clauses = cache.clauses(&[nested], &[], &defaults, absence, ConditionPolarity::Widen);
+    let truthy = json!({"anyOf": [{"const": true}, {"type": "number", "not": {"const": 0}}, {"type": "string", "minLength": 1}, {"type": "array", "minItems": 1}, {"type": "object", "minProperties": 1}]});
+    cache.definitions.insert("t".to_owned(), truthy);
+    let schema = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": cache.definitions,
+        "allOf": clauses
+            .into_iter()
+            .map(crate::schema_node::SchemaNode::into_value)
+            .collect::<Vec<_>>()
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    // When `a` is true, the opaque effect with `ok = None` is reached, so the nested validity atom
+    // must NOT hold (`not reach` is false).
+    sim_assert_eq!(have: validator.is_valid(&json!({"a": true, "b": false})), want: false, "{schema:#}");
+    // When `a` is false and `b` is true, the effect is unreached and the disjunction holds.
+    sim_assert_eq!(have: validator.is_valid(&json!({"a": false, "b": true})), want: true, "{schema:#}");
+    Ok(())
+}

@@ -388,7 +388,8 @@ pub(super) fn scalar_default_readonly_tpl_ok(
     db: &crate::analysis_db::IrAnalysisDb,
 ) -> Option<Predicate> {
     let mut budget = 32_usize;
-    let (path, wrapped) = scalar_tpl_input_within(program, &mut budget)?;
+    let mut wrappers = Vec::new();
+    let path = scalar_tpl_input_within(program, &mut wrappers, &mut budget)?;
     if path.segments().any(Segment::is_each_member) {
         return None;
     }
@@ -400,14 +401,12 @@ pub(super) fn scalar_default_readonly_tpl_ok(
         return None;
     }
     let (default_source, parsed) = db.chart_default_tpl_source(&path)?;
-    if !parsed.declarations.is_empty()
-        || parsed.error.is_some()
-        || parsed.inventory != crate::analysis_db::DefinitionInventory::Complete
-        || !super::write_footprint::program_is_read_only(&parsed.root, &state.namespace)
-    {
+    if !parsed_tpl_is_read_only(&parsed, &state.namespace) {
         return None;
     }
-    if wrapped && !default_source_actions_preserved_under_wrapping(default_source, &parsed) {
+    if !wrappers.is_empty()
+        && !wrapped_default_source_is_read_only(default_source, &wrappers, &state.namespace, db)
+    {
         return None;
     }
     let exact_default = Predicate::from(Guard::Eq {
@@ -426,33 +425,119 @@ pub(super) fn scalar_default_readonly_tpl_ok(
     )
 }
 
-fn default_source_actions_preserved_under_wrapping(
-    default_source: &str,
+#[derive(Clone, Copy)]
+enum ScalarTplWrapper {
+    Yaml,
+    Quote,
+}
+
+fn parsed_tpl_is_read_only(
     parsed: &ParsedTemplateSource,
+    namespace: &super::namespace::Namespace,
 ) -> bool {
-    if default_source
-        .bytes()
-        .any(|byte| byte.is_ascii_control() && byte != b'\n' && byte != b'\t')
-        || default_source.contains("{\n")
-        || default_source.contains("{\r")
-    {
-        return false;
+    parsed.declarations.is_empty()
+        && parsed.error.is_none()
+        && parsed.inventory == crate::analysis_db::DefinitionInventory::Complete
+        && parsed
+            .root
+            .syntax()
+            .is_some_and(|syntax| !syntax.tree.root_node().has_error())
+        && super::write_footprint::program_is_read_only(&parsed.root, namespace)
+}
+
+fn encode_yaml_scalar_candidates(source: &str) -> Option<Vec<String>> {
+    if !source.is_ascii() {
+        return None;
     }
-    let Some(syntax) = parsed.root.syntax() else {
-        return false;
-    };
-    syntax.actions.iter().all(|action| {
-        default_source
-            .get(action.span.start..action.span.end)
-            .is_some_and(|slice| {
-                !slice.bytes().any(|byte| {
-                    matches!(byte, b'"' | b'\\' | b'\n' | b'\r') || byte.is_ascii_control()
-                })
-            })
+    let has_control = source
+        .bytes()
+        .any(|byte| byte.is_ascii_control() && byte != b'\n');
+    let mut candidates = Vec::new();
+    if has_control {
+        // Go `yaml.Marshal` switches to double-quoted escapes for control characters (`\t`, `\r`, ...).
+        candidates.push(encode_go_quote(source)?);
+    } else if source.contains('\n') {
+        let mut block = String::from("|-\n");
+        for line in source.split('\n') {
+            block.push_str("  ");
+            block.push_str(line);
+            block.push('\n');
+        }
+        block.pop();
+        candidates.push(block);
+        if source.starts_with('\n')
+            || source.ends_with('\n')
+            || source
+                .split('\n')
+                .any(|line| line.ends_with(' ') || line.starts_with(' '))
+        {
+            candidates.push(encode_go_quote(source)?);
+        }
+    } else {
+        // Go `sigs.k8s.io/yaml` (`gopkg.in/yaml.v2` / `v3`) encodes single-line template strings
+        // as single-quoted YAML scalars, doubling `'` -> `''` (so `{{ 'a' }}` becomes invalid Go
+        // template syntax `'{{ ''a'' }}'`).
+        candidates.push(format!("'{}'", source.replace('\'', "''")));
+    }
+    candidates.sort();
+    candidates.dedup();
+    Some(candidates)
+}
+
+fn encode_go_quote(source: &str) -> Option<String> {
+    if !source.is_ascii()
+        || source
+            .bytes()
+            .any(|byte| byte.is_ascii_control() && !matches!(byte, b'\n' | b'\r' | b'\t'))
+    {
+        return None;
+    }
+    serde_json::to_string(source).ok()
+}
+
+fn wrapped_default_source_is_read_only(
+    default_source: &str,
+    wrappers: &[ScalarTplWrapper],
+    namespace: &super::namespace::Namespace,
+    db: &crate::analysis_db::IrAnalysisDb,
+) -> bool {
+    let mut texts = vec![default_source.to_owned()];
+    for &wrapper in wrappers {
+        let mut next = Vec::new();
+        for text in &texts {
+            match wrapper {
+                ScalarTplWrapper::Yaml => {
+                    let Some(encoded) = encode_yaml_scalar_candidates(text) else {
+                        return false;
+                    };
+                    next.extend(encoded);
+                }
+                ScalarTplWrapper::Quote => {
+                    let Some(encoded) = encode_go_quote(text) else {
+                        return false;
+                    };
+                    next.push(encoded);
+                }
+            }
+            if next.len() > 8 {
+                return false;
+            }
+        }
+        next.sort();
+        next.dedup();
+        texts = next;
+    }
+    texts.iter().all(|encoded| {
+        let reparsed = db.parsed_source(encoded, None, "gotpl");
+        parsed_tpl_is_read_only(&reparsed, namespace)
     })
 }
 
-fn scalar_tpl_input_within(program: &Value, budget: &mut usize) -> Option<(ValuesPath, bool)> {
+fn scalar_tpl_input_within(
+    program: &Value,
+    wrappers: &mut Vec<ScalarTplWrapper>,
+    budget: &mut usize,
+) -> Option<ValuesPath> {
     let next = budget.checked_sub(1)?;
     *budget = next;
     let ValueNode::Leaf(Leaf { datum, origin }) = program.node.as_ref() else {
@@ -461,7 +546,7 @@ fn scalar_tpl_input_within(program: &Value, budget: &mut usize) -> Option<(Value
     if origin.derivation.is_none()
         && let Some(path) = &origin.identity
     {
-        return Some((path.clone(), false));
+        return Some(path.clone());
     }
     if let Some(derivation) = &origin.derivation
         && matches!(
@@ -471,26 +556,34 @@ fn scalar_tpl_input_within(program: &Value, budget: &mut usize) -> Option<(Value
             ) | super::relationship::ValueOperation::Copy
         )
     {
-        return scalar_tpl_input_within(&derivation.source.value, budget);
+        return scalar_tpl_input_within(&derivation.source.value, wrappers, budget);
     }
     if let super::Datum::Text(text) = datum {
-        return scalar_tpl_text_input(text.term(), budget);
+        return scalar_tpl_text_input(text.term(), wrappers, budget);
     }
     None
 }
 
 fn scalar_tpl_text_input(
     term: &super::text::TextTerm,
+    wrappers: &mut Vec<ScalarTplWrapper>,
     budget: &mut usize,
-) -> Option<(ValuesPath, bool)> {
+) -> Option<ValuesPath> {
     let next = budget.checked_sub(1)?;
     *budget = next;
     match term {
-        super::text::TextTerm::Resolved { term, literal: _ } => scalar_tpl_text_input(term, budget),
-        super::text::TextTerm::Yaml { value, pretty: _ }
-        | super::text::TextTerm::Quote { value } => {
-            let (path, _) = scalar_tpl_input_within(&value.value, budget)?;
-            Some((path, true))
+        super::text::TextTerm::Resolved { term, literal: _ } => {
+            scalar_tpl_text_input(term, wrappers, budget)
+        }
+        super::text::TextTerm::Yaml { value, pretty: _ } => {
+            let path = scalar_tpl_input_within(&value.value, wrappers, budget)?;
+            wrappers.push(ScalarTplWrapper::Yaml);
+            Some(path)
+        }
+        super::text::TextTerm::Quote { value } => {
+            let path = scalar_tpl_input_within(&value.value, wrappers, budget)?;
+            wrappers.push(ScalarTplWrapper::Quote);
+            Some(path)
         }
         super::text::TextTerm::Capture {
             graph,
@@ -504,7 +597,7 @@ fn scalar_tpl_text_input(
                     _ => return None,
                 }
             }
-            scalar_tpl_input_within(inner?, budget)
+            scalar_tpl_input_within(inner?, wrappers, budget)
         }
         super::text::TextTerm::Encoded {
             value: _,
@@ -584,7 +677,14 @@ fn collect_readonly_ranged_defaults(
 ) -> Vec<String> {
     let mut readonly_defaults = std::collections::BTreeSet::new();
     for (_, default_source) in db.chart_default_programs_matching(&wildcard.encode()) {
-        if !member.yaml_serialized {
+        if member.yaml_serialized {
+            let branch_ok = branch_guards.iter().all(|guard| {
+                matches!(guard, RangedBranchGuard::Predicate(predicate) if *predicate == Predicate::True)
+            });
+            if !branch_ok {
+                continue;
+            }
+        } else {
             if member.strip_marker && default_source.contains("<no value>") {
                 continue;
             }
@@ -611,15 +711,10 @@ fn collect_readonly_ranged_defaults(
             }
         }
         let parsed = db.parsed_source(default_source, None, "gotpl");
-        if !parsed.declarations.is_empty()
-            || parsed.error.is_some()
-            || parsed.inventory != crate::analysis_db::DefinitionInventory::Complete
-        {
+        if !parsed_tpl_is_read_only(&parsed, &state.namespace) {
             continue;
         }
-        if super::write_footprint::program_is_read_only(&parsed.root, &state.namespace) {
-            readonly_defaults.insert(default_source.to_owned());
-        }
+        readonly_defaults.insert(default_source.to_owned());
     }
     readonly_defaults.into_iter().collect()
 }
@@ -691,18 +786,27 @@ fn ranged_tpl_member_within(
             let saved = branch_guards.len();
             if let Some(subject) = &decision.string_check {
                 branch_guards.push(RangedBranchGuard::StringCheck(Rc::clone(subject)));
-            } else {
-                branch_guards.push(RangedBranchGuard::Predicate(decision.when_true.clone()));
+                if let Some(found) = ranged_tpl_member_within(yes, branch_guards, budget) {
+                    return Some(found);
+                }
+                branch_guards.truncate(saved);
+                return None;
             }
-            if let Some(found) = ranged_tpl_member_within(yes, branch_guards, budget) {
-                return Some(found);
+            let [when_true, when_false] = decision.certified_guards()?;
+            if *when_true != Predicate::False {
+                branch_guards.push(RangedBranchGuard::Predicate(when_true.clone()));
+                if let Some(found) = ranged_tpl_member_within(yes, branch_guards, budget) {
+                    return Some(found);
+                }
+                branch_guards.truncate(saved);
             }
-            branch_guards.truncate(saved);
-            branch_guards.push(RangedBranchGuard::Predicate(decision.when_false.clone()));
-            if let Some(found) = ranged_tpl_member_within(no, branch_guards, budget) {
-                return Some(found);
+            if *when_false != Predicate::False {
+                branch_guards.push(RangedBranchGuard::Predicate(when_false.clone()));
+                if let Some(found) = ranged_tpl_member_within(no, branch_guards, budget) {
+                    return Some(found);
+                }
+                branch_guards.truncate(saved);
             }
-            branch_guards.truncate(saved);
             None
         }
         ValueNode::Leaf(Leaf { datum, origin }) => {

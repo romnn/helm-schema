@@ -1174,20 +1174,32 @@ impl State {
         if guard.is_impossible() {
             return;
         }
-        let validity = self.validity_reading(
-            &Predicate::all(vec![self.path_predicate(), live.clone()]),
-            || {
-                // `KnownFailure` uses the empty root path as a sentinel when a failure has no
-                // subject path; passing it as a read would match every subchart scope.
-                if path.segments().next().is_none()
-                    && matches!(domain, ConsumptionDomain::KnownFailure)
-                {
-                    BTreeSet::new()
-                } else {
-                    BTreeSet::from([path.clone()])
+        let condition_predicate = Predicate::all(vec![self.path_predicate(), live.clone()]);
+        let validity = if path.segments().next().is_none()
+            && matches!(domain, ConsumptionDomain::KnownFailure)
+        {
+            // `KnownFailure` uses the empty root path as a sentinel when a failure has no
+            // subject path; passing it as a read would match every subchart scope.
+            self.validity_reading(&condition_predicate, BTreeSet::new)
+        } else if let ConsumptionDomain::Known {
+            preimage,
+            requires_presence: _,
+        } = &domain
+        {
+            match preimage_read_scope(preimage) {
+                ConsumptionReadScope::Header => {
+                    self.validity_reading_header_path(&condition_predicate, &path)
                 }
-            },
-        );
+                ConsumptionReadScope::Interior => {
+                    self.validity_reading_interior_path(&condition_predicate, &path)
+                }
+                ConsumptionReadScope::Deep => {
+                    self.validity_reading(&condition_predicate, || BTreeSet::from([path.clone()]))
+                }
+            }
+        } else {
+            self.validity_reading(&condition_predicate, || BTreeSet::from([path.clone()]))
+        };
         self.consumptions.push(Consumption {
             path,
             domain,
@@ -1299,6 +1311,45 @@ pub(crate) fn map_consumption_paths(
             .into_iter()
             .map(|guard| guard.map_value_paths(map))
             .collect();
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum ConsumptionReadScope {
+    Header,
+    Interior,
+    Deep,
+}
+
+fn preimage_read_scope(preimage: &FailValueRequirement) -> ConsumptionReadScope {
+    match preimage {
+        FailValueRequirement::SchemaType(_)
+        | FailValueRequirement::SchemaTypeEvenNull(_)
+        | FailValueRequirement::NotSchemaType(_)
+        | FailValueRequirement::NotEquals(_)
+        | FailValueRequirement::MatchesPattern { .. }
+        | FailValueRequirement::NotMatchesPattern { .. }
+        | FailValueRequirement::StringLengthBounds { .. }
+        | FailValueRequirement::MemberHost { .. }
+        | FailValueRequirement::Iterable { .. } => ConsumptionReadScope::Header,
+        FailValueRequirement::TruthyImpliesSchemaType(_)
+        | FailValueRequirement::HelmTruthy
+        | FailValueRequirement::HelmFalsy
+        | FailValueRequirement::HasMember(_)
+        | FailValueRequirement::HasMemberEvenDefaulted(_) => ConsumptionReadScope::Interior,
+        FailValueRequirement::AnyOf(branches) => branches
+            .iter()
+            .flat_map(|branch| branch.iter().map(preimage_read_scope))
+            .max()
+            .unwrap_or(ConsumptionReadScope::Header),
+        FailValueRequirement::AtIndex { .. }
+        | FailValueRequirement::AtField { .. }
+        | FailValueRequirement::FieldHelmFalsy { .. }
+        | FailValueRequirement::FieldEquals { .. }
+        | FailValueRequirement::FieldPresentNotNull { .. }
+        | FailValueRequirement::FieldHelmTruthy { .. }
+        | FailValueRequirement::When { .. }
+        | FailValueRequirement::FieldNotEquals { .. } => ConsumptionReadScope::Deep,
     }
 }
 
