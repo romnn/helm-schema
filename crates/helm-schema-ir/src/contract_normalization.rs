@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ahash::{AHashMap, AHashSet};
 
@@ -23,9 +23,8 @@ pub(crate) fn normalize_contract_uses(
 
     drop_default_guard_subsumed_duplicates(&mut uses);
     drop_self_truthy_subsumed_duplicates(&mut uses);
-    if merge_pathless_resource_variants(&mut uses) {
-        drop_self_truthy_subsumed_duplicates(&mut uses);
-    }
+    merge_pathless_resource_variants(&mut uses);
+    drop_self_truthy_subsumed_duplicates(&mut uses);
     canonicalize_expanded_contract_uses(&mut uses);
 
     drop_self_truthy_subsumed_duplicates(&mut dependency_uses);
@@ -81,17 +80,13 @@ fn canonicalize_expanded_contract_uses(uses: &mut Vec<ContractUse>) {
             })
             .collect()
     };
-    let mut order: Vec<(u32, usize)> = condition_ranks
+    let mut rows: Vec<(u32, ContractUse)> = condition_ranks
         .into_iter()
-        .enumerate()
-        .map(|(index, rank)| (rank, index))
+        .zip(std::mem::take(uses))
         .collect();
-    order.sort_by(|&(left_rank, left_idx), &(right_rank, right_idx)| {
-        let (Some(left), Some(right)) = (uses.get(left_idx), uses.get(right_idx)) else {
-            return left_idx.cmp(&right_idx);
-        };
-        contract_use_base_cmp_ranked(left, left_rank, right, right_rank)
-            .then_with(|| left_rank.cmp(&right_rank))
+    rows.sort_by(|(left_rank, left), (right_rank, right)| {
+        contract_use_base_cmp_ranked(left, *left_rank, right, *right_rank)
+            .then_with(|| left_rank.cmp(right_rank))
             // Equal semantic rows can carry different row-scoped flags.
             // Preserve the legacy full-row winner without re-comparing deep condition/validity.
             .then_with(|| left.provenance.cmp(&right.provenance))
@@ -104,12 +99,8 @@ fn canonicalize_expanded_contract_uses(uses: &mut Vec<ContractUse>) {
             .then_with(|| left.omitted_members.cmp(&right.omitted_members))
     });
 
-    let mut slots: Vec<Option<ContractUse>> = std::mem::take(uses).into_iter().map(Some).collect();
-    let mut semantic_rows: Vec<(u32, ContractUse)> = Vec::with_capacity(order.len());
-    for (rank, index) in order {
-        let Some(contract_use) = slots.get_mut(index).and_then(Option::take) else {
-            continue;
-        };
+    let mut semantic_rows: Vec<(u32, ContractUse)> = Vec::with_capacity(rows.len());
+    for (rank, contract_use) in rows {
         if let Some((existing_rank, existing)) = semantic_rows.last_mut()
             && *existing_rank == rank
             && contract_use_base_cmp_ranked(existing, *existing_rank, &contract_use, rank).is_eq()
@@ -176,9 +167,9 @@ fn canonicalize_contract_use_inputs(uses: &mut [ContractUse]) {
 }
 
 #[tracing::instrument(skip_all)]
-fn merge_pathless_resource_variants(uses: &mut Vec<ContractUse>) -> bool {
+fn merge_pathless_resource_variants(uses: &mut Vec<ContractUse>) {
     let mut merged: Vec<ContractUse> = Vec::with_capacity(uses.len());
-    #[derive(PartialEq, Eq, Hash)]
+    #[derive(PartialEq, Eq, PartialOrd, Ord)]
     struct PathlessIdentity {
         source_expr: helm_schema_core::ValuesPath,
         kind: ValueKind,
@@ -187,8 +178,7 @@ fn merge_pathless_resource_variants(uses: &mut Vec<ContractUse>) -> bool {
         placement: helm_schema_core::PlainScalarPlacement,
         text_preimage: Option<helm_schema_core::TextPreimage>,
     }
-    let mut pathless_index_by_identity: AHashMap<PathlessIdentity, usize> = AHashMap::new();
-    let mut changed = false;
+    let mut pathless_index_by_identity: BTreeMap<PathlessIdentity, usize> = BTreeMap::new();
 
     for mut contract_use in std::mem::take(uses) {
         if contract_use.path.0.is_empty() {
@@ -213,7 +203,6 @@ fn merge_pathless_resource_variants(uses: &mut Vec<ContractUse>) -> bool {
                     existing.resource = contract_use.resource.take();
                 }
                 merge_contract_use_provenance(existing, contract_use.provenance);
-                changed = true;
                 continue;
             }
             pathless_index_by_identity.insert(key, merged.len());
@@ -222,19 +211,15 @@ fn merge_pathless_resource_variants(uses: &mut Vec<ContractUse>) -> bool {
     }
 
     *uses = merged;
-    changed
 }
 
 #[tracing::instrument(skip_all)]
 pub(crate) fn drop_default_guard_subsumed_duplicates(uses: &mut Vec<ContractUse>) {
-    let defaulted_render_sites: AHashSet<_> = uses
+    let defaulted_render_sites: BTreeSet<_> = uses
         .iter()
         .filter(|contract_use| has_self_default_guard(contract_use))
         .map(render_site)
         .collect();
-    if defaulted_render_sites.is_empty() {
-        return;
-    }
     let keep = uses
         .iter()
         .map(|contract_use| {
@@ -308,17 +293,6 @@ impl ProvenanceIndex {
                     && sorted_predicate_ids_are_subset(&row.ids, &other.ids)
             })
         })
-    }
-
-    fn has_longer_non_truthy(&self, row: &SubsumptionRow, rows: &[SubsumptionRow]) -> bool {
-        self.by_non_truthy
-            .get(&row.non_truthy_ids)
-            .is_some_and(|candidates| {
-                candidates.iter().any(|&other_local| {
-                    rows.get(other_local)
-                        .is_some_and(|other| other.ids.len() > row.ids.len())
-                })
-            })
     }
 
     fn has_truthy_parent_superset(
@@ -483,28 +457,6 @@ fn mark_bucket_subsumed_rows(uses: &[ContractUse], indices: &[usize], keep: &mut
         }
     }
 
-    let truthy_ancestors: Vec<Vec<usize>> = if truthy_path_to_id.is_empty() {
-        Vec::new()
-    } else {
-        truthy_paths
-            .iter()
-            .map(|path| {
-                let Some(child_path) = path else {
-                    return Vec::new();
-                };
-                let mut ancestors = Vec::new();
-                let mut cursor = child_path.parent();
-                while let Some(parent) = cursor {
-                    if let Some(&parent_id) = truthy_path_to_id.get(&parent) {
-                        ancestors.push(parent_id);
-                    }
-                    cursor = parent.parent();
-                }
-                ancestors
-            })
-            .collect()
-    };
-
     let mut allowed_ancestors: Vec<usize> = Vec::new();
     let mut ancestor_seen: AHashSet<usize> = AHashSet::new();
     for row in &rows {
@@ -522,20 +474,21 @@ fn mark_bucket_subsumed_rows(uses: &[ContractUse], indices: &[usize], keep: &mut
             continue;
         };
         let mut subsumed = target_index.has_self_truthy_superset(row, &rows);
-        if !subsumed
-            && !truthy_ancestors.is_empty()
-            && target_index.has_longer_non_truthy(row, &rows)
-        {
+        if !subsumed && !truthy_path_to_id.is_empty() {
             allowed_ancestors.clear();
             ancestor_seen.clear();
             for &id in &row.ids {
-                let Some(ancestors) = truthy_ancestors.get(id) else {
+                let Some(child_path) = truthy_paths.get(id).copied().flatten() else {
                     continue;
                 };
-                for &parent_id in ancestors {
-                    if ancestor_seen.insert(parent_id) {
+                let mut cursor = child_path.parent();
+                while let Some(parent) = cursor {
+                    if let Some(&parent_id) = truthy_path_to_id.get(&parent)
+                        && ancestor_seen.insert(parent_id)
+                    {
                         allowed_ancestors.push(parent_id);
                     }
+                    cursor = parent.parent();
                 }
             }
             allowed_ancestors.sort_unstable();
@@ -550,7 +503,7 @@ fn mark_bucket_subsumed_rows(uses: &[ContractUse], indices: &[usize], keep: &mut
 #[tracing::instrument(skip_all)]
 pub(crate) fn drop_self_truthy_subsumed_duplicates(uses: &mut Vec<ContractUse>) {
     // Subsumption only compares rows sharing one render site.
-    let mut buckets: AHashMap<RenderSite<'_>, Vec<usize>> = AHashMap::new();
+    let mut buckets: BTreeMap<RenderSite<'_>, Vec<usize>> = BTreeMap::new();
     for (index, contract_use) in uses.iter().enumerate() {
         buckets
             .entry(render_site(contract_use))
@@ -642,7 +595,7 @@ fn extra_predicates_are_truthy_parents(
         })
 }
 
-#[derive(PartialEq, Eq, Hash)]
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct RenderSite<'a> {
     source_expr: &'a helm_schema_core::ValuesPath,
     path: &'a YamlPath,

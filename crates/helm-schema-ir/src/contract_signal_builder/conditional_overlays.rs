@@ -767,8 +767,6 @@ pub(super) struct RowGuardQueries {
     projections: ahash::AHashMap<GuardProjectionKey, Option<ProjectedGuard>>,
     evidence: ahash::AHashMap<Predicate, Option<Rc<RowGuardEvidence>>>,
     type_tests: ahash::AHashMap<Predicate, BTreeSet<ValuesPath>>,
-    value_paths: ahash::AHashMap<Predicate, Rc<Vec<ValuesPath>>>,
-    conditionally_optional_paths: ahash::AHashMap<Predicate, Rc<Vec<ValuesPath>>>,
 }
 
 pub(super) struct RowGuardEvidence {
@@ -786,57 +784,28 @@ impl RowGuardQueries {
     }
 
     pub(super) fn evidence(&mut self, predicate: &Predicate) -> Option<Rc<RowGuardEvidence>> {
-        if let Some(cached) = self.evidence.get(predicate) {
-            return cached.clone();
-        }
         let projections = &mut self.projections;
-        let entry = project_predicate_guard(predicate, None, projections).map(|guard| {
-            Rc::new(RowGuardEvidence {
-                paths: guard.value_paths(),
-                guard,
+        self.evidence
+            .entry(predicate.clone())
+            .or_insert_with(|| {
+                let guard = project_predicate_guard(predicate, None, projections)?;
+                Some(Rc::new(RowGuardEvidence {
+                    paths: guard.value_paths(),
+                    guard,
+                }))
             })
-        });
-        self.evidence.insert(predicate.clone(), entry.clone());
-        entry
+            .clone()
     }
 
     pub(super) fn tests_source_type(&mut self, predicate: &Predicate, source: &ValuesPath) -> bool {
-        if let Some(paths) = self.type_tests.get(predicate) {
-            return paths.contains(source);
-        }
-        let mut paths = BTreeSet::new();
-        collect_type_test_paths(predicate, &mut paths, &mut ahash::AHashSet::new());
-        let matched = paths.contains(source);
-        self.type_tests.insert(predicate.clone(), paths);
-        matched
-    }
-
-    pub(super) fn value_paths(&mut self, predicate: &Predicate) -> Rc<Vec<ValuesPath>> {
-        if let Some(cached) = self.value_paths.get(predicate) {
-            return Rc::clone(cached);
-        }
-        let paths: Rc<Vec<ValuesPath>> = Rc::new(predicate.value_paths().into_iter().collect());
-        self.value_paths
-            .insert(predicate.clone(), Rc::clone(&paths));
-        paths
-    }
-
-    pub(super) fn conditionally_optional_paths(
-        &mut self,
-        predicate: &Predicate,
-    ) -> Rc<Vec<ValuesPath>> {
-        if let Some(cached) = self.conditionally_optional_paths.get(predicate) {
-            return Rc::clone(cached);
-        }
-        let paths: Rc<Vec<ValuesPath>> = Rc::new(
-            predicate
-                .conditionally_optional_paths()
-                .into_iter()
-                .collect(),
-        );
-        self.conditionally_optional_paths
-            .insert(predicate.clone(), Rc::clone(&paths));
-        paths
+        self.type_tests
+            .entry(predicate.clone())
+            .or_insert_with(|| {
+                let mut paths = BTreeSet::new();
+                collect_type_test_paths(predicate, &mut paths, &mut ahash::AHashSet::new());
+                paths
+            })
+            .contains(source)
     }
 }
 

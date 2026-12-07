@@ -7,7 +7,7 @@ use test_util::prelude::sim_assert_eq;
 use tracing_subscriber::prelude::*;
 
 use super::{
-    AHashMap, ExistingCoverage, FrozenConsumption, Projection, RawUnion,
+    BTreeMap, ExistingCoverage, FrozenConsumption, Projection, RawUnion,
     RequirementConditionBuilder, RequirementGuardInterner, RequirementIdentities,
 };
 
@@ -52,9 +52,9 @@ fn shannon_refinement_counts_the_part_and_depth_cutoffs() -> eyre::Result<()> {
                 covers: &covers,
                 presence: None,
                 work: 1,
-                memo: AHashMap::new(),
-                fallback: AHashMap::new(),
-                alone: AHashMap::new(),
+                memo: BTreeMap::new(),
+                fallback: BTreeMap::new(),
+                alone: BTreeMap::new(),
             };
             let _ = projection.refine(root, parts, depth, &[0]);
             sim_assert_eq!(have: counts.0.swap(0, Ordering::Relaxed), want: 1);

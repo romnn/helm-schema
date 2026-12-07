@@ -15,9 +15,6 @@ use super::conditional_overlays::{RowGuardEvidence, RowGuardQueries};
 pub(super) struct ContractPathAccumulator {
     pub(super) referenced: bool,
     pub(super) guard_predicates: Vec<ConditionalGuard>,
-    pub(super) guard_evidence_seen:
-        ahash::AHashMap<*const RowGuardEvidence, std::rc::Rc<RowGuardEvidence>>,
-    pub(super) guard_predicates_seen: BTreeSet<ConditionalGuard>,
     pub(super) facts: PathSchemaFactsAccumulator,
     pub(super) requiredness: ContractRequirednessEvidence,
     pub(super) type_hints: BTreeSet<String>,
@@ -545,19 +542,16 @@ fn record_default_dependency_metadata(
     if !default_paths.contains(&contract_use.source_expr) {
         return false;
     }
-    for predicate in predicates {
-        let paths_for_pred = row_guards.value_paths(predicate);
-        for path in paths_for_pred.iter() {
-            path_accumulator(paths, path).referenced = true;
-        }
+    for path in predicates.iter().flat_map(Predicate::value_paths) {
+        path_accumulator(paths, &path).referenced = true;
     }
-    for predicate in predicates {
-        let optional_paths = row_guards.conditionally_optional_paths(predicate);
-        for path in optional_paths.iter() {
-            path_accumulator(paths, path)
-                .requiredness
-                .is_conditionally_optional = true;
-        }
+    for path in predicates
+        .iter()
+        .flat_map(Predicate::conditionally_optional_paths)
+    {
+        path_accumulator(paths, &path)
+            .requiredness
+            .is_conditionally_optional = true;
     }
     for path in default_paths {
         path_accumulator(paths, &path)
@@ -1101,13 +1095,13 @@ pub(super) fn record_contract_use_conjunction(
         }
     }
 
-    for predicate in predicates {
-        let optional_paths = row_guards.conditionally_optional_paths(predicate);
-        for path in optional_paths.iter() {
-            path_accumulator(paths, path)
-                .requiredness
-                .is_conditionally_optional = true;
-        }
+    for path in predicates
+        .iter()
+        .flat_map(Predicate::conditionally_optional_paths)
+    {
+        path_accumulator(paths, &path)
+            .requiredness
+            .is_conditionally_optional = true;
     }
     for path in predicates
         .iter()
@@ -1125,45 +1119,27 @@ pub(super) fn record_contract_use_conjunction(
             .iter()
             .filter_map(|predicate| row_guards.evidence(predicate))
             .collect::<Vec<_>>();
-        if conditional_guards.len() > 1 {
-            conditional_guards.sort_by(|left, right| {
-                if std::rc::Rc::ptr_eq(left, right) {
-                    std::cmp::Ordering::Equal
-                } else {
-                    left.guard.cmp(&right.guard)
-                }
-            });
-            conditional_guards.dedup_by(|left, right| {
-                std::rc::Rc::ptr_eq(left, right) || left.guard == right.guard
-            });
-        }
+        conditional_guards.sort_by(|left, right| left.guard.cmp(&right.guard));
+        conditional_guards.dedup_by(|left, right| left.guard == right.guard);
         for evidence in conditional_guards {
-            let evidence_ptr = std::rc::Rc::as_ptr(&evidence);
             let RowGuardEvidence {
                 guard,
                 paths: guard_paths,
             } = evidence.as_ref();
             for path in guard_paths {
                 let acc = path_accumulator(paths, path);
-                if !acc.guard_evidence_seen.contains_key(&evidence_ptr) {
-                    acc.guard_evidence_seen
-                        .insert(evidence_ptr, std::rc::Rc::clone(&evidence));
-                    if acc.guard_predicates_seen.insert(guard.clone()) {
-                        acc.guard_predicates.push(guard.clone());
-                    }
+                if !acc.guard_predicates.contains(guard) {
+                    acc.guard_predicates.push(guard.clone());
                 }
             }
         }
     }
-    for predicate in predicates {
-        let predicate_paths = row_guards.value_paths(predicate);
-        for path in predicate_paths.iter() {
-            if has_source && path == &source_path {
-                continue;
-            }
-            let acc = path_accumulator(paths, path);
-            acc.referenced |= has_source;
+    for path in predicates.iter().flat_map(Predicate::value_paths) {
+        if has_source && path.encode() == source_expr {
+            continue;
         }
+        let acc = path_accumulator(paths, &path);
+        acc.referenced |= has_source;
     }
     if has_source && !has_approximate {
         for path in range_guard_paths {

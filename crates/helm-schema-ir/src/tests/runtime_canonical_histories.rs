@@ -191,7 +191,7 @@ fn cold_table(table: &CanonicalGuards) -> CanonicalGuards {
     CanonicalGuards {
         nodes: table.nodes.clone(),
         unique: table.unique.clone(),
-        forms: super::FastIntMap::default(),
+        forms: AHashMap::new(),
         composed: cold_memo(&table.composed),
         compatible: cold_memo(&table.compatible),
         memo_capacity: table.memo_capacity,
