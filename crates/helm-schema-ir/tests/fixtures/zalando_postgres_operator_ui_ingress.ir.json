@@ -56,10 +56,26 @@
           {
             "path": "ingress.enabled",
             "type": "truthy"
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "^[\\x00-\\x7f]{0,63}$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "-$",
+            "type": "not_matches_pattern"
+          },
+          {
+            "path": "fullnameOverride",
+            "schema_type": "string",
+            "type": "type_is"
           }
         ]
       ],
-      "kind": "Serialized",
+      "kind": "Scalar",
       "path": [
         "metadata",
         "name"
@@ -76,6 +92,57 @@
       ],
       "resource": {
         "api_version": "extensions/v1beta1",
+        "kind": "Ingress"
+      },
+      "source_expr": "fullnameOverride",
+      "stringified": true
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "fullnameOverride",
+            "type": "truthy"
+          },
+          {
+            "path": "ingress.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "^[\\x00-\\x7f]{0,63}$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "-$",
+            "type": "not_matches_pattern"
+          },
+          {
+            "path": "fullnameOverride",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "Scalar",
+      "path": [
+        "metadata",
+        "name"
+      ],
+      "plain_scalar_placement": "BlockValue",
+      "provenance": [
+        {
+          "span": {
+            "end": 96,
+            "start": 36
+          },
+          "template_path": "charts/zalando-postgres-operator-ui/templates/_helpers.tpl"
+        }
+      ],
+      "resource": {
+        "api_version": "networking.k8s.io/v1",
         "kind": "Ingress"
       },
       "source_expr": "fullnameOverride",

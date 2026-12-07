@@ -22,6 +22,34 @@
           "anyOf": [
             {
               "additionalProperties": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more@2"
+              },
+              "type": "object"
+            },
+            {
+              "items": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more@2"
+              },
+              "type": "array"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "applicationsets": {
+          "anyOf": [
+            {
+              "additionalProperties": {
                 "$ref": "#/definitions/when~1template+template:t+template=null~1then~1template"
               },
               "type": "object"
@@ -53,18 +81,18 @@
             },
             {
               "additionalProperties": {
-                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more@2"
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more"
               },
               "type": "object"
             },
             {
-              "type": "null"
-            },
-            {
               "items": {
-                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more@2"
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more"
               },
               "type": "array"
+            },
+            {
+              "type": "null"
             }
           ],
           "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
@@ -121,62 +149,6 @@
         "applicationsets": {
           "anyOf": [
             {
-              "items": {
-                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more"
-              },
-              "type": "array"
-            },
-            {
-              "additionalProperties": {
-                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more"
-              },
-              "type": "object"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "applicationsets": {
-          "anyOf": [
-            {
-              "items": {
-                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+40more"
-              },
-              "type": "array"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "additionalProperties": {
-                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+40more"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "applicationsets": {
-          "anyOf": [
-            {
               "$ref": "#/definitions/constrains~1@items:t"
             },
             {
@@ -212,6 +184,62 @@
                 "$ref": "#/definitions/when~1template+template.metadata+template.metadata:t+template.metadata=null+template:t+1more~1then~1template.metadata"
               },
               "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "applicationsets": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+41more"
+              },
+              "type": "object"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "items": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+41more"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "applicationsets": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+40more"
+              },
+              "type": "array"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "additionalProperties": {
+                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+40more"
+              },
+              "type": "object"
             },
             {
               "type": "null"
@@ -395,34 +423,6 @@
             },
             {
               "type": "null"
-            }
-          ],
-          "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "applicationsets": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "additionalProperties": {
-                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+41more"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            },
-            {
-              "items": {
-                "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+41more"
-              },
-              "type": "array"
             }
           ],
           "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
@@ -884,6 +884,9 @@
     "constrains/additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalLabels+finalizers+generators+goTemplate+21more"
+        },
+        {
           "if": {
             "allOf": [
               {
@@ -920,14 +923,14 @@
           "then": {
             "$ref": "#/definitions/constrains~1goTemplate"
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalLabels+finalizers+generators+goTemplate+21more"
         }
       ]
     },
     "constrains/additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more@2": {
       "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalLabels+finalizers+generators+goTemplate+21more"
+        },
         {
           "if": {
             "allOf": [
@@ -970,9 +973,6 @@
           "then": {
             "$ref": "#/definitions/constrains~1goTemplate"
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1additionalAnnotations+additionalLabels+finalizers+generators+goTemplate+21more"
         }
       ]
     },
@@ -1860,60 +1860,81 @@
           "type": "object"
         },
         {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "not": {
-                    "properties": {
-                      "namespace": {}
+          "properties": {
+            "namespace": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1null,boolean,number"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x3a-x21"
+                  },
+                  {
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1object"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1null,boolean,number"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x3a-x21"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1array"
+                        }
+                      ]
                     },
-                    "required": [
-                      "namespace"
-                    ],
+                    "propertyNames": {
+                      "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x22"
+                    },
                     "type": "object"
+                  },
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1object"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x22@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1null,boolean,number"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1array"
+                        }
+                      ]
+                    },
+                    "type": "array"
                   }
-                },
-                {
-                  "properties": {
-                    "namespace": {
-                      "maxItems": 1,
-                      "maxProperties": 1
-                    }
-                  },
-                  "required": [
-                    "namespace"
-                  ],
-                  "type": "object"
-                }
-              ]
-            },
-            {
-              "properties": {
-                "namespace": {
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1null,boolean,number"
-                      },
-                      {
-                        "pattern": "^(?:(?:(?:[\\x3a])*|(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*(?:|[\\x3a](?:[\\x3a])*)))$",
-                        "type": "string"
-                      }
-                    ]
-                  },
-                  "propertyNames": {
-                    "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x2d"
-                  },
-                  "type": "object"
-                }
+                ]
               },
-              "required": [
-                "namespace"
-              ],
+              "propertyNames": {
+                "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x22"
+              },
               "type": "object"
             }
-          ]
+          },
+          "required": [
+            "namespace"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "namespace": {
+              "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*)$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "namespace"
+          ],
+          "type": "object"
         },
         {
           "not": {
@@ -1934,73 +1955,8 @@
         {
           "properties": {
             "namespace": {
-              "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
+              "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*[\\x3a](?:[\\x3a])*)$",
               "type": "string"
-            }
-          },
-          "required": [
-            "namespace"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "namespace": {
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "additionalProperties": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1null,boolean,number"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x3a-x2d"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1array"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1object"
-                        }
-                      ]
-                    },
-                    "propertyNames": {
-                      "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x2d"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "items": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1null,boolean,number"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x2d@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1array"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1object"
-                        }
-                      ]
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1null,boolean,number"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x3a-x2d"
-                  }
-                ]
-              },
-              "propertyNames": {
-                "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x2d"
-              },
-              "type": "object"
             }
           },
           "required": [
@@ -2035,6 +1991,62 @@
           "type": "object"
         },
         {
+          "allOf": [
+            {
+              "properties": {
+                "namespace": {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "pattern": "^(?:(?:(?:[\\x3a])*|(?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e](?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*(?:|[\\x3a](?:[\\x3a])*)))$",
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1null,boolean,number"
+                      }
+                    ]
+                  },
+                  "propertyNames": {
+                    "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x22"
+                  },
+                  "type": "object"
+                }
+              },
+              "required": [
+                "namespace"
+              ],
+              "type": "object"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "properties": {
+                      "namespace": {}
+                    },
+                    "required": [
+                      "namespace"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "properties": {
+                    "namespace": {
+                      "maxItems": 1,
+                      "maxProperties": 1
+                    }
+                  },
+                  "required": [
+                    "namespace"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
+          ]
+        },
+        {
           "properties": {
             "namespace": {
               "pattern": "^(?:(?:[\\x20])*)$",
@@ -2058,18 +2070,6 @@
             "namespace"
           ],
           "type": "object"
-        },
-        {
-          "properties": {
-            "namespace": {
-              "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*)$",
-              "type": "string"
-            }
-          },
-          "required": [
-            "namespace"
-          ],
-          "type": "object"
         }
       ]
     },
@@ -2077,7 +2077,7 @@
       "items": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1object@2"
+            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x22@2"
           },
           {
             "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1array@2"
@@ -2086,7 +2086,7 @@
             "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1null,boolean,number"
           },
           {
-            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x2d@2"
+            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1object@2"
           }
         ]
       },
@@ -2096,10 +2096,10 @@
       "items": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1null,boolean,number"
+            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x22@2"
           },
           {
-            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x2d@2"
+            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1null,boolean,number"
           }
         ]
       },
@@ -2116,21 +2116,21 @@
       "additionalProperties": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1object@2"
-          },
-          {
             "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1array@2"
           },
           {
             "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1null,boolean,number"
           },
           {
-            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x3a-x2d"
+            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x3a-x21"
+          },
+          {
+            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1object@2"
           }
         ]
       },
       "propertyNames": {
-        "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x2d"
+        "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x22"
       },
       "type": "object"
     },
@@ -2141,25 +2141,25 @@
             "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1null,boolean,number"
           },
           {
-            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x3a-x2d"
+            "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x3a-x21"
           }
         ]
       },
       "propertyNames": {
-        "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x2d"
+        "$ref": "#/definitions/constrains~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1string;pattern-x20-x22"
       },
       "type": "object"
     },
-    "constrains/namespace+namespace:t+namespace=false+namespace=null+namespace=true/string;pattern-x20-x2d": {
-      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*(?:|[\\x3a](?:[\\x3a])*))$",
+    "constrains/namespace+namespace:t+namespace=false+namespace=null+namespace=true/string;pattern-x20-x22": {
+      "pattern": "^(?:(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*(?:|[\\x3a](?:[\\x3a])*))$",
       "type": "string"
     },
-    "constrains/namespace+namespace:t+namespace=false+namespace=null+namespace=true/string;pattern-x20-x2d@2": {
-      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
+    "constrains/namespace+namespace:t+namespace=false+namespace=null+namespace=true/string;pattern-x20-x22@2": {
+      "pattern": "^(?:(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*)$",
       "type": "string"
     },
-    "constrains/namespace+namespace:t+namespace=false+namespace=null+namespace=true/string;pattern-x3a-x2d": {
-      "pattern": "^(?:(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
+    "constrains/namespace+namespace:t+namespace=false+namespace=null+namespace=true/string;pattern-x3a-x21": {
+      "pattern": "^(?:(?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e](?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*)$",
       "type": "string"
     },
     "constrains/namespace:t": {

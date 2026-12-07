@@ -103,6 +103,7 @@ pub(super) fn part_contained_min_column(
             kind: None,
         }
         | Continuation::LineBreak
+        | Continuation::DocumentBoundary
         | Continuation::Opaque => return None,
     };
     let mut arms = Vec::new();
@@ -289,10 +290,12 @@ fn append_literal_bytes(
                 let spaces = trimmed_end.bytes().take_while(|byte| *byte == b' ').count();
                 let body = &trimmed_end[spaces..];
                 if !body.starts_with('#') {
-                    if body == "---"
-                        || body == "..."
-                        || body.starts_with("--- ")
-                        || body.starts_with("... ")
+                    if body
+                        .strip_prefix("---")
+                        .is_some_and(|tail| tail.is_empty() || tail.starts_with([' ', '\t']))
+                        || body
+                            .strip_prefix("...")
+                            .is_some_and(|tail| tail.is_empty() || tail.starts_with([' ', '\t']))
                     {
                         return None;
                     }

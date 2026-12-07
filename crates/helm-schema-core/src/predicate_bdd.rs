@@ -347,6 +347,9 @@ fn feasible_simplified(predicate: &Predicate) -> FeasibilityEntry {
             sharing_independent: false,
         };
     };
+    let mut remaining = bdd.remaining_work;
+    let root = bdd.restrict_disjoint_atoms(root, &mut remaining);
+    bdd.remaining_work = remaining;
     let syntax_size = predicate.syntax_size();
     let sharing_independent =
         syntax_size <= MAX_BDD_WORK && bdd.remaining_work >= syntax_size.saturating_mul(3);
@@ -783,7 +786,7 @@ fn has_dnf_consistent_witness(predicate: &Predicate) -> bool {
 }
 
 fn has_propositional_counterexample(antecedent: &Predicate, consequent: &Predicate) -> bool {
-    let mut solver = WitnessSolver::new(false, false);
+    let mut solver = WitnessSolver::new(false, true);
     let mut visited = AHashSet::new();
     let mut remaining = MAX_BDD_WORK;
     if !solver.collect_forced(antecedent, true, &mut visited, &mut remaining)
@@ -791,15 +794,17 @@ fn has_propositional_counterexample(antecedent: &Predicate, consequent: &Predica
     {
         return false;
     }
-    if solver.verify_pair(antecedent, consequent, false)
-        || solver.verify_pair(antecedent, consequent, true)
-    {
+    if !solver.env_is_dnf_consistent() {
+        return false;
+    }
+    if solver.verify_pair(antecedent, consequent, false) {
         return true;
     }
     let mut trail = Vec::new();
     let mut budget = 512;
     solver.satisfy_branch(antecedent, true, &mut trail, &mut budget)
         && solver.satisfy_branch(consequent, false, &mut trail, &mut budget)
+        && solver.env_is_dnf_consistent()
         && solver.verify_pair(antecedent, consequent, false)
 }
 
@@ -1308,6 +1313,7 @@ struct PredicateBdd<'a> {
     atoms: Vec<GuardAtom<'a>>,
     other_by_ptr: AHashMap<usize, usize>,
     atom_indices: Option<AHashMap<AtomIndexKey<'a>, usize>>,
+    disjoint_exclusions: Option<Vec<(u32, Vec<u32>)>>,
     literal_prototypes: RefCell<Vec<Option<Predicate>>>,
     tables: BddTables,
     built: PredicateBuilds<'a>,
@@ -1611,7 +1617,17 @@ fn normalize_simplified_with_work(
     bdd.remaining_work = *remaining;
     let root = bdd.build(&predicate);
     *remaining = bdd.remaining_work;
-    let root = root?;
+    let original_root = root?;
+    let root = bdd.restrict_disjoint_atoms(original_root, remaining);
+    let restricted_root = root != original_root;
+    if root == TRUE {
+        drop(bdd);
+        return Some((Predicate::True, !restricted_root));
+    }
+    if root == FALSE {
+        drop(bdd);
+        return Some((Predicate::False, !restricted_root));
+    }
     if has_compound_guard {
         let true_paths = bdd.paths_to_with_work(root, TRUE, remaining);
         let false_paths = bdd.paths_to_with_work(root, FALSE, remaining);
@@ -1651,35 +1667,21 @@ fn normalize_simplified_with_work(
 
     let mut best: Option<Predicate> = None;
     let mut best_size = predicate.syntax_size();
-    let mut dropped_any = false;
+    let mut dropped_any = restricted_root;
+    let has_eq_atom = bdd
+        .atoms
+        .iter()
+        .any(|atom| matches!(atom, GuardAtom::Eq(_, _, _)));
 
     if let Some(paths) = true_paths {
-        let has_eq_atom = bdd
-            .atoms
-            .iter()
-            .any(|atom| matches!(atom, GuardAtom::Eq(_, _, _)));
-        let mut ranked_paths: Vec<Vec<u32>> = Vec::with_capacity(paths.len());
-        for path in paths {
-            if has_eq_atom && path_ids_are_dnf_contradictory(&path, &bdd.atoms) {
-                dropped_any = true;
-                continue;
-            }
-            let mut ranked = Vec::with_capacity(path.len());
-            for literal_id in path {
-                let var = (literal_id >> 1) as usize;
-                let base_rank = *atom_rank.get(var)?;
-                let rank = if (literal_id & 1) != 0 {
-                    base_rank + atom_count
-                } else {
-                    base_rank
-                };
-                ranked.push(rank);
-            }
-            ranked.sort_unstable();
-            ranked_paths.push(ranked);
-        }
-        let minimized =
-            crate::guard_algebra::minimize_ranked_u32_disjunction(ranked_paths, atom_count);
+        let minimized = rank_and_minimize_true_paths(
+            paths,
+            &bdd.atoms,
+            &atom_rank,
+            atom_count,
+            has_eq_atom,
+            &mut dropped_any,
+        )?;
         let dnf_size = ranked_dnf_syntax_size(&minimized, atom_count);
         if dnf_size <= best_size {
             let dnf = materialize_ranked_dnf(&bdd, &minimized, &atom_order, atom_count)?;
@@ -1965,7 +1967,12 @@ fn exact_implies_entry(antecedent: &Predicate, consequent: &Predicate) -> Implic
             sharing_independent: false,
         };
     };
-    let built = bdd.build(&counterexample);
+    let built = bdd.build(&counterexample).map(|root| {
+        let mut remaining = bdd.remaining_work;
+        let root = bdd.restrict_disjoint_atoms(root, &mut remaining);
+        bdd.remaining_work = remaining;
+        root
+    });
     // Unshared trees repeat at most one build call and one direct apply/negate cache hit
     // per syntax node while sharing canonical BDD work, so 3 * syntax_size spare work
     // guarantees every structurally equal sharing finishes identically.
@@ -2049,6 +2056,7 @@ impl<'a> PredicateBdd<'a> {
             atoms,
             other_by_ptr,
             atom_indices: None,
+            disjoint_exclusions: None,
             literal_prototypes: RefCell::default(),
             tables,
             built,
@@ -2355,6 +2363,151 @@ impl<'a> PredicateBdd<'a> {
         let atom = self.atoms.get(variable).copied()?;
         atom.charge_predicate(remaining)?;
         self.fresh_atom_literal(variable)
+    }
+
+    fn restrict_disjoint_atoms_in_place(&mut self, root: usize) -> usize {
+        let mut remaining = self.remaining_work;
+        let restricted = self.restrict_disjoint_atoms(root, &mut remaining);
+        self.remaining_work = remaining;
+        restricted
+    }
+
+    /// Simplifies `root` modulo mutually-exclusive atoms on the same values path
+    /// (Coudert-Madre `restrict` with `!(first && second)`). Never introduces variables not
+    /// already tested in `root`, and falls back to the last valid root on budget exhaustion.
+    fn restrict_disjoint_atoms(&mut self, mut root: usize, remaining: &mut usize) -> usize {
+        if root == FALSE || root == TRUE {
+            return root;
+        }
+        let exclusions = self
+            .disjoint_exclusions
+            .get_or_insert_with(|| disjoint_atom_exclusions(&self.atoms).unwrap_or_default());
+        if exclusions.is_empty() {
+            return root;
+        }
+        let exclusions = std::mem::take(exclusions);
+        let mut before_cache = AHashMap::new();
+        let mut after_cache = AHashMap::new();
+        for (first, forbidden) in &exclusions {
+            if root == FALSE || root == TRUE {
+                break;
+            }
+            let Some(root_node) = self.node(root) else {
+                break;
+            };
+            if root_node.variable > *first {
+                continue;
+            }
+            let Some(&max_forbidden) = forbidden.last() else {
+                continue;
+            };
+            before_cache.clear();
+            after_cache.clear();
+            self.remaining_work = *remaining;
+            let next = self.restrict_disjoint_var(
+                root,
+                *first,
+                forbidden,
+                max_forbidden,
+                &mut before_cache,
+                &mut after_cache,
+            );
+            *remaining = self.remaining_work;
+            let Some(next) = next else {
+                break;
+            };
+            root = next;
+        }
+        self.disjoint_exclusions = Some(exclusions);
+        root
+    }
+
+    fn force_vars_false(
+        &mut self,
+        node: usize,
+        forbidden: &[u32],
+        max_forbidden: u32,
+        cache: &mut AHashMap<usize, usize>,
+    ) -> Option<usize> {
+        if node == FALSE || node == TRUE {
+            return Some(node);
+        }
+        let current = self.node(node)?;
+        if current.variable > max_forbidden {
+            return Some(node);
+        }
+        if let Some(&cached) = cache.get(&node) {
+            return Some(cached);
+        }
+        self.remaining_work = self.remaining_work.checked_sub(1)?;
+        let result = if forbidden.binary_search(&current.variable).is_ok() {
+            self.force_vars_false(current.when_false as usize, forbidden, max_forbidden, cache)?
+        } else {
+            let when_false = self.force_vars_false(
+                current.when_false as usize,
+                forbidden,
+                max_forbidden,
+                cache,
+            )?;
+            let when_true =
+                self.force_vars_false(current.when_true as usize, forbidden, max_forbidden, cache)?;
+            self.make_node(current.variable as usize, when_false, when_true)?
+        };
+        cache.insert(node, result);
+        Some(result)
+    }
+
+    fn restrict_disjoint_var(
+        &mut self,
+        node: usize,
+        first: u32,
+        forbidden: &[u32],
+        max_forbidden: u32,
+        before_cache: &mut AHashMap<usize, usize>,
+        after_cache: &mut AHashMap<usize, usize>,
+    ) -> Option<usize> {
+        if node == FALSE || node == TRUE {
+            return Some(node);
+        }
+        let current = self.node(node)?;
+        if current.variable > first {
+            return Some(node);
+        }
+        if let Some(&cached) = before_cache.get(&node) {
+            return Some(cached);
+        }
+        self.remaining_work = self.remaining_work.checked_sub(1)?;
+        let (when_false, when_true) = if current.variable == first {
+            let when_false = current.when_false as usize;
+            let when_true = self.force_vars_false(
+                current.when_true as usize,
+                forbidden,
+                max_forbidden,
+                after_cache,
+            )?;
+            (when_false, when_true)
+        } else {
+            let when_false = self.restrict_disjoint_var(
+                current.when_false as usize,
+                first,
+                forbidden,
+                max_forbidden,
+                before_cache,
+                after_cache,
+            )?;
+            let when_true = self.restrict_disjoint_var(
+                current.when_true as usize,
+                first,
+                forbidden,
+                max_forbidden,
+                before_cache,
+                after_cache,
+            )?;
+            (when_false, when_true)
+        };
+        let result = self.make_node(current.variable as usize, when_false, when_true)?;
+        before_cache.insert(node, result);
+        Some(result)
     }
 
     fn path_ids_to_with_work(
@@ -2772,6 +2925,130 @@ fn cmp_atoms_by_guard_order(left: GuardAtom<'_>, right: GuardAtom<'_>) -> std::c
             (GuardAtom::Choice(l), GuardAtom::Choice(r)) => l.cmp(r),
             _ => std::cmp::Ordering::Equal,
         })
+}
+
+fn rank_and_minimize_true_paths(
+    paths: Vec<Vec<u32>>,
+    atoms: &[GuardAtom<'_>],
+    atom_rank: &[u32],
+    atom_count: u32,
+    has_eq_atom: bool,
+    dropped_any: &mut bool,
+) -> Option<Vec<Vec<u32>>> {
+    let mut ranked_paths: Vec<Vec<u32>> = Vec::with_capacity(paths.len());
+    for path in paths {
+        if has_eq_atom && path_ids_are_dnf_contradictory(&path, atoms) {
+            *dropped_any = true;
+            continue;
+        }
+        let mut ranked = Vec::with_capacity(path.len());
+        for literal_id in path {
+            let var = (literal_id >> 1) as usize;
+            let base_rank = *atom_rank.get(var)?;
+            let rank = if (literal_id & 1) != 0 {
+                base_rank + atom_count
+            } else {
+                base_rank
+            };
+            ranked.push(rank);
+        }
+        ranked.sort_unstable();
+        ranked_paths.push(ranked);
+    }
+    Some(crate::guard_algebra::minimize_ranked_u32_disjunction(
+        ranked_paths,
+        atom_count,
+    ))
+}
+
+fn guard_values_disjoint(left: &crate::GuardValue, right: &crate::GuardValue) -> bool {
+    use crate::GuardValue;
+    match (left, right) {
+        (GuardValue::Int(_) | GuardValue::Float(_), GuardValue::Float(_))
+        | (GuardValue::Float(_), GuardValue::Int(_)) => false,
+        _ => left != right,
+    }
+}
+
+fn guard_value_disjoint_from_schema_type(value: &crate::GuardValue, schema_type: &str) -> bool {
+    match value {
+        crate::GuardValue::Float(_) => !matches!(schema_type, "integer" | "number"),
+        _ => !crate::guard_dnf::guard_value_has_schema_type(value, schema_type),
+    }
+}
+
+/// Groups mutually-exclusive atom pairs `(first, second)` with `first < second` by `first`.
+///
+/// Only includes pairs proved impossible for every JSON/YAML value under JSON Schema semantics.
+fn disjoint_atom_exclusions(atoms: &[GuardAtom<'_>]) -> Option<Vec<(u32, Vec<u32>)>> {
+    let mut eq_by_path: BTreeMap<&crate::ValuesPath, Vec<(u32, &crate::GuardValue)>> =
+        BTreeMap::new();
+    for (index, atom) in atoms.iter().enumerate() {
+        if let GuardAtom::Eq(path, value, _) = atom {
+            eq_by_path
+                .entry(path)
+                .or_default()
+                .push((u32::try_from(index).ok()?, value));
+        }
+    }
+    if eq_by_path.is_empty() {
+        return None;
+    }
+    let mut exclusions: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    let mut record = |left: u32, right: u32| {
+        let (first, second) = if left < right {
+            (left, right)
+        } else {
+            (right, left)
+        };
+        exclusions.entry(first).or_default().push(second);
+    };
+    for eqs in eq_by_path.values() {
+        for (position, &(left_var, left_val)) in eqs.iter().enumerate() {
+            for &(right_var, right_val) in eqs.iter().skip(position + 1) {
+                if guard_values_disjoint(left_val, right_val) {
+                    record(left_var, right_var);
+                }
+            }
+        }
+    }
+    for (index, atom) in atoms.iter().enumerate() {
+        let var = u32::try_from(index).ok()?;
+        match atom {
+            GuardAtom::TypeIs(path, schema_type, _) => {
+                if let Some(eqs) = eq_by_path.get(path) {
+                    for &(eq_var, value) in eqs {
+                        if guard_value_disjoint_from_schema_type(value, schema_type) {
+                            record(eq_var, var);
+                        }
+                    }
+                }
+            }
+            GuardAtom::Other(Guard::MatchesPattern { path, .. }) => {
+                if let Some(eqs) = eq_by_path.get(path) {
+                    for &(eq_var, value) in eqs {
+                        if !matches!(value, crate::GuardValue::String(_)) {
+                            record(eq_var, var);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if exclusions.is_empty() {
+        return None;
+    }
+    Some(
+        exclusions
+            .into_iter()
+            .map(|(first, mut forbidden)| {
+                forbidden.sort_unstable();
+                forbidden.dedup();
+                (first, forbidden)
+            })
+            .collect(),
+    )
 }
 
 fn path_ids_are_dnf_contradictory(path: &[u32], atoms: &[GuardAtom<'_>]) -> bool {
@@ -3208,7 +3485,10 @@ impl<'input> PredicateResiduals<'input> {
     pub fn import(&mut self, predicate: &'input Predicate) -> Option<PredicateResidualNode> {
         self.inventories.get(&predicate.node_id())?;
         let committed = self.begin_operation();
-        let root = self.bdd.build(predicate);
+        let root = self
+            .bdd
+            .build(predicate)
+            .map(|root| self.bdd.restrict_disjoint_atoms_in_place(root));
         self.finish_operation(committed, root, "import")
     }
 
@@ -3229,7 +3509,10 @@ impl<'input> PredicateResiduals<'input> {
         let PredicateResidualNode(left) = left;
         let PredicateResidualNode(right) = right;
         let committed = self.begin_operation();
-        let root = self.bdd.apply(BooleanOp::And, left, right);
+        let root = self
+            .bdd
+            .apply(BooleanOp::And, left, right)
+            .map(|root| self.bdd.restrict_disjoint_atoms_in_place(root));
         self.finish_operation(committed, root, "conjoin")
     }
 
@@ -3733,16 +4016,26 @@ impl<'input, 'budget> RequirementBdd<'input, 'budget> {
         self.bdd.negated(node).map(crate::RequirementNode)
     }
 
+    /// Simplifies a node modulo mutually-exclusive atoms on the same values path.
+    pub fn restrict_disjoint(&mut self, node: crate::RequirementNode) -> crate::RequirementNode {
+        let crate::RequirementNode(node) = node;
+        crate::RequirementNode(self.bdd.restrict_disjoint_atoms_in_place(node))
+    }
+
     /// Universally eliminates unresolved tests in this same bounded cone.
     pub fn project(&mut self, node: crate::RequirementNode) -> Option<crate::RequirementNode> {
         let crate::RequirementNode(node) = node;
         if node <= TRUE {
             return Some(crate::RequirementNode(node));
         }
+        let restricted = self.bdd.restrict_disjoint_atoms_in_place(node);
+        if restricted <= TRUE {
+            return Some(crate::RequirementNode(restricted));
+        }
         self.bdd.tables.scratch.op_memo.clear();
         self.bdd.tables.scratch.var_cache.clear();
         self.bdd
-            .project_unresolved(node, self.member)
+            .project_unresolved(restricted, self.member)
             .map(crate::RequirementNode)
     }
 
@@ -3750,17 +4043,22 @@ impl<'input, 'budget> RequirementBdd<'input, 'budget> {
     #[must_use]
     pub fn finish(mut self, root: crate::RequirementNode) -> Option<crate::ConditionalGuard> {
         let crate::RequirementNode(root) = root;
-        let projected = if root <= TRUE {
+        let restricted = if root <= TRUE {
             root
+        } else {
+            self.bdd.restrict_disjoint_atoms_in_place(root)
+        };
+        let projected = if restricted <= TRUE {
+            restricted
         } else {
             self.bdd.tables.scratch.op_memo.clear();
             self.bdd.tables.scratch.var_cache.clear();
-            self.bdd.project_unresolved(root, self.member)?
+            self.bdd.project_unresolved(restricted, self.member)?
         };
         let mut graph = crate::RequirementGuard {
             decisions: Vec::new(),
             root: FALSE,
-            projection_exact: root == projected,
+            projection_exact: restricted == projected,
         };
         let root = projected;
         graph.root = if root <= TRUE {

@@ -1449,3 +1449,171 @@ fn path_literal_prototypes_charge_unexportable_choices() -> eyre::Result<()> {
     compare_path_exports(&bdd.bdd, root, &[0, 1, 2, 32]);
     Ok(())
 }
+
+#[test]
+fn domain_contradictory_false_paths_collapse_exhaustive_equality_tautology() {
+    let eq_false = Predicate::from(Guard::Eq {
+        path: ValuesPath::parse("flag"),
+        value: GuardValue::Bool(false),
+    });
+    let eq_true = Predicate::from(Guard::Eq {
+        path: ValuesPath::parse("flag"),
+        value: GuardValue::Bool(true),
+    });
+    // Exhaustive over all JSON values because `flag == false` implies `flag != true`.
+    let tautology = Predicate::Or(vec![
+        Predicate::And(vec![eq_false.clone(), eq_true.negated()]),
+        eq_false.negated(),
+    ]);
+    sim_assert_eq!(have: PredicateMemo::new().normalize(tautology), want: Predicate::True);
+
+    // Not exhaustive: fails when `flag` is neither `true` nor `false` (e.g., absent or `"yes"`).
+    let partial = Predicate::Or(vec![
+        Predicate::And(vec![eq_false.clone(), eq_true.negated()]),
+        eq_true.clone(),
+    ]);
+    let normalized = PredicateMemo::new().normalize(partial);
+    assert_ne!(normalized, Predicate::True);
+    sim_assert_eq!(have: normalized, want: Predicate::Or(vec![eq_false, eq_true]));
+}
+
+#[test]
+fn domain_contradictory_false_path_simplifies_shared_prefix_disjunction() {
+    let x1 = Predicate::from(Guard::Eq {
+        path: ValuesPath::parse("prometheus.enabled"),
+        value: GuardValue::Bool(false),
+    });
+    let x2 = Predicate::from(Guard::Eq {
+        path: ValuesPath::parse("rabbitmq.enabled"),
+        value: GuardValue::Bool(false),
+    });
+    let a = Predicate::truthy_path("prometheus.alertmanager.ingressPerReplica.enabled");
+    let b = Predicate::truthy_path("prometheus.alertmanager.servicePerReplica.enabled");
+    let am_false = Predicate::from(Guard::Eq {
+        path: ValuesPath::parse("prometheus.alertmanager.enabled"),
+        value: GuardValue::Bool(false),
+    });
+    let am_true = Predicate::from(Guard::Eq {
+        path: ValuesPath::parse("prometheus.alertmanager.enabled"),
+        value: GuardValue::Bool(true),
+    });
+    let prefix = vec![x1.clone(), x2.clone()];
+    let with_prefix = |mut extra: Vec<Predicate>| {
+        let mut factors = prefix.clone();
+        factors.append(&mut extra);
+        Predicate::And(factors)
+    };
+    let disjunction = Predicate::Or(vec![
+        with_prefix(vec![
+            a.clone(),
+            b.clone(),
+            am_false.clone(),
+            am_true.negated(),
+        ]),
+        with_prefix(vec![a.clone(), b.clone(), am_false.negated()]),
+        with_prefix(vec![a.clone(), b.negated()]),
+        with_prefix(vec![a.negated()]),
+    ]);
+    sim_assert_eq!(
+        have: PredicateMemo::new().normalize(disjunction),
+        want: Predicate::And(vec![x1, x2]),
+    );
+}
+
+#[test]
+fn float_and_int_equalities_do_not_drop_false_paths_unsoundly() {
+    let eq_int = Predicate::from(Guard::Eq {
+        path: ValuesPath::parse("count"),
+        value: GuardValue::Int(0),
+    });
+    let eq_float = Predicate::from(Guard::Eq {
+        path: ValuesPath::parse("count"),
+        value: GuardValue::Float("0.0".to_owned()),
+    });
+    let is_int = Predicate::from(Guard::TypeIs {
+        path: ValuesPath::parse("count"),
+        schema_type: "integer".to_owned(),
+    });
+    // JSON `0` satisfies both `Eq(Int(0))` and `Eq(Float("0.0"))`, so this is NOT a tautology.
+    let int_float = Predicate::Or(vec![
+        Predicate::And(vec![eq_int.clone(), eq_float.negated()]),
+        eq_int.negated(),
+    ]);
+    assert_ne!(PredicateMemo::new().normalize(int_float), Predicate::True);
+
+    // JSON `0.0` satisfies both `Eq(Float("0.0"))` and `TypeIs("integer")`, so this is NOT a tautology.
+    let float_int_type = Predicate::Or(vec![
+        Predicate::And(vec![eq_float.clone(), is_int.negated()]),
+        eq_float.negated(),
+    ]);
+    assert_ne!(
+        PredicateMemo::new().normalize(float_int_type),
+        Predicate::True
+    );
+    assert!(!eq_int.exactly_implies(&eq_float.negated()));
+    assert!(!eq_float.exactly_implies(&is_int.negated()));
+}
+
+#[test]
+fn requirement_bdd_residuals_and_implication_agree_on_disjoint_equalities() -> eyre::Result<()> {
+    let is_false = Guard::Eq {
+        path: ValuesPath::parse("sibEnabled"),
+        value: GuardValue::Bool(false),
+    };
+    let is_true = Guard::Eq {
+        path: ValuesPath::parse("sibEnabled"),
+        value: GuardValue::Bool(true),
+    };
+    let enabled = Predicate::Or(vec![
+        Predicate::from(is_true.clone()),
+        Predicate::And(vec![
+            Predicate::from(is_false.clone()).negated(),
+            Predicate::from(is_true.clone()).negated(),
+        ]),
+    ]);
+    let missing = PredicateMemo::new().normalize(enabled.negated());
+    sim_assert_eq!(have: missing, want: Predicate::from(is_false.clone()));
+
+    // `exact_implies` agrees with `normalize` on mutually-exclusive equalities.
+    assert!(enabled.exactly_implies(&missing.negated()));
+    assert!(missing.negated().exactly_implies(&enabled));
+    assert!(
+        Predicate::from(is_true.clone())
+            .exactly_implies(&Predicate::from(is_false.clone()).negated())
+    );
+
+    // `RequirementBdd` collapses `enabled && normalize(!enabled)` to FALSE instead of exporting
+    // the unsatisfiable `Eq(false) && Eq(true)` decision graph.
+    let atoms = vec![
+        crate::RequirementAtom::Value(is_false),
+        crate::RequirementAtom::Value(is_true),
+    ];
+    let mut work = crate::RequirementBdd::WORK_BUDGET;
+    let mut bdd =
+        crate::RequirementBdd::new(&atoms, &mut work).ok_or_eyre("inventory exhausted")?;
+    let enabled_node = bdd.predicate(&enabled).ok_or_eyre("enabled exhausted")?;
+    let missing_node = bdd.predicate(&missing).ok_or_eyre("missing exhausted")?;
+    let joint = bdd
+        .and(enabled_node, missing_node)
+        .ok_or_eyre("joint exhausted")?;
+    let restricted = bdd.restrict_disjoint(joint);
+    assert!(crate::RequirementBdd::is_never(restricted));
+    let guard = bdd.finish(joint).ok_or_eyre("finish exhausted")?;
+    sim_assert_eq!(have: guard.predicate().normalize_boolean(), want: Predicate::False);
+
+    // `PredicateResiduals` agrees that `enabled` leaves no counterexample against `!missing`.
+    let not_missing = missing.negated();
+    let mut residuals = PredicateResiduals::new([&enabled, &not_missing]);
+    let enabled_res = residuals.import(&enabled).ok_or_eyre("import enabled")?;
+    let not_missing_res = residuals
+        .import(&not_missing)
+        .ok_or_eyre("import not_missing")?;
+    let counterexample = residuals
+        .not(not_missing_res)
+        .ok_or_eyre("negate not_missing")?;
+    sim_assert_eq!(
+        have: residuals.and(enabled_res, counterexample),
+        want: Some(PredicateResidualNode::FALSE),
+    );
+    Ok(())
+}

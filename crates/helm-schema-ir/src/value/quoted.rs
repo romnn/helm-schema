@@ -67,6 +67,10 @@ pub(super) enum LexicalState {
 
 impl LexicalState {
     pub(super) fn step(self, character: char) -> Option<Self> {
+        self.step_char(character, false)
+    }
+
+    fn step_char(self, character: char, safe_lt: bool) -> Option<Self> {
         if self.is_absorbing() {
             return Some(self);
         }
@@ -79,22 +83,22 @@ impl LexicalState {
             };
             return (character.is_ascii()
                 && (self != Self::TruncatableStart || character.is_ascii_alphanumeric())
-                && plain.step(character) == Some(Self::Plain))
+                && plain.step_char(character, safe_lt) == Some(Self::Plain))
             .then_some(Self::TruncatableWord);
         }
         if helm_schema_syntax::is_yaml_line_break(character) {
             return self.line_break();
         }
         if let Some(block) = self.flow_plain_as_block() {
-            let next = block.step(character)?;
+            let next = block.step_char(character, safe_lt)?;
             return match next.flow_plain() {
-                // A flow indicator would end the scalar and change the enclosing collection.
-                Some(_) if matches!(character, '[' | ']') => None,
+                // Any YAML 1.1 flow indicator ends the scalar and changes the enclosing collection.
+                Some(_) if matches!(character, '[' | ']' | ',' | '?' | '{' | '}') => None,
                 Some(flow) => Some(flow),
                 None => Some(next),
             };
         }
-        self.step_block(character)
+        self.step_block(character, safe_lt)
     }
 
     fn line_break(self) -> Option<Self> {
@@ -109,7 +113,7 @@ impl LexicalState {
         })
     }
 
-    fn step_block(self, character: char) -> Option<Self> {
+    fn step_block(self, character: char, safe_lt: bool) -> Option<Self> {
         use LexicalState::{
             BlockInvalid, Closed, ClosedCollection, CollectionInvalid, Comment, Directive,
             DirectiveInvalid, Double, Escape, FlowEmptyStart, FlowEnd, FlowMappingStart, FlowPlain,
@@ -118,8 +122,9 @@ impl LexicalState {
             PlainColon, PlainDash, PlainDashes, PlainStart, Separated, Single, SingleEnd,
             Surrogate3, Unicode4, Unicode5, Unicode5Max, Unicode6, Unicode7, Unicode8,
         };
-        // Removing Helm's marker cannot change any transition in this alphabet.
-        if character == '<' || !matches!(character, '\t' | ' '..='~') {
+        // Removing Helm's `<no value>` marker cannot change any transition in this alphabet;
+        // a literal `<` is admitted only when the surrounding literal proves no marker can match.
+        if (character == '<' && !safe_lt) || !matches!(character, '\t' | ' '..='~') {
             return None;
         }
         Some(match self {
@@ -134,18 +139,18 @@ impl LexicalState {
             PlainStart if character == '-' => PlainDash,
             PlainDash if character == '-' => PlainDashes,
             PlainStart | PlainDash | PlainDashes
-                if character.is_ascii_alphanumeric() || "_./".contains(character) =>
+                if character.is_ascii_alphanumeric()
+                    || "_./".contains(character)
+                    || (safe_lt && character == '<') =>
             {
                 Plain
             }
             Plain | PlainColon if character == ':' => PlainColon,
             PlainColon if matches!(character, ' ' | '\t') => BlockInvalid,
-            // `=` never indicates inside a plain scalar, so `--flag=value` stays one word.
-            Plain | PlainColon
-                if character.is_ascii_alphanumeric() || " _./-[]=".contains(character) =>
-            {
-                Plain
-            }
+            // Inside a block plain scalar, every printable ASCII byte except `#` (comment after
+            // space), `:` (`PlainColon`), `<` (marker unless literal-safe), and `\t` stays plain
+            // (receipts: `transfer/helm-receipts/textcap-plain-lexical/`).
+            Plain | PlainColon if !matches!(character, '#' | '\t') => Plain,
             // Flow plain states never reach here: they delegate to their block twins above.
             Directive
             | PlainStart
@@ -171,7 +176,7 @@ impl LexicalState {
                 ' ' | '\t' => FoldedDouble,
                 // A line-start document marker may span several frozen terms.
                 '-' | '.' => return None,
-                _ => return Double.step(character),
+                _ => return Double.step_char(character, safe_lt),
             },
             Single if character == '\'' => SingleEnd,
             Single => Single,
@@ -189,9 +194,17 @@ impl LexicalState {
             LineStart if character == '#' => Comment,
             LineWord if character != ':' => LineWord,
             FlowMappingStart | LineStart | LineWord => return None,
-            ClosedCollection | FlowEnd => match character {
+            ClosedCollection => match character {
                 ' ' | '\t' => self,
                 ']' | '}' | ',' | ':' | '#' => return None,
+                _ => CollectionInvalid,
+            },
+            // A closed flow value on an inline block mapping pair (`k: []://...`, `k: []: 1`)
+            // cannot be followed by `:` in YAML 1.1 (`transfer/helm-receipts/textcap-plain-lexical/`).
+            FlowEnd => match character {
+                ' ' | '\t' => self,
+                ':' => BlockInvalid,
+                ']' | '}' | ',' | '#' => return None,
                 _ => CollectionInvalid,
             },
             Escape => escape(character),
@@ -492,10 +505,31 @@ pub(super) fn compose(
     result
 }
 
+/// Whether a literal `<` at `offset` in `text` cannot begin or complete Helm's `<no value>`
+/// marker under any preceding or following text.
+fn safe_literal_lt(text: &str, offset: usize) -> bool {
+    const MARKER: &str = "<no value>";
+    let Some(tail) = text.get(offset..) else {
+        return false;
+    };
+    !tail.starts_with(MARKER) && !MARKER.starts_with(tail)
+}
+
 pub(super) fn literal(states: States, text: &str, memo: &PredicateMemo) -> States {
     let mut result = BTreeMap::new();
     for (state, condition) in states {
-        if let Some(state) = text.chars().try_fold(state, LexicalState::step) {
+        let next = text
+            .char_indices()
+            .try_fold(state, |state, (offset, character)| {
+                match (state, character) {
+                    (LexicalState::PlainStart | LexicalState::FlowPlainStart, '"') => {
+                        Some(LexicalState::Double)
+                    }
+                    _ => state
+                        .step_char(character, character == '<' && safe_literal_lt(text, offset)),
+                }
+            });
+        if let Some(state) = next {
             merge(&mut result, state, condition, memo);
         }
     }
@@ -579,6 +613,9 @@ fn build_formatted(
     kind: GoType,
     memo: &PredicateMemo,
 ) -> States {
+    if let Some(collection) = direct_collection_member(path) {
+        return each_member_formatted(&collection, state, memo);
+    }
     let mut result = input(BTreeMap::from([(state, Predicate::True)]), path, memo);
     merge(
         &mut result,
@@ -1161,6 +1198,128 @@ pub(super) fn domain(start: LexicalState, pattern: &str, transforms: &[TextTrans
     }
 }
 
+fn direct_collection_member(path: &ValuesPath) -> Option<ValuesPath> {
+    let parent = path.item_parent()?;
+    if parent.as_slice().is_empty()
+        || parent
+            .as_slice()
+            .iter()
+            .any(helm_schema_core::Segment::is_each_member)
+    {
+        return None;
+    }
+    Some(parent)
+}
+
+/// Lifts Sprig `quote` over a direct collection member `collection.*` to universal collection
+/// guards on `collection`, avoiding unlowerable wildcard predicates on downstream placements.
+pub(super) fn quoted_collection_member(
+    path: &ValuesPath,
+    state: LexicalState,
+    memo: &PredicateMemo,
+) -> Option<States> {
+    let collection = direct_collection_member(path)?;
+    let mut result = States::new();
+    if state.is_absorbing() {
+        result.insert(state, Predicate::True);
+        return Some(result);
+    }
+    merge(
+        &mut result,
+        state,
+        all_members_guard(&collection, ValuePattern::Null),
+        memo,
+    );
+    if matches!(
+        state,
+        LexicalState::PlainStart | LexicalState::FlowPlainStart
+    ) {
+        merge(
+            &mut result,
+            LexicalState::Closed,
+            all_members_guard(&collection, ValuePattern::Not(Box::new(ValuePattern::Null))),
+            memo,
+        );
+    }
+    Some(result)
+}
+
+fn all_members_guard(collection: &ValuesPath, member: ValuePattern) -> Predicate {
+    Predicate::from(Guard::MatchesValue {
+        path: collection.clone(),
+        pattern: Arc::new(ValuePattern::AnyOf(vec![
+            ValuePattern::Array {
+                prefix: Vec::new(),
+                items: Some(Box::new(member.clone())),
+            },
+            ValuePattern::Object {
+                keys: Box::new(ValuePattern::Any),
+                values: Box::new(member),
+            },
+        ])),
+    })
+}
+
+/// Lifts a non-absorbing per-member lexical transfer of `collection.*` to a collection-level
+/// universal `ValuePattern` guard on `collection`. Absorbing failure states require existential
+/// quantification and are intentionally omitted here.
+fn each_member_formatted(
+    collection: &ValuesPath,
+    state: LexicalState,
+    memo: &PredicateMemo,
+) -> States {
+    let mut arms = BTreeMap::<LexicalState, Vec<ValuePattern>>::new();
+    for (end, pattern) in languages(state, &[""]).iter() {
+        if !end.is_absorbing() {
+            arms.entry(*end).or_default().push(ValuePattern::String {
+                pattern: pattern.clone(),
+            });
+        }
+    }
+    let bool_end = |boolean: bool| {
+        let mut states = literal(
+            BTreeMap::from([(state, Predicate::True)]),
+            &boolean.to_string(),
+            memo,
+        );
+        (states.len() == 1)
+            .then(|| states.pop_first().map(|(end, _)| end))
+            .flatten()
+    };
+    let scalar_end = scalar_boundary(state).filter(|end| {
+        !end.is_absorbing() && bool_end(false) == Some(*end) && bool_end(true) == Some(*end)
+    });
+    if scalar_end == Some(state) {
+        arms.entry(state).or_default().push(ValuePattern::Scalar);
+    } else {
+        arms.entry(state).or_default().push(ValuePattern::Null);
+        if let Some(end) = scalar_end {
+            arms.entry(end).or_default().push(ValuePattern::AllOf(vec![
+                ValuePattern::Scalar,
+                ValuePattern::Not(Box::new(ValuePattern::Null)),
+            ]));
+        }
+    }
+    let mut result = States::new();
+    for (end, mut patterns) in arms {
+        let member = if patterns.len() == 1 {
+            let Some(single) = patterns.pop() else {
+                continue;
+            };
+            single
+        } else {
+            ValuePattern::AnyOf(patterns)
+        };
+        merge(
+            &mut result,
+            end,
+            all_members_guard(collection, member),
+            memo,
+        );
+    }
+    result
+}
+
 pub(super) fn transformed_input(
     start: LexicalState,
     path: &ValuesPath,
@@ -1174,6 +1333,25 @@ pub(super) fn transformed_input(
         return BTreeMap::new();
     }
     let patterns = mapped_languages(start, &[""], transforms);
+    if let Some(collection) = direct_collection_member(path) {
+        let mut result = BTreeMap::new();
+        for (end, pattern) in patterns.iter() {
+            if !end.is_absorbing() {
+                merge(
+                    &mut result,
+                    *end,
+                    all_members_guard(
+                        &collection,
+                        ValuePattern::String {
+                            pattern: pattern.clone(),
+                        },
+                    ),
+                    memo,
+                );
+            }
+        }
+        return result;
+    }
     let mut result = BTreeMap::new();
     for (end, pattern) in patterns.iter() {
         merge(

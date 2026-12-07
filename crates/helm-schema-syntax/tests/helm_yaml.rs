@@ -10,7 +10,8 @@
 
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_syntax::{
-    HelmYamlDocument, HelmYamlError, HelmYamlKey, helm_yaml_documents, helm_yaml_key,
+    HelmYamlDocument, HelmYamlError, HelmYamlKey, HelmYamlKeyKind, HelmYamlMappingKey,
+    helm_yaml_documents, helm_yaml_key, helm_yaml_mapping_key,
 };
 use indoc::indoc;
 use serde::Deserialize;
@@ -232,6 +233,71 @@ fn keys_read_as_helm_reads_them() {
             HelmYamlKey::Key("x\n".to_string()), HelmYamlKey::Unknown,
         ]
     );
+}
+
+#[test]
+fn mapping_keys_preserve_yaml_1_1_coercion_kind_and_dash_prefixes() {
+    let keys = [
+        "yes", "no", "on", "off", "y", "n", "\"yes\"", "'yes'", "'it''s'", "010", "0x10", "1_000",
+        "---", "---oops", "...", "<<", "null", "~", "1.5", ".inf",
+    ];
+    let key = |name: &str, kind: HelmYamlKeyKind| HelmYamlMappingKey::Key {
+        name: name.to_string(),
+        kind,
+    };
+    sim_assert_eq!(
+        have: keys.map(helm_yaml_mapping_key),
+        want: [
+            key("true", HelmYamlKeyKind::Bool),
+            key("false", HelmYamlKeyKind::Bool),
+            key("true", HelmYamlKeyKind::Bool),
+            key("false", HelmYamlKeyKind::Bool),
+            key("true", HelmYamlKeyKind::Bool),
+            key("false", HelmYamlKeyKind::Bool),
+            key("yes", HelmYamlKeyKind::String),
+            key("yes", HelmYamlKeyKind::String),
+            key("it's", HelmYamlKeyKind::String),
+            key("8", HelmYamlKeyKind::Int),
+            key("16", HelmYamlKeyKind::Int),
+            key("1000", HelmYamlKeyKind::Int),
+            key("---", HelmYamlKeyKind::String),
+            key("---oops", HelmYamlKeyKind::String),
+            key("...", HelmYamlKeyKind::String),
+            HelmYamlMappingKey::Merge,
+            HelmYamlMappingKey::Unknown,
+            HelmYamlMappingKey::Unknown,
+            HelmYamlMappingKey::Unknown,
+            key(".inf", HelmYamlKeyKind::Float),
+        ]
+    );
+    sim_assert_eq!(
+        have: helm_schema_syntax::helm_yaml_document("k: ---\n"),
+        want: HelmYamlDocument::Decoded {
+            value: serde_json::json!({ "k": "---" }),
+            unknown: Vec::new(),
+        }
+    );
+    sim_assert_eq!(
+        have: helm_schema_syntax::helm_yaml_document("k: ...\n"),
+        want: HelmYamlDocument::Decoded {
+            value: serde_json::json!({ "k": "..." }),
+            unknown: Vec::new(),
+        }
+    );
+    let end = helm_schema_syntax::first_document_ownership(helm_schema_syntax::Skeleton {
+        text: indoc! {"
+            a: 00000000
+            dashes: ---
+            dots: ...
+            ---
+            b: 00000000
+        "}
+        .trim_end()
+        .to_owned(),
+        segments: Vec::new(),
+    })
+    .map(|owned| owned.nodes.first().map(|node| node.span.end));
+    sim_assert_eq!(have: end, want: Ok(Some(34)));
 }
 
 #[test]

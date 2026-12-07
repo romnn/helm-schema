@@ -823,7 +823,7 @@ fn an_unknown_body_keeps_resource_diagnostics_without_inventing_placed_fields() 
         want: vec![(
             "name".to_owned(),
             vec!["metadata".to_owned(), "name".to_owned()],
-            crate::ValueKind::Serialized,
+            crate::ValueKind::Scalar,
         )]
     );
     let dormant = format!("{{{{ if false }}}}{source}{{{{ end }}}}");
@@ -1862,5 +1862,60 @@ fn deep_copy_root_merged_into_helper_context_preserves_yaml_placement() -> eyre:
         have: has_placement(&["metadata", "annotations"], crate::ValueKind::YamlSerialized, "ann")?,
         want: true
     );
+    Ok(())
+}
+
+/// Earlier files' survival links must not leak into a later file's exported YAML failure proofs.
+#[test]
+fn earlier_file_survival_links_do_not_leak_into_later_file_yaml_failure_proofs() -> eyre::Result<()>
+{
+    let defines = DefineIndex::new();
+    let db = IrAnalysisDb::new(&defines);
+    let earlier = db.parsed_source(
+        indoc::indoc! {r#"
+            {{- if .Values.earlier }}{{- fail "earlier" }}{{- end }}
+        "#},
+        Some("templates/z-earlier.yaml"),
+        "chart/templates/z-earlier.yaml",
+    );
+    let later = db.parsed_source(
+        indoc::indoc! {r#"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: demo
+              annotations:
+                k: "{{ .Values.later }}"
+        "#},
+        Some("templates/a-later.yaml"),
+        "chart/templates/a-later.yaml",
+    );
+    let mut later_captures = Vec::new();
+    crate::value::project_documents(vec![earlier, later], &db, |index, _program, execution| {
+        if index == 1 {
+            later_captures.extend(execution.observed_facts().captures.iter().cloned());
+        }
+    });
+    let mut rejected_bad = false;
+    let mut mentions_earlier = false;
+    for capture in &later_captures {
+        let conjunction = Predicate::all(capture.conjunction.iter().cloned().collect());
+        if conjunction
+            .value_paths()
+            .iter()
+            .any(|path| path.encode() == "earlier")
+        {
+            mentions_earlier = true;
+        }
+        if matches(&conjunction, &json!({"earlier": false, "later": "a\"b"}))? {
+            rejected_bad = true;
+        }
+        sim_assert_eq!(
+            have: matches(&conjunction, &json!({"earlier": false, "later": "safe"}))?,
+            want: false
+        );
+    }
+    sim_assert_eq!(have: rejected_bad, want: true);
+    sim_assert_eq!(have: mentions_earlier, want: false);
     Ok(())
 }

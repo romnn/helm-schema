@@ -887,10 +887,11 @@ fn sequence_edge_and_trim_functions_require_a_slice_operand() {
     }
 }
 
-/// Deep-copied input passed to `mergeOverwrite` still rejects a non-map array operand.
+/// Deep-copied input passed to `mergeOverwrite` rejects a non-map array operand and untyped nil.
 ///
-/// Helm 4.2.3 receipts: `mergeOverwrite (deepCopy .Values.a) .Values.b` aborts when `a` is `[]`
-/// and renders when `a` and `b` are maps or null.
+/// Helm 4.2.3 receipts: `mergeOverwrite (deepCopy .Values.a) .Values.b` renders when `a` and `b`
+/// are maps, aborts when `a` is `null` (`error calling deepCopy: reflect: call of
+/// reflect.Value.Type on zero Value`), and aborts when `a` is `[]`.
 #[test]
 fn merge_overwrite_of_deep_copied_input_rejects_array_operand() -> eyre::Result<()> {
     use serde_json::json;
@@ -902,7 +903,7 @@ fn merge_overwrite_of_deep_copied_input_rejects_array_operand() -> eyre::Result<
         &abort_predicate(source),
         &[
             (json!({"a": {"x": 1}, "b": {"y": 2}}), false),
-            (json!({"a": null, "b": {"y": 2}}), false),
+            (json!({"a": null, "b": {"y": 2}}), true),
             (json!({"a": [], "b": {"y": 2}}), true),
         ],
     )
@@ -1371,6 +1372,105 @@ fn aliased_loop_mutation_widens_aliased_input_field() -> eyre::Result<()> {
             (json!({"cfg": {"bad": true}, "items": []}), true),
             (json!({"cfg": {"bad": true}, "items": ["x"]}), false),
             (json!({"cfg": {"bad": false}, "items": []}), false),
+        ],
+    )
+}
+
+#[test]
+fn child_select_layers_keep_nested_merge_bounded_to_subtree() {
+    let source = indoc::indoc! {r#"
+        {{- if .Values.flag }}
+        {{- $_ := merge .Values.sub (fromYaml .Values.rawA) }}
+        {{- else }}
+        {{- $_ := merge .Values.sub (fromYaml .Values.rawB) }}
+        {{- end }}
+        {{- $nested := .Values.sub.nested }}
+        {{- $_ := merge $nested (dict "k" "v") }}
+        {{- range .Values.sibling }}{{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+    "#};
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    let execution = execute_document(source, Some("templates/test.yaml"), &db);
+    let sibling_consumed = execution
+        .observed_facts()
+        .consumptions
+        .iter()
+        .any(|consumption| consumption.path == helm_schema_core::ValuesPath::parse("sibling"));
+    assert!(
+        sibling_consumed,
+        "conditional merge on .Values.sub must not widen unrelated .Values.sibling via root/Top"
+    );
+}
+
+/// Real Helm 4.2.3 receipt `opus_merge_nested_alias`: mergo aliases nested maps from sources
+/// into the destination, so even when a merge falls back to widening its destination, a later
+/// write through `$d.sub` must widen `$src.sub` instead of leaving stale reads.
+#[test]
+fn widened_merge_retains_nested_source_aliases() -> eyre::Result<()> {
+    use indoc::indoc;
+    use serde_json::json;
+
+    let source = indoc! {r#"
+        {{- $src := dict "sub" (dict "k" "a") -}}
+        {{- $dst := dict -}}
+        {{- if .Values.b1 }}{{- $dst = dict "a" 1 }}{{- end -}}
+        {{- if .Values.b2 }}{{- $dst = dict "b" 2 }}{{- end -}}
+        {{- if .Values.b3 }}{{- $dst = dict "c" 3 }}{{- end -}}
+        {{- if .Values.b4 }}{{- $dst = dict "d" 4 }}{{- end -}}
+        {{- if .Values.b5 }}{{- $dst = dict "e" 5 }}{{- end -}}
+        {{- $d := merge $dst $src -}}
+        {{- $_ := set $d.sub "k" "b" -}}
+        {{- if eq $src.sub.k "a" -}}{{ fail "stale read after nested alias write" }}{{- end -}}
+    "#};
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    let predicate = execute_document(source, Some("templates/test.yaml"), &db).abort_predicate();
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &predicate,
+        &[
+            (
+                json!({"b1": false, "b2": false, "b3": false, "b4": false, "b5": false}),
+                false,
+            ),
+            (
+                json!({"b1": true, "b2": false, "b3": true, "b4": false, "b5": true}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// A shared `Select` value inside a nested merge that is a no-op under one guard (non-map arm)
+/// must still merge into its live map arm under the opposite guard.
+#[test]
+fn nested_merge_noop_memo_respects_branch_guard() -> eyre::Result<()> {
+    use indoc::indoc;
+    use serde_json::json;
+
+    let source = indoc! {r#"
+        {{- $shared := "scalar" -}}
+        {{- $live := dict "a" 1 -}}
+        {{- if .Values.flag -}}
+          {{- $shared = $live -}}
+        {{- end -}}
+        {{- $outer := dict -}}
+        {{- if not .Values.flag -}}
+          {{- $_ := set $outer "m" $shared -}}
+        {{- else -}}
+          {{- $_ := set $outer "m" $shared -}}
+        {{- end -}}
+        {{- $_ := merge $outer (dict "m" (dict "b" 2)) -}}
+        {{- if and .Values.flag (not (hasKey $live "b")) -}}{{ fail "missed nested merge" }}{{- end -}}
+    "#};
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    let predicate = execute_document(source, Some("templates/test.yaml"), &db).abort_predicate();
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &predicate,
+        &[
+            (json!({"flag": false}), false),
+            (json!({"flag": true}), false),
         ],
     )
 }

@@ -6,8 +6,8 @@
 
 use std::collections::BTreeSet;
 
-use helm_schema_core::{GuardValue, ValuePattern};
-use regex_syntax::hir::{Class, Hir, HirKind, Look};
+use helm_schema_core::{Guard, GuardValue, Predicate, ValuePattern, ValuesPath};
+use regex_syntax::hir::{Class, ClassUnicode, Hir, HirKind, Look};
 
 use super::relationship::TextTransform;
 
@@ -168,6 +168,588 @@ pub(super) fn printed_preimage(output: &ValuePattern) -> Option<Lexical> {
         any_string(),
         on_text(output)?,
     ])))
+}
+
+/// Finite JSON numbers proved outside a `%v`-printed output language.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum NumberDisjoint {
+    /// No finite numbers are proved disjoint from the language.
+    #[default]
+    None,
+    /// Every non-zero finite number is proved disjoint; numeric `0` may still match.
+    NonZero,
+    /// Every finite number (including `0`) is proved disjoint.
+    All,
+}
+
+/// Non-string JSON operands whose Go `%v` spellings are proved to satisfy `unmatched`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct PrintedDisjoint {
+    pub(super) null: bool,
+    pub(super) bool_true: bool,
+    pub(super) bool_false: bool,
+    pub(super) array: bool,
+    pub(super) object: bool,
+    pub(super) number: NumberDisjoint,
+}
+
+impl PrintedDisjoint {
+    /// Appends predicates for every non-string input kind proved unmatched.
+    pub(super) fn push_predicates(self, path: &ValuesPath, out: &mut Vec<Predicate>) {
+        if self.null {
+            out.push(super::kinds::input_nil_predicate(path));
+        }
+        match (self.bool_true, self.bool_false) {
+            (true, true) => out.push(Predicate::from(Guard::TypeIs {
+                path: path.clone(),
+                schema_type: "boolean".to_owned(),
+            })),
+            (true, false) => out.push(Predicate::from(Guard::Eq {
+                path: path.clone(),
+                value: GuardValue::Bool(true),
+            })),
+            (false, true) => out.push(Predicate::from(Guard::Eq {
+                path: path.clone(),
+                value: GuardValue::Bool(false),
+            })),
+            (false, false) => {}
+        }
+        if self.array {
+            out.push(Predicate::from(Guard::TypeIs {
+                path: path.clone(),
+                schema_type: "array".to_owned(),
+            }));
+        }
+        if self.object {
+            out.push(Predicate::from(Guard::TypeIs {
+                path: path.clone(),
+                schema_type: "object".to_owned(),
+            }));
+        }
+        match self.number {
+            NumberDisjoint::None => {}
+            NumberDisjoint::All => out.push(Predicate::from(Guard::TypeIs {
+                path: path.clone(),
+                schema_type: "number".to_owned(),
+            })),
+            NumberDisjoint::NonZero => out.push(Predicate::And(vec![
+                Predicate::from(Guard::TypeIs {
+                    path: path.clone(),
+                    schema_type: "number".to_owned(),
+                }),
+                Predicate::from(Guard::NotEq {
+                    path: path.clone(),
+                    value: GuardValue::Int(0),
+                }),
+            ])),
+        }
+    }
+
+    /// Whether a non-string JSON constant belongs to a kind proved unmatched.
+    pub(super) fn matches_constant(self, constant: &serde_json::Value) -> bool {
+        match constant {
+            serde_json::Value::Null => self.null,
+            serde_json::Value::Bool(true) => self.bool_true,
+            serde_json::Value::Bool(false) => self.bool_false,
+            serde_json::Value::Number(number) => match self.number {
+                NumberDisjoint::None => false,
+                NumberDisjoint::All => true,
+                NumberDisjoint::NonZero => number.as_f64().is_some_and(|value| value != 0.0),
+            },
+            serde_json::Value::Array(_) => self.array,
+            serde_json::Value::Object(_) => self.object,
+            serde_json::Value::String(_) => false,
+        }
+    }
+}
+
+/// Proves non-string JSON kinds whose Go `%v` spellings always satisfy `unmatched`.
+pub(super) fn printed_disjoint(
+    unmatched: &ValuePattern,
+    nil_spelling: Option<&str>,
+) -> PrintedDisjoint {
+    let string_unmatched =
+        |text: &str| unmatched.matches(&serde_json::Value::String(text.to_owned())) == Some(true);
+    let mut number = unmatched_covers_number(unmatched);
+    if number == NumberDisjoint::NonZero && string_unmatched("0") && string_unmatched("-0") {
+        number = NumberDisjoint::All;
+    }
+    PrintedDisjoint {
+        null: nil_spelling.is_some_and(string_unmatched),
+        bool_true: string_unmatched("true"),
+        bool_false: string_unmatched("false"),
+        array: unmatched_covers_container(unmatched, ContainerKind::Array),
+        object: unmatched_covers_container(unmatched, ContainerKind::Object),
+        number,
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ContainerKind {
+    Array,
+    Object,
+}
+
+fn unmatched_covers_container(pattern: &ValuePattern, kind: ContainerKind) -> bool {
+    match pattern {
+        ValuePattern::Any => true,
+        ValuePattern::String { pattern } => pattern.is_empty(),
+        ValuePattern::Not(inner) => pattern_disjoint_container(inner, kind),
+        ValuePattern::AllOf(parts) => parts
+            .iter()
+            .all(|part| unmatched_covers_container(part, kind)),
+        ValuePattern::AnyOf(parts) => parts
+            .iter()
+            .any(|part| unmatched_covers_container(part, kind)),
+        ValuePattern::Null
+        | ValuePattern::Scalar
+        | ValuePattern::TemplateFree
+        | ValuePattern::TemplateActionFree
+        | ValuePattern::MarkerFree
+        | ValuePattern::YamlFlowStable
+        | ValuePattern::StringMap
+        | ValuePattern::Array {
+            prefix: _,
+            items: _,
+        }
+        | ValuePattern::Object { keys: _, values: _ }
+        | ValuePattern::StringEnum(_)
+        | ValuePattern::Contains(_) => false,
+    }
+}
+
+fn pattern_disjoint_container(pattern: &ValuePattern, kind: ContainerKind) -> bool {
+    match pattern {
+        ValuePattern::String { pattern } => regex_disjoint_container(pattern, kind),
+        ValuePattern::StringEnum(values) => values.iter().all(|value| match kind {
+            ContainerKind::Array => !(value.starts_with('[') && value.ends_with(']')),
+            ContainerKind::Object => !(value.starts_with("map[") && value.ends_with(']')),
+        }),
+        ValuePattern::AnyOf(parts) => parts
+            .iter()
+            .all(|part| pattern_disjoint_container(part, kind)),
+        ValuePattern::AllOf(parts) => parts
+            .iter()
+            .any(|part| pattern_disjoint_container(part, kind)),
+        ValuePattern::Null
+        | ValuePattern::Scalar
+        | ValuePattern::StringMap
+        | ValuePattern::Array {
+            prefix: _,
+            items: _,
+        }
+        | ValuePattern::Object { keys: _, values: _ }
+        | ValuePattern::Contains(_) => true,
+        ValuePattern::Any
+        | ValuePattern::Not(_)
+        | ValuePattern::TemplateFree
+        | ValuePattern::TemplateActionFree
+        | ValuePattern::MarkerFree
+        | ValuePattern::YamlFlowStable => false,
+    }
+}
+
+fn unmatched_covers_number(pattern: &ValuePattern) -> NumberDisjoint {
+    match pattern {
+        ValuePattern::Any => NumberDisjoint::All,
+        ValuePattern::String { pattern } if pattern.is_empty() => NumberDisjoint::All,
+        ValuePattern::Not(inner) => pattern_disjoint_number(inner),
+        ValuePattern::AllOf(parts) => parts
+            .iter()
+            .map(unmatched_covers_number)
+            .fold(NumberDisjoint::All, Ord::min),
+        ValuePattern::AnyOf(parts) => parts
+            .iter()
+            .map(unmatched_covers_number)
+            .fold(NumberDisjoint::None, Ord::max),
+        ValuePattern::String { pattern: _ }
+        | ValuePattern::Null
+        | ValuePattern::Scalar
+        | ValuePattern::TemplateFree
+        | ValuePattern::TemplateActionFree
+        | ValuePattern::MarkerFree
+        | ValuePattern::YamlFlowStable
+        | ValuePattern::StringMap
+        | ValuePattern::Array {
+            prefix: _,
+            items: _,
+        }
+        | ValuePattern::Object { keys: _, values: _ }
+        | ValuePattern::StringEnum(_)
+        | ValuePattern::Contains(_) => NumberDisjoint::None,
+    }
+}
+
+fn pattern_disjoint_number(pattern: &ValuePattern) -> NumberDisjoint {
+    match pattern {
+        ValuePattern::String { pattern } => regex_disjoint_number(pattern),
+        ValuePattern::StringEnum(values) => {
+            let mut zero_match = false;
+            for value in values {
+                if let Ok(number) = value.parse::<f64>()
+                    && number.is_finite()
+                {
+                    if number != 0.0 {
+                        return NumberDisjoint::None;
+                    }
+                    zero_match = true;
+                }
+            }
+            if zero_match {
+                NumberDisjoint::NonZero
+            } else {
+                NumberDisjoint::All
+            }
+        }
+        ValuePattern::AnyOf(parts) => parts
+            .iter()
+            .map(pattern_disjoint_number)
+            .fold(NumberDisjoint::All, Ord::min),
+        ValuePattern::AllOf(parts) => parts
+            .iter()
+            .map(pattern_disjoint_number)
+            .fold(NumberDisjoint::None, Ord::max),
+        ValuePattern::Null
+        | ValuePattern::Scalar
+        | ValuePattern::StringMap
+        | ValuePattern::Array {
+            prefix: _,
+            items: _,
+        }
+        | ValuePattern::Object { keys: _, values: _ }
+        | ValuePattern::Contains(_) => NumberDisjoint::All,
+        ValuePattern::Any
+        | ValuePattern::Not(_)
+        | ValuePattern::TemplateFree
+        | ValuePattern::TemplateActionFree
+        | ValuePattern::MarkerFree
+        | ValuePattern::YamlFlowStable => NumberDisjoint::None,
+    }
+}
+
+struct AnchoredHir {
+    start: bool,
+    end: bool,
+    hir: Hir,
+}
+
+impl AnchoredHir {
+    fn parse(pattern: &str) -> Option<Self> {
+        let hir = regex_syntax::Parser::new().parse(pattern).ok()?;
+        let (start, end, middle) = match hir.kind() {
+            HirKind::Concat(parts) => {
+                let start = parts
+                    .first()
+                    .is_some_and(|part| matches!(part.kind(), HirKind::Look(Look::Start)));
+                let end = parts.len() > usize::from(start)
+                    && parts
+                        .last()
+                        .is_some_and(|part| matches!(part.kind(), HirKind::Look(Look::End)));
+                let middle = parts
+                    .get(usize::from(start)..parts.len() - usize::from(end))
+                    .unwrap_or_default();
+                if middle.iter().any(contains_look) {
+                    return None;
+                }
+                (start, end, middle)
+            }
+            _ if !contains_look(&hir) => (false, false, std::slice::from_ref(&hir)),
+            _ => return None,
+        };
+        let hir = Hir::concat(middle.to_vec());
+        Some(Self { start, end, hir })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct RegexDisjoint {
+    array: bool,
+    object: bool,
+    number: NumberDisjoint,
+}
+
+fn regex_disjoint(pattern: &str) -> RegexDisjoint {
+    const CACHE_LIMIT: usize = 512;
+    thread_local! {
+        static CACHE: std::cell::RefCell<ahash::AHashMap<String, RegexDisjoint>> =
+            std::cell::RefCell::new(ahash::AHashMap::new());
+    }
+    if let Some(cached) = CACHE.with(|cache| cache.borrow().get(pattern).copied()) {
+        return cached;
+    }
+    let computed = compute_regex_disjoint(pattern);
+    CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= CACHE_LIMIT {
+            cache.clear();
+        }
+        cache.insert(pattern.to_owned(), computed);
+    });
+    computed
+}
+
+fn compute_regex_disjoint(pattern: &str) -> RegexDisjoint {
+    let Some(anchored) = AnchoredHir::parse(pattern) else {
+        return RegexDisjoint::default();
+    };
+    let nullable = hir_is_nullable(&anchored.hir);
+    RegexDisjoint {
+        array: anchored_disjoint_container(&anchored, nullable, ContainerKind::Array),
+        object: anchored_disjoint_container(&anchored, nullable, ContainerKind::Object),
+        number: anchored_disjoint_number(&anchored, nullable),
+    }
+}
+
+/// Every Go `%v` slice spells `[...]` and every map spells `map[...]`, both non-empty and ending
+/// in `]`.
+fn regex_disjoint_container(pattern: &str, kind: ContainerKind) -> bool {
+    let disjoint = regex_disjoint(pattern);
+    match kind {
+        ContainerKind::Array => disjoint.array,
+        ContainerKind::Object => disjoint.object,
+    }
+}
+
+fn anchored_disjoint_container(
+    anchored: &AnchoredHir,
+    nullable: bool,
+    kind: ContainerKind,
+) -> bool {
+    let AnchoredHir { start, end, hir } = anchored;
+    let first = match kind {
+        ContainerKind::Array => |character: char| character == '[',
+        ContainerKind::Object => |character: char| character == 'm',
+    };
+    if *start && (*end || !nullable) && !hir_may_start_with(hir, first) {
+        return true;
+    }
+    *end && (*start || !nullable) && !hir_may_end_with(hir, |character| character == ']')
+}
+
+/// Every finite JSON number printed with Go `%v` starts with `'-'` or a digit, ends with a digit,
+/// and uses only characters from `0-9`, `.`, `-`, `+`, `e`, `E`.
+fn regex_disjoint_number(pattern: &str) -> NumberDisjoint {
+    regex_disjoint(pattern).number
+}
+
+fn anchored_disjoint_number(anchored: &AnchoredHir, nullable: bool) -> NumberDisjoint {
+    const WORD_LIMIT: usize = 16;
+    let AnchoredHir { start, end, hir } = anchored;
+    if *start
+        && (*end || !nullable)
+        && !hir_may_start_with(hir, |character| {
+            character == '-' || character.is_ascii_digit()
+        })
+    {
+        return NumberDisjoint::All;
+    }
+    if *end
+        && (*start || !nullable)
+        && !hir_may_end_with(hir, |character| character.is_ascii_digit())
+    {
+        return NumberDisjoint::All;
+    }
+    if hir_restricted_empty(hir, is_number_char) {
+        return NumberDisjoint::All;
+    }
+    if *start
+        && *end
+        && let Some(words) = hir_restricted_words(hir, is_number_char, WORD_LIMIT)
+        && words
+            .iter()
+            .all(|word| matches!(word.as_str(), "" | "0" | "+0" | "-0"))
+    {
+        return if !words.contains("0") && !words.contains("-0") {
+            NumberDisjoint::All
+        } else {
+            NumberDisjoint::NonZero
+        };
+    }
+    NumberDisjoint::None
+}
+
+fn is_number_char(character: char) -> bool {
+    matches!(character, '0'..='9' | '.' | '-' | '+' | 'e' | 'E')
+}
+
+/// Checks whether a Unicode character class contains any ASCII character satisfying `predicate`.
+fn ascii_class_contains(class: &ClassUnicode, predicate: fn(char) -> bool) -> bool {
+    class.iter().any(|range| {
+        let start = u32::from(range.start());
+        let end = u32::from(range.end()).min(0x7F);
+        start <= end && (start..=end).any(|code| char::from_u32(code).is_some_and(predicate))
+    })
+}
+
+fn hir_is_nullable(hir: &Hir) -> bool {
+    match hir.kind() {
+        HirKind::Empty | HirKind::Look(_) => true,
+        HirKind::Literal(literal) => literal.0.is_empty(),
+        HirKind::Class(_) => false,
+        HirKind::Capture(capture) => hir_is_nullable(&capture.sub),
+        HirKind::Concat(parts) => parts.iter().all(hir_is_nullable),
+        HirKind::Alternation(parts) => parts.iter().any(hir_is_nullable),
+        HirKind::Repetition(repetition) => repetition.min == 0 || hir_is_nullable(&repetition.sub),
+    }
+}
+
+/// Whether any non-empty match of `hir` may start with an ASCII character satisfying `predicate`.
+fn hir_may_start_with(hir: &Hir, predicate: fn(char) -> bool) -> bool {
+    match hir.kind() {
+        HirKind::Empty | HirKind::Look(_) => false,
+        HirKind::Literal(literal) => std::str::from_utf8(&literal.0)
+            .map_or(true, |text| text.chars().next().is_some_and(predicate)),
+        HirKind::Class(Class::Unicode(class)) => ascii_class_contains(class, predicate),
+        HirKind::Class(Class::Bytes(_)) => true,
+        HirKind::Capture(capture) => hir_may_start_with(&capture.sub, predicate),
+        HirKind::Concat(parts) => {
+            for part in parts {
+                if hir_may_start_with(part, predicate) {
+                    return true;
+                }
+                if !hir_is_nullable(part) {
+                    return false;
+                }
+            }
+            false
+        }
+        HirKind::Alternation(parts) => parts.iter().any(|part| hir_may_start_with(part, predicate)),
+        HirKind::Repetition(repetition) => {
+            repetition.max != Some(0) && hir_may_start_with(&repetition.sub, predicate)
+        }
+    }
+}
+
+/// Whether any non-empty match of `hir` may end with an ASCII character satisfying `predicate`.
+fn hir_may_end_with(hir: &Hir, predicate: fn(char) -> bool) -> bool {
+    match hir.kind() {
+        HirKind::Empty | HirKind::Look(_) => false,
+        HirKind::Literal(literal) => std::str::from_utf8(&literal.0)
+            .map_or(true, |text| text.chars().next_back().is_some_and(predicate)),
+        HirKind::Class(Class::Unicode(class)) => ascii_class_contains(class, predicate),
+        HirKind::Class(Class::Bytes(_)) => true,
+        HirKind::Capture(capture) => hir_may_end_with(&capture.sub, predicate),
+        HirKind::Concat(parts) => {
+            for part in parts.iter().rev() {
+                if hir_may_end_with(part, predicate) {
+                    return true;
+                }
+                if !hir_is_nullable(part) {
+                    return false;
+                }
+            }
+            false
+        }
+        HirKind::Alternation(parts) => parts.iter().any(|part| hir_may_end_with(part, predicate)),
+        HirKind::Repetition(repetition) => {
+            repetition.max != Some(0) && hir_may_end_with(&repetition.sub, predicate)
+        }
+    }
+}
+
+/// Returns `true` only when provably no string over the ASCII `alphabet` matches `hir`.
+fn hir_restricted_empty(hir: &Hir, alphabet: fn(char) -> bool) -> bool {
+    match hir.kind() {
+        HirKind::Empty | HirKind::Look(_) | HirKind::Class(Class::Bytes(_)) => false,
+        HirKind::Literal(literal) => {
+            std::str::from_utf8(&literal.0).is_ok_and(|text| !text.chars().all(alphabet))
+        }
+        HirKind::Class(Class::Unicode(class)) => !ascii_class_contains(class, alphabet),
+        HirKind::Capture(capture) => hir_restricted_empty(&capture.sub, alphabet),
+        HirKind::Concat(parts) => parts
+            .iter()
+            .any(|part| hir_restricted_empty(part, alphabet)),
+        HirKind::Alternation(parts) => parts
+            .iter()
+            .all(|part| hir_restricted_empty(part, alphabet)),
+        HirKind::Repetition(repetition) => {
+            repetition.min > 0 && hir_restricted_empty(&repetition.sub, alphabet)
+        }
+    }
+}
+
+/// Enumerates `L(hir) ∩ alphabet*` when finite and at most `limit` words.
+fn hir_restricted_words(
+    hir: &Hir,
+    alphabet: fn(char) -> bool,
+    limit: usize,
+) -> Option<BTreeSet<String>> {
+    if hir_restricted_empty(hir, alphabet) {
+        return Some(BTreeSet::new());
+    }
+    Some(match hir.kind() {
+        HirKind::Empty => BTreeSet::from([String::new()]),
+        HirKind::Literal(literal) => {
+            let text = std::str::from_utf8(&literal.0).ok()?;
+            if text.chars().all(alphabet) {
+                BTreeSet::from([text.to_owned()])
+            } else {
+                BTreeSet::new()
+            }
+        }
+        HirKind::Capture(capture) => hir_restricted_words(&capture.sub, alphabet, limit)?,
+        HirKind::Alternation(parts) => {
+            let mut words = BTreeSet::new();
+            for part in parts {
+                words.extend(hir_restricted_words(part, alphabet, limit)?);
+                (words.len() <= limit).then_some(())?;
+            }
+            words
+        }
+        HirKind::Concat(parts) => {
+            let mut words = BTreeSet::from([String::new()]);
+            for part in parts {
+                let tails = hir_restricted_words(part, alphabet, limit)?;
+                let mut next = BTreeSet::new();
+                for word in &words {
+                    for tail in &tails {
+                        next.insert(format!("{word}{tail}"));
+                        (next.len() <= limit).then_some(())?;
+                    }
+                }
+                words = next;
+            }
+            words
+        }
+        HirKind::Repetition(repetition) if repetition.max == Some(0) => {
+            BTreeSet::from([String::new()])
+        }
+        HirKind::Repetition(repetition) => {
+            let sub = hir_restricted_words(&repetition.sub, alphabet, limit)?;
+            if sub.is_empty() {
+                if repetition.min == 0 {
+                    BTreeSet::from([String::new()])
+                } else {
+                    BTreeSet::new()
+                }
+            } else if sub.len() == 1 && sub.contains("") {
+                BTreeSet::from([String::new()])
+            } else if repetition.max.is_some_and(|max| max <= 1) {
+                let mut words = sub;
+                if repetition.min == 0 {
+                    words.insert(String::new());
+                }
+                words
+            } else {
+                return None;
+            }
+        }
+        HirKind::Class(Class::Unicode(class)) => {
+            let mut words = BTreeSet::new();
+            for range in class.iter() {
+                let start = u32::from(range.start());
+                let end = u32::from(range.end()).min(0x7F);
+                for code in start..=end {
+                    if let Some(character) = char::from_u32(code).filter(|&ch| alphabet(ch)) {
+                        words.insert(character.to_string());
+                        (words.len() <= limit).then_some(())?;
+                    }
+                }
+            }
+            words
+        }
+        HirKind::Class(Class::Bytes(_)) | HirKind::Look(_) => return None,
+    })
 }
 
 /// Enumerates non-nil, non-string operands whose Go `%v` spelling is in `words`.

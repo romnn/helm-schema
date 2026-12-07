@@ -748,9 +748,14 @@ fn value_text(
                 | super::relationship::ValueOperation::Capability { decision: _ }
                 | super::relationship::ValueOperation::Length { nonempty: _ }
                 | super::relationship::ValueOperation::Decode(_)
+                | super::relationship::ValueOperation::DecodeCapture {
+                    decoder: _,
+                    sealed: _,
+                }
                 | super::relationship::ValueOperation::SplitLiteral { separator: _ }
                 | super::relationship::ValueOperation::SplitSegment(_)
                 | super::relationship::ValueOperation::Numeric(_)
+                | super::relationship::ValueOperation::DecodedNumber
                 | super::relationship::ValueOperation::Descriptor { kind_only: _ }
                 | super::relationship::ValueOperation::Item(_)
                 | super::relationship::ValueOperation::Member(_)

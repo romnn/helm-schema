@@ -65,6 +65,22 @@
             "path": "global",
             "type": "not_eq",
             "value": null
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "^[\\x00-\\x7f]{0,63}$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "-$",
+            "type": "not_matches_pattern"
+          },
+          {
+            "path": "fullnameOverride",
+            "schema_type": "string",
+            "type": "type_is"
           }
         ],
         [
@@ -75,6 +91,17 @@
           {
             "path": "serviceMonitor.enabled",
             "type": "truthy"
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "^[\\x00-\\x7f]{0,63}$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "-$",
+            "type": "not_matches_pattern"
           },
           {
             "alternatives": [
@@ -99,10 +126,15 @@
               ]
             ],
             "type": "any_of"
+          },
+          {
+            "path": "fullnameOverride",
+            "schema_type": "string",
+            "type": "type_is"
           }
         ]
       ],
-      "kind": "Serialized",
+      "kind": "Scalar",
       "path": [
         "metadata",
         "name"

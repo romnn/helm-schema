@@ -152,6 +152,26 @@ fn untyped_member_carrier_merges_with_its_typed_sibling() {
     );
 }
 
+/// Two untyped member carriers for the same host (for example an annotate-mode
+/// property slot and a sibling property constraint) conjoin member-wise instead
+/// of falling into a union where either arm drops the other's property schemas.
+#[test]
+fn two_untyped_member_carriers_conjoin_without_dropping_either_sibling() {
+    let slot = serde_json::json!({ "properties": {} });
+    let constrained = serde_json::json!({
+        "additionalProperties": {},
+        "properties": { "port": { "type": "integer" } },
+    });
+
+    sim_assert_eq!(
+        have: merge_two_schemas(slot, constrained),
+        want: serde_json::json!({
+            "additionalProperties": {},
+            "properties": { "port": { "type": "integer" } },
+        }),
+    );
+}
+
 /// A carrier that says more than "these members are typed" keeps its
 /// alternation: only a plain member carrier can be conjoined this way, and a
 /// non-object domain beside it is a real alternative rather than more
@@ -168,5 +188,24 @@ fn untyped_scalar_alternative_stays_a_union() {
     assert!(
         merged.get("anyOf").is_some(),
         "a non-carrier fragment keeps its union: merged={merged}"
+    );
+}
+
+/// Two non-empty untyped object carriers stay a union (`anyOf`) rather than
+/// intersecting their property schemas, so `{x: 1, y: 1}` still satisfies the
+/// arm that constrains only `y` as integer.
+#[test]
+fn two_non_empty_untyped_member_carriers_keep_their_union() {
+    let left = serde_json::json!({ "properties": { "x": { "type": "string" } } });
+    let right = serde_json::json!({ "properties": { "y": { "type": "integer" } } });
+
+    let merged = merge_two_schemas(left, right);
+    assert!(
+        merged.get("anyOf").is_some(),
+        "two non-empty untyped carriers must keep anyOf: merged={merged}"
+    );
+    sim_assert_eq!(
+        have: super::schema_accepts_instance(&merged, &serde_json::json!({ "x": 1, "y": 1 })),
+        want: true,
     );
 }

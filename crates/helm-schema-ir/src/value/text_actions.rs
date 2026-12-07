@@ -530,13 +530,19 @@ impl Query<'_> {
             ValueOperation::Format(TextFormat::Value | TextFormat::String) => {
                 return Some(self.formatted(&derivation.source, depth + 1));
             }
-            ValueOperation::Numeric(_) | ValueOperation::Descriptor { kind_only: _ } => {
+            ValueOperation::Numeric(_)
+            | ValueOperation::DecodedNumber
+            | ValueOperation::Descriptor { kind_only: _ } => {
                 return Some(TextShape::literal("number"));
             }
             ValueOperation::Copy
             | ValueOperation::Capability { decision: _ }
             | ValueOperation::Length { nonempty: _ }
             | ValueOperation::Decode(_)
+            | ValueOperation::DecodeCapture {
+                decoder: _,
+                sealed: _,
+            }
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::SplitSegment(_)
             | ValueOperation::Item(_)

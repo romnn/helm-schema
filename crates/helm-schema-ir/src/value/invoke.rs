@@ -434,62 +434,81 @@ impl Executor<'_> {
         }
         self.helper(invocation, state).into_exits()
     }
+    fn widen_exhausted_transfer_alternatives(
+        invocation: &Invocation,
+        mut state: State,
+    ) -> Vec<Exit> {
+        let mut arguments: Vec<Value> = invocation
+            .operands
+            .iter()
+            .map(|operand| operand.value.clone())
+            .collect();
+        if let Callee::Method {
+            receiver,
+            descriptor: _,
+        } = &invocation.callee
+        {
+            arguments.push(receiver.clone());
+        }
+        let lost = lost!(flat CallAlternatives, ExecutionAlternatives);
+        if matches!(
+            invocation.callee.function_name(),
+            Some("merge" | "mustMerge" | "mergeOverwrite" | "mustMergeOverwrite")
+        ) {
+            let value = super::operations::widen_merge_destination(&arguments, &mut state, lost);
+            return normal(state, value);
+        }
+        let influences = super::operations::inputs(&arguments, &state);
+        if matches!(
+            invocation.callee.function_name(),
+            Some("deepCopy" | "mustDeepCopy")
+        ) {
+            return normal(state, Value::influenced(influences, lost));
+        }
+        match &invocation.callee {
+            Callee::Function(function) => match function_semantics(function).heap_effect {
+                crate::function_semantics::HeapEffect::ReadOnly => {}
+                crate::function_semantics::HeapEffect::Operands
+                | crate::function_semantics::HeapEffect::Unknown => {
+                    super::operations::widen_operands(&arguments, &mut state, lost);
+                }
+            },
+            Callee::Method {
+                receiver: _,
+                descriptor: crate::function_semantics::Method::Foreign(_),
+            } => {
+                super::operations::widen_operands(&arguments, &mut state, lost);
+            }
+            Callee::Method {
+                receiver: _,
+                descriptor:
+                    crate::function_semantics::Method::ValuesAsMap
+                    | crate::function_semantics::Method::ValuesTable
+                    | crate::function_semantics::Method::ValuesYaml
+                    | crate::function_semantics::Method::FilesGet
+                    | crate::function_semantics::Method::FilesGetBytes
+                    | crate::function_semantics::Method::FilesGlob
+                    | crate::function_semantics::Method::FilesLines
+                    | crate::function_semantics::Method::FilesAsConfig
+                    | crate::function_semantics::Method::FilesAsSecrets
+                    | crate::function_semantics::Method::ApiVersionsHas
+                    | crate::function_semantics::Method::KubeVersionGitVersion
+                    | crate::function_semantics::Method::KubeVersionString,
+            } => {}
+        }
+        normal(
+            state,
+            super::heap::unknown_member(&arguments, influences, lost),
+        )
+    }
+
     fn transfer_alternatives(
         invocation: &Invocation,
         state: State,
         remaining: &mut usize,
     ) -> Vec<Exit> {
         if *remaining == 0 {
-            let mut state = state;
-            let mut arguments: Vec<Value> = invocation
-                .operands
-                .iter()
-                .map(|operand| operand.value.clone())
-                .collect();
-            if let Callee::Method {
-                receiver,
-                descriptor: _,
-            } = &invocation.callee
-            {
-                arguments.push(receiver.clone());
-            }
-            let influences = super::operations::inputs(&arguments, &state);
-            let lost = lost!(flat CallAlternatives, ExecutionAlternatives);
-            match &invocation.callee {
-                Callee::Function(function) => match function_semantics(function).heap_effect {
-                    crate::function_semantics::HeapEffect::ReadOnly => {}
-                    crate::function_semantics::HeapEffect::Operands
-                    | crate::function_semantics::HeapEffect::Unknown => {
-                        super::operations::widen_operands(&arguments, &mut state, lost);
-                    }
-                },
-                Callee::Method {
-                    receiver: _,
-                    descriptor: crate::function_semantics::Method::Foreign(_),
-                } => {
-                    super::operations::widen_operands(&arguments, &mut state, lost);
-                }
-                Callee::Method {
-                    receiver: _,
-                    descriptor:
-                        crate::function_semantics::Method::ValuesAsMap
-                        | crate::function_semantics::Method::ValuesTable
-                        | crate::function_semantics::Method::ValuesYaml
-                        | crate::function_semantics::Method::FilesGet
-                        | crate::function_semantics::Method::FilesGetBytes
-                        | crate::function_semantics::Method::FilesGlob
-                        | crate::function_semantics::Method::FilesLines
-                        | crate::function_semantics::Method::FilesAsConfig
-                        | crate::function_semantics::Method::FilesAsSecrets
-                        | crate::function_semantics::Method::ApiVersionsHas
-                        | crate::function_semantics::Method::KubeVersionGitVersion
-                        | crate::function_semantics::Method::KubeVersionString,
-                } => {}
-            }
-            return normal(
-                state,
-                super::heap::unknown_member(&arguments, influences, lost),
-            );
+            return Self::widen_exhausted_transfer_alternatives(invocation, state);
         }
         *remaining -= 1;
         let stride = if invocation.callee.function_name() == Some("dict") {
@@ -591,6 +610,14 @@ impl Executor<'_> {
                 invocation
                     .operands
                     .get(1)
+                    .and_then(|operand| operand.local_validity.as_ref()),
+            ),
+            "deepCopy" | "mustDeepCopy" => deep_copy_invocation(
+                state,
+                &first,
+                invocation
+                    .operands
+                    .first()
                     .and_then(|operand| operand.local_validity.as_ref()),
             ),
             "eq" | "ne" => comparison_invocation(state, &arguments, function == "ne"),
@@ -965,6 +992,196 @@ struct ComparisonCase {
 struct ComparisonExit {
     active: super::path::Path,
     flow: Flow,
+}
+
+/// Sprig `deepCopy` / `mustDeepCopy`: `copystructure.Copy` aborts on untyped `nil` or
+/// `<no value>` (`reflect.Value.Type` on zero `Value`), while accepting typed nil maps and
+/// every non-nil value.
+fn deep_copy_invocation(
+    state: State,
+    argument: &Value,
+    local_validity: Option<&super::validity::Heads>,
+) -> Vec<Exit> {
+    let subject = state.consumed_contents(argument);
+    let failure_validity = local_validity.map(|binding_validity| {
+        let path_validity = state.active.validity().cloned().unwrap_or_default();
+        state
+            .heap
+            .arena
+            .join_validity(&path_validity, binding_validity)
+    });
+    deep_copy_value(state, &subject, failure_validity.as_ref(), 0)
+}
+
+fn may_be_untyped_nil(value: &Value, depth: usize) -> bool {
+    if depth > 8 {
+        return false;
+    }
+    match value.node.as_ref() {
+        ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Scalar {
+                    go_type: super::ScalarType::Nil | super::ScalarType::Invalid,
+                    content: _,
+                }
+                | Datum::Unknown(super::UnknownValue {
+                    types:
+                        super::TypeCoverage::Scalar(super::ScalarType::Nil | super::ScalarType::Invalid),
+                    aliases: _,
+                }),
+            origin: _,
+        }) => true,
+        ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Unknown(super::UnknownValue {
+                    types: super::TypeCoverage::Unresolved | super::TypeCoverage::InputNonMap,
+                    aliases: _,
+                }),
+            origin,
+        }) => origin
+            .identity
+            .as_ref()
+            .is_some_and(|path| path.segments().next().is_some()),
+        ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } => may_be_untyped_nil(yes, depth + 1) || may_be_untyped_nil(no, depth + 1),
+        ValueNode::Leaf(_) => false,
+    }
+}
+
+fn deep_copy_value(
+    mut state: State,
+    subject: &Value,
+    failure_validity: Option<&super::validity::Heads>,
+    depth: usize,
+) -> Vec<Exit> {
+    if !may_be_untyped_nil(subject, 0) {
+        let copied = super::operations::deep_copy(subject, &mut state);
+        return normal(state, copied);
+    }
+    let abort = |mut branch: State| -> Exit {
+        branch.record_failure_under(&Predicate::True, failure_validity);
+        Exit {
+            state: branch,
+            flow: Flow::Abort(AbortReason::Type),
+        }
+    };
+    match subject.node.as_ref() {
+        ValueNode::Select { decision, yes, no } if depth < 8 => {
+            let known = state.heap.arena.path_guard(&state.active);
+            match decision
+                .constant_outcome()
+                .or_else(|| known.implies_test(decision))
+            {
+                Some(true) => deep_copy_value(state, yes, failure_validity, depth + 1),
+                Some(false) => deep_copy_value(state, no, failure_validity, depth + 1),
+                None => {
+                    let mut exits = Vec::new();
+                    let yes_branch = state.fork(Rc::clone(decision), true);
+                    if !yes_branch.path_is_infeasible() {
+                        exits.extend(deep_copy_value(
+                            yes_branch,
+                            yes,
+                            failure_validity,
+                            depth + 1,
+                        ));
+                    }
+                    let no_branch = state.survive(Rc::clone(decision), false);
+                    if !no_branch.path_is_infeasible() {
+                        exits.extend(deep_copy_value(no_branch, no, failure_validity, depth + 1));
+                    }
+                    exits
+                }
+            }
+        }
+        ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Scalar {
+                    go_type: super::ScalarType::Nil | super::ScalarType::Invalid,
+                    content: _,
+                }
+                | Datum::Unknown(super::UnknownValue {
+                    types:
+                        super::TypeCoverage::Scalar(super::ScalarType::Nil | super::ScalarType::Invalid),
+                    aliases: _,
+                }),
+            origin: _,
+        }) => vec![abort(state)],
+        ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Unknown(super::UnknownValue {
+                    types: super::TypeCoverage::Unresolved | super::TypeCoverage::InputNonMap,
+                    aliases: _,
+                }),
+            origin,
+        }) if let Some(path) = origin
+            .identity
+            .as_ref()
+            .filter(|path| path.segments().next().is_some()) =>
+        {
+            deep_copy_input_leaf(state, subject, path, failure_validity)
+        }
+        ValueNode::Leaf(_) | ValueNode::Select { .. } => {
+            let copied = super::operations::deep_copy(subject, &mut state);
+            normal(state, copied)
+        }
+    }
+}
+
+fn deep_copy_input_leaf(
+    mut state: State,
+    subject: &Value,
+    path: &helm_schema_core::ValuesPath,
+    failure_validity: Option<&super::validity::Heads>,
+) -> Vec<Exit> {
+    let nil = if path
+        .segments()
+        .any(helm_schema_core::Segment::is_each_member)
+    {
+        Predicate::from(helm_schema_core::Guard::Eq {
+            path: path.clone(),
+            value: helm_schema_core::GuardValue::Null,
+        })
+    } else {
+        super::kinds::input_nil_predicate(path)
+    };
+    let decision = state
+        .heap
+        .arena
+        .decision(nil.clone(), nil.negated(), super::Coverage::Exact);
+    let known = state.heap.arena.path_guard(&state.active);
+    let abort = |mut branch: State| -> Exit {
+        branch.record_failure_under(&Predicate::True, failure_validity);
+        Exit {
+            state: branch,
+            flow: Flow::Abort(AbortReason::Type),
+        }
+    };
+    match decision
+        .constant_outcome()
+        .or_else(|| known.implies_test(&decision))
+    {
+        Some(true) => vec![abort(state)],
+        Some(false) => {
+            let copied = super::operations::deep_copy(subject, &mut state);
+            normal(state, copied)
+        }
+        None => {
+            let mut exits = Vec::new();
+            let aborted = state.fork(Rc::clone(&decision), true);
+            if !aborted.path_is_infeasible() {
+                exits.push(abort(aborted));
+            }
+            let mut survived = state.survive(decision, false);
+            if !survived.path_is_infeasible() {
+                let copied = super::operations::deep_copy(subject, &mut survived);
+                exits.extend(normal(survived, copied));
+            }
+            exits
+        }
+    }
 }
 
 /// Sprig `has`/`mustHas`: `reflect.DeepEqual` membership of the needle in a slice haystack.

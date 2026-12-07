@@ -798,3 +798,117 @@ fn dependency_default_preserves_the_rest_of_a_terminal_decision() -> eyre::Resul
     );
     Ok(())
 }
+
+/// Helm v4.2.3 `helm lint`'s template rule (`LintCoalescedTwice`) preserves
+/// nested `null` defaults inside dependency tables (`childChartMergeTrue`
+/// skips `cleanNilValues` on the second coalesce pass). A conditional
+/// constraint that passes the null-deleted coalesced defaults but fails on the
+/// preserved dependency `null` is conditioned on that path being non-null so
+/// both `helm lint` and non-null validation hold, while a constraint that
+/// already fails the coalesced defaults stays unrelaxed.
+#[test]
+fn nested_dependency_null_in_coalesced_lint_defaults_is_conditioned() -> eyre::Result<()> {
+    let raw = json!({ "kid": { "enabled": true } });
+    let coalesced = json!({
+        "kid": { "enabled": true, "controller": { "enabled": true, "image": {} } }
+    });
+    let coalesced_lint = json!({
+        "kid": {
+            "enabled": true,
+            "controller": { "enabled": true, "image": { "pullPolicy": null } }
+        }
+    });
+    let then_schema = json!({
+        "properties": { "controller": { "properties": { "image": {
+            "properties": { "pullPolicy": { "type": "string" } }
+        } } } }
+    });
+    let (kept, condition, relaxed) =
+        judge_coalesced_lint(&raw, &coalesced, &coalesced_lint, then_schema)?;
+    let kept = kept.ok_or_eyre("nested dependency null constraint must stay conditioned")?;
+    let schema = json!({
+        "definitions": { HELM_TRUTHY_DEFINITION_NAME: helm_truthy_definition_schema() },
+        "properties": { "kid": { "allOf": [{ "if": condition, "then": kept }] } }
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    sim_assert_eq!(have: validator.is_valid(&coalesced), want: true);
+    sim_assert_eq!(have: validator.is_valid(&coalesced_lint), want: true);
+    sim_assert_eq!(
+        have: validator.is_valid(&json!({
+            "kid": { "enabled": true, "controller": { "enabled": true, "image": { "pullPolicy": "Always" } } }
+        })),
+        want: true
+    );
+    sim_assert_eq!(
+        have: validator.is_valid(&json!({
+            "kid": { "enabled": true, "controller": { "enabled": true, "image": { "pullPolicy": 123 } } }
+        })),
+        want: false
+    );
+    sim_assert_eq!(
+        have: relaxed,
+        want: vec![LintWithdrawal {
+            anchor: ValuesPath::parse("kid"),
+            document: LintDocument::Root,
+            deciding_paths: vec![ValuesPath::parse("kid.controller.image.pullPolicy")],
+            outcome: LintOutcome::Conditioned,
+        }]
+    );
+
+    // When the coalesced defaults themselves violate the constraint (e.g. a
+    // `required` member absent after null-deletion), the gate keeps it raw.
+    let failing_both = json!({
+        "properties": { "controller": { "properties": { "image": {
+            "required": ["pullPolicy"],
+            "properties": { "pullPolicy": { "type": "string" } }
+        } } } }
+    });
+    let (kept_strict, _, relaxed_strict) =
+        judge_coalesced_lint(&raw, &coalesced, &coalesced_lint, failing_both.clone())?;
+    sim_assert_eq!(have: kept_strict, want: Some(failing_both));
+    sim_assert_eq!(have: relaxed_strict, want: vec![]);
+    Ok(())
+}
+
+fn judge_coalesced_lint(
+    raw: &Value,
+    coalesced: &Value,
+    coalesced_lint: &Value,
+    then_schema: Value,
+) -> eyre::Result<(Option<Value>, Value, Vec<LintWithdrawal>)> {
+    let definitions = BTreeMap::new();
+    let dependency_roots = BTreeSet::from([vec!["kid".to_owned()]]);
+    let values_yaml_doc = serde_yaml::to_value(coalesced)?;
+    let dependency_refill = serde_yaml::to_value(coalesced)?;
+    let absent = serde_yaml::Value::Null;
+    let absence = AbsenceDefaults {
+        runtime_defaults: &absent,
+        dependency_refill: &dependency_refill,
+        dependency_roots: &dependency_roots,
+    };
+    let guards = [ConditionalGuard::Truthy {
+        path: ValuesPath::parse("kid.controller.enabled"),
+    }];
+    let anchor = vec!["kid".to_owned()];
+    let condition = SchemaNode::all_of(build_condition_clauses(
+        &guards,
+        &anchor,
+        &values_yaml_doc,
+        absence,
+        ConditionPolarity::Widen,
+    ));
+    let mut gate = UncoalescedRootGate::new(Some(raw), coalesced, &definitions)
+        .with_coalesced_lint_defaults(Some(coalesced_lint));
+    let kept = gate.lint_safe_then(
+        &anchor,
+        &helm_schema_core::GuardConjunction::from(guards.to_vec()),
+        &condition,
+        then_schema,
+        GuardEncoding {
+            values_yaml_doc: &values_yaml_doc,
+            absence,
+            polarity: ConditionPolarity::Widen,
+        },
+    );
+    Ok((kept, condition.into_value(), gate.into_relaxed()))
+}

@@ -28,7 +28,14 @@ fn default_retains_an_explicit_unknown_primary() -> eyre::Result<()> {
         .into_iter()
         .filter_map(|alternative| alternative.value().literal().cloned())
         .collect();
-    sim_assert_eq!(have: literals, want: BTreeSet::from([GuardValue::string("[]"), GuardValue::string("fallback")]));
+    sim_assert_eq!(
+        have: literals,
+        want: BTreeSet::from([
+            GuardValue::string("%!s(<nil>)"),
+            GuardValue::string("[]"),
+            GuardValue::string("fallback"),
+        ])
+    );
     sim_assert_eq!(have: site.value().literal(), want: None);
     assert!(
         site.value()

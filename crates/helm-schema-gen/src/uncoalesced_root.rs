@@ -118,6 +118,7 @@ fn union(left: &BTreeSet<ValuesPath>, right: &BTreeSet<ValuesPath>) -> BTreeSet<
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum LintProofDocument {
     Raw,
+    CoalescedLint,
     Coalesced,
     Floor,
     CreatedFloor,
@@ -171,9 +172,50 @@ impl LintDecidingContext {
 
 struct FailingLintProofDocuments<'a> {
     raw: Option<&'a Value>,
+    coalesced_lint: Option<&'a Value>,
     floor: Vec<&'a Value>,
     terminal: bool,
     dependency_boundaries: Option<GuardEncoding<'a>>,
+}
+
+impl<'a> FailingLintProofDocuments<'a> {
+    fn all_documents(&self) -> impl Iterator<Item = &'a Value> + '_ {
+        self.raw
+            .into_iter()
+            .chain(self.coalesced_lint)
+            .chain(self.floor.iter().copied())
+    }
+
+    fn document_kind(&self, has_then_paths: bool) -> Option<LintDocument> {
+        if self.raw.is_some() || self.coalesced_lint.is_some() {
+            Some(LintDocument::Root)
+        } else if !self.floor.is_empty() || has_then_paths {
+            Some(LintDocument::Floor)
+        } else {
+            None
+        }
+    }
+}
+
+fn non_graph_guards<'guard>(
+    guards: &'guard GuardConjunction,
+    graph: &RequirementCondition,
+) -> Vec<&'guard ConditionalGuard> {
+    guards
+        .iter()
+        .filter(|guard| {
+            !matches!(guard, ConditionalGuard::Requirement(other) if std::ptr::eq(graph, other))
+        })
+        .collect()
+}
+
+struct LintSafeContext<'a> {
+    anchor: &'a ValuesPath,
+    ancestor_segments: &'a [String],
+    guard_row: &'a GuardConjunction,
+    constraint: &'a LintConstraint,
+    then_value: &'a Value,
+    coalesced_instances: &'a [&'a Value],
 }
 
 struct LintProofConstraint<'a> {
@@ -283,6 +325,10 @@ pub(crate) struct LintRequirement {
 /// judging only the default documents cannot establish its render-time guard.
 pub(crate) struct UncoalescedRootGate<'a> {
     uncoalesced_root: Option<&'a Value>,
+    /// Coalesced defaults with nested dependency `null` defaults preserved, as
+    /// validated by `helm lint`'s template rule (`LintCoalescedTwice`) and by
+    /// `helm template` with dependency overrides or grandchild subcharts.
+    coalesced_lint_defaults: Option<&'a Value>,
     /// Members whose collision winners differ in either lint document. The gate withdraws a
     /// constraint whose guards or target overlap one.
     unknown: &'a BTreeSet<Vec<String>>,
@@ -329,6 +375,7 @@ impl<'a> UncoalescedRootGate<'a> {
         }
         Self {
             uncoalesced_root,
+            coalesced_lint_defaults: None,
             unknown: &KNOWN,
             lint_floor,
             coalesced_defaults,
@@ -343,6 +390,16 @@ impl<'a> UncoalescedRootGate<'a> {
             floor_compound_holds: RefCell::default(),
             validity_overlaps_unknown: RefCell::default(),
         }
+    }
+
+    /// Also checks `helm lint`'s twice-coalesced template-rule defaults when
+    /// nested dependency `null` defaults survive coalescing.
+    pub(crate) fn with_coalesced_lint_defaults(
+        mut self,
+        coalesced_lint_defaults: Option<&'a Value>,
+    ) -> Self {
+        self.coalesced_lint_defaults = coalesced_lint_defaults;
+        self
     }
 
     /// Withdraws constraints whose guards or target overlap these unknown members.
@@ -512,7 +569,7 @@ impl<'a> UncoalescedRootGate<'a> {
         then_value: Value,
         encoding: GuardEncoding<'_>,
     ) -> Option<Value> {
-        if self.uncoalesced_root.is_none() {
+        if self.uncoalesced_root.is_none() && self.coalesced_lint_defaults.is_none() {
             return Some(then_value);
         }
         if self.overlaps_unknown(ancestor_segments, guard_row, &then_value) {
@@ -539,7 +596,7 @@ impl<'a> UncoalescedRootGate<'a> {
         then_value: Value,
         encoding: GuardEncoding<'_>,
     ) -> Option<Value> {
-        if self.uncoalesced_root.is_none() {
+        if self.uncoalesced_root.is_none() && self.coalesced_lint_defaults.is_none() {
             return Some(then_value);
         }
         if self.overlaps_unknown(ancestor_segments, guard_row, &then_value) {
@@ -604,16 +661,28 @@ impl<'a> UncoalescedRootGate<'a> {
         then_value: Value,
         encoding: GuardEncoding<'_>,
     ) -> Vec<LintRequirement> {
-        if self.uncoalesced_root.is_some() && self.overlaps_unknown(ancestor, guards, &then_value) {
+        if (self.uncoalesced_root.is_some() || self.coalesced_lint_defaults.is_some())
+            && self.overlaps_unknown(ancestor, guards, &then_value)
+        {
             self.withdraw_overlap(ancestor);
             return Vec::new();
         }
         let Some((raw, (floor, floor_yaml))) = self.uncoalesced_root.zip(self.lint_floor.as_ref())
         else {
-            return vec![LintRequirement {
-                guards: guards.clone(),
-                then_value,
-            }];
+            let Some(coalesced_lint) = self.coalesced_lint_defaults else {
+                return vec![LintRequirement {
+                    guards: guards.clone(),
+                    then_value,
+                }];
+            };
+            return self.lint_requirement_partitions_coalesced_lint_only(
+                ancestor,
+                guards,
+                graph,
+                &then_value,
+                encoding,
+                coalesced_lint,
+            );
         };
         let anchor = ValuesPath::from_segments(
             ancestor
@@ -622,28 +691,14 @@ impl<'a> UncoalescedRootGate<'a> {
         );
         let mut created = Cow::Borrowed(floor.as_ref());
         self.create_requirement_floor_tables(&anchor, guards, &then_value, &mut created);
-        let instances = self.lint_proof_instances(
-            [
-                (LintProofDocument::Raw, raw),
-                (LintProofDocument::Coalesced, self.coalesced_defaults),
-                (LintProofDocument::Floor, floor.as_ref()),
-                (LintProofDocument::CreatedFloor, created.as_ref()),
-                (
-                    LintProofDocument::ProjectedCoalesced,
-                    self.coalesced_defaults,
-                ),
-            ],
-            ancestor,
-            &then_value,
-        );
+        let proof_documents = self.raw_proof_documents(raw, floor.as_ref(), created.as_ref());
+        let instances = self.lint_proof_instances(proof_documents, ancestor, &then_value);
         let then_compiles = instances.is_some();
         let instances = instances.unwrap_or_default();
         let observe = |guard: &ConditionalGuard, role: ProofGuardRole| {
             self.lint_proof_guard_verdict(guard, role, ancestor, encoding, floor_yaml, &instances)
         };
-        let extra_guards = guards.iter().filter(|guard| {
-            !matches!(guard, ConditionalGuard::Requirement(other) if std::ptr::eq(graph, other))
-        }).collect::<Vec<_>>();
+        let extra_guards = non_graph_guards(guards, graph);
         let extras = extra_guards
             .iter()
             .fold(LintProofVerdict::default(), |combined, guard| {
@@ -659,6 +714,9 @@ impl<'a> UncoalescedRootGate<'a> {
             let verdict = partition.context.join(&extras);
             let coalesced_holds = !verdict.fails_on(&instances, LintProofDocument::Coalesced);
             let raw_fails = coalesced_holds && verdict.fails_on(&instances, LintProofDocument::Raw);
+            let coalesced_lint = self.coalesced_lint_defaults.filter(|_| {
+                coalesced_holds && verdict.fails_on(&instances, LintProofDocument::CoalescedLint)
+            });
             let projected_coalesced_holds =
                 !verdict.fails_on(&instances, LintProofDocument::ProjectedCoalesced);
             let failing_floor = [
@@ -678,6 +736,7 @@ impl<'a> UncoalescedRootGate<'a> {
             };
             let failing = FailingLintProofDocuments {
                 raw: raw_fails.then_some(raw),
+                coalesced_lint,
                 floor: failing_floor,
                 terminal: then_value == Value::Bool(false),
                 dependency_boundaries,
@@ -701,6 +760,100 @@ impl<'a> UncoalescedRootGate<'a> {
         emissions.kept
     }
 
+    fn raw_proof_documents<'v>(
+        &self,
+        raw: &'v Value,
+        floor: &'v Value,
+        created: &'v Value,
+    ) -> Vec<(LintProofDocument, &'v Value)>
+    where
+        'a: 'v,
+    {
+        let mut documents = Vec::with_capacity(6);
+        documents.push((LintProofDocument::Raw, raw));
+        if let Some(coalesced_lint) = self.coalesced_lint_defaults {
+            documents.push((LintProofDocument::CoalescedLint, coalesced_lint));
+        }
+        documents.push((LintProofDocument::Coalesced, self.coalesced_defaults));
+        documents.push((LintProofDocument::Floor, floor));
+        documents.push((LintProofDocument::CreatedFloor, created));
+        documents.push((
+            LintProofDocument::ProjectedCoalesced,
+            self.coalesced_defaults,
+        ));
+        documents
+    }
+
+    fn lint_requirement_partitions_coalesced_lint_only(
+        &mut self,
+        ancestor: &[String],
+        guards: &GuardConjunction,
+        graph: &RequirementCondition,
+        then_value: &Value,
+        encoding: GuardEncoding<'_>,
+        coalesced_lint: &'a Value,
+    ) -> Vec<LintRequirement> {
+        let anchor = ValuesPath::from_segments(
+            ancestor
+                .iter()
+                .map(|segment| Segment::from_encoded_component(segment)),
+        );
+        let instances = self
+            .lint_proof_instances(
+                [
+                    (LintProofDocument::CoalescedLint, coalesced_lint),
+                    (LintProofDocument::Coalesced, self.coalesced_defaults),
+                ],
+                ancestor,
+                then_value,
+            )
+            .unwrap_or_default();
+        let empty_floor = YamlValue::Null;
+        let observe = |guard: &ConditionalGuard, role: ProofGuardRole| {
+            self.lint_proof_guard_verdict(guard, role, ancestor, encoding, &empty_floor, &instances)
+        };
+        let extra_guards = non_graph_guards(guards, graph);
+        let extras = extra_guards
+            .iter()
+            .fold(LintProofVerdict::default(), |combined, guard| {
+                combined.join(&observe(guard, ProofGuardRole::Leaf))
+            });
+        let Some(partitions) = partition_lint_verdicts(graph, &instances, observe) else {
+            return Vec::new();
+        };
+        let mut emissions = LintProofEmissions::default();
+        for partition in partitions {
+            let verdict = partition.context.join(&extras);
+            let coalesced_holds = !verdict.fails_on(&instances, LintProofDocument::Coalesced);
+            let failing_coalesced_lint = (coalesced_holds
+                && verdict.fails_on(&instances, LintProofDocument::CoalescedLint))
+            .then_some(coalesced_lint);
+            let failing = FailingLintProofDocuments {
+                raw: None,
+                coalesced_lint: failing_coalesced_lint,
+                floor: Vec::new(),
+                terminal: *then_value == Value::Bool(false),
+                dependency_boundaries: None,
+            };
+            self.emit_lint_proof(
+                LintProofConstraint {
+                    ancestor,
+                    anchor: &anchor,
+                    graph: &partition.condition,
+                    extra_guards: extra_guards.clone(),
+                    then_value,
+                },
+                &failing,
+                coalesced_lint,
+                &empty_floor,
+                BTreeSet::new(),
+                &mut emissions,
+            );
+        }
+        self.relaxed.extend(emissions.withdrawals);
+        emissions.kept
+    }
+
     fn emit_lint_proof(
         &self,
         proof: LintProofConstraint<'_>,
@@ -717,7 +870,7 @@ impl<'a> UncoalescedRootGate<'a> {
             extra_guards,
             then_value,
         } = proof;
-        for document in failing.raw.into_iter().chain(failing.floor.iter().copied()) {
+        for document in failing.all_documents() {
             self.collect_deciding_paths(
                 document,
                 std::iter::empty(),
@@ -726,13 +879,7 @@ impl<'a> UncoalescedRootGate<'a> {
                 &mut then_paths,
             );
         }
-        let lint_document = if failing.raw.is_some() {
-            Some(LintDocument::Root)
-        } else if !failing.floor.is_empty() || !then_paths.is_empty() {
-            Some(LintDocument::Floor)
-        } else {
-            None
-        };
+        let lint_document = failing.document_kind(!then_paths.is_empty());
         let row_with = |condition| -> GuardConjunction {
             extra_guards
                 .iter()
@@ -831,6 +978,7 @@ impl<'a> UncoalescedRootGate<'a> {
         for document in failing
             .raw
             .into_iter()
+            .chain(failing.coalesced_lint)
             .chain(failing.floor.iter().copied().filter(|_| keep_floor_guard))
         {
             self.collect_deciding_paths(
@@ -1057,75 +1205,46 @@ impl<'a> UncoalescedRootGate<'a> {
         then_value: Value,
         encoding: GuardEncoding<'_>,
     ) -> Option<Value> {
-        let Some(uncoalesced_root) = self.uncoalesced_root else {
+        if self.uncoalesced_root.is_none() && self.coalesced_lint_defaults.is_none() {
             return Some(then_value);
-        };
+        }
         let anchor = ValuesPath::from_segments(
             ancestor_segments
                 .iter()
                 .map(|segment| Segment::from_encoded_component(segment)),
         );
-        let mut instances = Vec::new();
-        collect_anchored_instances(uncoalesced_root, ancestor_segments, &mut instances);
         let mut coalesced_instances = Vec::new();
         collect_anchored_instances(
             self.coalesced_defaults,
             ancestor_segments,
             &mut coalesced_instances,
         );
-        let mut deciding_paths = if then_value == Value::Bool(false) {
-            self.dependency_boundary_paths(&anchor, guard_row, encoding)
-        } else {
-            self.deletable_dependency_roots(uncoalesced_root, &anchor, guard_row.iter(), encoding)
-        };
-        let mut document = (!deciding_paths.is_empty()).then_some(LintDocument::Floor);
-        if self.fails_only_lint(
-            &instances,
-            true,
-            &coalesced_instances,
-            constraint,
-            &then_value,
-        ) {
-            document = Some(LintDocument::Root);
-            self.collect_deciding_paths(
-                uncoalesced_root,
-                guard_row,
-                &then_value,
-                &anchor,
-                &mut deciding_paths,
-            );
-        }
-        if let Some((held, failing)) = self.floor_failure(
-            &anchor,
+        let context = LintSafeContext {
+            anchor: &anchor,
             ancestor_segments,
             guard_row,
-            &then_value,
-            encoding,
             constraint,
-        ) {
-            document.get_or_insert(LintDocument::Floor);
-            for floor in &failing {
-                self.collect_deciding_paths(
-                    floor,
-                    &held,
-                    &then_value,
-                    &anchor,
-                    &mut deciding_paths,
-                );
-            }
+            then_value: &then_value,
+            coalesced_instances: &coalesced_instances,
+        };
+        let mut deciding_paths = BTreeSet::new();
+        let mut document = None;
+        if let Some(uncoalesced_root) = self.uncoalesced_root {
+            self.collect_root_lint_failures(
+                uncoalesced_root,
+                &context,
+                encoding,
+                &mut deciding_paths,
+                &mut document,
+            );
         }
-        let lacking = self.member_requirements_the_floor_lacks(&anchor, &then_value);
-        if !lacking.is_empty()
-            && self
-                .prepared_validator(constraint, &then_value)
-                .is_some_and(|validator| {
-                    coalesced_instances
-                        .iter()
-                        .all(|instance| self.validators.is_valid_stable(validator, instance))
-                })
-        {
-            document.get_or_insert(LintDocument::Floor);
-            deciding_paths.extend(lacking);
+        if let Some(coalesced_lint) = self.coalesced_lint_defaults {
+            self.collect_coalesced_lint_failure(
+                coalesced_lint,
+                &context,
+                &mut deciding_paths,
+                &mut document,
+            );
         }
         let Some(document) = document else {
             return Some(then_value);
@@ -1150,6 +1269,113 @@ impl<'a> UncoalescedRootGate<'a> {
             outcome,
         });
         kept
+    }
+
+    fn collect_root_lint_failures(
+        &self,
+        uncoalesced_root: &Value,
+        context: &LintSafeContext<'_>,
+        encoding: GuardEncoding<'_>,
+        deciding_paths: &mut BTreeSet<ValuesPath>,
+        document: &mut Option<LintDocument>,
+    ) {
+        let LintSafeContext {
+            anchor,
+            ancestor_segments,
+            guard_row,
+            constraint,
+            then_value,
+            coalesced_instances,
+        } = *context;
+        *deciding_paths = if *then_value == Value::Bool(false) {
+            self.dependency_boundary_paths(anchor, guard_row, encoding)
+        } else {
+            self.deletable_dependency_roots(uncoalesced_root, anchor, guard_row.iter(), encoding)
+        };
+        *document = (!deciding_paths.is_empty()).then_some(LintDocument::Floor);
+        let mut instances = Vec::new();
+        collect_anchored_instances(uncoalesced_root, ancestor_segments, &mut instances);
+        if self.fails_only_lint(
+            &instances,
+            true,
+            coalesced_instances,
+            constraint,
+            then_value,
+        ) {
+            *document = Some(LintDocument::Root);
+            self.collect_deciding_paths(
+                uncoalesced_root,
+                guard_row,
+                then_value,
+                anchor,
+                deciding_paths,
+            );
+        }
+        if let Some((held, failing)) = self.floor_failure(
+            anchor,
+            ancestor_segments,
+            guard_row,
+            then_value,
+            encoding,
+            constraint,
+        ) {
+            document.get_or_insert(LintDocument::Floor);
+            for floor in &failing {
+                self.collect_deciding_paths(floor, &held, then_value, anchor, deciding_paths);
+            }
+        }
+        let lacking = self.member_requirements_the_floor_lacks(anchor, then_value);
+        if !lacking.is_empty()
+            && self
+                .prepared_validator(constraint, then_value)
+                .is_some_and(|validator| {
+                    coalesced_instances
+                        .iter()
+                        .all(|instance| self.validators.is_valid_stable(validator, instance))
+                })
+        {
+            document.get_or_insert(LintDocument::Floor);
+            deciding_paths.extend(lacking);
+        }
+    }
+
+    fn collect_coalesced_lint_failure(
+        &self,
+        coalesced_lint: &Value,
+        context: &LintSafeContext<'_>,
+        deciding_paths: &mut BTreeSet<ValuesPath>,
+        document: &mut Option<LintDocument>,
+    ) {
+        let LintSafeContext {
+            anchor,
+            ancestor_segments,
+            guard_row,
+            constraint,
+            then_value,
+            coalesced_instances,
+        } = *context;
+        let mut coalesced_lint_instances = Vec::new();
+        collect_anchored_instances(
+            coalesced_lint,
+            ancestor_segments,
+            &mut coalesced_lint_instances,
+        );
+        if self.fails_only_lint(
+            &coalesced_lint_instances,
+            true,
+            coalesced_instances,
+            constraint,
+            then_value,
+        ) {
+            document.get_or_insert(LintDocument::Root);
+            self.collect_deciding_paths(
+                coalesced_lint,
+                guard_row,
+                then_value,
+                anchor,
+                deciding_paths,
+            );
+        }
     }
 
     /// Flat proofs already share their disjunction in the schema. An arm

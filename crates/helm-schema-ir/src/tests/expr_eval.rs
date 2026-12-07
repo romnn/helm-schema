@@ -1067,26 +1067,45 @@ fn values_numeric_type_spellings_remain_provenance_dependent() {
 }
 
 /// `toString` spells a raw string unchanged and every other kind with Go `%v`, so the pattern
-/// decides raw strings exactly while other kinds are decided by their spelling: `123` matches
-/// `^[0-9]+$`, `1.5` does not (Helm 4.2.3, transfer/helm-matrix-text.md `regexDigitsToString`).
-/// The truth stays undecided; each polarity keeps its certain raw-string subset (main's
-/// `TruthCondition` sound subsets, read from the markers' sufficient conditions), and the
-/// undecided remainder stays possible on both branches. Subsets are compared by their verdicts.
+/// decides raw strings and provably disjoint non-string kinds (`null`/absent `"<nil>"`,
+/// `boolean` `"true"`/`"false"`, `array` `"[...]"`, `object` `"map[...]"`) while `number` stays
+/// undecided because `123` matches `^[0-9]+$` and `1.5` does not (Helm 4.2.3,
+/// transfer/helm-matrix-text.md `regexDigitsToString`). Subsets are compared by their verdicts.
 #[test]
 fn stringified_pattern_truth_keeps_raw_string_subsets() -> eyre::Result<()> {
     use crate::tests::guard_oracle::{
         assert_equivalent, assert_helm_verdicts, predicate_holds, representatives,
     };
     let result = observe("", r#"regexMatch "^[0-9]+$" (toString .Values.value)"#);
+    let path = ValuesPath::parse("value");
     let matches = Predicate::from(Guard::MatchesPattern {
-        path: ValuesPath::parse("value"),
+        path: path.clone(),
         pattern: "^[0-9]+$".to_owned(),
         templated: false,
     });
-    let mismatches = Predicate::from(Guard::NotMatchesPattern {
-        path: ValuesPath::parse("value"),
-        pattern: "^[0-9]+$".to_owned(),
-    });
+    let mismatches = Predicate::Or(vec![
+        Predicate::from(Guard::NotMatchesPattern {
+            path: path.clone(),
+            pattern: "^[0-9]+$".to_owned(),
+        }),
+        Predicate::from(Guard::Absent { path: path.clone() }),
+        Predicate::from(Guard::Eq {
+            path: path.clone(),
+            value: GuardValue::Null,
+        }),
+        Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: "boolean".to_owned(),
+        }),
+        Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: "array".to_owned(),
+        }),
+        Predicate::from(Guard::TypeIs {
+            path,
+            schema_type: "object".to_owned(),
+        }),
+    ]);
     sim_assert_eq!(have: result.truth(), want: None);
     let leaves = representatives(&["123", "abc"]);
     assert_equivalent(result.certainly_true(), &matches, &leaves)?;
@@ -1111,24 +1130,42 @@ fn stringified_pattern_truth_keeps_raw_string_subsets() -> eyre::Result<()> {
     Ok(())
 }
 
-/// `contains` searches the `%v` spelling with Go's literal syntax (`-` stays bare). A raw string is
-/// decided exactly; maps and slices spell their members (`map[foo-bar:1]` contains the needle), so
-/// non-strings stay undecided (Helm 4.2.3, transfer/helm-matrix-text.md `containsFooBarToString`).
+/// `contains` searches the `%v` spelling with Go's literal syntax (`-` stays bare). Raw strings
+/// and scalar non-string kinds whose `%v` spelling cannot contain `"foo-bar"` (`null`/absent
+/// `"<nil>"`, `boolean`, `number`) are decided; maps and slices spell their members
+/// (`map[foo-bar:1]`, `[foo-bar]`), so `array` and `object` stay undecided (Helm 4.2.3,
+/// transfer/helm-matrix-text.md `containsFooBarToString`).
 #[test]
 fn stringified_contains_uses_go_compatible_literal_pattern_syntax() -> eyre::Result<()> {
     use crate::tests::guard_oracle::{
         assert_equivalent, assert_helm_verdicts, predicate_holds, representatives,
     };
     let result = observe("", r#"contains "foo-bar" (toString .Values.value)"#);
+    let path = ValuesPath::parse("value");
     let matches = Predicate::from(Guard::MatchesPattern {
-        path: ValuesPath::parse("value"),
+        path: path.clone(),
         pattern: "foo-bar".to_owned(),
         templated: false,
     });
-    let mismatches = Predicate::from(Guard::NotMatchesPattern {
-        path: ValuesPath::parse("value"),
-        pattern: "foo-bar".to_owned(),
-    });
+    let mismatches = Predicate::Or(vec![
+        Predicate::from(Guard::NotMatchesPattern {
+            path: path.clone(),
+            pattern: "foo-bar".to_owned(),
+        }),
+        Predicate::from(Guard::Absent { path: path.clone() }),
+        Predicate::from(Guard::Eq {
+            path: path.clone(),
+            value: GuardValue::Null,
+        }),
+        Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: "boolean".to_owned(),
+        }),
+        Predicate::from(Guard::TypeIs {
+            path,
+            schema_type: "number".to_owned(),
+        }),
+    ]);
     let leaves = representatives(&["foo-bar", "xfoo-barx", "foo_bar"]);
     assert_equivalent(result.certainly_true(), &matches, &leaves)?;
     assert_equivalent(result.certainly_false(), &mismatches, &leaves)?;

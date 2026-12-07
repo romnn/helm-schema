@@ -170,10 +170,26 @@
           {
             "path": "podPriorityClassName.create",
             "type": "truthy"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "^[\\x00-\\x7f]{0,63}$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "-$",
+            "type": "not_matches_pattern"
+          },
+          {
+            "path": "nameOverride",
+            "schema_type": "string",
+            "type": "type_is"
           }
         ]
       ],
-      "kind": "Serialized",
+      "kind": "Scalar",
       "path": [
         "metadata",
         "labels",

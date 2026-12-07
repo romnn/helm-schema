@@ -4,7 +4,220 @@
   "allOf": [
     {
       "if": {
-        "$ref": "#/definitions/helm-condition-3"
+        "allOf": [
+          {
+            "properties": {
+              "autoscaling": {
+                "properties": {
+                  "enabled": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "autoscaling"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "fullnameOverride": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "fullnameOverride"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "fullnameOverride": {
+                "pattern": "^[\\x00-\\x7f]{0,63}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "fullnameOverride"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/helm-condition-1"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "not": {
+                            "pattern": ":[ \\t]|:$"
+                          }
+                        },
+                        {
+                          "not": {
+                            "pattern": "[ \\t]#"
+                          }
+                        },
+                        {
+                          "not": {
+                            "pattern": "[\\r\\n]"
+                          }
+                        }
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "maxItems": 0,
+                      "type": "array"
+                    },
+                    {
+                      "maxProperties": 0,
+                      "type": "object"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "allOf": [
+                    {
+                      "not": {
+                        "pattern": ":[ \\t]|:$"
+                      }
+                    },
+                    {
+                      "not": {
+                        "pattern": "[ \\t]#"
+                      }
+                    },
+                    {
+                      "not": {
+                        "pattern": "[\\r\\n]"
+                      }
+                    }
+                  ],
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "not": {
+                      "pattern": "^[!&*#{}\\[\\],|>@`%]"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "^[-?:]([ \\t]|$)"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": ":[ \\t]|:$"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "[ \\t]#"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "^(|~|null|Null|NULL)$"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "^([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "^([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))$"
+                    }
+                  }
+                ],
+                "description": "Name must be unique within a namespace. Is required when creating resources, although some resources may allow a client to request the generation of an appropriate name automatically. Name is primarily intended for creation idempotence and configuration definition. Cannot be updated. More info: http://kubernetes.io/docs/user-guide/identifiers#names",
+                "type": "string"
+              },
+              {
+                "allOf": [
+                  {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"
+                  },
+                  {
+                    "not": {
+                      "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \\t]+#"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "^(null|Null|NULL)[ \\t]+#"
+                    }
+                  }
+                ],
+                "type": "string"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              {
+                "not": {
+                  "pattern": "^[A-Za-z]+\\n[A-Za-z]+$"
+                },
+                "pattern": "[\\r\\n]",
+                "type": "string"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/helm-condition-5"
       },
       "then": {
         "additionalProperties": {},
@@ -38,10 +251,10 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/helm-condition-0"
+            "$ref": "#/definitions/helm-condition-2"
           },
           {
-            "$ref": "#/definitions/helm-condition-1"
+            "$ref": "#/definitions/helm-condition-3"
           }
         ]
       },
@@ -56,7 +269,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/helm-condition-5"
+        "$ref": "#/definitions/helm-condition-7"
       },
       "then": {
         "additionalProperties": {},
@@ -99,7 +312,7 @@
             ]
           },
           {
-            "$ref": "#/definitions/helm-condition-12"
+            "$ref": "#/definitions/helm-condition-14"
           }
         ]
       },
@@ -109,38 +322,87 @@
   "definitions": {
     "helm-condition-0": {
       "not": {
-        "anyOf": [
-          {
-            "not": {
+        "properties": {
+          "fullnameOverride": {
+            "pattern": "-$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fullnameOverride"
+        ],
+        "type": "object"
+      }
+    },
+    "helm-condition-1": {
+      "allOf": [
+        {
+          "properties": {
+            "fullnameOverride": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "fullnameOverride"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-0"
+        }
+      ]
+    },
+    "helm-condition-10": {
+      "not": {
+        "properties": {
+          "fullnameOverride": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fullnameOverride"
+        ],
+        "type": "object"
+      }
+    },
+    "helm-condition-11": {
+      "allOf": [
+        {
+          "properties": {
+            "autoscaling": {
               "properties": {
-                "global": {}
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
               },
               "required": [
-                "global"
+                "enabled"
               ],
               "type": "object"
             }
           },
-          {
-            "properties": {
-              "global": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "global"
-            ],
-            "type": "object"
-          }
-        ]
-      }
+          "required": [
+            "autoscaling"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "fullnameOverride": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "fullnameOverride"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-10"
+        }
+      ]
     },
-    "helm-condition-1": {
-      "$ref": "#/definitions/helm-condition-0"
-    },
-    "helm-condition-10": {
+    "helm-condition-12": {
       "not": {
         "properties": {
           "fullnameOverride": {
@@ -153,7 +415,7 @@
         "type": "object"
       }
     },
-    "helm-condition-11": {
+    "helm-condition-13": {
       "allOf": [
         {
           "properties": {
@@ -186,27 +448,60 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-10"
+          "$ref": "#/definitions/helm-condition-12"
         },
         {
-          "$ref": "#/definitions/helm-condition-6"
+          "$ref": "#/definitions/helm-condition-8"
         }
       ]
     },
-    "helm-condition-12": {
+    "helm-condition-14": {
       "anyOf": [
-        {
-          "$ref": "#/definitions/helm-condition-7"
-        },
         {
           "$ref": "#/definitions/helm-condition-9"
         },
         {
           "$ref": "#/definitions/helm-condition-11"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-13"
         }
       ]
     },
     "helm-condition-2": {
+      "not": {
+        "anyOf": [
+          {
+            "not": {
+              "properties": {
+                "global": {}
+              },
+              "required": [
+                "global"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "properties": {
+              "global": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "global"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "helm-condition-3": {
+      "$ref": "#/definitions/helm-condition-2"
+    },
+    "helm-condition-4": {
       "else": false,
       "if": {
         "properties": {
@@ -216,46 +511,6 @@
         },
         "required": [
           "fullnameOverride"
-        ],
-        "type": "object"
-      },
-      "then": true
-    },
-    "helm-condition-3": {
-      "else": false,
-      "if": {
-        "properties": {
-          "autoscaling": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "autoscaling"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-2"
-      }
-    },
-    "helm-condition-4": {
-      "else": false,
-      "if": {
-        "properties": {
-          "nameOverride": {
-            "$ref": "#/definitions/t"
-          }
-        },
-        "required": [
-          "nameOverride"
         ],
         "type": "object"
       },
@@ -287,6 +542,46 @@
       }
     },
     "helm-condition-6": {
+      "else": false,
+      "if": {
+        "properties": {
+          "nameOverride": {
+            "$ref": "#/definitions/t"
+          }
+        },
+        "required": [
+          "nameOverride"
+        ],
+        "type": "object"
+      },
+      "then": true
+    },
+    "helm-condition-7": {
+      "else": false,
+      "if": {
+        "properties": {
+          "autoscaling": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "autoscaling"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-6"
+      }
+    },
+    "helm-condition-8": {
       "not": {
         "properties": {
           "nameOverride": {
@@ -299,7 +594,7 @@
         "type": "object"
       }
     },
-    "helm-condition-7": {
+    "helm-condition-9": {
       "allOf": [
         {
           "properties": {
@@ -346,56 +641,6 @@
           "properties": {
             "fullnameOverride": {
               "type": "string"
-            }
-          },
-          "required": [
-            "fullnameOverride"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-6"
-        }
-      ]
-    },
-    "helm-condition-8": {
-      "not": {
-        "properties": {
-          "fullnameOverride": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "fullnameOverride"
-        ],
-        "type": "object"
-      }
-    },
-    "helm-condition-9": {
-      "allOf": [
-        {
-          "properties": {
-            "autoscaling": {
-              "properties": {
-                "enabled": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "enabled"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "autoscaling"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "fullnameOverride": {
-              "$ref": "#/definitions/t"
             }
           },
           "required": [

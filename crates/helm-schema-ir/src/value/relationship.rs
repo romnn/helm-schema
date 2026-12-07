@@ -150,21 +150,36 @@ pub(super) enum TextFormat {
 /// One executed operation, retained on its result's canonical origin.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum ValueOperation {
-    Capability { decision: Rc<super::FrozenTest> },
-    Length { nonempty: Rc<super::FrozenTest> },
+    Capability {
+        decision: Rc<super::FrozenTest>,
+    },
+    Length {
+        nonempty: Rc<super::FrozenTest>,
+    },
     Decode(Decoder),
+    DecodeCapture {
+        decoder: Decoder,
+        sealed: super::SnapshotId,
+    },
     Format(TextFormat),
     Text(TextTransform),
-    SplitLiteral { separator: String },
+    SplitLiteral {
+        separator: String,
+    },
     SplitSegment(helm_schema_core::SplitSegmentUse),
     Trim,
     Numeric(super::ScalarType),
-    Descriptor { kind_only: bool },
+    DecodedNumber,
+    Descriptor {
+        kind_only: bool,
+    },
     Member(String),
     Item(Option<usize>),
     Copy,
     Pick(BTreeSet<String>),
-    Merge { overwrite: bool },
+    Merge {
+        overwrite: bool,
+    },
     SequenceParts,
 }
 
@@ -174,13 +189,17 @@ impl ValueOperation {
         match self {
             Self::Capability { decision: _ } => lost!(flat Capability),
             Self::Length { nonempty: _ } => lost!(flat Length),
-            Self::Decode(_) => lost!(flat Decode),
+            Self::Decode(_)
+            | Self::DecodeCapture {
+                decoder: _,
+                sealed: _,
+            } => lost!(flat Decode),
             Self::Format(_) => lost!(flat Printf),
             Self::Text(_) | Self::Trim => lost!(flat TextEdit),
             Self::SplitLiteral { separator: _ } | Self::SplitSegment(_) => {
                 lost!(flat Split)
             }
-            Self::Numeric(_) => lost!(flat NumericCast),
+            Self::Numeric(_) | Self::DecodedNumber => lost!(flat NumericCast),
             Self::Descriptor { kind_only: _ } => lost!(flat Descriptor),
             Self::Member(_) => lost!(flat FieldAccess),
             Self::Item(_) => lost!(flat Index),
@@ -671,9 +690,11 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             };
             let preserves_slots = arm.preimage.iter().all(|step| match step {
                 Preimage::Operation(op) => match &op.operation {
-                    ValueOperation::Decode(format) => {
-                        format.schema_type().is_none_or(|kind| kind == source_kind)
-                    }
+                    ValueOperation::Decode(format)
+                    | ValueOperation::DecodeCapture {
+                        decoder: format,
+                        sealed: _,
+                    } => format.schema_type().is_none_or(|kind| kind == source_kind),
                     ValueOperation::Copy => true,
                     _ => false,
                 },
@@ -772,7 +793,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         self.node(&frozen.value, &frozen.heap, members, 0)
     }
 
-    /// Queries each exact output alternative as its own placement.
+    /// Queries each exact (and overflowed certified-partial) output alternative as its own placement.
     pub(crate) fn placed_payload(
         &mut self,
         frozen: &'a FrozenValue,
@@ -783,17 +804,87 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             crate::losses::record_parts(&view.lost, || frozen.inputs());
             return view.known;
         }
-        let mut pending = vec![(Predicate::True, &frozen.value)];
+        let mut budgets = [super::MAX_SCALAR_DISPATCH_STATES, 256];
+        self.placed_payload_inner(
+            &frozen.value,
+            frozen,
+            Predicate::True,
+            allowance,
+            &mut budgets,
+            0,
+        )
+    }
+
+    fn placed_payload_inner(
+        &mut self,
+        root: &'a Value,
+        frozen: &'a FrozenValue,
+        initial: Predicate,
+        allowance: usize,
+        budgets: &mut [usize; 2],
+        common_depth: usize,
+    ) -> Vec<Relationship<'a>> {
+        let mut pending = vec![(initial, root)];
         let mut known = Vec::new();
-        for _ in 0..super::MAX_SCALAR_DISPATCH_STATES {
-            let Some((condition, value)) = pending.pop() else {
+        while let Some((condition, value)) = pending.pop() {
+            let [primary_visits, common_visits] = budgets;
+            let remaining_slot = if common_depth == 0 {
+                primary_visits
+            } else {
+                common_visits
+            };
+            let Some(remaining) = remaining_slot.checked_sub(1) else {
+                pending.push((condition, value));
                 break;
             };
-            if let ValueNode::Select { decision, yes, no } = value.node.as_ref()
-                && decision.coverage == Coverage::Exact
-                && !Rc::ptr_eq(&yes.node, &no.node)
+            *remaining_slot = remaining;
+            if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+                if Rc::ptr_eq(&yes.node, &no.node) {
+                    pending.push((condition, yes));
+                    continue;
+                }
+                if let Some([when_true, when_false]) = decision.certified_guards() {
+                    let remainder = if decision.coverage == Coverage::Exact {
+                        Predicate::False
+                    } else {
+                        self.predicates.normalize(Predicate::all(vec![
+                            condition.clone(),
+                            when_true.negated(),
+                            when_false.negated(),
+                        ]))
+                    };
+                    if remainder == Predicate::False {
+                        for (branch, guard) in [(no, when_false), (yes, when_true)] {
+                            let condition = self
+                                .predicates
+                                .normalize(Predicate::all(vec![condition.clone(), guard.clone()]));
+                            if condition != Predicate::False {
+                                pending.push((condition, branch));
+                            }
+                        }
+                        continue;
+                    }
+                }
+            }
+            let (view, exhausted) = self.with_allowance(allowance, |query| {
+                let view = query.node(value, &frozen.heap, &[], 0);
+                let exhausted = query.remaining == 0;
+                (view, exhausted)
+            });
+            if exhausted
+                && let ValueNode::Select { decision, yes, no } = value.node.as_ref()
                 && let Some([when_true, when_false]) = decision.certified_guards()
             {
+                self.collect_common_branch_relationships(
+                    (yes, no),
+                    (when_true, when_false),
+                    frozen,
+                    &condition,
+                    allowance,
+                    budgets,
+                    common_depth,
+                    &mut known,
+                );
                 for (branch, guard) in [(no, when_false), (yes, when_true)] {
                     let condition = self
                         .predicates
@@ -804,8 +895,6 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 }
                 continue;
             }
-            let view =
-                self.with_allowance(allowance, |query| query.node(value, &frozen.heap, &[], 0));
             crate::losses::record_parts(&view.lost, || frozen.inputs());
             if condition == Predicate::True {
                 known.extend(view.known);
@@ -820,7 +909,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 }
             }
         }
-        if !pending.is_empty() {
+        if !pending.is_empty() && common_depth == 0 {
             crate::losses::record_with(lost!(PlacementAlternatives, Alternatives), || {
                 frozen.inputs()
             });
@@ -832,6 +921,104 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             .entered();
         }
         known
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "shares placed_payload_inner's branch pair, guards, budgets, and output collector without a single-use wrapper"
+    )]
+    fn collect_common_branch_relationships(
+        &mut self,
+        branches: (&'a Value, &'a Value),
+        guards: (&Predicate, &Predicate),
+        frozen: &'a FrozenValue,
+        condition: &Predicate,
+        allowance: usize,
+        budgets: &mut [usize; 2],
+        common_depth: usize,
+        known: &mut Vec<Relationship<'a>>,
+    ) {
+        let (yes, no) = branches;
+        let (when_true, when_false) = guards;
+        let remainder = self.predicates.normalize(Predicate::all(vec![
+            condition.clone(),
+            when_true.negated(),
+            when_false.negated(),
+        ]));
+        if remainder == Predicate::False {
+            return;
+        }
+        crate::losses::record_with(lost!(UncertifiedChoice), || frozen.inputs());
+        let [_, common_visits] = *budgets;
+        if common_depth >= 4
+            || common_visits == 0
+            || has_no_known_relationship(yes, &mut 64)
+            || has_no_known_relationship(no, &mut 64)
+        {
+            return;
+        }
+        let yes_common = self.placed_payload_inner(
+            yes,
+            frozen,
+            remainder.clone(),
+            allowance,
+            budgets,
+            common_depth + 1,
+        );
+        let [_, common_visits] = *budgets;
+        if yes_common.is_empty() || common_visits == 0 {
+            return;
+        }
+        let no_common = self.placed_payload_inner(
+            no,
+            frozen,
+            remainder.clone(),
+            allowance,
+            budgets,
+            common_depth + 1,
+        );
+        for Relationship {
+            condition: left_condition,
+            source,
+            output_path,
+            omitted_members,
+            capture,
+            preimage,
+        } in &yes_common
+        {
+            for Relationship {
+                condition: right_condition,
+                source: right_source,
+                output_path: right_output_path,
+                omitted_members: right_omitted_members,
+                capture: right_capture,
+                preimage: right_preimage,
+            } in &no_common
+            {
+                if source == right_source
+                    && output_path == right_output_path
+                    && omitted_members == right_omitted_members
+                    && preimage == right_preimage
+                    && same_capture(*capture, *right_capture)
+                {
+                    let shared = self.predicates.normalize(Predicate::all(vec![
+                        remainder.clone(),
+                        left_condition.clone(),
+                        right_condition.clone(),
+                    ]));
+                    if shared != Predicate::False {
+                        known.push(Relationship {
+                            condition: shared,
+                            source: source.clone(),
+                            output_path: output_path.clone(),
+                            omitted_members: omitted_members.clone(),
+                            capture: *capture,
+                            preimage: preimage.clone(),
+                        });
+                    }
+                }
+            }
+        }
     }
 
     fn node(
@@ -926,6 +1113,13 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             view: _,
         } = datum
         {
+            if members.is_empty()
+                && let Some(derivation) = &origin.derivation
+                && let ValueOperation::DecodeCapture { decoder: _, sealed } = derivation.operation
+                && self.capture_tree_unchanged(id, heap, sealed)
+            {
+                return self.derivation(derivation, datum, heap, members, depth);
+            }
             match heap.borrowed_object(id).map(|object| &object.data) {
                 Some(ObjectData::Map {
                     fields: _,
@@ -943,12 +1137,13 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     }
                     if let Some(guard) = layers.plain_input_guard() {
                         if guard != Predicate::True {
-                            if let super::layers::Base::Select {
-                                decision,
-                                yes,
-                                no: _,
-                                unknown_inputs: _,
-                            } = &layers.base
+                            if !layers.has_merges()
+                                && let super::layers::Base::Select {
+                                    decision,
+                                    yes,
+                                    no: _,
+                                    unknown_inputs: _,
+                                } = &layers.base
                             {
                                 let yes_input = yes.is_plain_input();
                                 return self.choice(
@@ -969,11 +1164,28 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                                     },
                                 );
                             }
+                            if layers.has_merges() {
+                                let mut view = self.leaf_body(datum, origin, heap, members, depth);
+                                if members.is_empty() && fields.is_empty() {
+                                    self.selected_members(heap, id, &mut view);
+                                }
+                                return view;
+                            }
                             return Relationships::lost(lost!(LayeredMap));
                         }
-                    } else if layers.decoded_input().is_none()
-                        || !heap.decoded_copy_unchanged(id, || self.charge(1))
+                    } else if let Some(path) = layers.decoded_input()
+                        && !layers.has_merges()
+                        && heap.decoded_copy_unchanged(id, || self.charge(1))
                     {
+                        if origin.derivation.is_none()
+                            || matches!(
+                                origin.derivation.as_deref().map(|d| &d.operation),
+                                Some(ValueOperation::DecodeCapture { .. })
+                            )
+                        {
+                            return self.decoded_input(path, fields, heap, members, depth);
+                        }
+                    } else {
                         let mut view = Relationships::lost(lost!(LayeredMap));
                         if let Some((key, rest)) = members.split_first() {
                             if let Some(field) = fields.get(key) {
@@ -992,6 +1204,62 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             }
         }
         self.leaf_body(datum, origin, heap, members, depth)
+    }
+
+    fn decoded_input(
+        &mut self,
+        path: &'a ValuesPath,
+        fields: &'a super::ObjectFields,
+        heap: &'a Rc<HeapVersion>,
+        members: &[String],
+        depth: usize,
+    ) -> Relationships<'a> {
+        if let Some((key, rest)) = members.split_first() {
+            if let Some(field) = fields.get(key) {
+                return self.field(field, heap, rest, depth + 1);
+            }
+            let mut source = Cow::Borrowed(path);
+            for segment in members {
+                if !self.charge(1) || !self.charge(Self::path_work(&source)) {
+                    return Relationships::lost(lost!(PlacementBudget, PlacementWork));
+                }
+                source.to_mut().push(segment.clone());
+            }
+            return Relationships {
+                known: vec![Relationship {
+                    condition: Predicate::True,
+                    source,
+                    output_path: Vec::new(),
+                    omitted_members: BTreeSet::new(),
+                    preimage: Vec::new(),
+                    capture: None,
+                }],
+                unknown: Predicate::False,
+                lost: Vec::new(),
+            };
+        }
+        let condition = if fields.is_empty() {
+            Predicate::True
+        } else {
+            Predicate::from(helm_schema_core::Guard::TypeIs {
+                path: path.clone(),
+                schema_type: "object".to_owned(),
+            })
+        };
+        let mut view = Relationships {
+            known: vec![Relationship {
+                condition: condition.clone(),
+                source: Cow::Borrowed(path),
+                output_path: Vec::new(),
+                omitted_members: BTreeSet::new(),
+                preimage: Vec::new(),
+                capture: None,
+            }],
+            unknown: condition.negated(),
+            lost: Vec::new(),
+        };
+        self.overlay(&mut view, fields, heap, depth + 1);
+        view
     }
 
     fn selected_members(
@@ -1109,10 +1377,144 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         {
             return self.field(field, heap, rest, depth + 1);
         }
-        if let Some(derivation) = &origin.derivation {
+        if let Some(derivation) = &origin.derivation
+            && !matches!(derivation.operation, ValueOperation::DecodeCapture { .. })
+        {
             return self.derivation(derivation, datum, heap, members, depth);
         }
         self.input(datum, origin, heap, members, depth)
+    }
+
+    fn capture_tree_unchanged(
+        &mut self,
+        root: &super::ObjectId,
+        heap: &HeapVersion,
+        sealed: super::SnapshotId,
+    ) -> bool {
+        let copy_children = heap.arena.upgrade();
+        let mut seen = BTreeSet::new();
+        let mut pending = vec![root.clone()];
+        let mut values = Vec::new();
+        while let Some(id) = pending.pop() {
+            if !seen.insert(id.clone()) {
+                continue;
+            }
+            if seen.len() > 128 || !self.charge(1) {
+                return false;
+            }
+            let Some(super::ObjectVersion {
+                revision,
+                multiplicity,
+                data,
+            }) = heap.borrowed_object(&id)
+            else {
+                return false;
+            };
+            if *multiplicity != super::Multiplicity::Singleton || revision.ordinal > sealed.ordinal
+            {
+                return false;
+            }
+            if let Some(arena) = &copy_children {
+                if arena.aggregate_summary.get().is_some() {
+                    return false;
+                }
+                let children = arena.copy_children.borrow();
+                for ((parent, _, _), child) in children.range((id.clone(), String::new(), 0)..) {
+                    if parent != &id {
+                        break;
+                    }
+                    if heap.has_allocated_object(child) {
+                        pending.push(child.clone());
+                    }
+                }
+            }
+            match data {
+                ObjectData::Map { fields, remainder } => {
+                    match remainder {
+                        Remainder::Closed | Remainder::Open => {}
+                        Remainder::Layered(layers) if !layers.has_merges() => {}
+                        Remainder::Input
+                        | Remainder::Unknown { inputs: _ }
+                        | Remainder::Layered(_) => return false,
+                    }
+                    let mut field_stack: Vec<&super::Field> = fields.values().collect();
+                    while let Some(field) = field_stack.pop() {
+                        match field {
+                            super::Field::Present(value) => values.push(value),
+                            super::Field::Select {
+                                decision: _,
+                                yes,
+                                no,
+                            } => {
+                                field_stack.push(yes);
+                                field_stack.push(no);
+                            }
+                            super::Field::Absent | super::Field::Unknown => {}
+                        }
+                    }
+                }
+                ObjectData::Strings(slots) => values.extend(slots.iter()),
+                ObjectData::Opaque { reachable: _ }
+                | ObjectData::Widened {
+                    inputs: _,
+                    reachable: _,
+                } => return false,
+            }
+            if !self.drain_value_objects(&mut values, &mut pending) {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn drain_value_objects(
+        &mut self,
+        values: &mut Vec<&Value>,
+        pending: &mut Vec<super::ObjectId>,
+    ) -> bool {
+        while let Some(value) = values.pop() {
+            if !self.charge(1) {
+                return false;
+            }
+            match value.node.as_ref() {
+                ValueNode::Select {
+                    decision: _,
+                    yes,
+                    no,
+                } => {
+                    values.push(yes);
+                    values.push(no);
+                }
+                ValueNode::Leaf(Leaf { datum, origin: _ }) => match datum {
+                    Datum::Map {
+                        target: Some(child),
+                        view: _,
+                    }
+                    | Datum::Slot {
+                        backing: child,
+                        index: _,
+                    } => pending.push(child.clone()),
+                    Datum::Strings(slice) => pending.push(slice.backing.clone()),
+                    Datum::Sequence(sequence) => {
+                        let Some(items) = sequence.items() else {
+                            return false;
+                        };
+                        values.extend(items.iter());
+                    }
+                    Datum::Scalar {
+                        go_type: _,
+                        content: _,
+                    }
+                    | Datum::Text(_)
+                    | Datum::Map {
+                        target: None,
+                        view: _,
+                    }
+                    | Datum::Unknown(_) => {}
+                },
+            }
+        }
+        true
     }
 
     fn bounded_reach_loss(
@@ -1341,6 +1743,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             arm.preimage.insert(0, Preimage::Operation(derivation));
         }
         if members.is_empty()
+            && !matches!(derivation.operation, ValueOperation::DecodeCapture { .. })
             && let Datum::Map {
                 target: Some(id),
                 view: _,
@@ -1693,7 +2096,20 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     .predicates
                     .normalize(Predicate::all(vec![guard.clone(), arm.condition]));
                 if arm.condition != Predicate::False {
-                    view.known.push(arm);
+                    if let Some(existing) = view.known.iter_mut().find(|existing| {
+                        existing.source == arm.source
+                            && existing.output_path == arm.output_path
+                            && existing.omitted_members == arm.omitted_members
+                            && existing.preimage == arm.preimage
+                            && same_capture(existing.capture, arm.capture)
+                    }) {
+                        existing.condition = self.predicates.normalize(Predicate::Or(vec![
+                            existing.condition.clone(),
+                            arm.condition,
+                        ]));
+                    } else {
+                        view.known.push(arm);
+                    }
                 }
             }
             if branch.unknown != Predicate::False {
@@ -2045,14 +2461,15 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 .get(&prefix)
                 .and_then(|backing| heap.borrowed_object(&backing.object))
             {
-                let ObjectData::Map {
-                    fields: _,
-                    remainder,
-                } = &object.data
-                else {
+                let ObjectData::Map { fields, remainder } = &object.data else {
                     return None;
                 };
-                let guard = remainder_input_guard(remainder)?;
+                let guard = match segment {
+                    helm_schema_core::Segment::Literal(key) => {
+                        remainder_key_input_guard(fields, remainder, key)?
+                    }
+                    helm_schema_core::Segment::EachMember => remainder_input_guard(remainder)?,
+                };
                 push_unique_guard(&mut guards, guard);
             }
             match segment {
@@ -2296,10 +2713,74 @@ impl super::json_query::Fact for Serializable<'_, '_, '_> {
     }
 }
 
+/// Whether `value` is guaranteed to produce no `known` input relationship (so a partial
+/// choice over `(value, other)` has empty `common` relationships).
+fn has_no_known_relationship(value: &Value, budget: &mut usize) -> bool {
+    let Some(remaining) = budget.checked_sub(1) else {
+        return false;
+    };
+    *budget = remaining;
+    match value.node.as_ref() {
+        ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } => has_no_known_relationship(yes, budget) && has_no_known_relationship(no, budget),
+        ValueNode::Leaf(Leaf { datum, origin }) => {
+            if origin.identity.is_some() || origin.derivation.is_some() {
+                return false;
+            }
+            match datum {
+                Datum::Unknown(_)
+                | Datum::Map {
+                    view: _,
+                    target: None,
+                } => true,
+                Datum::Scalar {
+                    go_type: _,
+                    content,
+                } => !matches!(
+                    content,
+                    Some(super::scalar_value::ScalarContent::Identity(_))
+                ),
+                Datum::Map {
+                    view: _,
+                    target: Some(_),
+                }
+                | Datum::Text(_)
+                | Datum::Sequence(_)
+                | Datum::Strings(_)
+                | Datum::Slot {
+                    backing: _,
+                    index: _,
+                } => false,
+            }
+        }
+    }
+}
+
 fn remainder_input_guard(remainder: &Remainder) -> Option<Predicate> {
     match remainder {
         Remainder::Input => Some(Predicate::True),
         Remainder::Layered(layers) => layers.plain_input_guard(),
+        Remainder::Closed | Remainder::Open | Remainder::Unknown { inputs: _ } => None,
+    }
+}
+
+fn remainder_key_input_guard(
+    fields: &super::ObjectFields,
+    remainder: &Remainder,
+    key: &str,
+) -> Option<Predicate> {
+    match remainder {
+        Remainder::Input => Some(Predicate::True),
+        Remainder::Layered(layers) => {
+            if fields.contains_key(key) && layers.has_merges() {
+                layers.plain_input_guard()
+            } else {
+                layers.key_untouched_guard(key)
+            }
+        }
         Remainder::Closed | Remainder::Open | Remainder::Unknown { inputs: _ } => None,
     }
 }
@@ -2361,9 +2842,17 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
         match step {
             Preimage::TemplateSource(_) | Preimage::SelectedMember(_) => return false,
             Preimage::Operation(derivation) => match &derivation.operation {
-                ValueOperation::Decode(format) if decode.is_none() => decode = Some(*format),
+                ValueOperation::Decode(format)
+                | ValueOperation::DecodeCapture {
+                    decoder: format,
+                    sealed: _,
+                } if decode.is_none() => decode = Some(*format),
                 ValueOperation::Copy => {}
                 ValueOperation::Decode(_)
+                | ValueOperation::DecodeCapture {
+                    decoder: _,
+                    sealed: _,
+                }
                 | ValueOperation::Capability { decision: _ }
                 | ValueOperation::Length { nonempty: _ }
                 | ValueOperation::Trim
@@ -2375,6 +2864,7 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
                 | ValueOperation::SequenceParts
                 | ValueOperation::Format(TextFormat::Value | TextFormat::String)
                 | ValueOperation::Numeric(_)
+                | ValueOperation::DecodedNumber
                 | ValueOperation::Descriptor { kind_only: _ }
                 | ValueOperation::Item(_)
                 | ValueOperation::Member(_) => return false,
@@ -2899,12 +3389,17 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
         | ValueOperation::Text(_)
         | ValueOperation::SplitSegment(_)
         | ValueOperation::Numeric(_)
+        | ValueOperation::DecodedNumber
         | ValueOperation::Descriptor { kind_only: _ } => MemberPresence::constant(false),
         ValueOperation::Item(_)
         | ValueOperation::Member(_)
         | ValueOperation::Copy
         | ValueOperation::Pick(_)
         | ValueOperation::Decode(_)
+        | ValueOperation::DecodeCapture {
+            decoder: _,
+            sealed: _,
+        }
         | ValueOperation::SplitLiteral { separator: _ }
         | ValueOperation::Merge { overwrite: _ }
         | ValueOperation::SequenceParts => MemberPresence::unknown(),
@@ -2938,7 +3433,44 @@ struct LexicalQuery {
     unmatched: helm_schema_core::ValuePattern,
     /// Non-string operands that match, carried from a printing step to its operand (nil as Null).
     scalars: Vec<GuardValue>,
+    /// Non-string operands proved outside the pattern, carried from a printing step to its operand.
+    disjoint: super::lexical::PrintedDisjoint,
     complementary: bool,
+}
+
+/// One step's lifted patterns and non-string preimages for a derivation's operand.
+struct LexicalLift {
+    matched: Option<super::lexical::Lexical>,
+    unmatched: Option<super::lexical::Lexical>,
+    scalars: Vec<GuardValue>,
+    disjoint: super::lexical::PrintedDisjoint,
+}
+
+fn input_lexical_preimage(path: &ValuesPath, query: &LexicalQuery) -> LexicalPreimage {
+    let mut alternatives = Vec::new();
+    for scalar in &query.scalars {
+        alternatives.push(match scalar {
+            GuardValue::Null => super::kinds::input_nil_predicate(path),
+            scalar => Predicate::from(Guard::Eq {
+                path: path.clone(),
+                value: scalar.clone(),
+            }),
+        });
+    }
+    alternatives.push(pattern_predicate(path, &query.matched));
+    let matched = Predicate::Or(alternatives).normalize_boolean();
+    let unmatched = if query.complementary {
+        matched.clone().negated()
+    } else {
+        let mut unmatched = vec![pattern_predicate(path, &query.unmatched)];
+        query.disjoint.push_predicates(path, &mut unmatched);
+        Predicate::Or(unmatched).normalize_boolean()
+    };
+    LexicalPreimage {
+        matched,
+        unmatched,
+        exact: query.complementary,
+    }
 }
 
 fn range_key_preimage(path: &ValuesPath, query: &LexicalQuery) -> Option<LexicalPreimage> {
@@ -2971,6 +3503,7 @@ impl<'a> RelationshipQuery<'a, '_> {
             matched: pattern.clone(),
             unmatched: helm_schema_core::ValuePattern::Not(Box::new(pattern.clone())),
             scalars: Vec::new(),
+            disjoint: super::lexical::PrintedDisjoint::default(),
             complementary: true,
         };
         let preimage = self.lexical_value(&frozen.value, &query, ambient, 0);
@@ -3014,28 +3547,7 @@ impl<'a> RelationshipQuery<'a, '_> {
             return preimage;
         }
         if let Some(path) = self.direct_input_path(datum, origin) {
-            let mut alternatives = Vec::new();
-            for scalar in &query.scalars {
-                alternatives.push(match scalar {
-                    GuardValue::Null => super::kinds::input_nil_predicate(&path),
-                    scalar => Predicate::from(Guard::Eq {
-                        path: path.clone(),
-                        value: scalar.clone(),
-                    }),
-                });
-            }
-            alternatives.push(pattern_predicate(&path, &query.matched));
-            let matched = Predicate::Or(alternatives).normalize_boolean();
-            let unmatched = if query.complementary {
-                matched.clone().negated()
-            } else {
-                pattern_predicate(&path, &query.unmatched)
-            };
-            return LexicalPreimage {
-                matched,
-                unmatched,
-                exact: query.complementary,
-            };
+            return input_lexical_preimage(&path, query);
         }
         if let Datum::Text(text) = datum {
             return self.lexical_text(text.term(), query, ambient, depth);
@@ -3043,7 +3555,7 @@ impl<'a> RelationshipQuery<'a, '_> {
         let Some(derivation) = origin.derivation.as_deref() else {
             return LexicalPreimage::undecided();
         };
-        let lifted = match &derivation.operation {
+        let (matched, unmatched) = match &derivation.operation {
             ValueOperation::Text(transform) => (
                 super::lexical::text_preimage(transform, &query.matched),
                 super::lexical::text_preimage(transform, &query.unmatched),
@@ -3065,10 +3577,15 @@ impl<'a> RelationshipQuery<'a, '_> {
             ValueOperation::Capability { decision: _ }
             | ValueOperation::Length { nonempty: _ }
             | ValueOperation::Decode(_)
+            | ValueOperation::DecodeCapture {
+                decoder: _,
+                sealed: _,
+            }
             | ValueOperation::Trim
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::SplitSegment(_)
             | ValueOperation::Numeric(_)
+            | ValueOperation::DecodedNumber
             | ValueOperation::Descriptor { kind_only: _ }
             | ValueOperation::Member(_)
             | ValueOperation::Item(_)
@@ -3080,8 +3597,12 @@ impl<'a> RelationshipQuery<'a, '_> {
         // A text transform's operand is a string: no other kind reaches its output.
         self.lexical_source(
             query,
-            lifted,
-            Vec::new(),
+            LexicalLift {
+                matched,
+                unmatched,
+                scalars: Vec::new(),
+                disjoint: super::lexical::PrintedDisjoint::default(),
+            },
             &derivation.source,
             ambient,
             depth,
@@ -3142,14 +3663,24 @@ impl<'a> RelationshipQuery<'a, '_> {
         let graph = match term {
             super::text::TextTerm::Capture {
                 graph,
-                strip_marker: _,
+                strip_marker: false,
             } => graph,
             super::text::TextTerm::Quote { value } => {
                 return self.lexical_quote(query, value, ambient, depth);
             }
-            super::text::TextTerm::Resolved {
-                term: _,
-                literal: _,
+            super::text::TextTerm::Resolved { term, literal: _ } => {
+                return self.lexical_text(term, query, ambient, depth);
+            }
+            super::text::TextTerm::Indent {
+                value,
+                width: 0,
+                newline: false,
+            } => {
+                return self.lexical_value(&value.value, query, ambient, depth + 1);
+            }
+            super::text::TextTerm::Capture {
+                graph: _,
+                strip_marker: true,
             }
             | super::text::TextTerm::Encoded {
                 value: _,
@@ -3262,7 +3793,7 @@ impl<'a> RelationshipQuery<'a, '_> {
         ambient: &RuntimeGuard,
         depth: usize,
     ) -> LexicalPreimage {
-        let strings = (
+        let (matched, unmatched) = (
             super::lexical::printed_preimage(&query.matched),
             super::lexical::printed_preimage(&query.unmatched),
         );
@@ -3276,9 +3807,21 @@ impl<'a> RelationshipQuery<'a, '_> {
             Some(scalars)
         });
         let Some(Some(scalars)) = scalars else {
-            return self.lexical_source(query, strings, Vec::new(), source, ambient, depth);
+            let disjoint = super::lexical::printed_disjoint(&query.unmatched, nil_spelling);
+            return self.lexical_source(
+                query,
+                LexicalLift {
+                    matched,
+                    unmatched,
+                    scalars: Vec::new(),
+                    disjoint,
+                },
+                source,
+                ambient,
+                depth,
+            );
         };
-        let (Some(matched), Some(unmatched)) = strings else {
+        let (Some(matched), Some(unmatched)) = (matched, unmatched) else {
             return LexicalPreimage::undecided();
         };
         let exact = |lexical: super::lexical::Lexical| super::lexical::Lexical {
@@ -3287,8 +3830,12 @@ impl<'a> RelationshipQuery<'a, '_> {
         };
         self.lexical_source(
             query,
-            (Some(exact(matched)), Some(exact(unmatched))),
-            scalars,
+            LexicalLift {
+                matched: Some(exact(matched)),
+                unmatched: Some(exact(unmatched)),
+                scalars,
+                disjoint: super::lexical::PrintedDisjoint::default(),
+            },
             source,
             ambient,
             depth,
@@ -3330,6 +3877,7 @@ impl<'a> RelationshipQuery<'a, '_> {
             matched,
             unmatched,
             scalars: Vec::new(),
+            disjoint: super::lexical::PrintedDisjoint::default(),
             complementary: query.complementary,
         };
         // Sprig `quote` drops nil (it quotes to the empty string), so no quoted word spells it.
@@ -3357,6 +3905,7 @@ impl<'a> RelationshipQuery<'a, '_> {
             matched: helm_schema_core::ValuePattern::AnyOf(Vec::new()),
             unmatched: helm_schema_core::ValuePattern::Any,
             scalars: vec![GuardValue::Null],
+            disjoint: super::lexical::PrintedDisjoint::default(),
             complementary: true,
         };
         let nil = self.lexical_value(&source.value, &query, ambient, depth + 1);
@@ -3366,15 +3915,17 @@ impl<'a> RelationshipQuery<'a, '_> {
     fn lexical_source(
         &mut self,
         query: &LexicalQuery,
-        (matched, unmatched): (
-            Option<super::lexical::Lexical>,
-            Option<super::lexical::Lexical>,
-        ),
-        scalars: Vec<GuardValue>,
+        lift: LexicalLift,
         source: &'a FrozenValue,
         ambient: &RuntimeGuard,
         depth: usize,
     ) -> LexicalPreimage {
+        let LexicalLift {
+            matched,
+            unmatched,
+            scalars,
+            disjoint,
+        } = lift;
         let nothing = || super::lexical::Lexical {
             pattern: helm_schema_core::ValuePattern::AnyOf(Vec::new()),
             exact: false,
@@ -3386,6 +3937,7 @@ impl<'a> RelationshipQuery<'a, '_> {
             matched: matched.pattern,
             unmatched: unmatched.pattern,
             scalars,
+            disjoint,
         };
         self.lexical_value(&source.value, &lifted, ambient, depth + 1)
     }
@@ -3516,6 +4068,7 @@ fn residual_query(query: &LexicalQuery, prefix: &str, suffix: &str) -> Option<Le
         unmatched,
         // The concatenation is a string, so no printed non-string operand spells it.
         scalars: Vec::new(),
+        disjoint: super::lexical::PrintedDisjoint::default(),
         complementary: query.complementary,
     })
 }
@@ -3529,6 +4082,7 @@ fn constant_preimage(constant: &serde_json::Value, query: &LexicalQuery) -> Lexi
         return LexicalPreimage::undecided();
     };
     let printed = printed_scalar(constant, &query.scalars);
+    let disjoint = query.disjoint.matches_constant(constant);
     let truth = |holds| {
         if holds {
             Predicate::True
@@ -3538,7 +4092,9 @@ fn constant_preimage(constant: &serde_json::Value, query: &LexicalQuery) -> Lexi
     };
     LexicalPreimage {
         matched: truth(matched || printed),
-        unmatched: truth(unmatched || query.complementary && !printed && !constant.is_string()),
+        unmatched: truth(
+            unmatched || disjoint || (query.complementary && !printed && !constant.is_string()),
+        ),
         exact: query.complementary,
     }
 }

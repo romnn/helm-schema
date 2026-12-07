@@ -57,6 +57,12 @@ pub(crate) struct RootValuesDocuments {
     /// coalesce: a subchart a condition disables still contributes, which
     /// is the document the lint gate needs, since an override can enable it.
     coalesced_defaults: Value,
+    /// The `helm lint` template-rule defaults (`CoalesceValues` run twice after
+    /// `ProcessDependencies` copies dependency defaults with `MergeValues`),
+    /// which preserves nested `null` defaults inside dependency tables while
+    /// deleting top-level nulls at the root and at each dependency root. `None`
+    /// when identical to `coalesced_defaults`.
+    coalesced_lint_defaults: Option<Value>,
     /// The root `values.yaml` as written, when the caller supplied it.
     uncoalesced_root: Option<Value>,
     /// Members of either lint document whose collision winners differ.
@@ -84,6 +90,7 @@ pub(crate) enum GuardedDefaultsSelection {
 impl RootValuesDocuments {
     fn prepare(
         input: &ValuesSchemaInput<'_>,
+        dependency_roots: &BTreeSet<Vec<String>>,
         predicate_memo: &helm_schema_core::PredicateMemo,
     ) -> Self {
         let contract_schema_signals = input.contract_schema_signals;
@@ -91,7 +98,10 @@ impl RootValuesDocuments {
         let mut composed = values.map_or(YamlValue::Null, |docs| docs.composed.clone());
         // Taken before render-time default merges: Helm validates, and
         // `helm lint` compares against, the coalesced values alone.
-        let mut coalesced_defaults = known_json_projection(&composed).unwrap_or_default();
+        let composed_json = known_json_projection(&composed).unwrap_or_default();
+        let coalesced_lint_defaults =
+            build_coalesced_lint_defaults(&composed_json, dependency_roots);
+        let mut coalesced_defaults = composed_json;
         drop_null_members(&mut coalesced_defaults);
         crate::values_yaml::apply_values_default_sources(
             &mut composed,
@@ -144,6 +154,7 @@ impl RootValuesDocuments {
         Self {
             composed,
             coalesced_defaults,
+            coalesced_lint_defaults,
             uncoalesced_root,
             lint_unknown,
             input_defaults,
@@ -382,13 +393,13 @@ impl<'signals> LoweredEmissionPlan<'signals> {
     pub(crate) fn build(input: &ValuesSchemaInput<'signals>) -> Self {
         let predicate_memo = helm_schema_core::PredicateMemo::new();
         let contract_schema_signals = input.contract_schema_signals;
-        let documents = RootValuesDocuments::prepare(input, &predicate_memo);
+        let dependency_roots = dependency_values_roots(contract_schema_signals);
+        let documents = RootValuesDocuments::prepare(input, &dependency_roots, &predicate_memo);
         let provider_resolutions = crate::provider_resolution::ProviderSchemaResolutions::resolve(
             contract_schema_signals,
             input.provider,
         );
         let mut decisions = GenerationDecisions::default();
-        let dependency_roots = dependency_values_roots(contract_schema_signals);
         let helm_global_namespaces = helm_global_namespaces(&dependency_roots);
         let resolved_paths = PathSchemaResolver::new(
             contract_schema_signals,
@@ -551,6 +562,7 @@ impl<'signals> LoweredEmissionPlan<'signals> {
             &self.documents.coalesced_defaults,
             &provider_definitions,
         )
+        .with_coalesced_lint_defaults(self.documents.coalesced_lint_defaults.as_ref())
         .with_unknown(&self.documents.lint_unknown);
         uncoalesced_root_gate.reserve_condition_names(&document.clone().into_value());
         for conditional in &selected_conditionals {
@@ -1051,6 +1063,18 @@ fn materialize_base_document(
             document.conjoin_literal_path_schema(contract.literal_path(), schema);
             continue;
         }
+        // A 1-var range admits integer counts under `--set` (ADR 0044), so an empty bare `*`
+        // base leaf must not overwrite the parent slot with an array|object-only seed; its
+        // executed `Iterable { allow_integer: true }` requirement and any collection-guarded
+        // member overlays supply the exact domain.
+        if schema.is_empty_slot()
+            && resolved_path
+                .value_path
+                .item_parent()
+                .is_some_and(|parent| parent_admits_integer_range(contract_schema_signals, &parent))
+        {
+            continue;
+        }
         let materialized_member_schema = schema.clone();
         if owner.replaces() {
             insertion_abstentions +=
@@ -1083,6 +1107,35 @@ fn materialize_base_document(
     }
     drop(base_span);
     (document, insertion_abstentions, base_owners)
+}
+
+fn parent_admits_integer_range(
+    signals: &ContractSchemaSignals,
+    parent: &helm_schema_core::ValuesPath,
+) -> bool {
+    let Some(evidence) = signals.evidence_for(parent) else {
+        return false;
+    };
+    let mut admits_integer = false;
+    for implication in &evidence.requirement_implications {
+        if !matches!(
+            implication.target,
+            helm_schema_core::ContractRequirementTarget::Value
+        ) {
+            continue;
+        }
+        for requirement in &implication.requirements {
+            if let helm_schema_core::FailValueRequirement::Iterable { allow_integer } = requirement
+            {
+                if *allow_integer {
+                    admits_integer = true;
+                } else if implication.outer_guards.is_empty() {
+                    return false;
+                }
+            }
+        }
+    }
+    admits_integer
 }
 
 /// Every dependency instance's values root, as tree segments.
@@ -1194,4 +1247,53 @@ fn drop_null_members(value: &mut Value) {
             drop_null_members(member);
         }
     }
+}
+
+/// Builds the document `helm lint`'s template rule validates (`CoalesceValues`
+/// run twice after `ProcessDependencies` copies dependency defaults with
+/// `MergeValues`): root nulls and direct top-level nulls at each dependency
+/// root are deleted, while nested null defaults inside dependency tables
+/// survive (`childChartMergeTrue` skips `cleanNilValues` on the second coalesce
+/// pass). Returns `None` when no nested dependency null survives.
+fn build_coalesced_lint_defaults(
+    composed_json: &Value,
+    dependency_roots: &BTreeSet<Vec<String>>,
+) -> Option<Value> {
+    if dependency_roots.is_empty() {
+        return None;
+    }
+    let mut doc = composed_json.clone();
+    let mut path = Vec::new();
+    retain_nested_dependency_nulls(&mut doc, &mut path, dependency_roots, false).then_some(doc)
+}
+
+fn retain_nested_dependency_nulls(
+    value: &mut Value,
+    path: &mut Vec<String>,
+    dependency_roots: &BTreeSet<Vec<String>>,
+    inside_dependency_table: bool,
+) -> bool {
+    let Value::Object(members) = value else {
+        return false;
+    };
+    let is_dependency_root = dependency_roots.contains(path);
+    let mut kept_null = false;
+    if inside_dependency_table && !is_dependency_root {
+        kept_null |= members.values().any(Value::is_null);
+    } else {
+        members.retain(|_, member| !member.is_null());
+    }
+    let in_dependency = inside_dependency_table || is_dependency_root;
+    for (key, member) in members.iter_mut() {
+        path.push(key.clone());
+        let child_inside_dependency_table = in_dependency && !dependency_roots.contains(path);
+        kept_null |= retain_nested_dependency_nulls(
+            member,
+            path,
+            dependency_roots,
+            child_inside_dependency_table,
+        );
+        path.pop();
+    }
+    kept_null
 }

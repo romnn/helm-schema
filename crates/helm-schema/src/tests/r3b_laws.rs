@@ -5519,3 +5519,2492 @@ fn deep_copy_merge_overwrite_leaves_original_input_map_unmodified() -> eyre::Res
         false,
     )
 }
+
+/// `mustDateModify (toString .Values.duration)` rejects every non-string whose Go `%v` spelling
+/// is outside Go's `time.ParseDuration` grammar while keeping numeric `0` / `0.0` (which Go
+/// formats as `"0"` and `ParseDuration` accepts). Backed by
+/// `transfer/helm-receipts/textcap-tostring-duration/`.
+#[test]
+fn tostring_duration_parser_rejects_disjoint_non_strings_and_accepts_zero() -> eyre::Result<()> {
+    let schema = template_law_schema(
+        "duration: \"5m\"\n",
+        &[
+            "{{- $_ := now | mustDateModify (toString .Values.duration) }}\n",
+            CONFIG_MAP,
+        ],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("valid duration string", json!({"duration": "5m"})),
+            ("zero string", json!({"duration": "0"})),
+            ("integer zero", json!({"duration": 0})),
+            ("float zero", json!({"duration": 0.0})),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("missing", json!({})),
+            ("null", json!({"duration": null})),
+            ("empty string", json!({"duration": ""})),
+            ("invalid string", json!({"duration": "abc"})),
+            ("true", json!({"duration": true})),
+            ("false", json!({"duration": false})),
+            ("nonzero int", json!({"duration": 1})),
+            ("nonzero float", json!({"duration": 1.5})),
+            ("negative int", json!({"duration": -1})),
+            ("empty list", json!({"duration": []})),
+            ("nonempty list", json!({"duration": [1]})),
+            ("empty map", json!({"duration": {}})),
+            ("nonempty map", json!({"duration": {"a": 1}})),
+        ],
+        false,
+    )
+}
+
+/// Cilium's `validateDuration` guards `mustDateModify (toString .)` behind `if .`: falsy values
+/// take the `0s` fallback while truthy non-strings (booleans, non-zero numbers, non-empty
+/// sequences and maps) abort. Backed by `transfer/helm-receipts/textcap-tostring-duration/`.
+#[test]
+fn validate_duration_helper_rejects_truthy_non_strings_and_accepts_falsy_and_valid()
+-> eyre::Result<()> {
+    let schema = template_law_schema(
+        "duration: \"\"\n",
+        &[
+            CONFIG_MAP,
+            indoc! {r#"
+                data:
+                  timeout: {{ include "validateDuration" .Values.duration | quote }}
+            "#},
+        ],
+        indoc! {r#"
+            {{- define "validateDuration" }}
+            {{- if . }}
+            {{- $_ := now | mustDateModify (toString .) }}
+            {{- . }}
+            {{- else -}}
+            0s
+            {{- end }}
+            {{- end }}
+        "#},
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("missing", json!({})),
+            ("null", json!({"duration": null})),
+            ("empty string", json!({"duration": ""})),
+            ("false", json!({"duration": false})),
+            ("zero int", json!({"duration": 0})),
+            ("zero float", json!({"duration": 0.0})),
+            ("empty list", json!({"duration": []})),
+            ("empty map", json!({"duration": {}})),
+            ("valid duration", json!({"duration": "5m"})),
+            ("zero string", json!({"duration": "0"})),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("bad string", json!({"duration": "bad"})),
+            ("true", json!({"duration": true})),
+            ("nonzero int", json!({"duration": 1})),
+            ("nonzero float", json!({"duration": 1.5})),
+            ("nonempty list", json!({"duration": [1]})),
+            ("nonempty map", json!({"duration": {"a": 1}})),
+        ],
+        false,
+    )
+}
+
+/// `semver (toString .)` accepts numeric versions (`0`, `1`, `1.5`) and rejects nil, booleans,
+/// arrays and objects; `urlParse (toString .)` keeps non-strings accepted. Backed by
+/// `transfer/helm-receipts/textcap-tostring-parsers/`.
+#[test]
+fn tostring_semver_and_urlparse_follow_helm_non_string_semantics() -> eyre::Result<()> {
+    let semver_schema = template_law_schema(
+        "version: \"1.2.3\"\n",
+        &[
+            CONFIG_MAP,
+            indoc! {r"
+                data:
+                  v: {{ (semver (toString .Values.version)).Original | quote }}
+            "},
+        ],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &semver_schema,
+        &[
+            ("semver string", json!({"version": "1.2.3"})),
+            ("int 1", json!({"version": 1})),
+            ("int 0", json!({"version": 0})),
+            ("float 1.5", json!({"version": 1.5})),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &semver_schema,
+        &[
+            ("missing", json!({})),
+            ("null", json!({"version": null})),
+            ("true", json!({"version": true})),
+            ("false", json!({"version": false})),
+            ("list", json!({"version": []})),
+            ("map", json!({"version": {}})),
+        ],
+        false,
+    )?;
+
+    let url_schema = template_law_schema(
+        "url: \"https://example.com\"\n",
+        &[
+            CONFIG_MAP,
+            indoc! {r"
+                data:
+                  p: {{ (urlParse (toString .Values.url)).path | quote }}
+            "},
+        ],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &url_schema,
+        &[
+            ("url string", json!({"url": "https://example.com"})),
+            ("null", json!({"url": null})),
+            ("true", json!({"url": true})),
+            ("int 0", json!({"url": 0})),
+            ("list", json!({"url": []})),
+            ("empty map", json!({"url": {}})),
+        ],
+        true,
+    )
+}
+
+/// `regexMatch` over `toString` rejects non-string kinds proved disjoint (anchored `^[a-z]+$`),
+/// while widening on nullable prefix (`^a?`) and unanchored (`[a-z]+`, which matches `"1e+06"`).
+/// Backed by `transfer/helm-receipts/textcap-tostring-parsers/`.
+#[test]
+fn tostring_regex_match_rejects_disjoint_kinds_and_widens_nullable_unanchored() -> eyre::Result<()>
+{
+    let anchored = template_law_schema(
+        "x: \"abc\"\n",
+        &[
+            "{{- if not (regexMatch \"^[a-z]+$\" (toString .Values.x)) }}{{ fail \"bad\" }}{{- end }}\n",
+            CONFIG_MAP,
+        ],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &anchored,
+        &[
+            ("letters", json!({"x": "abc"})),
+            ("true", json!({"x": true})),
+            ("false", json!({"x": false})),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &anchored,
+        &[
+            ("missing", json!({})),
+            ("null", json!({"x": null})),
+            ("zero", json!({"x": 0})),
+            ("one", json!({"x": 1})),
+            ("list", json!({"x": []})),
+            ("map", json!({"x": {"a": 1}})),
+            ("digits", json!({"x": "123"})),
+        ],
+        false,
+    )?;
+
+    let nullable = template_law_schema(
+        "x: \"abc\"\n",
+        &[
+            "{{- if not (regexMatch \"^a?\" (toString .Values.x)) }}{{ fail \"bad\" }}{{- end }}\n",
+            CONFIG_MAP,
+        ],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &nullable,
+        &[
+            ("null", json!({"x": null})),
+            ("zero", json!({"x": 0})),
+            ("list", json!({"x": []})),
+            ("map", json!({"x": {}})),
+            ("other string", json!({"x": "xyz"})),
+        ],
+        true,
+    )?;
+
+    let unanchored = template_law_schema(
+        "x: \"abc\"\n",
+        &[
+            "{{- if not (regexMatch \"[a-z]+\" (toString .Values.x)) }}{{ fail \"bad\" }}{{- end }}\n",
+            CONFIG_MAP,
+        ],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &unanchored,
+        &[
+            ("scientific notation number", json!({"x": 1_000_000})),
+            ("list with letters", json!({"x": ["a"]})),
+            ("empty map", json!({"x": {}})),
+        ],
+        true,
+    )
+}
+
+fn provider_template_law_schema(
+    values: &str,
+    template: &[&str],
+    helpers: &str,
+) -> eyre::Result<Value> {
+    let template = template.concat();
+    let mut files = vec![
+        ("Chart.yaml", CHART),
+        ("values.yaml", values),
+        ("templates/cm.yaml", template.as_str()),
+    ];
+    if !helpers.is_empty() {
+        files.push(("templates/_helpers.tpl", helpers));
+    }
+    provider_law_schema(&files)
+}
+
+/// Multi-part YAML helpers decoded through `fromYaml` preserve structured fields, quoted strings,
+/// nested `toYaml | indent` payloads, and exact YAML 1.1 plain-scalar boundaries (receipts in
+/// `transfer/helm-receipts/textcap-fromyaml/` and `textcap-fromyaml-multipart/`).
+#[test]
+fn multipart_fromyaml_preserves_structured_fields_and_yaml_coercion_boundaries() -> eyre::Result<()>
+{
+    let helpers = indoc! {r#"
+        {{- define "pod.cfg" -}}
+        metadata:
+          name: {{ .Values.name | quote }}
+          label: "{{ .Values.label }}"
+        spec:
+          hostUsers: {{ .Values.hostUsers }}
+        {{- if .Values.extra }}
+          extra:
+        {{ toYaml .Values.extra | indent 4 }}
+        {{- end }}
+        {{- end -}}
+    "#};
+    let schema = provider_template_law_schema(
+        indoc! {r#"
+            name: "app"
+            label: "v1"
+            hostUsers: true
+            extra: {}
+        "#},
+        &[
+            "{{- $cfg := include \"pod.cfg\" . | fromYaml -}}\n",
+            indoc! {r"
+                apiVersion: v1
+                kind: Pod
+                metadata:
+                  name: {{ $cfg.metadata.name | quote }}
+                  labels:
+                    app: {{ $cfg.metadata.label | quote }}
+                spec:
+                  hostUsers: {{ $cfg.spec.hostUsers }}
+                  containers:
+                    - name: c
+                      image: busybox
+            "},
+            indoc! {r"
+                ---
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: extra
+                {{- if $cfg.spec.extra }}
+                data:
+                {{ toYaml $cfg.spec.extra | indent 2 }}
+                {{- end }}
+            "},
+        ],
+        helpers,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "valid defaults",
+                json!({"name": "app", "label": "v1", "hostUsers": true, "extra": {"k": "v"}}),
+            ),
+            (
+                "YAML 1.1 coercible string yes for hostUsers",
+                json!({"name": "app", "label": "v1", "hostUsers": "yes", "extra": {}}),
+            ),
+            (
+                "YAML-breaking string in plain scalar widens safely",
+                json!({"name": "app", "label": "v1", "hostUsers": "x: y", "extra": {}}),
+            ),
+            (
+                "numeric name quoted stays string",
+                json!({"name": 42, "label": "v1", "hostUsers": false, "extra": {}}),
+            ),
+            (
+                "empty extra omitted",
+                json!({"name": "app", "label": "v1", "hostUsers": false, "extra": {}}),
+            ),
+            (
+                "null hostUsers renders <no value> which Helm strips to null in final manifest",
+                json!({"name": "app", "label": "v1", "hostUsers": null, "extra": {}}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "non-string ConfigMap data value via toYaml|indent|fromYaml",
+                json!({"name": "app", "label": "v1", "hostUsers": true, "extra": {"k": 7}}),
+            ),
+            (
+                "integer hostUsers rejected by Pod boolean field",
+                json!({"name": "app", "label": "v1", "hostUsers": 7, "extra": {}}),
+            ),
+            (
+                "float hostUsers rejected by Pod boolean field",
+                json!({"name": "app", "label": "v1", "hostUsers": 1.5, "extra": {}}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// `pick` and `omit` distribute over `ValueNode::Select` produced by `fromYaml`, preserving
+/// selected member sinks while discarding unselected members (receipts in
+/// `transfer/helm-receipts/textcap-fromyaml-extra/`).
+#[test]
+fn pick_and_omit_over_fromyaml_preserve_selected_fields_and_discard_unselected() -> eyre::Result<()>
+{
+    let schema = provider_template_law_schema(
+        indoc! {r"
+            picked: {}
+            omitted: {}
+        "},
+        &[indoc! {r#"
+            {{- $p := pick (toYaml .Values.picked | fromYaml) "keep" -}}
+            {{- $o := omit (toYaml .Values.omitted | fromYaml) "drop" -}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: select-map
+              labels:
+                {{- toYaml $p | nindent 4 }}
+            data:
+              {{- toYaml $o | nindent 2 }}
+        "#}],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "valid picked and omitted maps",
+                json!({"picked": {"keep": "ok", "other": {"nested": 1}}, "omitted": {"drop": 7, "stay": "ok"}}),
+            ),
+            ("empty maps", json!({"picked": {}, "omitted": {}})),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "selected key in pick reaches string label sink",
+                json!({"picked": {"keep": {}}, "omitted": {}}),
+            ),
+            (
+                "retained key in omit reaches string ConfigMap data sink",
+                json!({"picked": {}, "omitted": {"stay": 7}}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Double `toJson | fromJson` round-trips (`Base::DecodedInput`), `Datum::Text` values inside
+/// serialized maps, and `mustFromJson` preserve source identity and demands (receipts in
+/// `transfer/helm-receipts/textcap-fromjson/`).
+#[test]
+fn tojson_fromjson_and_decoded_input_roundtrip_preserve_text_and_nested_maps() -> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "json.roundtrip" -}}
+        {{- $first := fromJson (toJson .) -}}
+        {{- $picked := pick $first "cfg" "note" -}}
+        {{- toJson $picked -}}
+        {{- end -}}
+        {{- define "note.helper" -}}
+        {{- .Values.note -}}
+        {{- end -}}
+    "#};
+    let schema = provider_template_law_schema(
+        indoc! {r#"
+            cfg: {}
+            note: "ok"
+            raw: {}
+        "#},
+        &[indoc! {r#"
+            {{- $arg := dict "cfg" .Values.cfg "note" (include "note.helper" .) -}}
+            {{- $decoded := include "json.roundtrip" $arg | fromJson -}}
+            {{- if not (regexMatch "^[a-z]+$" $decoded.note) }}{{ fail "bad note" }}{{- end }}
+            {{- $raw := mustFromJson (toJson .Values.raw) -}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: json-rt
+              labels:
+                note: {{ $decoded.note | quote }}
+            data:
+              {{- toYaml $decoded.cfg | nindent 2 }}
+            ---
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: must-json
+            {{- if kindIs "map" $raw }}
+            data:
+              {{- toYaml $raw | nindent 2 }}
+            {{- end }}
+        "#}],
+        helpers,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "valid strings in cfg, note, raw",
+                json!({"cfg": {"a": "x"}, "note": "ok", "raw": {"b": "y"}}),
+            ),
+            (
+                "non-map raw skips map-guarded ConfigMap data",
+                json!({"cfg": {}, "note": "ok", "raw": 42}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "non-string value in double-roundtripped cfg reaches ConfigMap data",
+                json!({"cfg": {"a": 7}, "note": "ok", "raw": {}}),
+            ),
+            (
+                "digits in note fail downstream regexMatch after toJson|fromJson",
+                json!({"cfg": {}, "note": "123", "raw": {}}),
+            ),
+            (
+                "non-string value in mustFromJson map reaches ConfigMap data",
+                json!({"cfg": {}, "note": "ok", "raw": {"b": 7}}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// `fromYamlArray`, `fromJsonArray`, and `toJson | fromYaml` match real Helm 4.2.3 nil, error-slice,
+/// and merge-key semantics (receipts in `transfer/helm-receipts/textcap-fromyaml-extra/`).
+#[test]
+fn fromyaml_array_and_tojson_to_fromyaml_follow_helm_semantics() -> eyre::Result<()> {
+    let schema = provider_template_law_schema(
+        indoc! {r#"
+            cfg: {}
+            items:
+              - "a"
+        "#},
+        &[indoc! {r#"
+            {{- $fromJsonToYaml := toJson .Values.cfg | fromYaml -}}
+            {{- $yamlArr := toYaml .Values.items | indent 2 | fromYamlArray -}}
+            {{- if eq (len $yamlArr) 0 }}{{ fail "empty items" }}{{- end }}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: yaml-extra
+            data:
+              {{- toYaml $fromJsonToYaml | nindent 2 }}
+        "#}],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "valid cfg and non-empty items",
+                json!({"cfg": {"k": "v"}, "items": ["a"]}),
+            ),
+            (
+                "merge key in toJson|fromYaml widens safely",
+                json!({"cfg": {"<<": {"k": "v"}, "k": "w"}, "items": ["a"]}),
+            ),
+            (
+                "non-array scalar produces 1-element error slice in fromYamlArray (len == 1, does not fail)",
+                json!({"cfg": {}, "items": 42}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "non-string ConfigMap value through toJson|fromYaml",
+                json!({"cfg": {"k": 7}, "items": ["a"]}),
+            ),
+            (
+                "null items decodes to [] in fromYamlArray and triggers len == 0 fail",
+                json!({"cfg": {}, "items": null}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// `trunc 63 | trimSuffix "-"` preserves the exact identity subdomain on ASCII strings of length
+/// <= 63 not ending in `-` while widening longer strings (including a 70-char string with `-` at
+/// byte 63) and `-`-terminated strings (`transfer/helm-receipts/textcap-text-transform/`).
+#[test]
+fn textcap4_text_transform_identity_subdomain_matches_helm() -> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "id.name" -}}
+        {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
+        {{- end -}}
+    "#};
+    let schema = provider_template_law_schema(
+        indoc! {r#"
+            nameOverride: ""
+        "#},
+        &[indoc! {r#"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: {{ include "id.name" . }}
+        "#}],
+        helpers,
+    )?;
+    let long_with_dash = format!("{}-{}", "a".repeat(62), "b".repeat(7));
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("empty default", json!({"nameOverride": ""})),
+            (
+                "valid short override",
+                json!({"nameOverride": "custom-app"}),
+            ),
+            (
+                "70-char override with dash at byte 63 widens",
+                json!({"nameOverride": long_with_dash}),
+            ),
+            ("trailing dash widens", json!({"nameOverride": "app-"})),
+            (
+                "64-char numeric string widens",
+                json!({"nameOverride": "3".repeat(64)}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "short numeric string becomes YAML int in metadata.name",
+                json!({"nameOverride": "3"}),
+            ),
+            (
+                "short boolean string becomes YAML bool in metadata.name",
+                json!({"nameOverride": "true"}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// `printf "%s"` scalar diagnostics (`%!s(<nil>)`, `%!s(bool=...)`, `%!s(float64=...)`) and
+/// `@`-containing plain scalars (`image@sha256:...`) keep YAML lexical state intact so downstream
+/// manifest fields keep their Kubernetes constraints (`transfer/helm-receipts/textcap-plain-lexical/`).
+#[test]
+fn textcap4_printf_scalar_diagnostics_and_at_plain_scalar_keep_downstream_demands()
+-> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "comp.name" -}}
+        {{- printf "%s-%s" .Chart.Name .Values.component.name | trunc 63 | trimSuffix "-" -}}
+        {{- end -}}
+        {{- define "img.ref" -}}
+        {{- printf "%s@%s" .Values.image.repo .Values.image.digest -}}
+        {{- end -}}
+    "#};
+    let schema = provider_template_law_schema(
+        indoc! {r#"
+            component:
+              name: "worker"
+            image:
+              repo: "ghcr.io/example/app"
+              digest: "sha256:abcdef0123456789"
+            data: {}
+        "#},
+        &[indoc! {r#"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: {{ include "comp.name" . }}
+              annotations:
+                image: {{ include "img.ref" . }}
+            data:
+              {{- toYaml .Values.data | nindent 2 }}
+        "#}],
+        helpers,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "valid string values",
+                json!({
+                    "component": {"name": "worker"},
+                    "image": {"repo": "ghcr.io/example/app", "digest": "sha256:abcdef0123456789"},
+                    "data": {"k": "v"},
+                }),
+            ),
+            (
+                "nil component name renders %!s(<nil>) after prefix and stays valid plain YAML",
+                json!({
+                    "component": {"name": null},
+                    "image": {"repo": "ghcr.io/example/app", "digest": "sha256:abcdef0123456789"},
+                    "data": {"k": "v"},
+                }),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "downstream ConfigMap data rejects non-string even after printf %s and @ digest",
+                json!({
+                    "component": {"name": "worker"},
+                    "image": {"repo": "ghcr.io/example/app", "digest": "sha256:abcdef0123456789"},
+                    "data": {"k": 7},
+                }),
+            ),
+            (
+                "downstream ConfigMap data still rejects non-string when component.name is bool",
+                json!({
+                    "component": {"name": false},
+                    "image": {"repo": "ghcr.io/example/app", "digest": "sha256:abcdef0123456789"},
+                    "data": {"k": 7},
+                }),
+            ),
+        ],
+        false,
+    )
+}
+
+/// An inline block pair value whose leading Go-formatted empty array closes into `FlowEnd` before
+/// `:` (`url: []://example.com`) aborts Helm YAML parsing, whereas an empty map prints `map[]://...`
+/// (`transfer/helm-receipts/textcap-text-transform/`).
+#[test]
+fn textcap4_flow_end_before_colon_rejects_empty_array_and_accepts_empty_map() -> eyre::Result<()> {
+    let schema = provider_template_law_schema(
+        indoc! {r#"
+            protocol: "https"
+        "#},
+        &[indoc! {r"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: proto-law
+            data:
+              url: {{ .Values.protocol }}://example.com
+        "}],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("string protocol", json!({"protocol": "https"})),
+            (
+                "empty map prints map[]://example.com",
+                json!({"protocol": {}}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "empty array prints []://example.com and aborts Helm",
+                json!({"protocol": []}),
+            ),
+            (
+                "array item prints [a]://example.com and aborts Helm",
+                json!({"protocol": ["a"]}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// An exhaustive inexact branch whose two arms expand to single-line dynamic plain words
+/// (`printf "%s@%s"` vs `printf "%s:%s"` behind `substr`) collapses to one scalar hole whose
+/// lexical transfer certifies the shared plain state, preserving downstream manifest demands and
+/// rejecting invalid leading scalars (`transfer/helm-receipts/textcap-plain-lexical/`).
+#[test]
+fn textcap4_inexact_inline_plain_branch_preserves_downstream_demands() -> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "img.ref" -}}
+        {{- if eq (substr 0 7 .tag) "sha256:" -}}
+        {{- printf "%s@%s" .image .tag -}}
+        {{- else -}}
+        {{- printf "%s:%s" .image .tag -}}
+        {{- end -}}
+        {{- end -}}
+    "#};
+    let schema = provider_template_law_schema(
+        indoc! {r#"
+            app:
+              image: "ghcr.io/example/app"
+              tag: "v1.0.0"
+              affinity: {}
+        "#},
+        &[indoc! {r#"
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: img-law
+            spec:
+              containers:
+                - name: app
+                  image: {{ template "img.ref" .Values.app }}
+              {{- with .Values.app.affinity }}
+              affinity: {{ toYaml . | nindent 4 }}
+              {{- end }}
+        "#}],
+        helpers,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "valid tag and empty affinity",
+                json!({"app": {"image": "ghcr.io/example/app", "tag": "v1.0.0", "affinity": {}}}),
+            ),
+            (
+                "valid sha256 digest and empty affinity",
+                json!({"app": {"image": "ghcr.io/example/app", "tag": "sha256:abcdef0123", "affinity": {}}}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "downstream affinity rejects boolean after inexact image template",
+                json!({"app": {"image": "ghcr.io/example/app", "tag": "v1.0.0", "affinity": true}}),
+            ),
+            (
+                "non-string image prints %!s(float64=...) at PlainStart on both arms and aborts Helm",
+                json!({"app": {"image": 123, "tag": "v1.0.0", "affinity": {}}}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Nested `include` captures can carry leading/trailing whitespace that `repeated_capture`
+/// omits from the preimage chain, so a `TextTransform` outside `Capture` must widen rather
+/// than assume string identity (`transfer/helm-receipts/textcap-text-transform/nested_ws_replace.txt`).
+#[test]
+fn textcap4_nested_whitespace_include_before_text_transform_widens() -> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "inner" -}}{{- .Values.policy -}}{{- end -}}
+        {{- define "outer_nl" }}
+        {{ include "inner" . }}
+        {{- end -}}
+        {{- define "outer_sp" }} {{ include "inner" . }}{{- end -}}
+    "#};
+    let schema = provider_template_law_schema(
+        indoc! {r#"
+            policy: "IfNotPresent"
+        "#},
+        &[indoc! {r#"
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: ws-law
+            spec:
+              containers:
+                - name: nl
+                  image: busybox
+                  imagePullPolicy: {{ include "outer_nl" . | replace "\n" "Al" }}
+                - name: sp
+                  image: busybox
+                  imagePullPolicy: {{ include "outer_sp" . | replace " " "Al" }}
+        "#}],
+        helpers,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "leading whitespace from outer include turns policy=ways into Always",
+            json!({"policy": "ways"}),
+        )],
+        true,
+    )
+}
+
+/// Chained whole-text edits (`trunc 63 | trimSuffix "-"`) over a `default (printf "%s-%s" ...)`
+/// selector inside an inexact `if ne $name .Release.Name` branch must memoize `LexicalTransfers`
+/// so the lexical budget never exhausts before certifying downstream Kubernetes fields
+/// (`transfer/helm-receipts/textcap-text-transform/chained_trunc_trim_service.txt`).
+#[test]
+fn textcap4_chained_trunc_trim_over_printf_default_preserves_downstream_demands() -> eyre::Result<()>
+{
+    let helpers = indoc! {r#"
+        {{- define "demo.fullname" -}}
+        {{- if .Values.fullnameOverride -}}
+        {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+        {{- else -}}
+        {{- $name := default (printf "%s-%s" .Values.cloudProvider .Chart.Name) .Values.nameOverride -}}
+        {{- if ne $name .Release.Name -}}
+        {{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" -}}
+        {{- else -}}
+        {{- printf "%s" $name | trunc 63 | trimSuffix "-" -}}
+        {{- end -}}
+        {{- end -}}
+        {{- end -}}
+    "#};
+    let schema = provider_template_law_schema(
+        indoc! {r#"
+            cloudProvider: "aws"
+            nameOverride: ""
+            fullnameOverride: ""
+            service:
+              servicePort: 8085
+        "#},
+        &[indoc! {r#"
+            apiVersion: v1
+            kind: Service
+            metadata:
+              name: {{ template "demo.fullname" . }}
+            spec:
+              ports:
+                - port: {{ .Values.service.servicePort }}
+                  protocol: TCP
+        "#}],
+        helpers,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "default fullname with valid integer port",
+                json!({
+                    "cloudProvider": "aws",
+                    "nameOverride": "",
+                    "fullnameOverride": "",
+                    "service": {"servicePort": 8085}
+                }),
+            ),
+            (
+                "fullnameOverride with valid integer port",
+                json!({
+                    "cloudProvider": "aws",
+                    "nameOverride": "",
+                    "fullnameOverride": "custom",
+                    "service": {"servicePort": 8085}
+                }),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "default fullname rejects non-integer Service port",
+                json!({
+                    "cloudProvider": "aws",
+                    "nameOverride": "",
+                    "fullnameOverride": "",
+                    "service": {"servicePort": "bad"}
+                }),
+            ),
+            (
+                "fullnameOverride rejects non-integer Service port",
+                json!({
+                    "cloudProvider": "aws",
+                    "nameOverride": "",
+                    "fullnameOverride": "custom",
+                    "service": {"servicePort": "bad"}
+                }),
+            ),
+        ],
+        false,
+    )
+}
+
+const RANGE_BLOCK_SEQUENCE_DEPLOYMENT: &str = indoc! {r#"
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: demo
+    spec:
+      selector:
+        matchLabels:
+          app: demo
+      template:
+        metadata:
+          labels:
+            app: demo
+        spec:
+          containers:
+            - name: app
+              image: busybox
+              args:
+                - {{ printf "--secure-port=%d" (int .Values.containerPort) }}
+              {{- range .Values.defaultArgs }}
+                - {{ . }}
+              {{- end }}
+          volumes:
+            - name: tmp
+              {{- toYaml .Values.tmpVolume | nindent 10 }}
+"#};
+
+/// Helm 4.2.3 receipts (`transfer/helm-receipts/textcap-repeat-lexical/receipts.txt`): a 1-var
+/// `range` emitting single-line block-sequence items (`- {{ . }}`) preserves downstream sibling
+/// Kubernetes fields both when the collection is empty and when every member stays lexically
+/// closed inside its plain-scalar item, while widening when any member can break YAML or inject
+/// sibling lines.
+#[test]
+fn range_block_sequence_preserves_downstream_provider_constraints_for_safe_members()
+-> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                containerPort: 10250
+                defaultArgs:
+                  - --cert-dir=/tmp
+                  - --kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname
+                  - --kubelet-use-node-status-port
+                  - --metric-resolution=15s
+                tmpVolume:
+                  emptyDir: {}
+            "},
+        ),
+        ("templates/deployment.yaml", RANGE_BLOCK_SEQUENCE_DEPLOYMENT),
+    ])?;
+    let default_args = json!([
+        "--cert-dir=/tmp",
+        "--kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname",
+        "--kubelet-use-node-status-port",
+        "--metric-resolution=15s"
+    ]);
+    let doc = |args: &Value, vol: Value| json!({"containerPort": 10250, "defaultArgs": args, "tmpVolume": vol});
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "default safe flags",
+                doc(&default_args, json!({"emptyDir": {}})),
+            ),
+            (
+                "map of safe flags",
+                doc(
+                    &json!({"a": "--flag1", "b": "--flag2"}),
+                    json!({"emptyDir": {}}),
+                ),
+            ),
+            (
+                "newline injection widens",
+                doc(&json!(["a\n  volumes: []"]), json!({"emptyDir": {}})),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("int tmpVolume", doc(&default_args, json!(0))),
+            ("empty-str tmpVolume", doc(&default_args, json!(""))),
+            ("list tmpVolume", doc(&default_args, json!([]))),
+            ("bool tmpVolume", doc(&default_args, json!(false))),
+            ("coercible str tmpVolume", doc(&default_args, json!("3"))),
+            (
+                "map args float tmpVolume",
+                doc(&json!({"a": "--flag1"}), json!(1.5)),
+            ),
+            ("empty args bool tmpVolume", doc(&json!([]), json!(true))),
+        ],
+        false,
+    )
+}
+
+const QUOTED_RANGE_AND_TWO_VAR_DEPLOYMENT: &str = indoc! {"
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: probe
+    spec:
+      selector:
+        matchLabels:
+          app: probe
+      template:
+        metadata:
+          labels:
+            app: probe
+        spec:
+          containers:
+            - name: app
+              image: busybox
+              {{- if .Values.extraArgs }}
+              args:
+                {{- with .Values.extraArgs }}
+                {{- range . }}
+                - {{ . | quote }}
+                {{- end }}
+                {{- end }}
+              {{- end }}
+          volumes:
+            - name: base
+              emptyDir: {}
+            {{- if .Values.extraVolumes }}
+              {{- toYaml .Values.extraVolumes | nindent 8 }}
+            {{- end }}
+            {{- range $idx, $v := .Values.sources }}
+            - name: src-{{ $idx }}
+              {{- toYaml $v | nindent 10 }}
+            {{- end }}
+"};
+
+/// Helm 4.2.3 receipts (`transfer/helm-receipts/textcap-repeat-lexical/quoted-and-twovar.txt`):
+/// a 1-var `range` piping each member through `quote` (`- {{ . | quote }}`) lifts its lexical
+/// transfer to collection-level guards without leaking wildcard paths into downstream sibling
+/// fields, while a 2-var `range $idx, $v := .Values.sources` keeps rejecting scalar values.
+#[test]
+fn quoted_range_and_two_var_range_preserve_downstream_and_iterable_contracts() -> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                extraArgs: []
+                extraVolumes: []
+                sources: []
+            "},
+        ),
+        (
+            "templates/deployment.yaml",
+            QUOTED_RANGE_AND_TWO_VAR_DEPLOYMENT,
+        ),
+    ])?;
+    let valid_vol = json!([{"name": "v", "emptyDir": {}}]);
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "defaults",
+                json!({"extraArgs": [], "extraVolumes": [], "sources": []}),
+            ),
+            (
+                "quoted args + valid volumes",
+                json!({"extraArgs": ["--flag"], "extraVolumes": valid_vol, "sources": []}),
+            ),
+            (
+                "quoted multiline arg + valid volumes",
+                json!({"extraArgs": ["a\nb"], "extraVolumes": valid_vol, "sources": []}),
+            ),
+            (
+                "two-var map sources",
+                json!({"extraArgs": [], "extraVolumes": [], "sources": {"a": {"emptyDir": {}}}}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "empty args + invalid string extraVolumes",
+                json!({"extraArgs": [], "extraVolumes": "3", "sources": []}),
+            ),
+            (
+                "non-empty quoted args + invalid bool extraVolumes",
+                json!({"extraArgs": ["--flag"], "extraVolumes": true, "sources": []}),
+            ),
+            (
+                "two-var int zero sources",
+                json!({"extraArgs": [], "extraVolumes": [], "sources": 0}),
+            ),
+            (
+                "two-var bool sources",
+                json!({"extraArgs": [], "extraVolumes": [], "sources": true}),
+            ),
+            (
+                "two-var string sources",
+                json!({"extraArgs": [], "extraVolumes": [], "sources": "3"}),
+            ),
+            (
+                "two-var float sources",
+                json!({"extraArgs": [], "extraVolumes": [], "sources": 1.5}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Real Helm v4.2.3 `helm lint`'s template rule (`LintCoalescedTwice`) and
+/// `helm template --set sub.<key>=<val>` preserve nested `null` defaults inside
+/// subchart tables (`daskhub`'s `dask-gateway.controller.image.pullPolicy: null`).
+/// The generated schema must accept the preserved nested `null` while still
+/// rejecting non-string non-null values (like `123` or `true`).
+#[test]
+fn umbrella_nested_subchart_null_default_stays_lint_accepted_while_rejecting_wrong_types()
+-> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        (
+            "Chart.yaml",
+            indoc! {"
+                apiVersion: v2
+                name: umbrella
+                version: 0.1.0
+                dependencies:
+                  - name: sub
+                    version: 0.1.0
+                    condition: sub.enabled
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc! {"
+                sub:
+                  enabled: true
+            "},
+        ),
+        (
+            "charts/sub/Chart.yaml",
+            indoc! {"
+                apiVersion: v2
+                name: sub
+                version: 0.1.0
+            "},
+        ),
+        (
+            "charts/sub/values.yaml",
+            indoc! {"
+                controller:
+                  enabled: true
+                  image:
+                    pullPolicy:
+            "},
+        ),
+        (
+            "charts/sub/templates/deployment.yaml",
+            indoc! {r"
+                {{- if .Values.controller.enabled -}}
+                apiVersion: apps/v1
+                kind: Deployment
+                metadata:
+                  name: demo
+                spec:
+                  selector:
+                    matchLabels:
+                      app: demo
+                  template:
+                    metadata:
+                      labels:
+                        app: demo
+                    spec:
+                      containers:
+                        - name: app
+                          image: busybox
+                          imagePullPolicy: {{ .Values.controller.image.pullPolicy }}
+                {{- end }}
+            "},
+        ),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "coalesced defaults (pullPolicy deleted)",
+                json!({"sub": {"enabled": true, "controller": {"enabled": true, "image": {}}}}),
+            ),
+            (
+                "LintCoalescedTwice document (nested subchart pullPolicy: null preserved)",
+                json!({"sub": {"enabled": true, "controller": {"enabled": true, "image": {"pullPolicy": null}}}}),
+            ),
+            (
+                "explicit string pullPolicy",
+                json!({"sub": {"enabled": true, "controller": {"enabled": true, "image": {"pullPolicy": "Always"}}}}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "integer pullPolicy rejected by K8s string contract",
+                json!({"sub": {"enabled": true, "controller": {"enabled": true, "image": {"pullPolicy": 123}}}}),
+            ),
+            (
+                "boolean pullPolicy rejected by K8s string contract",
+                json!({"sub": {"enabled": true, "controller": {"enabled": true, "image": {"pullPolicy": true}}}}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Merging a conditional `fromYaml` profile and then `mustMergeOverwrite $defaults $.Values`
+/// (with `$.Values._original = deepCopy $.Values`) must only widen key `_original`'s own aliases,
+/// never the entire `$defaults` map. On the default branch where no profile is selected,
+/// downstream reads of `.Values.global` still enforce `global` and `_internal_defaults_do_not_set`
+/// demands (`transfer/helm-receipts/merge-semantics/mergeOverwrite_dst_direct.txt`).
+#[test]
+fn merge1_profile_overlay_with_nested_deepcopy_preserves_unwritten_keys() -> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                profile: ''
+                _internal_defaults_do_not_set:
+                  global:
+                    replicas: 1
+            "},
+        ),
+        (
+            "templates/zzz_profile.yaml",
+            indoc! {r#"
+                {{- $defaults := $.Values._internal_defaults_do_not_set }}
+                {{- $_ := unset $.Values "_internal_defaults_do_not_set" }}
+                {{- $profile := dict }}
+                {{- with $.Values.profile }}
+                {{- $profile = ($.Files.Get (printf "files/profile-%s.yaml" .) | fromYaml) }}
+                {{- end }}
+                {{- if $profile }}
+                {{- $_ := mustMergeOverwrite $defaults $profile }}
+                {{- end }}
+                {{- $_ := set $.Values "_original" (deepCopy $.Values) }}
+                {{- $_ := set $ "Values" (mustMergeOverwrite $defaults $.Values) }}
+            "#},
+        ),
+        (
+            "templates/deploy.yaml",
+            indoc! {"
+                apiVersion: apps/v1
+                kind: Deployment
+                metadata:
+                  name: demo
+                spec:
+                  replicas: {{ .Values.global.replicas }}
+                  selector:
+                    matchLabels:
+                      app: demo
+                  template:
+                    metadata:
+                      labels:
+                        app: demo
+                    spec:
+                      containers:
+                        - name: c
+                          image: busybox
+            "},
+        ),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "default profile with valid integer replicas",
+                json!({
+                    "profile": "",
+                    "_internal_defaults_do_not_set": {"global": {"replicas": 2}}
+                }),
+            ),
+            (
+                "user override of global.replicas",
+                json!({
+                    "profile": "",
+                    "global": {"replicas": 3},
+                    "_internal_defaults_do_not_set": {"global": {"replicas": 1}}
+                }),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "non-map _internal_defaults_do_not_set.global aborts selector",
+                json!({
+                    "profile": "",
+                    "_internal_defaults_do_not_set": {"global": false}
+                }),
+            ),
+            (
+                "string replicas in default layer rejected by Deployment schema",
+                json!({
+                    "profile": "",
+                    "_internal_defaults_do_not_set": {"global": {"replicas": "bad"}}
+                }),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Real Helm 4.2.3 `deepCopy` / `mustDeepCopy` aborts on untyped `nil` and `<no value>` (both
+/// direct lookups and variables), while accepting every non-nil value (`false`, `0`, `""`, `[]`,
+/// `{}`) and typed nil maps (`$m := merge $nilVar; deepCopy $m`)
+/// (`transfer/helm-receipts/merge-semantics/deepCopy_direct.txt`, `deepCopy_var.txt`,
+/// `mustDeepCopy_direct.txt`, `detailed-errors-and-edge-cases.txt`).
+#[test]
+fn merge1_deepcopy_aborts_on_untyped_nil_and_missing_but_accepts_non_nil_and_typed_nil_map()
+-> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                direct: {}
+                indirect: {}
+                typedNilSource: null
+            "},
+        ),
+        (
+            "templates/cm.yaml",
+            indoc! {r#"
+                {{- $a := deepCopy .Values.direct }}
+                {{- $v := .Values.indirect }}
+                {{- $b := mustDeepCopy $v }}
+                {{- $t := .Values.typedNilSource }}
+                {{- $m := merge $t }}
+                {{- $c := deepCopy $m }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: cm
+                data:
+                  ok: "yes"
+            "#},
+        ),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "maps and null typed-nil source succeed",
+                json!({"direct": {}, "indirect": {}, "typedNilSource": null}),
+            ),
+            (
+                "falsy non-nil scalars and empty slice succeed in deepCopy",
+                json!({"direct": false, "indirect": "", "typedNilSource": null}),
+            ),
+            (
+                "zero and empty array succeed in deepCopy",
+                json!({"direct": 0, "indirect": []}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "direct null aborts deepCopy",
+                json!({"direct": null, "indirect": {}}),
+            ),
+            ("direct missing aborts deepCopy", json!({"indirect": {}})),
+            (
+                "indirect null aborts mustDeepCopy",
+                json!({"direct": {}, "indirect": null}),
+            ),
+            (
+                "indirect missing aborts mustDeepCopy",
+                json!({"direct": {}}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Merging a computed-key `dict` (`ObjectData::Widened`) into a map on one branch must push a
+/// `MergeLayer` instead of widening the destination across all branches, and self-merge
+/// `merge $d $d` is a no-op (`transfer/helm-receipts/merge-semantics/advanced-semantics.txt`).
+#[test]
+fn merge1_computed_key_dict_merge_and_self_merge_preserve_clean_branch() -> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                gpu:
+                  enabled: false
+                  key: nvidia.com/gpu
+                  count: 1
+                cfg:
+                  port: 8080
+            "},
+        ),
+        (
+            "templates/svc.yaml",
+            indoc! {"
+                {{- $m := .Values.cfg }}
+                {{- $_ := merge $m $m }}
+                {{- if .Values.gpu.enabled }}
+                {{- $g := dict .Values.gpu.key .Values.gpu.count }}
+                {{- $m = merge $m $g }}
+                {{- end }}
+                apiVersion: v1
+                kind: Service
+                metadata:
+                  name: svc
+                spec:
+                  ports:
+                    - port: {{ $m.port }}
+            "},
+        ),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "gpu disabled with integer port",
+            json!({"gpu": {"enabled": false, "key": "nvidia.com/gpu", "count": 1}, "cfg": {"port": 8080}}),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "gpu disabled with string port rejected by Service schema",
+            json!({"gpu": {"enabled": false, "key": "nvidia.com/gpu", "count": 1}, "cfg": {"port": "bad"}}),
+        )],
+        false,
+    )
+}
+
+/// Merging an open `fromYaml` map into a fresh `dict` and then merging explicit keys (Bitnami's
+/// `common.tplvalues.merge` shape) must not widen the destination object when a key's destination
+/// arm is `Field::Unknown` with empty alias reach (`Remainder::Open`).
+#[test]
+fn merge1_open_fromyaml_then_explicit_merge_preserves_known_scalar_members() -> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                useDynamic: false
+                rawYaml: 'k: v'
+                port: 80
+            "},
+        ),
+        (
+            "templates/svc.yaml",
+            indoc! {r#"
+                {{- $dst := dict }}
+                {{- if .Values.useDynamic }}
+                {{- $parsed := tpl .Values.rawYaml . | fromYaml }}
+                {{- $dst = merge $dst $parsed }}
+                {{- end }}
+                {{- $defaults := dict "port" .Values.port "nested" (dict "a" 1) }}
+                {{- $dst = merge $dst $defaults }}
+                apiVersion: v1
+                kind: Service
+                metadata:
+                  name: svc
+                spec:
+                  ports:
+                    - port: {{ $dst.port }}
+            "#},
+        ),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "non-dynamic branch with integer port",
+            json!({"useDynamic": false, "rawYaml": "k: v", "port": 80}),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "non-dynamic branch with string port rejected by Service schema",
+            json!({"useDynamic": false, "rawYaml": "k: v", "port": "bad"}),
+        )],
+        false,
+    )
+}
+
+/// Chaining multiple conditional `merge` calls on a `default dict` destination followed by
+/// `deepCopy` (ollama's `deployment.yaml` GPU limit chain) must only widen the merge destination
+/// on call-alternative overflow and never invalidate unrelated `.Values` siblings.
+#[test]
+fn merge1_chained_conditional_merges_and_deepcopy_preserve_unrelated_siblings() -> eyre::Result<()>
+{
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                gpu:
+                  a: false
+                  b: false
+                  c: false
+                  d: false
+                  key: nvidia.com/gpu
+                  count: 1
+                resources:
+                  limits: {}
+                service:
+                  port: 8080
+            "},
+        ),
+        (
+            "templates/all.yaml",
+            indoc! {r#"
+                {{- $limits := .Values.resources.limits | default dict }}
+                {{- if .Values.gpu.a }}
+                {{- $limits = merge $limits (dict .Values.gpu.key .Values.gpu.count) }}
+                {{- end }}
+                {{- if .Values.gpu.b }}
+                {{- $limits = merge $limits (dict "amd.com/gpu" 1) }}
+                {{- end }}
+                {{- if .Values.gpu.c }}
+                {{- $limits = merge $limits (dict "intel.com/gpu" 1) }}
+                {{- end }}
+                {{- if .Values.gpu.d }}
+                {{- $limits = merge $limits (dict "habana.ai/gaudi" 1) }}
+                {{- end }}
+                {{- $res := mergeOverwrite (deepCopy .Values.resources) (dict "limits" $limits) }}
+                apiVersion: v1
+                kind: Service
+                metadata:
+                  name: svc
+                spec:
+                  ports:
+                    - port: {{ .Values.service.port }}
+            "#},
+        ),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "valid integer service port",
+            json!({
+                "gpu": {"a": false, "b": false, "c": false, "d": false, "key": "nvidia.com/gpu", "count": 1},
+                "resources": {"limits": {}},
+                "service": {"port": 8080}
+            }),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "string service port rejected by Service schema despite chained merges",
+            json!({
+                "gpu": {"a": false, "b": false, "c": false, "d": false, "key": "nvidia.com/gpu", "count": 1},
+                "resources": {"limits": {}},
+                "service": {"port": "bad"}
+            }),
+        )],
+        false,
+    )
+}
+
+/// An inexact `contains "{{"` branch where both arms produce the same `toYaml` mapping skeleton
+/// (Bitnami's `common.tplvalues.merge` / `common.tplvalues.render` pattern) must preserve
+/// `unknown = False` across `SpellingTransfer::choice` so repeated `toYaml` blocks do not
+/// overflow `LayoutContexts` and erase downstream manifest constraints.
+#[test]
+fn merge1_inexact_choice_of_identical_toyaml_preserves_yaml_layout() -> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                a:
+                  k1: v1
+                b:
+                  k2: v2
+                c:
+                  k3: v3
+                d:
+                  k4: v4
+                e:
+                  k5: v5
+                f:
+                  k6: v6
+                replicas: 2
+            "},
+        ),
+        (
+            "templates/_helpers.tpl",
+            indoc! {r#"
+                {{- define "law.render" -}}
+                {{- $dst := dict -}}
+                {{- range .values -}}
+                {{- $rendered := toYaml . -}}
+                {{- if contains "{{" $rendered -}}
+                {{- $rendered = tpl $rendered $.context -}}
+                {{- end -}}
+                {{- $dst = merge $dst ($rendered | fromYaml) -}}
+                {{- end -}}
+                {{- toYaml $dst -}}
+                {{- end -}}
+            "#},
+        ),
+        (
+            "templates/deploy.yaml",
+            indoc! {r#"
+                apiVersion: apps/v1
+                kind: Deployment
+                metadata:
+                  name: demo
+                  labels:
+                    {{- include "law.render" (dict "values" (list .Values.a (dict "app" "demo")) "context" $) | nindent 4 }}
+                  annotations:
+                    {{- include "law.render" (dict "values" (list .Values.b (dict "x" "1")) "context" $) | nindent 4 }}
+                spec:
+                  replicas: {{ .Values.replicas }}
+                  selector:
+                    matchLabels:
+                      app: demo
+                  template:
+                    metadata:
+                      labels:
+                        {{- include "law.render" (dict "values" (list .Values.c (dict "app" "demo")) "context" $) | nindent 8 }}
+                      annotations:
+                        {{- include "law.render" (dict "values" (list .Values.d (dict "y" "2")) "context" $) | nindent 8 }}
+                    spec:
+                      nodeSelector:
+                        {{- include "law.render" (dict "values" (list .Values.e (dict "os" "linux")) "context" $) | nindent 8 }}
+                      containers:
+                        - name: c
+                          image: busybox
+                          env:
+                            - name: EXTRA
+                              value: {{ include "law.render" (dict "values" (list .Values.f (dict "z" "3")) "context" $) | quote }}
+            "#},
+        ),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "plain maps with integer replicas",
+            json!({
+                "a": {"k1": "v1"}, "b": {"k2": "v2"}, "c": {"k3": "v3"},
+                "d": {"k4": "v4"}, "e": {"k5": "v5"}, "f": {"k6": "v6"},
+                "replicas": 2
+            }),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "plain maps with string replicas rejected by Deployment schema",
+            json!({
+                "a": {"k1": "v1"}, "b": {"k2": "v2"}, "c": {"k3": "v3"},
+                "d": {"k4": "v4"}, "e": {"k5": "v5"}, "f": {"k6": "v6"},
+                "replicas": "bad"
+            }),
+        )],
+        false,
+    )
+}
+
+/// Bitnami `common.tplvalues.merge` piped into `common.tplvalues.render` must keep `contains "{{"`
+/// action-free certification so subsequent fields in the same template (openldap-stack-ha
+/// `serviceaccount.yaml` `automountServiceAccountToken`) and later templates (mariadb-galera
+/// `pdb.yaml` -> `extra-list.yaml`) do not lose placement or record a false `not(guard)` validity.
+const BITNAMI_MERGE_HELPERS: &str = indoc! {r#"
+    {{- define "common.tplvalues.render" -}}
+    {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) }}
+    {{- if contains "{{" (toJson .value) }}
+      {{- tpl $value .context }}
+    {{- else }}
+      {{- $value }}
+    {{- end }}
+    {{- end -}}
+    {{- define "common.tplvalues.merge" -}}
+    {{- $dst := dict -}}
+    {{- range .values -}}
+    {{- $dst = include "common.tplvalues.render" (dict "value" . "context" $.context) | fromYaml | merge $dst -}}
+    {{- end -}}
+    {{ $dst | toYaml }}
+    {{- end -}}
+"#};
+
+/// `merge` followed by `toYaml` + `common.tplvalues.render` must preserve action-freeness and
+/// keep downstream field placements and later templates' range requirements intact.
+#[test]
+fn merge1_bitnami_merge_then_render_preserves_action_free_and_downstream_fields() -> eyre::Result<()>
+{
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                serviceAccount:
+                  create: true
+                  annotations: {}
+                  automountServiceAccountToken: false
+                commonAnnotations: {}
+                pdb:
+                  create: true
+                podLabels: {}
+                commonLabels: {}
+                extraDeploy: []
+            "},
+        ),
+        ("templates/_helpers.tpl", BITNAMI_MERGE_HELPERS),
+        (
+            "templates/serviceaccount.yaml",
+            indoc! {r#"
+                {{- if .Values.serviceAccount.create -}}
+                apiVersion: v1
+                kind: ServiceAccount
+                metadata:
+                  name: demo
+                  {{- if or .Values.serviceAccount.annotations .Values.commonAnnotations }}
+                  {{- $annotations := include "common.tplvalues.merge" (dict "values" (list .Values.serviceAccount.annotations .Values.commonAnnotations) "context" .) }}
+                  annotations: {{- include "common.tplvalues.render" (dict "value" $annotations "context" $) | nindent 4 }}
+                  {{- end }}
+                automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+                {{- end -}}
+            "#},
+        ),
+        (
+            "templates/pdb.yaml",
+            indoc! {r#"
+                {{- if .Values.pdb.create }}
+                apiVersion: policy/v1
+                kind: PodDisruptionBudget
+                metadata:
+                  name: demo
+                spec:
+                  maxUnavailable: 1
+                  {{- $podLabels := include "common.tplvalues.merge" (dict "values" (list .Values.podLabels .Values.commonLabels) "context" .) }}
+                  selector:
+                    matchLabels:
+                      {{- merge (pick (include "common.tplvalues.render" (dict "value" $podLabels "context" $) | fromYaml) "app") (dict "app" "demo") | toYaml | nindent 6 }}
+                {{- end }}
+            "#},
+        ),
+        (
+            "templates/extra.yaml",
+            indoc! {r#"
+                {{- range .Values.extraDeploy }}
+                ---
+                {{ include "common.tplvalues.render" (dict "value" . "context" $) }}
+                {{- end }}
+            "#},
+        ),
+    ])?;
+    let base = |annotations: Value, token: Value, extra: Value| {
+        json!({
+            "serviceAccount": {"create": true, "annotations": annotations, "automountServiceAccountToken": token},
+            "commonAnnotations": {},
+            "pdb": {"create": true},
+            "podLabels": {},
+            "commonLabels": {},
+            "extraDeploy": extra
+        })
+    };
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "defaults render cleanly",
+            base(json!({}), json!(false), json!([])),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "non-bool automountServiceAccountToken rejected by ServiceAccount schema",
+                base(json!({}), json!("bad"), json!([])),
+            ),
+            (
+                "non-bool automountServiceAccountToken rejected even with action-free merged annotations",
+                base(json!({"foo": "bar"}), json!("bad"), json!([])),
+            ),
+            (
+                "false extraDeploy rejected by range even when pdb.create is true",
+                base(json!({}), json!(false), json!(false)),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Many earlier templates establishing survival guards must not bloat or drop a later template's
+/// YAML lexical parse failure proof (Helm 4.2.3 receipt in
+/// `transfer/helm-receipts/merge-semantics/merge1-survival-isolation.txt`).
+#[test]
+fn merge1_earlier_file_survivals_do_not_drop_later_yaml_failure_proofs() -> eyre::Result<()> {
+    let mut values = String::from("name: ok\n");
+    let mut owned_files = Vec::new();
+    for index in 0..24 {
+        let _ = writeln!(values, "g{index}: false\np{index}: ok");
+        let path = format!("templates/z{index:02}.yaml");
+        let source = formatdoc! {r#"
+            {{{{- if .Values.g{index} }}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: "{{{{ .Values.p{index} }}}}"
+            {{{{- end }}}}
+        "#};
+        owned_files.push((path, source));
+    }
+    let later = indoc! {r"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+          labels:
+            app.kubernetes.io/component: {{ .Values.name }}
+    "};
+    let mut files: Vec<(&str, &str)> = vec![
+        ("Chart.yaml", CHART),
+        ("values.yaml", values.as_str()),
+        ("templates/a-later.yaml", later),
+    ];
+    for (path, source) in &owned_files {
+        files.push((path.as_str(), source.as_str()));
+    }
+    let schema = law_schema(&files)?;
+    let mut base = serde_json::Map::new();
+    base.insert("name".to_owned(), json!("ok"));
+    for index in 0..24 {
+        base.insert(format!("g{index}"), json!(false));
+        base.insert(format!("p{index}"), json!("ok"));
+    }
+    let mut bad = base.clone();
+    bad.insert("name".to_owned(), json!([{}]));
+    assert_helm_verdicts(
+        &schema,
+        &[("valid plain label scalar", Value::Object(base))],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "sequence containing map breaks YAML flow syntax",
+            Value::Object(bad),
+        )],
+        false,
+    )
+}
+
+/// Real Helm 4.2.3 (`sigs.k8s.io/yaml` + `go.yaml.in/yaml/v2`) applies YAML 1.1 scalar coercion
+/// to unquoted mapping keys too: `yes:` decodes to `"true"`, `010:` to `"8"`, while quoted
+/// `"yes":` / `'yes':` stays `"yes"`. A schema must neither falsely assert `hasKey $m "yes"` on
+/// an unquoted `yes:` key nor miss constraints routed through `index $m "true"` / `index $m "8"`.
+#[test]
+fn merge1_fix_from_yaml_coerces_unquoted_yaml11_mapping_keys() -> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "demo.cfg" -}}
+        yes: {{ .Values.replicas }}
+        010: {{ .Values.port }}
+        'it''s': {{ .Values.label | quote }}
+        {{- end -}}
+    "#};
+    let manifest = indoc! {r#"
+        {{- $cfg := include "demo.cfg" . | fromYaml -}}
+        {{- if hasKey $cfg "yes" -}}
+        {{- fail "unquoted yes must coerce to true, not stay yes" -}}
+        {{- end -}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+          labels:
+            app: {{ index $cfg "it's" | quote }}
+        spec:
+          replicas: {{ index $cfg "true" }}
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+            spec:
+              containers:
+                - name: app
+                  image: nginx
+                  ports:
+                    - containerPort: {{ index $cfg "8" }}
+    "#};
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                replicas: 1
+                port: 80
+                label: ok
+            "},
+        ),
+        ("templates/_helpers.tpl", helpers),
+        ("templates/deploy.yaml", manifest),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "valid values pass without false hasKey yes abort",
+            json!({ "replicas": 2, "port": 8080, "label": "web" }),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "boolean replicas routed via coerced true key is rejected",
+                json!({ "replicas": true, "port": 8080, "label": "web" }),
+            ),
+            (
+                "non-integer float port routed via octal 010 -> 8 key is rejected",
+                json!({ "replicas": 2, "port": 1.5, "label": "web" }),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Cross-type stringified-key collisions (`yes:` + `"true":` or `1:` + `"1":`) iterate a Go
+/// `map[interface{}]interface{}` in nondeterministic order, and `null:` / `~:` keys return a
+/// `fromYaml` error map; the decoder must widen rather than assert a fabricated key or winner.
+#[test]
+fn merge1_fix_from_yaml_widens_on_cross_type_key_collision_and_null_key() -> eyre::Result<()> {
+    let collision_helpers = indoc! {r#"
+        {{- define "demo.collide" -}}
+        yes: 1
+        "true": {{ .Values.x }}
+        {{- end -}}
+    "#};
+    let collision_manifest = indoc! {r#"
+        {{- $cfg := include "demo.collide" . | fromYaml -}}
+        {{- if eq (toString (index $cfg "true")) "1" -}}
+        {{- fail "boom" -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+    "#};
+    let collision_schema = law_schema(&[
+        ("Chart.yaml", CHART),
+        ("values.yaml", "x: 2\n"),
+        ("templates/_helpers.tpl", collision_helpers),
+        ("templates/cm.yaml", collision_manifest),
+    ])?;
+    assert_helm_verdicts(
+        &collision_schema,
+        &[(
+            "nondeterministic bool/string key collision widens instead of rejecting",
+            json!({ "x": 2 }),
+        )],
+        true,
+    )?;
+
+    let null_helpers = indoc! {r#"
+        {{- define "demo.nullkey" -}}
+        null: {{ .Values.x }}
+        {{- end -}}
+    "#};
+    let null_manifest = indoc! {r#"
+        {{- $cfg := include "demo.nullkey" . | fromYaml -}}
+        {{- if hasKey $cfg "null" -}}
+        {{- fail "real Helm rejects null keys instead of producing a literal null key" -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+    "#};
+    let null_schema = law_schema(&[
+        ("Chart.yaml", CHART),
+        ("values.yaml", "x: ok\n"),
+        ("templates/_helpers.tpl", null_helpers),
+        ("templates/cm.yaml", null_manifest),
+    ])?;
+    assert_helm_verdicts(
+        &null_schema,
+        &[(
+            "null key does not falsely assert hasKey null",
+            json!({ "x": "ok" }),
+        )],
+        true,
+    )
+}
+
+/// Real Helm 4.2.3 `fromYaml` does not run `SplitManifests`: `---oops` at line start (either at
+/// document start or mid-mapping) stays part of the key `"---oops"`, not a `---` separator that
+/// strips the prefix into `"oops"` or splits the document.
+#[test]
+fn merge1_fix_from_yaml_keeps_dash_oops_as_mapping_key() -> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "demo.lead" -}}
+        ---oops: {{ .Values.leadReplicas }}
+        {{- end -}}
+        {{- define "demo.mid" -}}
+        a: 1
+        ---oops: {{ .Values.midReplicas }}
+        {{- end -}}
+    "#};
+    let manifest = indoc! {r#"
+        {{- $lead := include "demo.lead" . | fromYaml -}}
+        {{- $mid := include "demo.mid" . | fromYaml -}}
+        {{- if or (hasKey $lead "oops") (hasKey $mid "oops") -}}
+        {{- fail "---oops must not be stripped into oops" -}}
+        {{- end -}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+        spec:
+          replicas: {{ index $lead "---oops" }}
+          revisionHistoryLimit: {{ index $mid "---oops" }}
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+            spec:
+              containers:
+                - name: app
+                  image: nginx
+    "#};
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                leadReplicas: 1
+                midReplicas: 2
+            "},
+        ),
+        ("templates/_helpers.tpl", helpers),
+        ("templates/deploy.yaml", manifest),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "valid replicas through ---oops keys pass without false oops abort",
+            json!({ "leadReplicas": 3, "midReplicas": 5 }),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "boolean leadReplicas via leading ---oops key is rejected",
+                json!({ "leadReplicas": true, "midReplicas": 5 }),
+            ),
+            (
+                "non-integer float midReplicas via mid-mapping ---oops key is rejected",
+                json!({ "leadReplicas": 3, "midReplicas": 1.5 }),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Real Helm 4.2.3 `fromYaml` reads only the first YAML document: a real `---` separator ends the
+/// first document (ignoring later documents), a conditional first document that becomes empty lets
+/// the second document become the first, and plain `---` / `...` values stay strings.
+#[test]
+fn merge1_fix_from_yaml_respects_document_boundaries_and_plain_dash_values() -> eyre::Result<()> {
+    let multi_helpers = indoc! {r#"
+        {{- define "demo.multi" -}}
+        a: {{ .Values.replicas }}
+        dashes: ---
+        dots: ...
+        ---
+        b: {{ .Values.ignored }}
+        {{- end -}}
+    "#};
+    let multi_manifest = indoc! {r#"
+        {{- $multi := include "demo.multi" . | fromYaml -}}
+        {{- if or (ne (toString (index $multi "dashes")) "---") (ne (toString (index $multi "dots")) "...") -}}
+        {{- fail "plain --- and ... values must decode as strings" -}}
+        {{- end -}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+        spec:
+          replicas: {{ index $multi "a" }}
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+            spec:
+              containers:
+                - name: app
+                  image: nginx
+    "#};
+    let multi_schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                replicas: 1
+                ignored: x
+            "},
+        ),
+        ("templates/_helpers.tpl", multi_helpers),
+        ("templates/deploy.yaml", multi_manifest),
+    ])?;
+    assert_helm_verdicts(
+        &multi_schema,
+        &[(
+            "valid values ignore second document and decode plain --- / ... strings",
+            json!({ "replicas": 2, "ignored": "anything" }),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &multi_schema,
+        &[(
+            "boolean replicas in first document is rejected",
+            json!({ "replicas": true, "ignored": "x" }),
+        )],
+        false,
+    )
+}
+
+/// Real Helm 4.2.3 `fromYaml` promotes the second document when a conditional first document
+/// renders empty, while ignoring the second document whenever the first document is non-empty.
+#[test]
+fn merge1_fix_from_yaml_promotes_second_document_when_first_is_empty() -> eyre::Result<()> {
+    let opt_helpers = indoc! {r#"
+        {{- define "demo.opt" -}}
+        {{- if .Values.firstDoc }}
+        a: 1
+        {{- end }}
+        ---
+        b: {{ .Values.secondReplicas }}
+        {{- end -}}
+    "#};
+    let opt_manifest = indoc! {r#"
+        {{- $opt := include "demo.opt" . | fromYaml -}}
+        {{- if and .Values.firstDoc (hasKey $opt "b") -}}
+        {{- fail "firstDoc true must ignore second document" -}}
+        {{- end -}}
+        {{- if and (not .Values.firstDoc) (hasKey $opt "a") -}}
+        {{- fail "firstDoc false must promote second document" -}}
+        {{- end -}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+        spec:
+          {{- if not .Values.firstDoc }}
+          revisionHistoryLimit: {{ index $opt "b" }}
+          {{- end }}
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+            spec:
+              containers:
+                - name: app
+                  image: nginx
+    "#};
+    let opt_schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                firstDoc: true
+                secondReplicas: 2
+            "},
+        ),
+        ("templates/_helpers.tpl", opt_helpers),
+        ("templates/deploy.yaml", opt_manifest),
+    ])?;
+    assert_helm_verdicts(
+        &opt_schema,
+        &[
+            (
+                "valid values with firstDoc true ignore second document",
+                json!({ "firstDoc": true, "secondReplicas": "ignored" }),
+            ),
+            (
+                "valid values with firstDoc false promote second document",
+                json!({ "firstDoc": false, "secondReplicas": 4 }),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &opt_schema,
+        &[(
+            "non-integer float secondReplicas when firstDoc false promotes doc 2 is rejected",
+            json!({ "firstDoc": false, "secondReplicas": 1.5 }),
+        )],
+        false,
+    )
+}
+
+/// Real Helm 4.2.3 receipts `sol_omit_splice` & `sol_cond_omit_splice`: an absent or
+/// conditionally absent field in a serialized closed map emits no YAML key, so splicing `toYaml`
+/// after an earlier literal key preserves that earlier key instead of deleting it.
+#[test]
+fn merge1_fix_closed_map_splice_preserves_earlier_keys_on_absent_fields() -> eyre::Result<()> {
+    let omit_manifest = indoc! {r#"
+        {{- $m := omit (dict "kept" "ignored" "other" .Values.sample) "kept" -}}
+        {{- $d := printf "kept: original\n%s" (toYaml $m) | fromYaml -}}
+        {{- if and .Values.stop (not (hasKey $d "kept")) -}}
+          {{- fail "bad" -}}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+    "#};
+    let omit_schema = law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                sample: ok
+                stop: true
+            "},
+        ),
+        ("templates/cm.yaml", omit_manifest),
+    ])?;
+    assert_helm_verdicts(
+        &omit_schema,
+        &[(
+            "omitted key in spliced map preserves earlier literal key (Helm 4.2.3 exit 0)",
+            json!({ "sample": "ok", "stop": true }),
+        )],
+        true,
+    )?;
+
+    let cond_manifest = indoc! {r#"
+        {{- $m := dict "other" .Values.sample -}}
+        {{- if .Values.override -}}
+          {{- $_ := set $m "kept" "overridden" -}}
+        {{- end -}}
+        {{- $d := printf "kept: original\n%s" (toYaml $m) | fromYaml -}}
+        {{- if and (not .Values.override) (ne (index $d "kept") "original") -}}
+          {{- fail "conditional absent field must keep original" -}}
+        {{- end }}
+        {{- if and .Values.override (ne (index $d "kept") "overridden") -}}
+          {{- fail "conditional present field must overwrite original" -}}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+    "#};
+    let cond_schema = law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                sample: ok
+                override: false
+            "},
+        ),
+        ("templates/cm.yaml", cond_manifest),
+    ])?;
+    assert_helm_verdicts(
+        &cond_schema,
+        &[
+            (
+                "conditional absent arm keeps original key value",
+                json!({ "sample": "ok", "override": false }),
+            ),
+            (
+                "conditional present arm overwrites original key value",
+                json!({ "sample": "ok", "override": true }),
+            ),
+        ],
+        true,
+    )
+}
+
+/// Real Helm 4.2.3 receipts `opus_y_key_default` & `opus_double_sep_empty`:
+/// - unquoted `y:` coerces to `"true"`, so `$c.y | default 1` always renders `1` even for
+///   `replicas: true`;
+/// - leading `---\n---\na: ...` has an empty first document `{}`, so `$c.a | default 1` always
+///   renders `1` even for `replicas: true`.
+#[test]
+fn merge1_fix_unquoted_y_key_and_double_leading_sep_do_not_falsely_reject() -> eyre::Result<()> {
+    let y_tmpl = indoc! {r#"
+        {{- define "cfg" -}}
+        y: {{ .Values.replicas }}
+        {{- end -}}
+        {{- $c := include "cfg" . | fromYaml -}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+        spec:
+          replicas: {{ $c.y | default 1 }}
+    "#};
+    let y_schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        ("values.yaml", "replicas: 1\n"),
+        ("templates/deploy.yaml", y_tmpl),
+    ])?;
+    assert_helm_verdicts(
+        &y_schema,
+        &[(
+            "unquoted y key coerces to true so $c.y is nil and default 1 renders",
+            json!({ "replicas": true }),
+        )],
+        true,
+    )?;
+
+    let sep_tmpl = indoc! {r#"
+        {{- define "cfg" -}}
+        ---
+        ---
+        a: {{ .Values.replicas }}
+        {{- end -}}
+        {{- $c := include "cfg" . | fromYaml -}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+        spec:
+          replicas: {{ $c.a | default 1 }}
+    "#};
+    let sep_schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        ("values.yaml", "replicas: 1\n"),
+        ("templates/deploy.yaml", sep_tmpl),
+    ])?;
+    assert_helm_verdicts(
+        &sep_schema,
+        &[(
+            "double leading --- leaves an empty first document so $c.a is nil",
+            json!({ "replicas": true }),
+        )],
+        true,
+    )
+}
+
+/// Double-quoted holes with no `.Values` inputs (such as `.Files.Get`) must not be asserted as
+/// verbatim equal to the raw text, because YAML double-quoted decoding folds newlines and
+/// interprets escapes.
+#[test]
+fn merge1_fix_quoted_hole_without_values_inputs_does_not_claim_verbatim_equality()
+-> eyre::Result<()> {
+    let manifest = indoc! {r#"
+        {{- $raw := .Files.Get "data.txt" -}}
+        {{- $cfg := printf "k: \"%s\"\n" $raw | fromYaml -}}
+        {{- if and .Values.check (eq $cfg.k $raw) -}}
+          {{- fail "folded newline must not falsely equal raw" -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+    "#};
+    let schema = law_schema(&[
+        ("Chart.yaml", CHART),
+        ("values.yaml", "check: true\n"),
+        (
+            "data.txt",
+            indoc! {"
+                line1
+                line2
+            "}
+            .trim_end(),
+        ),
+        ("templates/cm.yaml", manifest),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "Files.Get inside double quotes folds newline in YAML so raw equality does not abort",
+            json!({ "check": true }),
+        )],
+        true,
+    )
+}
+
+/// Real Helm 4.2.3 receipt `item3_approx_lexical_guard`: when a layout's combined validity and
+/// lexical-preservation guard contains an approximation (here from `.Files.Get` inside a quoted
+/// scalar hole), the decoder must widen instead of falling back to bare `layout.condition` and
+/// dropping the lexical-preservation proof.
+#[test]
+fn merge1_fix_approximate_validity_guard_widens_instead_of_dropping_preservation()
+-> eyre::Result<()> {
+    let manifest = indoc! {r#"
+        {{- define "cfg" -}}
+        b: 1
+        a: "{{- if eq (.Files.Get "mode.txt") "raw" }}{{ .Values.raw }}{{- else }}ok{{- end }}"
+        {{- end -}}
+        {{- $c := include "cfg" . | fromYaml -}}
+        {{- if and .Values.check (eq (toString $c.b) "1") -}}
+          {{- fail "must not assume lexical preservation when guard is approximate" -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+    "#};
+    let schema = law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                raw: ok
+                check: true
+            "},
+        ),
+        ("mode.txt", "raw"),
+        ("templates/cm.yaml", manifest),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "quote-breaking raw value makes fromYaml fail into Error map so $c.b != 1 (Helm exit 0)",
+            json!({ "raw": "\"\nb: 2\n#", "check": true }),
+        )],
+        true,
+    )
+}

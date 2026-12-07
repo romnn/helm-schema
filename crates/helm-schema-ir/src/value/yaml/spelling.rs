@@ -360,7 +360,8 @@ impl SpellingTransfer {
             || decision.when_true.contains_approximation()
             || decision.when_false.contains_approximation()
         {
-            let mut common = Spellings::unknown();
+            let mut known = Vec::new();
+            let mut covered = Vec::new();
             for mut arm in yes.known {
                 if let Some(other) = no
                     .known
@@ -370,10 +371,19 @@ impl SpellingTransfer {
                     arm.condition = self
                         .memo
                         .normalize(Predicate::all(vec![arm.condition, other.condition.clone()]));
-                    common.known.push(arm);
+                    if arm.condition != Predicate::False {
+                        covered.push(arm.condition.clone());
+                        known.push(arm);
+                    }
                 }
             }
-            return common;
+            let covered = self.memo.normalize(Predicate::Or(covered));
+            let unknown = self.memo.normalize(Predicate::Or(vec![
+                yes.unknown,
+                no.unknown,
+                covered.negated(),
+            ]));
+            return Spellings { known, unknown };
         }
         let mut view = Spellings {
             known: Vec::new(),

@@ -1,6 +1,7 @@
 mod algebra;
 mod consumption;
 mod control;
+mod decode_yaml;
 pub(crate) use consumption::{
     Consumption, ConsumptionDomain, ConsumptionKey, FrozenConsumption, GuardImports, GuardWalk,
     RequirementGuardInterner, RequirementIdentities, RequirementOrderKey,
@@ -976,9 +977,10 @@ pub(crate) struct DocumentExecution {
     placement: yaml::FilePlacement,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum FileOutput {
     Manifest,
+    YamlDocument,
     Text,
 }
 

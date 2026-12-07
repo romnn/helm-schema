@@ -1267,6 +1267,19 @@ impl TryFrom<&Guard> for ConditionalGuard {
                 path: path.clone(),
                 pattern: pattern.clone(),
             },
+            Guard::NotMatchesPattern { path, pattern } => Self::AllOf(
+                vec![
+                    Self::TypeIs {
+                        path: path.clone(),
+                        schema_type: "string".to_owned(),
+                    },
+                    Self::Not(Arc::new(Self::MatchesPattern {
+                        path: path.clone(),
+                        pattern: pattern.clone(),
+                    })),
+                ]
+                .into(),
+            ),
             Guard::MatchesValue { path, pattern } => Self::MatchesValue {
                 path: path.clone(),
                 pattern: Arc::clone(pattern),
@@ -1346,7 +1359,6 @@ impl TryFrom<&Guard> for ConditionalGuard {
             Guard::MatchesPattern {
                 templated: true, ..
             }
-            | Guard::NotMatchesPattern { .. }
             | Guard::RangeKeyPrefix { .. }
             | Guard::RangeKeyEquals { .. }
             | Guard::RangeKeyMatches { .. }

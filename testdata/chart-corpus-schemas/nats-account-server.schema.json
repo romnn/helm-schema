@@ -21,15 +21,18 @@
             "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
           },
           {
+            "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
+          },
+          {
             "properties": {
               "accountserver": {
                 "properties": {
-                  "image": {
+                  "pullPolicy": {
                     "type": "object"
                   }
                 },
                 "required": [
-                  "image"
+                  "pullPolicy"
                 ],
                 "type": "object"
               }
@@ -51,7 +54,7 @@
             "additionalProperties": {},
             "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
             "properties": {
-              "image": {
+              "pullPolicy": {
                 "$ref": "#/definitions/constrains~1configMap.name~1not~1object"
               }
             }
@@ -126,45 +129,6 @@
                     }
                   }
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@10"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@10"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "operator": {
-            "additionalProperties": {},
-            "properties": {
-              "operatorjwt": {
-                "$ref": "#/definitions/constrains~1configMap.name@2"
               }
             }
           }
@@ -260,200 +224,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "pullPolicy": {
-                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20@2"
-                          }
-                        },
-                        "required": [
-                          "pullPolicy"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "pullPolicy": {
-                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x25"
-                          }
-                        },
-                        "required": [
-                          "pullPolicy"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "pullPolicy": {
-                            "$ref": "#/definitions/constrains~1name~1anyOf~1array@2"
-                          }
-                        },
-                        "required": [
-                          "pullPolicy"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "pullPolicy": {
-                            "$ref": "#/definitions/constrains~1name~1anyOf~1array"
-                          }
-                        },
-                        "required": [
-                          "pullPolicy"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "pullPolicy": {
-                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20"
-                          }
-                        },
-                        "required": [
-                          "pullPolicy"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "pullPolicy": {
-                            "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object"
-                          }
-                        },
-                        "required": [
-                          "pullPolicy"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "pullPolicy": {
-                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x5b"
-                          }
-                        },
-                        "required": [
-                          "pullPolicy"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1accountserver+accountserver.pullPolicy@2"
-                      },
-                      {
-                        "properties": {
-                          "accountserver": {
-                            "properties": {
-                              "pullPolicy": {
-                                "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object@3"
-                              }
-                            },
-                            "required": [
-                              "pullPolicy"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "accountserver"
-                        ],
-                        "type": "object"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1accountserver+accountserver.pullPolicy"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1accountserver.pullPolicy@2"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1operator+operator=null"
               },
               {
@@ -498,17 +268,195 @@
                 "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
               },
               {
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
+              },
+              {
                 "anyOf": [
                   {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "pullPolicy": {
+                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20@2"
+                          }
+                        },
+                        "required": [
+                          "pullPolicy"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "pullPolicy": {
+                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x25"
+                          }
+                        },
+                        "required": [
+                          "pullPolicy"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "pullPolicy": {
+                            "$ref": "#/definitions/constrains~1name~1anyOf~1array@3"
+                          }
+                        },
+                        "required": [
+                          "pullPolicy"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "pullPolicy": {
+                            "$ref": "#/definitions/constrains~1name~1anyOf~1array"
+                          }
+                        },
+                        "required": [
+                          "pullPolicy"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "pullPolicy": {
+                            "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object"
+                          }
+                        },
+                        "required": [
+                          "pullPolicy"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "pullPolicy": {
+                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x5b"
+                          }
+                        },
+                        "required": [
+                          "pullPolicy"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "pullPolicy": {
+                            "$ref": "#/definitions/constrains~1name~1anyOf~1array@2"
+                          }
+                        },
+                        "required": [
+                          "pullPolicy"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1accountserver+accountserver.pullPolicy@2"
+                      },
+                      {
+                        "properties": {
+                          "accountserver": {
+                            "properties": {
+                              "pullPolicy": {
+                                "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object@3"
+                              }
+                            },
+                            "required": [
+                              "pullPolicy"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "accountserver"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
                     "$ref": "#/definitions/constrains~1accountserver+accountserver.pullPolicy"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "pullPolicy": {
+                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20"
+                          }
+                        },
+                        "required": [
+                          "pullPolicy"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
                   },
                   {
                     "$ref": "#/definitions/constrains~1accountserver.pullPolicy@2"
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
               }
             ]
           },
@@ -530,176 +478,20 @@
                 "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
               },
               {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "image": {
-                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x25"
-                          }
-                        },
-                        "required": [
-                          "image"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "image": {
-                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20@2"
-                          }
-                        },
-                        "required": [
-                          "image"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "image": {
-                            "$ref": "#/definitions/constrains~1name~1anyOf~1array"
-                          }
-                        },
-                        "required": [
-                          "image"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "image": {
-                            "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object"
-                          }
-                        },
-                        "required": [
-                          "image"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "image": {
-                            "$ref": "#/definitions/constrains~1name~1anyOf~1array@2"
-                          }
-                        },
-                        "required": [
-                          "image"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1accountserver+accountserver.image"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "properties": {
-                          "accountserver": {
-                            "properties": {
-                              "image": {
-                                "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object@3"
-                              }
-                            },
-                            "required": [
-                              "image"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "accountserver"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image@2"
-                      }
-                    ]
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "image": {
-                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20"
-                          }
-                        },
-                        "required": [
-                          "image"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "image": {
-                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x5b"
-                          }
-                        },
-                        "required": [
-                          "image"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1accountserver.image@2"
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
               },
               {
                 "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1accountserver+accountserver.pullPolicy"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1accountserver.pullPolicy@2"
+                  }
+                ]
               }
             ]
           },
@@ -779,6 +571,26 @@
               {
                 "anyOf": [
                   {
+                    "$ref": "#/definitions/constrains~1nats.credentials.secret.name@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nats.credentials+nats.credentials.secret+nats.credentials.secret.name"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats:t"
+              },
+              {
+                "anyOf": [
+                  {
                     "properties": {
                       "nats": {
                         "properties": {
@@ -839,7 +651,7 @@
                           "credentials": {
                             "properties": {
                               "secret": {
-                                "$ref": "#/definitions/constrains~1name@10"
+                                "$ref": "#/definitions/constrains~1name@4"
                               }
                             },
                             "required": [
@@ -893,6 +705,60 @@
                           "credentials": {
                             "properties": {
                               "secret": {
+                                "$ref": "#/definitions/constrains~1name@14"
+                              }
+                            },
+                            "required": [
+                              "secret"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "credentials"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "nats"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "nats": {
+                        "properties": {
+                          "credentials": {
+                            "properties": {
+                              "secret": {
+                                "$ref": "#/definitions/constrains~1name@5"
+                              }
+                            },
+                            "required": [
+                              "secret"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "credentials"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "nats"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "nats": {
+                        "properties": {
+                          "credentials": {
+                            "properties": {
+                              "secret": {
                                 "$ref": "#/definitions/constrains~1name@13"
                               }
                             },
@@ -912,6 +778,9 @@
                       "nats"
                     ],
                     "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nats.credentials.secret.name@2"
                   },
                   {
                     "properties": {
@@ -941,36 +810,6 @@
                     "type": "object"
                   },
                   {
-                    "properties": {
-                      "nats": {
-                        "properties": {
-                          "credentials": {
-                            "properties": {
-                              "secret": {
-                                "$ref": "#/definitions/constrains~1name@4"
-                              }
-                            },
-                            "required": [
-                              "secret"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "credentials"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "nats"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nats.credentials.secret.name@2"
-                  },
-                  {
                     "$ref": "#/definitions/constrains~1nats.credentials+nats.credentials.secret+nats.credentials.secret.name"
                   },
                   {
@@ -982,7 +821,7 @@
                               "credentials": {
                                 "properties": {
                                   "secret": {
-                                    "$ref": "#/definitions/constrains~1name@6"
+                                    "$ref": "#/definitions/constrains~1name@7"
                                   }
                                 },
                                 "required": [
@@ -1006,26 +845,6 @@
                         "$ref": "#/definitions/constrains~1nats.credentials.secret+nats.credentials.secret.name"
                       }
                     ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nats:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1nats.credentials.secret.name@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nats.credentials+nats.credentials.secret+nats.credentials.secret.name"
                   }
                 ]
               }
@@ -1106,6 +925,9 @@
                 "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
               },
               {
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
+              },
+              {
                 "anyOf": [
                   {
                     "$ref": "#/definitions/constrains~1accountserver+accountserver.image"
@@ -1114,16 +936,287 @@
                     "$ref": "#/definitions/constrains~1accountserver.image@2"
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
               },
               {
                 "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "image": {
+                            "$ref": "#/definitions/constrains~1name~1anyOf~1array@2"
+                          }
+                        },
+                        "required": [
+                          "image"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "image": {
+                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x25"
+                          }
+                        },
+                        "required": [
+                          "image"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "image": {
+                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20@2"
+                          }
+                        },
+                        "required": [
+                          "image"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "image": {
+                            "$ref": "#/definitions/constrains~1name~1anyOf~1array"
+                          }
+                        },
+                        "required": [
+                          "image"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "image": {
+                            "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object"
+                          }
+                        },
+                        "required": [
+                          "image"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "image": {
+                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20"
+                          }
+                        },
+                        "required": [
+                          "image"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "properties": {
+                          "accountserver": {
+                            "properties": {
+                              "image": {
+                                "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object@3"
+                              }
+                            },
+                            "required": [
+                              "image"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "accountserver"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image@2"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1accountserver+accountserver.image"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "image": {
+                            "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x5b"
+                          }
+                        },
+                        "required": [
+                          "image"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "image": {
+                            "$ref": "#/definitions/constrains~1name~1anyOf~1array@3"
+                          }
+                        },
+                        "required": [
+                          "image"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1accountserver.image@2"
+                  }
+                ]
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-5"
+                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-6"
               },
               {
                 "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+1more@2"
@@ -1158,7 +1251,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-5"
+                "$ref": "#/definitions/constrains~1group-6"
               },
               {
                 "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+1more"
@@ -1187,70 +1280,6 @@
               },
               {
                 "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+1more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more"
               }
             ]
           },
@@ -1341,6 +1370,105 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@8"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@8"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "operator": {
+            "additionalProperties": {},
+            "properties": {
+              "operatorjwt": {
+                "$ref": "#/definitions/constrains~1configMap.name@2"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
+          },
+          {
+            "properties": {
+              "accountserver": {
+                "properties": {
+                  "pullPolicy": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "pullPolicy"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "accountserver"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "accountserver": {
+            "additionalProperties": {},
+            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
+            "properties": {
+              "pullPolicy": {
+                "$ref": "#/definitions/constrains~1configMap.name~1not~1array"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1operator:t"
       },
       "then": {
@@ -1355,6 +1483,25 @@
     {
       "if": {
         "allOf": [
+          {
+            "properties": {
+              "accountserver": {
+                "properties": {
+                  "image": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "image"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "accountserver"
+            ],
+            "type": "object"
+          },
           {
             "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
           },
@@ -1383,74 +1530,7 @@
             "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
             "properties": {
               "image": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-r-n"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configMap.name~1string@2"
-                  },
-                  {
-                    "description": "Container image name. More info: https://kubernetes.io/docs/concepts/containers/images This field is optional to allow higher level config management to default or override container images in workload controllers like Deployments and StatefulSets.",
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-a-za-z0-9-t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configMap.name~1object"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "pattern": "^[-?:]([ \\t]|$)"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@6"
-                      },
-                      {
-                        "not": {
-                          "pattern": "[ \\t]#"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@5"
-                      },
-                      {
-                        "not": {
-                          "pattern": ":[ \\t]|:$"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "[\\r\\n]"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@3"
-                      }
-                    ],
-                    "description": "Container image name. More info: https://kubernetes.io/docs/concepts/containers/images This field is optional to allow higher level config management to default or override container images in workload controllers like Deployments and StatefulSets.",
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-null-null-null"
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1configMap.name~1not~1array"
               }
             }
           }
@@ -1571,7 +1651,7 @@
                 "$ref": "#/definitions/constrains~1group-3"
               },
               {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@9"
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@8"
               }
             ]
           },
@@ -1590,7 +1670,7 @@
                 "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@9"
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@8"
               },
               {
                 "$ref": "#/definitions/constrains~1operator:t"
@@ -1609,118 +1689,6 @@
             "additionalProperties": {},
             "properties": {
               "systemaccountjwt": {
-                "$ref": "#/definitions/constrains~1configMap.name"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1nats+nats=null@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nats:t"
-          },
-          {
-            "properties": {
-              "nats": {
-                "properties": {
-                  "credentials": {
-                    "properties": {
-                      "secret": {
-                        "properties": {
-                          "name": {
-                            "type": "array"
-                          }
-                        },
-                        "required": [
-                          "name"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "secret"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "credentials"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "nats"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nats": {
-            "additionalProperties": {},
-            "properties": {
-              "credentials": {
-                "additionalProperties": {},
-                "properties": {
-                  "secret": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "name": {
-                        "$ref": "#/definitions/constrains~1configMap.name~1not~1array"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "operator": {
-            "additionalProperties": {},
-            "properties": {
-              "operatorjwt": {
                 "$ref": "#/definitions/constrains~1configMap.name"
               }
             }
@@ -1838,6 +1806,25 @@
                   "accountserver": {
                     "properties": {
                       "pullPolicy": {
+                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20"
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
                         "enum": [
                           true
                         ]
@@ -1901,25 +1888,6 @@
                     "properties": {
                       "pullPolicy": {
                         "type": "number"
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20"
                       }
                     },
                     "required": [
@@ -2071,6 +2039,158 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1nats+nats=null@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nats:t"
+          },
+          {
+            "properties": {
+              "nats": {
+                "properties": {
+                  "credentials": {
+                    "properties": {
+                      "secret": {
+                        "properties": {
+                          "name": {
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "name"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "secret"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "credentials"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "nats"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nats": {
+            "additionalProperties": {},
+            "properties": {
+              "credentials": {
+                "additionalProperties": {},
+                "properties": {
+                  "secret": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "name": {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1array"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@2"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "operator": {
+            "additionalProperties": {},
+            "properties": {
+              "operatorjwt": {
+                "$ref": "#/definitions/constrains~1configMap.name"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt:t+operator.operatorjwt=null+2more"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "operator": {
+                "additionalProperties": {},
+                "properties": {
+                  "operatorjwt": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "configMap": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "operator": {
+                "additionalProperties": {},
+                "properties": {
+                  "operatorjwt": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -2178,7 +2298,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@8"
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@7"
               },
               {
                 "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
@@ -2206,7 +2326,7 @@
                 "$ref": "#/definitions/constrains~1group-3"
               },
               {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@8"
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@7"
               }
             ]
           }
@@ -2224,6 +2344,202 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "accountserver": {
+            "additionalProperties": {},
+            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
+            "properties": {
+              "image": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-r-n"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configMap.name~1string@2"
+                  },
+                  {
+                    "description": "Container image name. More info: https://kubernetes.io/docs/concepts/containers/images This field is optional to allow higher level config management to default or override container images in workload controllers like Deployments and StatefulSets.",
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-a-za-z0-9-t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configMap.name~1object"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "pattern": "^[-?:]([ \\t]|$)"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@6"
+                      },
+                      {
+                        "not": {
+                          "pattern": "[ \\t]#"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@5"
+                      },
+                      {
+                        "not": {
+                          "pattern": ":[ \\t]|:$"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "[\\r\\n]"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMap.name~1not~1keywords~1pattern@3"
+                      }
+                    ],
+                    "description": "Container image name. More info: https://kubernetes.io/docs/concepts/containers/images This field is optional to allow higher level config management to default or override container images in workload controllers like Deployments and StatefulSets.",
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-null-null-null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "operator": {
+            "additionalProperties": {},
+            "properties": {
+              "operatorjwt": {
+                "$ref": "#/definitions/constrains~1configMap.name@3"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt:t+3more"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "operator": {
+                "additionalProperties": {},
+                "properties": {
+                  "systemaccountjwt": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "configMap": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "operator": {
+                "additionalProperties": {},
+                "properties": {
+                  "systemaccountjwt": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -2338,11 +2654,26 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+          },
+          {
             "properties": {
               "accountserver": {
                 "properties": {
                   "image": {
-                    "type": "array"
+                    "type": "object"
                   }
                 },
                 "required": [
@@ -2357,21 +2688,6 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
-          },
-          {
             "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
           }
         ]
@@ -2384,157 +2700,6 @@
             "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
             "properties": {
               "image": {
-                "$ref": "#/definitions/constrains~1configMap.name~1not~1array"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "operator": {
-            "additionalProperties": {},
-            "properties": {
-              "operatorjwt": {
-                "$ref": "#/definitions/constrains~1configMap.name@3"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1operator+operator.systemaccountjwt+operator.systemaccountjwt:t+3more"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "operator": {
-                "additionalProperties": {},
-                "properties": {
-                  "systemaccountjwt": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "configMap": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "operator": {
-                "additionalProperties": {},
-                "properties": {
-                  "systemaccountjwt": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
-          },
-          {
-            "properties": {
-              "accountserver": {
-                "properties": {
-                  "pullPolicy": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "pullPolicy"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "accountserver"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "accountserver": {
-            "additionalProperties": {},
-            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
-            "properties": {
-              "pullPolicy": {
                 "$ref": "#/definitions/constrains~1configMap.name~1not~1object"
               }
             }
@@ -2592,106 +2757,6 @@
                         }
                       }
                     }
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
-          },
-          {
-            "properties": {
-              "accountserver": {
-                "properties": {
-                  "pullPolicy": {
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "pullPolicy"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "accountserver"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "accountserver": {
-            "additionalProperties": {},
-            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
-            "properties": {
-              "pullPolicy": {
-                "$ref": "#/definitions/constrains~1configMap.name~1not~1array"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt:t+operator.operatorjwt=null+2more"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "operator": {
-                "additionalProperties": {},
-                "properties": {
-                  "operatorjwt": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "configMap": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "operator": {
-                "additionalProperties": {},
-                "properties": {
-                  "operatorjwt": {
-                    "type": "object"
                   }
                 }
               }
@@ -2771,25 +2836,6 @@
           "type": "object"
         },
         {
-          "properties": {
-            "accountserver": {
-              "properties": {
-                "image": {
-                  "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20@2"
-                }
-              },
-              "required": [
-                "image"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "accountserver"
-          ],
-          "type": "object"
-        },
-        {
           "$ref": "#/definitions/constrains~1accountserver.image"
         },
         {
@@ -2823,6 +2869,25 @@
             "accountserver": {
               "properties": {
                 "image": {
+                  "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20"
+                }
+              },
+              "required": [
+                "image"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "accountserver"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accountserver": {
+              "properties": {
+                "image": {
                   "type": "number"
                 }
               },
@@ -2845,6 +2910,25 @@
                   "enum": [
                     false
                   ]
+                }
+              },
+              "required": [
+                "image"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "accountserver"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accountserver": {
+              "properties": {
+                "image": {
+                  "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20@2"
                 }
               },
               "required": [
@@ -2916,35 +3000,16 @@
             "accountserver"
           ],
           "type": "object"
-        },
-        {
-          "properties": {
-            "accountserver": {
-              "properties": {
-                "image": {
-                  "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20"
-                }
-              },
-              "required": [
-                "image"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "accountserver"
-          ],
-          "type": "object"
         }
       ]
     },
-    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/array+null,boolean,number+object+string;pattern-x20-x2d": {
+    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/array+null,boolean,number+object+string;pattern-x20-x22": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1null,boolean,number"
         },
         {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20-x2d"
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20-x22"
         },
         {
           "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1array@3"
@@ -2954,13 +3019,13 @@
         }
       ]
     },
-    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/array+null,boolean,number+object+string;pattern-x20-x2d@2": {
+    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/array+null,boolean,number+object+string;pattern-x20-x22@2": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1null,boolean,number"
         },
         {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20-x2d"
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20-x22"
         },
         {
           "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1object@4"
@@ -2970,13 +3035,13 @@
         }
       ]
     },
-    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/array+null,boolean,number+object+string;pattern-x3a-x2d": {
+    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/array+null,boolean,number+object+string;pattern-x3a-x21": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1null,boolean,number"
         },
         {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x3a-x2d"
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x3a-x21"
         },
         {
           "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1object@4"
@@ -2986,13 +3051,13 @@
         }
       ]
     },
-    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/array+null,boolean,number+object+string;pattern-x3a-x2d@2": {
+    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/array+null,boolean,number+object+string;pattern-x3a-x21@2": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1null,boolean,number"
         },
         {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x3a-x2d"
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x3a-x21"
         },
         {
           "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1array@3"
@@ -3002,13 +3067,13 @@
         }
       ]
     },
-    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/array+null,boolean,number+object+string;pattern-x3a-x2d@3": {
+    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/array+null,boolean,number+object+string;pattern-x3a-x21@3": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1null,boolean,number"
         },
         {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x3a-x2d"
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x3a-x21"
         },
         {
           "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1array"
@@ -3018,98 +3083,98 @@
         }
       ]
     },
-    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/null,boolean,number+string;pattern-x20-x2d": {
+    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/null,boolean,number+string;pattern-x20-x22": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1null,boolean,number"
         },
         {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20-x2d"
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20-x22"
         }
       ]
     },
-    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/null,boolean,number+string;pattern-x3a-x2d": {
+    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/anyOf/null,boolean,number+string;pattern-x3a-x21": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1null,boolean,number"
         },
         {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x3a-x2d"
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x3a-x21"
         }
       ]
     },
     "constrains/accountserver+accountserver.image+accountserver.image=false+2more/array": {
       "items": {
-        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d"
+        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x22"
       },
       "type": "array"
     },
     "constrains/accountserver+accountserver.image+accountserver.image=false+2more/array@2": {
       "items": {
-        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1null,boolean,number+string;pattern-x20-x2d"
+        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1null,boolean,number+string;pattern-x20-x22"
       },
       "type": "array"
     },
     "constrains/accountserver+accountserver.image+accountserver.image=false+2more/array@3": {
       "items": {
-        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d@2"
+        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x22@2"
       },
       "type": "array"
     },
     "constrains/accountserver+accountserver.image+accountserver.image=false+2more/object": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@3"
+        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x21@3"
       },
       "propertyNames": {
-        "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x2d"
+        "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x22"
       },
       "type": "object"
     },
     "constrains/accountserver+accountserver.image+accountserver.image=false+2more/object@2": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d"
+        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x21"
       },
       "propertyNames": {
-        "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x2d"
+        "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x22"
       },
       "type": "object"
     },
     "constrains/accountserver+accountserver.image+accountserver.image=false+2more/object@3": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@2"
+        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x21@2"
       },
       "propertyNames": {
-        "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x2d"
+        "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x22"
       },
       "type": "object"
     },
     "constrains/accountserver+accountserver.image+accountserver.image=false+2more/object@4": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1null,boolean,number+string;pattern-x3a-x2d"
+        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1null,boolean,number+string;pattern-x3a-x21"
       },
       "propertyNames": {
-        "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x2d"
+        "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x22"
       },
       "type": "object"
     },
     "constrains/accountserver+accountserver.image+accountserver.image=false+2more/string;pattern-x20": {
-      "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
+      "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*)$",
       "type": "string"
     },
-    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/string;pattern-x20-x2d": {
-      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
+    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/string;pattern-x20-x22": {
+      "pattern": "^(?:(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*)$",
       "type": "string"
     },
     "constrains/accountserver+accountserver.image+accountserver.image=false+2more/string;pattern-x20@2": {
-      "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*)$",
+      "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*[\\x3a](?:[\\x3a])*)$",
       "type": "string"
     },
     "constrains/accountserver+accountserver.image+accountserver.image=false+2more/string;pattern-x20@3": {
       "pattern": "^(?:(?:[\\x20])*)$",
       "type": "string"
     },
-    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/string;pattern-x3a-x2d": {
-      "pattern": "^(?:(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
+    "constrains/accountserver+accountserver.image+accountserver.image=false+2more/string;pattern-x3a-x21": {
+      "pattern": "^(?:(?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e](?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*)$",
       "type": "string"
     },
     "constrains/accountserver+accountserver.image/allOf/not/object+object": {
@@ -3124,7 +3189,7 @@
             ]
           },
           "propertyNames": {
-            "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1anyOf~1string;pattern-x20-x2d"
+            "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1anyOf~1string;pattern-x20-x22"
           },
           "type": "object"
         },
@@ -3139,15 +3204,15 @@
           "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1null,boolean,number"
         },
         {
-          "pattern": "^(?:(?:(?:[\\x3a])*|(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*(?:|[\\x3a](?:[\\x3a])*)))$",
+          "pattern": "^(?:(?:(?:[\\x3a])*|(?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e](?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*(?:|[\\x3a](?:[\\x3a])*)))$",
           "type": "string"
         }
       ]
     },
-    "constrains/accountserver+accountserver.image/anyOf/string;pattern-x20-x2d": {
+    "constrains/accountserver+accountserver.image/anyOf/string;pattern-x20-x22": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x2d"
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x22"
         }
       ]
     },
@@ -3168,12 +3233,12 @@
         "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1anyOf~1null,boolean,number+string;pattern-x3a"
       },
       "propertyNames": {
-        "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x2d"
+        "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x22"
       },
       "type": "object"
     },
-    "constrains/accountserver+accountserver.image/string;pattern-x20-x2d": {
-      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*(?:|[\\x3a](?:[\\x3a])*))$",
+    "constrains/accountserver+accountserver.image/string;pattern-x20-x22": {
+      "pattern": "^(?:(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*(?:|[\\x3a](?:[\\x3a])*))$",
       "type": "string"
     },
     "constrains/accountserver+accountserver.image@2": {
@@ -3295,7 +3360,7 @@
                           "$ref": "#/definitions/constrains~1accountserver.image~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object@2"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d"
+                          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x22"
                         }
                       ]
                     },
@@ -3315,24 +3380,24 @@
                           "$ref": "#/definitions/constrains~1accountserver.image~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object@2"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@2"
+                          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x21@2"
                         }
                       ]
                     },
                     "propertyNames": {
-                      "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1anyOf~1string;pattern-x20-x2d"
+                      "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1anyOf~1string;pattern-x20-x22"
                     },
                     "type": "object"
                   }
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@3"
+                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x21@3"
               }
             ]
           },
           "propertyNames": {
-            "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1anyOf~1string;pattern-x20-x2d"
+            "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1anyOf~1string;pattern-x20-x22"
           },
           "type": "object"
         }
@@ -3350,12 +3415,12 @@
                 "anyOf": [
                   false,
                   {
-                    "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1null,boolean,number+string;pattern-x3a-x2d"
+                    "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1null,boolean,number+string;pattern-x3a-x21"
                   }
                 ]
               },
               "propertyNames": {
-                "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1anyOf~1string;pattern-x20-x2d"
+                "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1anyOf~1string;pattern-x20-x22"
               },
               "type": "object"
             }
@@ -3371,7 +3436,7 @@
                 "anyOf": [
                   false,
                   {
-                    "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1null,boolean,number+string;pattern-x20-x2d"
+                    "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1null,boolean,number+string;pattern-x20-x22"
                   }
                 ]
               },
@@ -3395,12 +3460,12 @@
                     "$ref": "#/definitions/constrains~1accountserver.image~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d"
+                    "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x21"
                   }
                 ]
               },
               "propertyNames": {
-                "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1anyOf~1string;pattern-x20-x2d"
+                "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1anyOf~1string;pattern-x20-x22"
               },
               "type": "object"
             }
@@ -3415,7 +3480,7 @@
               "items": {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d@2"
+                    "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x22@2"
                   },
                   {
                     "$ref": "#/definitions/constrains~1accountserver.image~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
@@ -3797,7 +3862,7 @@
     "constrains/configMap.name@10": {
       "properties": {
         "configMap": {
-          "$ref": "#/definitions/constrains~1name@7"
+          "$ref": "#/definitions/constrains~1name@9"
         }
       },
       "required": [
@@ -3808,7 +3873,7 @@
     "constrains/configMap.name@11": {
       "properties": {
         "configMap": {
-          "$ref": "#/definitions/constrains~1name@9"
+          "$ref": "#/definitions/constrains~1name@8"
         }
       },
       "required": [
@@ -3841,7 +3906,7 @@
     "constrains/configMap.name@14": {
       "properties": {
         "configMap": {
-          "$ref": "#/definitions/constrains~1name@2"
+          "$ref": "#/definitions/constrains~1name@12"
         }
       },
       "required": [
@@ -3852,7 +3917,7 @@
     "constrains/configMap.name@15": {
       "properties": {
         "configMap": {
-          "$ref": "#/definitions/constrains~1name@16"
+          "$ref": "#/definitions/constrains~1name@2"
         }
       },
       "required": [
@@ -3863,7 +3928,7 @@
     "constrains/configMap.name@16": {
       "properties": {
         "configMap": {
-          "$ref": "#/definitions/constrains~1name@12"
+          "$ref": "#/definitions/constrains~1name@17"
         }
       },
       "required": [
@@ -3920,15 +3985,7 @@
     "constrains/configMap.name@20": {
       "properties": {
         "configMap": {
-          "properties": {
-            "name": {
-              "type": "array"
-            }
-          },
-          "required": [
-            "name"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1name@16"
         }
       },
       "required": [
@@ -3941,7 +3998,7 @@
         "configMap": {
           "properties": {
             "name": {
-              "type": "null"
+              "type": "array"
             }
           },
           "required": [
@@ -3960,7 +4017,7 @@
         "configMap": {
           "properties": {
             "name": {
-              "type": "number"
+              "type": "null"
             }
           },
           "required": [
@@ -3979,7 +4036,7 @@
         "configMap": {
           "properties": {
             "name": {
-              "type": "object"
+              "type": "number"
             }
           },
           "required": [
@@ -3994,6 +4051,25 @@
       "type": "object"
     },
     "constrains/configMap.name@24": {
+      "properties": {
+        "configMap": {
+          "properties": {
+            "name": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "configMap"
+      ],
+      "type": "object"
+    },
+    "constrains/configMap.name@25": {
       "properties": {
         "configMap": {
           "properties": {
@@ -4148,7 +4224,7 @@
     "constrains/configMap.name@9": {
       "properties": {
         "configMap": {
-          "$ref": "#/definitions/constrains~1name@8"
+          "$ref": "#/definitions/constrains~1name@7"
         }
       },
       "required": [
@@ -4272,10 +4348,10 @@
           "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@4"
         },
         {
-          "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@5"
+          "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@6"
         },
         {
-          "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@7"
+          "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@9"
         }
       ]
     },
@@ -4298,7 +4374,7 @@
     "constrains/group-2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt.configMap+1more"
+          "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt.configMap+1more@2"
         },
         {
           "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name"
@@ -4313,6 +4389,9 @@
           "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name=true"
         },
         {
+          "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@10"
+        },
+        {
           "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@3"
         },
         {
@@ -4322,9 +4401,6 @@
           "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@5"
         },
         {
-          "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@6"
-        },
-        {
           "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@7"
         }
       ]
@@ -4332,7 +4408,7 @@
     "constrains/group-3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-4"
+          "$ref": "#/definitions/constrains~1group-8"
         },
         {
           "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null@2"
@@ -4340,32 +4416,6 @@
       ]
     },
     "constrains/group-4": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-9"
-        },
-        {
-          "$ref": "#/definitions/constrains~1operator:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1operator.operatorjwt:t"
-        }
-      ]
-    },
-    "constrains/group-5": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-8"
-        },
-        {
-          "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t"
-        }
-      ]
-    },
-    "constrains/group-6": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
@@ -4390,10 +4440,10 @@
         }
       ]
     },
-    "constrains/group-7": {
+    "constrains/group-5": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-8"
+          "$ref": "#/definitions/constrains~1group-7"
         },
         {
           "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null@2"
@@ -4403,7 +4453,17 @@
         }
       ]
     },
-    "constrains/group-8": {
+    "constrains/group-6": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-7"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t"
+        }
+      ]
+    },
+    "constrains/group-7": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1group-9"
@@ -4416,6 +4476,22 @@
         },
         {
           "$ref": "#/definitions/constrains~1operator.operatorjwt:t@2"
+        }
+      ]
+    },
+    "constrains/group-8": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-9"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator.systemaccountjwt:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator.operatorjwt:t"
         }
       ]
     },
@@ -4438,7 +4514,7 @@
     "constrains/name": {
       "properties": {
         "name": {
-          "$ref": "#/definitions/constrains~1name~1string;pattern-x20@2"
+          "$ref": "#/definitions/constrains~1name~1string;pattern-x20"
         }
       },
       "required": [
@@ -4452,7 +4528,7 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d@2"
+                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x22@2"
               },
               {
                 "$ref": "#/definitions/constrains~1name~1allOf~1array+not~1array@2"
@@ -4461,7 +4537,7 @@
                 "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object@4"
               },
               {
-                "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x2d"
+                "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x22"
               }
             ]
           },
@@ -4478,10 +4554,10 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1null,boolean,number+string;pattern-x20-x2d"
+                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1null,boolean,number+string;pattern-x20-x22"
               },
               {
-                "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x2d"
+                "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x22"
               }
             ]
           },
@@ -4512,10 +4588,10 @@
                           "$ref": "#/definitions/constrains~1name~1allOf~1array+not~1array"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x2d"
+                          "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x22"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d"
+                          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x22"
                         }
                       ]
                     },
@@ -4530,7 +4606,7 @@
                 "$ref": "#/definitions/constrains~1name~1string;pattern-x3a"
               },
               {
-                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@3"
+                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x21@3"
               },
               {
                 "allOf": [
@@ -4547,12 +4623,12 @@
                           "$ref": "#/definitions/constrains~1name~1string;pattern-x3a"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@2"
+                          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x21@2"
                         }
                       ]
                     },
                     "propertyNames": {
-                      "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x20-x2d"
+                      "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x20-x22"
                     },
                     "type": "object"
                   },
@@ -4564,7 +4640,7 @@
             ]
           },
           "propertyNames": {
-            "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x20-x2d"
+            "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x20-x22"
           },
           "type": "object"
         }
@@ -4585,12 +4661,12 @@
                 "$ref": "#/definitions/constrains~1name~1string;pattern-x3a"
               },
               {
-                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d"
+                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x21"
               }
             ]
           },
           "propertyNames": {
-            "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x20-x2d"
+            "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x20-x22"
           },
           "type": "object"
         },
@@ -4613,7 +4689,7 @@
             ]
           },
           "propertyNames": {
-            "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x20-x2d"
+            "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x20-x22"
           },
           "type": "object"
         },
@@ -4628,7 +4704,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1null,boolean,number+string;pattern-x3a-x2d"
+                "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1anyOf~1null,boolean,number+string;pattern-x3a-x21"
               },
               {
                 "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x3a"
@@ -4636,7 +4712,7 @@
             ]
           },
           "propertyNames": {
-            "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x20-x2d"
+            "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x20-x22"
           },
           "type": "object"
         },
@@ -4651,7 +4727,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
               "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d"
@@ -4664,7 +4740,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
               "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d"
@@ -4678,13 +4754,13 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
               "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d"
@@ -4697,13 +4773,13 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
               "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d"
@@ -4717,10 +4793,10 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
               "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d"
@@ -4733,10 +4809,10 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
               "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d"
@@ -4775,16 +4851,16 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
               "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1object+string;pattern-x0a-x0d"
             },
             true
           ],
@@ -4796,12 +4872,153 @@
           "items": [
             {
               "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+            }
+          ],
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+            }
+          ],
+          "minItems": 2,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            true
+          ],
+          "minItems": 2,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+            }
+          ],
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
               "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
             },
+            true
+          ],
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
             {
               "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+            }
+          ],
+          "minItems": 4,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            true
+          ],
+          "minItems": 4,
+          "type": "array"
+        }
+      ]
+    },
+    "constrains/name/anyOf/array@3": {
+      "anyOf": [
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1object+string;pattern-x0a-x0d"
+            },
+            true
+          ],
+          "minItems": 5,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1object+string;pattern-x0a-x0d"
+            },
+            true
+          ],
+          "minItems": 4,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
               "$ref": "#/definitions/constrains~1name~1anyOf~1object+string;pattern-x0a-x0d"
@@ -4814,9 +5031,52 @@
           "additionalItems": true,
           "items": [
             {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
               "$ref": "#/definitions/constrains~1name~1anyOf~1object+string;pattern-x0a-x0d"
             },
             true
+          ],
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1object+string;pattern-x0a-x0d"
+            }
+          ],
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1object+string;pattern-x0a-x0d"
+            },
+            true
+          ],
+          "minItems": 2,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1name~1anyOf~1object+string;pattern-x0a-x0d"
+            }
           ],
           "minItems": 2,
           "type": "array"
@@ -4830,79 +5090,19 @@
           ],
           "minItems": 1,
           "type": "array"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1object+string;pattern-x0a-x0d"
-            },
-            true
-          ],
-          "minItems": 3,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1object+string;pattern-x0a-x0d"
-            }
-          ],
-          "minItems": 2,
-          "type": "array"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1object+string;pattern-x0a-x0d"
-            },
-            true
-          ],
-          "minItems": 4,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1object+string;pattern-x0a-x0d"
-            }
-          ],
-          "minItems": 3,
-          "type": "array"
         }
       ]
     },
     "constrains/name/anyOf/object+string;pattern-x0a-x0d": {
       "anyOf": [
         {
+          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
+          "type": "string"
+        },
+        {
           "additionalProperties": true,
           "propertyNames": true,
           "type": "object"
-        },
-        {
-          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
-          "type": "string"
         }
       ]
     },
@@ -4917,18 +5117,26 @@
     "constrains/name/anyOf/string;pattern-x0a-x0d@2": {
       "anyOf": [
         {
+          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x3a](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x3a](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
+          "type": "string"
+        }
+      ]
+    },
+    "constrains/name/anyOf/string;pattern-x0a-x0d@3": {
+      "anyOf": [
+        {
           "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*))$",
           "type": "string"
         }
       ]
     },
-    "constrains/name/anyOf/string;pattern-x20-x2d": {
+    "constrains/name/anyOf/string;pattern-x20-x22": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x2d"
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1string;pattern-x20-x22"
         },
         {
-          "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x2d"
+          "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x22"
         }
       ]
     },
@@ -4940,15 +5148,15 @@
       ]
     },
     "constrains/name/string;pattern-x20": {
-      "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
+      "pattern": "^(?:(?:[\\x20])*(?:(?:[\\x7b](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x7d](?:[\\x09\\x20])*[\\x3a](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x3a](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x3a](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))|(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
+      "type": "string"
+    },
+    "constrains/name/string;pattern-x20-x22": {
+      "pattern": "^(?:(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
       "type": "string"
     },
     "constrains/name/string;pattern-x20-x25": {
       "pattern": "^(?:(?:[\\x20])*[\\x25][\\x21](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
-      "type": "string"
-    },
-    "constrains/name/string;pattern-x20-x2d": {
-      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
       "type": "string"
     },
     "constrains/name/string;pattern-x20-x5b": {
@@ -4960,13 +5168,13 @@
       "type": "string"
     },
     "constrains/name/string;pattern-x3a": {
-      "pattern": "^(?:(?:(?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
+      "pattern": "^(?:(?:(?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|(?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e](?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
       "type": "string"
     },
     "constrains/name@10": {
       "properties": {
         "name": {
-          "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object"
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1object"
         }
       },
       "required": [
@@ -4977,7 +5185,7 @@
     "constrains/name@11": {
       "properties": {
         "name": {
-          "$ref": "#/definitions/constrains~1name~1anyOf~1array"
+          "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object"
         }
       },
       "required": [
@@ -4988,7 +5196,7 @@
     "constrains/name@12": {
       "properties": {
         "name": {
-          "$ref": "#/definitions/constrains~1name~1string;pattern-x20"
+          "$ref": "#/definitions/constrains~1name~1anyOf~1array"
         }
       },
       "required": [
@@ -4999,7 +5207,7 @@
     "constrains/name@13": {
       "properties": {
         "name": {
-          "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x5b"
+          "$ref": "#/definitions/constrains~1name~1string;pattern-x20@2"
         }
       },
       "required": [
@@ -5010,7 +5218,7 @@
     "constrains/name@14": {
       "properties": {
         "name": {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20@2"
+          "$ref": "#/definitions/constrains~1name~1string;pattern-x20-x5b"
         }
       },
       "required": [
@@ -5021,7 +5229,7 @@
     "constrains/name@15": {
       "properties": {
         "name": {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20"
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20@2"
         }
       },
       "required": [
@@ -5030,6 +5238,17 @@
       "type": "object"
     },
     "constrains/name@16": {
+      "properties": {
+        "name": {
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "constrains/name@17": {
       "properties": {
         "name": {
           "maxItems": 1,
@@ -5077,7 +5296,7 @@
     "constrains/name@5": {
       "properties": {
         "name": {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1allOf~1not~1object+object"
+          "$ref": "#/definitions/constrains~1name~1anyOf~1array@3"
         }
       },
       "required": [
@@ -5088,7 +5307,7 @@
     "constrains/name@6": {
       "properties": {
         "name": {
-          "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object@3"
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1allOf~1not~1object+object"
         }
       },
       "required": [
@@ -5099,7 +5318,7 @@
     "constrains/name@7": {
       "properties": {
         "name": {
-          "$ref": "#/definitions/constrains~1accountserver.image~1allOf~1not~1object+object"
+          "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object@3"
         }
       },
       "required": [
@@ -5110,7 +5329,7 @@
     "constrains/name@8": {
       "properties": {
         "name": {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1object"
+          "$ref": "#/definitions/constrains~1accountserver.image~1allOf~1not~1object+object"
         }
       },
       "required": [
@@ -5121,7 +5340,7 @@
     "constrains/name@9": {
       "properties": {
         "name": {
-          "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1object"
+          "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1object"
         }
       },
       "required": [
@@ -5177,7 +5396,7 @@
                     "credentials": {
                       "properties": {
                         "secret": {
-                          "$ref": "#/definitions/constrains~1name@9"
+                          "$ref": "#/definitions/constrains~1name@10"
                         }
                       },
                       "required": [
@@ -5209,33 +5428,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1nats.credentials.secret.name"
-        },
-        {
-          "properties": {
-            "nats": {
-              "properties": {
-                "credentials": {
-                  "properties": {
-                    "secret": {
-                      "$ref": "#/definitions/constrains~1name@14"
-                    }
-                  },
-                  "required": [
-                    "secret"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "credentials"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "nats"
-          ],
-          "type": "object"
         },
         {
           "properties": {
@@ -5318,7 +5510,7 @@
                 "credentials": {
                   "properties": {
                     "secret": {
-                      "$ref": "#/definitions/constrains~1name@15"
+                      "$ref": "#/definitions/constrains~1name@16"
                     }
                   },
                   "required": [
@@ -5380,7 +5572,7 @@
                 "credentials": {
                   "properties": {
                     "secret": {
-                      "$ref": "#/definitions/constrains~1name@8"
+                      "$ref": "#/definitions/constrains~1name@9"
                     }
                   },
                   "required": [
@@ -5408,6 +5600,33 @@
                   "properties": {
                     "secret": {
                       "$ref": "#/definitions/constrains~1name@3"
+                    }
+                  },
+                  "required": [
+                    "secret"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "credentials"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "nats"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "nats": {
+              "properties": {
+                "credentials": {
+                  "properties": {
+                    "secret": {
+                      "$ref": "#/definitions/constrains~1name@15"
                     }
                   },
                   "required": [
@@ -5505,16 +5724,13 @@
     "constrains/nats.credentials+nats.credentials.secret+nats.credentials.secret.name": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1nats.credentials.secret+nats.credentials.secret.name"
-        },
-        {
           "properties": {
             "nats": {
               "properties": {
                 "credentials": {
                   "properties": {
                     "secret": {
-                      "$ref": "#/definitions/constrains~1name@5"
+                      "$ref": "#/definitions/constrains~1name@6"
                     }
                   },
                   "required": [
@@ -5533,6 +5749,9 @@
             "nats"
           ],
           "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nats.credentials.secret+nats.credentials.secret.name"
         }
       ]
     },
@@ -5548,7 +5767,7 @@
                 "credentials": {
                   "properties": {
                     "secret": {
-                      "$ref": "#/definitions/constrains~1name@16"
+                      "$ref": "#/definitions/constrains~1name@17"
                     }
                   },
                   "required": [
@@ -5612,7 +5831,7 @@
             "credentials": {
               "properties": {
                 "secret": {
-                  "$ref": "#/definitions/constrains~1name@7"
+                  "$ref": "#/definitions/constrains~1name@8"
                 }
               },
               "required": [
@@ -5646,10 +5865,10 @@
     "constrains/operator+operator.operatorjwt+operator.operatorjwt.configMap+1more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@8"
+          "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@6"
         },
         {
-          "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt.configMap+1more@2"
+          "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt.configMap+1more"
         }
       ]
     },
@@ -5661,114 +5880,6 @@
               "properties": {
                 "operatorjwt": {
                   "$ref": "#/definitions/constrains~1configMap.name@4"
-                }
-              },
-              "required": [
-                "operatorjwt"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "operator"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "operator": {
-              "properties": {
-                "operatorjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@17"
-                }
-              },
-              "required": [
-                "operatorjwt"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "operator"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "operator": {
-              "properties": {
-                "operatorjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@16"
-                }
-              },
-              "required": [
-                "operatorjwt"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "operator"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@8"
-        },
-        {
-          "properties": {
-            "operator": {
-              "properties": {
-                "operatorjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@12"
-                }
-              },
-              "required": [
-                "operatorjwt"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "operator"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt.configMap+1more@2"
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap+operator.operatorjwt.configMap.name"
-            },
-            {
-              "properties": {
-                "operator": {
-                  "properties": {
-                    "operatorjwt": {
-                      "$ref": "#/definitions/constrains~1configMap.name@8"
-                    }
-                  },
-                  "required": [
-                    "operatorjwt"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "operator"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        {
-          "properties": {
-            "operator": {
-              "properties": {
-                "operatorjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@14"
                 }
               },
               "required": [
@@ -5806,7 +5917,134 @@
             "operator": {
               "properties": {
                 "operatorjwt": {
+                  "$ref": "#/definitions/constrains~1configMap.name@17"
+                }
+              },
+              "required": [
+                "operatorjwt"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "operator"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "operator": {
+              "properties": {
+                "operatorjwt": {
+                  "$ref": "#/definitions/constrains~1configMap.name@18"
+                }
+              },
+              "required": [
+                "operatorjwt"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "operator"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "operator": {
+              "properties": {
+                "operatorjwt": {
+                  "$ref": "#/definitions/constrains~1configMap.name@7"
+                }
+              },
+              "required": [
+                "operatorjwt"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "operator"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap.name@6"
+        },
+        {
+          "properties": {
+            "operator": {
+              "properties": {
+                "operatorjwt": {
                   "$ref": "#/definitions/constrains~1configMap.name@13"
+                }
+              },
+              "required": [
+                "operatorjwt"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "operator"
+          ],
+          "type": "object"
+        },
+        {
+          "allOf": [
+            {
+              "properties": {
+                "operator": {
+                  "properties": {
+                    "operatorjwt": {
+                      "$ref": "#/definitions/constrains~1configMap.name@9"
+                    }
+                  },
+                  "required": [
+                    "operatorjwt"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "operator"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap+operator.operatorjwt.configMap.name"
+            }
+          ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt.configMap+1more"
+        },
+        {
+          "properties": {
+            "operator": {
+              "properties": {
+                "operatorjwt": {
+                  "$ref": "#/definitions/constrains~1configMap.name@15"
+                }
+              },
+              "required": [
+                "operatorjwt"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "operator"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "operator": {
+              "properties": {
+                "operatorjwt": {
+                  "$ref": "#/definitions/constrains~1configMap.name@14"
                 }
               },
               "required": [
@@ -5935,7 +6173,7 @@
     "constrains/operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@6"
+          "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@5"
         },
         {
           "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more"
@@ -5945,14 +6183,33 @@
     "constrains/operator+operator.systemaccountjwt+operator.systemaccountjwt.configMap+1more@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@6"
+          "properties": {
+            "operator": {
+              "properties": {
+                "systemaccountjwt": {
+                  "$ref": "#/definitions/constrains~1configMap.name@7"
+                }
+              },
+              "required": [
+                "systemaccountjwt"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "operator"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1operator.systemaccountjwt.configMap.name@5"
         },
         {
           "properties": {
             "operator": {
               "properties": {
                 "systemaccountjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@12"
+                  "$ref": "#/definitions/constrains~1configMap.name@13"
                 }
               },
               "required": [
@@ -5971,7 +6228,7 @@
             "operator": {
               "properties": {
                 "systemaccountjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@16"
+                  "$ref": "#/definitions/constrains~1configMap.name@17"
                 }
               },
               "required": [
@@ -6009,26 +6266,7 @@
             "operator": {
               "properties": {
                 "systemaccountjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@4"
-                }
-              },
-              "required": [
-                "systemaccountjwt"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "operator"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "operator": {
-              "properties": {
-                "systemaccountjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@14"
+                  "$ref": "#/definitions/constrains~1configMap.name@15"
                 }
               },
               "required": [
@@ -6049,7 +6287,7 @@
                 "operator": {
                   "properties": {
                     "systemaccountjwt": {
-                      "$ref": "#/definitions/constrains~1configMap.name@8"
+                      "$ref": "#/definitions/constrains~1configMap.name@9"
                     }
                   },
                   "required": [
@@ -6076,7 +6314,7 @@
             "operator": {
               "properties": {
                 "systemaccountjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@17"
+                  "$ref": "#/definitions/constrains~1configMap.name@4"
                 }
               },
               "required": [
@@ -6095,7 +6333,26 @@
             "operator": {
               "properties": {
                 "systemaccountjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@13"
+                  "$ref": "#/definitions/constrains~1configMap.name@18"
+                }
+              },
+              "required": [
+                "systemaccountjwt"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "operator"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "operator": {
+              "properties": {
+                "systemaccountjwt": {
+                  "$ref": "#/definitions/constrains~1configMap.name@14"
                 }
               },
               "required": [
@@ -6183,7 +6440,7 @@
             "operator": {
               "properties": {
                 "operatorjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@11"
+                  "$ref": "#/definitions/constrains~1configMap.name@8"
                 }
               },
               "required": [
@@ -6202,11 +6459,14 @@
     "constrains/operator.operatorjwt+operator.operatorjwt.configMap+1more@2": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap+operator.operatorjwt.configMap.name"
+        },
+        {
           "properties": {
             "operator": {
               "properties": {
                 "operatorjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@7"
+                  "$ref": "#/definitions/constrains~1configMap.name@12"
                 }
               },
               "required": [
@@ -6219,9 +6479,6 @@
             "operator"
           ],
           "type": "object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1operator.operatorjwt.configMap+operator.operatorjwt.configMap.name"
         }
       ]
     },
@@ -6281,7 +6538,7 @@
             "operator": {
               "properties": {
                 "operatorjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@15"
+                  "$ref": "#/definitions/constrains~1configMap.name@16"
                 }
               },
               "required": [
@@ -6306,7 +6563,7 @@
           "operator": {
             "properties": {
               "operatorjwt": {
-                "$ref": "#/definitions/constrains~1configMap.name@24"
+                "$ref": "#/definitions/constrains~1configMap.name@25"
               }
             },
             "required": [
@@ -6383,7 +6640,7 @@
         "operator": {
           "properties": {
             "operatorjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@23"
+              "$ref": "#/definitions/constrains~1configMap.name@20"
             }
           },
           "required": [
@@ -6402,7 +6659,7 @@
         "operator": {
           "properties": {
             "operatorjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@20"
+              "$ref": "#/definitions/constrains~1configMap.name@21"
             }
           },
           "required": [
@@ -6421,7 +6678,7 @@
         "operator": {
           "properties": {
             "operatorjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@21"
+              "$ref": "#/definitions/constrains~1configMap.name@22"
             }
           },
           "required": [
@@ -6440,7 +6697,7 @@
         "operator": {
           "properties": {
             "operatorjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@18"
+              "$ref": "#/definitions/constrains~1configMap.name@5"
             }
           },
           "required": [
@@ -6459,7 +6716,7 @@
         "operator": {
           "properties": {
             "operatorjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@19"
+              "$ref": "#/definitions/constrains~1configMap.name@10"
             }
           },
           "required": [
@@ -6478,7 +6735,7 @@
         "operator": {
           "properties": {
             "operatorjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@5"
+              "$ref": "#/definitions/constrains~1configMap.name@11"
             }
           },
           "required": [
@@ -6497,7 +6754,7 @@
         "operator": {
           "properties": {
             "operatorjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@9"
+              "$ref": "#/definitions/constrains~1configMap.name@23"
             }
           },
           "required": [
@@ -6516,7 +6773,7 @@
         "operator": {
           "properties": {
             "operatorjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@10"
+              "$ref": "#/definitions/constrains~1configMap.name@24"
             }
           },
           "required": [
@@ -6535,7 +6792,7 @@
         "operator": {
           "properties": {
             "operatorjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@22"
+              "$ref": "#/definitions/constrains~1configMap.name@19"
             }
           },
           "required": [
@@ -6595,7 +6852,7 @@
             "operator": {
               "properties": {
                 "systemaccountjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@7"
+                  "$ref": "#/definitions/constrains~1configMap.name@8"
                 }
               },
               "required": [
@@ -6621,7 +6878,7 @@
             "operator": {
               "properties": {
                 "systemaccountjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@11"
+                  "$ref": "#/definitions/constrains~1configMap.name@12"
                 }
               },
               "required": [
@@ -6699,7 +6956,7 @@
             "operator": {
               "properties": {
                 "systemaccountjwt": {
-                  "$ref": "#/definitions/constrains~1configMap.name@15"
+                  "$ref": "#/definitions/constrains~1configMap.name@16"
                 }
               },
               "required": [
@@ -6721,7 +6978,7 @@
           "operator": {
             "properties": {
               "systemaccountjwt": {
-                "$ref": "#/definitions/constrains~1configMap.name@24"
+                "$ref": "#/definitions/constrains~1configMap.name@25"
               }
             },
             "required": [
@@ -6798,7 +7055,7 @@
         "operator": {
           "properties": {
             "systemaccountjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@21"
+              "$ref": "#/definitions/constrains~1configMap.name@20"
             }
           },
           "required": [
@@ -6817,7 +7074,7 @@
         "operator": {
           "properties": {
             "systemaccountjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@18"
+              "$ref": "#/definitions/constrains~1configMap.name@19"
             }
           },
           "required": [
@@ -6836,7 +7093,7 @@
         "operator": {
           "properties": {
             "systemaccountjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@19"
+              "$ref": "#/definitions/constrains~1configMap.name@5"
             }
           },
           "required": [
@@ -6855,7 +7112,7 @@
         "operator": {
           "properties": {
             "systemaccountjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@5"
+              "$ref": "#/definitions/constrains~1configMap.name@10"
             }
           },
           "required": [
@@ -6874,7 +7131,7 @@
         "operator": {
           "properties": {
             "systemaccountjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@9"
+              "$ref": "#/definitions/constrains~1configMap.name@11"
             }
           },
           "required": [
@@ -6893,7 +7150,7 @@
         "operator": {
           "properties": {
             "systemaccountjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@10"
+              "$ref": "#/definitions/constrains~1configMap.name@23"
             }
           },
           "required": [
@@ -6912,7 +7169,7 @@
         "operator": {
           "properties": {
             "systemaccountjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@22"
+              "$ref": "#/definitions/constrains~1configMap.name@24"
             }
           },
           "required": [
@@ -6931,7 +7188,7 @@
         "operator": {
           "properties": {
             "systemaccountjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@23"
+              "$ref": "#/definitions/constrains~1configMap.name@21"
             }
           },
           "required": [
@@ -6950,7 +7207,7 @@
         "operator": {
           "properties": {
             "systemaccountjwt": {
-              "$ref": "#/definitions/constrains~1configMap.name@20"
+              "$ref": "#/definitions/constrains~1configMap.name@22"
             }
           },
           "required": [
@@ -7039,6 +7296,33 @@
                   "properties": {
                     "storageSize": {
                       "type": "null"
+                    }
+                  },
+                  "required": [
+                    "storageSize"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "file"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "store"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "store": {
+              "properties": {
+                "file": {
+                  "properties": {
+                    "storageSize": {
+                      "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20"
                     }
                   },
                   "required": [
@@ -7174,33 +7458,6 @@
                   "properties": {
                     "storageSize": {
                       "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20@2"
-                    }
-                  },
-                  "required": [
-                    "storageSize"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "file"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "store"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "store": {
-              "properties": {
-                "file": {
-                  "properties": {
-                    "storageSize": {
-                      "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20"
                     }
                   },
                   "required": [
@@ -7464,6 +7721,47 @@
       "allOf": [
         {
           "if": {
+            "allOf": [
+              {
+                "properties": {
+                  "file": {
+                    "properties": {
+                      "storageSize": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "storageSize"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1type=file"
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "file": {
+                "additionalProperties": {},
+                "properties": {
+                  "storageSize": {
+                    "$ref": "#/definitions/constrains~1configMap.name~1not~1array"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
             "anyOf": [
               {
                 "allOf": [
@@ -7570,6 +7868,25 @@
                           "file": {
                             "properties": {
                               "storageSize": {
+                                "$ref": "#/definitions/constrains~1name~1string;pattern-x20"
+                              }
+                            },
+                            "required": [
+                              "storageSize"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "file"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "file": {
+                            "properties": {
+                              "storageSize": {
                                 "$ref": "#/definitions/constrains~1name~1string;pattern-x20@2"
                               }
                             },
@@ -7590,6 +7907,25 @@
                             "properties": {
                               "storageSize": {
                                 "$ref": "#/definitions/constrains~1name~1allOf~1not~1object+object"
+                              }
+                            },
+                            "required": [
+                              "storageSize"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "file"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "file": {
+                            "properties": {
+                              "storageSize": {
+                                "$ref": "#/definitions/constrains~1name~1anyOf~1array@3"
                               }
                             },
                             "required": [
@@ -7644,6 +7980,18 @@
                       {
                         "allOf": [
                           {
+                            "anyOf": [
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1file.storageSize@3"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1file.storageSize@2"
+                              }
+                            ]
+                          },
+                          {
                             "properties": {
                               "file": {
                                 "properties": {
@@ -7661,42 +8009,11 @@
                               "file"
                             ],
                             "type": "object"
-                          },
-                          {
-                            "anyOf": [
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1file.storageSize@3"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1file.storageSize@2"
-                              }
-                            ]
                           }
                         ]
                       },
                       {
                         "$ref": "#/definitions/constrains~1file+file.storageSize"
-                      },
-                      {
-                        "properties": {
-                          "file": {
-                            "properties": {
-                              "storageSize": {
-                                "$ref": "#/definitions/constrains~1name~1string;pattern-x20"
-                              }
-                            },
-                            "required": [
-                              "storageSize"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "file"
-                        ],
-                        "type": "object"
                       }
                     ]
                   }
@@ -7746,47 +8063,6 @@
             ]
           },
           "then": false
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "properties": {
-                  "file": {
-                    "properties": {
-                      "storageSize": {
-                        "type": "array"
-                      }
-                    },
-                    "required": [
-                      "storageSize"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "file"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1type=file"
-              }
-            ]
-          },
-          "then": {
-            "additionalProperties": {},
-            "properties": {
-              "file": {
-                "additionalProperties": {},
-                "properties": {
-                  "storageSize": {
-                    "$ref": "#/definitions/constrains~1configMap.name~1not~1array"
-                  }
-                }
-              }
-            }
-          }
         },
         {
           "if": {

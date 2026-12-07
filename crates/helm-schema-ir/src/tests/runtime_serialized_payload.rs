@@ -1509,3 +1509,204 @@ fn earlier_sink_count(case: SequencePrefixCase) -> usize {
         })
         .count()
 }
+
+#[test]
+fn textcap3_tojson_and_pick_omit_over_fromyaml_emit_contract_uses() {
+    let src_tojson_yaml = indoc! {r"
+        {{- $x := toJson .Values.cfg | fromYaml -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: t
+        data:
+          {{- toYaml $x | nindent 2 }}
+    "};
+    let contract_tojson = crate::SymbolicIrContext::new(&DefineIndex::new())
+        .generate_contract_ir(src_tojson_yaml)
+        .finalize();
+    assert!(
+        contract_tojson
+            .uses()
+            .iter()
+            .any(|row| row.source_expr == ValuesPath::parse("cfg") && row.path.0 == ["data"]),
+        "toJson|fromYaml missing cfg use; uses={:#?}",
+        contract_tojson.uses(),
+    );
+
+    let src_pick_omit = indoc! {r#"
+        {{- $p := pick (toYaml .Values.picked | fromYaml) "keep" -}}
+        {{- $o := omit (toYaml .Values.omitted | fromYaml) "drop" -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: t
+          labels:
+            {{- toYaml $p | nindent 4 }}
+        data:
+          {{- toYaml $o | nindent 2 }}
+    "#};
+    let contract_po = crate::SymbolicIrContext::new(&DefineIndex::new())
+        .generate_contract_ir(src_pick_omit)
+        .finalize();
+    let has_pick = contract_po.uses().iter().any(|row| {
+        row.source_expr == ValuesPath::parse("picked.keep")
+            && row.path.0 == ["metadata", "labels", "keep"]
+    });
+    let has_omit = contract_po.uses().iter().any(|row| {
+        row.source_expr == ValuesPath::parse("omitted")
+            && row.path.0 == ["data"]
+            && row.omitted_members.contains_key("drop")
+    });
+    assert!(
+        has_pick && has_omit,
+        "pick/omit over fromYaml missing uses: has_pick={has_pick}, has_omit={has_omit}"
+    );
+}
+
+#[test]
+fn textcap3_multipart_fromyaml_emits_contract_uses() {
+    let mut defines = DefineIndex::new();
+    defines.add_file_source(
+        "<inline:0>",
+        indoc! {r#"
+            {{- define "pod.cfg" -}}
+            metadata:
+              name: {{ .Values.name | quote }}
+              label: "{{ .Values.label }}"
+            spec:
+              hostUsers: {{ .Values.hostUsers }}
+            {{- if .Values.extra }}
+              extra:
+            {{ toYaml .Values.extra | indent 4 }}
+            {{- end }}
+            {{- end -}}
+        "#},
+    );
+    let src_mp = indoc! {r#"
+        {{- $cfg := include "pod.cfg" . | fromYaml -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: {{ $cfg.metadata.name | quote }}
+        spec:
+          hostUsers: {{ $cfg.spec.hostUsers }}
+          containers:
+            - name: c
+              image: busybox
+        ---
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: extra
+        {{- if $cfg.spec.extra }}
+        data:
+        {{ toYaml $cfg.spec.extra | indent 2 }}
+        {{- end }}
+    "#};
+    let contract_mp = crate::SymbolicIrContext::new(&defines)
+        .generate_contract_ir(src_mp)
+        .finalize();
+    let has_mp_extra = contract_mp
+        .uses()
+        .iter()
+        .any(|row| row.source_expr == ValuesPath::parse("extra") && row.path.0 == ["data"]);
+    let has_mp_host = contract_mp.uses().iter().any(|row| {
+        row.source_expr == ValuesPath::parse("hostUsers") && row.path.0 == ["spec", "hostUsers"]
+    });
+    assert!(
+        has_mp_extra && has_mp_host,
+        "multipart fromYaml missing uses: has_mp_extra={has_mp_extra}, has_mp_host={has_mp_host}"
+    );
+}
+
+#[test]
+fn textcap3_mutated_fromyaml_capture_drops_unset_fields() {
+    let mut defines = DefineIndex::new();
+    defines.add_file_source(
+        "<inline:0>",
+        indoc! {r#"
+            {{- define "pod.tpl" -}}
+            metadata:
+              labels:
+                app: demo
+            spec:
+              hostUsers: {{ .Values.hostUsers }}
+            {{- end -}}
+        "#},
+    );
+    let src = indoc! {r#"
+        {{- $pod := include "pod.tpl" . | fromYaml -}}
+        {{- $_ := unset $pod "spec" -}}
+        apiVersion: apps/v1
+        kind: Deployment
+        spec:
+          template: {{- toYaml $pod | nindent 4 }}
+    "#};
+    let contract = crate::SymbolicIrContext::new(&defines)
+        .generate_contract_ir(src)
+        .finalize();
+    let stale: Vec<_> = contract
+        .uses()
+        .iter()
+        .filter(|row| {
+            row.source_expr == ValuesPath::parse("hostUsers")
+                && row.path.0 == ["spec", "template", "spec", "hostUsers"]
+                && !row.condition.is_never()
+        })
+        .map(|row| (row.kind, row.path.0.clone()))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "unset on decoded capture must not emit stale capture destination uses: {stale:?}"
+    );
+}
+
+#[test]
+fn textcap3_fromyaml_unknown_fields_do_not_widen_unrelated_values() {
+    let mut defines = DefineIndex::new();
+    defines.add_file_source(
+        "<inline:0>",
+        indoc! {r#"
+            {{- define "sel.labels" -}}
+            app.kubernetes.io/name: {{ include "sel.name" . }}
+            app.kubernetes.io/instance: {{ .Release.Name }}
+            {{- end -}}
+            {{- define "sel.name" -}}
+            {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
+            {{- end -}}
+        "#},
+    );
+    let src = indoc! {r#"
+        {{- if .Values.serviceMonitor.create }}
+        apiVersion: monitoring.coreos.com/v1
+        kind: ServiceMonitor
+        metadata:
+          name: demo
+        spec:
+          selector:
+            matchLabels:
+              {{- $labels := include "sel.labels" . | fromYaml }}
+              {{- $_ := set $labels "type" "metrics" }}
+              {{- toYaml $labels | nindent 6 }}
+        {{- end }}
+        ---
+        {{- if .Values.rbac.create }}
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: Role
+        metadata:
+          name: {{ .Values.rbac.name }}
+        {{- end }}
+    "#};
+    let contract = crate::SymbolicIrContext::new(&defines)
+        .generate_contract_ir(src)
+        .finalize();
+    let has_rbac_name = contract.uses().iter().any(|row| {
+        row.source_expr == ValuesPath::parse("rbac.name")
+            && row.path.0 == ["metadata", "name"]
+            && !row.condition.is_never()
+    });
+    assert!(
+        has_rbac_name,
+        "mutating a decoded capture with unknown scalar fields must not widen unrelated .Values"
+    );
+}

@@ -760,7 +760,6 @@ fn token_initial_printf_string_argument_uses_the_plain_slot_language() {
     for registry in [
         serde_json::json!("registry.example.com"),
         serde_json::json!("true"),
-        serde_json::json!("&anchor"),
     ] {
         let instance = serde_json::json!({ "registry": registry, "quoted": 7, "piped": ["any"] });
         assert!(
@@ -774,6 +773,7 @@ fn token_initial_printf_string_argument_uses_the_plain_slot_language() {
         serde_json::json!(false),
         serde_json::json!([]),
         serde_json::json!(null),
+        serde_json::json!("&anchor"),
         serde_json::json!("a: b"),
     ] {
         let instance =

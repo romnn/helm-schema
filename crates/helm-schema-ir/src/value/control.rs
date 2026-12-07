@@ -328,8 +328,17 @@ fn input_member_pass(
         return Some(pass);
     }
     let prior = entry.consumptions.clone();
-    let mut demands = pass.member_demands(&prior, &member).peekable();
-    demands.peek()?;
+    if pass.member_demands(&prior, &member).next().is_none() {
+        if !emits_stable_single_var_pass(entry, &pass, stable) {
+            return None;
+        }
+        if entry.heap.freeze(&entry.consumed(source)).go_type() != super::kinds::GoType::Unknown {
+            pass.forget_member_survival(&first_path);
+            return Some(pass);
+        }
+        return single_var_range_pass(entry, &collection, member, enter, scope, &run);
+    }
+    let demands = pass.member_demands(&prior, &member);
     let mut restrictions = Vec::new();
     if !stable {
         restrictions.push(
@@ -373,6 +382,73 @@ fn input_member_pass(
         let mut fact = fact.clone();
         fact.restrict_to(&restrictions);
         entry.consumptions.push(fact);
+    }
+    None
+}
+
+fn emits_stable_single_var_pass(entry: &State, pass: &LoopPass, stable: bool) -> bool {
+    stable
+        && pass.other.is_empty()
+        && pass.breaks.is_empty()
+        && pass
+            .backedge
+            .iter()
+            .any(|exit| exit.state.output.parts.len() > entry.output.parts.len())
+}
+
+/// Executes a single-variable range over an untyped input whose runtime element is either a
+/// collection member (`array | object`) or an `int64` count (`0..n`) under `--set` (ADR 0044).
+fn single_var_range_pass(
+    entry: &State,
+    collection: &ValuesPath,
+    member: ValuesPath,
+    enter: &Rc<super::FrozenTest>,
+    scope: super::loops::CarriedScope<'_>,
+    run: &impl Fn(State, &RangeEntry) -> LoopPass,
+) -> Option<LoopPass> {
+    let is_collection = entry.heap.arena.decision(
+        Predicate::Or(vec![
+            Predicate::from(Guard::TypeIs {
+                path: collection.clone(),
+                schema_type: "array".to_owned(),
+            }),
+            Predicate::from(Guard::TypeIs {
+                path: collection.clone(),
+                schema_type: "object".to_owned(),
+            }),
+        ]),
+        Predicate::all(vec![
+            Predicate::from(Guard::NotTypeIs {
+                path: collection.clone(),
+                schema_type: "array".to_owned(),
+            }),
+            Predicate::from(Guard::NotTypeIs {
+                path: collection.clone(),
+                schema_type: "object".to_owned(),
+            }),
+        ]),
+        Coverage::Exact,
+    );
+    let selected = Value::select(
+        is_collection,
+        Value::input(member),
+        Value::scalar(super::ScalarType::Int64, None),
+    );
+    let selected_first = entry.fork(Rc::clone(enter), true);
+    let selected_path = selected_first.active.clone();
+    let mut selected_pass = run(
+        selected_first,
+        &RangeEntry {
+            key: Value::unknown(),
+            value: selected,
+        },
+    );
+    if selected_pass.covers_repetition(entry, scope)
+        && selected_pass.other.is_empty()
+        && selected_pass.breaks.is_empty()
+    {
+        selected_pass.forget_member_survival(&selected_path);
+        return Some(selected_pass);
     }
     None
 }

@@ -707,12 +707,20 @@ pub(super) fn guard_to_conditional_guard(
         for path in guard.value_paths() {
             // Self type dispatch, including its complement, partitions the target's
             // domain; self member-count gates retain the render's minimum map size
-            // (external-secrets' `gt (keys . | len) 1`).
+            // (external-secrets' `gt (keys . | len) 1`); self pattern guards scope
+            // the target to a proven lexical or text-edit subdomain.
             // Truthiness self-guards instead describe the row's own firing condition.
             if &path == target
                 && matches!(
                     guard,
-                    Guard::TypeIs { .. } | Guard::NotTypeIs { .. } | Guard::MinMembers { .. }
+                    Guard::TypeIs { .. }
+                        | Guard::NotTypeIs { .. }
+                        | Guard::MinMembers { .. }
+                        | Guard::MatchesPattern {
+                            templated: false,
+                            ..
+                        }
+                        | Guard::NotMatchesPattern { .. }
                 )
             {
                 if values_path_contains_wildcard(&path) {
@@ -756,23 +764,6 @@ pub(super) fn guard_to_conditional_guard(
             path: path.clone(),
             key: key.clone(),
         });
-    }
-    if let Guard::NotMatchesPattern { path, pattern } = guard {
-        // Pattern negation still requires a string; non-strings never match the
-        // positive regex consumer's input domain.
-        return Some(ConditionalGuard::AllOf(
-            vec![
-                ConditionalGuard::TypeIs {
-                    path: path.clone(),
-                    schema_type: "string".to_string(),
-                },
-                ConditionalGuard::Not(std::sync::Arc::new(ConditionalGuard::MatchesPattern {
-                    path: path.clone(),
-                    pattern: pattern.clone(),
-                })),
-            ]
-            .into(),
-        ));
     }
     // Falsiness and disjunction from De Morgan flattening retain their direct
     // encodings, including mode dispatch such as vault's `ne .mode "external"`.

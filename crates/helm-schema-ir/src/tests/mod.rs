@@ -930,11 +930,13 @@ fn labels_helper_does_not_apply_custom_label_guard_to_name_helper_dependency() -
     Ok(())
 }
 
-/// `trunc`/`trimSuffix` text has no character-wise spelling relation to its source, so the placed
-/// row stays with opaque text: Helm renders a 70-character override with a dash at 63 as a valid
-/// 62-character name (transfer/probes/g14-helm-4.2.3.txt), so no slot demand may reach the source.
+/// `trunc`/`trimSuffix`/`trimPrefix`/multi-char `replace` act as the exact identity on their
+/// unedited string subdomain (`transfer/helm-receipts/textcap-text-transform/`), so the scalar
+/// row survives guarded to that subdomain while modified values (e.g. a 70-char override with `-`
+/// at byte 63) widen cleanly. Transforms with no identity subdomain or an inner prefix capture
+/// stay `ValueKind::Serialized`.
 #[test]
-fn text_edit_placement_keeps_the_row_with_opaque_text() {
+fn text_edit_placement_preserves_identity_subdomain_and_widens_opaque_edits() {
     for transform in [
         r#"trunc 63 | trimSuffix "-""#,
         r#"trimPrefix "release-""#,
@@ -960,8 +962,49 @@ fn text_edit_placement_keeps_the_row_with_opaque_text() {
             .collect::<Vec<_>>();
         sim_assert_eq!(
             have: placed,
-            want: vec![(ValueKind::Serialized, true, false)],
+            want: vec![(ValueKind::Scalar, true, false)],
             "{transform}: {:#?}",
+            ir.uses()
+        );
+    }
+
+    for (label, expr) in [
+        ("trunc 0", r".Values.fullnameOverride | trunc 0"),
+        (
+            "replace empty non-empty",
+            r#".Values.fullnameOverride | replace "" "-""#,
+        ),
+        (
+            "regexReplaceAll",
+            r#"regexReplaceAll "[^a-z]" .Values.fullnameOverride "-""#,
+        ),
+        (
+            "inner prefix capture before trimSuffix",
+            r#"printf "rel-%s" .Values.fullnameOverride | trimSuffix "-""#,
+        ),
+    ] {
+        let src = formatdoc! {r"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: {{{{ {expr} }}}}
+        "};
+        let ir = SymbolicIrContext::new(&DefineIndex::new())
+            .generate_contract_ir(&src)
+            .finalize();
+        let placed = ir
+            .uses()
+            .iter()
+            .filter(|use_| {
+                use_.source_expr == conditional_path("fullnameOverride")
+                    && use_.path == YamlPath(vec!["metadata".to_owned(), "name".to_owned()])
+            })
+            .map(|use_| (use_.kind, use_.stringified, use_.text_preimage.is_some()))
+            .collect::<Vec<_>>();
+        sim_assert_eq!(
+            have: placed,
+            want: vec![(ValueKind::Serialized, true, false)],
+            "{label}: {:#?}",
             ir.uses()
         );
     }

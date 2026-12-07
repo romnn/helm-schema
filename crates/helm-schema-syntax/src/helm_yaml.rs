@@ -51,6 +51,35 @@ pub enum HelmYamlKey {
     Unknown,
 }
 
+/// The Go scalar type a YAML mapping key decodes to before JSON stringification.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HelmYamlKeyKind {
+    /// A YAML string key (plain string or quoted scalar).
+    String,
+    /// A YAML 1.1 boolean key (`true`, `false`, `yes`, `no`, `on`, `off`, `y`, `n`).
+    Bool,
+    /// A YAML 1.1 signed integer key (`1`, `010`, `0x10`, `1_000`).
+    Int,
+    /// A YAML 1.1 non-finite float key (`.inf`, `-.inf`).
+    Float,
+}
+
+/// How Helm reads a mapping key, together with its pre-stringification Go key type.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HelmYamlMappingKey {
+    /// The JSON object key and its Go key type in `map[interface{}]interface{}`.
+    Key {
+        /// The JSON key name produced by `sigs.k8s.io/yaml`.
+        name: String,
+        /// The Go scalar type of the key before JSON stringification.
+        kind: HelmYamlKeyKind,
+    },
+    /// The merge key `<<`.
+    Merge,
+    /// A key Helm rejects (`null`, `~`, `uint64`) or that cannot be reproduced (finite float, complex key).
+    Unknown,
+}
+
 /// Decodes the documents Kubernetes' `YAMLReader` frames, each on its own,
 /// so a malformed document cannot hide later ones.
 #[must_use]
@@ -105,6 +134,43 @@ pub fn helm_yaml_key(source: &str) -> HelmYamlKey {
         .ok()
         .flatten()
         .map_or(HelmYamlKey::Unknown, HelmYamlKey::Key)
+}
+
+/// How Helm reads `source`, a single scalar in mapping-key position, including its Go key type.
+///
+/// Wrapping `source` as a single mapping entry (`{source}: null`) preserves plain scalars that
+/// would otherwise be scanned as document markers at column 0 (`---`, `...`).
+#[must_use]
+pub fn helm_yaml_mapping_key(source: &str) -> HelmYamlMappingKey {
+    if matches!(helm_yaml_key(source), HelmYamlKey::Merge) {
+        return HelmYamlMappingKey::Merge;
+    }
+    let Ok(document) = load(&format!("{source}: null\n")) else {
+        return HelmYamlMappingKey::Unknown;
+    };
+    let GoValue::Mapping(entries) = document.value else {
+        return HelmYamlMappingKey::Unknown;
+    };
+    let [Entry { key, .. }] = entries.as_slice() else {
+        return HelmYamlMappingKey::Unknown;
+    };
+    let kind = match key {
+        GoValue::String(_) => HelmYamlKeyKind::String,
+        GoValue::Bool(_) => HelmYamlKeyKind::Bool,
+        GoValue::Int(_) => HelmYamlKeyKind::Int,
+        GoValue::Float(_) => HelmYamlKeyKind::Float,
+        GoValue::Null
+        | GoValue::Uint(_)
+        | GoValue::RawString(_)
+        | GoValue::Sequence(_)
+        | GoValue::Mapping(_) => return HelmYamlMappingKey::Unknown,
+    };
+    json_key(key)
+        .ok()
+        .flatten()
+        .map_or(HelmYamlMappingKey::Unknown, |name| {
+            HelmYamlMappingKey::Key { name, kind }
+        })
 }
 
 /// The documents of k8s.io/apimachinery's `YAMLReader`, which Helm's

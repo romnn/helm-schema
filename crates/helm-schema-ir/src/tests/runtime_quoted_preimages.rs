@@ -289,3 +289,109 @@ fn invalid_quote_continuations_have_portable_preimages() -> eyre::Result<()> {
     }
     Ok(())
 }
+
+/// Every printable ASCII character except `#`, `:`, `<`, `\t` stays plain inside a block plain
+/// scalar, whereas YAML 1.1 flow plain scalars also stop at the 6 flow indicators `,?[]{}`
+/// (`transfer/helm-receipts/textcap-plain-lexical/`).
+#[test]
+fn plain_scalar_ascii_alphabet_separates_block_from_flow_indicators() {
+    let block_end = |text: &str| {
+        text.chars()
+            .try_fold(LexicalState::PlainStart, LexicalState::step)
+    };
+    let flow_end = |text: &str| {
+        text.chars()
+            .try_fold(LexicalState::FlowPlainStart, LexicalState::step)
+    };
+    for text in [
+        "repo/img@sha256:abcdef",
+        "a-%!s(bool=false)",
+        "a-%!s(float64=3)",
+        "a+b(c)!d%e>f$g&h;i,j?k{l}m",
+    ] {
+        sim_assert_eq!(have: block_end(text), want: Some(LexicalState::Plain), "{text:?}");
+    }
+    sim_assert_eq!(have: block_end("a#b"), want: None);
+    sim_assert_eq!(have: block_end("a\tb"), want: None);
+    sim_assert_eq!(have: block_end("a: b"), want: Some(LexicalState::BlockInvalid));
+
+    sim_assert_eq!(
+        have: flow_end("repo/img@sha256:abcdef"),
+        want: Some(LexicalState::FlowPlain)
+    );
+    for indicator in [',', '?', '[', ']', '{', '}'] {
+        let sample = format!("a{indicator}b");
+        sim_assert_eq!(have: flow_end(&sample), want: None, "{sample:?}");
+    }
+}
+
+/// Literal `<` that provably cannot start or complete Helm's `<no value>` marker (`<nil>`,
+/// `%!s(<nil>)`) steps cleanly, while any marker prefix (`<`, `<no `, `<no value>`) stays unknown
+/// (`transfer/helm-receipts/textcap-plain-lexical/`).
+#[test]
+fn marker_free_literal_less_than_steps_while_marker_prefixes_stay_unknown() {
+    let memo = PredicateMemo::new();
+    let run = |start, text| literal(States::from([(start, Predicate::True)]), text, &memo);
+    sim_assert_eq!(
+        have: run(LexicalState::PlainStart, "<nil>"),
+        want: States::from([(LexicalState::Plain, Predicate::True)])
+    );
+    sim_assert_eq!(
+        have: run(LexicalState::FlowPlainStart, "<nil>"),
+        want: States::from([(LexicalState::FlowPlain, Predicate::True)])
+    );
+    sim_assert_eq!(
+        have: run(LexicalState::Plain, "-%!s(<nil>)"),
+        want: States::from([(LexicalState::Plain, Predicate::True)])
+    );
+    sim_assert_eq!(
+        have: run(LexicalState::TruncatableWord, "-%!s(<nil>)"),
+        want: States::from([(LexicalState::TruncatableWord, Predicate::True)])
+    );
+    sim_assert_eq!(
+        have: run(LexicalState::PlainStart, "%!s(<nil>)"),
+        want: States::from([(LexicalState::DirectiveInvalid, Predicate::True)])
+    );
+    sim_assert_eq!(
+        have: run(LexicalState::PlainStart, "\"%!s(<nil>)/suffix\""),
+        want: States::from([(LexicalState::Closed, Predicate::True)])
+    );
+    sim_assert_eq!(
+        have: run(LexicalState::PlainStart, "\"[]/suffix\""),
+        want: States::from([(LexicalState::Closed, Predicate::True)])
+    );
+    sim_assert_eq!(
+        have: run(LexicalState::PlainStart, "\"a\" \"b\""),
+        want: States::from([(LexicalState::Invalid, Predicate::True)])
+    );
+    assert!(run(LexicalState::PlainStart, "\"<no value>\"").is_empty());
+    // TruncatableStart must still reject `<` so truncating `<nil>` to `<` cannot form `<no value>`.
+    assert!(run(LexicalState::TruncatableStart, "<nil>").is_empty());
+    for risky in ["<", "<no ", "<no value>", "a<no "] {
+        assert!(
+            run(LexicalState::Plain, risky).is_empty(),
+            "{risky:?} must remain unknown"
+        );
+    }
+}
+
+/// A closed flow collection followed by `:` (`[]://...`, `[]: 1`, `{}://...`) enters
+/// `BlockInvalid` on `FlowEnd` while leaving `ClosedCollection` conservative
+/// (`transfer/helm-receipts/textcap-plain-lexical/`).
+#[test]
+fn flow_end_before_colon_marks_block_invalid() {
+    let end = |text: &str| {
+        text.chars()
+            .try_fold(LexicalState::PlainStart, LexicalState::step)
+    };
+    for sample in [
+        "[]://example.com",
+        "[]: 1",
+        "[] : 1",
+        "{}://example.com",
+        "[a]: 1",
+    ] {
+        sim_assert_eq!(have: end(sample), want: Some(LexicalState::BlockInvalid), "{sample:?}");
+    }
+    sim_assert_eq!(have: LexicalState::ClosedCollection.step(':'), want: None);
+}

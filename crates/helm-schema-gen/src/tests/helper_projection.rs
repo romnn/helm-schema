@@ -404,7 +404,7 @@ fn common_fullname_helper_keeps_fullname_override_nullable() {
         .pointer("/properties/fullnameOverride")
         .expect("fullnameOverride present");
     assert!(
-        permits_null(fullname),
+        permits_null_in(&schema, "/properties/fullnameOverride"),
         "common.fullname should keep fullnameOverride nullable, got {fullname}"
     );
     for falsy in [

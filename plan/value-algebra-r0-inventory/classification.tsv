@@ -964,7 +964,6 @@ field:value/yaml.rs:Layout.documents	D	shared structural ownership and lexical c
 field:value/yaml.rs:Layout.invalid	D	proven YAML-invalid execution subset	compositional lexical transfers over frozen output graph nodes	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:Layout.local_unknown	D	combined coverage of omitted layout spans	YAML invalidity queries retain these executions as possible survivors	keep		R3b layout locality handoff	
 field:value/yaml.rs:Layout.terms	D	graph-node references underlying ownership segments	frozen values and occurrence provenance remain in the original graph	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
-field:value/yaml.rs:LayoutBuilder.input_objects	K	borrowed input-object path index	canonical arena provenance borrowed during sealed placement	keep		C06b frozen serialization query ownership, 2026-10-29	
 field:value/yaml.rs:LayoutBuilder.layouts	D	per-call shared ownership construction result	bounded projection of completed output; no expression execution	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LayoutBuilder.lexical	K	per-sealing lexical transfer memo	cache keys include immutable graph node and incoming lexical context	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LayoutBuilder.lost	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
@@ -982,6 +981,7 @@ field:value/yaml.rs:LayoutVariant.serializers	D	completion cache spelling capabi
 field:value/yaml.rs:LexicalTransfers.buffers	K	frozen text-buffer transfer memo	immutable buffer identity and incoming lexical state key the derived result	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LexicalTransfers.input_objects	K	borrowed canonical input-object index	lexical source preimages query the original frozen value graph	keep		text transfer ownership audit, 2026-11-02	""
 field:value/yaml.rs:LexicalTransfers.input_paths	K	borrowed canonical input-object identities	arena input path provenance for frozen map remainder guards; no new identity owner	keep		C06a frozen map projection audit, 2026-10-28	
+field:value/yaml.rs:LexicalTransfers.transformed_values	K	frozen transformed-value transfer memo	heap snapshot, value node, lexical state, ordered transforms and leading mode key the derived result	keep		textcap-4 lexical transfer memo audit, 2026-12-06	
 field:value/yaml.rs:LexicalTransfers.values	K	frozen value transfer memo	heap snapshot, value node and incoming lexical state key the derived result	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:ManifestChunks.owned	K	immutable syntax parse result	the chunks whose first document the pinned reader owns; shared through the syntax cache like the skeleton parse	keep		abortfa D1 placement abort export, 2026-11-19	
 field:value/yaml.rs:NodeRef.buffer	D	shared executed graph reference at a placement position	derived ownership view borrows frozen output through retained Rc roots	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
@@ -1017,6 +1017,8 @@ field:value/yaml.rs:SyntaxContexts.contributions	K	bounded structural contributi
 field:value/yaml.rs:SyntaxContexts.entries	K	bounded per-file ownership cache	key by complete stripped text and segment ranges, piece indices and placeholder flags	keep		C06a shared syntax context and cache-key audit, 2026-10-28	
 field:value/yaml.rs:SyntaxContexts.frozen	K	bounded frozen literal and dependency memo	heap and value identity retained within one sealed file	keep		C06b5 placement and query performance audit, 2026-10-30	
 field:value/yaml.rs:SyntaxContexts.spellings	K	bounded serializer spelling memo	complete frozen identity and shape preserve budgeted syntax transfer	keep		C06b5 placement and query performance audit, 2026-10-30	
+field:value/yaml.rs:TransformedValueContext.heap	K	frozen transformed-value transfer key	heap snapshot, value node, lexical state, ordered transforms and leading mode key the transfer	keep		textcap-4 lexical transfer memo audit, 2026-12-06	
+field:value/yaml.rs:TransformedValueContext.node	K	frozen transformed-value transfer key	heap snapshot, value node, lexical state, ordered transforms and leading mode key the transfer	keep		textcap-4 lexical transfer memo audit, 2026-12-06	
 field:value/yaml.rs:WalkScope.enclosing	R	borrowed layout contexts surrounding the current graph	contribution-host queries read the enclosing prefixes	keep		R3b layout locality handoff	
 field:value/yaml.rs:WalkScope.graph	R	borrowed frozen text graph under traversal	continuation and containment queries use the current graph's ordered parts	keep		R3b layout locality handoff	
 field:value/yaml/locality.rs:LocalUnknownSpan.condition	D	guard under which the contained span's layout is unknown	layout and mapping survivor queries preserve that coverage	keep		R3b layout locality handoff	
@@ -1398,3 +1400,14 @@ field:value/guard.rs:ProofAlternative.node	D	decision for the unexplored proof a
 variant:value/guard.rs:WitnessFrame::Test	D	runtime test awaiting its value under a concrete assignment	query-local guard evaluation	keep		VALAAF CPU lane	""
 variant:observed_facts/captures.rs:CaptureKind::MemberAccess	O	read-time member receiver and accepted kinds	ObservedFacts	keep		gap3	""
 alias:fragment_eval/eval.rs:GuardedRowCache	K	bucketed cache of conjoined row and placement conditions	row stamping and mapping	keep		gap3-cpu	""
+field:value/decode_yaml.rs:DecodeCtx.document	D	borrowed placed YAML document during one fromYaml decode	operation-local decode view over sealed OutputPlacement	keep		textcap-3	""
+field:value/decode_yaml.rs:DecodeCtx.extra_guards	D	accumulated splice guards during one fromYaml layout decode	operation-local guard accumulation for decoded layout	keep		textcap-3	""
+field:value/decode_yaml.rs:DecodeCtx.influences	D	borrowed input influences of the captured text buffer	operation-local parameter carrier for fromYaml decode	keep		textcap-3	""
+field:value/decode_yaml.rs:LayoutDecoder.effective_guards	D	per-layout normalized validity and completion guards	operation-local decode guard table derived from OutputPlacement	keep		textcap-3	""
+field:value/decode_yaml.rs:LayoutDecoder.influences	D	borrowed input influences of the captured text buffer	operation-local parameter carrier for layout decode	keep		textcap-3	""
+field:value/decode_yaml.rs:LayoutDecoder.layout_conditions	D	per-layout full reachability conditions for mutual exclusion	operation-local decode guard table derived from OutputPlacement	keep		merge-1-fix	""
+field:value/decode_yaml.rs:LayoutDecoder.unknown	D	borrowed unresolved placement region predicate	operation-local decode guard derived from OutputPlacement	keep		textcap-3	""
+field:value/yaml.rs:DecodeLayout.condition	D	borrowed layout activation predicate for fromYaml decode	derived read-only view over sealed OutputPlacement layout	keep		textcap-3	""
+field:value/yaml.rs:DecodeLayout.documents	D	placed YAML documents belonging to one decoded layout	derived read-only view over sealed OutputPlacement layout	keep		textcap-3	""
+field:value/yaml.rs:DecodeLayout.invalid	D	borrowed layout invalidation predicate for fromYaml decode	derived read-only view over sealed OutputPlacement layout	keep		textcap-3	""
+field:value/yaml.rs:DecodeLayout.local_unknown	D	borrowed layout local-unknown predicate for fromYaml decode	derived read-only view over sealed OutputPlacement layout	keep		textcap-3	""

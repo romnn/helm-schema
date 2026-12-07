@@ -850,8 +850,9 @@ fn capture_placement_keeps_layouts_completed_at_the_budget_boundary() -> eyre::R
 }
 
 /// Merging a 1-var `range` in `local_choices` leaves a guarded zero-width repetition hole when
-/// `place_repetitions` seals the loop; downstream fields must retain placement when the range
-/// takes zero iterations.
+/// `place_repetitions` seals the loop; downstream fields retain placement both on zero iterations
+/// and when every iterated member stays lexically closed inside its sequence item, while widening
+/// when any member can break YAML structure or inject lines.
 #[test]
 fn local_choices_ranged_zero_width_hole_preserves_zero_iteration_suffix_placement()
 -> eyre::Result<()> {
@@ -901,7 +902,12 @@ fn local_choices_ranged_zero_width_hole_preserves_zero_iteration_suffix_placemen
         &placed,
         &[
             (json!({"cidrs": [], "port": 8080}), true),
-            (json!({"cidrs": ["10.0.0.0/8"], "port": 8080}), false),
+            (json!({"cidrs": ["10.0.0.0/8"], "port": 8080}), true),
+            (json!({"cidrs": ["["], "port": 8080}), false),
+            (
+                json!({"cidrs": ["10.0.0.0/8\n  ports: []"], "port": 8080}),
+                false,
+            ),
         ],
     )
 }
@@ -964,6 +970,400 @@ fn overlapping_layouts_preserve_per_site_yaml_invalidation_proofs() -> eyre::Res
             ),
             (
                 json!({"deploymentLabels": {}, "podLabels": {}, "env": {}, "resources": {}}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Helm's standard `fullname` helper branches on `contains $name .Release.Name`, an inexact
+/// runtime choice whose arms emit the same single-scalar YAML skeleton. Zipping identical
+/// skeletons preserves downstream manifest placements on default values (`fullnameOverride: ""`)
+/// while retaining `fullnameOverride`'s own exact guard and rejecting YAML-breaking overrides.
+/// Backed by `transfer/helm-receipts/textcap-include-scalar/`.
+#[test]
+fn fullname_capture_with_inexact_contains_preserves_downstream_placements_without_fullname_override()
+ {
+    let mut defines = helm_schema_ast::DefineIndex::new();
+    defines.add_file_source(
+        "templates/_helpers.tpl",
+        indoc::indoc! {r#"
+            {{- define "tc.name" -}}
+            {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
+            {{- end -}}
+            {{- define "tc.fullname" -}}
+            {{- if .Values.fullnameOverride -}}
+            {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+            {{- else -}}
+            {{- $name := default .Chart.Name .Values.nameOverride -}}
+            {{- if contains $name .Release.Name -}}
+            {{- .Release.Name | trunc 63 | trimSuffix "-" -}}
+            {{- else -}}
+            {{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" -}}
+            {{- end -}}
+            {{- end -}}
+            {{- end -}}
+        "#},
+    );
+    let template = indoc::indoc! {r#"
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: {{ include "tc.fullname" . }}
+          labels:
+            app.kubernetes.io/name: {{ include "tc.name" . }}
+        spec:
+          ports:
+            - name: metrics
+              port: {{ .Values.service.metricsPort }}
+    "#};
+    let db = crate::analysis_db::IrAnalysisDb::new(&defines);
+    let execution =
+        crate::value::tests::execute_document(template, Some("templates/service.yaml"), &db);
+    let documents: Vec<_> = execution.placed_documents().collect();
+    sim_assert_eq!(have: documents.len(), want: 1);
+
+    let symbolic = crate::SymbolicIrContext::new(&defines);
+    let finalized = symbolic
+        .generate_contract_ir_for_source(template, "templates/service.yaml")
+        .finalize();
+    let metric_uses: Vec<_> = finalized
+        .uses()
+        .iter()
+        .filter(|u| u.source_expr == ValuesPath::parse("service.metricsPort"))
+        .collect();
+    assert!(
+        !metric_uses.is_empty(),
+        "expected placement for service.metricsPort"
+    );
+    let fullname_truthy = Predicate::truthy_path("fullnameOverride");
+    let allows_empty_fullname = |cond: &helm_schema_core::GuardDnf| {
+        cond.disjuncts().iter().any(|conj| {
+            !conj.contains(&fullname_truthy) && conj.iter().all(|p| !p.contains_approximation())
+        })
+    };
+    assert!(
+        metric_uses
+            .iter()
+            .any(|u| allows_empty_fullname(&u.condition)),
+        "expected service.metricsPort placement to remain active when fullnameOverride is empty; conditions = {:#?}",
+        metric_uses.iter().map(|u| &u.condition).collect::<Vec<_>>()
+    );
+    let name_uses: Vec<_> = finalized
+        .uses()
+        .iter()
+        .filter(|u| u.source_expr == ValuesPath::parse("nameOverride"))
+        .collect();
+    assert!(
+        name_uses
+            .iter()
+            .any(|u| allows_empty_fullname(&u.condition)),
+        "expected nameOverride label placement to remain active when fullnameOverride is empty; conditions = {:#?}",
+        name_uses.iter().map(|u| &u.condition).collect::<Vec<_>>()
+    );
+    // `fullnameOverride` itself still retains its placement under `fullnameOverride:t`.
+    let fn_uses: Vec<_> = finalized
+        .uses()
+        .iter()
+        .filter(|u| u.source_expr == ValuesPath::parse("fullnameOverride"))
+        .collect();
+    assert!(
+        !fn_uses.is_empty(),
+        "expected fullnameOverride placement to be preserved"
+    );
+}
+
+/// An inexact branch whose arms emit different YAML skeletons must NOT zip.
+#[test]
+fn inexact_choice_with_different_skeletons_does_not_zip() {
+    let mut state = State::new(Value::nil());
+    let decision = state
+        .heap
+        .arena
+        .decision(Predicate::False, Predicate::False, Coverage::Partial);
+    let mut yes = TextBuffer::default();
+    yes.bytes(indoc::indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        data:
+          a: 1
+    "});
+    let mut no = TextBuffer::default();
+    no.bytes(indoc::indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        data:
+          b: 2
+    "});
+    state.output = TextBuffer::join(decision, &yes, &no, &state.heap.arena);
+    let graph = Rc::new(state.output);
+    let placement = OutputPlacement::new(
+        &graph,
+        &Predicate::True,
+        &state.heap.arena.predicate_memo,
+        crate::value::FileOutput::Manifest,
+        &mut super::SyntaxContexts::default(),
+        &state.heap.arena.input_paths.borrow(),
+        &state.heap.arena.input_objects.borrow(),
+    );
+    sim_assert_eq!(have: placement.layouts.len(), want: 2);
+}
+
+/// Inside a zipped hole, `occurrence_guard` keeps exact branches certified, intersects
+/// observations shared across both arms of a partial decision, and never claims an
+/// observation that appears on only one uncertified arm.
+#[test]
+fn zipped_hole_occurrence_guard_respects_exact_and_partial_decisions() {
+    let fixture = fixture("name: ", "\n");
+    let memo = &fixture.memo;
+    let mk_id = |ordinal| ObservationId {
+        program: 0,
+        ordinal,
+        span: Span::new(0, 1),
+    };
+    let id_exact = mk_id(10);
+    let id_only_yes = mk_id(11);
+    let id_shared = mk_id(12);
+    let fn_guard = Predicate::truthy_path("fullnameOverride");
+    let exact_dec =
+        fixture
+            .state
+            .heap
+            .arena
+            .decision(fn_guard.clone(), fn_guard.negated(), Coverage::Exact);
+    let partial_dec =
+        fixture
+            .state
+            .heap
+            .arena
+            .decision(Predicate::False, Predicate::False, Coverage::Partial);
+    let mk_leaf = |occs: Vec<ObservationId>| {
+        Rc::new(TextBuffer {
+            parts: vec![OutputNode {
+                occurrences: occs,
+                part: TextPart::Frozen(fixture.state.heap.freeze(&Value::string("x"))),
+            }]
+            .into(),
+            ..TextBuffer::default()
+        })
+    };
+    let partial_node = Rc::new(TextBuffer {
+        parts: vec![OutputNode {
+            occurrences: vec![id_only_yes, id_shared],
+            part: TextPart::Select {
+                decision: partial_dec,
+                yes: mk_leaf(vec![id_only_yes, id_shared]),
+                no: mk_leaf(vec![id_shared]),
+            },
+        }]
+        .into(),
+        ..TextBuffer::default()
+    });
+    let root = Rc::new(TextBuffer {
+        parts: vec![OutputNode {
+            occurrences: vec![id_exact, id_only_yes, id_shared],
+            part: TextPart::Select {
+                decision: exact_dec,
+                yes: mk_leaf(vec![id_exact]),
+                no: partial_node,
+            },
+        }]
+        .into(),
+        ..TextBuffer::default()
+    });
+    let node = super::NodeRef {
+        buffer: root,
+        index: 0,
+        start: 0,
+        indentation: 0,
+        context: Rc::new(Vec::new()),
+        serializer: None,
+    };
+    let term = super::PlacedTerm {
+        range: Span::new(6, 14),
+        placeholder: true,
+        node: &node,
+    };
+    sim_assert_eq!(
+        have: term.occurrence_guard(id_exact).map(|g| memo.normalize(g)),
+        want: Some(memo.normalize(fn_guard.clone()))
+    );
+    sim_assert_eq!(
+        have: term.occurrence_guard(id_only_yes).map(|g| memo.normalize(g)),
+        want: Some(Predicate::False)
+    );
+    sim_assert_eq!(
+        have: term.occurrence_guard(id_shared).map(|g| memo.normalize(g)),
+        want: Some(memo.normalize(fn_guard.negated()))
+    );
+}
+
+/// An inexact `eq (substr ...)` image-reference helper emits the same single-scalar YAML
+/// skeleton on both arms (`image@sha256:...` vs `image:tag`), so downstream sibling fields
+/// keep their placements without an `Approximate` output-choice guard.
+#[test]
+fn inexact_digest_tag_image_helper_preserves_downstream_placements() {
+    let mut defines = helm_schema_ast::DefineIndex::new();
+    defines.add_file_source(
+        "templates/_helpers.tpl",
+        indoc::indoc! {r#"
+            {{- define "tc.image" -}}
+            {{- if eq (substr 0 7 (toString .tag)) "sha256:" -}}
+            {{- printf "%s@%s" .repository .tag -}}
+            {{- else -}}
+            {{- printf "%s:%s" .repository .tag -}}
+            {{- end -}}
+            {{- end -}}
+        "#},
+    );
+    let template = indoc::indoc! {r#"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: app
+        spec:
+          template:
+            spec:
+              containers:
+                - name: app
+                  image: {{ include "tc.image" .Values.image }}
+                  ports:
+                    - containerPort: {{ .Values.port }}
+    "#};
+    let db = crate::analysis_db::IrAnalysisDb::new(&defines);
+    let execution =
+        crate::value::tests::execute_document(template, Some("templates/deploy.yaml"), &db);
+    let documents: Vec<_> = execution.placed_documents().collect();
+    sim_assert_eq!(have: documents.len(), want: 1);
+
+    let symbolic = crate::SymbolicIrContext::new(&defines);
+    let finalized = symbolic
+        .generate_contract_ir_for_source(template, "templates/deploy.yaml")
+        .finalize();
+    let port_uses: Vec<_> = finalized
+        .uses()
+        .iter()
+        .filter(|u| u.source_expr == ValuesPath::parse("port"))
+        .collect();
+    assert!(
+        port_uses.iter().any(|u| {
+            u.condition
+                .disjuncts()
+                .iter()
+                .any(|conj| conj.iter().all(|p| !p.contains_approximation()))
+        }),
+        "expected port placement to survive below inexact image helper; conditions = {:#?}",
+        port_uses.iter().map(|u| &u.condition).collect::<Vec<_>>()
+    );
+}
+
+/// A capability-guarded inexact decision must never zip, even when both arms emit the same
+/// YAML skeleton, so downstream capability guards remain intact.
+#[test]
+fn capability_guarded_choice_with_identical_skeletons_does_not_zip() {
+    let mut state = State::new(Value::nil());
+    let decision = state
+        .heap
+        .arena
+        .capability_test("networking.k8s.io/v1".to_owned());
+    let header = indoc::indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: "};
+    let mut yes = TextBuffer::default();
+    yes.bytes(header);
+    yes.emit(
+        state
+            .heap
+            .freeze(&Value::input(ValuesPath::parse("v1Name"))),
+    );
+    yes.bytes("\n");
+    let mut no = TextBuffer::default();
+    no.bytes(header);
+    no.emit(
+        state
+            .heap
+            .freeze(&Value::input(ValuesPath::parse("legacyName"))),
+    );
+    no.bytes("\n");
+    state.output = TextBuffer::join(decision, &yes, &no, &state.heap.arena);
+    let graph = Rc::new(state.output);
+    let placement = OutputPlacement::new(
+        &graph,
+        &Predicate::True,
+        &state.heap.arena.predicate_memo,
+        crate::value::FileOutput::Manifest,
+        &mut super::SyntaxContexts::default(),
+        &state.heap.arena.input_paths.borrow(),
+        &state.heap.arena.input_objects.borrow(),
+    );
+    sim_assert_eq!(have: placement.layouts.len(), want: 2);
+}
+
+/// A top-level conditional template spanning the entire file keeps its internal layout variants
+/// separate instead of concatenating multiple root documents into one skeleton where an earlier
+/// variant's trailing `range` would block `quoted_tokens` on a mutually-exclusive sibling variant.
+#[test]
+fn root_conditional_document_keeps_separate_layouts_without_cross_branch_range_pollution()
+-> eyre::Result<()> {
+    use serde_json::json;
+
+    let source = indoc::indoc! {r#"
+        {{- if eq .Values.kind "CronJob" }}
+        apiVersion: batch/v1
+        kind: CronJob
+        metadata:
+          name: demo
+          {{- if .Values.cronJobAnnotations }}
+          annotations:
+            {{- .Values.cronJobAnnotations | toYaml | nindent 4 }}
+          {{- end }}
+          labels:
+            app: demo
+            {{- if .Values.commonLabels }}
+            {{- .Values.commonLabels | toYaml | nindent 4 }}
+            {{- end }}
+        spec:
+          schedule: "*/5 * * * *"
+          jobTemplate:
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: c
+                      image: busybox
+                      args:
+                        - --fixed
+                        {{- range $k, $v := .Values.cmdOptions }}
+                        - {{ printf "--%s=%v" $k $v }}
+                        {{- end }}
+        {{- end }}
+    "#};
+    let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
+    let execution =
+        crate::value::tests::execute_document(source, Some("templates/cronjob.yaml"), &db);
+    // Helm aborts on scalar `metadata.annotations` (`json: cannot unmarshal string into
+    // map[string]string`) on the `commonLabels: {}` branch even when `cmdOptions` is non-empty.
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &execution.abort_predicate(),
+        &[
+            (
+                json!({
+                    "kind": "CronJob",
+                    "cronJobAnnotations": "3",
+                    "commonLabels": {},
+                    "cmdOptions": {"v": 3}
+                }),
+                true,
+            ),
+            (
+                json!({
+                    "kind": "CronJob",
+                    "cronJobAnnotations": {"a": "b"},
+                    "commonLabels": {},
+                    "cmdOptions": {"v": 3}
+                }),
                 false,
             ),
         ],

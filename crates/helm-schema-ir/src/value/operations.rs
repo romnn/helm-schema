@@ -1456,7 +1456,7 @@ fn transfer_deserialize(input: TransferInput<'_>, state: &mut State) -> Value {
 }
 
 /// Decodes a frozen text arm against the heap it captured.
-fn deserialize_value(
+pub(super) fn deserialize_value(
     decoder: Decoder,
     function: &str,
     frozen: &super::FrozenValue,
@@ -1464,27 +1464,54 @@ fn deserialize_value(
     state: &mut State,
     depth: usize,
 ) -> Value {
-    let fallback = |state: &mut State| {
-        unknown_decoded(function, influences.clone(), state)
-            .derived(frozen.clone(), ValueOperation::Decode(decoder))
-    };
+    deserialize_value_inner(decoder, function, frozen, influences, state, depth, false)
+}
+
+fn deserialize_fallback(
+    decoder: Decoder,
+    function: &str,
+    frozen: &super::FrozenValue,
+    influences: &BTreeSet<ValuesPath>,
+    state: &mut State,
+) -> Value {
+    unknown_decoded(function, influences.clone(), state)
+        .derived(frozen.clone(), ValueOperation::Decode(decoder))
+}
+
+fn deserialize_value_inner(
+    decoder: Decoder,
+    function: &str,
+    frozen: &super::FrozenValue,
+    influences: &BTreeSet<ValuesPath>,
+    state: &mut State,
+    depth: usize,
+    indented: bool,
+) -> Value {
     if depth > 16 {
-        return fallback(state);
+        return deserialize_fallback(decoder, function, frozen, influences, state);
     }
-    if let Some(constant) = frozen.value.constant() {
+    if !indented && let Some(constant) = frozen.value.constant() {
         let GuardValue::String(text) = constant else {
             return unknown_decoded(function, influences.clone(), state);
         };
         return decode_literal(decoder, text, state)
             .unwrap_or_else(|| unknown_decoded(function, influences.clone(), state));
     }
-    let term = match frozen.value.node.as_ref() {
+    match frozen.value.node.as_ref() {
         ValueNode::Select { decision, yes, no } => {
             let decode = |value: &Value, state: &mut State| {
                 let arm = super::FrozenValue::at(Rc::clone(&frozen.heap), value.clone());
-                deserialize_value(decoder, function, &arm, influences, state, depth + 1)
+                deserialize_value_inner(
+                    decoder,
+                    function,
+                    &arm,
+                    influences,
+                    state,
+                    depth + 1,
+                    indented,
+                )
             };
-            return match state
+            match state
                 .heap
                 .arena
                 .path_guard(&state.active)
@@ -1493,83 +1520,312 @@ fn deserialize_value(
                 Some(true) => decode(yes, state),
                 Some(false) => decode(no, state),
                 None => Value::select(Rc::clone(decision), decode(yes, state), decode(no, state)),
+            }
+        }
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Text(_),
+            origin: _,
+        }) => deserialize_value_text(
+            decoder, function, frozen, influences, state, depth, indented,
+        ),
+        ValueNode::Leaf(_) => deserialize_fallback(decoder, function, frozen, influences, state),
+    }
+}
+
+fn deserialize_value_text(
+    decoder: Decoder,
+    function: &str,
+    frozen: &super::FrozenValue,
+    influences: &BTreeSet<ValuesPath>,
+    state: &mut State,
+    depth: usize,
+    indented: bool,
+) -> Value {
+    let ValueNode::Leaf(Leaf {
+        datum: Datum::Text(text),
+        origin: _,
+    }) = frozen.value.node.as_ref()
+    else {
+        return deserialize_fallback(decoder, function, frozen, influences, state);
+    };
+    let operand = match text.term() {
+        TextTerm::Yaml {
+            value,
+            pretty: false,
+        } if matches!(decoder, Decoder::YamlMap | Decoder::YamlSequence) => value,
+        TextTerm::Json {
+            value,
+            pretty: _,
+            escape_html: _,
+            literal: None,
+        } => value,
+        TextTerm::Capture {
+            graph,
+            strip_marker: false,
+        } if !indented => {
+            return deserialize_buffer(decoder, function, graph, frozen, influences, state, depth);
+        }
+        TextTerm::Tpl { source: _, result } => {
+            return deserialize_value_inner(
+                decoder,
+                function,
+                result,
+                influences,
+                state,
+                depth + 1,
+                indented,
+            );
+        }
+        TextTerm::Indent {
+            value,
+            width,
+            newline: _,
+        } => {
+            let child_indented = indented
+                || (*width > 0 && matches!(decoder, Decoder::YamlMap | Decoder::YamlSequence));
+            return deserialize_value_inner(
+                decoder,
+                function,
+                value,
+                influences,
+                state,
+                depth + 1,
+                child_indented,
+            );
+        }
+        TextTerm::Resolved {
+            term: _,
+            literal: _,
+        }
+        | TextTerm::Encoded {
+            value: _,
+            alphabet: _,
+        }
+        | TextTerm::Capture {
+            graph: _,
+            strip_marker: _,
+        }
+        | TextTerm::Quote { value: _ }
+        | TextTerm::Yaml {
+            value: _,
+            pretty: _,
+        }
+        | TextTerm::Json {
+            value: _,
+            pretty: _,
+            escape_html: _,
+            literal: _,
+        } => return deserialize_fallback(decoder, function, frozen, influences, state),
+    };
+    deserialize_encoded_snapshot(
+        decoder, function, operand, frozen, influences, state, indented,
+    )
+    .unwrap_or_else(|| deserialize_fallback(decoder, function, frozen, influences, state))
+}
+
+/// Decodes a serialized YAML value node (such as `toYaml $x | indent N` under a mapping key)
+/// into any structured `Value` (map, sequence, scalar, or `nil`).
+pub(super) fn deserialize_yaml_node(
+    frozen: &super::FrozenValue,
+    state: &mut State,
+    depth: usize,
+) -> Option<Value> {
+    deserialize_yaml_node_inner(frozen, state, depth, false)
+}
+
+fn deserialize_yaml_node_inner(
+    frozen: &super::FrozenValue,
+    state: &mut State,
+    depth: usize,
+    indented: bool,
+) -> Option<Value> {
+    if depth > 16 {
+        return None;
+    }
+    if !indented && let Some(GuardValue::String(text)) = frozen.value.constant() {
+        let HelmYamlDocument::Decoded {
+            value: parsed,
+            unknown,
+        } = helm_yaml_document(text)
+        else {
+            return None;
+        };
+        if !unknown.is_empty() {
+            return None;
+        }
+        return Some(decode(&parsed, state));
+    }
+    let term = match frozen.value.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => {
+            let decode_arm = |value: &Value, state: &mut State| {
+                let arm = super::FrozenValue::at(Rc::clone(&frozen.heap), value.clone());
+                deserialize_yaml_node_inner(&arm, state, depth + 1, indented)
+            };
+            return match state
+                .heap
+                .arena
+                .path_guard(&state.active)
+                .implies_test(decision)
+            {
+                Some(true) => decode_arm(yes, state),
+                Some(false) => decode_arm(no, state),
+                None => Some(Value::select(
+                    Rc::clone(decision),
+                    decode_arm(yes, state)?,
+                    decode_arm(no, state)?,
+                )),
             };
         }
         ValueNode::Leaf(Leaf {
             datum: Datum::Text(text),
             origin: _,
         }) => text.term(),
-        ValueNode::Leaf(_) => return fallback(state),
+        ValueNode::Leaf(_) => return None,
     };
-    let operand = match (decoder, term) {
-        (
-            Decoder::YamlMap,
-            TextTerm::Yaml {
-                value,
-                pretty: false,
-            },
-        )
-        | (
-            Decoder::JsonMap,
-            TextTerm::Json {
-                value,
-                pretty: _,
-                escape_html: _,
-                literal: None,
-            },
-        ) => value,
-        (
-            _,
-            TextTerm::Capture {
-                graph,
-                strip_marker: false,
-            },
-        ) => {
-            return deserialize_buffer(decoder, function, graph, frozen, influences, state, depth);
+    match term {
+        TextTerm::Yaml {
+            value: operand,
+            pretty: false,
         }
-        (_, TextTerm::Tpl { source: _, result }) => {
-            return deserialize_value(decoder, function, result, influences, state, depth + 1);
+        | TextTerm::Json {
+            value: operand,
+            pretty: _,
+            escape_html: _,
+            literal: None,
+        } => deserialize_yaml_node_snapshot(operand, frozen, state, indented),
+        TextTerm::Indent {
+            value,
+            width,
+            newline: _,
+        } => deserialize_yaml_node_inner(value, state, depth + 1, indented || *width > 0),
+        TextTerm::Tpl { source: _, result } => {
+            deserialize_yaml_node_inner(result, state, depth + 1, indented)
         }
-        (
-            _,
-            TextTerm::Resolved {
-                term: _,
-                literal: _,
-            }
-            | TextTerm::Encoded {
-                value: _,
-                alphabet: _,
-            }
-            | TextTerm::Capture {
-                graph: _,
-                strip_marker: true,
-            }
-            | TextTerm::Quote { value: _ }
-            | TextTerm::Yaml {
-                value: _,
-                pretty: _,
-            }
-            | TextTerm::Json {
-                value: _,
-                pretty: _,
-                escape_html: _,
-                literal: _,
-            }
-            | TextTerm::Indent {
-                value: _,
-                width: _,
-                newline: _,
-            },
-        ) => return fallback(state),
+        TextTerm::Capture {
+            graph,
+            strip_marker: false,
+        } if !indented => deserialize_yaml_node_capture(graph, frozen, state, depth),
+        TextTerm::Resolved {
+            term: _,
+            literal: _,
+        }
+        | TextTerm::Encoded {
+            value: _,
+            alphabet: _,
+        }
+        | TextTerm::Capture {
+            graph: _,
+            strip_marker: _,
+        }
+        | TextTerm::Quote { value: _ }
+        | TextTerm::Yaml {
+            value: _,
+            pretty: _,
+        }
+        | TextTerm::Json {
+            value: _,
+            pretty: _,
+            escape_html: _,
+            literal: _,
+        } => None,
+    }
+}
+
+fn deserialize_yaml_node_snapshot(
+    operand: &super::FrozenValue,
+    frozen: &super::FrozenValue,
+    state: &mut State,
+    indented: bool,
+) -> Option<Value> {
+    let mut projection = DecodeSnapshot {
+        heap: &operand.heap,
+        decoder: Decoder::YamlMap,
+        indented,
+        yaml_inputs: BTreeSet::new(),
+        unchanged_guards: Vec::new(),
+        budget: super::work::WorkBudget::new(4096),
     };
-    deserialize_encoded_snapshot(decoder, function, operand, frozen, influences, state)
-        .unwrap_or_else(|| fallback(state))
+    let projected = projection.value(&operand.value, state, 0)?;
+    let stable = projection.yaml_stability();
+    if stable == Predicate::True {
+        return Some(projected);
+    }
+    let decision =
+        state
+            .heap
+            .arena
+            .decision(stable.clone(), stable.negated(), super::Coverage::Exact);
+    let unknown = super::heap::unknown_member(&[], frozen.inputs(), lost!(flat Decode));
+    Some(Value::select(decision, projected, unknown))
+}
+
+fn deserialize_yaml_node_capture(
+    graph: &super::TextBuffer,
+    frozen: &super::FrozenValue,
+    state: &mut State,
+    depth: usize,
+) -> Option<Value> {
+    let mut significant = None;
+    for part in &graph.parts {
+        match part.content() {
+            TextPart::Bytes(bytes) if bytes.bytes().all(|byte| matches!(byte, b'\n' | b'\r')) => {}
+            other => {
+                if significant.is_some() {
+                    return None;
+                }
+                significant = Some(other);
+            }
+        }
+    }
+    match significant {
+        None => Some(Value::nil()),
+        Some(TextPart::Bytes(bytes)) => {
+            let HelmYamlDocument::Decoded {
+                value: parsed,
+                unknown,
+            } = helm_yaml_document(bytes)
+            else {
+                return None;
+            };
+            if !unknown.is_empty() {
+                return None;
+            }
+            Some(decode(&parsed, state))
+        }
+        Some(TextPart::Frozen(inner)) => {
+            deserialize_yaml_node_inner(inner, state, depth + 1, false)
+        }
+        Some(TextPart::Select { decision, yes, no }) => {
+            let decode_arm = |graph: &super::TextBuffer, state: &mut State| {
+                let arm = super::FrozenValue::at(
+                    Rc::clone(&frozen.heap),
+                    super::text::capture(graph, false),
+                );
+                deserialize_yaml_node_inner(&arm, state, depth + 1, false)
+            };
+            match state
+                .heap
+                .arena
+                .path_guard(&state.active)
+                .implies_test(decision)
+            {
+                Some(true) => decode_arm(yes, state),
+                Some(false) => decode_arm(no, state),
+                None => Some(Value::select(
+                    Rc::clone(decision),
+                    decode_arm(yes, state)?,
+                    decode_arm(no, state)?,
+                )),
+            }
+        }
+        Some(TextPart::Unknown(_) | TextPart::Repeat(_)) => None,
+    }
 }
 
 fn deserialize_buffer(
     decoder: Decoder,
     function: &str,
-    graph: &super::TextBuffer,
+    graph: &Rc<super::TextBuffer>,
     frozen: &super::FrozenValue,
     influences: &BTreeSet<ValuesPath>,
     state: &mut State,
@@ -1585,7 +1841,9 @@ fn deserialize_buffer(
             TextPart::Bytes(bytes) if bytes.bytes().all(|byte| matches!(byte, b'\n' | b'\r')) => {}
             other => {
                 if significant.is_some() {
-                    return fallback(state);
+                    return super::decode_yaml::decode_yaml_capture(
+                        decoder, function, graph, frozen, influences, state, depth,
+                    );
                 }
                 significant = Some(other);
             }
@@ -1629,10 +1887,12 @@ fn deserialize_encoded_snapshot(
     frozen_outer: &super::FrozenValue,
     influences: &BTreeSet<ValuesPath>,
     state: &mut State,
+    indented: bool,
 ) -> Option<Value> {
     let mut projection = DecodeSnapshot {
         heap: &operand.heap,
         decoder,
+        indented,
         yaml_inputs: BTreeSet::new(),
         unchanged_guards: Vec::new(),
         budget: super::work::WorkBudget::new(4096),
@@ -1647,17 +1907,21 @@ fn deserialize_encoded_snapshot(
             .heap
             .arena
             .decision(stable.clone(), stable.negated(), super::Coverage::Exact);
-    let unknown = unknown_decoded(function, influences.clone(), state)
-        .derived(frozen_outer.clone(), ValueOperation::Decode(decoder));
+    let unknown = unknown_decoded(function, influences.clone(), state);
     Some(Value::select(decision, projected, unknown))
 }
 
-fn decode_literal(decoder: Decoder, text: &str, state: &mut State) -> Option<Value> {
+pub(super) fn decode_literal(decoder: Decoder, text: &str, state: &mut State) -> Option<Value> {
     let parsed = match decoder {
         Decoder::YamlMap | Decoder::YamlSequence => match helm_yaml_document(text) {
             HelmYamlDocument::Decoded { value, unknown } if unknown.is_empty() => Some(value),
             HelmYamlDocument::Failed(HelmYamlError::Rejected) if decoder == Decoder::YamlMap => {
                 return Some(decoded_error_map(state));
+            }
+            HelmYamlDocument::Failed(HelmYamlError::Rejected)
+                if decoder == Decoder::YamlSequence =>
+            {
+                return Some(decoded_error_sequence(state));
             }
             HelmYamlDocument::Decoded {
                 value: _,
@@ -1681,7 +1945,9 @@ fn decode_literal(decoder: Decoder, text: &str, state: &mut State) -> Option<Val
         Decoder::YamlMap | Decoder::JsonMap if !parsed.is_object() => {
             Some(decoded_error_map(state))
         }
-        Decoder::YamlSequence | Decoder::JsonSequence if !parsed.is_array() => None,
+        Decoder::YamlSequence | Decoder::JsonSequence if !parsed.is_array() => {
+            Some(decoded_error_sequence(state))
+        }
         Decoder::YamlMap
         | Decoder::JsonMap
         | Decoder::YamlSequence
@@ -1690,7 +1956,7 @@ fn decode_literal(decoder: Decoder, text: &str, state: &mut State) -> Option<Val
     }
 }
 
-fn decoded_null_map(decoder: Decoder, state: &mut State) -> Value {
+pub(super) fn decoded_null_map(decoder: Decoder, state: &mut State) -> Value {
     if decoder == Decoder::YamlMap {
         state.heap.map(Remainder::Closed)
     } else {
@@ -1701,8 +1967,23 @@ fn decoded_null_map(decoder: Decoder, state: &mut State) -> Value {
     }
 }
 
-fn decoded_error_map(state: &mut State) -> Value {
+pub(super) fn decoded_error_map(state: &mut State) -> Value {
     decoded_map_with_error(state, Value::scalar(super::ScalarType::String, None))
+}
+
+/// Real Helm 4.2.3 `fromYamlArray` and `fromJsonArray` return a 1-element slice containing the
+/// unmarshal error string when the input is non-null and not a JSON/YAML sequence.
+pub(super) fn decoded_error_sequence(state: &mut State) -> Value {
+    let mut seq = Value::sequence(vec![Value::scalar(super::ScalarType::String, None)]);
+    if let ValueNode::Leaf(Leaf {
+        datum: Datum::Sequence(sequence),
+        origin: _,
+    }) = Rc::make_mut(&mut seq.node)
+    {
+        sequence.capacity = None;
+    }
+    let _ = state;
+    seq
 }
 
 fn decoded_map_with_error(state: &mut State, error: Value) -> Value {
@@ -1719,6 +2000,7 @@ fn decoded_map_with_error(state: &mut State, error: Value) -> Value {
 struct DecodeSnapshot<'a> {
     heap: &'a Rc<super::HeapVersion>,
     decoder: Decoder,
+    indented: bool,
     yaml_inputs: BTreeSet<ValuesPath>,
     unchanged_guards: Vec<Predicate>,
     budget: super::work::WorkBudget,
@@ -1732,77 +2014,196 @@ impl DecodeSnapshot<'_> {
         state: &mut State,
     ) -> Option<Value> {
         if let Some(path) = self.pristine_input(operand, state) {
-            let decoded = state
-                .decoded_input_map(&path)
-                .derived(text.clone(), ValueOperation::Decode(self.decoder));
-            if known_input_map(operand, &path) {
-                return Some(decoded);
-            }
-            let object = state.input_decision(Guard::TypeIs {
-                path: path.clone(),
-                schema_type: "object".to_owned(),
-            });
-            let nil = super::kinds::input_nil_predicate(&path);
-            let nil = state
-                .heap
-                .arena
-                .decision(nil.clone(), nil.negated(), super::Coverage::Exact);
-            let missing = decoded_null_map(self.decoder, state)
-                .with_influences(BTreeSet::from([path.clone()]), lost!(flat Decode));
-            // The input kind fills one word of Go's type error. The input text
-            // itself never enters the diagnostic, including when it contains a template.
-            let mut diagnostic = super::TextBuffer::default();
-            if self.decoder == Decoder::YamlMap {
-                diagnostic.bytes("error unmarshaling JSON: while decoding JSON: ");
-            }
-            diagnostic.bytes("json: cannot unmarshal ");
-            let kind = Value::scalar(
-                super::ScalarType::String,
-                Some(super::scalar_value::ScalarContent::StringDomain {
-                    pattern: "array|bool|number|string",
-                    min_bytes: 4,
-                    max_bytes: 6,
-                }),
-            );
-            diagnostic.emit(state.heap.freeze(&kind));
-            diagnostic.bytes(" into Go value of type map[string]interface {}");
-            let error = decoded_map_with_error(state, super::text::capture(&diagnostic, false))
-                .with_influences(BTreeSet::from([path]), lost!(flat Decode));
-            return Some(Value::select(
-                object,
-                decoded,
-                Value::select(nil, missing, error),
-            ));
+            return match self.decoder {
+                Decoder::YamlMap | Decoder::JsonMap => {
+                    let decoded = state
+                        .decoded_input_map(&path)
+                        .derived(text.clone(), ValueOperation::Decode(self.decoder));
+                    if known_input_map(operand, &path) {
+                        return Some(decoded);
+                    }
+                    let object = state.input_decision(Guard::TypeIs {
+                        path: path.clone(),
+                        schema_type: "object".to_owned(),
+                    });
+                    let nil = super::kinds::input_nil_predicate(&path);
+                    let nil = state.heap.arena.decision(
+                        nil.clone(),
+                        nil.negated(),
+                        super::Coverage::Exact,
+                    );
+                    let missing = decoded_null_map(self.decoder, state)
+                        .with_influences(BTreeSet::from([path.clone()]), lost!(flat Decode));
+                    // The input kind fills one word of Go's type error. The input text
+                    // itself never enters the diagnostic, including when it contains a template.
+                    let mut diagnostic = super::TextBuffer::default();
+                    if self.decoder == Decoder::YamlMap {
+                        diagnostic.bytes("error unmarshaling JSON: while decoding JSON: ");
+                    }
+                    diagnostic.bytes("json: cannot unmarshal ");
+                    let kind = Value::scalar(
+                        super::ScalarType::String,
+                        Some(super::scalar_value::ScalarContent::StringDomain {
+                            pattern: "array|bool|number|string",
+                            min_bytes: 4,
+                            max_bytes: 6,
+                        }),
+                    );
+                    diagnostic.emit(state.heap.freeze(&kind));
+                    diagnostic.bytes(" into Go value of type map[string]interface {}");
+                    let error =
+                        decoded_map_with_error(state, super::text::capture(&diagnostic, false))
+                            .with_influences(BTreeSet::from([path]), lost!(flat Decode));
+                    Some(Value::select(
+                        object,
+                        decoded,
+                        Value::select(nil, missing, error),
+                    ))
+                }
+                Decoder::YamlSequence | Decoder::JsonSequence => {
+                    let array = state.input_decision(Guard::TypeIs {
+                        path: path.clone(),
+                        schema_type: "array".to_owned(),
+                    });
+                    let nil = super::kinds::input_nil_predicate(&path);
+                    let nil = state.heap.arena.decision(
+                        nil.clone(),
+                        nil.negated(),
+                        super::Coverage::Exact,
+                    );
+                    let seq = Value {
+                        node: Rc::new(ValueNode::Leaf(Leaf {
+                            datum: Datum::Unknown(super::UnknownValue {
+                                types: super::TypeCoverage::Sequence,
+                                aliases: super::Reach::empty(),
+                            }),
+                            origin: super::Origin {
+                                identity: Some(path.clone()),
+                                ..super::Origin::default()
+                            },
+                        })),
+                    }
+                    .derived(text.clone(), ValueOperation::Decode(self.decoder));
+                    let missing = if self.decoder == Decoder::YamlSequence {
+                        Value::sequence(Vec::new())
+                    } else {
+                        Value::nil_sequence()
+                    }
+                    .with_influences(BTreeSet::from([path.clone()]), lost!(flat Decode));
+                    let error = decoded_error_sequence(state)
+                        .with_influences(BTreeSet::from([path]), lost!(flat Decode));
+                    Some(Value::select(
+                        array,
+                        seq,
+                        Value::select(nil, missing, error),
+                    ))
+                }
+                Decoder::JsonValue => {
+                    let map = state.decoded_input_map(&path);
+                    let decoded = if known_input_map(operand, &path) {
+                        map
+                    } else {
+                        state.decoded_input_member(&path, map)
+                    };
+                    Some(decoded.derived(text.clone(), ValueOperation::Decode(self.decoder)))
+                }
+            };
         }
         // An unsupported sibling can cause encoding to fail before any key reaches the decoder.
         let value = self.value(operand, state, 0)?;
-        match value.node.as_ref() {
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Map {
-                        view: _,
-                        target: Some(_),
-                    },
-                origin: _,
-            }) => Some(value.derived(text.clone(), ValueOperation::Decode(self.decoder))),
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Scalar {
-                        go_type: super::ScalarType::Nil,
-                        content: _,
-                    },
-                origin: _,
-            }) => Some(decoded_null_map(self.decoder, state)),
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Scalar {
-                        go_type: _,
-                        content: _,
-                    }
-                    | Datum::Sequence(_),
-                origin: _,
-            }) => Some(decoded_error_map(state)),
-            _ => None,
+        self.finish_result(value, text, state, 0)
+    }
+
+    fn finish_result(
+        &mut self,
+        value: Value,
+        text: &super::FrozenValue,
+        state: &mut State,
+        depth: usize,
+    ) -> Option<Value> {
+        if depth >= 8 {
+            return None;
+        }
+        if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+            return Some(Value::select(
+                Rc::clone(decision),
+                self.finish_result(yes.clone(), text, state, depth + 1)?,
+                self.finish_result(no.clone(), text, state, depth + 1)?,
+            ));
+        }
+        match self.decoder {
+            Decoder::YamlMap | Decoder::JsonMap => match value.node.as_ref() {
+                ValueNode::Leaf(Leaf {
+                    datum:
+                        Datum::Map {
+                            view: _,
+                            target: Some(_),
+                        },
+                    origin: _,
+                }) => Some(value.derived(text.clone(), ValueOperation::Decode(self.decoder))),
+                ValueNode::Leaf(Leaf {
+                    datum:
+                        Datum::Scalar {
+                            go_type: super::ScalarType::Nil,
+                            content: _,
+                        },
+                    origin: _,
+                }) => Some(decoded_null_map(self.decoder, state)),
+                ValueNode::Leaf(Leaf {
+                    datum:
+                        Datum::Scalar {
+                            go_type: _,
+                            content: _,
+                        }
+                        | Datum::Sequence(_)
+                        | Datum::Text(_),
+                    origin: _,
+                }) => Some(decoded_error_map(state)),
+                _ => None,
+            },
+            Decoder::YamlSequence | Decoder::JsonSequence => match value.node.as_ref() {
+                ValueNode::Leaf(Leaf {
+                    datum: Datum::Sequence(_),
+                    origin: _,
+                }) => Some(value.derived(text.clone(), ValueOperation::Decode(self.decoder))),
+                ValueNode::Leaf(Leaf {
+                    datum:
+                        Datum::Scalar {
+                            go_type: super::ScalarType::Nil,
+                            content: _,
+                        },
+                    origin: _,
+                }) => Some(if self.decoder == Decoder::YamlSequence {
+                    Value::sequence(Vec::new())
+                } else {
+                    Value::nil_sequence()
+                }),
+                ValueNode::Leaf(Leaf {
+                    datum:
+                        Datum::Scalar {
+                            go_type: _,
+                            content: _,
+                        }
+                        | Datum::Map { view: _, target: _ }
+                        | Datum::Text(_),
+                    origin: _,
+                }) => Some(decoded_error_sequence(state)),
+                _ => None,
+            },
+            Decoder::JsonValue => match value.node.as_ref() {
+                ValueNode::Leaf(Leaf {
+                    datum:
+                        Datum::Map { view: _, target: _ }
+                        | Datum::Sequence(_)
+                        | Datum::Scalar {
+                            go_type: _,
+                            content: _,
+                        }
+                        | Datum::Text(_),
+                    origin: _,
+                }) => Some(value.derived(text.clone(), ValueOperation::Decode(self.decoder))),
+                _ => None,
+            },
         }
     }
 
@@ -1832,6 +2233,32 @@ impl DecodeSnapshot<'_> {
     }
 
     fn pristine_input(&mut self, value: &Value, state: &State) -> Option<ValuesPath> {
+        if let ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Map {
+                    view: MapType::Interface | MapType::Values,
+                    target: Some(id),
+                },
+            origin: _,
+        }) = value.node.as_ref()
+            && self.heap.input_paths.get(id).is_none()
+            && let Some(object) = self.heap.borrowed_object(id)
+            && let ObjectData::Map {
+                fields,
+                remainder: Remainder::Layered(layers),
+            } = &object.data
+            && fields.is_empty()
+            && !layers.has_merges()
+            && let Some(path) = layers.decoded_input()
+            && self
+                .heap
+                .decoded_copy_unchanged(id, || self.budget.charge(1))
+        {
+            if matches!(self.decoder, Decoder::YamlMap | Decoder::YamlSequence) {
+                self.yaml_inputs.insert(path.clone());
+            }
+            return Some(path.clone());
+        }
         let path = match value.node.as_ref() {
             ValueNode::Leaf(Leaf {
                 datum:
@@ -1866,14 +2293,13 @@ impl DecodeSnapshot<'_> {
                 self.unchanged_guards.push(guard);
             }
         }
-        if self.decoder == Decoder::YamlMap {
+        if matches!(self.decoder, Decoder::YamlMap | Decoder::YamlSequence) {
             self.yaml_inputs.insert(path.clone());
         }
         Some(path)
     }
 
     fn value(&mut self, value: &Value, state: &mut State, depth: usize) -> Option<Value> {
-        use super::ScalarType;
         if depth >= 32 {
             self.budget.exhaust();
             return None;
@@ -1917,38 +2343,51 @@ impl DecodeSnapshot<'_> {
                 Datum::Scalar {
                     go_type,
                     content: _,
-                } => {
-                    // Both codecs return float64, and YAML can drop the sign of zero.
-                    let number = || {
-                        Value::scalar(ScalarType::Float64, None)
-                            .with_influences(value.inputs(), lost!(flat Decode))
-                    };
-                    match go_type {
-                        ScalarType::Invalid | ScalarType::Nil => Some(Value::nil()),
-                        ScalarType::Bool | ScalarType::String => Some(value.clone()),
-                        ScalarType::Int
-                        | ScalarType::Int64
-                        | ScalarType::Uint8
-                        | ScalarType::Uint64 => Some(number()),
-                        ScalarType::Float64 => value.constant().and_then(|literal| {
-                            let GuardValue::Float(text) = literal else {
-                                return None;
-                            };
-                            text.parse::<f64>().is_ok_and(f64::is_finite).then(number)
-                        }),
-                        ScalarType::Complex128 => None,
+                } => self.scalar(*go_type, value),
+                Datum::Text(text) => {
+                    if let Some(exact) = text.exact_text() {
+                        if self.indented && exact.ends_with('\n') {
+                            return None;
+                        }
+                        if exact.is_ascii() && !exact.contains('\r') {
+                            return Some(value.clone());
+                        }
                     }
-                }
-                Datum::Text(_) => Some(
-                    Value::scalar(ScalarType::String, None)
-                        .with_influences(value.inputs(), lost!(flat Decode))
-                        .derived(
-                            super::FrozenValue::at(Rc::clone(self.heap), value.clone()),
-                            ValueOperation::Text(
-                                super::relationship::TextTransform::CodecRoundTrip,
+                    if matches!(
+                        self.decoder,
+                        Decoder::JsonMap | Decoder::JsonSequence | Decoder::JsonValue
+                    ) && is_known_valid_utf8(value, &mut 64)
+                    {
+                        return Some(value.clone());
+                    }
+                    if self.indented {
+                        self.yaml_inputs.extend(value.inputs());
+                    }
+                    Some(
+                        Value::scalar(super::ScalarType::String, None)
+                            .with_influences(value.inputs(), lost!(flat Decode))
+                            .derived(
+                                super::FrozenValue::at(Rc::clone(self.heap), value.clone()),
+                                ValueOperation::Text(
+                                    super::relationship::TextTransform::CodecRoundTrip,
+                                ),
                             ),
-                        ),
-                ),
+                    )
+                }
+                Datum::Unknown(super::UnknownValue { types, aliases })
+                    if aliases.is_empty()
+                        && matches!(
+                            types,
+                            super::TypeCoverage::InputNonMap | super::TypeCoverage::Sequence
+                        ) =>
+                {
+                    if matches!(self.decoder, Decoder::YamlMap | Decoder::YamlSequence)
+                        && (self.indented || *types == super::TypeCoverage::Sequence)
+                    {
+                        self.yaml_inputs.extend(value.inputs());
+                    }
+                    Some(value.clone())
+                }
                 Datum::Unknown(_)
                 | Datum::Strings(_)
                 | Datum::Slot {
@@ -1956,6 +2395,52 @@ impl DecodeSnapshot<'_> {
                     index: _,
                 } => None,
             },
+        }
+    }
+
+    fn scalar(&mut self, go_type: super::ScalarType, value: &Value) -> Option<Value> {
+        use super::ScalarType;
+        // Both codecs return float64, and YAML can drop the sign of zero.
+        let number = || {
+            Value::scalar(ScalarType::Float64, None)
+                .with_influences(value.inputs(), lost!(flat Decode))
+        };
+        match go_type {
+            ScalarType::Invalid | ScalarType::Nil => Some(Value::nil()),
+            ScalarType::Bool => Some(value.clone()),
+            ScalarType::String => {
+                if self.indented {
+                    if let Some(GuardValue::String(text)) = value.constant() {
+                        if text.ends_with('\n') {
+                            return None;
+                        }
+                        return Some(value.clone());
+                    }
+                    self.yaml_inputs.extend(value.inputs());
+                }
+                Some(value.clone())
+            }
+            ScalarType::Int | ScalarType::Int64 | ScalarType::Uint8 | ScalarType::Uint64 => {
+                Some(number())
+            }
+            ScalarType::Float64 => {
+                if matches!(
+                    value
+                        .operation_preimage()
+                        .map(|derivation| &derivation.operation),
+                    Some(ValueOperation::DecodedNumber)
+                ) {
+                    Some(value.clone())
+                } else {
+                    value.constant().and_then(|literal| {
+                        let GuardValue::Float(text) = literal else {
+                            return None;
+                        };
+                        text.parse::<f64>().is_ok_and(f64::is_finite).then(number)
+                    })
+                }
+            }
+            ScalarType::Complex128 => None,
         }
     }
 
@@ -1970,7 +2455,7 @@ impl DecodeSnapshot<'_> {
         };
         let mut decoded = BTreeMap::new();
         for (key, field) in fields.iter() {
-            if self.decoder == Decoder::YamlMap && key == "<<" {
+            if matches!(self.decoder, Decoder::YamlMap | Decoder::YamlSequence) && key == "<<" {
                 return None;
             }
             decoded.insert(key.clone(), self.field(field, state, depth)?);
@@ -2043,6 +2528,107 @@ fn known_input_map(value: &Value, path: &ValuesPath) -> bool {
                 origin: _,
             })
         )
+}
+
+/// Whether every Go string rendered from `value` is guaranteed valid UTF-8, so `toJson | fromJson`
+/// preserves it byte-for-byte (unlike YAML 1.1, JSON does not normalize U+0085 NEL and only alters
+/// invalid UTF-8 bytes from operations such as `trunc` or `b64dec`).
+fn is_known_valid_utf8(value: &Value, budget: &mut usize) -> bool {
+    let Some(remaining) = budget.checked_sub(1) else {
+        return false;
+    };
+    *budget = remaining;
+    if value.constant().is_some() {
+        return true;
+    }
+    let Leaf { datum, origin } = match value.node.as_ref() {
+        ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } => return is_known_valid_utf8(yes, budget) && is_known_valid_utf8(no, budget),
+        ValueNode::Leaf(leaf) => leaf,
+    };
+    if origin.identity.is_some() && origin.derivation.is_none() {
+        return true;
+    }
+    match datum {
+        Datum::Text(text) => match text.term() {
+            TextTerm::Resolved {
+                term: _,
+                literal: _,
+            }
+            | TextTerm::Encoded {
+                value: _,
+                alphabet: _,
+            }
+            | TextTerm::Quote { value: _ }
+            | TextTerm::Yaml {
+                value: _,
+                pretty: _,
+            }
+            | TextTerm::Json {
+                value: _,
+                pretty: _,
+                escape_html: _,
+                literal: _,
+            } => true,
+            TextTerm::Indent {
+                value,
+                width: _,
+                newline: _,
+            }
+            | TextTerm::Tpl {
+                source: _,
+                result: value,
+            } => is_known_valid_utf8(&value.value, budget),
+            TextTerm::Capture {
+                graph,
+                strip_marker: _,
+            } => buffer_known_valid_utf8(graph, budget),
+        },
+        Datum::Scalar {
+            go_type,
+            content: _,
+        } => !matches!(go_type, super::ScalarType::String),
+        Datum::Map { view: _, target: _ }
+        | Datum::Sequence(_)
+        | Datum::Strings(_)
+        | Datum::Unknown(_)
+        | Datum::Slot {
+            backing: _,
+            index: _,
+        } => false,
+    }
+}
+
+fn buffer_known_valid_utf8(buffer: &super::TextBuffer, budget: &mut usize) -> bool {
+    buffer.parts.iter().all(|part| {
+        let Some(remaining) = budget.checked_sub(1) else {
+            return false;
+        };
+        *budget = remaining;
+        match part.content() {
+            TextPart::Bytes(_) => true,
+            TextPart::Frozen(value) => is_known_valid_utf8(&value.value, budget),
+            TextPart::Select {
+                decision: _,
+                yes,
+                no,
+            } => buffer_known_valid_utf8(yes, budget) && buffer_known_valid_utf8(no, budget),
+            TextPart::Repeat(repeat) => {
+                repeat
+                    .bodies
+                    .iter()
+                    .all(|body| buffer_known_valid_utf8(body, budget))
+                    && repeat
+                        .breaks
+                        .iter()
+                        .all(|body| buffer_known_valid_utf8(body, budget))
+            }
+            TextPart::Unknown(_) => false,
+        }
+    })
 }
 
 fn transfer_quote(input: TransferInput<'_>, state: &State) -> Value {
@@ -2662,31 +3248,7 @@ fn printf_string_with_budget(value: &Value, state: &State, remaining: &mut usize
         path: path.clone(),
         schema_type: "string".to_owned(),
     });
-    let scalar = Predicate::Or(vec![
-        Predicate::from(Guard::Absent { path: path.clone() }),
-        Predicate::from(Guard::TypeIs {
-            path: path.clone(),
-            schema_type: "null".to_owned(),
-        }),
-        Predicate::from(Guard::TypeIs {
-            path: path.clone(),
-            schema_type: "boolean".to_owned(),
-        }),
-        Predicate::from(Guard::TypeIs {
-            path: path.clone(),
-            schema_type: "number".to_owned(),
-        }),
-    ]);
-    // Scalar mismatches have a mandatory diagnostic prefix.
-    // Containers always print delimiters, and their leaves recursively consume the verb.
-    let mut diagnostic = super::TextBuffer::default();
-    diagnostic.bytes("%!s(");
-    diagnostic.emit(
-        state
-            .heap
-            .freeze(&Value::influenced(value.inputs(), lost!(flat Printf))),
-    );
-    diagnostic.bytes(")");
+    let (scalar, scalar_mismatch) = printf_string_scalar_mismatch(path, value, state);
     let empty_sequence = helm_schema_core::Predicate::from(helm_schema_core::Guard::MatchesValue {
         path: path.clone(),
         pattern: helm_schema_core::ValuePattern::Array {
@@ -2722,7 +3284,7 @@ fn printf_string_with_budget(value: &Value, state: &State, remaining: &mut usize
             .heap
             .arena
             .decision(scalar.clone(), scalar.negated(), super::Coverage::Exact),
-        super::text::capture(&diagnostic, false),
+        scalar_mismatch,
         container,
     );
     Value::select(
@@ -2733,6 +3295,62 @@ fn printf_string_with_budget(value: &Value, state: &State, remaining: &mut usize
         super::kinds::refined_parameter(value, super::kinds::GoType::String),
         mismatch,
     )
+}
+
+/// Scalar `printf "%s"` mismatches have a mandatory diagnostic prefix (`%!s(<nil>)`,
+/// `%!s(bool=...)`, `%!s(float64=...)`). Keep `%!s(` as a separate leading literal so
+/// prefix-only edits preserve it, and retain the exact ASCII body domain for lexical transfers.
+fn printf_string_scalar_mismatch(
+    path: &ValuesPath,
+    value: &Value,
+    state: &State,
+) -> (Predicate, Value) {
+    let nil_or_absent = Predicate::Or(vec![
+        Predicate::from(Guard::Absent { path: path.clone() }),
+        Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: "null".to_owned(),
+        }),
+    ]);
+    let bool_or_number = Predicate::Or(vec![
+        Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: "boolean".to_owned(),
+        }),
+        Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: "number".to_owned(),
+        }),
+    ]);
+    let scalar = Predicate::Or(vec![nil_or_absent.clone(), bool_or_number]);
+    let nil_diagnostic =
+        Value::string("%!s(<nil>)").with_influences(value.inputs(), lost!(flat Printf));
+    let mut scalar_diagnostic = super::TextBuffer::default();
+    scalar_diagnostic.bytes("%!s(");
+    scalar_diagnostic.emit(
+        state.heap.freeze(
+            &Value::scalar(
+                super::ScalarType::String,
+                Some(super::scalar_value::ScalarContent::StringDomain {
+                    pattern: r"(?:bool=(?:true|false)|(?:float64|int|int64|uint64)=[0-9A-Za-z.+-]+)",
+                    min_bytes: 5,
+                    max_bytes: usize::MAX,
+                }),
+            )
+            .with_influences(value.inputs(), lost!(flat Printf)),
+        ),
+    );
+    scalar_diagnostic.bytes(")");
+    let mismatch = Value::select(
+        state.heap.arena.decision(
+            nil_or_absent.clone(),
+            nil_or_absent.negated(),
+            super::Coverage::Exact,
+        ),
+        nil_diagnostic,
+        super::text::capture(&scalar_diagnostic, false),
+    );
+    (scalar, mismatch)
 }
 
 fn transfer_text_edit(input: TransferInput<'_>, state: &State) -> Value {
@@ -2970,9 +3588,14 @@ fn derivation_max_bytes(
         | super::relationship::ValueOperation::Capability { decision: _ }
         | super::relationship::ValueOperation::Length { nonempty: _ }
         | super::relationship::ValueOperation::Decode(_)
+        | super::relationship::ValueOperation::DecodeCapture {
+            decoder: _,
+            sealed: _,
+        }
         | super::relationship::ValueOperation::SplitLiteral { separator: _ }
         | super::relationship::ValueOperation::SplitSegment(_)
         | super::relationship::ValueOperation::Numeric(_)
+        | super::relationship::ValueOperation::DecodedNumber
         | super::relationship::ValueOperation::Descriptor { kind_only: _ }
         | super::relationship::ValueOperation::Item(_)
         | super::relationship::ValueOperation::Member(_)
@@ -3416,6 +4039,24 @@ fn write_reached(
     state: &mut State,
     lost: &'static crate::losses::Lost,
 ) -> Rc<BTreeSet<helm_schema_core::ValuesPath>> {
+    write_reached_with_extra(
+        reached,
+        sources,
+        &super::Reach::empty(),
+        owners,
+        state,
+        lost,
+    )
+}
+
+fn write_reached_with_extra(
+    reached: Reached,
+    sources: &[Value],
+    extra_reachable: &super::Reach,
+    owners: &[helm_schema_core::ValuesPath],
+    state: &mut State,
+    lost: &'static crate::losses::Lost,
+) -> Rc<BTreeSet<helm_schema_core::ValuesPath>> {
     let Reached {
         objects,
         inputs: reached_inputs,
@@ -3481,6 +4122,7 @@ fn write_reached(
         .filter(|id| !read_only.contains(id))
         .collect();
     drop(read_only);
+    let reachable = reachable.union(extra_reachable);
     let influences = Rc::new(influences);
     widen_objects(written, &influences, &reachable, state);
     crate::losses::record_region(&influences, lost);
@@ -4089,7 +4731,7 @@ pub(super) fn invalidate_all(
     input_regions
 }
 
-fn decode(value: &serde_json::Value, state: &mut State) -> Value {
+pub(super) fn decode(value: &serde_json::Value, state: &mut State) -> Value {
     match value {
         serde_json::Value::Object(fields) => {
             let value = state.heap.map(Remainder::Closed);
@@ -4119,6 +4761,10 @@ fn decode(value: &serde_json::Value, state: &mut State) -> Value {
         // The Go type is exact; numeric content still lacks Go-compatible serialization.
         serde_json::Value::Number(_) => Value::scalar(super::ScalarType::Float64, None),
     }
+}
+
+pub(super) fn deep_copy(value: &Value, state: &mut State) -> Value {
+    copy(value, state, &mut BTreeSet::new(), 0)
 }
 
 fn copy(
@@ -4159,12 +4805,7 @@ fn copy(
             };
             let copied = fields
                 .iter()
-                .map(|(key, field)| {
-                    (
-                        key.clone(),
-                        copy_field(field.clone(), state, seen, depth + 1),
-                    )
-                })
+                .map(|(key, field)| (key.clone(), copy_field(field, state, seen, depth + 1)))
                 .collect();
             let remainder = state.copy_remainder(&frozen, &remainder);
             let target = state.heap.allocate(
@@ -4201,14 +4842,47 @@ fn copy(
                 | Datum::Unknown(_),
             origin: _,
         }) => copy_unstructured(&value, state, &influences),
-        ValueNode::Select { decision, yes, no } => Value::select(
-            Rc::clone(decision),
-            copy(yes, state, &mut seen.clone(), depth + 1),
-            copy(no, state, &mut seen.clone(), depth + 1),
-        ),
+        ValueNode::Select { decision, yes, no } => {
+            let mut memo = ahash::AHashMap::new();
+            Value::select(
+                Rc::clone(decision),
+                copy_select_arm(yes, state, seen, depth + 1, &mut memo),
+                copy_select_arm(no, state, seen, depth + 1, &mut memo),
+            )
+        }
     };
     Value::with_influences(copied, influences, lost!(flat DeepCopy))
         .derived(frozen, super::relationship::ValueOperation::Copy)
+}
+
+fn copy_select_arm(
+    value: &Value,
+    state: &mut State,
+    seen: &BTreeSet<super::ObjectId>,
+    depth: usize,
+    memo: &mut ahash::AHashMap<usize, Value>,
+) -> Value {
+    let addr = Rc::as_ptr(&value.node).addr();
+    if let Some(cached) = memo.get(&addr) {
+        return cached.clone();
+    }
+    let copied = if depth > 32 {
+        isolated_copy(
+            super::TypeCoverage::Unresolved,
+            state.heap.freeze(value).inputs(),
+            state,
+        )
+    } else if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+        Value::select(
+            Rc::clone(decision),
+            copy_select_arm(yes, state, seen, depth + 1, memo),
+            copy_select_arm(no, state, seen, depth + 1, memo),
+        )
+    } else {
+        copy(value, state, &mut seen.clone(), depth)
+    };
+    memo.insert(addr, copied.clone());
+    copied
 }
 
 fn copy_sequence(
@@ -4329,14 +5003,6 @@ fn copy_unstructured(
     }
     let types = match value.node.as_ref() {
         ValueNode::Leaf(Leaf {
-            datum:
-                Datum::Unknown(super::UnknownValue {
-                    types: _,
-                    aliases: super::Reach::Top,
-                }),
-            origin,
-        }) if origin.identity.is_none() => return state.consumed(value),
-        ValueNode::Leaf(Leaf {
             datum: Datum::Unknown(super::UnknownValue { types, aliases: _ }),
             origin: _,
         }) => types.clone(),
@@ -4358,20 +5024,45 @@ fn copy_unstructured(
 }
 
 fn copy_field(
-    field: Field,
+    field: &Field,
     state: &mut State,
     seen: &mut BTreeSet<super::ObjectId>,
     depth: usize,
 ) -> Field {
+    let mut memo = ahash::AHashMap::new();
+    copy_field_memo(field, state, seen, depth, &mut memo)
+}
+
+fn copy_field_memo(
+    field: &Field,
+    state: &mut State,
+    seen: &BTreeSet<super::ObjectId>,
+    depth: usize,
+    memo: &mut ahash::AHashMap<usize, Field>,
+) -> Field {
     match field {
         Field::Absent => Field::Absent,
         Field::Unknown => Field::Unknown,
-        Field::Present(value) => Field::Present(copy(&value, state, &mut seen.clone(), depth)),
-        Field::Select { decision, yes, no } => Field::select(
-            decision,
-            copy_field(yes.as_ref().clone(), state, &mut seen.clone(), depth + 1),
-            copy_field(no.as_ref().clone(), state, &mut seen.clone(), depth + 1),
-        ),
+        Field::Present(value) => Field::Present(copy(value, state, &mut seen.clone(), depth)),
+        Field::Select { decision, yes, no } => {
+            let yes_addr = Rc::as_ptr(yes).addr();
+            let yes = if let Some(cached) = memo.get(&yes_addr) {
+                cached.clone()
+            } else {
+                let copied = copy_field_memo(yes, state, seen, depth + 1, memo);
+                memo.insert(yes_addr, copied.clone());
+                copied
+            };
+            let no_addr = Rc::as_ptr(no).addr();
+            let no = if let Some(cached) = memo.get(&no_addr) {
+                cached.clone()
+            } else {
+                let copied = copy_field_memo(no, state, seen, depth + 1, memo);
+                memo.insert(no_addr, copied.clone());
+                copied
+            };
+            Field::select(Rc::clone(decision), yes, no)
+        }
     }
 }
 
@@ -4550,9 +5241,9 @@ fn scalar_text(value: &Value) -> Option<String> {
     })
 }
 
-struct MapFields {
-    fields: BTreeMap<String, Field>,
-    remainder: Remainder,
+pub(super) struct MapFields {
+    pub(super) fields: BTreeMap<String, Field>,
+    pub(super) remainder: Remainder,
 }
 
 fn map_fields(value: &Value, state: &State) -> Option<MapFields> {
@@ -4642,7 +5333,7 @@ pub(super) fn sequence_items(value: &Value, state: &State) -> Option<Vec<Value>>
     }
 }
 
-fn fresh_map(
+pub(super) fn fresh_map(
     map: MapFields,
     influences: BTreeSet<helm_schema_core::ValuesPath>,
     state: &mut State,
@@ -4677,16 +5368,6 @@ fn select_map(function: &str, arguments: &[Value], state: &mut State) -> Value {
     let Some(first) = arguments.first() else {
         return Value::influenced(influences, lost!(flat PickOmit));
     };
-    let first = if function == "pick" {
-        let first = state.consumed(first);
-        if state.map_target(&first).is_some() {
-            state.consumed(&first)
-        } else {
-            first
-        }
-    } else {
-        first.clone()
-    };
     let keys = arguments
         .iter()
         .skip(1)
@@ -4701,6 +5382,45 @@ fn select_map(function: &str, arguments: &[Value], state: &mut State) -> Value {
     let Some(keys) = keys else {
         return Value::influenced(influences, lost!(flat PickOmit));
     };
+    let first = state.consumed(first);
+    select_map_value(function, &first, &keys, &influences, state, 0)
+}
+
+fn select_map_value(
+    function: &str,
+    first: &Value,
+    keys: &BTreeSet<String>,
+    influences: &BTreeSet<ValuesPath>,
+    state: &mut State,
+    depth: usize,
+) -> Value {
+    if depth < 8
+        && let ValueNode::Select { decision, yes, no } = first.node.as_ref()
+    {
+        return match state
+            .heap
+            .arena
+            .path_guard(&state.active)
+            .implies_test(decision)
+        {
+            Some(true) => select_map_value(function, yes, keys, influences, state, depth + 1),
+            Some(false) => select_map_value(function, no, keys, influences, state, depth + 1),
+            None => Value::select(
+                Rc::clone(decision),
+                select_map_value(function, yes, keys, influences, state, depth + 1),
+                select_map_value(function, no, keys, influences, state, depth + 1),
+            ),
+        };
+    }
+    let first = if function == "pick" {
+        if state.map_target(first).is_some() {
+            state.consumed(first)
+        } else {
+            first.clone()
+        }
+    } else {
+        first.clone()
+    };
     if function == "omit" {
         let mut map = map_fields(&first, state).unwrap_or_else(|| MapFields {
             fields: BTreeMap::new(),
@@ -4714,31 +5434,32 @@ fn select_map(function: &str, arguments: &[Value], state: &mut State) -> Value {
             map.remainder = super::layers::shallow_map_remainder(state.heap.freeze(&first));
         }
         for key in keys {
-            map.fields.insert(key, Field::Absent);
+            map.fields.insert(key.clone(), Field::Absent);
         }
-        return fresh_map(map, influences, state);
+        return fresh_map(map, influences.clone(), state);
     }
 
     let frozen = state.heap.freeze(&first);
     let operation = ValueOperation::Pick(keys.clone());
     let Some(mut map) = map_fields(&first, state) else {
-        return Value::influenced(influences, lost!(flat PickOmit)).derived(frozen, operation);
+        return Value::influenced(influences.clone(), lost!(flat PickOmit))
+            .derived(frozen, operation);
     };
     map.fields.retain(|key, _| keys.contains(key));
     for key in keys {
-        if matches!(map.fields.get(&key), Some(Field::Unknown))
-            || !map.fields.contains_key(&key) && map.remainder != Remainder::Closed
+        if matches!(map.fields.get(key), Some(Field::Unknown))
+            || !map.fields.contains_key(key) && map.remainder != Remainder::Closed
         {
-            let present = state.field_presence(&first, &key);
-            let value = state.field(&first, &key);
+            let present = state.field_presence(&first, key);
+            let value = state.field(&first, key);
             map.fields.insert(
-                key,
+                key.clone(),
                 Field::select(state.test(&present), Field::Present(value), Field::Absent),
             );
         }
     }
     map.remainder = Remainder::Closed;
-    fresh_map(map, influences, state).derived(frozen, operation)
+    fresh_map(map, influences.clone(), state).derived(frozen, operation)
 }
 
 fn pluck(arguments: &[Value], state: &mut State) -> Value {
@@ -4914,6 +5635,12 @@ fn merge_destination(
     depth: usize,
 ) -> Value {
     if let ValueNode::Select { decision, yes, no } = destination.node.as_ref() {
+        if let Some((_, taken)) = guard.iter().find(|(test, _)| Rc::ptr_eq(test, decision)) {
+            return merge_destination(if *taken { yes } else { no }, call, state, guard, depth);
+        }
+        if same_map_structure(yes, no, 4) {
+            return merge_destination(yes, call, state, guard, depth);
+        }
         match state
             .heap
             .arena
@@ -4969,26 +5696,40 @@ fn merge_destination(
     } else {
         destination.clone()
     };
-    let Some(target) = state.map_target(&destination) else {
-        // Mergo writes only the destination; an unresolved one widens what it reaches.
+    let (destination, target) = if let Some(target) = state.map_target(&destination) {
+        (destination, target)
+    } else if let Some((materialized, target)) = materialize_merge_destination(&destination, state)
+    {
+        (materialized, target)
+    } else {
+        // Mergo writes only the destination, but nested source maps alias into the result.
         let lost = lost!(flat Merge);
-        widen_targets(
-            std::slice::from_ref(&destination),
-            call.all_arguments,
-            state,
+        let aliases =
+            widen_merge_target(&destination, call.sources, call.all_arguments, state, lost);
+        return Value::with_influences(
+            Value::leaf(Datum::Unknown(super::UnknownValue {
+                types: super::TypeCoverage::Unresolved,
+                aliases,
+            })),
+            call.influences.clone(),
             lost,
         );
-        return super::heap::unknown_member([&destination], call.influences.clone(), lost);
     };
     for source in call.sources {
+        let consumed_source = state.consumed(source);
+        // Self-merge (`merge $d $d` / `mergeOverwrite $d $d`) is a no-op in mergo.
+        if is_same_map_target(&consumed_source, &target, state) {
+            continue;
+        }
         // A source sharing the destination's object would be walked while it changes.
-        let shared = value_mentions_target(source, &target, state);
-        if shared || !state.merge_into(&target, source, call.overwrite, 0, guard) {
-            // Mergo writes only the destination; the sources stay as they are.
+        let shared = value_mentions_target(&consumed_source, &target, state);
+        if shared || !state.merge_into(&target, &consumed_source, call.overwrite, 0, guard) {
+            // Mergo writes only the destination; nested source maps still alias into it.
             let mut combined = call.all_arguments.to_vec();
             combined.push(destination.clone());
-            widen_targets(
-                std::slice::from_ref(&destination),
+            let _ = widen_merge_target(
+                &destination,
+                call.sources,
                 &combined,
                 state,
                 lost!(flat Merge),
@@ -4997,6 +5738,113 @@ fn merge_destination(
         }
     }
     interface_map_view(&destination, state)
+}
+
+fn same_map_structure(left: &Value, right: &Value, depth: usize) -> bool {
+    if Rc::ptr_eq(&left.node, &right.node) {
+        return true;
+    }
+    if depth == 0 {
+        return false;
+    }
+    match (left.node.as_ref(), right.node.as_ref()) {
+        (
+            ValueNode::Leaf(Leaf {
+                datum: left_datum,
+                origin: left_origin,
+            }),
+            ValueNode::Leaf(Leaf {
+                datum: right_datum,
+                origin: right_origin,
+            }),
+        ) => {
+            left_datum == right_datum
+                && left_origin.identity == right_origin.identity
+                && left_origin.derivation == right_origin.derivation
+        }
+        (
+            ValueNode::Select {
+                decision: left_decision,
+                yes: left_yes,
+                no: left_no,
+            },
+            ValueNode::Select {
+                decision: right_decision,
+                yes: right_yes,
+                no: right_no,
+            },
+        ) => {
+            Rc::ptr_eq(left_decision, right_decision)
+                && same_map_structure(left_yes, right_yes, depth - 1)
+                && same_map_structure(left_no, right_no, depth - 1)
+        }
+        _ => false,
+    }
+}
+
+fn materialize_merge_destination(
+    destination: &Value,
+    state: &mut State,
+) -> Option<(Value, super::ObjectId)> {
+    let ValueNode::Leaf(Leaf {
+        datum: Datum::Unknown(super::UnknownValue { types, aliases }),
+        origin,
+    }) = destination.node.as_ref()
+    else {
+        return None;
+    };
+    if !matches!(
+        types,
+        super::TypeCoverage::Unresolved | super::TypeCoverage::Map(_)
+    ) {
+        return None;
+    }
+    if let Some(path) = &origin.identity {
+        let target = state.input_object(path);
+        return Some((
+            Value::leaf(Datum::Map {
+                view: MapType::Interface,
+                target: Some(target.clone()),
+            }),
+            target,
+        ));
+    }
+    if aliases.is_empty() {
+        let remainder = if origin.influences.is_empty() {
+            Remainder::Open
+        } else {
+            super::layers::unknown_members(
+                &Rc::new(origin.influences.clone()),
+                &super::Reach::empty(),
+            )
+        };
+        let fresh = state.heap.map(remainder);
+        let target = state.map_target(&fresh)?;
+        return Some((fresh, target));
+    }
+    None
+}
+
+fn is_same_map_target(value: &Value, target: &super::ObjectId, state: &mut State) -> bool {
+    if state
+        .map_target(value)
+        .is_some_and(|source_id| source_id == *target)
+    {
+        return true;
+    }
+    matches!(
+        value.node.as_ref(),
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Unknown(super::UnknownValue {
+                types: super::TypeCoverage::Unresolved | super::TypeCoverage::Map(_),
+                aliases: _,
+            }),
+            origin,
+        }) if origin
+            .identity
+            .as_ref()
+            .is_some_and(|path| state.heap.version.input_paths.get(target) == Some(path))
+    )
 }
 
 fn value_mentions_target(value: &Value, target: &super::ObjectId, state: &mut State) -> bool {
@@ -5035,6 +5883,108 @@ pub(super) fn widen_operands(
     lost: &'static crate::losses::Lost,
 ) {
     widen_targets(arguments, arguments, state, lost);
+}
+
+/// Widens only the first operand (mergo's destination) when a merge cannot split further,
+/// unioning nested source aliases into the destination's and result's reach.
+pub(super) fn widen_merge_destination(
+    arguments: &[Value],
+    state: &mut State,
+    lost: &'static crate::losses::Lost,
+) -> Value {
+    let influences = inputs(arguments, state);
+    let Some((first, sources)) = arguments.split_first() else {
+        return Value::influenced(influences, lost);
+    };
+    let aliases = widen_merge_target(first, sources, arguments, state, lost);
+    Value::with_influences(
+        Value::leaf(Datum::Unknown(super::UnknownValue {
+            types: super::TypeCoverage::Unresolved,
+            aliases,
+        })),
+        influences,
+        lost,
+    )
+}
+
+/// Widens only `destination`, recording nested `sources` aliases in both the widened destination's
+/// reach and the returned alias reach (mergo shares nested source maps with the destination).
+fn widen_merge_target(
+    destination: &Value,
+    sources: &[Value],
+    all_arguments: &[Value],
+    state: &mut State,
+    lost: &'static crate::losses::Lost,
+) -> super::Reach {
+    let mut source_aliases = super::Reach::empty();
+    for source in sources {
+        source_aliases = source_aliases.union(&member_aliases(source, state));
+    }
+    let reached = reached_objects(
+        std::slice::from_ref(destination),
+        state,
+        ReachMode::ForWrite,
+    );
+    let owners = Vec::from_iter(executing_values_path(state));
+    write_reached_with_extra(
+        reached,
+        all_arguments,
+        &source_aliases,
+        &owners,
+        state,
+        lost,
+    );
+    member_aliases(destination, state).union(&source_aliases)
+}
+
+/// Widens only the bounded objects and input prefixes a single unknown map entry may alias,
+/// leaving its enclosing map and sibling keys untouched. Returns `false` if expanding those
+/// aliases hits an unbounded reach.
+pub(super) fn widen_key_aliases(
+    reach: &super::ReachSet,
+    source: &Value,
+    state: &mut State,
+    lost: &'static crate::losses::Lost,
+) -> bool {
+    if reach.objects.is_empty() && reach.inputs.is_empty() {
+        return true;
+    }
+    let mut seed = Vec::with_capacity(reach.objects.len() + reach.inputs.len());
+    for object in &reach.objects {
+        seed.push(Value::leaf(Datum::Map {
+            view: MapType::Interface,
+            target: Some(object.clone()),
+        }));
+    }
+    for prefix in &reach.inputs {
+        if prefix.segments().next().is_none() {
+            return false;
+        }
+        seed.push(Value::input(prefix.clone()));
+    }
+    let reached = reached_objects(&seed, state, ReachMode::ForWrite);
+    if !reached.bounded {
+        return false;
+    }
+    let source_reach = reached_objects(std::slice::from_ref(source), state, ReachMode::ReadOnly);
+    let extra_reachable = if source_reach.bounded {
+        super::Reach::bounded(
+            source_reach.objects.into_iter().collect(),
+            source_reach.inputs,
+        )
+    } else {
+        super::Reach::Top
+    };
+    let owners = Vec::from_iter(executing_values_path(state));
+    write_reached_with_extra(
+        reached,
+        std::slice::from_ref(source),
+        &extra_reachable,
+        &owners,
+        state,
+        lost,
+    );
+    true
 }
 
 /// Widens the objects reachable from `targets`; their unknown contents depend on every input
@@ -5621,7 +6571,7 @@ fn known_non_sequence(value: &Value, state: &State) -> bool {
     }
 }
 
-fn unknown_decoded(
+pub(super) fn unknown_decoded(
     function: &str,
     influences: BTreeSet<helm_schema_core::ValuesPath>,
     state: &mut State,

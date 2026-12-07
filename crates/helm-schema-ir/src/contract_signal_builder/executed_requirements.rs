@@ -1026,6 +1026,7 @@ fn fold_with_budget(
         let occurrence = consumption.import(&mut bdd, &mut shared, identities)?;
         root = bdd.or(root, occurrence)?;
     }
+    let root = bdd.restrict_disjoint(root);
     let proved_impossible = helm_schema_core::RequirementBdd::is_never(root);
     let mut old = helm_schema_core::RequirementBdd::never();
     let projected = bdd.project(root)?;
@@ -1035,6 +1036,7 @@ fn fold_with_budget(
     }
     let not_old = bdd.not(old)?;
     let uncovered = bdd.and(projected, not_old)?;
+    let uncovered = bdd.restrict_disjoint(uncovered);
     let covered = helm_schema_core::RequirementBdd::is_never(uncovered);
     let absence_covered = if let Some(atom) = &absence_atom {
         let absent = bdd.atom(atom)?;
@@ -1046,6 +1048,7 @@ fn fold_with_budget(
         }
         let not_old = bdd.not(old)?;
         let uncovered = bdd.and(missing, not_old)?;
+        let uncovered = bdd.restrict_disjoint(uncovered);
         helm_schema_core::RequirementBdd::is_never(uncovered)
     } else {
         true

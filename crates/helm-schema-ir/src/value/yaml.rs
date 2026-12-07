@@ -199,6 +199,7 @@ struct DocumentLayout {
     node_index: Rc<std::cell::OnceCell<DocumentNodeIndex>>,
     offset: usize,
     scope: Span,
+    trailing_content: bool,
     condition: Predicate,
     validity: Option<Validity>,
     boundaries: Vec<PrefixBoundary>,
@@ -360,28 +361,21 @@ impl<'a> PlacedTerm<'a> {
     }
 
     pub(crate) fn occurrence_guard(&self, id: ObservationId) -> Option<Predicate> {
-        match self.node.node().map(OutputNode::content) {
-            Some(
-                TextPart::Frozen(_)
-                | TextPart::Bytes(_)
-                | TextPart::Unknown(_)
-                | TextPart::Repeat(_),
-            ) => {
-                return Some(Predicate::True);
-            }
-            None => return None,
-            Some(TextPart::Select {
+        let node = self.node.node()?;
+        match node.content() {
+            TextPart::Frozen(_)
+            | TextPart::Bytes(_)
+            | TextPart::Unknown(_)
+            | TextPart::Repeat(_) => Some(Predicate::True),
+            TextPart::Select {
                 decision: _,
                 yes: _,
                 no: _,
-            }) => {}
+            } => {
+                let mut remaining = 128_usize;
+                occurrence_guard_node(node, id, &mut remaining)
+            }
         }
-        Some(Predicate::Or(
-            self.emitted_nodes()?
-                .into_iter()
-                .filter_map(|(guard, node)| node.occurrences.contains(&id).then_some(guard))
-                .collect(),
-        ))
     }
 
     pub(crate) fn execution_guard(
@@ -403,33 +397,12 @@ impl<'a> PlacedTerm<'a> {
                 Predicate::False,
             )
         };
-        let Some(nodes) = self.emitted_nodes() else {
+        let Some(node) = self.node.node() else {
             return unknown();
         };
-        let mut guards = Vec::new();
-        for (selected, node) in nodes {
-            if node.occurrences.is_empty() {
-                return unknown();
-            }
-            let mut observations = Vec::new();
-            for id in &node.occurrences {
-                for observation in execution.observations(*id) {
-                    let Some(next) = remaining.checked_sub(1) else {
-                        return unknown();
-                    };
-                    *remaining = next;
-                    observations.push(match observation {
-                        super::Observation::Text(site) => site.condition().clone(),
-                        super::Observation::Value(site) => site.condition(),
-                    });
-                }
-            }
-            if observations.is_empty() {
-                return unknown();
-            }
-            guards.push(Predicate::all(vec![selected, Predicate::Or(observations)]));
-        }
-        memo.normalize(Predicate::Or(guards))
+        let mut nodes_remaining = 128_usize;
+        execution_guard_node(node, execution, &mut nodes_remaining, remaining)
+            .map_or_else(unknown, |guard| memo.normalize(guard))
     }
 
     pub(crate) fn context(&self) -> impl Iterator<Item = ObservationId> + '_ {
@@ -439,6 +412,97 @@ impl<'a> PlacedTerm<'a> {
         self.node
             .node()
             .map_or_else(BTreeSet::new, OutputNode::inputs)
+    }
+}
+
+fn combine_select_guards(decision: &FrozenTest, yes: Predicate, no: Predicate) -> Predicate {
+    if yes == no {
+        return yes;
+    }
+    let FrozenTest {
+        id: _,
+        when_true,
+        when_false,
+        coverage,
+        capability: _,
+        runtime: _,
+        string_check: _,
+    } = decision;
+    if *coverage == Coverage::Exact
+        && !when_true.contains_approximation()
+        && !when_false.contains_approximation()
+    {
+        return Predicate::Or(vec![
+            Predicate::all(vec![when_true.clone(), yes]),
+            Predicate::all(vec![when_false.clone(), no]),
+        ]);
+    }
+    let mut guards = vec![Predicate::all(vec![yes.clone(), no.clone()])];
+    if let Some([when_true, when_false]) = decision.certified_guards() {
+        guards.push(Predicate::all(vec![when_true.clone(), yes]));
+        guards.push(Predicate::all(vec![when_false.clone(), no]));
+    }
+    Predicate::Or(guards)
+}
+
+fn occurrence_guard_node(
+    node: &OutputNode,
+    id: ObservationId,
+    remaining: &mut usize,
+) -> Option<Predicate> {
+    *remaining = remaining.checked_sub(1)?;
+    match node.content() {
+        TextPart::Frozen(_) | TextPart::Bytes(_) | TextPart::Unknown(_) | TextPart::Repeat(_) => {
+            Some(if node.occurrences.contains(&id) {
+                Predicate::True
+            } else {
+                Predicate::False
+            })
+        }
+        TextPart::Select { decision, yes, no } => {
+            let yes = yes.parts.single()?;
+            let no = no.parts.single()?;
+            let yes_guard = occurrence_guard_node(yes, id, remaining)?;
+            let no_guard = occurrence_guard_node(no, id, remaining)?;
+            Some(combine_select_guards(decision, yes_guard, no_guard))
+        }
+    }
+}
+
+fn execution_guard_node(
+    node: &OutputNode,
+    execution: &super::DocumentExecution,
+    nodes_remaining: &mut usize,
+    remaining: &mut usize,
+) -> Option<Predicate> {
+    *nodes_remaining = nodes_remaining.checked_sub(1)?;
+    match node.content() {
+        TextPart::Frozen(_) | TextPart::Bytes(_) | TextPart::Unknown(_) | TextPart::Repeat(_) => {
+            if node.occurrences.is_empty() {
+                return None;
+            }
+            let mut observations = Vec::new();
+            for id in &node.occurrences {
+                for observation in execution.observations(*id) {
+                    *remaining = remaining.checked_sub(1)?;
+                    observations.push(match observation {
+                        super::Observation::Text(site) => site.condition().clone(),
+                        super::Observation::Value(site) => site.condition(),
+                    });
+                }
+            }
+            if observations.is_empty() {
+                return None;
+            }
+            Some(Predicate::Or(observations))
+        }
+        TextPart::Select { decision, yes, no } => {
+            let yes = yes.parts.single()?;
+            let no = no.parts.single()?;
+            let yes_guard = execution_guard_node(yes, execution, nodes_remaining, remaining)?;
+            let no_guard = execution_guard_node(no, execution, nodes_remaining, remaining)?;
+            Some(combine_select_guards(decision, yes_guard, no_guard))
+        }
     }
 }
 
@@ -617,7 +681,10 @@ impl<'a> PlacedDocument<'a> {
 
     pub(crate) fn completion_guard(&self) -> Predicate {
         let end = self.ownership.skeleton.text.len();
-        self.span_placement_guard(Span::new(end, end))
+        // `Span::new(end, end)` is an EOF sentinel, not a node inside a trailing optional block;
+        // calling `span_selection_guard` here would falsely require any `SelectedSpan` ending at
+        // `end` to be active for the whole document.
+        self.prefix_guard(Span::new(end, end))
     }
     pub(crate) fn block_value(&self, node: NodeIx) -> bool {
         self.span(node)
@@ -778,10 +845,15 @@ impl<'a> PlacedDocument<'a> {
 
     pub(crate) fn selection_guard(&self, node: NodeIx) -> Predicate {
         self.span(node).map_or(Predicate::False, |span| {
-            Predicate::all(vec![
-                self.ancestor_selection_guard(node),
-                self.span_selection_guard(span),
-            ])
+            let ancestor = self.ancestor_selection_guard(node);
+            let local = self.span_selection_guard(span);
+            if ancestor == Predicate::True {
+                local
+            } else if local == Predicate::True {
+                ancestor
+            } else {
+                Predicate::all(vec![ancestor, local])
+            }
         })
     }
 
@@ -958,7 +1030,6 @@ impl OutputPlacement {
             lost: std::cell::RefCell::default(),
             remaining: limit,
             lexical: LexicalTransfers::new(input_paths, input_objects),
-            input_objects,
             root_condition: condition.clone(),
             output,
             markers: MarkerProvenance::default(),
@@ -2145,7 +2216,6 @@ struct LayoutBuilder<'a> {
     lost: std::cell::RefCell<Vec<&'static crate::losses::Lost>>,
     remaining: usize,
     lexical: LexicalTransfers<'a>,
-    input_objects: &'a BTreeMap<ValuesPath, super::InputBacking>,
     root_condition: Predicate,
     output: FileOutput,
     markers: MarkerProvenance,
@@ -2227,7 +2297,11 @@ struct CompletionCandidate {
 fn completion_candidates(
     context: &LayoutContext,
     documents: &[DocumentLayout],
+    output: FileOutput,
 ) -> Vec<CompletionCandidate> {
+    let trailing_limit = matches!(output, FileOutput::YamlDocument)
+        .then(|| documents.first().map(|doc| doc.scope.end))
+        .flatten();
     let flow_pieces = documents
         .iter()
         .flat_map(|document| serialization_sites(&document.ownership, &[], &context.terms))
@@ -2249,6 +2323,9 @@ fn completion_candidates(
         else {
             continue;
         };
+        if trailing_limit.is_some_and(|end| segment.range.start >= end) {
+            continue;
+        }
         let owner = documents.iter().find(|document| {
             document.scope.start <= segment.range.start && segment.range.end <= document.scope.end
         });
@@ -2400,7 +2477,7 @@ impl LayoutBuilder<'_> {
                         following,
                         branch_enclosing,
                     );
-                    self.local_choices(&contexts, &mut delta, following, &node, tail);
+                    self.local_choices(&contexts, &mut delta, following, &node, tail, enclosing);
                     let (next, jumped) =
                         self.then_or_degrade(contexts, delta, ambient, scope, index, &mut suffixes);
                     contexts = next;
@@ -2489,7 +2566,7 @@ impl LayoutBuilder<'_> {
             );
             return (contexts, None);
         };
-        self.local_choices(&contexts, &mut delta, following, node, tail);
+        self.local_choices(&contexts, &mut delta, following, node, tail, enclosing);
         self.then_or_degrade(contexts, delta, ambient, scope, node.index, suffixes)
     }
 
@@ -2622,7 +2699,7 @@ impl LayoutBuilder<'_> {
         indentation: usize,
     ) -> (Spellings, PayloadShape) {
         let mapping = self.payload(value);
-        if !matches!(self.output, FileOutput::Manifest) || prefixes.is_empty() {
+        if matches!(self.output, FileOutput::Text) || prefixes.is_empty() {
             return (mapping, PayloadShape::Mapping);
         }
         let ends_with_newline = enclosing.ends_with_newline(prefixes);
@@ -2678,12 +2755,12 @@ impl LayoutBuilder<'_> {
         block: BlockContribution,
     ) -> Option<ContributionDestination> {
         if matches!(enclosing, Enclosing::Root) {
-            return self.syntax.contribution_host(prefix, block);
+            return self.syntax.contribution_host(prefix, block, self.output);
         }
         let combined = collect_enclosing_skeletons(enclosing, prefix, 16, 64 * 1024)?;
         let mut destination = None;
         for full in &combined {
-            let dest = self.syntax.contribution_host(full, block)?;
+            let dest = self.syntax.contribution_host(full, block, self.output)?;
             if destination.is_some_and(|prev| prev != dest) {
                 return None;
             }
@@ -2694,19 +2771,14 @@ impl LayoutBuilder<'_> {
 
     fn prefix_valid_with_enclosing(&mut self, prefix: &Skeleton, enclosing: Enclosing<'_>) -> bool {
         if matches!(enclosing, Enclosing::Root) {
-            return self
-                .syntax
-                .documents(prefix, &[])
-                .is_some_and(|chunks| !chunks.owned.is_empty());
+            return self.syntax.has_valid_document(prefix, self.output);
         }
         let Some(combined) = collect_enclosing_skeletons(enclosing, prefix, 16, 64 * 1024) else {
             return true;
         };
-        combined.iter().any(|full| {
-            self.syntax
-                .documents(full, &[])
-                .is_some_and(|chunks| !chunks.owned.is_empty())
-        })
+        combined
+            .iter()
+            .any(|full| self.syntax.has_valid_document(full, self.output))
     }
 
     fn feasible(&self, ambient: &Predicate, condition: &Predicate) -> bool {
@@ -2782,11 +2854,11 @@ impl LayoutBuilder<'_> {
         following: Continuation,
         enclosing: Enclosing<'_>,
     ) -> LayoutContexts {
-        let [yes, no] = branches;
-        if Rc::ptr_eq(yes, no) {
+        let [yes_graph, no_graph] = branches;
+        if Rc::ptr_eq(yes_graph, no_graph) {
             return self.walk(
                 WalkScope {
-                    graph: yes,
+                    graph: yes_graph,
                     indentation: node.indentation,
                     tail: following,
                     enclosing,
@@ -2829,11 +2901,16 @@ impl LayoutBuilder<'_> {
         let LayoutContexts {
             known: yes,
             unknown: yes_unknown,
-        } = branch(yes, true);
+        } = branch(yes_graph, true);
         let LayoutContexts {
-            known: mut no,
+            known: no,
             unknown: no_unknown,
-        } = branch(no, false);
+        } = branch(no_graph, false);
+        let can_zip_inexact = !exact
+            && yes_unknown == Predicate::False
+            && no_unknown == Predicate::False
+            && decision.placement_capability(true).is_none()
+            && decision.placement_capability(false).is_none();
         let mut result = LayoutContexts {
             known: Vec::new(),
             unknown: self.memo.normalize(Predicate::Or(vec![
@@ -2841,11 +2918,56 @@ impl LayoutBuilder<'_> {
                 Predicate::all(vec![no_unknown, possible_layout_guard(decision, false)]),
             ])),
         };
+        if can_zip_inexact
+            && let ([yes_only], [no_only]) = (yes.as_slice(), no.as_slice())
+            && self.zip(decision, false, yes_only, no_only).is_none()
+            && let Some(merged) = collapse_inexact_inline_scalar(
+                decision,
+                [yes_graph, no_graph],
+                node,
+                yes_only,
+                no_only,
+            )
+        {
+            if self.feasible(ambient, &merged.condition) {
+                result.known.push(merged);
+            }
+            return result;
+        }
+        self.merge_choice_branches(
+            decision,
+            exact,
+            can_zip_inexact,
+            [yes, no],
+            ambient,
+            &mut result,
+        );
+        result
+    }
+
+    fn merge_choice_branches(
+        &self,
+        decision: &Rc<FrozenTest>,
+        exact: bool,
+        can_zip_inexact: bool,
+        arms: [Vec<LayoutContext>; 2],
+        ambient: &Predicate,
+        result: &mut LayoutContexts,
+    ) {
+        let [yes, mut no] = arms;
         for candidate in yes {
-            let merged = exact
+            let allow_zip = exact
+                || (can_zip_inexact
+                    && !candidate.condition.contains_approximation()
+                    && candidate
+                        .selections
+                        .iter()
+                        .all(|selection| !selection.condition.contains_approximation())
+                    && candidate.terms.iter().all(|term| term.serializer.is_none()));
+            let merged = allow_zip
                 .then(|| {
                     no.iter().enumerate().find_map(|(index, other)| {
-                        self.zip(decision, &candidate, other)
+                        self.zip(decision, exact, &candidate, other)
                             .map(|merged| (index, merged))
                     })
                 })
@@ -2856,13 +2978,12 @@ impl LayoutBuilder<'_> {
                     result.known.push(merged);
                 }
             } else {
-                self.selected(&mut result, candidate, decision, true, exact, ambient);
+                self.selected(result, candidate, decision, true, exact, ambient);
             }
         }
         for candidate in no {
-            self.selected(&mut result, candidate, decision, false, exact, ambient);
+            self.selected(result, candidate, decision, false, exact, ambient);
         }
-        result
     }
 
     fn preceding(
@@ -2890,7 +3011,8 @@ impl LayoutBuilder<'_> {
                 }
             }
             TextPart::Bytes(bytes) => {
-                if indentation == 0
+                if matches!(self.output, FileOutput::Manifest)
+                    && indentation == 0
                     && bytes.starts_with('\n')
                     && SPLITTER
                         .as_ref()
@@ -2903,6 +3025,12 @@ impl LayoutBuilder<'_> {
                         })
                 {
                     return Continuation::End;
+                }
+                if matches!(self.output, FileOutput::YamlDocument)
+                    && indentation == 0
+                    && starts_with_yaml_document_marker(bytes)
+                {
+                    return Continuation::DocumentBoundary;
                 }
                 let complete = bytes.ends_with(|ch| {
                     matches!(ch, ' ' | '\t') || helm_schema_syntax::is_yaml_line_break(ch)
@@ -2973,6 +3101,7 @@ impl LayoutBuilder<'_> {
         following: Continuation,
         node: &NodeRef,
         tail: Continuation,
+        enclosing: Enclosing<'_>,
     ) {
         if delta.unknown != Predicate::False
             || delta.known.len() < 2
@@ -2985,14 +3114,36 @@ impl LayoutBuilder<'_> {
         {
             return;
         }
+        // A top-level branch spanning the entire file has no prefix before it and no
+        // continuation after it: keep its layouts separate instead of wrapping the whole
+        // document in a local selection or concatenating multiple root documents.
+        if matches!(enclosing, Enclosing::Root)
+            && following == Continuation::End
+            && prefixes.known.len() == 1
+            && prefixes
+                .known
+                .first()
+                .is_some_and(|prefix| prefix.skeleton.text.trim().is_empty())
+        {
+            return;
+        }
+        let non_empty = delta
+            .known
+            .iter()
+            .filter(|branch| !branch.skeleton.text.trim().is_empty())
+            .count();
         let Some(contribution) = self.local_contribution(&delta.known, following, node, tail)
         else {
             return;
         };
         if !prefixes.known.iter().all(|prefix| {
             self.syntax
-                .contribution_host(&prefix.skeleton, contribution)
-                .is_some()
+                .contribution_host(&prefix.skeleton, contribution, self.output)
+                .is_some_and(|destination| {
+                    non_empty <= 1
+                        || !prefix.skeleton.text.trim().is_empty()
+                        || destination != ContributionDestination::Node
+                })
         }) {
             return;
         }
@@ -3186,6 +3337,7 @@ impl LayoutBuilder<'_> {
     fn zip(
         &self,
         decision: &Rc<FrozenTest>,
+        exact: bool,
         yes: &LayoutContext,
         no: &LayoutContext,
     ) -> Option<LayoutContext> {
@@ -3225,9 +3377,15 @@ impl LayoutBuilder<'_> {
             runtime: _,
             string_check: _,
         } = decision.as_ref();
-        let covered = self
-            .memo
-            .normalize(Predicate::Or(vec![when_true.clone(), when_false.clone()]));
+        // Both arms emit the exact same YAML skeleton and zero unknown remainder. An exact
+        // decision preserves its explicit coverage; an inexact runtime branch partitions all
+        // executions reaching this join into `{yes, no}`, so the shared skeleton holds unconditionally.
+        let covered = if exact {
+            self.memo
+                .normalize(Predicate::Or(vec![when_true.clone(), when_false.clone()]))
+        } else {
+            Predicate::True
+        };
         let mut selections = yes_selections.clone();
         if covered != Predicate::True {
             selections.push(SelectedSpan {
@@ -3317,6 +3475,61 @@ impl LayoutBuilder<'_> {
         (self.then(prefix, delta, ambient), None)
     }
 
+    fn prepare_degrade_prefixes(
+        &mut self,
+        prefixes: &[LayoutContext],
+        enclosing: Enclosing<'_>,
+    ) -> Option<Vec<Vec<Skeleton>>> {
+        let mut seen = ahash::AHashSet::new();
+        let mut groups = Vec::new();
+        for prefix in prefixes {
+            if !seen.insert(&prefix.skeleton) {
+                continue;
+            }
+            if matches!(enclosing, Enclosing::Root) {
+                if self
+                    .syntax
+                    .has_valid_document(&prefix.skeleton, self.output)
+                {
+                    groups.push(vec![prefix.skeleton.clone()]);
+                }
+                continue;
+            }
+            let combined = collect_enclosing_skeletons(enclosing, &prefix.skeleton, 16, 64 * 1024)?;
+            if combined
+                .iter()
+                .any(|full| self.syntax.has_valid_document(full, self.output))
+            {
+                groups.push(combined);
+            }
+        }
+        Some(groups)
+    }
+
+    fn block_established_for_groups(
+        &mut self,
+        groups: &[Vec<Skeleton>],
+        block: BlockContribution,
+    ) -> bool {
+        !groups.is_empty()
+            && groups.iter().all(|group| {
+                let mut destination = None;
+                for full in group {
+                    let Some(dest) = self.syntax.contribution_host(full, block, self.output) else {
+                        return false;
+                    };
+                    if destination.is_some_and(|prev| prev != dest) {
+                        return false;
+                    }
+                    destination = Some(dest);
+                }
+                matches!(
+                    destination,
+                    Some(ContributionDestination::Members | ContributionDestination::Items)
+                )
+            })
+    }
+
     fn degrade_locally(
         &mut self,
         scope: WalkScope<'_>,
@@ -3332,7 +3545,7 @@ impl LayoutBuilder<'_> {
             tail,
             enclosing,
         } = scope;
-        if !matches!(self.output, FileOutput::Manifest) || contexts.known.is_empty() {
+        if matches!(self.output, FileOutput::Text) || contexts.known.is_empty() {
             return None;
         }
         // Populate suffix continuations for every part in `graph` once.
@@ -3349,6 +3562,10 @@ impl LayoutBuilder<'_> {
         let total = graph.parts.len();
         let mut budget = 256_usize;
         let max_end = total.min(start_index.saturating_add(64));
+        // Prefix validity and enclosing skeletons are invariant across candidate `end` indices;
+        // compute them lazily on the first block continuation and memoize each `(kind, column)`.
+        let mut prepared: Option<Option<Vec<Vec<Skeleton>>>> = None;
+        let mut block_established: Vec<(BlockContribution, bool)> = Vec::new();
         for end in (start_index + 1)..=max_end {
             let continuation = continuations
                 .get(total - end)
@@ -3364,22 +3581,21 @@ impl LayoutBuilder<'_> {
                         kind,
                         indentation: column,
                     };
-                    let mut saw_valid = false;
-                    let mut all_valid_established = true;
-                    for prefix in &contexts.known {
-                        if !self.prefix_valid_with_enclosing(&prefix.skeleton, enclosing) {
-                            continue;
-                        }
-                        saw_valid = true;
-                        if !matches!(
-                            self.host_with_enclosing(&prefix.skeleton, enclosing, block),
-                            Some(ContributionDestination::Members | ContributionDestination::Items)
-                        ) {
-                            all_valid_established = false;
-                            break;
-                        }
+                    if let Some((_, cached)) = block_established
+                        .iter()
+                        .find(|(candidate, _)| *candidate == block)
+                    {
+                        *cached
+                    } else {
+                        let valid_groups = prepared.get_or_insert_with(|| {
+                            self.prepare_degrade_prefixes(&contexts.known, enclosing)
+                        });
+                        let result = valid_groups
+                            .as_deref()
+                            .is_some_and(|groups| self.block_established_for_groups(groups, block));
+                        block_established.push((block, result));
+                        result
                     }
-                    saw_valid && all_valid_established
                 }
                 _ => false,
             };
@@ -3541,7 +3757,7 @@ impl LayoutBuilder<'_> {
             *removed = marker_ranges(&skeleton.text);
             return self
                 .syntax
-                .documents(skeleton, removed)
+                .documents(skeleton, removed, self.output)
                 .map(|chunks| chunks.owned)
                 .unwrap_or_default();
         }
@@ -3558,7 +3774,9 @@ impl LayoutBuilder<'_> {
             }
             self.remaining -= 1;
             let removed = marker_ranges(&initial.skeleton.text);
-            let documents = self.syntax.documents(&initial.skeleton, &removed);
+            let documents = self
+                .syntax
+                .documents(&initial.skeleton, &removed, self.output);
             return vec![CompletedLayout {
                 context: initial,
                 documents,
@@ -3588,14 +3806,20 @@ impl LayoutBuilder<'_> {
             }
             seen.push(variant);
             let removed = marker_ranges(&context.skeleton.text);
-            let documents = self.syntax.documents(&context.skeleton, &removed);
+            let documents = self
+                .syntax
+                .documents(&context.skeleton, &removed, self.output);
             let owned = documents
                 .as_ref()
                 .map_or(&[][..], |chunks| chunks.owned.as_slice());
-            let candidates = completion_candidates(&context, owned);
+            let candidates = completion_candidates(&context, owned, self.output);
             if candidates.is_empty() {
+                let trailing_limit = matches!(self.output, FileOutput::YamlDocument)
+                    .then(|| owned.first().map(|doc| doc.scope.end))
+                    .flatten();
                 let unowned = context.skeleton.segments.iter().any(|segment| {
                     segment.placeholder
+                        && trailing_limit.is_none_or(|end| segment.range.start < end)
                         && context
                             .terms
                             .get(segment.piece)
@@ -3780,7 +4004,7 @@ impl LayoutBuilder<'_> {
         self.markers.record(&skeleton, &terms, &removed);
         let chunks = match self.output {
             FileOutput::Text => ManifestChunks::default(),
-            FileOutput::Manifest => {
+            FileOutput::Manifest | FileOutput::YamlDocument => {
                 let Some(documents) = documents else {
                     self.lose(lost!(LayoutUnreadable));
                     self.unknown.push(condition);
@@ -3909,9 +4133,12 @@ impl LayoutBuilder<'_> {
             &document.serializations,
             terms,
             &mut self.lexical,
-            &document.selections,
-            zero_width_guards,
-            self.memo,
+            (
+                &document.selections,
+                zero_width_guards,
+                self.memo,
+                matches!(self.output, FileOutput::Manifest),
+            ),
         );
         document.boundaries = result.boundaries;
         (document, result.invalid)
@@ -4557,6 +4784,7 @@ impl SyntaxContexts {
         &mut self,
         skeleton: &Skeleton,
         contribution: BlockContribution,
+        output: FileOutput,
     ) -> Option<ContributionDestination> {
         if skeleton.text.trim().is_empty() {
             return (contribution.indentation == 0).then_some(ContributionDestination::Node);
@@ -4569,7 +4797,9 @@ impl SyntaxContexts {
         {
             return host.destination;
         }
-        let destination = if let Some(chunk) = indented_last_chunk(&skeleton.text) {
+        let destination = if matches!(output, FileOutput::Manifest)
+            && let Some(chunk) = indented_last_chunk(&skeleton.text)
+        {
             self.parse_chunk(Skeleton {
                 text: chunk.to_owned(),
                 segments: Vec::new(),
@@ -4582,7 +4812,7 @@ impl SyntaxContexts {
                 contribution_host(&documents.owned.last()?.ownership, contribution)
             })
         } else {
-            self.last_owned_chunk(skeleton)
+            self.last_owned_chunk(skeleton, output)
                 .and_then(|owned| contribution_host(&owned, contribution))
         };
         if let Some(entry) = self.entries.get_mut(skeleton) {
@@ -4612,7 +4842,16 @@ impl SyntaxContexts {
         destination
     }
 
-    fn last_owned_chunk(&mut self, skeleton: &Skeleton) -> Option<Rc<YamlOwnership>> {
+    fn last_owned_chunk(
+        &mut self,
+        skeleton: &Skeleton,
+        output: FileOutput,
+    ) -> Option<Rc<YamlOwnership>> {
+        if matches!(output, FileOutput::YamlDocument) {
+            return (!skeleton.text.trim().is_empty())
+                .then(|| self.parse_chunk(skeleton.clone()))
+                .flatten();
+        }
         let ranges = manifest_chunk_ranges(&skeleton.text)?;
         for Span { start, end } in ranges.into_iter().rev() {
             let Some((_, document)) = chunk_skeleton(skeleton, start, end) else {
@@ -4625,8 +4864,39 @@ impl SyntaxContexts {
         None
     }
 
+    fn has_valid_document(&mut self, skeleton: &Skeleton, output: FileOutput) -> bool {
+        if let Some(entry) = self.entries.get(skeleton)
+            && let CachedDocuments::Parsed(cached) = &entry.documents
+        {
+            return cached
+                .as_ref()
+                .is_some_and(|chunks| !chunks.owned.is_empty());
+        }
+        if matches!(output, FileOutput::YamlDocument) {
+            return !skeleton.text.trim().is_empty()
+                && self.parse_chunk(skeleton.clone()).is_some();
+        }
+        let Some(ranges) = manifest_chunk_ranges(&skeleton.text) else {
+            return false;
+        };
+        for Span { start, end } in ranges {
+            let Some((_, document)) = chunk_skeleton(skeleton, start, end) else {
+                continue;
+            };
+            if self.parse_chunk(document).is_some() {
+                return true;
+            }
+        }
+        false
+    }
+
     #[tracing::instrument(skip_all, name = "syntax_context", fields(cache_hit = tracing::field::Empty))]
-    fn documents(&mut self, skeleton: &Skeleton, removed: &[Span]) -> Option<ManifestChunks> {
+    fn documents(
+        &mut self,
+        skeleton: &Skeleton,
+        removed: &[Span],
+        output: FileOutput,
+    ) -> Option<ManifestChunks> {
         let skeleton = if removed.is_empty() {
             Cow::Borrowed(skeleton)
         } else {
@@ -4639,7 +4909,7 @@ impl SyntaxContexts {
             return cached.clone();
         }
         tracing::Span::current().record("cache_hit", false);
-        let documents = self.parse_documents(&skeleton);
+        let documents = self.parse_documents(&skeleton, output);
         let doc_cost = documents_cache_cost(documents.as_ref());
         // Cache only syntax; execution guards and lexical boundaries remain with each layout.
         if let Some(entry) = self.entries.get_mut(skeleton.as_ref()) {
@@ -4664,7 +4934,49 @@ impl SyntaxContexts {
     }
 
     #[tracing::instrument(skip_all)]
-    fn parse_documents(&mut self, skeleton: &Skeleton) -> Option<ManifestChunks> {
+    fn parse_documents(
+        &mut self,
+        skeleton: &Skeleton,
+        output: FileOutput,
+    ) -> Option<ManifestChunks> {
+        if matches!(output, FileOutput::YamlDocument) {
+            let mut chunks = ManifestChunks::default();
+            if skeleton.text.trim().is_empty() {
+                return Some(chunks);
+            }
+            if let Some(ownership) = self.parse_chunk(skeleton.clone()) {
+                let doc_end = ownership
+                    .nodes
+                    .first()
+                    .map_or(skeleton.text.len(), |root| root.span.end);
+                let trailing_content = has_trailing_yaml_tokens(&skeleton.text, doc_end);
+                let (ownership, scope_end) = if trailing_content {
+                    let Some(first_doc) = slice_skeleton_prefix(skeleton, doc_end) else {
+                        return Some(chunks);
+                    };
+                    let Some(first_ownership) = self.parse_chunk(first_doc) else {
+                        return Some(chunks);
+                    };
+                    (first_ownership, doc_end)
+                } else {
+                    (ownership, skeleton.text.len())
+                };
+                chunks.owned.push(DocumentLayout {
+                    ownership,
+                    node_index: Rc::default(),
+                    offset: 0,
+                    scope: Span::new(0, scope_end),
+                    trailing_content,
+                    condition: Predicate::True,
+                    validity: None,
+                    boundaries: Vec::new(),
+                    selections: Vec::new(),
+                    serializations: Vec::new(),
+                    local_unknowns: Vec::new(),
+                });
+            }
+            return Some(chunks);
+        }
         let ranges = manifest_chunk_ranges(&skeleton.text)?;
         let mut chunks = ManifestChunks::default();
         for scope @ Span { start, end } in ranges {
@@ -4691,6 +5003,7 @@ impl SyntaxContexts {
                 node_index: Rc::default(),
                 offset: chunk_start,
                 scope,
+                trailing_content: false,
                 condition: Predicate::True,
                 validity: None,
                 boundaries: Vec::new(),
@@ -4728,6 +5041,46 @@ fn documents_cache_cost(documents: Option<&ManifestChunks>) -> usize {
                 })
                 .sum::<usize>(),
         )
+}
+
+fn has_trailing_yaml_tokens(text: &str, doc_end: usize) -> bool {
+    let Some(rest) = text.get(doc_end..) else {
+        return false;
+    };
+    rest.lines().any(|line| {
+        let trimmed = line.trim();
+        !trimmed.is_empty() && !trimmed.starts_with('#')
+    })
+}
+
+fn slice_skeleton_prefix(skeleton: &Skeleton, end: usize) -> Option<Skeleton> {
+    let text = skeleton.text.get(..end)?;
+    if text.trim().is_empty() {
+        return None;
+    }
+    let segments = skeleton
+        .segments
+        .iter()
+        .filter_map(|segment| {
+            let SkeletonSegment {
+                range,
+                piece,
+                placeholder,
+            } = *segment;
+            let to = range.end.min(end);
+            (range.start < to || (zero_width_hole(segment) && range.start <= end)).then(|| {
+                SkeletonSegment {
+                    range: Span::new(range.start, to),
+                    piece,
+                    placeholder,
+                }
+            })
+        })
+        .collect();
+    Some(Skeleton {
+        text: text.to_owned(),
+        segments,
+    })
 }
 
 fn manifest_chunk_ranges(text: &str) -> Option<Vec<Span>> {
@@ -4976,6 +5329,105 @@ fn stripped_skeleton(skeleton: &Skeleton, removed: &[Span]) -> Skeleton {
     }
 }
 
+/// When an exhaustive inexact branch's two arms both expand into single-line dynamic plain
+/// words (for example `printf "%s@%s"` vs `printf "%s:%s"`), both occupy one inline scalar
+/// slot in the enclosing YAML document. Collapsing them to one placeholder carrying the
+/// original `TextPart::Select` lets `LexicalTransfers::choice` certify their shared lexical
+/// state without stamping an approximate `SelectedSpan` onto downstream manifest fields.
+fn collapse_inexact_inline_scalar(
+    decision: &Rc<FrozenTest>,
+    branches: [&Rc<TextBuffer>; 2],
+    node: &NodeRef,
+    yes: &LayoutContext,
+    no: &LayoutContext,
+) -> Option<LayoutContext> {
+    let [yes_graph, no_graph] = branches;
+    if yes.condition != no.condition
+        || yes.condition.contains_approximation()
+        || !yes.selections.is_empty()
+        || !no.selections.is_empty()
+        || !yes.local_unknowns.is_empty()
+        || !no.local_unknowns.is_empty()
+        || yes.terms.is_empty()
+        || no.terms.is_empty()
+        || yes.terms.iter().any(|term| term.serializer.is_some())
+        || no.terms.iter().any(|term| term.serializer.is_some())
+        || !is_inline_plain_word(&yes.skeleton.text)
+        || !is_inline_plain_word(&no.skeleton.text)
+    {
+        return None;
+    }
+    let yes_occurrences = single_whole_arm_occurrences(yes_graph)?;
+    let no_occurrences = single_whole_arm_occurrences(no_graph)?;
+    let occurrences = node
+        .node()
+        .into_iter()
+        .flat_map(|output| output.occurrences.iter().copied())
+        .chain(yes_occurrences)
+        .chain(no_occurrences)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let selected = OutputNode {
+        occurrences,
+        part: TextPart::Select {
+            decision: Rc::clone(decision),
+            yes: Rc::clone(yes_graph),
+            no: Rc::clone(no_graph),
+        },
+    };
+    let collapsed = NodeRef {
+        buffer: Rc::new(TextBuffer {
+            parts: vec![selected].into(),
+            ..TextBuffer::default()
+        }),
+        index: 0,
+        start: 0,
+        indentation: node.indentation,
+        context: Rc::clone(&node.context),
+        serializer: None,
+    };
+    let placeholder = "00000000";
+    Some(LayoutContext {
+        skeleton: Skeleton {
+            text: placeholder.to_owned(),
+            segments: vec![SkeletonSegment {
+                range: Span::new(0, placeholder.len()),
+                piece: 0,
+                placeholder: true,
+            }],
+        },
+        terms: vec![collapsed],
+        selections: Vec::new(),
+        local_unknowns: Vec::new(),
+        condition: yes.condition.clone(),
+    })
+}
+
+fn is_inline_plain_word(text: &str) -> bool {
+    !text.is_empty()
+        && !text.contains(['"', '\'', '\\', ' '])
+        && text
+            .chars()
+            .try_fold(LexicalState::FlowPlainStart, LexicalState::step)
+            == Some(LexicalState::FlowPlain)
+}
+
+fn single_whole_arm_occurrences(graph: &TextBuffer) -> Option<Vec<ObservationId>> {
+    let mut non_empty = graph
+        .parts
+        .iter()
+        .filter(|part| !matches!(part.content(), TextPart::Bytes(bytes) if bytes.is_empty()));
+    match (non_empty.next(), non_empty.next()) {
+        (Some(only), None) => Some(only.occurrences.clone()),
+        _ => graph
+            .parts
+            .iter()
+            .all(|part| part.occurrences.is_empty())
+            .then(Vec::new),
+    }
+}
+
 fn zero_width_hole(segment: &SkeletonSegment) -> bool {
     segment.placeholder && segment.range.start == segment.range.end
 }
@@ -5053,6 +5505,15 @@ struct BufferContext {
     transforms: Vec<super::relationship::TextTransform>,
 }
 
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct TransformedValueContext {
+    heap: *const super::HeapVersion,
+    node: *const ValueNode,
+    state: LexicalState,
+    transforms: Vec<super::relationship::TextTransform>,
+    leading_invalid: bool,
+}
+
 struct LexicalTransfers<'a> {
     /// Address-keyed, so each entry holds its key alive: a key never names a reused address
     /// (layouts build and drop temporary choice buffers while this cache lives).
@@ -5060,6 +5521,7 @@ struct LexicalTransfers<'a> {
         (*const super::HeapVersion, *const ValueNode, LexicalState),
         (FrozenValue, States),
     >,
+    transformed_values: AHashMap<TransformedValueContext, (FrozenValue, States)>,
     buffers: AHashMap<BufferContext, (Rc<TextBuffer>, States)>,
     remaining: usize,
     input_paths: &'a super::input_paths::InputPaths,
@@ -5074,6 +5536,7 @@ impl<'a> LexicalTransfers<'a> {
     ) -> Self {
         Self {
             values: AHashMap::new(),
+            transformed_values: AHashMap::new(),
             buffers: AHashMap::new(),
             remaining: 4096,
             input_paths,
@@ -5165,7 +5628,9 @@ impl<'a> LexicalTransfers<'a> {
                 }) => States::new(),
             }
         };
-        self.values.insert(key, (value.clone(), result.clone()));
+        if self.remaining > 0 || state.is_absorbing() {
+            self.values.insert(key, (value.clone(), result.clone()));
+        }
         result
     }
 
@@ -5190,10 +5655,31 @@ impl<'a> LexicalTransfers<'a> {
                 }
                 states
             }
-            super::relationship::ValueOperation::Format(TextFormat::Value | TextFormat::String) => {
-                self.stringified(&derivation.source, state, memo)
+            super::relationship::ValueOperation::Format(
+                format @ (TextFormat::Value | TextFormat::String),
+            ) => self.stringified(&derivation.source, *format, state, memo),
+            super::relationship::ValueOperation::DecodedNumber => {
+                if matches!(
+                    state,
+                    LexicalState::Double
+                        | LexicalState::Single
+                        | LexicalState::PlainStart
+                        | LexicalState::Plain
+                        | LexicalState::PlainColon
+                        | LexicalState::FlowPlainStart
+                        | LexicalState::FlowPlain
+                        | LexicalState::FlowPlainColon
+                ) {
+                    quoted::literal(BTreeMap::from([(state, Predicate::True)]), "0", memo)
+                } else {
+                    States::new()
+                }
             }
             super::relationship::ValueOperation::Decode(_)
+            | super::relationship::ValueOperation::DecodeCapture {
+                decoder: _,
+                sealed: _,
+            }
             | super::relationship::ValueOperation::Capability { decision: _ }
             | super::relationship::ValueOperation::Length { nonempty: _ }
             | super::relationship::ValueOperation::Trim
@@ -5213,6 +5699,7 @@ impl<'a> LexicalTransfers<'a> {
     fn stringified(
         &mut self,
         source: &FrozenValue,
+        format: TextFormat,
         state: LexicalState,
         memo: &PredicateMemo,
     ) -> States {
@@ -5224,6 +5711,7 @@ impl<'a> LexicalTransfers<'a> {
             let branches = [yes, no].map(|branch| {
                 self.stringified(
                     &FrozenValue::at(Rc::clone(&source.heap), branch.clone()),
+                    format,
                     state,
                     memo,
                 )
@@ -5253,7 +5741,7 @@ impl<'a> LexicalTransfers<'a> {
             unchanged_guard = guard;
         }
         let mut states = self.value(source, state, memo);
-        // Sprig prints nil as <nil>, outside the raw-emission alphabet.
+        // `toString` / `printf "%v"` prints nil as `<nil>` (literal marker-free `<`).
         if let Some(path) = path {
             let nil = super::kinds::input_nil_predicate(path);
             for condition in states.values_mut() {
@@ -5262,6 +5750,18 @@ impl<'a> LexicalTransfers<'a> {
                     parts.push(unchanged_guard.clone());
                 }
                 *condition = memo.normalize(Predicate::all(parts));
+            }
+            if format == TextFormat::Value {
+                let mut nil_parts = vec![nil];
+                if unchanged_guard != Predicate::True {
+                    nil_parts.push(unchanged_guard);
+                }
+                let nil_guard = memo.normalize(Predicate::all(nil_parts));
+                for (end, guard) in
+                    quoted::literal(BTreeMap::from([(state, nil_guard)]), "<nil>", memo)
+                {
+                    quoted::merge(&mut states, end, guard, memo);
+                }
             }
         } else if unchanged_guard != Predicate::True {
             for condition in states.values_mut() {
@@ -5281,14 +5781,48 @@ impl<'a> LexicalTransfers<'a> {
         transforms: &[super::relationship::TextTransform],
         memo: &PredicateMemo,
     ) -> States {
-        if transforms.len() > 32 || self.remaining == 0 {
+        if transforms.len() > 32 {
+            return States::new();
+        }
+        let key = TransformedValueContext {
+            heap: Rc::as_ptr(&value.heap),
+            node: Rc::as_ptr(&value.value.node),
+            state,
+            transforms: transforms.to_vec(),
+            leading_invalid: false,
+        };
+        if let Some((_, result)) = self.transformed_values.get(&key) {
+            return result.clone();
+        }
+        if self.remaining == 0 {
             return States::new();
         }
         self.remaining -= 1;
-        let prefix = super::text_actions::prefix(value, transforms, &mut self.remaining);
-        let proved = quoted::literal(BTreeMap::from([(state, Predicate::True)]), &prefix, memo);
-        if proved.keys().any(|state| state.is_absorbing()) {
-            return proved;
+        let result = self.transformed_uncached(value, state, transforms, memo);
+        if self.remaining > 0 {
+            self.transformed_values
+                .insert(key, (value.clone(), result.clone()));
+        }
+        result
+    }
+
+    fn transformed_uncached(
+        &mut self,
+        value: &FrozenValue,
+        state: LexicalState,
+        transforms: &[super::relationship::TextTransform],
+        memo: &PredicateMemo,
+    ) -> States {
+        // `TruncatableStart`/`TruncatableWord` never transition into an absorbing failure state.
+        if !matches!(
+            state,
+            LexicalState::TruncatableStart | LexicalState::TruncatableWord
+        ) {
+            let prefix = super::text_actions::prefix(value, transforms, &mut self.remaining);
+            let proved = quoted::literal(BTreeMap::from([(state, Predicate::True)]), &prefix, memo);
+            if proved.keys().any(|state| state.is_absorbing()) {
+                return proved;
+            }
         }
         if let Some(text) = value.exact_text() {
             let transformed = transforms
@@ -5446,6 +5980,29 @@ impl<'a> LexicalTransfers<'a> {
         }
     }
 
+    fn quote_text(value: &FrozenValue, state: LexicalState, memo: &PredicateMemo) -> States {
+        // Sprig skips nil interfaces; typed nil maps and slices still print.
+        if value.go_type() == super::kinds::GoType::Unknown
+            && let Some(states) = value
+                .identity()
+                .and_then(|path| quoted::quoted_collection_member(path, state, memo))
+        {
+            return states;
+        }
+        let nil = super::text::quote_nil_condition(value);
+        let mut result = States::new();
+        if let Some(nil) = nil {
+            quoted::merge(&mut result, state, nil.clone(), memo);
+            if matches!(
+                state,
+                LexicalState::PlainStart | LexicalState::FlowPlainStart
+            ) {
+                quoted::merge(&mut result, LexicalState::Closed, nil.negated(), memo);
+            }
+        }
+        result
+    }
+
     fn text(
         &mut self,
         text: &super::text::FrozenText,
@@ -5497,21 +6054,7 @@ impl<'a> LexicalTransfers<'a> {
                     }
                 }
             },
-            super::text::TextTerm::Quote { value } => {
-                // Sprig skips nil interfaces; typed nil maps and slices still print.
-                let nil = super::text::quote_nil_condition(value);
-                let mut result = States::new();
-                if let Some(nil) = nil {
-                    quoted::merge(&mut result, state, nil.clone(), memo);
-                    if matches!(
-                        state,
-                        LexicalState::PlainStart | LexicalState::FlowPlainStart
-                    ) {
-                        quoted::merge(&mut result, LexicalState::Closed, nil.negated(), memo);
-                    }
-                }
-                result
-            }
+            super::text::TextTerm::Quote { value } => Self::quote_text(value, state, memo),
             super::text::TextTerm::Indent {
                 value,
                 width,
@@ -5558,44 +6101,47 @@ impl<'a> LexicalTransfers<'a> {
     }
 
     fn choice(decision: &FrozenTest, branches: [States; 2], memo: &PredicateMemo) -> States {
-        let FrozenTest {
-            id: _,
-            when_true,
-            when_false,
-            coverage,
-            capability: _,
-            runtime: _,
-            string_check: _,
-        } = decision;
         let [yes, no] = branches;
+        if yes == no {
+            return yes;
+        }
         let mut result = States::new();
-        match coverage {
-            Coverage::Exact | Coverage::CertifiedPartial
-                if !when_true.contains_approximation() && !when_false.contains_approximation() =>
-            {
-                for (branch, guard) in [(yes, when_true), (no, when_false)] {
-                    for (end, condition) in branch {
-                        quoted::merge(
-                            &mut result,
-                            end,
-                            Predicate::all(vec![guard.clone(), condition]),
-                            memo,
-                        );
-                    }
+        if let Some([when_true, when_false]) = decision.certified_guards() {
+            for (end, condition) in &yes {
+                if no.get(end) == Some(condition) {
+                    quoted::merge(&mut result, *end, condition.clone(), memo);
+                } else {
+                    quoted::merge(
+                        &mut result,
+                        *end,
+                        Predicate::all(vec![when_true.clone(), condition.clone()]),
+                        memo,
+                    );
                 }
             }
-            Coverage::Exact | Coverage::Partial | Coverage::CertifiedPartial => {
-                // A shared transition is proved independently of the unknown branch outcome.
-                for (end, condition) in yes {
-                    if let Some(other) = no.get(&end) {
-                        quoted::merge(
-                            &mut result,
-                            end,
-                            Predicate::all(vec![condition, other.clone()]),
-                            memo,
-                        );
-                    }
+            for (end, condition) in &no {
+                if yes.get(end) != Some(condition) {
+                    quoted::merge(
+                        &mut result,
+                        *end,
+                        Predicate::all(vec![when_false.clone(), condition.clone()]),
+                        memo,
+                    );
                 }
+            }
+            if decision.coverage == Coverage::Exact {
+                return result;
+            }
+        }
+        // A shared transition is proved independently of the unknown branch outcome.
+        for (end, condition) in yes {
+            if let Some(other) = no.get(&end) {
+                let shared = if condition == *other {
+                    condition
+                } else {
+                    Predicate::all(vec![condition, other.clone()])
+                };
+                quoted::merge(&mut result, end, shared, memo);
             }
         }
         result
@@ -5742,11 +6288,16 @@ impl<'a> LexicalTransfers<'a> {
         transforms: &[super::relationship::TextTransform],
         memo: &PredicateMemo,
     ) -> States {
-        if !transforms
+        let maps_chars = transforms
             .iter()
-            .all(super::relationship::TextTransform::maps_characters)
+            .all(super::relationship::TextTransform::maps_characters);
+        if !maps_chars
+            && matches!(
+                state,
+                LexicalState::TruncatableStart | LexicalState::TruncatableWord
+            )
         {
-            return self.leading_buffer(buffer, state, transforms, memo);
+            return States::new();
         }
         let key = BufferContext {
             graph: Rc::as_ptr(buffer),
@@ -5756,19 +6307,24 @@ impl<'a> LexicalTransfers<'a> {
         if let Some((_, result)) = self.buffers.get(&key) {
             return result.clone();
         }
-        let mut states = BTreeMap::from([(state, Predicate::True)]);
-        for node in &buffer.parts {
-            if self.remaining == 0 {
-                states.retain(|state, _| state.is_absorbing());
-                break;
+        let states = if maps_chars {
+            let mut states = BTreeMap::from([(state, Predicate::True)]);
+            for node in &buffer.parts {
+                if self.remaining == 0 {
+                    states.retain(|state, _| state.is_absorbing());
+                    break;
+                }
+                self.remaining -= 1;
+                states = quoted::compose(
+                    states,
+                    |start| self.part(node.content(), start, transforms, memo),
+                    memo,
+                );
             }
-            self.remaining -= 1;
-            states = quoted::compose(
-                states,
-                |start| self.part(node.content(), start, transforms, memo),
-                memo,
-            );
-        }
+            states
+        } else {
+            self.leading_buffer(buffer, state, transforms, memo)
+        };
         if self.remaining > 0 {
             self.buffers
                 .insert(key, (Rc::clone(buffer), states.clone()));
@@ -5786,6 +6342,12 @@ impl<'a> LexicalTransfers<'a> {
         transforms: &[super::relationship::TextTransform],
         memo: &PredicateMemo,
     ) -> States {
+        if matches!(
+            state,
+            LexicalState::TruncatableStart | LexicalState::TruncatableWord
+        ) {
+            return States::new();
+        }
         let Some(rest) = self.remaining.checked_sub(1) else {
             return States::new();
         };
@@ -5802,7 +6364,7 @@ impl<'a> LexicalTransfers<'a> {
             TextPart::Frozen(value) => self.leading_invalid(value, state, transforms, memo),
             TextPart::Select { decision, yes, no } => {
                 let branches =
-                    [yes, no].map(|branch| self.leading_buffer(branch, state, transforms, memo));
+                    [yes, no].map(|branch| self.transfer_buffer(branch, state, transforms, memo));
                 Self::choice(decision, branches, memo)
             }
             TextPart::Unknown(_) | TextPart::Repeat(_) => States::new(),
@@ -5820,7 +6382,23 @@ impl<'a> LexicalTransfers<'a> {
         transforms: &[super::relationship::TextTransform],
         memo: &PredicateMemo,
     ) -> States {
-        if let ValueNode::Select { decision, yes, no } = value.value.node.as_ref() {
+        if matches!(
+            state,
+            LexicalState::TruncatableStart | LexicalState::TruncatableWord
+        ) {
+            return States::new();
+        }
+        let key = TransformedValueContext {
+            heap: Rc::as_ptr(&value.heap),
+            node: Rc::as_ptr(&value.value.node),
+            state,
+            transforms: transforms.to_vec(),
+            leading_invalid: true,
+        };
+        if let Some((_, result)) = self.transformed_values.get(&key) {
+            return result.clone();
+        }
+        let states = if let ValueNode::Select { decision, yes, no } = value.value.node.as_ref() {
             let Some(rest) = self.remaining.checked_sub(1) else {
                 return States::new();
             };
@@ -5829,11 +6407,19 @@ impl<'a> LexicalTransfers<'a> {
                 let branch = FrozenValue::at(Rc::clone(&value.heap), branch.clone());
                 self.leading_invalid(&branch, state, transforms, memo)
             });
-            return Self::choice(decision, branches, memo);
+            Self::choice(decision, branches, memo)
+        } else {
+            let prefix =
+                super::text_actions::leading_prefix(value, transforms, &mut self.remaining);
+            let mut states =
+                quoted::literal(BTreeMap::from([(state, Predicate::True)]), &prefix, memo);
+            states.retain(|state, _| state.is_absorbing());
+            states
+        };
+        if self.remaining > 0 {
+            self.transformed_values
+                .insert(key, (value.clone(), states.clone()));
         }
-        let prefix = super::text_actions::leading_prefix(value, transforms, &mut self.remaining);
-        let mut states = quoted::literal(BTreeMap::from([(state, Predicate::True)]), &prefix, memo);
-        states.retain(|state, _| state.is_absorbing());
         states
     }
 
@@ -5998,12 +6584,12 @@ fn advance_zero_width_holes(
         if segment.range.start > up_to {
             break;
         }
-        let active = zero_width_guards
+        let preserved = zero_width_guards
             .get(&segment.piece)
             .cloned()
             .filter(|guard| !guard.contains_approximation())
-            .unwrap_or(Predicate::True);
-        *prefix = memo.normalize(Predicate::all(vec![prefix.clone(), active.negated()]));
+            .unwrap_or(Predicate::False);
+        *prefix = memo.normalize(Predicate::all(vec![prefix.clone(), preserved]));
         if let Some(last) = boundaries.last_mut()
             && last.span == segment.range
         {
@@ -6080,10 +6666,10 @@ fn process_quoted_scalar(
     style: ScalarStyle,
     terms: &[NodeRef],
     lexical: &mut LexicalTransfers,
-    context: (&[SelectedSpan], &PredicateMemo),
+    context: (&[SelectedSpan], &PredicateMemo, bool),
     progress: (&mut QuotedCursor, &mut QuotedState),
 ) {
-    let (selections, memo) = context;
+    let (selections, memo, collect_scalar_failures) = context;
     let (cursor, state) = progress;
     let closed = match style {
         ScalarStyle::DoubleQuoted => LexicalState::Closed,
@@ -6092,11 +6678,17 @@ fn process_quoted_scalar(
     };
     let active = selection_guard(selections, node.span);
     let mut states = lexical.token(owned, node, terms, memo);
-    let flow = lexical.flow_tail(owned, node, terms, &states, memo);
-    let (prefix, _, failures) = state;
-    push_quoted_failure(failures, prefix, &active, flow, memo);
-    for failure in token_failures(owned, node, &mut states) {
-        push_quoted_failure(failures, prefix, &active, failure, memo);
+    if collect_scalar_failures {
+        let flow = lexical.flow_tail(owned, node, terms, &states, memo);
+        let (prefix, _, failures) = state;
+        push_quoted_failure(failures, prefix, &active, flow, memo);
+        for failure in token_failures(owned, node, &mut states) {
+            push_quoted_failure(failures, prefix, &active, failure, memo);
+        }
+    } else {
+        // Still strip failure states (including implicit block-key PlainStart) before
+        // extracting the disjoint preservation guard.
+        let _ = token_failures(owned, node, &mut states);
     }
     let preserved = token_preservation(&mut states, style, closed);
     close_quoted_boundary(
@@ -6164,16 +6756,78 @@ fn process_quoted_transfer(
     true
 }
 
+enum SerializationStep {
+    Advanced,
+    Stop,
+    Unmatched,
+}
+
+fn process_serialization_site(
+    owned: &YamlOwnership,
+    node: &helm_schema_syntax::YamlNode,
+    site: &SerializationSite,
+    terms: &[NodeRef],
+    lexical: &mut LexicalTransfers,
+    context: (&AHashMap<usize, Predicate>, &[SelectedSpan], &PredicateMemo),
+    progress: (&mut QuotedCursor, &mut QuotedState),
+) -> SerializationStep {
+    let (zero_width_guards, selections, memo) = context;
+    let (cursor, state) = progress;
+    let segments = &owned.skeleton.segments;
+    if let Some(transfer) = serialization_transfer(owned, site, terms, selections, memo, lexical) {
+        return if process_quoted_transfer(
+            segments,
+            zero_width_guards,
+            selections,
+            memo,
+            transfer,
+            cursor,
+            state,
+        ) {
+            SerializationStep::Advanced
+        } else {
+            SerializationStep::Stop
+        };
+    }
+    if token_style(node.kind).is_none() {
+        let span = Span::new(node.span.start, site.range.end);
+        let active = selection_guard(selections, span);
+        let (_, consumed) = *cursor;
+        if active != Predicate::True
+            && !has_non_zero_placeholder_start(&owned.skeleton, Span::new(consumed, span.start))
+        {
+            if !advance_quoted_holes(segments, zero_width_guards, memo, span.start, cursor, state) {
+                return SerializationStep::Stop;
+            }
+            close_quoted_boundary(
+                segments,
+                span,
+                &active,
+                Predicate::False,
+                memo,
+                cursor,
+                state,
+            );
+            return SerializationStep::Advanced;
+        }
+    }
+    SerializationStep::Unmatched
+}
+
 #[tracing::instrument(skip_all)]
 fn quoted_tokens(
     owned: &YamlOwnership,
     serializations: &[SerializationSite],
     terms: &[NodeRef],
     lexical: &mut LexicalTransfers,
-    selections: &[SelectedSpan],
-    zero_width_guards: &AHashMap<usize, Predicate>,
-    memo: &PredicateMemo,
+    context: (
+        &[SelectedSpan],
+        &AHashMap<usize, Predicate>,
+        &PredicateMemo,
+        bool,
+    ),
 ) -> QuotedPrefix {
+    let (selections, zero_width_guards, memo, collect_scalar_failures) = context;
     let segments = &owned.skeleton.segments;
     let mut cursor: QuotedCursor = (0, 0);
     let mut state: QuotedState = (Predicate::True, Vec::new(), Vec::new());
@@ -6182,24 +6836,24 @@ fn quoted_tokens(
         if node.span.end <= consumed {
             continue;
         }
-        if let Some(transfer) = serializations
+        if let Some(site) = serializations
             .binary_search_by_key(&index, |site| site.node)
             .ok()
             .and_then(|index| serializations.get(index))
-            .and_then(|site| serialization_transfer(owned, site, terms, selections, memo, lexical))
         {
-            if !process_quoted_transfer(
-                segments,
-                zero_width_guards,
-                selections,
-                memo,
-                transfer,
-                &mut cursor,
-                &mut state,
+            match process_serialization_site(
+                owned,
+                node,
+                site,
+                terms,
+                lexical,
+                (zero_width_guards, selections, memo),
+                (&mut cursor, &mut state),
             ) {
-                break;
+                SerializationStep::Advanced => continue,
+                SerializationStep::Stop => break,
+                SerializationStep::Unmatched => {}
             }
-            continue;
         }
         if node.kind == YamlNodeKind::BlockScalar {
             if !advance_quoted_holes(
@@ -6249,7 +6903,7 @@ fn quoted_tokens(
             style,
             terms,
             lexical,
-            (selections, memo),
+            (selections, memo, collect_scalar_failures),
             (&mut cursor, &mut state),
         );
     }
@@ -6350,24 +7004,44 @@ fn block_scalar_boundary(
         if reference.indentation >= indentation {
             continue;
         }
-        let term = PlacedTerm {
-            range: segment.range,
-            placeholder: true,
-            node: reference,
-        };
-        let Some(alternatives) = term.frozen_alternatives() else {
+        let Some(output_node) = reference.node() else {
             return Predicate::False;
         };
-        let mut coverage = Vec::new();
-        for (guard, value) in alternatives {
-            coverage.push(Predicate::all(vec![
-                guard,
-                indented_value(value, indentation - reference.indentation, memo, remaining),
-            ]));
-        }
-        guards.push(Predicate::Or(coverage));
+        guards.push(indented_node(
+            output_node,
+            indentation - reference.indentation,
+            memo,
+            remaining,
+        ));
     }
     memo.normalize(Predicate::all(guards))
+}
+
+fn indented_node(
+    node: &OutputNode,
+    required: usize,
+    memo: &PredicateMemo,
+    remaining: &mut usize,
+) -> Predicate {
+    let Some(next) = remaining.checked_sub(1) else {
+        return Predicate::False;
+    };
+    *remaining = next;
+    match node.content() {
+        TextPart::Frozen(value) => indented_value(value, required, memo, remaining),
+        TextPart::Select { decision, yes, no } => {
+            let Some(yes) = yes.parts.single() else {
+                return Predicate::False;
+            };
+            let Some(no) = no.parts.single() else {
+                return Predicate::False;
+            };
+            let yes = indented_node(yes, required, memo, remaining);
+            let no = indented_node(no, required, memo, remaining);
+            memo.normalize(combine_select_guards(decision, yes, no))
+        }
+        TextPart::Bytes(_) | TextPart::Unknown(_) | TextPart::Repeat(_) => Predicate::False,
+    }
 }
 
 fn indented_value(
@@ -6405,17 +7079,7 @@ fn indented_value(
                 )
             });
             let [yes, no] = branches;
-            if decision.coverage == Coverage::Exact
-                && !decision.when_true.contains_approximation()
-                && !decision.when_false.contains_approximation()
-            {
-                memo.normalize(Predicate::Or(vec![
-                    Predicate::all(vec![decision.when_true.clone(), yes]),
-                    Predicate::all(vec![decision.when_false.clone(), no]),
-                ]))
-            } else {
-                memo.normalize(Predicate::all(vec![yes, no]))
-            }
+            memo.normalize(combine_select_guards(decision, yes, no))
         }
         ValueNode::Leaf(Leaf {
             datum: Datum::Text(text),
@@ -6553,7 +7217,29 @@ enum Continuation {
     },
     // The first LF is known even when the YAML that follows it is opaque.
     LineBreak,
+    // A real `---` / `...` document marker in `FileOutput::YamlDocument`: separates documents
+    // so an earlier optional block must split layouts instead of localizing across it.
+    DocumentBoundary,
     Opaque,
+}
+
+fn starts_with_yaml_document_marker(bytes: &str) -> bool {
+    if !bytes.starts_with(helm_schema_syntax::is_yaml_line_break) {
+        return false;
+    }
+    let Some(line) = bytes
+        .split(helm_schema_syntax::is_yaml_line_break)
+        .skip(1)
+        .find(|line| {
+            let trimmed = line.trim();
+            !trimmed.is_empty() && !trimmed.starts_with('#')
+        })
+    else {
+        return false;
+    };
+    line.strip_prefix("---")
+        .or_else(|| line.strip_prefix("..."))
+        .is_some_and(|tail| tail.is_empty() || tail.starts_with([' ', '\t']))
 }
 
 impl Continuation {
@@ -6626,6 +7312,7 @@ impl Continuation {
     fn either(self, other: Self) -> Self {
         match (self, other) {
             (Self::Opaque, _) | (_, Self::Opaque) => Self::Opaque,
+            (Self::DocumentBoundary, _) | (_, Self::DocumentBoundary) => Self::DocumentBoundary,
             (Self::End, continuation) | (continuation, Self::End) => continuation,
             (Self::LineBreak, _) | (_, Self::LineBreak) => Self::LineBreak,
             (
@@ -6654,7 +7341,7 @@ impl Continuation {
                     || indentation == block.indentation
                         && (block.kind == YamlNodeKind::Sequence || kind == Some(block.kind))
             }
-            Self::Opaque => false,
+            Self::DocumentBoundary | Self::Opaque => false,
         }
     }
 }
@@ -7553,22 +8240,11 @@ fn scalar_conflict(
     None
 }
 
-#[tracing::instrument(skip_all)]
-fn serialization_transfer(
+fn serialization_conflicts(
     owned: &YamlOwnership,
     site: &SerializationSite,
-    terms: &[NodeRef],
     selections: &[SelectedSpan],
-    memo: &PredicateMemo,
-    lexical: &mut LexicalTransfers,
-) -> Option<SerializationTransfer> {
-    let node = owned.nodes.get(site.node)?;
-    let term = PlacedTerm {
-        range: site.range,
-        placeholder: true,
-        node: terms.get(site.piece)?,
-    };
-    let alternatives = term.frozen_alternatives()?;
+) -> (Predicate, Predicate) {
     let sequence_continuation = Predicate::Or(
         sequence_hosts(owned, site.node, selections)
             .into_iter()
@@ -7590,10 +8266,43 @@ fn serialization_transfer(
     } else {
         Predicate::False
     };
+    (sequence_continuation, scalar_conflicts)
+}
+
+#[tracing::instrument(skip_all)]
+fn serialization_transfer(
+    owned: &YamlOwnership,
+    site: &SerializationSite,
+    terms: &[NodeRef],
+    selections: &[SelectedSpan],
+    memo: &PredicateMemo,
+    lexical: &mut LexicalTransfers,
+) -> Option<SerializationTransfer> {
+    let node = owned.nodes.get(site.node)?;
+    let term = PlacedTerm {
+        range: site.range,
+        placeholder: true,
+        node: terms.get(site.piece)?,
+    };
+    let alternatives = term.frozen_alternatives()?;
+    let (sequence_continuation, scalar_conflicts) =
+        serialization_conflicts(owned, site, selections);
     let flow_node = term
         .node
         .serializer
         .is_some_and(|spelling| spelling.flow_node);
+    let untemplated = (!site.member_splice
+        && (flow_node || site.block_node && !site.position.inline))
+        .then(|| {
+            untemplated_site_bounds(
+                owned,
+                site.range.start,
+                node,
+                term.node.indentation,
+                flow_node,
+            )
+        })
+        .flatten();
     let mut query =
         super::relationship::RelationshipQuery::new(lexical.input_objects, memo, lexical.remaining);
     // Constant arms resolve under their own bound, so their work never widens other facts.
@@ -7639,6 +8348,22 @@ fn serialization_transfer(
                 coverage,
                 site.preservation(&ConstantArm { value, flow_node }),
             ]));
+        }
+        if let Some((starts_line, required)) = untemplated {
+            let preserved = untemplated_serializer_preservation(
+                value,
+                flow_node,
+                starts_line,
+                required,
+                memo,
+                &mut lexical.remaining,
+                0,
+            );
+            if preserved != Predicate::False {
+                judged
+                    .preserved
+                    .push(Predicate::all(vec![guard.clone(), preserved]));
+            }
         }
     }
     lexical.remaining = lexical.remaining.saturating_sub(query.work());
@@ -7900,5 +8625,372 @@ impl super::DocumentExecution {
             .entered();
         }
         Some(placement)
+    }
+}
+
+pub(super) struct DecodeLayout<'a> {
+    pub(super) condition: &'a Predicate,
+    pub(super) invalid: Predicate,
+    pub(super) local_unknown: &'a Predicate,
+    pub(super) source_mapped: bool,
+    pub(super) documents: Vec<PlacedDocument<'a>>,
+}
+
+impl<'a> PlacedTerm<'a> {
+    pub(super) fn emitted_node(&self) -> Option<&'a OutputNode> {
+        self.node.node()
+    }
+}
+
+impl<'a> PlacedDocument<'a> {
+    pub(super) fn node_text(&self, node: NodeIx) -> Option<&'a str> {
+        let span = self.span(node)?;
+        self.ownership.skeleton.text.get(span.start..span.end)
+    }
+
+    pub(super) fn node_column(&self, node: NodeIx) -> Option<usize> {
+        let span = self.span(node)?;
+        let prefix = self.ownership.skeleton.text.get(..span.start)?;
+        Some(prefix.rsplit('\n').next().map_or(0, str::len))
+    }
+
+    pub(super) fn has_trailing_content(&self) -> bool {
+        self.document.trailing_content
+    }
+
+    pub(super) fn has_local_uncertainty(&self) -> bool {
+        !self.document.selections.is_empty() || !self.document.local_unknowns.is_empty()
+    }
+}
+
+impl OutputPlacement {
+    pub(super) fn for_decode(
+        graph: &Rc<TextBuffer>,
+        condition: &Predicate,
+        state: &super::State,
+        remaining: &mut usize,
+    ) -> Self {
+        Self::bounded(
+            PlacementSource { graph, condition },
+            &state.heap.arena.predicate_memo,
+            FileOutput::YamlDocument,
+            &mut SyntaxContexts::default(),
+            &state.heap.arena.input_paths.borrow(),
+            &state.heap.arena.input_objects.borrow(),
+            remaining,
+        )
+    }
+
+    pub(super) fn decode_layouts(&self) -> Vec<DecodeLayout<'_>> {
+        self.layouts
+            .iter()
+            .map(|layout| DecodeLayout {
+                condition: &layout.condition,
+                invalid: if layout.invalid.is_empty() {
+                    Predicate::False
+                } else {
+                    Predicate::Or(
+                        layout
+                            .invalid
+                            .iter()
+                            .map(|term| term.condition.clone())
+                            .collect(),
+                    )
+                },
+                local_unknown: &layout.local_unknown,
+                source_mapped: layout.source_mapped,
+                documents: layout
+                    .documents
+                    .iter()
+                    .map(|document| PlacedDocument {
+                        condition: document.condition.clone(),
+                        validity: document.validity.as_ref(),
+                        ownership: &document.ownership,
+                        layout,
+                        document,
+                    })
+                    .collect(),
+            })
+            .collect()
+    }
+
+    pub(super) fn unknown_predicate(&self) -> &Predicate {
+        &self.unknown
+    }
+}
+
+fn untemplated_serializer_preservation(
+    value: &FrozenValue,
+    flow_node: bool,
+    starts_line: bool,
+    required: usize,
+    memo: &PredicateMemo,
+    remaining: &mut usize,
+    depth: usize,
+) -> Predicate {
+    if depth >= 16 {
+        return Predicate::False;
+    }
+    let Some(next) = remaining.checked_sub(1) else {
+        return Predicate::False;
+    };
+    *remaining = next;
+    match value.value.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => {
+            let yes_val = FrozenValue::at(Rc::clone(&value.heap), yes.clone());
+            let no_val = FrozenValue::at(Rc::clone(&value.heap), no.clone());
+            let yes_guard = untemplated_serializer_preservation(
+                &yes_val,
+                flow_node,
+                starts_line,
+                required,
+                memo,
+                remaining,
+                depth + 1,
+            );
+            let no_guard = untemplated_serializer_preservation(
+                &no_val,
+                flow_node,
+                starts_line,
+                required,
+                memo,
+                remaining,
+                depth + 1,
+            );
+            memo.normalize(combine_select_guards(decision, yes_guard, no_guard))
+        }
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Text(text),
+            origin: _,
+        }) => untemplated_serializer_term_preservation(
+            text.term(),
+            flow_node,
+            starts_line,
+            required,
+            memo,
+            remaining,
+            depth + 1,
+        ),
+        ValueNode::Leaf(_) => {
+            let Some(helm_schema_core::GuardValue::String(text)) = value.value.constant() else {
+                return Predicate::False;
+            };
+            if text.contains(REMOVED_MARKER)
+                || helm_schema_syntax::decoded_yaml_value(text).is_none()
+            {
+                return Predicate::False;
+            }
+            if flow_node {
+                if text.contains(['\n', '\r']) {
+                    Predicate::False
+                } else {
+                    Predicate::True
+                }
+            } else if !starts_line && text.contains(['\n', '\r']) {
+                Predicate::False
+            } else if required == 0
+                || text
+                    .lines()
+                    .filter(|line| !line.trim().is_empty())
+                    .all(|line| line.bytes().take_while(|byte| *byte == b' ').count() >= required)
+            {
+                Predicate::True
+            } else {
+                Predicate::False
+            }
+        }
+    }
+}
+
+fn untemplated_site_bounds(
+    owned: &YamlOwnership,
+    site_start: usize,
+    node: &helm_schema_syntax::YamlNode,
+    indentation: usize,
+    flow_node: bool,
+) -> Option<(bool, usize)> {
+    let starts_line = owned
+        .skeleton
+        .text
+        .get(..site_start)
+        .is_some_and(|prefix| prefix.is_empty() || prefix.ends_with('\n'));
+    let required = if flow_node {
+        0
+    } else {
+        node.parent
+            .and_then(|parent| owned.nodes.get(parent))
+            .filter(|parent| matches!(parent.kind, YamlNodeKind::Pair | YamlNodeKind::Item))
+            .and_then(|parent| owned.skeleton.text.get(..parent.span.start))
+            .map(|prefix| {
+                prefix
+                    .rsplit('\n')
+                    .next()
+                    .map_or(0, str::len)
+                    .saturating_add(1)
+                    .saturating_sub(indentation)
+            })?
+    };
+    Some((starts_line, required))
+}
+
+fn untemplated_serializer_term_preservation(
+    term: &super::text::TextTerm,
+    flow_node: bool,
+    starts_line: bool,
+    required: usize,
+    memo: &PredicateMemo,
+    remaining: &mut usize,
+    depth: usize,
+) -> Predicate {
+    use super::text::TextTerm;
+    if depth >= 16 {
+        return Predicate::False;
+    }
+    match term {
+        TextTerm::Yaml {
+            value: _,
+            pretty: false,
+        } if flow_node || (starts_line && required == 0) => Predicate::True,
+        TextTerm::Json {
+            value: _,
+            pretty: false,
+            escape_html: _,
+            literal: _,
+        } if flow_node || required == 0 => Predicate::True,
+        TextTerm::Resolved { term, literal: _ } => untemplated_serializer_term_preservation(
+            term,
+            flow_node,
+            starts_line,
+            required,
+            memo,
+            remaining,
+            depth + 1,
+        ),
+        TextTerm::Indent {
+            value,
+            width,
+            newline,
+        } if !flow_node || (!*newline && *width == 0) => untemplated_serializer_preservation(
+            value,
+            flow_node,
+            starts_line || *newline,
+            required.saturating_sub(*width),
+            memo,
+            remaining,
+            depth + 1,
+        ),
+        TextTerm::Capture {
+            graph,
+            strip_marker: _,
+        } => untemplated_serializer_buffer_preservation(
+            graph,
+            flow_node,
+            starts_line,
+            required,
+            memo,
+            remaining,
+            depth + 1,
+        ),
+        TextTerm::Yaml {
+            value: _,
+            pretty: _,
+        }
+        | TextTerm::Json {
+            value: _,
+            pretty: _,
+            escape_html: _,
+            literal: _,
+        }
+        | TextTerm::Indent {
+            value: _,
+            width: _,
+            newline: _,
+        }
+        | TextTerm::Encoded {
+            value: _,
+            alphabet: _,
+        }
+        | TextTerm::Quote { value: _ }
+        | TextTerm::Tpl {
+            source: _,
+            result: _,
+        } => Predicate::False,
+    }
+}
+
+fn untemplated_serializer_buffer_preservation(
+    graph: &TextBuffer,
+    flow_node: bool,
+    mut starts_line: bool,
+    required: usize,
+    memo: &PredicateMemo,
+    remaining: &mut usize,
+    depth: usize,
+) -> Predicate {
+    if depth >= 16 {
+        return Predicate::False;
+    }
+    let Some(next) = remaining.checked_sub(1) else {
+        return Predicate::False;
+    };
+    *remaining = next;
+    let mut single: Option<&TextPart> = None;
+    for part in &graph.parts {
+        match part.content() {
+            TextPart::Bytes(bytes) if bytes.chars().all(char::is_whitespace) => {
+                if single.is_none() {
+                    if bytes.ends_with('\n') {
+                        starts_line = true;
+                    } else if !bytes.is_empty() {
+                        starts_line = false;
+                    }
+                }
+            }
+            content @ (TextPart::Frozen(_) | TextPart::Select { .. }) if single.is_none() => {
+                single = Some(content);
+            }
+            TextPart::Bytes(_)
+            | TextPart::Frozen(_)
+            | TextPart::Unknown(_)
+            | TextPart::Select {
+                decision: _,
+                yes: _,
+                no: _,
+            }
+            | TextPart::Repeat(_) => return Predicate::False,
+        }
+    }
+    match single {
+        Some(TextPart::Frozen(inner)) => untemplated_serializer_preservation(
+            inner,
+            flow_node,
+            starts_line,
+            required,
+            memo,
+            remaining,
+            depth + 1,
+        ),
+        Some(TextPart::Select { decision, yes, no }) => {
+            let yes_guard = untemplated_serializer_buffer_preservation(
+                yes,
+                flow_node,
+                starts_line,
+                required,
+                memo,
+                remaining,
+                depth + 1,
+            );
+            let no_guard = untemplated_serializer_buffer_preservation(
+                no,
+                flow_node,
+                starts_line,
+                required,
+                memo,
+                remaining,
+                depth + 1,
+            );
+            memo.normalize(combine_select_guards(decision, yes_guard, no_guard))
+        }
+        _ => Predicate::False,
     }
 }

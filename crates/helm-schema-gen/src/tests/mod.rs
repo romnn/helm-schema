@@ -814,6 +814,21 @@ fn permits_null(schema: &Value) -> bool {
     schema_accepts_instance(schema, &Value::Null)
 }
 
+fn permits_null_in(root: &Value, pointer: &str) -> bool {
+    let subschema = root
+        .pointer(pointer)
+        .unwrap_or_else(|| panic!("missing subschema at {pointer}"));
+    if let Some(defs) = root.get("definitions") {
+        let wrapped = serde_json::json!({
+            "definitions": defs,
+            "allOf": [subschema],
+        });
+        permits_null(&wrapped)
+    } else {
+        permits_null(subschema)
+    }
+}
+
 fn schema_variant_matching<'a, F: Fn(&'a Value) -> bool>(
     schema: &'a Value,
     predicate: F,

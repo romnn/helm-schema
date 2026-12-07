@@ -335,9 +335,29 @@ fn is_exact_empty_object_schema(v: &Value) -> bool {
     schema_type(v) == Some("object") && obj.get("maxProperties").and_then(Value::as_u64) == Some(0)
 }
 
+fn is_empty_properties_slot(value: &Value) -> bool {
+    let Some(object) = value.as_object() else {
+        return false;
+    };
+    object.len() == 1
+        && object
+            .get("properties")
+            .and_then(Value::as_object)
+            .is_some_and(serde_json::Map::is_empty)
+}
+
 fn try_merge_compatible(a: &Value, b: &Value) -> Option<Value> {
-    if let (None, Some("object")) | (Some("object"), None) = (schema_type(a), schema_type(b)) {
-        return merge_untyped_member_carrier(a, b);
+    match (schema_type(a), schema_type(b)) {
+        (None, Some("object")) | (Some("object"), None) => {
+            return merge_untyped_member_carrier(a, b);
+        }
+        (None, None)
+            if a.get("required") == b.get("required")
+                && (is_empty_properties_slot(a) || is_empty_properties_slot(b)) =>
+        {
+            return merge_untyped_member_carrier(a, b);
+        }
+        _ => {}
     }
     let ta = schema_type(a)?;
     let tb = schema_type(b)?;

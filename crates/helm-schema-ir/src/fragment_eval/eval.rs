@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use helm_schema_core::{
-    DYNAMIC_MAPPING_KEY_SEGMENT, GuardDnf, Predicate, PredicateKind, ValuesPath,
-    dynamic_mapping_value_path, sequence_item_path,
+    DYNAMIC_MAPPING_KEY_SEGMENT, DYNAMIC_MAPPING_VALUE_SEGMENT, GuardDnf, Predicate, PredicateKind,
+    ValuesPath, dynamic_mapping_value_path, sequence_item_path,
 };
 use helm_schema_syntax::{ScalarStyle, YamlNodeKind};
 
@@ -191,7 +191,7 @@ impl<'a> Projection<'a, '_> {
         &self,
         value: &'a crate::value::FrozenValue,
     ) -> Vec<crate::value::use_policy::RelationshipUse<'a>> {
-        let mut uses = Vec::new();
+        let mut uses: Vec<crate::value::use_policy::RelationshipUse<'a>> = Vec::new();
         for arm in self
             .query
             .borrow_mut()
@@ -199,7 +199,20 @@ impl<'a> Projection<'a, '_> {
         {
             let source = crate::losses::enabled().then(|| arm.source.clone().into_owned());
             match arm.destination() {
-                Ok(destination) => uses.push(destination),
+                Ok(destination) => {
+                    if let Some(existing) = uses
+                        .iter_mut()
+                        .find(|existing| existing.same_payload(&destination))
+                    {
+                        existing.condition =
+                            self.db.predicate_memo().normalize(Predicate::Or(vec![
+                                existing.condition.clone(),
+                                destination.condition,
+                            ]));
+                    } else {
+                        uses.push(destination);
+                    }
+                }
                 Err(lost) => crate::losses::record(lost, source.iter()),
             }
         }
@@ -517,7 +530,7 @@ impl<'a> Projection<'a, '_> {
                         .chain(&arm.output_path)
                         .cloned()
                         .collect::<Vec<_>>();
-                    let key = (std::rc::Rc::as_ptr(graph), target);
+                    let key = (std::rc::Rc::as_ptr(graph), target, arm.omitted_members);
                     let condition = self.db.predicate_memo().normalize(Predicate::all(vec![
                         ambient.clone(),
                         guard.clone(),
@@ -576,8 +589,8 @@ impl<'a> Projection<'a, '_> {
                 rows.extend(self.stamped_serialized(row, &placement, node));
             }
         }
-        for ((_, target), (graph, condition)) in captures {
-            rows.extend(self.captured(graph, term, node, &YamlPath(target), &condition));
+        for ((_, target, omitted), (graph, condition)) in captures {
+            rows.extend(self.captured(graph, term, node, &YamlPath(target), &omitted, &condition));
         }
         rows.retain(|row| !row.condition.is_never());
         rows
@@ -635,6 +648,7 @@ impl<'a> Projection<'a, '_> {
         outer: &PlacedTerm<'_>,
         node: NodeIx,
         path: &YamlPath,
+        omitted: &BTreeSet<String>,
         ambient: &Predicate,
     ) -> Vec<ContractUse> {
         if self.depth >= 32 {
@@ -648,7 +662,10 @@ impl<'a> Projection<'a, '_> {
         };
         let mut result = Vec::new();
         for document in placement.placed_documents() {
-            let resources = if path.0.is_empty() {
+            let resources = if path.0.is_empty()
+                && !omitted.contains("apiVersion")
+                && !omitted.contains("kind")
+            {
                 crate::resource_identity::placed_resources_with_memo(
                     &document,
                     self.execution,
@@ -677,6 +694,9 @@ impl<'a> Projection<'a, '_> {
                         projection.node(index, &YamlPath(Vec::new()), &complete, &mut contract);
                     }
                     for mut row in contract {
+                        if !apply_capture_omissions(&mut row, omitted) {
+                            continue;
+                        }
                         row.path.0.splice(0..0, path.0.iter().cloned());
                         row.condition = self.guard(&row.condition, ambient);
                         result.extend(self.stamp(row, outer, node, None));
@@ -1108,6 +1128,29 @@ fn condition_predicate(condition: &GuardDnf) -> Predicate {
             .map(|conjunction| Predicate::all(conjunction.iter().cloned().collect()))
             .collect(),
     )
+}
+
+fn apply_capture_omissions(row: &mut ContractUse, omitted: &BTreeSet<String>) -> bool {
+    if omitted.is_empty() {
+        return true;
+    }
+    if let Some(first) = row.path.0.first() {
+        let root_key = first.strip_suffix("[*]").unwrap_or(first);
+        return !root_key.is_empty()
+            && root_key != DYNAMIC_MAPPING_KEY_SEGMENT
+            && root_key != DYNAMIC_MAPPING_VALUE_SEGMENT
+            && !omitted.contains(root_key);
+    }
+    if matches!(
+        row.kind,
+        ValueKind::YamlSerialized | ValueKind::TemplatedYamlSerialized
+    ) {
+        row.omitted_members
+            .extend(omitted.iter().cloned().map(|key| (key, Vec::new())));
+        true
+    } else {
+        false
+    }
 }
 
 fn scalar_placement(whole: bool, suppressed: bool, path: &YamlPath) -> (ValueKind, YamlPath) {

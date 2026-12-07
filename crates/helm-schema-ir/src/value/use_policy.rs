@@ -1,7 +1,9 @@
 //! Destination-facing interpretation of a frozen input relationship.
 
 use super::TextBuffer;
-use super::relationship::{Decoder, Preimage, Relationship, TextFormat, ValueOperation};
+use super::relationship::{
+    Decoder, Preimage, Relationship, TextFormat, TextTransform, ValueOperation,
+};
 use super::text::TextTerm;
 use crate::losses::{Lost, lost};
 use helm_schema_core::{Guard, Predicate, ValuePattern, ValuesPath};
@@ -81,33 +83,9 @@ impl<'a> Relationship<'a> {
             capture_bound: false,
             text_opaque: false,
         };
-        for step in preimage {
-            if transfer.result.split_segment.is_some()
-                && !matches!(
-                    step,
-                    Preimage::Operation(edge)
-                        if matches!(edge.operation, ValueOperation::Copy | ValueOperation::Member(_))
-                )
-            {
-                return Err(lost!(pullback Split));
-            }
-            match step {
-                Preimage::SelectedMember(guard) => {
-                    if !transfer.serialized
-                        || transfer.decoder.is_some()
-                        || transfer.result.stringified
-                    {
-                        return Err(lost!(LayeredMap));
-                    }
-                    transfer.result.member_selection =
-                        Some(member_guard(&guard).ok_or(lost!(LayeredMap))?);
-                }
-                Preimage::TemplateSource(_) => {
-                    transfer.result.kind = crate::ValueKind::TemplatedYamlSerialized;
-                }
-                Preimage::Operation(edge) => transfer.operation(&edge.operation)?,
-                Preimage::Text(text) => transfer.text(text.term(), capture)?,
-            }
+        for (index, step) in preimage.iter().enumerate() {
+            let inner = preimage.get(index + 1..).unwrap_or_default();
+            transfer.step(step, inner, capture)?;
         }
         let Transfer {
             mut result,
@@ -144,34 +122,85 @@ impl<'a> Relationship<'a> {
 }
 
 fn member_guard(predicate: &Predicate) -> Option<helm_schema_core::ConditionalGuard> {
+    let mut memo = ahash::AHashMap::new();
+    member_guard_memo(predicate, &mut memo)
+}
+
+fn member_guard_memo(
+    predicate: &Predicate,
+    memo: &mut ahash::AHashMap<usize, Option<helm_schema_core::ConditionalGuard>>,
+) -> Option<helm_schema_core::ConditionalGuard> {
     use helm_schema_core::{ConditionalGuard, PredicateKind};
-    match predicate.kind() {
+    let id = predicate.node_id();
+    if let Some(cached) = memo.get(&id) {
+        return cached.clone();
+    }
+    let result = match predicate.kind() {
         PredicateKind::True => Some(ConditionalGuard::AllOf(Vec::new().into())),
         PredicateKind::False => Some(ConditionalGuard::AnyOf(Vec::new().into())),
         PredicateKind::Approximate { .. } => None,
         PredicateKind::Guard(guard) => ConditionalGuard::try_from(guard).ok(),
-        PredicateKind::Not(inner) => Some(ConditionalGuard::Not(member_guard(inner)?.into())),
-        PredicateKind::And(terms) => Some(ConditionalGuard::AllOf(
-            terms
-                .iter()
-                .map(member_guard)
-                .collect::<Option<Vec<_>>>()?
-                .into(),
-        )),
-        PredicateKind::Or(terms) => Some(ConditionalGuard::AnyOf(
-            terms
-                .iter()
-                .map(member_guard)
-                .collect::<Option<Vec<_>>>()?
-                .into(),
-        )),
-    }
+        PredicateKind::Not(inner) => {
+            member_guard_memo(inner, memo).map(|guard| ConditionalGuard::Not(guard.into()))
+        }
+        PredicateKind::And(terms) => terms
+            .iter()
+            .map(|term| member_guard_memo(term, memo))
+            .collect::<Option<Vec<_>>>()
+            .map(|guards| ConditionalGuard::AllOf(guards.into())),
+        PredicateKind::Or(terms) => terms
+            .iter()
+            .map(|term| member_guard_memo(term, memo))
+            .collect::<Option<Vec<_>>>()
+            .map(|guards| ConditionalGuard::AnyOf(guards.into())),
+    };
+    memo.insert(id, result.clone());
+    result
 }
 
 impl<'a> Transfer<'a> {
-    fn operation(&mut self, operation: &'a ValueOperation) -> Result<(), &'static Lost> {
+    fn step(
+        &mut self,
+        step: &Preimage<'a>,
+        inner: &[Preimage<'a>],
+        capture: Option<&'a super::FrozenValue>,
+    ) -> Result<(), &'static Lost> {
+        if self.result.split_segment.is_some()
+            && !matches!(
+                step,
+                Preimage::Operation(edge)
+                    if matches!(edge.operation, ValueOperation::Copy | ValueOperation::Member(_))
+            )
+        {
+            return Err(lost!(pullback Split));
+        }
+        match step {
+            Preimage::SelectedMember(guard) => {
+                if !self.serialized || self.decoder.is_some() || self.result.stringified {
+                    return Err(lost!(LayeredMap));
+                }
+                self.result.member_selection = Some(member_guard(guard).ok_or(lost!(LayeredMap))?);
+            }
+            Preimage::TemplateSource(_) => {
+                self.result.kind = crate::ValueKind::TemplatedYamlSerialized;
+            }
+            Preimage::Operation(edge) => self.operation(&edge.operation, inner)?,
+            Preimage::Text(text) => self.text(text.term(), capture)?,
+        }
+        Ok(())
+    }
+
+    fn operation(
+        &mut self,
+        operation: &'a ValueOperation,
+        inner: &[Preimage<'a>],
+    ) -> Result<(), &'static Lost> {
         match operation {
-            ValueOperation::Decode(value) if self.decoder.is_none() => {
+            ValueOperation::Decode(value)
+            | ValueOperation::DecodeCapture {
+                decoder: value,
+                sealed: _,
+            } if self.decoder.is_none() => {
                 self.opaque_text();
                 self.decoder = Some(*value);
             }
@@ -187,18 +216,41 @@ impl<'a> Transfer<'a> {
                 self.opaque_text();
                 self.result.kind = crate::ValueKind::Serialized;
             }
+            ValueOperation::DecodedNumber => {
+                // JSON/YAML numbers from `.Values` already decode as finite float64; text
+                // spelling (e.g. `-0`, scientific notation) stays opaque while YAML/JSON
+                // value identity survives.
+                self.opaque_text();
+            }
             ValueOperation::Text(transform) => {
                 self.result.stringified = true;
-                // A transform without a character-wise preimage (trunc, trimPrefix, trimSuffix,
-                // multi-character replace) still places text derived from the source; only the
-                // spelling relation is lost, so the row stays with opaque text.
+                // A transform without a character-wise preimage (`trunc`, `trimPrefix`,
+                // `trimSuffix`, multi-character `replace`, `split._0`) is still the exact
+                // identity on its unedited string subdomain when no strictly inner step
+                // alters the string text. Outside that subdomain, the row widens cleanly.
                 if transform
                     .preimage()
-                    .and_then(|inner| self.compose_text(inner).ok())
+                    .and_then(|inner_map| self.compose_text(inner_map).ok())
                     .is_none()
                 {
-                    self.opaque_text();
-                    self.result.kind = crate::ValueKind::Serialized;
+                    let identity_guard = (!self.serialized
+                        && self.decoder.is_none()
+                        && !self.text_opaque
+                        && !self.trim
+                        && self.result.output_path.is_empty()
+                        && inner_steps_preserve_string_identity(
+                            inner,
+                            self.result.source.as_ref(),
+                        ))
+                    .then(|| text_transform_identity_guard(transform, self.result.source.as_ref()))
+                    .flatten();
+                    if let Some(guard) = identity_guard {
+                        self.result.condition =
+                            Predicate::all(vec![self.result.condition.clone(), guard]);
+                    } else {
+                        self.opaque_text();
+                        self.result.kind = crate::ValueKind::Serialized;
+                    }
                 }
             }
             ValueOperation::Trim => self.trim = true,
@@ -217,7 +269,11 @@ impl<'a> Transfer<'a> {
             }
             ValueOperation::Length { nonempty: _ } => return Err(lost!(pullback Length)),
             ValueOperation::Item(_) => return Err(lost!(flat Index)),
-            ValueOperation::Decode(_) => return Err(lost!(pullback Decode)),
+            ValueOperation::Decode(_)
+            | ValueOperation::DecodeCapture {
+                decoder: _,
+                sealed: _,
+            } => return Err(lost!(pullback Decode)),
             ValueOperation::SplitLiteral { separator: _ } | ValueOperation::SplitSegment(_) => {
                 return Err(lost!(pullback Split));
             }
@@ -251,13 +307,13 @@ impl<'a> Transfer<'a> {
         self.opaque_text();
         if let Some(decoder) = self.decoder.take() {
             let matching = match decoder {
-                Decoder::YamlMap | Decoder::YamlSequence => json.is_none(),
+                Decoder::YamlMap | Decoder::YamlSequence => true,
                 Decoder::JsonMap | Decoder::JsonSequence | Decoder::JsonValue => json.is_some(),
             };
             if !matching {
                 return Err(lost!(pullback Decode));
             }
-            self.result.condition = Predicate::all(vec![
+            let mut conditions = vec![
                 self.result.condition.clone(),
                 decoded_shape(
                     value,
@@ -266,7 +322,13 @@ impl<'a> Transfer<'a> {
                     &self.result.source,
                 )
                 .ok_or(lost!(pullback Decode))?,
-            ]);
+            ];
+            if matches!(decoder, Decoder::YamlMap | Decoder::YamlSequence) {
+                // YAML decoders interpret `<<` merge keys at any depth; keep the non-flow-stable
+                // region open instead of cancelling `Decode(Yaml)` against `toYaml` / `toJson`.
+                conditions.push(self.result.flow_condition());
+            }
+            self.result.condition = Predicate::all(conditions);
         } else {
             if self.serialized {
                 return Err(lost!(pullback Serialize));
@@ -354,6 +416,62 @@ impl<'a> Transfer<'a> {
     }
 }
 impl RelationshipUse<'_> {
+    pub(crate) fn same_payload(&self, other: &Self) -> bool {
+        let Self {
+            member_selection,
+            condition: _,
+            source,
+            output_path,
+            omitted_members,
+            kind,
+            strip_marker,
+            flow_node,
+            stringified,
+            nil_omitting,
+            digest,
+            text_preimage,
+            split_segment,
+            capture,
+        } = self;
+        let Self {
+            member_selection: other_member_selection,
+            condition: _,
+            source: other_source,
+            output_path: other_output_path,
+            omitted_members: other_omitted_members,
+            kind: other_kind,
+            strip_marker: other_strip_marker,
+            flow_node: other_flow_node,
+            stringified: other_stringified,
+            nil_omitting: other_nil_omitting,
+            digest: other_digest,
+            text_preimage: other_text_preimage,
+            split_segment: other_split_segment,
+            capture: other_capture,
+        } = other;
+        member_selection == other_member_selection
+            && source == other_source
+            && output_path == other_output_path
+            && omitted_members == other_omitted_members
+            && kind == other_kind
+            && strip_marker == other_strip_marker
+            && flow_node == other_flow_node
+            && stringified == other_stringified
+            && nil_omitting == other_nil_omitting
+            && digest == other_digest
+            && text_preimage == other_text_preimage
+            && split_segment == other_split_segment
+            && match (capture, other_capture) {
+                (None, None) => true,
+                (Some((left_buf, left_val)), Some((right_buf, right_val))) => {
+                    Rc::ptr_eq(left_buf, right_buf)
+                        && Rc::ptr_eq(&left_val.heap, &right_val.heap)
+                        && Rc::ptr_eq(&left_val.value.node, &right_val.value.node)
+                }
+                _ => false,
+            }
+    }
+
     pub(crate) fn unchanged_condition(&self) -> Predicate {
         if self.kind != crate::ValueKind::TemplatedYamlSerialized && !self.strip_marker {
             return Predicate::True;
@@ -489,4 +607,170 @@ fn capture_preimage(
         }
     }
     found.then_some(relation)
+}
+
+/// Whether every strictly inner step leaves the source string identical on its own guarded
+/// subdomain, so an outer identity-subdomain guard evaluates against the same bytes as the input.
+fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesPath) -> bool {
+    steps.iter().all(|step| match step {
+        Preimage::Operation(edge) => match &edge.operation {
+            ValueOperation::Copy => true,
+            ValueOperation::Text(transform) => {
+                transform.preimage().is_none()
+                    && text_transform_identity_guard(transform, source).is_some()
+            }
+            ValueOperation::Capability { decision: _ }
+            | ValueOperation::Length { nonempty: _ }
+            | ValueOperation::Decode(_)
+            | ValueOperation::DecodeCapture {
+                decoder: _,
+                sealed: _,
+            }
+            | ValueOperation::Format(_)
+            | ValueOperation::SplitLiteral { separator: _ }
+            | ValueOperation::SplitSegment(_)
+            | ValueOperation::Trim
+            | ValueOperation::Numeric(_)
+            | ValueOperation::DecodedNumber
+            | ValueOperation::Descriptor { kind_only: _ }
+            | ValueOperation::Member(_)
+            | ValueOperation::Item(_)
+            | ValueOperation::Pick(_)
+            | ValueOperation::Merge { overwrite: _ }
+            | ValueOperation::SequenceParts => false,
+        },
+        Preimage::Text(text) => match text.term() {
+            TextTerm::Indent {
+                value: _,
+                width: 0,
+                newline: false,
+            } => true,
+            TextTerm::Capture {
+                graph: _,
+                strip_marker: _,
+            }
+            | TextTerm::Indent {
+                value: _,
+                width: _,
+                newline: _,
+            }
+            | TextTerm::Yaml {
+                value: _,
+                pretty: _,
+            }
+            | TextTerm::Json {
+                value: _,
+                pretty: _,
+                escape_html: _,
+                literal: _,
+            }
+            | TextTerm::Quote { value: _ }
+            | TextTerm::Encoded {
+                value: _,
+                alphabet: _,
+            }
+            | TextTerm::Resolved {
+                term: _,
+                literal: _,
+            }
+            | TextTerm::Tpl {
+                source: _,
+                result: _,
+            } => false,
+        },
+        Preimage::TemplateSource(_) | Preimage::SelectedMember(_) => false,
+    })
+}
+
+/// Returns a sufficient guard on `source` under which `transform(source) == source` identically
+/// in Helm / Sprig (receipts: `transfer/helm-receipts/textcap-text-transform/`).
+fn text_transform_identity_guard(
+    transform: &TextTransform,
+    source: &ValuesPath,
+) -> Option<Predicate> {
+    const MAX_IDENTITY_AFFIX_BYTES: usize = 256;
+    let string_type = || {
+        Predicate::from(Guard::TypeIs {
+            path: source.clone(),
+            schema_type: "string".to_owned(),
+        })
+    };
+    let not_matching = |pattern: &str| -> Option<Predicate> {
+        let ecma = helm_schema_core::re2_to_ecma_pattern(pattern)?;
+        helm_schema_core::compiled_regex(&ecma)?;
+        Some(Predicate::all(vec![
+            string_type(),
+            Predicate::from(Guard::NotMatchesPattern {
+                path: source.clone(),
+                pattern: ecma,
+            }),
+        ]))
+    };
+    match transform {
+        TextTransform::Truncate(length) => {
+            let width = usize::try_from(length.unsigned_abs()).ok()?;
+            if width == 0 || width > MAX_IDENTITY_AFFIX_BYTES {
+                return None;
+            }
+            // Sprig `trunc` slices UTF-8 bytes; ASCII strings of length <= |length| are unchanged.
+            let pattern = format!(r"^[\x00-\x7f]{{0,{width}}}$");
+            let ecma = helm_schema_core::re2_to_ecma_pattern(&pattern)?;
+            helm_schema_core::compiled_regex(&ecma)?;
+            Some(Predicate::all(vec![
+                string_type(),
+                Predicate::from(Guard::MatchesPattern {
+                    path: source.clone(),
+                    pattern: ecma,
+                    templated: false,
+                }),
+            ]))
+        }
+        TextTransform::TrimSuffix(suffix) => {
+            if suffix.is_empty() {
+                Some(string_type())
+            } else if suffix.len() <= MAX_IDENTITY_AFFIX_BYTES {
+                not_matching(&format!(
+                    "{}$",
+                    helm_schema_core::escape_regex_literal(suffix)
+                ))
+            } else {
+                None
+            }
+        }
+        TextTransform::TrimPrefix(prefix) => {
+            if prefix.is_empty() {
+                Some(string_type())
+            } else if prefix.len() <= MAX_IDENTITY_AFFIX_BYTES {
+                not_matching(&format!(
+                    "^{}",
+                    helm_schema_core::escape_regex_literal(prefix)
+                ))
+            } else {
+                None
+            }
+        }
+        TextTransform::Replace { from, to } => {
+            if from == to {
+                Some(string_type())
+            } else if !from.is_empty() && from.len() <= MAX_IDENTITY_AFFIX_BYTES {
+                not_matching(&helm_schema_core::escape_regex_literal(from))
+            } else {
+                None
+            }
+        }
+        TextTransform::Cut(separator) => {
+            if !separator.is_empty() && separator.len() <= MAX_IDENTITY_AFFIX_BYTES {
+                not_matching(&helm_schema_core::escape_regex_literal(separator))
+            } else {
+                None
+            }
+        }
+        TextTransform::Upper
+        | TextTransform::Lower
+        | TextTransform::CodecRoundTrip
+        | TextTransform::RegexReplace {
+            pattern: _,
+            replacement: _,
+        } => None,
+    }
 }
