@@ -1708,8 +1708,12 @@ fn stamp_layout_validities<'a>(
             };
         let uncond_summary =
             document_unconditional_summary(&doc_cond, &layout.local_unknown, document, cache);
-        let uncond_mask = cache.root_mask() | uncond_summary.mask;
-        if !uncond_summary.overflow && !doc_summary.has_unselected_scope(uncond_mask) {
+        let shared_mask = cache.shared_global_mask();
+        let uncond_mask = cache.root_mask() | uncond_summary.unconditional_mask(shared_mask);
+        if !uncond_summary.overflow
+            && !uncond_summary.has_conditional_shared_global(shared_mask)
+            && !doc_summary.has_unselected_scope(uncond_mask)
+        {
             document.validity = arena.validity_for_scope_mask(&exit.state.validity, uncond_mask);
             continue;
         }

@@ -3752,23 +3752,14 @@ pub(super) fn validity_scopes(
         .collect()
 }
 
-/// Widens only a subchart instance's own `.Values` subtree (and non-foreign objects reachable
-/// through it, excluding shared `.Release`), keeping `Reach::Bounded` so shared `.Release` stays
-/// intact for other chart instances.
-pub(super) fn widen_instance_values(
-    argument: &Value,
-    sources: &[Value],
-    mut state: State,
-    lost: &'static crate::losses::Lost,
-) -> Vec<State> {
-    let Some(owner) =
-        instance_values_path(argument, &state).filter(|path| path.segments().next().is_some())
-    else {
-        return opaque_call(argument, sources, state, lost);
-    };
-    let Some(values) = instance_values_object(argument, &state) else {
-        return opaque_call(argument, sources, state, lost);
-    };
+/// Collects the mutable objects that [`widen_instance_values`] widens for a chart instance rooted
+/// at `owner` when scanning from `root`, together with whether reachability from `root` stayed
+/// bounded.
+fn instance_values_write_targets(
+    owner: &helm_schema_core::ValuesPath,
+    root: &Value,
+    state: &mut State,
+) -> (BTreeSet<super::ObjectId>, bool) {
     let map_target_ref = |value: &Value| {
         let ValueNode::Leaf(Leaf {
             datum:
@@ -3803,13 +3794,9 @@ pub(super) fn widen_instance_values(
             map_target_ref(release)
         });
     let in_subtree =
-        |path: &helm_schema_core::ValuesPath| path == &owner || path.is_descendant_of(&owner);
+        |path: &helm_schema_core::ValuesPath| path == owner || path.is_descendant_of(owner);
     let mut objects = BTreeSet::new();
-    let reached = reached_objects(
-        std::slice::from_ref(&values),
-        &mut state,
-        ReachMode::ForWrite,
-    );
+    let reached = reached_objects(std::slice::from_ref(root), state, ReachMode::ForWrite);
     let input_paths = state.heap.arena.input_paths.borrow();
     let instance_objects = state.heap.arena.instance_objects.borrow();
     for id in reached.objects {
@@ -3835,11 +3822,31 @@ pub(super) fn widen_instance_values(
     drop(input_paths);
     drop(instance_objects);
     let read_only = state.heap.arena.read_only_objects.borrow();
-    let written: BTreeSet<_> = objects
+    let written = objects
         .into_iter()
         .filter(|id| !read_only.contains(id))
         .collect();
-    drop(read_only);
+    (written, reached.bounded)
+}
+
+/// Widens only a subchart instance's own `.Values` subtree (and non-foreign objects reachable
+/// through it, excluding shared `.Release`), keeping `Reach::Bounded` so shared `.Release` stays
+/// intact for other chart instances.
+pub(super) fn widen_instance_values(
+    argument: &Value,
+    sources: &[Value],
+    mut state: State,
+    lost: &'static crate::losses::Lost,
+) -> Vec<State> {
+    let Some(owner) =
+        instance_values_path(argument, &state).filter(|path| path.segments().next().is_some())
+    else {
+        return opaque_call(argument, sources, state, lost);
+    };
+    let Some(values) = instance_values_object(argument, &state) else {
+        return opaque_call(argument, sources, state, lost);
+    };
+    let (written, _) = instance_values_write_targets(&owner, &values, &mut state);
     let mut influences = inputs(sources, &state);
     influences.insert(owner.clone());
     let mut merged = ahash::AHashSet::new();
@@ -3906,10 +3913,34 @@ fn field_is_unknown_under(field: &Field, guard: &super::guard::RuntimeGuard, dep
     }
 }
 
+fn object_is_widened(
+    id: &super::ObjectId,
+    state: &State,
+    guard: &super::guard::RuntimeGuard,
+) -> bool {
+    let Some(object) = state.heap.version.borrowed_object(id) else {
+        return false;
+    };
+    match &object.data {
+        ObjectData::Widened {
+            inputs: _,
+            reachable: _,
+        } => true,
+        ObjectData::Map { fields, remainder } => {
+            super::layers::remainder_is_widened(remainder, guard)
+                && fields
+                    .values()
+                    .all(|field| field_is_unknown_under(field, guard, 32))
+        }
+        ObjectData::Strings(_) | ObjectData::Opaque { reachable: _ } => false,
+    }
+}
+
 /// Returns `true` when `argument` is a chart-instance root whose own `.Values` map and every
-/// mutable object in its instance subtree are already completely widened (no exact fields or
-/// concrete merge layers written since widening) on every live arm of `state.active`.
-pub(super) fn tpl_context_already_widened(argument: &Value, state: &State) -> bool {
+/// mutable object that [`widen_instance_values`] would widen (including template-created objects
+/// reachable from `.Values`) are already completely widened (no exact fields or concrete merge
+/// layers written since widening) on every live arm of `state.active`.
+pub(super) fn tpl_context_already_widened(argument: &Value, state: &mut State) -> bool {
     // Only skip recording validity atoms when `argument` is an actual chart-instance root whose
     // own `.Values` subtree is already widened. A loop-widened local `deepCopy .` must not trigger
     // `opaque_call` fallback onto the enclosing chart instance.
@@ -3927,39 +3958,10 @@ pub(super) fn tpl_context_already_widened(argument: &Value, state: &State) -> bo
         return false;
     };
     let guard = state.heap.arena.path_guard(&state.active);
-    let is_object_widened = |id: &super::ObjectId| -> bool {
-        let Some(object) = state.heap.version.borrowed_object(id) else {
-            return false;
-        };
-        match &object.data {
-            ObjectData::Widened {
-                inputs: _,
-                reachable: _,
-            } => true,
-            ObjectData::Map { fields, remainder } => {
-                super::layers::remainder_is_widened(remainder, &guard)
-                    && fields
-                        .values()
-                        .all(|field| field_is_unknown_under(field, &guard, 32))
-            }
-            ObjectData::Strings(_) | ObjectData::Opaque { reachable: _ } => false,
-        }
-    };
-    let root_or_values_widened = if is_object_widened(target) {
-        true
+    let scan_root = if object_is_widened(target, state, &guard) {
+        argument.clone()
     } else {
-        let Some(object) = state.heap.version.borrowed_object(target) else {
-            return false;
-        };
-        // An instance root map (`$`) is read-only at its top-level struct; check its `.Values` map.
-        let ObjectData::Map {
-            fields,
-            remainder: _,
-        } = &object.data
-        else {
-            return false;
-        };
-        let Some(Field::Present(values)) = fields.get("Values") else {
+        let Some(values) = instance_values_object(argument, state) else {
             return false;
         };
         let ValueNode::Leaf(Leaf {
@@ -3973,24 +3975,37 @@ pub(super) fn tpl_context_already_widened(argument: &Value, state: &State) -> bo
         else {
             return false;
         };
-        is_object_widened(values_target)
+        if !object_is_widened(values_target, state, &guard) {
+            return false;
+        }
+        values
     };
-    if !root_or_values_widened {
-        return false;
-    }
     let in_subtree =
         |path: &helm_schema_core::ValuesPath| path == &owner || path.is_descendant_of(&owner);
     let input_paths = state.heap.arena.input_paths.borrow();
     let read_only = state.heap.arena.read_only_objects.borrow();
-    state.heap.version.store.objects().into_iter().all(|id| {
+    let input_objects_widened = state.heap.version.store.objects().into_iter().all(|id| {
         if read_only.contains(&id) {
             return true;
         }
         let in_scope = input_paths.get(&id).is_some_and(|path| {
             in_subtree(path) || super::validity::path_is_shared_global_container(path)
         });
-        !in_scope || is_object_widened(&id)
-    })
+        !in_scope || object_is_widened(&id, state, &guard)
+    });
+    drop(read_only);
+    drop(input_paths);
+    if !input_objects_widened {
+        return false;
+    }
+    let (targets, bounded) = instance_values_write_targets(&owner, &scan_root, state);
+    if owner.segments().next().is_some() && !bounded {
+        return false;
+    }
+    let guard = state.heap.arena.path_guard(&state.active);
+    targets
+        .iter()
+        .all(|id| object_is_widened(id, state, &guard))
 }
 
 /// The values path of the chart instance whose root map is `root`.

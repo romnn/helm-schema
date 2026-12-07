@@ -3697,3 +3697,262 @@ fn subchart_tpl_widening_tracks_shared_nested_global_maps() -> eyre::Result<()> 
     sim_assert_eq!(have: have, want: want, "{schema:#}");
     Ok(())
 }
+
+const RENDERED_SHALLOW_GLOBAL_DEPLOY: &str = indoc::indoc! {r#"
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: root-deploy
+    spec:
+      replicas: {{ .Values.global.replicas }}
+      selector:
+        matchLabels:
+          app: root
+      template:
+        metadata:
+          labels:
+            app: root
+        spec:
+          containers:
+            - name: app
+              image: nginx
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: nested-deploy
+    spec:
+      replicas: {{ .Values.global.nested.replicas }}
+      selector:
+        matchLabels:
+          app: nested
+      template:
+        metadata:
+          labels:
+            app: nested
+        spec:
+          containers:
+            - name: app
+              image: nginx
+    ---
+    {{- if .Values.global.nested.secretName }}
+    {{- if not (kindIs "string" .Values.rootTarget) }}{{- fail "bad rootTarget" }}{{- end }}
+    {{- end }}
+    {{- if eq (index .Values.global.items 0).flag "bad" }}{{- fail "bad item" }}{{- end }}
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: root-cm
+    data:
+      items: |
+    {{ toYaml .Values.global.items | indent 4 }}
+"#};
+
+fn rendered_shallow_global_law_schema() -> eyre::Result<serde_json::Value> {
+    super::r3b_laws::provider_law_schema(&[
+        (
+            "Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: root
+                version: 0.1.0
+                dependencies:
+                  - name: sub
+                    version: 0.1.0
+                    condition: sub.enabled
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc::indoc! {r#"
+                rootTarget: ok
+                global:
+                  replicas: 1
+                  nested:
+                    replicas: 1
+                    secretName: ""
+                  items:
+                    - flag: ok
+                sub:
+                  enabled: true
+                  x: ""
+            "#},
+        ),
+        ("templates/deploy.yaml", RENDERED_SHALLOW_GLOBAL_DEPLOY),
+        (
+            "charts/sub/Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: sub
+                version: 0.1.0
+            "},
+        ),
+        (
+            "charts/sub/values.yaml",
+            indoc::indoc! {"
+                enabled: true
+                x: ''
+            "},
+        ),
+        (
+            "charts/sub/templates/_helpers.tpl",
+            indoc::indoc! {r#"
+                {{- define "sub.hx" -}}{{ b64dec .Values.x }}{{- end -}}
+            "#},
+        ),
+        (
+            "charts/sub/templates/a.yaml",
+            indoc::indoc! {r#"
+                {{- if .Values.enabled }}{{- $_ := tpl (include "sub.hx" .) $ }}{{- end }}
+            "#},
+        ),
+    ])
+}
+
+/// Law (`review-fix-2` 3a): a rendered or guarded read of a `global` path at depth 1..=3
+/// (`global`, `global.<k1>`, `global.<k1>.<k2>`) only observes a foreign subchart's shared-global
+/// mutation when the value at that path is itself a container (`object` at depth 1; `object | array`
+/// for deep reads at depth 2..=3; `object` for shallow interior reads at depth 3). Scalar values at
+/// depth <= 3 are isolated per chart instance under Helm's `coalesceGlobals`, so K8s and template
+/// constraints on them must remain active (verified against Helm 4.2.3).
+#[test]
+fn rendered_shallow_global_scalars_keep_claims_while_shared_containers_widen() -> eyre::Result<()> {
+    let schema = rendered_shallow_global_law_schema()?;
+    let defaults = json!({
+        "rootTarget": "ok",
+        "global": {
+            "replicas": 1,
+            "nested": {
+                "replicas": 1,
+                "secretName": "",
+            },
+            "items": [{"flag": "ok"}],
+        },
+        "sub": {
+            "enabled": true,
+            "x": "",
+        },
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    // Base64 of `{{ $_ := set (index .Values.global.items 0) "flag" "ok" }}`.
+    let repair_item =
+        "e3sgJF8gOj0gc2V0IChpbmRleCAuVmFsdWVzLmdsb2JhbC5pdGVtcyAwKSAiZmxhZyIgIm9rIiB9fQ==";
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        (
+            "depth2_rendered_scalar_replicas_rejected",
+            json!({"global": {"replicas": "abc"}}),
+            false,
+        ),
+        (
+            "depth3_rendered_scalar_replicas_rejected",
+            json!({"global": {"nested": {"replicas": "abc"}}}),
+            false,
+        ),
+        (
+            "depth3_scalar_truthy_keeps_root_target_rejection",
+            json!({"rootTarget": 123, "global": {"nested": {"secretName": "my-sec"}}}),
+            false,
+        ),
+        (
+            "depth2_slice_of_map_repaired_by_subchart_renders",
+            json!({
+                "global": {"items": [{"flag": "bad"}]},
+                "sub": {"x": repair_item},
+            }),
+            true,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// Law (`review-fix-2` 3b): `tpl_context_already_widened` must scan the same reachable object set
+/// that `widen_instance_values` widens, including template-created `dict`s stored under `.Values`
+/// that have no input path. Setting a field on such a dict between two opaque `tpl` calls must
+/// cause the second `tpl` to widen it instead of keeping the exact write and falsely rejecting a
+/// valid repair (verified against Helm 4.2.3).
+#[test]
+fn template_dict_stored_in_subchart_values_widens_after_second_tpl() -> eyre::Result<()> {
+    let schema = super::r3b_laws::law_schema(&[
+        (
+            "Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: root
+                version: 0.1.0
+                dependencies:
+                  - name: sub
+                    version: 0.1.0
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc::indoc! {r#"
+                sub:
+                  first: ""
+                  second: ""
+            "#},
+        ),
+        (
+            "charts/sub/Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: sub
+                version: 0.1.0
+            "},
+        ),
+        (
+            "charts/sub/values.yaml",
+            indoc::indoc! {r#"
+                first: ""
+                second: ""
+            "#},
+        ),
+        (
+            "charts/sub/templates/_helpers.tpl",
+            indoc::indoc! {r#"
+                {{- define "sub.hx" -}}{{ b64dec .Values.first }}{{- end -}}
+                {{- define "sub.hy" -}}{{ .Values.second }}{{- end -}}
+            "#},
+        ),
+        (
+            "charts/sub/templates/cm.yaml",
+            indoc::indoc! {r#"
+                {{- $d := dict "flag" false }}{{- $_ := set .Values "cfg" $d }}
+                {{- $_ := tpl (include "sub.hx" .) $ }}
+                {{- $_ := set $d "flag" true }}
+                {{- $_ := tpl (include "sub.hy" .) $ }}
+                {{- if $d.flag }}{{- fail "flag" }}{{- end }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: ok
+            "#},
+        ),
+    ])?;
+    let defaults = json!({
+        "sub": {
+            "first": "",
+            "second": "",
+        }
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    sim_assert_eq!(
+        have: validator.is_valid(&coalesced(
+            &defaults,
+            &json!({"sub": {"second": r#"{{ $_ := set .Values.cfg "flag" false }}"#}}),
+        )),
+        want: true,
+        "second tpl can clear template-created dict stored under .Values.cfg: {schema:#}"
+    );
+    Ok(())
+}

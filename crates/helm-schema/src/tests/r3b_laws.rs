@@ -2823,7 +2823,7 @@ fn a_write_to_an_input_map_first_read_in_the_body_is_carried() -> eyre::Result<(
 
 /// The final schema of a chart whose files are given relative to its root, with the committed
 /// Kubernetes schema bundle, so verdicts include the API server's demands on rendered fields.
-fn provider_law_schema(files: &[(&str, &str)]) -> eyre::Result<Value> {
+pub(super) fn provider_law_schema(files: &[(&str, &str)]) -> eyre::Result<Value> {
     let chart_dir = VfsPath::new(vfs::MemoryFS::new());
     for (path, source) in files {
         test_util::write(&chart_dir.join(path)?, source)?;

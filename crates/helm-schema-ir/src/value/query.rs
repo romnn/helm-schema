@@ -862,8 +862,12 @@ impl State {
         if !combined.any_read {
             return self.heap.arena.validity_for_zero_reads(&self.validity);
         }
-        let uncond_mask = cache.root_mask() | cond_summary.mask;
-        if !cond_summary.overflow && !val_summary.has_unselected_scope(uncond_mask) {
+        let shared_mask = cache.shared_global_mask();
+        let uncond_mask = cache.root_mask() | cond_summary.unconditional_mask(shared_mask);
+        if !cond_summary.overflow
+            && !cond_summary.has_conditional_shared_global(shared_mask)
+            && !val_summary.has_unselected_scope(uncond_mask)
+        {
             return self
                 .heap
                 .arena
@@ -878,16 +882,18 @@ impl State {
                 datum: _,
                 origin: _,
             }) => {
-                if !combined.overflow {
+                if !combined.overflow && !combined.has_conditional_shared_global(shared_mask) {
                     return cache.resolve_unconditional(combined);
                 }
-                let inputs = value.inputs();
-                return self.heap.arena.validity_reading_predicate_and_paths(
-                    &self.validity,
-                    condition,
-                    &inputs,
-                    instance.as_ref(),
-                );
+                if combined.overflow {
+                    let inputs = value.inputs();
+                    return self.heap.arena.validity_reading_predicate_and_paths(
+                        &self.validity,
+                        condition,
+                        &inputs,
+                        instance.as_ref(),
+                    );
+                }
             }
             ValueNode::Select {
                 decision: _,

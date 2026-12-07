@@ -421,12 +421,195 @@ pub(super) fn path_is_shared_global_member(path: &ValuesPath) -> bool {
     path_is_global(path) && path.segments().len() >= 4
 }
 
-fn paths_contain_shared_global_container(paths: &BTreeSet<ValuesPath>) -> bool {
-    paths.iter().any(path_is_shared_global_container)
-}
-
 fn paths_contain_shared_global_member(paths: &BTreeSet<ValuesPath>) -> bool {
     paths.iter().any(path_is_shared_global_member)
+}
+
+/// How a read of one path can observe a foreign subchart's mutation to
+/// [`shared_nested_global_scope`].
+enum SharedGlobalRead {
+    /// Cannot observe another instance's shared-global mutation.
+    None,
+    /// May observe another instance's shared-global mutation regardless of runtime type.
+    Unconditional,
+    /// May observe another instance's shared-global mutation only when this guard holds (for
+    /// example when a depth 1..=3 `global` path is itself a container whose nested maps are shared).
+    Guarded(Predicate),
+}
+
+fn all_literal_segments(path: &ValuesPath) -> bool {
+    path.segments().all(|segment| segment.literal().is_some())
+}
+
+/// How a deep read of `path` (inspecting `path` and any descendants) can observe a foreign
+/// subchart's mutation under Helm's `coalesceGlobals`.
+///
+/// Depth 1 (`global`) is only propagated to subcharts when `global` is a table (`object`).
+/// Depth 2 (`global.<k1>`) and depth 3 (`global.<k1>.<k2>`) live in per-instance parent tables, so
+/// another instance can only mutate inside `path` when `path` is an `object` or `array` (slices of
+/// maps share their element maps). Depth >= 4 (or non-literal `global` paths) are unconditionally
+/// shared.
+fn shared_global_deep_read(path: &ValuesPath) -> SharedGlobalRead {
+    match path.segments().next() {
+        None => SharedGlobalRead::Unconditional,
+        Some(helm_schema_core::Segment::Literal(first)) if first == "global" => {
+            let depth = path.segments().len();
+            if depth >= 4 || !all_literal_segments(path) {
+                return SharedGlobalRead::Unconditional;
+            }
+            if depth == 1 {
+                SharedGlobalRead::Guarded(Predicate::from(Guard::TypeIs {
+                    path: path.clone(),
+                    schema_type: "object".to_owned(),
+                }))
+            } else {
+                SharedGlobalRead::Guarded(Predicate::Or(vec![
+                    Predicate::from(Guard::TypeIs {
+                        path: path.clone(),
+                        schema_type: "object".to_owned(),
+                    }),
+                    Predicate::from(Guard::TypeIs {
+                        path: path.clone(),
+                        schema_type: "array".to_owned(),
+                    }),
+                ]))
+            }
+        }
+        Some(_) => SharedGlobalRead::None,
+    }
+}
+
+/// How a shallow interior read (`Truthy`, `HasKey`, `Range`, `MinMembers`, etc.) of `path` can
+/// observe a foreign subchart's mutation under Helm's `coalesceGlobals`.
+///
+/// Depth <= 2 (`global`, `global.<k1>`) is copied per chart instance. Depth 3 (`global.<k1>.<k2>`)
+/// lives in a per-instance parent map, so another instance can only alter its keys/emptiness when
+/// `path` itself is a shared `object`. Depth >= 4 (or non-literal depth >= 3) is unconditionally
+/// shared.
+fn shared_global_interior_read(path: &ValuesPath) -> SharedGlobalRead {
+    if !path_is_shared_global_container(path) {
+        return SharedGlobalRead::None;
+    }
+    if path.segments().len() == 3 && all_literal_segments(path) {
+        SharedGlobalRead::Guarded(Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: "object".to_owned(),
+        }))
+    } else {
+        SharedGlobalRead::Unconditional
+    }
+}
+
+fn collect_shared_global_reads<'a>(
+    deep: impl IntoIterator<Item = &'a ValuesPath>,
+    interior: impl IntoIterator<Item = &'a ValuesPath>,
+    unconditional: &mut bool,
+    guards: &mut Vec<Predicate>,
+) {
+    for path in deep {
+        match shared_global_deep_read(path) {
+            SharedGlobalRead::None => {}
+            SharedGlobalRead::Unconditional => {
+                *unconditional = true;
+                return;
+            }
+            SharedGlobalRead::Guarded(guard) => {
+                if !guards.contains(&guard) {
+                    guards.push(guard);
+                }
+            }
+        }
+    }
+    for path in interior {
+        match shared_global_interior_read(path) {
+            SharedGlobalRead::None => {}
+            SharedGlobalRead::Unconditional => {
+                *unconditional = true;
+                return;
+            }
+            SharedGlobalRead::Guarded(guard) => {
+                if !guards.contains(&guard) {
+                    guards.push(guard);
+                }
+            }
+        }
+    }
+}
+
+fn collect_predicate_shared_global_reads(
+    predicate: &Predicate,
+    unconditional: &mut bool,
+    guards: &mut Vec<Predicate>,
+) {
+    let mut header = BTreeSet::new();
+    let mut interior = BTreeSet::new();
+    let mut deep = BTreeSet::new();
+    collect_predicate_scoped_paths(predicate, &mut header, &mut interior, &mut deep);
+    if paths_contain_shared_global_member(&header) {
+        *unconditional = true;
+        return;
+    }
+    collect_shared_global_reads(&deep, &interior, unconditional, guards);
+}
+
+fn push_overflow_regular_scope_guards(
+    reads: &ConditionalReads,
+    scope: &ValuesPath,
+    in_instance: bool,
+    chain: &mut Chain,
+    guards: &mut Vec<Predicate>,
+) {
+    for (guard, paths) in &reads.guarded {
+        if (in_instance && !paths.is_empty() && paths_contain_global(paths))
+            || chain.paths_overlap_scope(paths, scope)
+        {
+            guards.push(guard.clone());
+        }
+    }
+    for (guard, paths) in reads.guarded_interior.iter().chain(&reads.guarded_header) {
+        if (in_instance && !paths.is_empty() && paths_contain_global(paths))
+            || chain.shallow_paths_overlap_scope(paths, scope)
+        {
+            guards.push(guard.clone());
+        }
+    }
+}
+
+fn push_overflow_shared_global_guards(
+    reads: &ConditionalReads,
+    unconditional_shared_guards: &[Predicate],
+    guards: &mut Vec<Predicate>,
+) {
+    guards.extend(unconditional_shared_guards.iter().cloned());
+    for (guard, paths) in &reads.guarded {
+        let mut uncond = false;
+        let mut shared = Vec::new();
+        collect_shared_global_reads(paths, std::iter::empty(), &mut uncond, &mut shared);
+        if uncond {
+            guards.push(guard.clone());
+        } else {
+            for sg in shared {
+                guards.push(Predicate::all(vec![guard.clone(), sg]));
+            }
+        }
+    }
+    for (guard, paths) in &reads.guarded_interior {
+        let mut uncond = false;
+        let mut shared = Vec::new();
+        collect_shared_global_reads(std::iter::empty(), paths, &mut uncond, &mut shared);
+        if uncond {
+            guards.push(guard.clone());
+        } else {
+            for sg in shared {
+                guards.push(Predicate::all(vec![guard.clone(), sg]));
+            }
+        }
+    }
+    for (guard, paths) in &reads.guarded_header {
+        if !paths.is_empty() && paths_contain_shared_global_member(paths) {
+            guards.push(guard.clone());
+        }
+    }
 }
 
 impl super::Arena {
@@ -1012,9 +1195,55 @@ impl super::Arena {
         for path in header_subjects {
             combined = combined.join(cache.header_path_summary(path));
         }
-        if !combined.overflow {
+        let shared_mask = cache.shared_global_mask();
+        if !combined.overflow && !combined.has_conditional_shared_global(shared_mask) {
             return cache.resolve_unconditional(combined);
         }
+        if !combined.overflow {
+            let mut shared_unconditional = false;
+            let mut shared_guards = Vec::new();
+            collect_shared_global_reads(
+                deep_subjects,
+                interior_subjects,
+                &mut shared_unconditional,
+                &mut shared_guards,
+            );
+            if !shared_unconditional {
+                collect_predicate_shared_global_reads(
+                    condition,
+                    &mut shared_unconditional,
+                    &mut shared_guards,
+                );
+            }
+            if shared_unconditional {
+                return cache.resolve_unconditional(combined);
+            }
+            let base = self
+                .validity_for_scope_mask(heads, cache.root_mask() | (combined.mask & !shared_mask));
+            let shared_validity = heads.get(&shared_nested_global_scope()).and_then(|head| {
+                self.filter_and_reguard_shared_global(heads, head, condition, shared_guards)
+            });
+            return self.conjoined_validity([base, shared_validity]);
+        }
+        self.validity_reading_scoped_overflow(
+            heads,
+            condition,
+            deep_subjects,
+            interior_subjects,
+            header_subjects,
+            instance,
+        )
+    }
+
+    fn validity_reading_scoped_overflow(
+        &self,
+        heads: &Heads,
+        condition: &Predicate,
+        deep_subjects: &BTreeSet<ValuesPath>,
+        interior_subjects: &BTreeSet<ValuesPath>,
+        header_subjects: &BTreeSet<ValuesPath>,
+        instance: Option<&ValuesPath>,
+    ) -> Option<Validity> {
         let mut unconditional = deep_subjects.clone();
         let mut unconditional_interior = interior_subjects.clone();
         let mut unconditional_header = header_subjects.clone();
@@ -1034,35 +1263,99 @@ impl super::Arena {
             || (!unconditional_interior.is_empty()
                 && paths_contain_global(&unconditional_interior))
             || (!unconditional_header.is_empty() && paths_contain_global(&unconditional_header));
-        let reads_shared_global = (!unconditional.is_empty()
-            && paths_contain_global(&unconditional))
-            || (!unconditional_interior.is_empty()
-                && paths_contain_shared_global_container(&unconditional_interior))
-            || (!unconditional_header.is_empty()
-                && paths_contain_shared_global_member(&unconditional_header));
-        let mut chain = self.validity.borrow_mut();
-        let mut conjoined: Option<Validity> = None;
-        for (scope, head) in heads.0.iter() {
-            let selected = if is_shared_nested_global_scope(scope) {
-                reads_shared_global
-            } else {
-                scope.segments().next().is_none()
+        let mut shared_unconditional = !unconditional_header.is_empty()
+            && paths_contain_shared_global_member(&unconditional_header);
+        let mut shared_guards = Vec::new();
+        if !shared_unconditional {
+            collect_shared_global_reads(
+                &unconditional,
+                &unconditional_interior,
+                &mut shared_unconditional,
+                &mut shared_guards,
+            );
+        }
+        let mut direct = Vec::new();
+        let mut shared_head_conditional: Option<Validity> = None;
+        {
+            let mut chain = self.validity.borrow_mut();
+            for (scope, head) in heads.0.iter() {
+                if is_shared_nested_global_scope(scope) {
+                    if shared_unconditional {
+                        direct.push(head.clone());
+                    } else if !shared_guards.is_empty() {
+                        shared_head_conditional = Some(head.clone());
+                    }
+                    continue;
+                }
+                let selected = scope.segments().next().is_none()
                     || (reads_global
                         && instance
                             .is_some_and(|owner| owner == scope || owner.is_descendant_of(scope)))
                     || chain.paths_overlap_scope(&unconditional, scope)
                     || chain.shallow_paths_overlap_scope(&unconditional_interior, scope)
-                    || chain.shallow_paths_overlap_scope(&unconditional_header, scope)
+                    || chain.shallow_paths_overlap_scope(&unconditional_header, scope);
+                if selected {
+                    direct.push(head.clone());
+                }
+            }
+        }
+        if let Some(head) = shared_head_conditional
+            && let Some(reguarded) =
+                self.filter_and_reguard_shared_global(heads, &head, condition, shared_guards)
+        {
+            direct.push(reguarded);
+        }
+        let mut chain = self.validity.borrow_mut();
+        direct
+            .into_iter()
+            .reduce(|left, right| chain.both(&left, &right))
+    }
+
+    fn filter_and_reguard_shared_global(
+        &self,
+        heads: &Heads,
+        shared_head: &Validity,
+        ambient: &Predicate,
+        shared_guards: Vec<Predicate>,
+    ) -> Option<Validity> {
+        if shared_guards.is_empty() {
+            return None;
+        }
+        let refuter = self.root_validity_refuter(heads);
+        let mut feasible = Vec::with_capacity(shared_guards.len());
+        for guard in shared_guards {
+            let effective = if *ambient == Predicate::True {
+                guard.clone()
+            } else {
+                let mut norm_budget = 256_usize;
+                self.predicate_memo
+                    .normalize_bounded(
+                        Predicate::all(vec![ambient.clone(), guard.clone()]),
+                        &mut norm_budget,
+                    )
+                    .unwrap_or_else(|| Predicate::And(vec![ambient.clone(), guard.clone()]))
             };
-            if !selected {
+            if effective == Predicate::False {
                 continue;
             }
-            conjoined = Some(match conjoined {
-                Some(existing) => chain.both(&existing, head),
-                None => head.clone(),
-            });
+            if effective.node_work(512).is_some()
+                && !self.predicate_memo.may_be_true(effective.clone())
+            {
+                continue;
+            }
+            if refuter.refutes(&effective, &self.predicate_memo) {
+                continue;
+            }
+            feasible.push(guard);
         }
-        conjoined
+        if feasible.is_empty() {
+            return None;
+        }
+        if feasible.len() > 1 {
+            feasible.sort();
+            feasible.dedup();
+        }
+        self.reguard_head_under_guards(shared_head, feasible)
     }
 
     /// Resolves validity for a fact whose reads split into unconditional paths and guarded paths.
@@ -1189,37 +1482,17 @@ impl super::Arena {
                 && paths_contain_global(&reads.unconditional_interior))
             || (!reads.unconditional_header.is_empty()
                 && paths_contain_global(&reads.unconditional_header));
-        let unconditional_shared_global = (!reads.unconditional.is_empty()
-            && paths_contain_global(&reads.unconditional))
-            || (!reads.unconditional_interior.is_empty()
-                && paths_contain_shared_global_container(&reads.unconditional_interior))
-            || (!reads.unconditional_header.is_empty()
-                && paths_contain_shared_global_member(&reads.unconditional_header));
-        let guarded_global: Vec<bool> = reads
-            .guarded
-            .values()
-            .map(|paths| !paths.is_empty() && paths_contain_global(paths))
-            .collect();
-        let guarded_interior_global: Vec<(bool, bool)> = reads
-            .guarded_interior
-            .values()
-            .map(|paths| {
-                (
-                    !paths.is_empty() && paths_contain_global(paths),
-                    !paths.is_empty() && paths_contain_shared_global_container(paths),
-                )
-            })
-            .collect();
-        let guarded_header_global: Vec<(bool, bool)> = reads
-            .guarded_header
-            .values()
-            .map(|paths| {
-                (
-                    !paths.is_empty() && paths_contain_global(paths),
-                    !paths.is_empty() && paths_contain_shared_global_member(paths),
-                )
-            })
-            .collect();
+        let mut unconditional_shared_global = !reads.unconditional_header.is_empty()
+            && paths_contain_shared_global_member(&reads.unconditional_header);
+        let mut unconditional_shared_guards = Vec::new();
+        if !unconditional_shared_global {
+            collect_shared_global_reads(
+                &reads.unconditional,
+                &reads.unconditional_interior,
+                &mut unconditional_shared_global,
+                &mut unconditional_shared_guards,
+            );
+        }
         let mut chain = self.validity.borrow_mut();
         for (bit, (scope, head)) in heads.0.iter().enumerate() {
             let shared_global_scope = is_shared_nested_global_scope(scope);
@@ -1245,32 +1518,20 @@ impl super::Arena {
                 .and_then(|index| reads.guarded_by_scope.get(&index))
                 .cloned()
                 .unwrap_or_default();
-            for ((guard, paths), &has_global) in reads.guarded.iter().zip(guarded_global.iter()) {
-                if (shared_global_scope && has_global)
-                    || (!shared_global_scope
-                        && ((has_global && in_instance) || chain.paths_overlap_scope(paths, scope)))
-                {
-                    guards.push(guard.clone());
-                }
-            }
-            for ((guard, paths), &(has_global, has_shared)) in reads
-                .guarded_interior
-                .iter()
-                .zip(guarded_interior_global.iter())
-                .chain(
-                    reads
-                        .guarded_header
-                        .iter()
-                        .zip(guarded_header_global.iter()),
-                )
-            {
-                if (shared_global_scope && has_shared)
-                    || (!shared_global_scope
-                        && ((has_global && in_instance)
-                            || chain.shallow_paths_overlap_scope(paths, scope)))
-                {
-                    guards.push(guard.clone());
-                }
+            if shared_global_scope {
+                push_overflow_shared_global_guards(
+                    reads,
+                    &unconditional_shared_guards,
+                    &mut guards,
+                );
+            } else {
+                push_overflow_regular_scope_guards(
+                    reads,
+                    scope,
+                    in_instance,
+                    &mut chain,
+                    &mut guards,
+                );
             }
             if !guards.is_empty() {
                 if guards.len() > 1 {
@@ -1616,6 +1877,11 @@ impl RootValidityRefuter {
 pub(super) struct ScopeSummary {
     /// Bit `i` is set iff the `i`-th entry of `heads.0` (a non-root scope) may be touched.
     pub(super) mask: u128,
+    /// Whether `shared_global_mask` is touched unconditionally (depth >= 4, non-literal global,
+    /// root `""`, or budget exhaustion). When `false` while `(mask & shared_global_mask) != 0`,
+    /// every shared-global dependency in this subtree is guarded by a container `TypeIs` check on
+    /// a depth 1..=3 literal `global` path.
+    pub(super) shared_global_unconditional: bool,
     /// Whether any `.Values` path (root or non-root) is read.
     pub(super) any_read: bool,
     /// Set when `heads.0.len() > 128` so bitmask pruning falls back to full traversal.
@@ -1625,6 +1891,7 @@ pub(super) struct ScopeSummary {
 impl ScopeSummary {
     pub(super) const EMPTY: Self = Self {
         mask: 0,
+        shared_global_unconditional: false,
         any_read: false,
         overflow: false,
     };
@@ -1632,6 +1899,8 @@ impl ScopeSummary {
     pub(super) fn join(self, other: Self) -> Self {
         Self {
             mask: self.mask | other.mask,
+            shared_global_unconditional: self.shared_global_unconditional
+                || other.shared_global_unconditional,
             any_read: self.any_read || other.any_read,
             overflow: self.overflow || other.overflow,
         }
@@ -1640,6 +1909,24 @@ impl ScopeSummary {
     /// Whether this summary may touch a scope not already covered by `selected` (or overflows).
     pub(super) fn has_unselected_scope(self, selected: u128) -> bool {
         self.overflow || (self.mask & !selected) != 0
+    }
+
+    /// Whether this summary touches `shared_global_mask` only conditionally via depth 1..=3
+    /// literal `global` container checks.
+    pub(super) fn has_conditional_shared_global(self, shared_global_mask: u128) -> bool {
+        shared_global_mask != 0
+            && (self.mask & shared_global_mask) != 0
+            && !self.shared_global_unconditional
+    }
+
+    /// The scope bits of `self` that are touched unconditionally (stripping `shared_global_mask`
+    /// when it is only conditionally touched).
+    pub(super) fn unconditional_mask(self, shared_global_mask: u128) -> u128 {
+        if self.shared_global_unconditional {
+            self.mask
+        } else {
+            self.mask & !shared_global_mask
+        }
     }
 }
 
@@ -1725,6 +2012,10 @@ impl<'a> ScopeMaskCache<'a> {
         self.all_mask
     }
 
+    pub(super) fn shared_global_mask(&self) -> u128 {
+        self.shared_global_mask
+    }
+
     pub(super) fn is_overflow(&self) -> bool {
         self.overflow
     }
@@ -1738,21 +2029,36 @@ impl<'a> ScopeMaskCache<'a> {
     }
 
     fn is_saturated(&self, summary: ScopeSummary) -> bool {
-        summary.overflow || (summary.any_read && summary.mask == self.non_root_all_mask)
+        summary.overflow
+            || (summary.any_read
+                && summary.mask == self.non_root_all_mask
+                && (self.shared_global_mask == 0 || summary.shared_global_unconditional))
     }
 
     fn deep_path_summary(&self, path: &ValuesPath) -> ScopeSummary {
         match path.segments().next() {
             None => ScopeSummary {
                 mask: self.non_root_all_mask,
+                shared_global_unconditional: self.shared_global_mask != 0,
                 any_read: true,
                 overflow: self.overflow,
             },
             Some(helm_schema_core::Segment::Literal(first)) => {
-                let mut mask = if first == "global" {
-                    self.global_mask | self.shared_global_mask
+                let (mut mask, shared_global_unconditional) = if first == "global" {
+                    let shared_read = shared_global_deep_read(path);
+                    let shared_bits = match shared_read {
+                        SharedGlobalRead::None => 0,
+                        SharedGlobalRead::Unconditional | SharedGlobalRead::Guarded(_) => {
+                            self.shared_global_mask
+                        }
+                    };
+                    (
+                        self.global_mask | shared_bits,
+                        self.shared_global_mask != 0
+                            && matches!(shared_read, SharedGlobalRead::Unconditional),
+                    )
                 } else {
-                    0
+                    (0, false)
                 };
                 for &(bit, scope, scope_first) in &self.non_root_scopes {
                     if (mask & bit) != 0 {
@@ -1768,6 +2074,7 @@ impl<'a> ScopeMaskCache<'a> {
                 }
                 ScopeSummary {
                     mask,
+                    shared_global_unconditional,
                     any_read: true,
                     overflow: self.overflow,
                 }
@@ -1782,6 +2089,7 @@ impl<'a> ScopeMaskCache<'a> {
                 }
                 ScopeSummary {
                     mask,
+                    shared_global_unconditional: false,
                     any_read: true,
                     overflow: self.overflow,
                 }
@@ -1794,25 +2102,36 @@ impl<'a> ScopeMaskCache<'a> {
     /// `global.<k1>` table (depth 2) are copied per chart instance, so another instance can alter
     /// such a header check only at depth >= 4 (`global.<k1>.<k2>.<k3>...`).
     fn header_path_summary(&self, path: &ValuesPath) -> ScopeSummary {
-        self.shallow_path_summary_with_shared(path, path_is_shared_global_member(path))
+        let shared = path_is_shared_global_member(path);
+        self.shallow_path_summary_with_shared(path, shared, shared)
     }
 
     /// Summary for a shallow check that inspects a container's interior (`Truthy`, `HasKey`,
     /// `Range`, `MinMembers`). Under Helm's `coalesceGlobals`, `global` (depth 1) and
-    /// `global.<k1>` (depth 2) are copied per instance while maps at depth >= 3
-    /// (`global.<k1>.<k2>...`) are shared by reference.
+    /// `global.<k1>` (depth 2) are copied per instance while depth 3 (`global.<k1>.<k2>`) is
+    /// shared only when it is an `object`, and depth >= 4 is shared unconditionally.
     fn shallow_interior_path_summary(&self, path: &ValuesPath) -> ScopeSummary {
-        self.shallow_path_summary_with_shared(path, path_is_shared_global_container(path))
+        match shared_global_interior_read(path) {
+            SharedGlobalRead::None => self.shallow_path_summary_with_shared(path, false, false),
+            SharedGlobalRead::Guarded(_) => {
+                self.shallow_path_summary_with_shared(path, true, false)
+            }
+            SharedGlobalRead::Unconditional => {
+                self.shallow_path_summary_with_shared(path, true, true)
+            }
+        }
     }
 
     fn shallow_path_summary_with_shared(
         &self,
         path: &ValuesPath,
         selects_shared_global: bool,
+        shared_global_unconditional: bool,
     ) -> ScopeSummary {
         match path.segments().next() {
             None => ScopeSummary {
                 mask: 0,
+                shared_global_unconditional: false,
                 any_read: true,
                 overflow: false,
             },
@@ -1840,6 +2159,9 @@ impl<'a> ScopeMaskCache<'a> {
                 }
                 ScopeSummary {
                     mask,
+                    shared_global_unconditional: first == "global"
+                        && shared_global_unconditional
+                        && self.shared_global_mask != 0,
                     any_read: true,
                     overflow: self.overflow,
                 }
@@ -1853,6 +2175,7 @@ impl<'a> ScopeMaskCache<'a> {
                 }
                 ScopeSummary {
                     mask,
+                    shared_global_unconditional: false,
                     any_read: true,
                     overflow: self.overflow,
                 }
@@ -1867,6 +2190,7 @@ impl<'a> ScopeMaskCache<'a> {
         if self.overflow {
             return ScopeSummary {
                 mask: self.non_root_all_mask,
+                shared_global_unconditional: self.shared_global_mask != 0,
                 any_read: true,
                 overflow: true,
             };
@@ -1881,12 +2205,30 @@ impl<'a> ScopeMaskCache<'a> {
             }
             return acc;
         }
-        let mut mask =
-            if (self.global_mask | self.shared_global_mask) != 0 && paths_contain_global(paths) {
-                self.global_mask | self.shared_global_mask
-            } else {
-                0
+        let has_root = paths.contains(&ValuesPath::default());
+        if has_root {
+            return ScopeSummary {
+                mask: self.non_root_all_mask,
+                shared_global_unconditional: self.shared_global_mask != 0,
+                any_read: true,
+                overflow: false,
             };
+        }
+        let has_global =
+            (self.global_mask | self.shared_global_mask) != 0 && paths_contain_global(paths);
+        let mut mask = if has_global {
+            self.global_mask | self.shared_global_mask
+        } else {
+            0
+        };
+        let shared_global_unconditional = self.shared_global_mask != 0
+            && has_global
+            && paths.iter().any(|path| {
+                matches!(
+                    shared_global_deep_read(path),
+                    SharedGlobalRead::Unconditional
+                )
+            });
         let mut chain = self.arena.validity.borrow_mut();
         for &(bit, scope, _) in &self.non_root_scopes {
             if (mask & bit) != 0 {
@@ -1898,6 +2240,7 @@ impl<'a> ScopeMaskCache<'a> {
         }
         ScopeSummary {
             mask,
+            shared_global_unconditional,
             any_read: true,
             overflow: false,
         }
@@ -2184,6 +2527,7 @@ impl<'a> ScopeMaskCache<'a> {
                 if budget.is_exhausted() {
                     ScopeSummary {
                         mask: self.non_root_all_mask,
+                        shared_global_unconditional: self.shared_global_mask != 0,
                         any_read: true,
                         overflow: self.overflow,
                     }
@@ -2391,9 +2735,75 @@ impl<'a, 'b, 'c> ConditionalInputCollector<'a, 'b, 'c> {
         effective_covered | summary.mask
     }
 
+    fn record_shared_global_guards(
+        &mut self,
+        guard: &Predicate,
+        shared_unconditional: bool,
+        shared_guards: Vec<Predicate>,
+        covered: u128,
+    ) -> u128 {
+        let shared_mask = self.cache.shared_global_mask();
+        if shared_mask == 0 || (shared_mask & !(covered | self.unconditional_mask)) == 0 {
+            return 0;
+        }
+        let shared_summary = ScopeSummary {
+            mask: shared_mask,
+            shared_global_unconditional: true,
+            any_read: true,
+            overflow: false,
+        };
+        if shared_unconditional {
+            let _ = self.record_summary(guard, shared_summary, covered);
+            return shared_mask;
+        }
+        for sg in shared_guards {
+            let Some(next_guard) = self.refine_guard(guard, &sg) else {
+                continue;
+            };
+            let _ = self.record_summary(&next_guard, shared_summary, covered);
+        }
+        0
+    }
+
+    fn record_non_shared_summary(
+        &mut self,
+        guard: &Predicate,
+        summary: ScopeSummary,
+        covered: u128,
+    ) -> u128 {
+        let stripped = ScopeSummary {
+            mask: summary.mask & !self.cache.shared_global_mask(),
+            shared_global_unconditional: false,
+            any_read: summary.any_read,
+            overflow: summary.overflow,
+        };
+        self.record_summary(guard, stripped, covered)
+    }
+
     pub(super) fn record_unconditional_predicate(&mut self, predicate: &Predicate) {
         let summary = self.cache.predicate_summary(predicate);
-        let _ = self.record_summary(&Predicate::True, summary, self.unconditional_mask);
+        let shared_mask = self.cache.shared_global_mask();
+        if summary.has_conditional_shared_global(shared_mask)
+            && (shared_mask & !self.unconditional_mask) != 0
+        {
+            let _ =
+                self.record_non_shared_summary(&Predicate::True, summary, self.unconditional_mask);
+            let mut shared_unconditional = false;
+            let mut shared_guards = Vec::new();
+            collect_predicate_shared_global_reads(
+                predicate,
+                &mut shared_unconditional,
+                &mut shared_guards,
+            );
+            let _ = self.record_shared_global_guards(
+                &Predicate::True,
+                shared_unconditional,
+                shared_guards,
+                self.unconditional_mask,
+            );
+        } else {
+            let _ = self.record_summary(&Predicate::True, summary, self.unconditional_mask);
+        }
         if summary.overflow {
             collect_predicate_scoped_paths(
                 predicate,
@@ -2414,7 +2824,28 @@ impl<'a, 'b, 'c> ConditionalInputCollector<'a, 'b, 'c> {
             return covered | self.unconditional_mask;
         }
         let summary = self.cache.predicate_summary(predicate);
-        let next_covered = self.record_summary(guard, summary, covered);
+        let shared_mask = self.cache.shared_global_mask();
+        let next_covered = if summary.has_conditional_shared_global(shared_mask)
+            && (shared_mask & !(covered | self.unconditional_mask)) != 0
+        {
+            let base_covered = self.record_non_shared_summary(guard, summary, covered);
+            let mut shared_unconditional = false;
+            let mut shared_guards = Vec::new();
+            collect_predicate_shared_global_reads(
+                predicate,
+                &mut shared_unconditional,
+                &mut shared_guards,
+            );
+            base_covered
+                | self.record_shared_global_guards(
+                    guard,
+                    shared_unconditional,
+                    shared_guards,
+                    covered,
+                )
+        } else {
+            self.record_summary(guard, summary, covered)
+        };
         if summary.overflow {
             if *guard == Predicate::True {
                 collect_predicate_scoped_paths(
@@ -2464,7 +2895,28 @@ impl<'a, 'b, 'c> ConditionalInputCollector<'a, 'b, 'c> {
             return;
         }
         let summary = self.cache.deep_paths_summary(paths);
-        let _ = self.record_summary(guard, summary, covered);
+        let shared_mask = self.cache.shared_global_mask();
+        if summary.has_conditional_shared_global(shared_mask)
+            && (shared_mask & !(covered | self.unconditional_mask)) != 0
+        {
+            let _ = self.record_non_shared_summary(guard, summary, covered);
+            let mut shared_unconditional = false;
+            let mut shared_guards = Vec::new();
+            collect_shared_global_reads(
+                paths,
+                std::iter::empty(),
+                &mut shared_unconditional,
+                &mut shared_guards,
+            );
+            let _ = self.record_shared_global_guards(
+                guard,
+                shared_unconditional,
+                shared_guards,
+                covered,
+            );
+        } else {
+            let _ = self.record_summary(guard, summary, covered);
+        }
         if summary.overflow {
             if *guard == Predicate::True {
                 self.reads.unconditional.extend(paths.iter().cloned());
@@ -2571,26 +3023,91 @@ impl<'a, 'b, 'c> ConditionalInputCollector<'a, 'b, 'c> {
             }) if !text.has_extra_influences() && origin.identity.is_none() => {
                 self.collect_text_term(text.term(), guard, covered);
             }
-            super::ValueNode::Leaf(super::Leaf {
-                datum: _,
-                origin: _,
-            }) => {
-                let _ = self.record_summary(guard, summary, covered);
-                if summary.overflow {
+            super::ValueNode::Leaf(leaf) => {
+                self.record_leaf_frozen(frozen, leaf, summary, guard, covered);
+            }
+        }
+    }
+
+    fn record_leaf_frozen(
+        &mut self,
+        frozen: &super::FrozenValue,
+        leaf: &super::Leaf,
+        summary: ScopeSummary,
+        guard: &Predicate,
+        covered: u128,
+    ) {
+        let shared_mask = self.cache.shared_global_mask();
+        if summary.has_conditional_shared_global(shared_mask)
+            && (shared_mask & !(covered | self.unconditional_mask)) != 0
+        {
+            let _ = self.record_non_shared_summary(guard, summary, covered);
+            let mut shared_unconditional = false;
+            let mut shared_guards = Vec::new();
+            match &leaf.datum {
+                super::Datum::Text(_)
+                | super::Datum::Scalar {
+                    go_type: _,
+                    content: _,
+                }
+                | super::Datum::Unknown(_)
+                | super::Datum::Map {
+                    target: None,
+                    view: _,
+                }
+                | super::Datum::Sequence(super::InterfaceSequence {
+                    storage: None,
+                    start: _,
+                    length: _,
+                    capacity: _,
+                }) => {
+                    collect_shared_global_reads(
+                        leaf.origin
+                            .influences
+                            .iter()
+                            .chain(leaf.origin.identity.iter()),
+                        std::iter::empty(),
+                        &mut shared_unconditional,
+                        &mut shared_guards,
+                    );
+                }
+                _ => {
                     let mut leaf_budget = super::work::WorkBudget::new(65_536);
                     let inputs = frozen.collect_inputs_with_budget(false, &mut leaf_budget);
                     if leaf_budget.is_exhausted() {
                         self.exhaust();
-                    } else if *guard == Predicate::True {
-                        self.reads.unconditional.extend(inputs);
-                    } else if *guard != Predicate::False {
-                        self.reads
-                            .guarded
-                            .entry(guard.clone())
-                            .or_default()
-                            .extend(inputs);
+                        return;
                     }
+                    collect_shared_global_reads(
+                        &inputs,
+                        std::iter::empty(),
+                        &mut shared_unconditional,
+                        &mut shared_guards,
+                    );
                 }
+            }
+            let _ = self.record_shared_global_guards(
+                guard,
+                shared_unconditional,
+                shared_guards,
+                covered,
+            );
+        } else {
+            let _ = self.record_summary(guard, summary, covered);
+        }
+        if summary.overflow {
+            let mut leaf_budget = super::work::WorkBudget::new(65_536);
+            let inputs = frozen.collect_inputs_with_budget(false, &mut leaf_budget);
+            if leaf_budget.is_exhausted() {
+                self.exhaust();
+            } else if *guard == Predicate::True {
+                self.reads.unconditional.extend(inputs);
+            } else if *guard != Predicate::False {
+                self.reads
+                    .guarded
+                    .entry(guard.clone())
+                    .or_default()
+                    .extend(inputs);
             }
         }
     }
