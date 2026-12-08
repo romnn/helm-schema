@@ -600,6 +600,99 @@ pub(crate) fn validate_inherited_failures_with_external_diagnostics(
 
 pub(crate) const KNOWN_INHERITED_FAILURES: &[KnownInheritedFailure] = &[
     KnownInheritedFailure {
+        chart: "loki",
+        selector: FailureSelector::Context(ContextSelector {
+            document: test_util::helm_values::AcceptanceDocument::Template,
+            overlay: r#"{"minio":null}"#,
+            transport: ContextTransport::ValuesFile,
+            kubernetes_version: "1.29.0",
+        }),
+        failure: FailureClass::Adjudication {
+            reason: "unusable defaults/context render control; template abort cannot establish an attributable rejection",
+        },
+        input: FailureInput {
+            values_file_sha256: Cow::Borrowed(
+                "25e4bdc7c9b5a6dc661afcf2a43ba69cca8fa6d5df8f6ca3dbd79e36e61e5ecb",
+            ),
+            controls_sha256: Cow::Borrowed(
+                "215a8e7cbf3875fe1df5af1a59bf79533548a4a20efbc61455f13ad58ffcd70e",
+            ),
+        },
+        lint_diagnostics_sha256: None,
+        owner: "chart: loki defaults abort (loki.storage.bucketNames.chunks); user-approved inherited defect, reclose-965-v2 (2026-12-08)",
+        observed_on: "reclose-965-v2/239b0fd5",
+    },
+    KnownInheritedFailure {
+        chart: "loki",
+        selector: FailureSelector::Context(ContextSelector {
+            document: test_util::helm_values::AcceptanceDocument::LintRaw,
+            overlay: r#"{"minio":{"enabled":null}}"#,
+            transport: ContextTransport::ValuesFile,
+            kubernetes_version: "1.29.0",
+        }),
+        failure: FailureClass::Adjudication {
+            reason: "unusable defaults/context render control; template abort cannot establish an attributable rejection",
+        },
+        input: FailureInput {
+            values_file_sha256: Cow::Borrowed(
+                "5971833f1aab37522bd4d4ab792dad8e6d40d27b03ebe837e86ecb52670388ee",
+            ),
+            controls_sha256: Cow::Borrowed(
+                "215a8e7cbf3875fe1df5af1a59bf79533548a4a20efbc61455f13ad58ffcd70e",
+            ),
+        },
+        lint_diagnostics_sha256: None,
+        owner: "chart: loki defaults abort (loki.storage.bucketNames.chunks); user-approved inherited defect, reclose-965-v2 (2026-12-08)",
+        observed_on: "reclose-965-v2/239b0fd5",
+    },
+    KnownInheritedFailure {
+        chart: "loki",
+        selector: FailureSelector::Context(ContextSelector {
+            document: test_util::helm_values::AcceptanceDocument::Template,
+            overlay: r#"{"minio":{"enabled":null}}"#,
+            transport: ContextTransport::ValuesFile,
+            kubernetes_version: "1.29.0",
+        }),
+        failure: FailureClass::Adjudication {
+            reason: "unusable defaults/context render control; template abort cannot establish an attributable rejection",
+        },
+        input: FailureInput {
+            values_file_sha256: Cow::Borrowed(
+                "5971833f1aab37522bd4d4ab792dad8e6d40d27b03ebe837e86ecb52670388ee",
+            ),
+            controls_sha256: Cow::Borrowed(
+                "215a8e7cbf3875fe1df5af1a59bf79533548a4a20efbc61455f13ad58ffcd70e",
+            ),
+        },
+        lint_diagnostics_sha256: None,
+        owner: "chart: loki defaults abort (loki.storage.bucketNames.chunks); user-approved inherited defect, reclose-965-v2 (2026-12-08)",
+        observed_on: "reclose-965-v2/239b0fd5",
+    },
+    KnownInheritedFailure {
+        chart: "redmine",
+        selector: FailureSelector::Probe {
+            probe: Probe {
+                path: "fullnameOverride",
+                value: "non-coercible string",
+            },
+            kubernetes_version: "1.29.0",
+        },
+        failure: FailureClass::Adjudication {
+            reason: "tightening rejects a document whose render adds no Kubernetes violation to the defaults render",
+        },
+        input: FailureInput {
+            values_file_sha256: Cow::Borrowed(
+                "2162e742dfe74fa9f48763d3a6b401fcd13ecef6ff5f3e00489652ea9393c930",
+            ),
+            controls_sha256: Cow::Borrowed(
+                "215a8e7cbf3875fe1df5af1a59bf79533548a4a20efbc61455f13ad58ffcd70e",
+            ),
+        },
+        lint_diagnostics_sha256: None,
+        owner: "chart: redmine defaults render NetworkPolicy port null (containerPorts.https absent); candidate correctly requires it; user-approved inherited defect, reclose-965-v2 (2026-12-08)",
+        observed_on: "reclose-965-v2/239b0fd5",
+    },
+    KnownInheritedFailure {
         chart: "datadog",
         selector: FailureSelector::Context(ContextSelector {
             document: test_util::helm_values::AcceptanceDocument::LintRaw,
