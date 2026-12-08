@@ -618,7 +618,9 @@ pub(crate) const KNOWN_INHERITED_FAILURES: &[KnownInheritedFailure] = &[
                 "215a8e7cbf3875fe1df5af1a59bf79533548a4a20efbc61455f13ad58ffcd70e",
             ),
         },
-        lint_diagnostics_sha256: None,
+        lint_diagnostics_sha256: Some(Cow::Borrowed(
+            "3684f4e12771ba2c4d2ff135d101d5d2bcc1e947c2f3dc6a07f3880251696e44",
+        )),
         owner: "chart: loki defaults abort (loki.storage.bucketNames.chunks); user-approved inherited defect, reclose-965-v2 (2026-12-08)",
         observed_on: "reclose-965-v2/239b0fd5",
     },
@@ -641,7 +643,9 @@ pub(crate) const KNOWN_INHERITED_FAILURES: &[KnownInheritedFailure] = &[
                 "215a8e7cbf3875fe1df5af1a59bf79533548a4a20efbc61455f13ad58ffcd70e",
             ),
         },
-        lint_diagnostics_sha256: None,
+        lint_diagnostics_sha256: Some(Cow::Borrowed(
+            "6b088a180d71120fe06dbccfb9f25bc878c7a123f830217fd9058eb10c15375b",
+        )),
         owner: "chart: loki defaults abort (loki.storage.bucketNames.chunks); user-approved inherited defect, reclose-965-v2 (2026-12-08)",
         observed_on: "reclose-965-v2/239b0fd5",
     },
@@ -664,7 +668,9 @@ pub(crate) const KNOWN_INHERITED_FAILURES: &[KnownInheritedFailure] = &[
                 "215a8e7cbf3875fe1df5af1a59bf79533548a4a20efbc61455f13ad58ffcd70e",
             ),
         },
-        lint_diagnostics_sha256: None,
+        lint_diagnostics_sha256: Some(Cow::Borrowed(
+            "6b088a180d71120fe06dbccfb9f25bc878c7a123f830217fd9058eb10c15375b",
+        )),
         owner: "chart: loki defaults abort (loki.storage.bucketNames.chunks); user-approved inherited defect, reclose-965-v2 (2026-12-08)",
         observed_on: "reclose-965-v2/239b0fd5",
     },
