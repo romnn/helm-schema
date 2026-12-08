@@ -32,7 +32,6 @@ pub(crate) fn analyze_charts(
     kubernetes_version: Option<&str>,
 ) -> EngineResult<ChartAnalysis> {
     let parsed_defines = ParsedDefines::new(defines);
-    let mut contract = ContractIr::default();
     let mut local_schema_universe = collect_static_crd_universe(charts)?;
     let dependency_global_ownership = chart::build_dependency_global_ownership(charts)?;
     // One Helm render over every chart instance: chart-authored strings and `.Chart` metadata
@@ -47,10 +46,9 @@ pub(crate) fn analyze_charts(
         },
     );
     let ManifestContractAnalysis {
-        contract: manifest_contract,
+        mut contract,
         local_resource_schemas,
     } = collect_manifest_contract_for_charts(charts, &symbolic_context)?;
-    contract.append(manifest_contract);
     for resource_schema in local_resource_schemas {
         local_schema_universe.insert_resource_schema(resource_schema);
     }

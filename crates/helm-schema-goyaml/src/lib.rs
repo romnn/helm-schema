@@ -31,7 +31,7 @@ pub use types::{Error, ErrorKind, Event, EventKind, Mark, ScalarStyle, Token, To
 ///
 /// Returns the pinned reader's encoding, syntax, resolution or generic decode failure.
 pub fn unmarshal(input: &[u8]) -> Result<Value, Error> {
-    Ok(read_document(input)?.value)
+    decode::read_value(input)
 }
 
 /// Reads YAML into one of sigs' concrete JSON targets (`sigs.k8s.io/yaml/yaml.go:58-98`).

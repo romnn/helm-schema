@@ -74,7 +74,7 @@ fn incremental_guard_accounting_matches_full_rewalk() {
             } else {
                 arena.decision(Predicate::False, Predicate::False, Coverage::Partial)
             };
-            let guard = arena.guards.borrow_mut().select(test, yes, no);
+            let guard = arena.guards.borrow_mut().select(&test, yes, no);
             guards.push(guard);
         }
         // Repeated and overlapping roots must still pay their full union on every call.
@@ -352,7 +352,7 @@ fn guard_cache_receipt(
 ) -> std::collections::BTreeMap<String, Option<u64>> {
     let mut receipt =
         std::collections::BTreeMap::from([("next_node".to_owned(), Some(store.next_node))]);
-    for (key, node) in &store.nodes {
+    for (key, (_, node)) in &store.nodes {
         receipt.insert(format!("node/{key:?}"), node.upgrade().map(|node| node.id));
     }
     for (key, guard) in &store.applications {
@@ -727,11 +727,10 @@ fn atom_query_keeps_a_foreign_arena_binding_independent() {
         test: foreign_test,
         taken: false,
     }]);
-    let guard =
-        local
-            .guards
-            .borrow_mut()
-            .select(local_test.clone(), foreign_guard, RuntimeGuard::False);
+    let guard = local
+        .guards
+        .borrow_mut()
+        .select(&local_test, foreign_guard, RuntimeGuard::False);
     sim_assert_eq!(have: guard.possible_atom(local_test.id, true, true), want: Some(true));
     sim_assert_eq!(have: guard.possible_atom(local_test.id, true, false), want: Some(true));
     sim_assert_eq!(have: guard.possible_atom(local_test.id, false, true), want: Some(false));
@@ -759,7 +758,7 @@ fn independent_output_choices_keep_budget_guards_shared() -> eyre::Result<()> {
         let live_nodes = store
             .nodes
             .values()
-            .filter(|node| node.strong_count() != 0)
+            .filter(|(_, node)| node.strong_count() != 0)
             .count();
         assert!(
             live_nodes < 4 * branches * branches,
@@ -1065,8 +1064,6 @@ fn newest_guard_choice_constructs_only_its_final_node() -> eyre::Result<()> {
 
 #[test]
 fn partial_projection_skips_only_an_absorbed_sibling_() -> eyre::Result<()> {
-    use std::rc::Rc;
-
     use super::{Arena, Coverage, RuntimeGuard};
     use helm_schema_core::Predicate;
 
@@ -1079,12 +1076,12 @@ fn partial_projection_skips_only_an_absorbed_sibling_() -> eyre::Result<()> {
                 arena
                     .guards
                     .borrow_mut()
-                    .select(input, RuntimeGuard::True, RuntimeGuard::False);
+                    .select(&input, RuntimeGuard::True, RuntimeGuard::False);
             let unknown = arena.decision(Predicate::True, Predicate::True, Coverage::Partial);
             let yes = constant_yes.map_or_else(
                 || {
                     arena.guards.borrow_mut().select(
-                        unknown,
+                        &unknown,
                         RuntimeGuard::True,
                         RuntimeGuard::False,
                     )
@@ -1110,7 +1107,7 @@ fn partial_projection_skips_only_an_absorbed_sibling_() -> eyre::Result<()> {
             let guard = arena
                 .guards
                 .borrow_mut()
-                .select(Rc::clone(&outer), yes, sibling.clone());
+                .select(&outer, yes, sibling.clone());
             let sibling_key = sibling.id();
             assert!(!arena.guards.borrow().projections.contains_key(&sibling_key));
             let projection = arena
@@ -2227,4 +2224,232 @@ fn shared_composition_memo_answers_like_fresh_tables() {
         answered > 0,
         "the randomized queries must decide some compatibilities"
     );
+}
+
+fn eval_reference(guard: &super::RuntimeGuard, inputs: &ahash::AHashSet<u64>) -> bool {
+    match guard {
+        super::RuntimeGuard::False => false,
+        super::RuntimeGuard::True => true,
+        super::RuntimeGuard::Branch(node) => {
+            let taken = match &node.test.runtime {
+                Some(test) => eval_reference(test, inputs),
+                None => inputs.contains(&node.test.id),
+            };
+            if taken {
+                eval_reference(&node.yes, inputs)
+            } else {
+                eval_reference(&node.no, inputs)
+            }
+        }
+    }
+}
+
+fn build_random_witness_guards(
+    arena: &super::Arena,
+    atoms: &[std::rc::Rc<super::FrozenTest>],
+    next: &mut impl FnMut(usize) -> usize,
+) -> Vec<super::RuntimeGuard> {
+    use std::rc::Rc;
+
+    use super::{DecisionEdge, RuntimeGuard};
+
+    let mut guards: Vec<RuntimeGuard> = vec![RuntimeGuard::False, RuntimeGuard::True];
+    for atom in atoms {
+        guards.push(arena.runtime_path(&[DecisionEdge {
+            test: Rc::clone(atom),
+            taken: true,
+        }]));
+        guards.push(arena.runtime_path(&[DecisionEdge {
+            test: Rc::clone(atom),
+            taken: false,
+        }]));
+    }
+    for _ in 0..80 {
+        let Some(left) = guards.get(next(guards.len())).cloned() else {
+            continue;
+        };
+        let Some(right) = guards.get(next(guards.len())).cloned() else {
+            continue;
+        };
+        let built = match next(4) {
+            0 => arena.union_runtime_guards(&left, &right),
+            1 => arena.intersect_runtime_guards(&left, &right),
+            2 => arena.complement_runtime_guard(&left),
+            _ => {
+                let test = arena.budget_test(left);
+                let nested = arena.runtime_path(&[DecisionEdge {
+                    test,
+                    taken: next(2) == 0,
+                }]);
+                arena.intersect_runtime_guards(&nested, &right)
+            }
+        };
+        guards.push(built);
+    }
+    guards
+}
+
+#[test]
+fn bit_parallel_witness_pool_matches_reference_across_wraparound() {
+    use std::rc::Rc;
+
+    use helm_schema_core::Predicate;
+
+    use super::{Arena, Coverage, Witness};
+
+    let arena = Arena::default();
+    let atoms: Vec<_> = (0..12)
+        .map(|_| arena.decision(Predicate::False, Predicate::False, Coverage::Partial))
+        .collect();
+    let mut seed = 0x5eed_1234_u64;
+    let mut next = |limit: usize| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        usize::try_from((seed >> 33) % u64::try_from(limit).unwrap_or(1)).unwrap_or(0)
+    };
+    let guards = build_random_witness_guards(&arena, &atoms, &mut next);
+    let queries = Rc::clone(&arena.guards.borrow().queries);
+    let mut witness = Witness::default();
+    let mut slots: Vec<Option<ahash::AHashSet<u64>>> = vec![None; 64];
+
+    let mut mask_seed = 0x9e37_79b9_7f4a_7c15_u64;
+    for step in 0..145_usize {
+        let mut inputs = ahash::AHashSet::new();
+        for atom in &atoms {
+            if next(2) == 0 {
+                inputs.insert(atom.id);
+            }
+        }
+        if let Some(slot) = slots.get_mut(step & 63) {
+            *slot = Some(inputs.clone());
+        }
+        witness.insert(inputs);
+        let active = witness.active_mask;
+        for _ in 0..25 {
+            let Some(guard) = guards.get(next(guards.len())) else {
+                continue;
+            };
+            mask_seed = mask_seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            let mask = active & (mask_seed | 1);
+            let mut want_bits = 0_u64;
+            let mut want_any = false;
+            for (slot_idx, maybe_inputs) in slots.iter().enumerate() {
+                let Some(slot_inputs) = maybe_inputs else {
+                    continue;
+                };
+                let bit = 1_u64 << slot_idx;
+                if eval_reference(guard, slot_inputs) {
+                    want_any = true;
+                    if (mask & bit) != 0 {
+                        want_bits |= bit;
+                    }
+                }
+            }
+            sim_assert_eq!(
+                have: witness.eval_guard(guard, &queries, mask),
+                want: Some(want_bits)
+            );
+            sim_assert_eq!(
+                have: witness.evaluates_any_true(guard, &queries),
+                want: want_any
+            );
+            let Some(other) = guards.get(next(guards.len())) else {
+                continue;
+            };
+            let want_overlap = slots.iter().flatten().any(|slot_inputs| {
+                eval_reference(guard, slot_inputs) && eval_reference(other, slot_inputs)
+            });
+            sim_assert_eq!(
+                have: witness.overlaps(guard, other, &queries),
+                want: want_overlap
+            );
+        }
+    }
+}
+
+#[test]
+fn gen_u64_search_tables_match_reference_across_growth_and_lifo_restore() {
+    use super::{GenU64BoolMap, GenU64Set};
+
+    let mut set = GenU64Set::default();
+    let mut map = GenU64BoolMap::default();
+    let mut seed = 0x1234_5678_9abc_def0_u64;
+    let mut next = || {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        seed
+    };
+
+    for round in 0..8_u64 {
+        let mut ref_set: ahash::AHashSet<u64> = ahash::AHashSet::new();
+        let mut ref_map: ahash::AHashMap<u64, bool> = ahash::AHashMap::new();
+        let mut set_trail: Vec<(u64, usize, u32)> = Vec::new();
+        let mut map_trail: Vec<(u64, usize, u32)> = Vec::new();
+        let mut checkpoints: Vec<(usize, usize)> = Vec::new();
+        let base = if round % 2 == 0 { 0 } else { 1_u64 << 42 };
+        let key_space = 520_u64;
+
+        for step in 0..700_usize {
+            if step % 35 == 0 {
+                checkpoints.push((set_trail.len(), map_trail.len()));
+            }
+            if step % 95 == 80
+                && let Some((set_cp, map_cp)) = checkpoints.pop()
+            {
+                for (key, slot, epoch) in set_trail.drain(set_cp..).rev() {
+                    set.remove_lifo(key, slot, epoch);
+                    ref_set.remove(&key);
+                }
+                for (key, slot, epoch) in map_trail.drain(map_cp..).rev() {
+                    map.remove_lifo(key, slot, epoch);
+                    ref_map.remove(&key);
+                }
+            } else {
+                let key = base + (next() % key_space);
+                let val = (next() & 1) != 0;
+                let inserted_set = set.insert(key);
+                let ref_ins_set = ref_set.insert(key);
+                sim_assert_eq!(have: inserted_set.is_some(), want: ref_ins_set);
+                if let Some((slot, epoch)) = inserted_set {
+                    set_trail.push((key, slot, epoch));
+                }
+                if !ref_map.contains_key(&key) {
+                    let inserted_map = map.insert(key, val);
+                    assert!(inserted_map.is_some());
+                    if let Some((slot, epoch)) = inserted_map {
+                        map_trail.push((key, slot, epoch));
+                    }
+                    ref_map.insert(key, val);
+                }
+            }
+            sim_assert_eq!(have: set.len, want: ref_set.len());
+            sim_assert_eq!(have: map.len, want: ref_map.len());
+        }
+        for offset in 0..key_space {
+            let key = base + offset;
+            sim_assert_eq!(have: set.contains(key), want: ref_set.contains(&key));
+            sim_assert_eq!(have: map.get(key), want: ref_map.get(&key).copied());
+        }
+        while let Some((set_cp, map_cp)) = checkpoints.pop() {
+            for (key, slot, epoch) in set_trail.drain(set_cp..).rev() {
+                set.remove_lifo(key, slot, epoch);
+                ref_set.remove(&key);
+            }
+            for (key, slot, epoch) in map_trail.drain(map_cp..).rev() {
+                map.remove_lifo(key, slot, epoch);
+                ref_map.remove(&key);
+            }
+        }
+        for offset in 0..key_space {
+            let key = base + offset;
+            sim_assert_eq!(have: set.contains(key), want: ref_set.contains(&key));
+            sim_assert_eq!(have: map.get(key), want: ref_map.get(&key).copied());
+        }
+        set.clear();
+        map.clear();
+        sim_assert_eq!(have: set.len, want: 0);
+        sim_assert_eq!(have: map.len, want: 0);
+        sim_assert_eq!(have: set.contains(base), want: false);
+        sim_assert_eq!(have: map.get(base), want: None);
+    }
 }

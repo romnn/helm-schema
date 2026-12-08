@@ -974,3 +974,80 @@ fn shared_guard_absorption_skips_equal_width_distinct_prefixes() {
     let actual = GuardDnf::normalize_shared_conditional_guard_disjunction(expected.clone());
     sim_assert_eq!(have: actual, want: expected);
 }
+
+#[test]
+fn ranked_u32_mask_minimizer_matches_reference_across_random_and_boundary_cases() {
+    use crate::guard_algebra::{
+        minimize_ranked_u32_disjunction, minimize_ranked_u32_disjunction_reference,
+    };
+
+    let mut state = 0x1234_5678_9abc_def0_u64;
+    let mut next_u64 = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+
+    for &atom_count in &[0_u32, 1, 2, 3, 5, 8, 16, 64] {
+        for _ in 0..80 {
+            let row_count = usize::try_from(next_u64() % 18).unwrap_or(0);
+            let mut rows = Vec::with_capacity(row_count);
+            for _ in 0..row_count {
+                let mut row = Vec::new();
+                if atom_count > 0 {
+                    let chosen = usize::try_from(next_u64() % 6).unwrap_or(0);
+                    for _ in 0..chosen {
+                        let atom = u32::try_from(next_u64() % u64::from(atom_count)).unwrap_or(0);
+                        let lit = if next_u64() & 1 == 0 {
+                            atom
+                        } else {
+                            atom + atom_count
+                        };
+                        row.push(lit);
+                    }
+                    row.sort_unstable();
+                    row.dedup();
+                }
+                rows.push(row);
+            }
+            let want = minimize_ranked_u32_disjunction_reference(rows.clone(), atom_count);
+            let have = minimize_ranked_u32_disjunction(rows, atom_count);
+            sim_assert_eq!(have: have, want: want);
+        }
+    }
+
+    // Boundary check at atom_count = 64 touching bit 63 and bit 127.
+    let boundary = vec![
+        vec![0, 63],
+        vec![0, 127],
+        vec![63, 64],
+        vec![64, 127],
+        vec![1, 63, 126],
+    ];
+    let want = minimize_ranked_u32_disjunction_reference(boundary.clone(), 64);
+    let have = minimize_ranked_u32_disjunction(boundary, 64);
+    sim_assert_eq!(have: have, want: want);
+}
+
+#[test]
+fn guard_dnf_cached_hash_and_singletons_match_structural_equality() {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+
+    let hash_of = |dnf: &GuardDnf| {
+        let mut h = DefaultHasher::new();
+        dnf.hash(&mut h);
+        h.finish()
+    };
+
+    let mut absorbed = GuardDnf::from_conjunction([truthy("a"), truthy("b")]);
+    absorbed.union_absorbing(GuardDnf::from_conjunction([truthy("a")]));
+    let direct = GuardDnf::from_conjunction([truthy("a")]);
+    sim_assert_eq!(have: &absorbed, want: &direct);
+    sim_assert_eq!(have: hash_of(&absorbed), want: hash_of(&direct));
+
+    let mut resolved = GuardDnf::from_conjunction([truthy("a")]);
+    resolved.union_absorbing(GuardDnf::from_conjunction([truthy("a").negated()]));
+    sim_assert_eq!(have: &resolved, want: &GuardDnf::unconditional());
+    sim_assert_eq!(have: hash_of(&resolved), want: hash_of(&GuardDnf::unconditional()));
+}

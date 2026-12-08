@@ -124,13 +124,18 @@ impl ValidityAtom {
         if let Some(ok) = &ok {
             value_paths.extend(ok.value_paths());
         }
+        let value_paths = if value_paths.is_empty() {
+            empty_value_paths()
+        } else {
+            Arc::new(value_paths)
+        };
         Self(Arc::new(AtomNode {
             key: hasher.finish(),
             reach,
             exact_reach,
             ok,
             lowered,
-            value_paths: Arc::new(value_paths),
+            value_paths,
         }))
     }
 
@@ -168,24 +173,48 @@ impl ValidityAtom {
         &self.0.lowered
     }
 
-    fn map_value_paths<F>(&self, map: &mut F) -> Self
+    fn map_value_paths_changed<F>(&self, map: &mut F) -> (Self, bool)
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
         let LoweredEffect { reach, ok } = &self.0.lowered;
-        let mapped = Self::with_lowered(
-            self.0.reach.clone().map_value_paths(map),
-            self.0.exact_reach,
-            self.0.ok.clone().map(|ok| ok.map_value_paths(map)),
-            LoweredEffect {
-                reach: reach.clone().map(|reach| reach.map_value_paths(map)),
-                ok: ok.clone().map(|ok| ok.map_value_paths(map)),
-            },
-        );
-        if mapped == *self {
-            return self.clone();
+        let (mapped_reach, reach_changed) = self.0.reach.map_paths_changed(map, None);
+        let (mapped_ok, ok_changed) = match &self.0.ok {
+            Some(predicate) => {
+                let (mapped, changed) = predicate.map_paths_changed(map, None);
+                (Some(mapped), changed)
+            }
+            None => (None, false),
+        };
+        let (lowered_reach, lowered_reach_changed) = match reach {
+            Some(guard) => {
+                let (mapped, changed) = guard.clone().map_value_paths_changed(map);
+                (Some(mapped), changed)
+            }
+            None => (None, false),
+        };
+        let (lowered_ok, lowered_ok_changed) = match ok {
+            Some(guard) => {
+                let (mapped, changed) = guard.clone().map_value_paths_changed(map);
+                (Some(mapped), changed)
+            }
+            None => (None, false),
+        };
+        if !(reach_changed || ok_changed || lowered_reach_changed || lowered_ok_changed) {
+            return (self.clone(), false);
         }
-        mapped
+        (
+            Self::with_lowered(
+                mapped_reach,
+                self.0.exact_reach,
+                mapped_ok,
+                LoweredEffect {
+                    reach: lowered_reach,
+                    ok: lowered_ok,
+                },
+            ),
+            true,
+        )
     }
 }
 
@@ -534,7 +563,8 @@ impl Validity {
         for atom in &atoms {
             atom.key().hash(&mut hasher);
         }
-        let value_paths = combine_value_paths(anchor.as_ref(), &atoms);
+        let value_paths =
+            combine_value_paths(anchor.as_ref().map(|node| &node.0.value_paths), &atoms);
         Self(Arc::new(ValidityNode {
             key: hasher.finish(),
             anchor,
@@ -650,6 +680,16 @@ impl Validity {
         self.map_value_paths_in(map, &mut ValidityMapping::default())
     }
 
+    #[must_use]
+    pub(crate) fn map_value_paths_changed<F>(&self, map: &mut F) -> (Self, bool)
+    where
+        F: FnMut(ValuesPath) -> ValuesPath,
+    {
+        let mapped = self.map_value_paths(map);
+        let changed = !mapped.ptr_eq(self);
+        (mapped, changed)
+    }
+
     /// [`Self::map_value_paths`] for one deterministic mapping applied across many facts: `mapped`
     /// keeps each rewritten node so shared chains are rewritten once and stay shared.
     #[must_use]
@@ -677,7 +717,12 @@ impl Validity {
             pending.push(ancestor);
         }
         for ancestor in pending.into_iter().rev() {
-            let rewritten = ancestor.map_anchored_paths(anchor, map);
+            let anchor_changed = match (&anchor, ancestor.anchor()) {
+                (None, None) => false,
+                (Some(mapped_anchor), Some(original)) => !mapped_anchor.ptr_eq(original),
+                _ => true,
+            };
+            let (rewritten, _) = ancestor.map_anchored_paths_changed(anchor, anchor_changed, map);
             mapped.0.insert(
                 Arc::as_ptr(&ancestor.0),
                 (ancestor.clone(), rewritten.clone()),
@@ -693,21 +738,37 @@ impl Validity {
         move |node| node.map_value_paths_in(&mut map, &mut mapped)
     }
 
-    fn map_anchored_paths(
+    fn map_anchored_paths_changed(
         &self,
         anchor: Option<Self>,
+        anchor_changed: bool,
         map: &mut impl FnMut(ValuesPath) -> ValuesPath,
-    ) -> Self {
-        let atoms = self
-            .atoms()
-            .iter()
-            .map(|atom| atom.map_value_paths(map))
-            .collect();
+    ) -> (Self, bool) {
+        let mut atoms: Option<Vec<ValidityAtom>> = None;
+        for (index, atom) in self.atoms().iter().enumerate() {
+            let (mapped, changed) = atom.map_value_paths_changed(map);
+            if changed {
+                let vec = atoms.get_or_insert_with(|| {
+                    let mut prefix = Vec::with_capacity(self.atoms().len());
+                    if let Some(unchanged) = self.atoms().get(..index) {
+                        prefix.extend(unchanged.iter().cloned());
+                    }
+                    prefix
+                });
+                vec.push(mapped);
+            } else if let Some(vec) = &mut atoms {
+                vec.push(mapped);
+            }
+        }
+        if !anchor_changed && atoms.is_none() {
+            return (self.clone(), false);
+        }
+        let atoms = atoms.unwrap_or_else(|| self.atoms().to_vec());
         let mapped = Self::new(anchor, atoms);
         if mapped == *self {
-            self.clone()
+            (self.clone(), false)
         } else {
-            mapped
+            (mapped, true)
         }
     }
 
@@ -736,39 +797,60 @@ fn empty_value_paths() -> Arc<BTreeSet<ValuesPath>> {
 }
 
 fn combine_value_paths(
-    anchor: Option<&Validity>,
+    anchor: Option<&Arc<BTreeSet<ValuesPath>>>,
     atoms: &[ValidityAtom],
 ) -> Arc<BTreeSet<ValuesPath>> {
     match (anchor, atoms) {
         (None, []) => empty_value_paths(),
         (None, [only]) => Arc::clone(only.value_paths_arc()),
-        (Some(anchor), []) => Arc::clone(&anchor.0.value_paths),
+        (Some(anchor), []) => Arc::clone(anchor),
         (Some(anchor), atoms) => {
-            if atoms
-                .iter()
-                .all(|atom| atom.value_paths_arc().is_subset(&anchor.0.value_paths))
-            {
-                return Arc::clone(&anchor.0.value_paths);
-            }
-            let mut merged = BTreeSet::clone(&anchor.0.value_paths);
+            let mut missing: Vec<ValuesPath> = Vec::new();
             for atom in atoms {
-                merged.extend(atom.value_paths_arc().iter().cloned());
+                let paths = atom.value_paths_arc();
+                if paths.is_empty() || Arc::ptr_eq(paths, anchor) {
+                    continue;
+                }
+                for path in paths.iter() {
+                    if !anchor.contains(path) {
+                        missing.push(path.clone());
+                    }
+                }
+            }
+            if missing.is_empty() {
+                return Arc::clone(anchor);
+            }
+            let mut merged = BTreeSet::clone(anchor);
+            for path in missing {
+                merged.insert(path);
             }
             Arc::new(merged)
         }
         (None, atoms) => {
-            if let Some((first, rest)) = atoms.split_first()
-                && rest
-                    .iter()
-                    .all(|atom| atom.value_paths_arc().is_subset(first.value_paths_arc()))
-            {
-                return Arc::clone(first.value_paths_arc());
+            if let Some((first, rest)) = atoms.split_first() {
+                let first_paths = first.value_paths_arc();
+                let mut missing: Vec<ValuesPath> = Vec::new();
+                for atom in rest {
+                    let paths = atom.value_paths_arc();
+                    if paths.is_empty() || Arc::ptr_eq(paths, first_paths) {
+                        continue;
+                    }
+                    for path in paths.iter() {
+                        if !first_paths.contains(path) {
+                            missing.push(path.clone());
+                        }
+                    }
+                }
+                if missing.is_empty() {
+                    return Arc::clone(first_paths);
+                }
+                let mut merged = BTreeSet::clone(first_paths);
+                for path in missing {
+                    merged.insert(path);
+                }
+                return Arc::new(merged);
             }
-            let mut merged = BTreeSet::new();
-            for atom in atoms {
-                merged.extend(atom.value_paths_arc().iter().cloned());
-            }
-            Arc::new(merged)
+            empty_value_paths()
         }
     }
 }

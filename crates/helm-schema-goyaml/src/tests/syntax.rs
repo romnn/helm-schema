@@ -1,5 +1,5 @@
 use color_eyre::eyre;
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use test_util::prelude::sim_assert_eq;
 
 use crate::{Event, Reader, Syntax, Token, TokenKind};
@@ -111,5 +111,83 @@ fn push_str_syntax_matches_step_syntax_across_windows_boms_and_errors() {
         &multi_utf8_boundary,
     ] {
         sim_assert_eq!(have: observe_str(sample), want: observe_chars(sample));
+    }
+}
+
+fn strip_scalar_text(
+    (mut tokens, mut events): (Vec<Token>, Vec<Event>),
+) -> (Vec<Token>, Vec<Event>) {
+    for token in &mut tokens {
+        if let TokenKind::Scalar { value, .. } = &mut token.kind {
+            value.clear();
+        }
+    }
+    for event in &mut events {
+        if let crate::EventKind::Scalar { value, .. } = &mut event.kind {
+            value.clear();
+        }
+    }
+    (tokens, events)
+}
+
+fn observe_syntax_only(input: &str) -> Result<(Vec<Token>, Vec<Event>), crate::Error> {
+    let mut reader = Reader::syntax_only();
+    let mut tokens = Vec::new();
+    let mut events = Vec::new();
+    let mut observer = |syntax: Syntax<'_>| {
+        match syntax {
+            Syntax::Token(token) => tokens.push(token.clone()),
+            Syntax::Event(event) => events.push(event.clone()),
+        }
+        Ok(())
+    };
+    reader.push_str_syntax(input, &mut observer)?;
+    reader.finish_syntax(&mut observer)?;
+    Ok((tokens, events))
+}
+
+#[test]
+fn syntax_only_matches_default_tokens_events_and_errors() {
+    let long_block = formatdoc! {"
+        plain: {v}
+        block: |+
+          {b}
+
+          tail
+        folded: >-
+          one
+          two
+    ", v = "v".repeat(600), b = "b".repeat(520)};
+    let quoted_doc = indoc! {r#"
+        single: 'it''s
+          folded   space'
+        double: "line\n\t\x41\u00e9\
+          next"
+        anchored: &a [1, *a]
+        tagged: !!str 123
+    "#};
+    let bad_hex = indoc! {r#"
+        a: "\xZZ"
+    "#};
+    let bad_tab = format!("a: hello{nl}\tworld{nl}", nl = '\n');
+    let bad_escape = indoc! {r#"
+        a: "\q"
+    "#};
+    for sample in [
+        "",
+        "a: 1\n",
+        quoted_doc,
+        &long_block,
+        bad_hex,
+        &bad_tab,
+        bad_escape,
+    ] {
+        let want = observe_chars(sample).map(strip_scalar_text);
+        let have = observe_syntax_only(sample);
+        sim_assert_eq!(have: have, want: want);
+        sim_assert_eq!(
+            have: crate::unmarshal(sample.as_bytes()),
+            want: crate::read_document(sample.as_bytes()).map(|doc| doc.value)
+        );
     }
 }

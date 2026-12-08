@@ -13,15 +13,24 @@ use helm_schema_json_schema_walk::{
 use serde_json::Value;
 
 use crate::{
-    DefinitionOrigin, has_reference_scope, normalize_logical_schema_at_scoped,
-    protected_reference_targets, value_address,
+    DefinitionOrigin, ExactValueBucket, has_reference_scope, normalize_logical_schema_at_scoped,
+    protected_reference_targets_with_scope, value_address,
 };
 
 const DOCUMENT: usize = 0;
 
 /// Compacts private draft-07 decisions and shares exact bodies after canonicalizing references.
+#[cfg(test)]
 pub(crate) fn compact(schema: &mut Value, anonymous: &BTreeMap<String, Vec<DefinitionOrigin>>) {
     compact_with_canonical_junctions_with_mode(schema, anonymous, false, false, true);
+}
+
+pub(crate) fn compact_with_scope(
+    schema: &mut Value,
+    anonymous: &BTreeMap<String, Vec<DefinitionOrigin>>,
+    has_scoped: bool,
+) {
+    compact_with_canonical_junctions_with_mode(schema, anonymous, false, false, has_scoped);
 }
 
 #[allow(
@@ -71,28 +80,31 @@ pub(crate) fn compact_with_canonical_junctions_with_mode(
     tracing::Span::current().record("definitions", graph.vertices.len() - 1);
 
     let hasher = RandomState::new();
-    let mut interned = AHashMap::<(DefinitionsKeyword, u64), Vec<usize>>::new();
+    let mut interned = AHashMap::<(DefinitionsKeyword, u64), ExactValueBucket<usize>>::new();
     let mut representatives = (0..graph.vertices.len()).collect::<Vec<_>>();
     let mut removed = Vec::new();
+    let mut extracted = ExtractedBodies::take(schema, &graph);
+    let bodies = &mut extracted.bodies;
     for id in order {
         let Some(definition) = graph.shareable(id) else {
             if let Some(meanings) = &mut meanings
                 && let Some(definition) = graph.definition(id)
-                && let (Some(reference), Some(body)) =
-                    (&definition.reference, definition.body(schema))
+                && let (Some(reference), Some(body)) = (
+                    &definition.reference,
+                    bodies.get(id).and_then(Option::as_ref),
+                )
             {
                 meanings.define(&mut body.clone(), reference);
             }
             continue;
         };
-        let Some(slot) = definition.body_mut(schema) else {
+        let Some(mut body) = bodies.get_mut(id).and_then(Option::take) else {
             continue;
         };
-        let mut body = std::mem::take(slot);
         if boolean_decisions {
             compact_boolean_decision(&mut body);
         }
-        if !removed.is_empty() {
+        if !removed.is_empty() && graph.needs_body_rewrite(id, &representatives) {
             graph.rewrite_references(&mut body, &representatives, false, has_scoped);
         }
         if canonical_junctions {
@@ -110,56 +122,189 @@ pub(crate) fn compact_with_canonical_junctions_with_mode(
             .and_then(|reference| graph.references.get(reference).copied())
             .filter(|target| graph.shareable(*target).is_some());
         let equivalent = alias.or_else(|| {
-            let fingerprint = hasher.hash_one(&body);
-            let bucket = interned
-                .entry((definition.container, fingerprint))
-                .or_default();
-            let equivalent = bucket.iter().copied().find(|&candidate| {
-                graph
-                    .definition(candidate)
-                    .and_then(|definition| definition.body(schema))
-                    == Some(&body)
-            });
-            if equivalent.is_none() {
-                bucket.push(id);
-            }
-            equivalent
+            intern_equivalent_body(
+                id,
+                definition.container,
+                &body,
+                bodies,
+                &hasher,
+                &mut interned,
+            )
         });
         if let Some(canonical) = equivalent.and_then(|id| representatives.get(id).copied())
             && let Some(representative) = representatives.get_mut(id)
         {
             *representative = canonical;
             removed.push(id);
-        } else if let Some(slot) = definition.body_mut(schema) {
-            *slot = body;
+        } else if let Some(slot) = bodies.get_mut(id) {
+            *slot = Some(body);
         }
     }
     tracing::Span::current().record("removed", removed.len());
-    if let Some(meanings) = &mut meanings {
-        reduce_root_meanings(schema, meanings);
-    }
-    if !removed.is_empty() {
-        for id in removed {
-            if let Some(definition) = graph.definition(id) {
-                definition.remove(schema);
-            }
+    extracted.finish(
+        schema,
+        &graph,
+        meanings.as_mut(),
+        &representatives,
+        !removed.is_empty(),
+        has_scoped,
+    );
+}
+
+struct ExtractedBodies {
+    bodies: Vec<Option<Value>>,
+    had_defs: bool,
+    had_dollar_defs: bool,
+}
+
+impl ExtractedBodies {
+    fn take(schema: &mut Value, graph: &DefinitionGraph) -> Self {
+        let (bodies, had_defs, had_dollar_defs) = extract_definition_bodies(schema, graph);
+        Self {
+            bodies,
+            had_defs,
+            had_dollar_defs,
         }
-        graph.rewrite_references(schema, &representatives, true, has_scoped);
+    }
+
+    fn finish(
+        mut self,
+        schema: &mut Value,
+        graph: &DefinitionGraph,
+        meanings: Option<&mut equivalence::Equivalence>,
+        representatives: &[usize],
+        any_removed: bool,
+        has_scoped: bool,
+    ) {
+        if self.had_dollar_defs {
+            restore_container_bodies(schema, graph, &mut self.bodies, DefinitionsKeyword::Defs);
+        }
+        if let Some(meanings) = meanings {
+            visit_subschemas_mut(schema, ReferenceSiblings::Skip, &mut |child| {
+                meanings.reduce(child, false);
+            });
+        }
+        if self.had_defs {
+            restore_container_bodies(
+                schema,
+                graph,
+                &mut self.bodies,
+                DefinitionsKeyword::Definitions,
+            );
+        }
+        if any_removed {
+            graph.rewrite_references(schema, representatives, true, has_scoped);
+        }
     }
 }
 
-fn reduce_root_meanings(schema: &mut Value, meanings: &mut equivalence::Equivalence) {
+fn intern_equivalent_body(
+    id: usize,
+    container: DefinitionsKeyword,
+    body: &Value,
+    bodies: &[Option<Value>],
+    hasher: &RandomState,
+    interned: &mut AHashMap<(DefinitionsKeyword, u64), ExactValueBucket<usize>>,
+) -> Option<usize> {
+    let fingerprint = hasher.hash_one(body);
+    match interned.entry((container, fingerprint)) {
+        std::collections::hash_map::Entry::Occupied(mut entry) => {
+            let found =
+                entry.get().as_slice().iter().copied().find(|&candidate| {
+                    bodies.get(candidate).and_then(Option::as_ref) == Some(body)
+                });
+            if found.is_none() {
+                entry.get_mut().push(id);
+            }
+            found
+        }
+        std::collections::hash_map::Entry::Vacant(entry) => {
+            entry.insert(ExactValueBucket::One(id));
+            None
+        }
+    }
+}
+
+fn extract_definition_bodies(
+    schema: &mut Value,
+    graph: &DefinitionGraph,
+) -> (Vec<Option<Value>>, bool, bool) {
+    let mut bodies: Vec<Option<Value>> = vec![None; graph.vertices.len()];
     let Some(root) = schema.as_object_mut() else {
-        return;
+        return (bodies, false, false);
     };
-    let definitions = root.remove("definitions");
-    visit_subschemas_mut(schema, ReferenceSiblings::Skip, &mut |child| {
-        meanings.reduce(child, false);
-    });
-    if let Some(definitions) = definitions
-        && let Some(root) = schema.as_object_mut()
-    {
-        root.insert("definitions".into(), definitions);
+    let take_map = |root: &mut serde_json::Map<String, Value>, key: &str| {
+        root.remove(key).and_then(|value| match value {
+            Value::Object(map) => Some(map),
+            other => {
+                root.insert(key.to_owned(), other);
+                None
+            }
+        })
+    };
+    let mut defs_map = take_map(root, "definitions");
+    let mut dollar_defs_map = take_map(root, "$defs");
+    let had_defs = defs_map.is_some();
+    let had_dollar_defs = dollar_defs_map.is_some();
+    let sorted = map_is_always_sorted();
+    let mut defs_iter = defs_map.take().map(IntoIterator::into_iter);
+    let mut dollar_iter = dollar_defs_map.take().map(IntoIterator::into_iter);
+    if sorted {
+        for (id, vertex) in graph.vertices.iter().enumerate() {
+            let Some(definition) = &vertex.definition else {
+                continue;
+            };
+            let iter = match definition.container {
+                DefinitionsKeyword::Definitions => defs_iter.as_mut(),
+                DefinitionsKeyword::Defs => dollar_iter.as_mut(),
+            };
+            if let Some((_, body)) = iter.and_then(Iterator::next)
+                && let Some(slot) = bodies.get_mut(id)
+            {
+                *slot = Some(body);
+            }
+        }
+    } else {
+        let mut defs_by_name: AHashMap<String, Value> = defs_iter.into_iter().flatten().collect();
+        let mut dollar_by_name: AHashMap<String, Value> =
+            dollar_iter.into_iter().flatten().collect();
+        for (id, vertex) in graph.vertices.iter().enumerate() {
+            let Some(definition) = &vertex.definition else {
+                continue;
+            };
+            let map = match definition.container {
+                DefinitionsKeyword::Definitions => &mut defs_by_name,
+                DefinitionsKeyword::Defs => &mut dollar_by_name,
+            };
+            if let Some(body) = map.remove(&definition.name)
+                && let Some(slot) = bodies.get_mut(id)
+            {
+                *slot = Some(body);
+            }
+        }
+    }
+    (bodies, had_defs, had_dollar_defs)
+}
+
+fn restore_container_bodies(
+    schema: &mut Value,
+    graph: &DefinitionGraph,
+    bodies: &mut [Option<Value>],
+    container: DefinitionsKeyword,
+) {
+    let mut map = serde_json::Map::new();
+    for (id, vertex) in graph.vertices.iter().enumerate() {
+        let Some(definition) = &vertex.definition else {
+            continue;
+        };
+        if definition.container == container
+            && let Some(body) = bodies.get_mut(id).and_then(Option::take)
+        {
+            map.insert(definition.name.clone(), body);
+        }
+    }
+    if let Some(root) = schema.as_object_mut() {
+        root.insert(container.as_str().to_owned(), Value::Object(map));
     }
 }
 
@@ -211,25 +356,6 @@ struct Definition {
     reference: Option<String>,
 }
 
-impl Definition {
-    fn body<'schema>(&self, schema: &'schema Value) -> Option<&'schema Value> {
-        schema.get(self.container.as_str())?.get(&self.name)
-    }
-
-    fn body_mut<'schema>(&self, schema: &'schema mut Value) -> Option<&'schema mut Value> {
-        schema.get_mut(self.container.as_str())?.get_mut(&self.name)
-    }
-
-    fn remove(&self, schema: &mut Value) {
-        if let Some(definitions) = schema
-            .get_mut(self.container.as_str())
-            .and_then(Value::as_object_mut)
-        {
-            definitions.remove(&self.name);
-        }
-    }
-}
-
 #[derive(Default)]
 struct Vertex {
     definition: Option<Definition>,
@@ -241,6 +367,7 @@ struct Vertex {
 struct DefinitionGraph {
     vertices: Vec<Vertex>,
     references: AHashMap<String, usize>,
+    has_alias_spelling: bool,
 }
 
 impl DefinitionGraph {
@@ -253,11 +380,12 @@ impl DefinitionGraph {
         let protected = if plain_refs_only {
             None
         } else {
-            Some(protected_reference_targets(schema)?)
+            Some(protected_reference_targets_with_scope(schema, has_scoped)?)
         };
         let mut graph = Self {
             vertices: vec![Vertex::default()],
             references: AHashMap::new(),
+            has_alias_spelling: false,
         };
         let mut names = AHashMap::<DefinitionsKeyword, AHashMap<&str, usize>>::new();
         let mut locations = AHashMap::new();
@@ -267,6 +395,13 @@ impl DefinitionGraph {
             else {
                 continue;
             };
+            let other_container = match container {
+                DefinitionsKeyword::Definitions => DefinitionsKeyword::Defs,
+                DefinitionsKeyword::Defs => DefinitionsKeyword::Definitions,
+            };
+            let other_definitions = schema
+                .get(other_container.as_str())
+                .and_then(Value::as_object);
             let mut ordered;
             let entries: Vec<(&String, &Value)> = if sorted_maps {
                 definitions.iter().collect()
@@ -284,13 +419,7 @@ impl DefinitionGraph {
                 let address = value_address(body);
                 locations.insert(address, id);
                 namespace.insert(name.as_str(), id);
-                let ambiguous = DefinitionsKeyword::ALL.into_iter().any(|other| {
-                    other != container
-                        && schema
-                            .get(other.as_str())
-                            .and_then(|map| map.get(name))
-                            .is_some()
-                });
+                let ambiguous = other_definitions.is_some_and(|map| map.contains_key(name));
                 graph.vertices.push(Vertex {
                     definition: Some(Definition {
                         container,
@@ -327,6 +456,16 @@ impl DefinitionGraph {
         self.vertices.get(id)?.definition.as_ref()
     }
 
+    fn needs_body_rewrite(&self, id: usize, representatives: &[usize]) -> bool {
+        self.has_alias_spelling
+            || self.vertices.get(id).is_some_and(|vertex| {
+                vertex
+                    .edges
+                    .iter()
+                    .any(|&child| representatives.get(child) != Some(&child))
+            })
+    }
+
     fn shareable(&self, id: usize) -> Option<&Definition> {
         let vertex = self.vertices.get(id)?;
         if vertex.protected {
@@ -351,11 +490,24 @@ impl DefinitionGraph {
             at_root,
             scoped,
         } = source;
-        let is_pure_ref = if let Some(object) = schema.as_object() {
-            object.len() == 1 && object.contains_key("$ref")
+        let (is_pure_ref, pure_ref_str) = if let Some(object) = schema.as_object()
+            && object.len() == 1
+            && let Some((key, val)) = object.iter().next()
+            && key == "$ref"
+        {
+            (true, val.as_str())
         } else {
-            false
+            (false, None)
         };
+        if is_pure_ref
+            && !scoped
+            && let Some(reference) = pure_ref_str
+            && let Some(&target) = self.references.get(reference)
+        {
+            self.vertices.get_mut(id)?.edges.push(target);
+            self.vertices.get_mut(target)?.incoming.push(id);
+            return Some(());
+        }
         let scoped = if is_pure_ref {
             scoped
         } else {
@@ -368,43 +520,20 @@ impl DefinitionGraph {
             if scoped {
                 self.vertices.get_mut(id)?.protected = true;
             }
-            if has_scoped
+            if (at_root || has_scoped)
                 && (schema.get("$dynamicRef").is_some() || schema.get("$recursiveRef").is_some())
             {
                 return None;
             }
             scoped
         };
-        if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
-            let target = if let Some(target) = definition_target(reference, names) {
-                let Target { id, suffix } = target;
-                let vertex = self.vertices.get_mut(id)?;
-                if suffix || scoped || !is_pure_ref {
-                    vertex.protected = true;
-                } else {
-                    if !self.references.contains_key(reference) {
-                        self.references.insert(reference.to_string(), id);
-                    }
-                    let definition = vertex.definition.as_mut()?;
-                    if definition
-                        .reference
-                        .as_deref()
-                        .is_none_or(|old| reference < old)
-                    {
-                        definition.reference = Some(reference.to_string());
-                    }
-                }
-                id
-            } else {
-                let fragment = local_reference_fragment(reference)?;
-                if fragment.is_empty() || fragment.starts_with('/') {
-                    DOCUMENT
-                } else {
-                    return None;
-                }
-            };
-            self.vertices.get_mut(id)?.edges.push(target);
-            self.vertices.get_mut(target)?.incoming.push(id);
+        let reference = if is_pure_ref {
+            pure_ref_str
+        } else {
+            schema.get("$ref").and_then(Value::as_str)
+        };
+        if let Some(reference) = reference {
+            self.record_reference(reference, id, scoped, is_pure_ref, names)?;
             if is_pure_ref {
                 return Some(());
             }
@@ -426,6 +555,51 @@ impl DefinitionGraph {
             });
         });
         complete
+    }
+
+    fn record_reference(
+        &mut self,
+        reference: &str,
+        id: usize,
+        scoped: bool,
+        is_pure_ref: bool,
+        names: &AHashMap<DefinitionsKeyword, AHashMap<&str, usize>>,
+    ) -> Option<()> {
+        let target = if let Some(target) = definition_target(reference, names) {
+            let Target { id, suffix } = target;
+            let vertex = self.vertices.get_mut(id)?;
+            if suffix || scoped || !is_pure_ref {
+                vertex.protected = true;
+            } else {
+                if !self.references.contains_key(reference) {
+                    self.references.insert(reference.to_string(), id);
+                }
+                let definition = vertex.definition.as_mut()?;
+                match definition.reference.as_deref() {
+                    Some(old) if old != reference => {
+                        self.has_alias_spelling = true;
+                        if reference < old {
+                            definition.reference = Some(reference.to_string());
+                        }
+                    }
+                    None => {
+                        definition.reference = Some(reference.to_string());
+                    }
+                    Some(_) => {}
+                }
+            }
+            id
+        } else {
+            let fragment = local_reference_fragment(reference)?;
+            if fragment.is_empty() || fragment.starts_with('/') {
+                DOCUMENT
+            } else {
+                return None;
+            }
+        };
+        self.vertices.get_mut(id)?.edges.push(target);
+        self.vertices.get_mut(target)?.incoming.push(id);
+        Some(())
     }
 
     fn finish_order(&self) -> Vec<usize> {
@@ -509,9 +683,10 @@ impl DefinitionGraph {
         if !at_root && has_scoped && has_reference_scope(schema) {
             return;
         }
-        if let Some(object) = schema.as_object_mut()
+        if let Value::Object(object) = schema
             && object.len() == 1
-            && let Some(Value::String(reference)) = object.get_mut("$ref")
+            && let Some((key, Value::String(reference))) = object.iter_mut().next()
+            && key == "$ref"
         {
             if let Some(&target) = self.references.get(reference.as_str())
                 && let Some(&representative) = representatives.get(target)
@@ -569,8 +744,11 @@ fn definition_target(
 
 fn pure_reference(schema: &Value) -> Option<&str> {
     let object = schema.as_object()?;
-    (object.len() == 1).then_some(())?;
-    object.get("$ref")?.as_str()
+    if object.len() != 1 {
+        return None;
+    }
+    let (key, value) = object.iter().next()?;
+    (key == "$ref").then(|| value.as_str())?
 }
 
 #[cfg(test)]

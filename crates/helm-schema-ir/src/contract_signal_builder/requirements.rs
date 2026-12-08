@@ -4,10 +4,10 @@ use super::contract_rows::{MemberAccessKey, ScopedMemberAccess};
 
 use super::conditional_overlays::RowGuardQueries;
 use super::{
-    BTreeMap, BTreeSet, ConditionalGuard, ContractPathAccumulator, ContractRequirementImplication,
-    ContractRequirementTarget, FailValueRequirement, Guard, GuardDnf, GuardValue,
-    MemberAccessConditions, Predicate, TruthCondition, ValuesPath, member_local_truthy_selector,
-    path_accumulator, path_contains_wildcard, predicate_to_guard,
+    AHashMap, BTreeMap, BTreeSet, ConditionalGuard, ContractPathAccumulator,
+    ContractRequirementImplication, ContractRequirementTarget, FailValueRequirement, Guard,
+    GuardDnf, GuardValue, MemberAccessConditions, Predicate, TruthCondition, ValuesPath,
+    member_local_truthy_selector, path_accumulator, path_contains_wildcard, predicate_to_guard,
     remove_redundant_approximate_conditions,
 };
 
@@ -21,7 +21,7 @@ use super::{
     reason = "keeping this semantic operation together makes its state transitions easier to audit"
 )]
 pub(super) fn record_fail_conjunction(
-    paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
     terminal_clauses: &mut Vec<Vec<ConditionalGuard>>,
     capture: &crate::observed_facts::FailCapture,
     range_modes: &crate::range_modes::RangeModes,
@@ -441,7 +441,7 @@ pub(super) fn record_fail_conjunction(
 }
 
 fn record_required_patterns(
-    paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
     failure: &Predicate,
 ) {
     for predicate in entailed_patterns(failure, false) {
@@ -531,7 +531,7 @@ fn entailed_patterns_memo<'a>(
 }
 
 pub(super) fn record_range_key_prefix_requirement(
-    paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
     conjunction: &[Predicate],
 ) -> bool {
     let prefixes = conjunction
@@ -619,7 +619,7 @@ pub(super) fn record_range_key_prefix_requirement(
 /// `ingressRoute` keys). Bounded to a single key-pattern conjunct with no
 /// other member-scoped tests; anything richer abstains.
 pub(super) fn record_range_key_matches_requirement(
-    paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
     conjunction: &[Predicate],
 ) -> bool {
     fn key_match(predicate: &Predicate) -> Option<(bool, &helm_schema_core::ValuesPath, &str)> {
@@ -883,7 +883,7 @@ pub(super) fn complements_requirement(
     reason = "keeping this semantic operation together makes its state transitions easier to audit"
 )]
 pub(super) fn record_value_requirement_capture(
-    paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
     capture: &crate::observed_facts::FailCapture,
     path: &str,
     mut requirement: FailValueRequirement,
@@ -1801,7 +1801,7 @@ pub(super) fn requirements_from_holding(
     reason = "keeping this semantic operation together makes its state transitions easier to audit"
 )]
 pub(super) fn record_member_access_capture(
-    paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
     capture: &crate::observed_facts::FailCapture,
     target: &ValuesPath,
     handled_kinds: &BTreeSet<String>,
@@ -2162,7 +2162,7 @@ fn guard_implies_present_at(guard: &ConditionalGuard, path: &helm_schema_core::V
 }
 
 pub(super) fn record_member_access_implications(
-    paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
     terminal_clauses: &mut Vec<Vec<ConditionalGuard>>,
 ) {
     // Helm rebuilds a MISSING or null dependency values root from the
@@ -2177,7 +2177,7 @@ pub(super) fn record_member_access_implications(
         .filter(|(_, acc)| acc.facts.facts.accepted_dependency_values_root_fragment)
         .map(|(path, _)| path.clone())
         .collect();
-    let pending = paths
+    let mut pending = paths
         .iter_mut()
         .filter(|(path, acc)| {
             !acc.member_access_conditions.is_empty() && !values_path_has_wildcard(path)
@@ -2189,6 +2189,7 @@ pub(super) fn record_member_access_implications(
             )
         })
         .collect::<Vec<_>>();
+    pending.sort_unstable_by(|left, right| left.0.cmp(&right.0));
     let union_guards = |scoped: BTreeMap<_, Vec<GuardDnf>>| -> ScopedMemberAccess {
         scoped
             .into_iter()

@@ -1,5 +1,7 @@
 //! Scalar resolution from go-yaml v2.4.3 `resolve.go`.
 
+use std::borrow::Cow;
+
 use base64::Engine as _;
 
 use crate::{Error, ErrorKind, Value};
@@ -91,7 +93,11 @@ fn infer(tag: &str, input: &str) -> (&'static str, Value) {
             if (tag.is_empty() || tag == "timestamp") && timestamp(input) {
                 return ("timestamp", Value::String(input.to_owned()));
             }
-            let plain = input.replace('_', "");
+            let plain: Cow<'_, str> = if input.as_bytes().contains(&b'_') {
+                Cow::Owned(input.replace('_', ""))
+            } else {
+                Cow::Borrowed(input)
+            };
             if let Some(value) = integer(&plain) {
                 return ("int", value);
             }
@@ -129,7 +135,12 @@ fn dot_float(input: &str) -> Option<f64> {
             return None;
         }
     }
-    let value = input.replace('_', "").parse::<f64>().ok()?;
+    let plain: Cow<'_, str> = if bytes.contains(&b'_') {
+        Cow::Owned(input.replace('_', ""))
+    } else {
+        Cow::Borrowed(input)
+    };
+    let value = plain.parse::<f64>().ok()?;
     value.is_finite().then_some(value)
 }
 

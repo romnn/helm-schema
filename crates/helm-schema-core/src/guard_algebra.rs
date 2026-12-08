@@ -124,6 +124,196 @@ fn u32_rank_mask(key: &[u32]) -> Option<u128> {
     Some(mask)
 }
 
+/// Bitmask of sorted literal ranks ordered identically to `Vec<u32>::cmp`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct LexMask(u128);
+
+impl PartialOrd for LexMask {
+    #[inline]
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for LexMask {
+    #[inline]
+    fn cmp(&self, other: &Self) -> Ordering {
+        let diff = self.0 ^ other.0;
+        if diff == 0 {
+            return Ordering::Equal;
+        }
+        let bit = diff.trailing_zeros();
+        if (self.0 >> bit) & 1 != 0 {
+            if (other.0 >> bit) == 0 {
+                Ordering::Greater
+            } else {
+                Ordering::Less
+            }
+        } else if (self.0 >> bit) == 0 {
+            Ordering::Less
+        } else {
+            Ordering::Greater
+        }
+    }
+}
+
+fn subsumed_u128_masks(survivors: &[LexMask], literal_count: usize) -> Vec<bool> {
+    let mut absorbed = vec![false; survivors.len()];
+    let Some(&LexMask(first)) = survivors.first() else {
+        return absorbed;
+    };
+    let first_len = first.count_ones();
+    if survivors
+        .iter()
+        .all(|&LexMask(mask)| mask.count_ones() == first_len)
+    {
+        return absorbed;
+    }
+    let mut counts = [0_usize; 128];
+    for &LexMask(mask) in survivors {
+        let mut bits = mask;
+        while bits != 0 {
+            let bit = bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            if let Some(count) = counts.get_mut(bit) {
+                *count += 1;
+            }
+        }
+    }
+    let mut by_size: Vec<(usize, u128, u32)> = survivors
+        .iter()
+        .enumerate()
+        .map(|(index, &LexMask(mask))| (index, mask, mask.count_ones()))
+        .collect();
+    by_size.sort_unstable_by_key(|&(_, _, len)| len);
+    let mut postings: Vec<Vec<u128>> = vec![Vec::new(); literal_count];
+    for (index, candidate, _) in by_size {
+        let mut found_subset = false;
+        let mut bits = candidate;
+        while bits != 0 {
+            let bit = bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            if let Some(bucket) = postings.get(bit)
+                && bucket.iter().any(|&sub| (sub & !candidate) == 0)
+            {
+                found_subset = true;
+                break;
+            }
+        }
+        if found_subset {
+            if let Some(slot) = absorbed.get_mut(index) {
+                *slot = true;
+            }
+            continue;
+        }
+        let mut best_bit = 0_usize;
+        let mut best_count = usize::MAX;
+        let mut bits = candidate;
+        while bits != 0 {
+            let bit = bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            let count = counts.get(bit).copied().unwrap_or(usize::MAX);
+            if count < best_count {
+                best_count = count;
+                best_bit = bit;
+            }
+        }
+        if let Some(bucket) = postings.get_mut(best_bit) {
+            bucket.push(candidate);
+        }
+    }
+    absorbed
+}
+
+fn minimize_ranked_u32_disjunction_mask(
+    keys: &[Vec<u32>],
+    atom_count: u32,
+) -> Option<Vec<Vec<u32>>> {
+    if atom_count > 64 {
+        return None;
+    }
+    if atom_count == 0 {
+        return keys.iter().all(Vec::is_empty).then(|| vec![Vec::new()]);
+    }
+    let pos_mask = if atom_count == 64 {
+        u128::from(u64::MAX)
+    } else {
+        (1_u128 << atom_count) - 1
+    };
+    let max_lit = atom_count * 2;
+    let mut live = ahash::AHashSet::<u128>::with_capacity(keys.len());
+    let mut pending = BTreeSet::<LexMask>::new();
+    for key in keys {
+        let mut mask = 0_u128;
+        for &rank in key {
+            if rank >= max_lit {
+                return None;
+            }
+            mask |= 1_u128 << rank;
+        }
+        if (mask & (mask >> atom_count) & pos_mask) != 0 {
+            return None;
+        }
+        if live.insert(mask) {
+            pending.insert(LexMask(mask));
+        }
+    }
+
+    // For a consistent conjunction `left`, every complementary partner `right > left` flips a
+    // positive literal `r` to `r + atom_count`. Visiting `r` from highest to lowest explores all
+    // possible partners in strictly increasing `LexMask` order.
+    while let Some(LexMask(left)) = pending.pop_first() {
+        if !live.contains(&left) {
+            continue;
+        }
+        let mut pos_bits = left & pos_mask;
+        while pos_bits != 0 {
+            let r = pos_bits.ilog2();
+            pos_bits ^= 1_u128 << r;
+            let right = left ^ (1_u128 << r) ^ (1_u128 << (r + atom_count));
+            if live.contains(&right) {
+                live.remove(&left);
+                live.remove(&right);
+                let common = left ^ (1_u128 << r);
+                if live.insert(common) {
+                    let mut neg_bits = (common >> atom_count) & pos_mask;
+                    while neg_bits != 0 {
+                        let q = neg_bits.trailing_zeros();
+                        neg_bits &= neg_bits - 1;
+                        let other = common ^ (1_u128 << (q + atom_count)) ^ (1_u128 << q);
+                        if live.contains(&other) {
+                            pending.insert(LexMask(other));
+                        }
+                    }
+                    pending.insert(LexMask(common));
+                }
+                break;
+            }
+        }
+    }
+
+    let mut survivors: Vec<LexMask> = live.into_iter().map(LexMask).collect();
+    survivors.sort_unstable();
+    if survivors.first() == Some(&LexMask(0)) {
+        return Some(vec![Vec::new()]);
+    }
+    let absorbed = subsumed_u128_masks(&survivors, max_lit as usize);
+    let mut out = Vec::with_capacity(survivors.len());
+    for (LexMask(mut mask), is_absorbed) in survivors.into_iter().zip(absorbed) {
+        if is_absorbed {
+            continue;
+        }
+        let mut row = Vec::with_capacity(mask.count_ones() as usize);
+        while mask != 0 {
+            let bit = mask.trailing_zeros();
+            mask &= mask - 1;
+            row.push(bit);
+        }
+        out.push(row);
+    }
+    Some(out)
+}
+
 /// Minimizes a disjunction whose literals are already dense `u32` ranks in exact
 /// `Predicate::cmp` order (`0..atom_count` positive, `atom_count..2*atom_count` negative).
 pub(crate) fn minimize_ranked_u32_disjunction(
@@ -134,6 +324,26 @@ pub(crate) fn minimize_ranked_u32_disjunction(
         key.windows(2)
             .all(|pair| matches!(pair, [left, right] if left < right))
     }));
+    if keys.len() <= 1 {
+        return keys;
+    }
+    let are_complementary = |left: &u32, right: &u32| left.abs_diff(*right) == atom_count;
+    if keys.len() == 2 {
+        return minimize_two_keys(keys, are_complementary);
+    }
+    if atom_count <= 64
+        && let Some(minimized) = minimize_ranked_u32_disjunction_mask(&keys, atom_count)
+    {
+        return minimized;
+    }
+    minimize_ranked_disjunction(keys, are_complementary, u32_rank_mask)
+}
+
+#[cfg(test)]
+pub(crate) fn minimize_ranked_u32_disjunction_reference(
+    keys: Vec<Vec<u32>>,
+    atom_count: u32,
+) -> Vec<Vec<u32>> {
     if keys.len() <= 1 {
         return keys;
     }

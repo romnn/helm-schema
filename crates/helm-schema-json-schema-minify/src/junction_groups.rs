@@ -3,12 +3,15 @@ use std::collections::{BTreeSet, hash_map};
 
 use ahash::{AHashMap, AHashSet};
 use helm_schema_json_schema_walk::{
-    DefinitionReferenceParts, GENERATED_DEFINITIONS, ReferenceSiblings, parse_definition_reference,
-    parse_definition_reference_parts, visit_subschemas, visit_subschemas_mut,
+    DefinitionReference, DefinitionReferenceParts, DefinitionsKeyword, GENERATED_DEFINITIONS,
+    ReferenceSiblings, parse_definition_reference_parts, visit_subschemas, visit_subschemas_mut,
 };
 use serde_json::{Value, json};
 
-use crate::{has_reference_scope, is_pure_ref_object, protected_reference_targets, value_address};
+use crate::{
+    FastStrMap, has_reference_scope, is_pure_ref_object, protected_reference_targets_with_scope,
+    value_address,
+};
 
 #[cfg(test)]
 #[path = "tests/junction_groups.rs"]
@@ -25,12 +28,17 @@ fn draft_07(schema: &Value) -> bool {
     )
 }
 
-#[tracing::instrument(skip_all)]
+#[cfg(test)]
 pub(crate) fn flatten_junctions(schema: &mut Value) {
+    flatten_junctions_with_scope(schema, true);
+}
+
+#[tracing::instrument(skip_all)]
+pub(crate) fn flatten_junctions_with_scope(schema: &mut Value, has_scoped: bool) {
     if !draft_07(schema) {
         return;
     }
-    let Some(protected) = protected_reference_targets(schema) else {
+    let Some(protected) = protected_reference_targets_with_scope(schema, has_scoped) else {
         return;
     };
     let container = GENERATED_DEFINITIONS.as_str();
@@ -41,13 +49,13 @@ pub(crate) fn flatten_junctions(schema: &mut Value) {
         .iter()
         .filter(|(_, body)| !protected.contains(&value_address(body)))
         .filter_map(|(name, body)| Some((name.clone(), (junction_keyword(body)?, 0))))
-        .collect::<AHashMap<_, _>>();
+        .collect::<FastStrMap<_, _>>();
     count_definition_uses(schema, &mut candidates);
     let mut selected = BTreeSet::new();
-    find_splices(schema, &protected, &candidates, &mut selected);
+    find_splices(schema, &protected, &candidates, has_scoped, &mut selected);
 
     // Keep map entries until the splices finish so other protected positions retain their addresses.
-    let mut removed = AHashMap::new();
+    let mut removed = FastStrMap::default();
     if let Some(definitions) = schema.get_mut(container).and_then(Value::as_object_mut) {
         for (name, body) in definitions {
             if selected.contains(name) {
@@ -55,7 +63,7 @@ pub(crate) fn flatten_junctions(schema: &mut Value) {
             }
         }
     }
-    splice_junctions(schema, &protected, &mut removed);
+    splice_junctions(schema, &protected, has_scoped, &mut removed);
     if let Some(definitions) = schema.get_mut(container).and_then(Value::as_object_mut) {
         for name in selected {
             if let Some(body) = removed.remove(&name) {
@@ -85,7 +93,26 @@ fn whole_definition_reference(node: &Value) -> Option<Cow<'_, str>> {
     (keyword == GENERATED_DEFINITIONS && suffix.is_empty()).then_some(name)
 }
 
-fn count_definition_uses(node: &Value, candidates: &mut AHashMap<String, (&'static str, usize)>) {
+fn count_definition_uses(node: &Value, candidates: &mut FastStrMap<String, (&'static str, usize)>) {
+    if let Some(object) = node.as_object()
+        && object.len() == 1
+        && let Some((key, val)) = object.iter().next()
+        && key == "$ref"
+    {
+        if let Some(reference) = val.as_str()
+            && let Some(DefinitionReferenceParts {
+                keyword,
+                name,
+                suffix,
+            }) = parse_definition_reference_parts(reference)
+            && keyword == GENERATED_DEFINITIONS
+            && suffix.is_empty()
+            && let Some((_, count)) = candidates.get_mut(name.as_ref())
+        {
+            *count += 1;
+        }
+        return;
+    }
     if let Some(name) = whole_definition_reference(node)
         && let Some((_, count)) = candidates.get_mut(name.as_ref())
     {
@@ -99,9 +126,13 @@ fn count_definition_uses(node: &Value, candidates: &mut AHashMap<String, (&'stat
 fn find_splices(
     node: &Value,
     protected: &AHashSet<usize>,
-    candidates: &AHashMap<String, (&'static str, usize)>,
+    candidates: &FastStrMap<String, (&'static str, usize)>,
+    has_scoped: bool,
     selected: &mut BTreeSet<String>,
 ) {
+    if is_pure_ref_object(node) {
+        return;
+    }
     for keyword in ["allOf", "anyOf"] {
         if let Some(array) = node.get(keyword)
             && !protected.contains(&value_address(array))
@@ -118,8 +149,8 @@ fn find_splices(
         }
     }
     visit_subschemas(node, ReferenceSiblings::Visit, &mut |child| {
-        if !has_reference_scope(child) {
-            find_splices(child, protected, candidates, selected);
+        if !has_scoped || !has_reference_scope(child) {
+            find_splices(child, protected, candidates, has_scoped, selected);
         }
     });
 }
@@ -127,8 +158,12 @@ fn find_splices(
 fn splice_junctions(
     node: &mut Value,
     protected: &AHashSet<usize>,
-    removed: &mut AHashMap<String, Value>,
+    has_scoped: bool,
+    removed: &mut FastStrMap<String, Value>,
 ) {
+    if is_pure_ref_object(node) {
+        return;
+    }
     for keyword in ["allOf", "anyOf"] {
         if let Some(array) = node.get_mut(keyword)
             && !protected.contains(&value_address(array))
@@ -153,15 +188,20 @@ fn splice_junctions(
         }
     }
     visit_subschemas_mut(node, ReferenceSiblings::Visit, &mut |child| {
-        if !has_reference_scope(child) {
-            splice_junctions(child, protected, removed);
+        if !has_scoped || !has_reference_scope(child) {
+            splice_junctions(child, protected, has_scoped, removed);
         }
     });
 }
 
-#[tracing::instrument(skip_all)]
+#[cfg(test)]
 pub(crate) fn share_reference_groups(schema: &mut Value) {
     share_groups_with_mode(schema, MIN_GROUPED_REFERENCES, false, true);
+}
+
+#[tracing::instrument(skip_all)]
+pub(crate) fn share_reference_groups_with_scope(schema: &mut Value, has_scoped: bool) {
+    share_groups_with_mode(schema, MIN_GROUPED_REFERENCES, false, has_scoped);
 }
 
 #[allow(
@@ -186,7 +226,7 @@ pub(crate) fn share_groups_with_mode(
         return Vec::new();
     };
     let prefix = GENERATED_DEFINITIONS.reference("");
-    let mut demand = AHashMap::<String, usize>::new();
+    let mut demand = FastStrMap::<String, usize>::default();
     visit_junctions(schema, minimum, has_scoped, &mut |_, _, items| {
         for reference in items
             .iter()
@@ -205,7 +245,7 @@ pub(crate) fn share_groups_with_mode(
     let protected = if plain_refs_only {
         None
     } else {
-        let Some(protected) = protected_reference_targets(schema) else {
+        let Some(protected) = protected_reference_targets_with_scope(schema, has_scoped) else {
             return Vec::new();
         };
         Some(protected)
@@ -223,7 +263,7 @@ pub(crate) fn share_groups_with_mode(
         .iter()
         .enumerate()
         .map(|(rank, reference)| (reference.as_str(), rank))
-        .collect::<AHashMap<_, _>>();
+        .collect::<FastStrMap<_, _>>();
     let mut groups = ReferenceGroups::default();
     let mut roots = AHashMap::new();
     visit_junctions(schema, minimum, has_scoped, &mut |node, keyword, items| {
@@ -244,7 +284,10 @@ pub(crate) fn share_groups_with_mode(
             roots.insert(address, (keyword, root));
         }
     });
-    let reserved = definitions.keys().cloned().collect::<BTreeSet<_>>();
+    let reserved = definitions
+        .keys()
+        .map(String::as_str)
+        .collect::<AHashSet<_>>();
     let names = groups.profitable_names(
         roots.values().map(|&(_, root)| root),
         &references,
@@ -351,7 +394,7 @@ impl ReferenceGroups {
         &self,
         roots: impl Iterator<Item = Operand>,
         references: &[String],
-        reserved: &BTreeSet<String>,
+        reserved: &AHashSet<&str>,
     ) -> Vec<Option<String>> {
         let costs = self.expanded_costs(references);
         let mut uses = vec![0; self.groups.len()];
@@ -363,7 +406,7 @@ impl ReferenceGroups {
         let short_name = "x".repeat(usize::try_from(short_width).unwrap_or_default());
         let mut available = (0..)
             .map(|ordinal| format!("constrains/group-{ordinal}"))
-            .filter(|name| !reserved.contains(name))
+            .filter(|name| !reserved.contains(name.as_str()))
             .peekable();
 
         // Parents have larger IDs than their children. An emitted parent carries just
@@ -498,9 +541,22 @@ impl ArrayCost {
         // Price the removed operand at its shortest spelling and the new group at
         // the widest available short key. Using the existing keys and appending
         // the new group would fit, even before ranking keys again by reference count.
-        let shortened = parse_definition_reference(reference).map_or(readable, |mut parsed| {
-            parsed.name = "x".to_owned();
-            reference_item_bytes(&parsed.to_reference()).min(readable)
+        let shortened = parse_definition_reference_parts(reference).map_or(readable, |parsed| {
+            let short_bytes = if parsed.suffix.is_empty() {
+                match parsed.keyword {
+                    DefinitionsKeyword::Definitions => reference_item_bytes("#/definitions/x"),
+                    DefinitionsKeyword::Defs => reference_item_bytes("#/$defs/x"),
+                }
+            } else {
+                let short_ref = DefinitionReference {
+                    keyword: parsed.keyword,
+                    name: "x".to_owned(),
+                    suffix: parsed.suffix.into_owned(),
+                }
+                .to_reference();
+                reference_item_bytes(&short_ref)
+            };
+            short_bytes.min(readable)
         });
         Self {
             readable,
@@ -509,17 +565,35 @@ impl ArrayCost {
     }
 
     fn saves_bytes(self, uses: usize, keyword: &str, name: &str, short_name: &str) -> bool {
+        let keyword_len = json_string_len(keyword);
         let saves = |expanded: usize, name: &str| {
             let reference = reference_item_bytes(&GENERATED_DEFINITIONS.reference(name));
             // Strip the outer braces. The definition separator pays for the final
             // operand separator already included in `expanded`.
-            let definition = json!({(name): {(keyword): []}}).to_string().len() - 2;
+            // Equivalent to `json!({(name): {(keyword): []}}).to_string().len() - 2`.
+            let definition = json_string_len(name) + keyword_len + 6;
             (uses - 1) * expanded > uses * reference + definition
         };
         saves(self.readable, name) && saves(self.shortened, short_name)
     }
 }
 
+/// Exact UTF-8 byte length of `serde_json::to_string(s)`.
+#[inline]
+fn json_string_len(s: &str) -> usize {
+    let mut len = 2 + s.len();
+    for &byte in s.as_bytes() {
+        match byte {
+            b'"' | b'\\' | b'\x08' | b'\x0c' | b'\n' | b'\r' | b'\t' => len += 1,
+            0x00..=0x1f => len += 5,
+            _ => {}
+        }
+    }
+    len
+}
+
+/// Exact byte length of `json!({"$ref": reference}).to_string().len() + 1`.
+#[inline]
 fn reference_item_bytes(reference: &str) -> usize {
-    json!({"$ref": reference}).to_string().len() + 1
+    10 + json_string_len(reference)
 }

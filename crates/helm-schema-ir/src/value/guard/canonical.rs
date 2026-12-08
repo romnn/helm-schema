@@ -15,12 +15,57 @@
 
 use std::{
     cell::{Cell, RefCell, RefMut},
+    collections::HashMap,
+    hash::{BuildHasherDefault, Hasher},
     rc::Rc,
 };
 
-use ahash::{AHashMap, AHashSet};
+use ahash::AHashSet;
 
 use super::RuntimeGuard;
+
+/// Fast non-cryptographic hasher with `SplitMix64` avalanche for dense integer/tuple BDD keys.
+#[derive(Default)]
+pub(in crate::value) struct FastIntHasher(u64);
+
+impl Hasher for FastIntHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        let mut h = self.0;
+        h ^= h >> 30;
+        h = h.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        h ^ (h >> 27)
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_u8(&mut self, value: u8) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(value)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline]
+    fn write_u32(&mut self, value: u32) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(value)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline]
+    fn write_u64(&mut self, value: u64) {
+        self.0 = (self.0.rotate_left(5) ^ value).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, value: usize) {
+        self.0 = (self.0.rotate_left(5) ^ (value as u64)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+}
+
+pub(in crate::value) type FastIntMap<K, V> = HashMap<K, V, BuildHasherDefault<FastIntHasher>>;
 
 /// Steps one form construction or one compatibility walk may take.
 const MAX_CANONICAL_WORK: usize = 16_384;
@@ -38,6 +83,276 @@ const MAX_CANONICAL_NODES: usize = if cfg!(test) {
 
 const FALSE: u32 = 0;
 const TRUE: u32 = 1;
+
+#[inline]
+fn mix_triple(a: u32, b: u32, c: u32) -> u64 {
+    let ab = (u64::from(a) << 32) | u64::from(b);
+    let mut h =
+        ab.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ u64::from(c).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    h ^= h >> 30;
+    h = h.wrapping_mul(0x94d0_49bb_1331_11eb);
+    h ^ (h >> 31)
+}
+
+#[inline]
+fn mix_form_node(decision: u64, no: u32, yes: u32) -> u64 {
+    let mut h = decision.wrapping_mul(0x9e37_79b9_7f4a_7c15)
+        ^ ((u64::from(no) << 32) | u64::from(yes)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    h ^= h >> 30;
+    h = h.wrapping_mul(0x94d0_49bb_1331_11eb);
+    h ^ (h >> 31)
+}
+
+/// Lossless `[u32; 3]` key encoding for compact flat proof-memo tables.
+trait MemoKey: Copy {
+    fn to_triple(self) -> [u32; 3];
+
+    #[cfg(test)]
+    fn from_triple(triple: [u32; 3]) -> Self;
+}
+
+impl MemoKey for [u32; 3] {
+    #[inline]
+    fn to_triple(self) -> [u32; 3] {
+        self
+    }
+
+    #[cfg(test)]
+    fn from_triple(triple: [u32; 3]) -> Self {
+        triple
+    }
+}
+
+/// Compact 16-byte-per-slot linear-probing table mapping `MemoKey` to non-zero `u32` (`WorkId + 1`).
+#[derive(Clone)]
+struct FlatTripleWorkTable<K> {
+    slots: Vec<[u32; 4]>,
+    len: usize,
+    _marker: std::marker::PhantomData<K>,
+}
+
+impl<K> Default for FlatTripleWorkTable<K> {
+    fn default() -> Self {
+        Self {
+            slots: Vec::new(),
+            len: 0,
+            _marker: std::marker::PhantomData,
+        }
+    }
+}
+
+impl<K: MemoKey> FlatTripleWorkTable<K> {
+    #[inline]
+    fn get(&self, key: K) -> Option<u32> {
+        if self.len == 0 {
+            return None;
+        }
+        let [k0, k1, k2] = key.to_triple();
+        let mask = self.slots.len() - 1;
+        let mut index = usize::try_from(mix_triple(k0, k1, k2) & (mask as u64)).unwrap_or(0);
+        loop {
+            let &[s0, s1, s2, val] = self.slots.get(index)?;
+            if val == 0 {
+                return None;
+            }
+            if s0 == k0 && s1 == k1 && s2 == k2 {
+                return Some(val);
+            }
+            index = (index + 1) & mask;
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn grow(&mut self) {
+        let new_len = if self.slots.is_empty() {
+            64
+        } else {
+            self.slots.len() * 2
+        };
+        let mask = new_len - 1;
+        let mut next = vec![[0; 4]; new_len];
+        for &[k0, k1, k2, val] in &self.slots {
+            if val == 0 {
+                continue;
+            }
+            let mut index = usize::try_from(mix_triple(k0, k1, k2) & (mask as u64)).unwrap_or(0);
+            while let Some(target) = next.get_mut(index) {
+                if target[3] == 0 {
+                    *target = [k0, k1, k2, val];
+                    break;
+                }
+                index = (index + 1) & mask;
+            }
+        }
+        self.slots = next;
+    }
+
+    #[inline]
+    fn get_or_insert_with(&mut self, key: K, make_val: impl FnOnce() -> u32) -> u32 {
+        if self.slots.is_empty() || (self.len + 1) * 2 > self.slots.len() {
+            self.grow();
+        }
+        let [k0, k1, k2] = key.to_triple();
+        let mask = self.slots.len() - 1;
+        let mut index = usize::try_from(mix_triple(k0, k1, k2) & (mask as u64)).unwrap_or(0);
+        loop {
+            let Some(slot) = self.slots.get_mut(index) else {
+                return make_val();
+            };
+            let [s0, s1, s2, existing] = *slot;
+            if existing == 0 {
+                let value = make_val();
+                *slot = [k0, k1, k2, value];
+                self.len += 1;
+                return value;
+            }
+            if s0 == k0 && s1 == k1 && s2 == k2 {
+                return existing;
+            }
+            index = (index + 1) & mask;
+        }
+    }
+
+    fn clear(&mut self) {
+        if self.slots.len() > 65_536 {
+            self.slots = Vec::new();
+        } else {
+            self.slots.fill([0; 4]);
+        }
+        self.len = 0;
+    }
+
+    #[cfg(test)]
+    fn iter(&self) -> impl Iterator<Item = (K, WorkId)> + '_ {
+        self.slots
+            .iter()
+            .filter(|slot| slot[3] != 0)
+            .map(|&[s0, s1, s2, val]| (K::from_triple([s0, s1, s2]), WorkId(val - 1)))
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct FormNodeSlot {
+    decision: u64,
+    no: u32,
+    yes: u32,
+    form: u32,
+}
+
+/// Flat open-addressing unique table for [`FormNode`] (`form == 0` marks an empty slot).
+#[derive(Clone, Default)]
+struct FlatFormNodeTable {
+    slots: Vec<FormNodeSlot>,
+    len: usize,
+}
+
+impl FlatFormNodeTable {
+    #[cold]
+    #[inline(never)]
+    fn grow(&mut self) {
+        let new_len = if self.slots.is_empty() {
+            64
+        } else {
+            self.slots.len() * 2
+        };
+        let mask = new_len - 1;
+        let mut next = vec![FormNodeSlot::default(); new_len];
+        for &slot in &self.slots {
+            if slot.form == 0 {
+                continue;
+            }
+            let mut index =
+                usize::try_from(mix_form_node(slot.decision, slot.no, slot.yes) & (mask as u64))
+                    .unwrap_or(0);
+            while let Some(target) = next.get_mut(index) {
+                if target.form == 0 {
+                    *target = slot;
+                    break;
+                }
+                index = (index + 1) & mask;
+            }
+        }
+        self.slots = next;
+    }
+
+    #[inline]
+    fn get_or_insert_with(&mut self, node: FormNode, make_form: impl FnOnce() -> u32) -> u32 {
+        if self.slots.is_empty() || (self.len + 1) * 2 > self.slots.len() {
+            self.grow();
+        }
+        let mask = self.slots.len() - 1;
+        let mut index =
+            usize::try_from(mix_form_node(node.decision, node.no, node.yes) & (mask as u64))
+                .unwrap_or(0);
+        loop {
+            let Some(slot) = self.slots.get_mut(index) else {
+                return make_form();
+            };
+            if slot.form == 0 {
+                let form = make_form();
+                *slot = FormNodeSlot {
+                    decision: node.decision,
+                    no: node.no,
+                    yes: node.yes,
+                    form,
+                };
+                self.len += 1;
+                return form;
+            }
+            if slot.decision == node.decision && slot.no == node.no && slot.yes == node.yes {
+                return slot.form;
+            }
+            index = (index + 1) & mask;
+        }
+    }
+
+    fn clear(&mut self) {
+        if self.slots.len() > 65_536 {
+            self.slots = Vec::new();
+        } else {
+            self.slots.fill(FormNodeSlot::default());
+        }
+        self.len = 0;
+    }
+
+    #[cfg(test)]
+    fn contains_key(&self, node: &FormNode) -> bool {
+        if self.len == 0 {
+            return false;
+        }
+        let mask = self.slots.len() - 1;
+        let mut index =
+            usize::try_from(mix_form_node(node.decision, node.no, node.yes) & (mask as u64))
+                .unwrap_or(0);
+        loop {
+            let Some(slot) = self.slots.get(index) else {
+                return false;
+            };
+            if slot.form == 0 {
+                return false;
+            }
+            if slot.decision == node.decision && slot.no == node.no && slot.yes == node.yes {
+                return true;
+            }
+            index = (index + 1) & mask;
+        }
+    }
+
+    #[cfg(test)]
+    fn iter(&self) -> impl Iterator<Item = (FormNode, u32)> + '_ {
+        self.slots.iter().filter(|slot| slot.form != 0).map(|slot| {
+            (
+                FormNode {
+                    decision: slot.decision,
+                    no: slot.no,
+                    yes: slot.yes,
+                },
+                slot.form,
+            )
+        })
+    }
+}
 
 /// One internal node: the input decision it tests (larger decisions nearer the root, the order
 /// the decision store builds in) and its two cofactors.
@@ -76,7 +391,7 @@ pub(super) enum FormSlot {
 
 pub(super) struct CanonicalGuards {
     nodes: Vec<FormNode>,
-    unique: AHashMap<FormNode, u32>,
+    unique: FlatFormNodeTable,
     /// Distinct table generation; a node's form id from any other table or generation has expired.
     generation: u64,
     /// Completed constructions and their cold charges, keyed by operand forms.
@@ -86,6 +401,9 @@ pub(super) struct CanonicalGuards {
     compatible: ProofMemo<[Polar; 2], bool>,
     /// Eviction capacity, independent of the proof allowance.
     memo_capacity: usize,
+    /// Reusable traversal stacks for iterative ITE and compatibility proofs.
+    ite_pending: Vec<IteFrame>,
+    joint_pending: Vec<JointFrame>,
 }
 
 /// Identities survive result eviction, so overlapping certificates still name the same work.
@@ -423,18 +741,76 @@ impl WorkSet {
     }
 }
 
+const NO_WORK_CHILD: u32 = u32::MAX;
+
 /// The exact work DAG remains available when an expanded certificate is not retained.
-#[derive(Clone)]
+///
+/// Kept `Copy` and compact (`16` bytes) so `ProofMemo::entries` avoids per-entry `Drop` glue
+/// and `WorkSet` overhead on the common fast path.
+#[derive(Clone, Copy)]
 struct WorkNode {
-    children: [Option<WorkId>; 2],
-    fast: Option<WorkSet>,
-    cold: Option<std::num::NonZeroUsize>,
+    children: [u32; 2],
+    cold: Option<std::num::NonZeroU32>,
     /// Sound tree-unfolding upper bound on the distinct cold work reachable from this node.
     upper_bound: u32,
 }
 
+impl WorkNode {
+    #[inline]
+    fn pack_children(children: [Option<WorkId>; 2]) -> [u32; 2] {
+        [
+            children[0].map_or(NO_WORK_CHILD, WorkId::ordinal),
+            children[1].map_or(NO_WORK_CHILD, WorkId::ordinal),
+        ]
+    }
+
+    #[inline]
+    fn children(self) -> [Option<WorkId>; 2] {
+        let [first, second] = self.children;
+        [
+            (first != NO_WORK_CHILD).then_some(WorkId(first)),
+            (second != NO_WORK_CHILD).then_some(WorkId(second)),
+        ]
+    }
+
+    #[inline]
+    fn cold_count(self) -> Option<usize> {
+        self.cold
+            .and_then(|count| usize::try_from(count.get()).ok())
+    }
+}
+
+fn check_fast_root_hit<T>(work: &WorkNode, value: T, allowance: usize) -> FastOutcome<T> {
+    if let Some(count) = work.cold_count() {
+        return if count <= allowance {
+            FastOutcome::Done(value)
+        } else {
+            FastOutcome::Exhausted
+        };
+    }
+    if usize::try_from(work.upper_bound).is_ok_and(|bound| bound <= allowance) {
+        FastOutcome::Done(value)
+    } else {
+        FastOutcome::NeedsExact
+    }
+}
+
+struct IteFrame {
+    id: WorkId,
+    decision: u64,
+    low: [u32; 3],
+    high: Option<Completed<u32>>,
+}
+
+struct JointFrame {
+    id: WorkId,
+    low: [Polar; 2],
+    high: Option<Completed<bool>>,
+}
+
 enum FastOutcome<T> {
     Done(T),
+    Exhausted,
     NeedsExact,
 }
 
@@ -450,7 +826,7 @@ impl<T> Completed<T> {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 enum WorkEntry<T> {
     Pending,
     Complete { value: Option<T>, work: WorkNode },
@@ -480,7 +856,7 @@ struct ProofQuery<'marks, T> {
     root: Option<WorkId>,
     certificates: usize,
     /// Query-local values survive persistent eviction without retaining duplicate certificates.
-    retained: AHashMap<WorkId, T>,
+    retained: FastIntMap<WorkId, T>,
 }
 
 impl<'marks, T: Copy> ProofQuery<'marks, T> {
@@ -495,7 +871,7 @@ impl<'marks, T: Copy> ProofQuery<'marks, T> {
             visited_count: 0,
             root: None,
             certificates,
-            retained: AHashMap::new(),
+            retained: FastIntMap::default(),
         }
     }
 
@@ -572,18 +948,25 @@ impl<'marks, T: Copy> ProofQuery<'marks, T> {
         self.include_word(id.ordinal() >> 5, 1 << (id.ordinal() & 31))
     }
 
-    fn include(&mut self, root: WorkId, entries: &[WorkEntry<T>]) -> Option<()> {
+    fn include(
+        &mut self,
+        root: WorkId,
+        entries: &[WorkEntry<T>],
+        certificates: &FastIntMap<WorkId, WorkSet>,
+    ) -> Option<()> {
         let mut pending = Vec::new();
         let mut id = root;
         loop {
             if !self.contains(id) {
                 let work = entries.get(id.index())?.work()?;
-                if let Some(fast) = &work.fast {
+                if !certificates.is_empty()
+                    && let Some(fast) = certificates.get(&id)
+                {
                     self.include_set(fast)?;
                 } else {
                     self.visit(id)?;
                     // Follow one child directly and retain only the other arm of a fork.
-                    match work.children {
+                    match work.children() {
                         [Some(left), Some(right)] => {
                             pending.push(left);
                             id = right;
@@ -612,9 +995,11 @@ struct Prepared<T> {
 
 /// Direct work dependencies survive value eviction; expanded certificates are bounded accelerators.
 struct ProofMemo<K, T> {
-    keys: AHashMap<K, WorkId>,
+    keys: FlatTripleWorkTable<K>,
     entries: Vec<WorkEntry<T>>,
     completed: Vec<WorkId>,
+    /// Expanded radix certificates populated only along exact work audits.
+    certificates: FastIntMap<WorkId, WorkSet>,
     storage: Rc<WorkStorage>,
     certificate_allowance: usize,
 }
@@ -622,29 +1007,34 @@ struct ProofMemo<K, T> {
 impl<K, T> Default for ProofMemo<K, T> {
     fn default() -> Self {
         Self {
-            keys: AHashMap::new(),
+            keys: FlatTripleWorkTable::default(),
             entries: Vec::new(),
             completed: Vec::new(),
+            certificates: FastIntMap::default(),
             storage: Rc::default(),
             certificate_allowance: MAX_CANONICAL_WORK * 64,
         }
     }
 }
 
-impl<K: Copy + Eq + std::hash::Hash, T: Copy> ProofMemo<K, T> {
+impl<K: MemoKey, T: Copy> ProofMemo<K, T> {
+    #[inline]
     fn get(&self, key: &K) -> Option<&WorkEntry<T>> {
-        let entry = self.entries.get(self.keys.get(key)?.index())?;
+        let raw = self.keys.get(*key)?;
+        let entry = self.entries.get(WorkId(raw - 1).index())?;
         entry.value()?;
         Some(entry)
     }
 
+    #[inline]
     fn prepare(&mut self, key: K) -> Option<Prepared<T>> {
-        let next = WorkId(u32::try_from(self.entries.len()).ok()?);
+        let next_raw = u32::try_from(self.entries.len()).ok()?.checked_add(1)?;
         let entries = &mut self.entries;
-        let id = *self.keys.entry(key).or_insert_with(|| {
+        let raw = self.keys.get_or_insert_with(key, || {
             entries.push(WorkEntry::Pending);
-            next
+            next_raw
         });
+        let id = WorkId(raw - 1);
         Some(Prepared {
             id,
             value: self.entries.get(id.index())?.value(),
@@ -660,7 +1050,7 @@ impl<K: Copy + Eq + std::hash::Hash, T: Copy> ProofMemo<K, T> {
         let mut sets = [None, None];
         for (slot, child) in sets.iter_mut().zip(children) {
             if let Some(child) = child {
-                *slot = Some(self.entries.get(child.index())?.work()?.fast.as_ref()?);
+                *slot = Some(self.certificates.get(&child)?);
             }
         }
         WorkSet::compose(
@@ -680,13 +1070,13 @@ impl<K: Copy + Eq + std::hash::Hash, T: Copy> ProofMemo<K, T> {
     fn upper_bound_for(
         &self,
         [first, second]: [Option<WorkId>; 2],
-        cold: Option<std::num::NonZeroUsize>,
+        cold: Option<std::num::NonZeroU32>,
     ) -> u32 {
         let tree_bound = 1_u32
             .saturating_add(self.child_upper_bound(first))
             .saturating_add(self.child_upper_bound(second));
-        match cold.and_then(|count| u32::try_from(count.get()).ok()) {
-            Some(exact) => exact.min(tree_bound),
+        match cold {
+            Some(exact) => exact.get().min(tree_bound),
             None => tree_bound,
         }
     }
@@ -704,18 +1094,21 @@ impl<K: Copy + Eq + std::hash::Hash, T: Copy> ProofMemo<K, T> {
         let previous = self.entries.get(id.index())?.work();
         let cold = previous.and_then(|work| work.cold).or_else(|| {
             let count = match children {
-                [None, None] => 1,
-                [Some(child), None] | [None, Some(child)] => {
-                    self.entries.get(child.index())?.work()?.cold?.get() + 1
-                }
+                [None, None] => 1_u32,
+                [Some(child), None] | [None, Some(child)] => self
+                    .entries
+                    .get(child.index())?
+                    .work()?
+                    .cold?
+                    .get()
+                    .checked_add(1)?,
                 [Some(_), Some(_)] => return None,
             };
-            std::num::NonZeroUsize::new(count)
+            std::num::NonZeroU32::new(count)
         });
         let upper_bound = self.upper_bound_for(children, cold);
         let work = WorkNode {
-            children,
-            fast: None,
+            children: WorkNode::pack_children(children),
             cold,
             upper_bound,
         };
@@ -743,47 +1136,58 @@ impl<K: Copy + Eq + std::hash::Hash, T: Copy> ProofMemo<K, T> {
         let cold = previous.and_then(|work| work.cold);
         let fast = self.certificate(id, children, query);
         let cold = if query.root == Some(id) {
-            std::num::NonZeroUsize::new(query.visited_count)
+            u32::try_from(query.visited_count)
+                .ok()
+                .and_then(std::num::NonZeroU32::new)
         } else {
             cold.or_else(|| {
                 fast.as_ref()
-                    .and_then(|work| std::num::NonZeroUsize::new(work.count()))
+                    .and_then(|work| u32::try_from(work.count()).ok())
+                    .and_then(std::num::NonZeroU32::new)
             })
             .or_else(|| {
                 // A root cannot occur below itself in the ordered work DAG.
                 let count = match children {
-                    [None, None] => 1,
-                    [Some(child), None] | [None, Some(child)] => {
-                        self.entries.get(child.index())?.work()?.cold?.get() + 1
-                    }
+                    [None, None] => 1_u32,
+                    [Some(child), None] | [None, Some(child)] => self
+                        .entries
+                        .get(child.index())?
+                        .work()?
+                        .cold?
+                        .get()
+                        .checked_add(1)?,
                     [Some(_), Some(_)] => return None,
                 };
-                std::num::NonZeroUsize::new(count)
+                std::num::NonZeroU32::new(count)
             })
         };
         let upper_bound = self.upper_bound_for(children, cold);
         let work = WorkNode {
-            children,
-            fast,
+            children: WorkNode::pack_children(children),
             cold,
             upper_bound,
         };
         if capacity == 0 {
             *self.entries.get_mut(id.index())? = WorkEntry::Complete { value: None, work };
+            if let Some(fast) = fast {
+                self.certificates.insert(id, fast);
+            } else if !self.certificates.is_empty() {
+                self.certificates.remove(&id);
+            }
             query.retained.insert(id, value);
             return Some(());
         }
         if self.completed.len() >= capacity {
             for previous in self.completed.drain(..) {
-                if let Some(WorkEntry::Complete { value, work }) =
+                if let Some(WorkEntry::Complete { value, work: _ }) =
                     self.entries.get_mut(previous.index())
+                    && let Some(value) = value.take()
+                    && query.contains(previous)
                 {
-                    if let Some(value) = value.take()
-                        && query.contains(previous)
-                    {
-                        query.retained.insert(previous, value);
-                    }
-                    work.fast = None;
+                    query.retained.insert(previous, value);
+                }
+                if !self.certificates.is_empty() {
+                    self.certificates.remove(&previous);
                 }
             }
         }
@@ -791,6 +1195,11 @@ impl<K: Copy + Eq + std::hash::Hash, T: Copy> ProofMemo<K, T> {
             value: Some(value),
             work,
         };
+        if let Some(fast) = fast {
+            self.certificates.insert(id, fast);
+        } else if !self.certificates.is_empty() {
+            self.certificates.remove(&id);
+        }
         self.completed.push(id);
         Some(())
     }
@@ -798,11 +1207,10 @@ impl<K: Copy + Eq + std::hash::Hash, T: Copy> ProofMemo<K, T> {
     fn record_cold(&mut self, id: Option<WorkId>, charge: usize) {
         if let Some(id) = id
             && let Some(WorkEntry::Complete { value: _, work }) = self.entries.get_mut(id.index())
+            && let Ok(exact) = u32::try_from(charge)
         {
-            work.cold = std::num::NonZeroUsize::new(charge);
-            if let Ok(exact) = u32::try_from(charge) {
-                work.upper_bound = work.upper_bound.min(exact);
-            }
+            work.cold = std::num::NonZeroU32::new(exact);
+            work.upper_bound = work.upper_bound.min(exact);
         }
     }
 
@@ -810,15 +1218,14 @@ impl<K: Copy + Eq + std::hash::Hash, T: Copy> ProofMemo<K, T> {
         self.keys.clear();
         self.entries.clear();
         self.completed.clear();
+        if !self.certificates.is_empty() {
+            self.certificates.clear();
+        }
     }
 
     fn clear_certificates(&mut self) {
         // Certificate pressure must not discard completed values or their direct work DAG.
-        for entry in &mut self.entries {
-            if let WorkEntry::Complete { value: _, work } = entry {
-                work.fast = None;
-            }
-        }
+        self.certificates.clear();
     }
 
     fn start_query(&mut self, identities: usize) {
@@ -834,11 +1241,13 @@ impl Default for CanonicalGuards {
     fn default() -> Self {
         Self {
             nodes: Vec::new(),
-            unique: AHashMap::new(),
+            unique: FlatFormNodeTable::default(),
             generation: next_canonical_generation(),
             composed: ProofMemo::default(),
             compatible: ProofMemo::default(),
             memo_capacity: usize::MAX,
+            ite_pending: Vec::new(),
+            joint_pending: Vec::new(),
         }
     }
 }
@@ -850,16 +1259,44 @@ struct Polar {
     value: bool,
 }
 
+impl MemoKey for [Polar; 2] {
+    #[inline]
+    fn to_triple(self) -> [u32; 3] {
+        let [left, right] = self;
+        [
+            left.form,
+            right.form,
+            u32::from(left.value) | (u32::from(right.value) << 1),
+        ]
+    }
+
+    #[cfg(test)]
+    fn from_triple([left_form, right_form, flags]: [u32; 3]) -> Self {
+        [
+            Polar {
+                form: left_form,
+                value: flags & 1 != 0,
+            },
+            Polar {
+                form: right_form,
+                value: flags & 2 != 0,
+            },
+        ]
+    }
+}
+
 impl CanonicalGuards {
     fn node(&self, form: u32) -> Option<FormNode> {
         let index = usize::try_from(form.checked_sub(2)?).ok()?;
         self.nodes.get(index).copied()
     }
 
+    #[cfg(test)]
     fn top(&self, form: u32) -> Option<u64> {
         self.node(form).map(|node| node.decision)
     }
 
+    #[cfg(test)]
     fn cofactors(&self, form: u32, decision: u64) -> (u32, u32) {
         match self.node(form) {
             Some(node) if node.decision == decision => (node.no, node.yes),
@@ -872,9 +1309,10 @@ impl CanonicalGuards {
             return no;
         }
         let node = FormNode { decision, no, yes };
-        *self.unique.entry(node).or_insert_with(|| {
-            let form = u32::try_from(self.nodes.len() + 2).unwrap_or(u32::MAX);
-            self.nodes.push(node);
+        let nodes = &mut self.nodes;
+        self.unique.get_or_insert_with(node, || {
+            let form = u32::try_from(nodes.len() + 2).unwrap_or(u32::MAX);
+            nodes.push(node);
             form
         })
     }
@@ -909,32 +1347,53 @@ impl CanonicalGuards {
             return Some(value);
         }
         self.composed.start_query(MAX_CANONICAL_GENERATION);
-        if let Some(entry) = self.composed.get(&operands)
+        if self.memo_capacity == usize::MAX {
+            match self.ite_fast(operands, allowance) {
+                FastOutcome::Done(value) => return Some(value),
+                FastOutcome::Exhausted => return None,
+                FastOutcome::NeedsExact => {}
+            }
+        } else if let Some(entry) = self.composed.get(&operands)
             && let Some(work) = entry.work()
         {
-            if let Some(count) = work.cold {
-                return (count.get() <= allowance).then(|| entry.value()).flatten();
+            if let Some(count) = work.cold_count() {
+                return (count <= allowance).then(|| entry.value()).flatten();
             }
             if usize::try_from(work.upper_bound).is_ok_and(|bound| bound <= allowance) {
                 return entry.value();
             }
         }
-        if self.memo_capacity == usize::MAX
-            && let FastOutcome::Done(value) = self.ite_fast(operands, allowance)
-        {
-            return Some(value);
-        }
         self.ite_exact(operands, &mut { allowance })
     }
 
-    fn ite_fast(&mut self, mut operands: [u32; 3], allowance: usize) -> FastOutcome<u32> {
-        struct IteFrame {
-            id: WorkId,
-            decision: u64,
-            low: [u32; 3],
-            high: Option<Completed<u32>>,
+    fn restore_ite_pending(&mut self, mut pending: Vec<IteFrame>) {
+        pending.clear();
+        if pending.capacity() <= 4_096 {
+            self.ite_pending = pending;
         }
-        let mut pending: Vec<IteFrame> = Vec::new();
+    }
+
+    fn restore_joint_pending(&mut self, mut pending: Vec<JointFrame>) {
+        pending.clear();
+        if pending.capacity() <= 4_096 {
+            self.joint_pending = pending;
+        }
+    }
+
+    fn ite_fast(&mut self, operands: [u32; 3], allowance: usize) -> FastOutcome<u32> {
+        let mut pending = std::mem::take(&mut self.ite_pending);
+        pending.clear();
+        let outcome = self.ite_fast_with_stack(operands, allowance, &mut pending);
+        self.restore_ite_pending(pending);
+        outcome
+    }
+
+    fn ite_fast_with_stack(
+        &mut self,
+        mut operands: [u32; 3],
+        allowance: usize,
+        pending: &mut Vec<IteFrame>,
+    ) -> FastOutcome<u32> {
         let mut used_upper: usize = 0;
         loop {
             let mut completed = if let Some(value) = Self::terminal_ite(operands) {
@@ -952,6 +1411,9 @@ impl CanonicalGuards {
                     else {
                         return FastOutcome::NeedsExact;
                     };
+                    if pending.is_empty() {
+                        return check_fast_root_hit(work, value, allowance);
+                    }
                     let bound = usize::try_from(work.upper_bound).unwrap_or(usize::MAX);
                     used_upper = used_upper.saturating_add(bound);
                     if used_upper > allowance {
@@ -1036,10 +1498,10 @@ impl CanonicalGuards {
         }
         self.composed.start_query(MAX_CANONICAL_GENERATION);
         if let Some(entry) = self.composed.get(&operands)
-            && let Some(count) = entry.work()?.cold
+            && let Some(count) = entry.work()?.cold_count()
         {
             let value = entry.value()?;
-            let Some(remaining) = work.checked_sub(count.get()) else {
+            let Some(remaining) = work.checked_sub(count) else {
                 *work = 0;
                 return None;
             };
@@ -1053,7 +1515,10 @@ impl CanonicalGuards {
         let allowance = *work;
         let storage = Rc::clone(&self.composed.storage);
         let mut query = ProofQuery::new(*work, self.composed.certificate_allowance, &storage);
-        let result = self.ite_inner(operands, &mut query);
+        let mut pending = std::mem::take(&mut self.ite_pending);
+        pending.clear();
+        let result = self.ite_inner(operands, &mut query, &mut pending);
+        self.restore_ite_pending(pending);
         *work = query.remaining;
         if let Some(completed) = result {
             self.composed
@@ -1066,27 +1531,23 @@ impl CanonicalGuards {
         &mut self,
         mut operands: [u32; 3],
         query: &mut ProofQuery<'_, u32>,
+        pending: &mut Vec<IteFrame>,
     ) -> Option<Completed<u32>> {
-        struct IteFrame {
-            id: WorkId,
-            decision: u64,
-            low: [u32; 3],
-            high: Option<Completed<u32>>,
-        }
         // The logical allowance also bounds this stack, independently of the thread stack.
-        let mut pending: Vec<IteFrame> = Vec::new();
         loop {
             let mut completed = if let Some(value) = Self::terminal_ite(operands) {
                 Completed::terminal(value)
             } else {
                 let Prepared { id, value } = self.composed.prepare(operands)?;
                 if let Some(value) = value {
-                    query.include(id, &self.composed.entries)?;
+                    query.include(id, &self.composed.entries, &self.composed.certificates)?;
                     Completed {
                         value,
                         id: Some(id),
                     }
-                } else if let Some(&value) = query.retained.get(&id) {
+                } else if !query.retained.is_empty()
+                    && let Some(&value) = query.retained.get(&id)
+                {
                     Completed {
                         value,
                         id: Some(id),
@@ -1160,36 +1621,40 @@ impl CanonicalGuards {
             return Some(value);
         }
         self.compatible.start_query(super::MAX_GUARD_MEMO_ENTRIES);
-        if let Some(entry) = self.compatible.get(&[left, right])
+        if self.memo_capacity == usize::MAX {
+            match self.joint_fast(left, right, allowance) {
+                FastOutcome::Done(value) => return Some(value),
+                FastOutcome::Exhausted => return None,
+                FastOutcome::NeedsExact => {}
+            }
+        } else if let Some(entry) = self.compatible.get(&[left, right])
             && let Some(work) = entry.work()
         {
-            if let Some(count) = work.cold {
-                return (count.get() <= allowance).then(|| entry.value()).flatten();
+            if let Some(count) = work.cold_count() {
+                return (count <= allowance).then(|| entry.value()).flatten();
             }
             if usize::try_from(work.upper_bound).is_ok_and(|bound| bound <= allowance) {
                 return entry.value();
             }
         }
-        if self.memo_capacity == usize::MAX
-            && let FastOutcome::Done(value) = self.joint_fast(left, right, allowance)
-        {
-            return Some(value);
-        }
         self.joint_exact(left, right, &mut { allowance })
     }
 
-    fn joint_fast(
+    fn joint_fast(&mut self, left: Polar, right: Polar, allowance: usize) -> FastOutcome<bool> {
+        let mut pending = std::mem::take(&mut self.joint_pending);
+        pending.clear();
+        let outcome = self.joint_fast_with_stack(left, right, allowance, &mut pending);
+        self.restore_joint_pending(pending);
+        outcome
+    }
+
+    fn joint_fast_with_stack(
         &mut self,
         mut left: Polar,
         mut right: Polar,
         allowance: usize,
+        pending: &mut Vec<JointFrame>,
     ) -> FastOutcome<bool> {
-        struct JointFrame {
-            id: WorkId,
-            low: [Polar; 2],
-            high: Option<Completed<bool>>,
-        }
-        let mut pending: Vec<JointFrame> = Vec::new();
         let mut used_upper: usize = 0;
         loop {
             let mut completed = if let Some(value) = Self::terminal_joint(left, right) {
@@ -1207,6 +1672,9 @@ impl CanonicalGuards {
                     else {
                         return FastOutcome::NeedsExact;
                     };
+                    if pending.is_empty() {
+                        return check_fast_root_hit(work, value, allowance);
+                    }
                     let bound = usize::try_from(work.upper_bound).unwrap_or(usize::MAX);
                     used_upper = used_upper.saturating_add(bound);
                     if used_upper > allowance {
@@ -1221,15 +1689,23 @@ impl CanonicalGuards {
                     if used_upper > allowance {
                         return FastOutcome::NeedsExact;
                     }
-                    let Some(left_top) = self.top(left.form) else {
+                    let Some(left_node) = self.node(left.form) else {
                         return FastOutcome::NeedsExact;
                     };
-                    let Some(right_top) = self.top(right.form) else {
+                    let Some(right_node) = self.node(right.form) else {
                         return FastOutcome::NeedsExact;
                     };
-                    let decision = left_top.max(right_top);
-                    let (left_no, left_yes) = self.cofactors(left.form, decision);
-                    let (right_no, right_yes) = self.cofactors(right.form, decision);
+                    let decision = left_node.decision.max(right_node.decision);
+                    let (left_no, left_yes) = if left_node.decision == decision {
+                        (left_node.no, left_node.yes)
+                    } else {
+                        (left.form, left.form)
+                    };
+                    let (right_no, right_yes) = if right_node.decision == decision {
+                        (right_node.no, right_node.yes)
+                    } else {
+                        (right.form, right.form)
+                    };
                     pending.push(JointFrame {
                         id,
                         low: [
@@ -1283,10 +1759,10 @@ impl CanonicalGuards {
         }
         self.compatible.start_query(super::MAX_GUARD_MEMO_ENTRIES);
         if let Some(entry) = self.compatible.get(&[left, right])
-            && let Some(count) = entry.work()?.cold
+            && let Some(count) = entry.work()?.cold_count()
         {
             let value = entry.value()?;
-            let Some(remaining) = work.checked_sub(count.get()) else {
+            let Some(remaining) = work.checked_sub(count) else {
                 *work = 0;
                 return None;
             };
@@ -1300,7 +1776,10 @@ impl CanonicalGuards {
         let allowance = *work;
         let storage = Rc::clone(&self.compatible.storage);
         let mut query = ProofQuery::new(*work, self.compatible.certificate_allowance, &storage);
-        let result = self.joint_inner(left, right, &mut query);
+        let mut pending = std::mem::take(&mut self.joint_pending);
+        pending.clear();
+        let result = self.joint_inner(left, right, &mut query, &mut pending);
+        self.restore_joint_pending(pending);
         *work = query.remaining;
         if let Some(completed) = result {
             self.compatible
@@ -1314,25 +1793,22 @@ impl CanonicalGuards {
         mut left: Polar,
         mut right: Polar,
         query: &mut ProofQuery<'_, bool>,
+        pending: &mut Vec<JointFrame>,
     ) -> Option<Completed<bool>> {
-        struct JointFrame {
-            id: WorkId,
-            low: [Polar; 2],
-            high: Option<Completed<bool>>,
-        }
-        let mut pending: Vec<JointFrame> = Vec::new();
         loop {
             let mut completed = if let Some(value) = Self::terminal_joint(left, right) {
                 Completed::terminal(value)
             } else {
                 let Prepared { id, value } = self.compatible.prepare([left, right])?;
                 if let Some(value) = value {
-                    query.include(id, &self.compatible.entries)?;
+                    query.include(id, &self.compatible.entries, &self.compatible.certificates)?;
                     Completed {
                         value,
                         id: Some(id),
                     }
-                } else if let Some(&value) = query.retained.get(&id) {
+                } else if !query.retained.is_empty()
+                    && let Some(&value) = query.retained.get(&id)
+                {
                     Completed {
                         value,
                         id: Some(id),
@@ -1340,9 +1816,19 @@ impl CanonicalGuards {
                 } else {
                     query.root.get_or_insert(id);
                     query.visit(id)?;
-                    let decision = self.top(left.form)?.max(self.top(right.form)?);
-                    let (left_no, left_yes) = self.cofactors(left.form, decision);
-                    let (right_no, right_yes) = self.cofactors(right.form, decision);
+                    let left_node = self.node(left.form)?;
+                    let right_node = self.node(right.form)?;
+                    let decision = left_node.decision.max(right_node.decision);
+                    let (left_no, left_yes) = if left_node.decision == decision {
+                        (left_node.no, left_node.yes)
+                    } else {
+                        (left.form, left.form)
+                    };
+                    let (right_no, right_yes) = if right_node.decision == decision {
+                        (right_node.no, right_node.yes)
+                    } else {
+                        (right.form, right.form)
+                    };
                     pending.push(JointFrame {
                         id,
                         low: [
@@ -1402,8 +1888,9 @@ impl CanonicalGuards {
             FormSlot::Exhausted => return None,
             FormSlot::Unformed => {}
         }
-        let mut pending = vec![(guard, 0)];
-        'form: while let Some((guard, start)) = pending.pop() {
+        let mut pending = vec![(guard, 0usize, [None; 3])];
+        let mut last_form = None;
+        'form: while let Some((guard, start, mut resolved)) = pending.pop() {
             let RuntimeGuard::Branch(node) = guard else {
                 continue;
             };
@@ -1415,51 +1902,119 @@ impl CanonicalGuards {
             }
             let parts = [Some(&node.no), Some(&node.yes), node.test.runtime.as_ref()];
             for (position, part) in parts.into_iter().enumerate().skip(start) {
-                let Some(part @ RuntimeGuard::Branch(child)) = part else {
-                    continue;
-                };
-                if !std::ptr::eq(Rc::as_ptr(&child.queries), context) {
-                    return None;
-                }
-                match self.recorded(child) {
-                    FormSlot::Formed { .. } => {}
-                    FormSlot::Exhausted => {
-                        self.record(node, None);
-                        continue 'form;
+                match part {
+                    None => {}
+                    Some(RuntimeGuard::False) => {
+                        if let Some(slot) = resolved.get_mut(position) {
+                            *slot = Some(FALSE);
+                        }
                     }
-                    FormSlot::Unformed => {
-                        pending.push((guard, position));
-                        pending.push((part, 0));
-                        continue 'form;
+                    Some(RuntimeGuard::True) => {
+                        if let Some(slot) = resolved.get_mut(position) {
+                            *slot = Some(TRUE);
+                        }
+                    }
+                    Some(part @ RuntimeGuard::Branch(child)) => {
+                        if !std::ptr::eq(Rc::as_ptr(&child.queries), context) {
+                            return None;
+                        }
+                        match self.recorded(child) {
+                            FormSlot::Formed { form, .. } => {
+                                if let Some(slot) = resolved.get_mut(position) {
+                                    *slot = Some(form);
+                                }
+                            }
+                            FormSlot::Exhausted => {
+                                self.record(node, None);
+                                if pending.is_empty() {
+                                    last_form = None;
+                                }
+                                continue 'form;
+                            }
+                            FormSlot::Unformed => {
+                                pending.push((guard, position, resolved));
+                                pending.push((part, 0, [None; 3]));
+                                continue 'form;
+                            }
+                        }
                     }
                 }
             }
-            let form = self.compose(
-                node.test.id,
-                [node.test.runtime.as_ref(), Some(&node.yes), Some(&node.no)],
-            );
+            let [no_form, yes_form, test_form] = resolved;
+            let form = self.compose_resolved(node.test.id, [test_form, yes_form, no_form]);
             if form.is_none() {
                 let _bound =
                     tracing::debug_span!(target: "helm_schema_ir::counters", "canonical_bound")
                         .entered();
             }
             self.record(node, form);
+            if pending.is_empty() {
+                last_form = form;
+            }
         }
-        self.known(guard)
+        last_form
+    }
+
+    /// The form of a node from its parts' resolved forms: its test (`None` means an input
+    /// decision that is its own variable), then its two arms.
+    fn compose_resolved(&mut self, decision: u64, parts: [Option<u32>; 3]) -> Option<u32> {
+        if let [None, Some(yes), Some(no)] = parts {
+            let test = self.make(decision, FALSE, TRUE);
+            let operands = [test, yes, no];
+            if let Some(value) = Self::terminal_ite(operands) {
+                return Some(value);
+            }
+            if self.memo_capacity == usize::MAX {
+                let yes_node = self.node(yes);
+                let no_node = self.node(no);
+                if yes_node.is_none_or(|node| node.decision <= decision)
+                    && no_node.is_none_or(|node| node.decision <= decision)
+                {
+                    self.composed.start_query(MAX_CANONICAL_GENERATION);
+                    if let Some(Prepared { id, value }) = self.composed.prepare(operands) {
+                        if let Some(value) = value {
+                            return Some(value);
+                        }
+                        let yes_hi = yes_node
+                            .filter(|node| node.decision == decision)
+                            .map_or(yes, |node| node.yes);
+                        let no_lo = no_node
+                            .filter(|node| node.decision == decision)
+                            .map_or(no, |node| node.no);
+                        let result = self.make(decision, no_lo, yes_hi);
+                        if self.composed.store_fast(id, result, [None, None]).is_some() {
+                            return Some(result);
+                        }
+                    }
+                }
+            }
+            return self.ite_bounded(operands, MAX_CANONICAL_WORK);
+        }
+        let [test_form, yes_form, no_form] = parts;
+        let test = test_form.unwrap_or_else(|| self.make(decision, FALSE, TRUE));
+        let yes = yes_form?;
+        let no = no_form?;
+        self.ite_bounded([test, yes, no], MAX_CANONICAL_WORK)
     }
 
     /// The form of a node from its parts' forms: its test (an input decision is its own
     /// variable), then its two arms.
+    #[cfg(test)]
     fn compose(&mut self, decision: u64, parts: [Option<&RuntimeGuard>; 3]) -> Option<u32> {
-        let mut forms = [FALSE; 3];
-        for (slot, part) in forms.iter_mut().zip(parts) {
-            *slot = if let Some(part) = part {
-                self.known(part)?
-            } else {
-                self.make(decision, FALSE, TRUE)
-            };
-        }
-        self.ite_bounded(forms, MAX_CANONICAL_WORK)
+        let [test_part, yes_part, no_part] = parts;
+        let test_form = match test_part {
+            Some(part) => Some(self.known(part)?),
+            None => None,
+        };
+        let yes_form = match yes_part {
+            Some(part) => Some(self.known(part)?),
+            None => None,
+        };
+        let no_form = match no_part {
+            Some(part) => Some(self.known(part)?),
+            None => None,
+        };
+        self.compose_resolved(decision, [test_form, yes_form, no_form])
     }
 
     /// Starts the tables over when they are full. Called once per query, before any of its
@@ -1570,6 +2125,19 @@ impl CanonicalGuards {
     ) -> Option<bool> {
         self.start_query();
         let form = self.form(guard, context)?;
+        if form <= TRUE {
+            return Some((form == TRUE) == value);
+        }
+        if let Some(node) = self.node(form) {
+            if node.decision < atom.decision {
+                // Reduced internal nodes take both truth values and are independent of higher variables.
+                return Some(true);
+            }
+            if node.decision == atom.decision {
+                let arm = if atom.taken { node.yes } else { node.no };
+                return Some(arm > TRUE || (arm == TRUE) == value);
+            }
+        }
         let decision = self.make(atom.decision, FALSE, TRUE);
         self.joint_bounded(
             Polar { form, value },

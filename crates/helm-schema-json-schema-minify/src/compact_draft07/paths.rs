@@ -7,7 +7,8 @@ use helm_schema_json_schema_walk::{ReferenceSiblings, visit_subschemas, visit_su
 use serde_json::{Map, Value};
 
 use super::{
-    MAX_JSON_DEPTH, is_true_schema, pure_def_ref_borrowed, simplify_not_shallow, value_height,
+    MAX_JSON_DEPTH, is_true_schema, pure_def_ref_borrowed, simplify_not_shallow,
+    value_height_exceeds,
 };
 use crate::{assertion_keywords, has_reference_scope};
 
@@ -145,34 +146,41 @@ fn simplify_with_base(schema: &mut Value, base: &Map<String, Value>) {
 fn annotated_definitions(definitions: &Map<String, Value>) -> AHashSet<String> {
     fn inspect<'a>(
         node: &'a Value,
-        defs: &'a Map<String, Value>,
+        def_names: &AHashSet<&'a str>,
         targets: &mut AHashSet<&'a str>,
     ) -> bool {
         let Some(object) = node.as_object() else {
             return false;
         };
-        if object.contains_key("$ref") {
+        if object.len() == 1
+            && let Some((key, _)) = object.iter().next()
+            && key == "$ref"
+        {
             if let Some(name) = pure_def_ref_borrowed(node) {
-                if let Some((canonical, _)) = defs.get_key_value(name.as_ref()) {
-                    targets.insert(canonical.as_str());
+                if let Some(&canonical) = def_names.get(name.as_ref()) {
+                    targets.insert(canonical);
                 }
                 return false;
             }
             return true;
         }
+        if object.contains_key("$ref") {
+            return true;
+        }
         let mut annotated = !assertion_keywords(object);
         visit_subschemas(node, ReferenceSiblings::Skip, &mut |child| {
-            annotated |= inspect(child, defs, targets);
+            annotated |= inspect(child, def_names, targets);
         });
         annotated
     }
+    let def_names: AHashSet<&str> = definitions.keys().map(String::as_str).collect();
     let mut annotated = AHashSet::new();
     let mut users = AHashMap::<&str, Vec<&str>>::with_capacity(definitions.len());
     let mut pending = Vec::new();
     let mut targets = AHashSet::new();
     for (key, body) in definitions {
         targets.clear();
-        if inspect(body, definitions, &mut targets) {
+        if inspect(body, &def_names, &mut targets) {
             pending.push(key.as_str());
         }
         for target in targets.drain() {
@@ -193,8 +201,15 @@ fn compact_paths(node: &mut Value, annotated: &AHashSet<String>, depth: usize) -
     let Some(object) = node.as_object_mut() else {
         return true;
     };
+    if object.len() == 1
+        && let Some((key, _)) = object.iter().next()
+        && key == "$ref"
+    {
+        return pure_def_ref_borrowed(node)
+            .is_some_and(|name| annotated.is_empty() || !annotated.contains(name.as_ref()));
+    }
     if object.contains_key("$ref") {
-        return pure_def_ref_borrowed(node).is_some_and(|name| !annotated.contains(name.as_ref()));
+        return false;
     }
     simplify_overlays(object);
     let mut pure = assertion_keywords(object);
@@ -229,7 +244,8 @@ fn rewrite_path(node: &mut Value, depth: usize) {
     if properties.len() != 1
         || required.len() != 1
         || required.first().and_then(Value::as_str) != Some(key)
-        || depth + value_height(node) + 2 > MAX_JSON_DEPTH
+        || depth + 2 > MAX_JSON_DEPTH
+        || value_height_exceeds(node, MAX_JSON_DEPTH - depth - 2)
     {
         return;
     }

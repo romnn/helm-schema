@@ -10,7 +10,7 @@ mod paths;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
-use ahash::{AHashMap, AHashSet};
+use ahash::AHashSet;
 use helm_schema_json_schema_walk::{
     DefinitionReferenceParts, DefinitionsKeyword, ReferenceSiblings, SchemaTraversalContext,
     canonical_json_string, compact_json_byte_len, map_is_always_sorted,
@@ -20,10 +20,13 @@ use helm_schema_json_schema_walk::{
 use serde_json::{Map, Value};
 
 use crate::{
-    DefinitionOrigin, ExactValueBucket, exact_value_eq, exact_value_hash,
-    existing_definition_names, extract_repeated_subschemas_with_scope, has_reference_scope,
-    is_pure_ref_object, next_planning_id, reference_schema,
+    DefinitionOrigin, ExactValueBucket, FastIntKeyMap, FastIntKeySet, FastStrMap, FastStrSet,
+    IdentityU64Map, exact_value_eq, exact_value_hash, existing_definition_names,
+    extract_repeated_subschemas_with_scope, has_reference_scope, next_planning_id,
+    reference_schema,
 };
+
+const DEFINITIONS_REF_PREFIX: &str = "#/definitions/";
 
 /// Maximum JSON container depth allowed by inlining and distributive factoring,
 /// keeping compacted schemas well below `serde_json`'s 128-level parser limit.
@@ -38,10 +41,23 @@ const REF_ARM_COST: usize = 28;
 /// Definition count above which `minimize_schema` runs Draft-07 structural compaction.
 pub(crate) const COMPACT_DEFINITION_THRESHOLD: usize = 1_000;
 
+#[derive(Clone, Copy)]
+struct CompactScope {
+    plain_refs_only: bool,
+    has_scoped: bool,
+    canonical_refs_only: bool,
+}
+
 /// Factors property assertions before subtree extraction can hide their use sites.
+#[cfg(test)]
 pub(crate) fn compact_property_tests(schema: &mut Value) {
+    compact_property_tests_with_scope(schema, true);
+}
+
+/// Factors property assertions, reusing a caller-verified non-root reference-scope flag.
+pub(crate) fn compact_property_tests_with_scope(schema: &mut Value, caller_has_scoped: bool) {
     if is_plain_draft07(schema)
-        && let Some((pinned, false)) = inspect_references_and_scope(schema)
+        && let Some((pinned, false, _)) = inspect_references_and_scope(schema, caller_has_scoped)
     {
         paths::compact_unscoped(schema, &pinned);
     }
@@ -53,12 +69,23 @@ pub(crate) fn compact_property_tests(schema: &mut Value) {
 ///
 /// Newly created private definitions are recorded in `anonymous` with empty
 /// origin lists so readable naming assigns them stable names.
-#[tracing::instrument(skip_all)]
+#[cfg(test)]
 pub(crate) fn compact(schema: &mut Value, anonymous: &mut BTreeMap<String, Vec<DefinitionOrigin>>) {
+    compact_with_scope(schema, anonymous, true);
+}
+
+#[tracing::instrument(skip_all)]
+pub(crate) fn compact_with_scope(
+    schema: &mut Value,
+    anonymous: &mut BTreeMap<String, Vec<DefinitionOrigin>>,
+    caller_has_scoped: bool,
+) {
     if !is_plain_draft07(schema) {
         return;
     }
-    let Some((suffix_referenced, has_scoped)) = inspect_references_and_scope(schema) else {
+    let Some((suffix_referenced, has_scoped, canonical_refs_only)) =
+        inspect_references_and_scope(schema, caller_has_scoped)
+    else {
         return;
     };
     let mut private = private_definition_keys(anonymous, &suffix_referenced);
@@ -67,25 +94,27 @@ pub(crate) fn compact(schema: &mut Value, anonymous: &mut BTreeMap<String, Vec<D
     }
 
     let plain_refs_only = suffix_referenced.is_empty() && !has_scoped;
-    compact_assertions(
-        schema,
-        anonymous,
-        &suffix_referenced,
-        &mut private,
+    let scope = CompactScope {
         plain_refs_only,
         has_scoped,
-    );
+        canonical_refs_only,
+    };
+    compact_assertions(schema, anonymous, &suffix_referenced, &mut private, scope);
     if !plain_refs_only {
         return;
     }
+    let plain_scope = CompactScope {
+        plain_refs_only: true,
+        has_scoped: false,
+        canonical_refs_only,
+    };
     share_guard_groups(schema, anonymous, &mut private, true, false);
     compact_assertions(
         schema,
         anonymous,
         &suffix_referenced,
         &mut private,
-        true,
-        false,
+        plain_scope,
     );
     share_guard_groups(schema, anonymous, &mut private, true, false);
     compact_junctions(
@@ -93,15 +122,14 @@ pub(crate) fn compact(schema: &mut Value, anonymous: &mut BTreeMap<String, Vec<D
         anonymous,
         &suffix_referenced,
         &mut private,
-        true,
-        false,
+        plain_scope,
     );
 }
 
 fn share_guard_groups(
     schema: &mut Value,
     anonymous: &mut BTreeMap<String, Vec<DefinitionOrigin>>,
-    private: &mut BTreeSet<String>,
+    private: &mut FastStrSet<String>,
     plain_refs_only: bool,
     has_scoped: bool,
 ) {
@@ -118,16 +146,22 @@ fn compact_assertions(
     schema: &mut Value,
     anonymous: &mut BTreeMap<String, Vec<DefinitionOrigin>>,
     suffix_referenced: &BTreeSet<String>,
-    private: &mut BTreeSet<String>,
-    plain_refs_only: bool,
-    has_scoped: bool,
+    private: &mut FastStrSet<String>,
+    scope: CompactScope,
 ) {
     for _ in 0..2 {
-        let mut changed = simplify_document(schema, suffix_referenced, has_scoped);
-        changed |= dedup_private_definitions(schema, private, has_scoped);
-        if inline_unprofitable_waves(schema, private, 4, has_scoped) {
+        let mut changed = simplify_document(schema, suffix_referenced, scope.has_scoped);
+        changed |=
+            dedup_private_definitions(schema, private, scope.has_scoped, scope.canonical_refs_only);
+        if inline_unprofitable_waves(
+            schema,
+            private,
+            4,
+            scope.has_scoped,
+            scope.canonical_refs_only,
+        ) {
             changed = true;
-            dedup_private_definitions(schema, private, has_scoped);
+            dedup_private_definitions(schema, private, scope.has_scoped, scope.canonical_refs_only);
         }
         if !changed {
             break;
@@ -137,59 +171,57 @@ fn compact_assertions(
     {
         let taken = std::mem::replace(schema, Value::Null);
         let (extracted, generated) =
-            extract_repeated_subschemas_with_scope(taken, plain_refs_only, has_scoped);
+            extract_repeated_subschemas_with_scope(taken, scope.plain_refs_only, scope.has_scoped);
         *schema = extracted;
         if !generated.is_empty() {
             for id in generated {
                 anonymous.entry(id.clone()).or_default();
                 private.insert(id);
             }
-            dedup_private_definitions(schema, private, has_scoped);
+            dedup_private_definitions(schema, private, scope.has_scoped, scope.canonical_refs_only);
         }
     }
 
-    compact_junctions(
-        schema,
-        anonymous,
-        suffix_referenced,
-        private,
-        plain_refs_only,
-        has_scoped,
-    );
+    compact_junctions(schema, anonymous, suffix_referenced, private, scope);
 }
 
 fn compact_junctions(
     schema: &mut Value,
     anonymous: &mut BTreeMap<String, Vec<DefinitionOrigin>>,
     suffix_referenced: &BTreeSet<String>,
-    private: &mut BTreeSet<String>,
-    plain_refs_only: bool,
-    has_scoped: bool,
+    private: &mut FastStrSet<String>,
+    scope: CompactScope,
 ) {
-    repair_junction_pairs(schema, anonymous, private, has_scoped);
+    repair_junction_pairs(schema, anonymous, private, scope.has_scoped);
     crate::definition_graph::compact_with_canonical_junctions_with_mode(
         schema,
         anonymous,
         true,
-        plain_refs_only,
-        has_scoped,
+        scope.plain_refs_only,
+        scope.has_scoped,
     );
 
-    simplify_document(schema, suffix_referenced, has_scoped);
-    dedup_private_definitions(schema, private, has_scoped);
-    if inline_unprofitable_waves(schema, private, 3, has_scoped) {
-        dedup_private_definitions(schema, private, has_scoped);
+    simplify_document(schema, suffix_referenced, scope.has_scoped);
+    dedup_private_definitions(schema, private, scope.has_scoped, scope.canonical_refs_only);
+    if inline_unprofitable_waves(
+        schema,
+        private,
+        3,
+        scope.has_scoped,
+        scope.canonical_refs_only,
+    ) {
+        dedup_private_definitions(schema, private, scope.has_scoped, scope.canonical_refs_only);
     }
 
-    prune_unused_private_definitions(schema, private, has_scoped);
+    prune_unused_private_definitions(schema, private, scope.has_scoped);
 }
 
 pub(crate) fn can_share_predicates(schema: &Value) -> bool {
     is_plain_draft07(schema)
         && !paths::has_scoped_child(schema)
         && !value_height_exceeds(schema, MAX_JSON_DEPTH + 12)
-        && inspect_references_and_scope(schema)
-            .is_some_and(|(pinned, scoped)| pinned.is_empty() && !scoped)
+        && inspect_references_and_scope(schema, false)
+            .is_some_and(|(pinned, scoped, _)| pinned.is_empty() && !scoped)
 }
 
 pub(crate) fn can_share_predicates_plain(schema: &Value) -> bool {
@@ -242,24 +274,104 @@ fn is_plain_draft07(schema: &Value) -> bool {
             .is_some()
 }
 
+#[inline]
+fn contains_slash_tilde_percent(bytes: &[u8]) -> bool {
+    const SLASH: u64 = u64::from_ne_bytes([b'/'; 8]);
+    const TILDE: u64 = u64::from_ne_bytes([b'~'; 8]);
+    const PERCENT: u64 = u64::from_ne_bytes([b'%'; 8]);
+    const LO: u64 = 0x0101_0101_0101_0101;
+    const HI: u64 = 0x8080_8080_8080_8080;
+    let (chunks, tail) = bytes.as_chunks::<8>();
+    for &chunk in chunks {
+        let word = u64::from_ne_bytes(chunk);
+        let s = word ^ SLASH;
+        let t = word ^ TILDE;
+        let p = word ^ PERCENT;
+        let hit =
+            ((s.wrapping_sub(LO) & !s) | (t.wrapping_sub(LO) & !t) | (p.wrapping_sub(LO) & !p))
+                & HI;
+        if hit != 0 {
+            return true;
+        }
+    }
+    tail.iter().any(|&b| b == b'/' || b == b'~' || b == b'%')
+}
+
+#[inline]
+fn contains_tilde_or_percent(bytes: &[u8]) -> bool {
+    const TILDE: u64 = u64::from_ne_bytes([b'~'; 8]);
+    const PERCENT: u64 = u64::from_ne_bytes([b'%'; 8]);
+    const LO: u64 = 0x0101_0101_0101_0101;
+    const HI: u64 = 0x8080_8080_8080_8080;
+    let (chunks, tail) = bytes.as_chunks::<8>();
+    for &chunk in chunks {
+        let word = u64::from_ne_bytes(chunk);
+        let t = word ^ TILDE;
+        let p = word ^ PERCENT;
+        let hit = ((t.wrapping_sub(LO) & !t) | (p.wrapping_sub(LO) & !p)) & HI;
+        if hit != 0 {
+            return true;
+        }
+    }
+    tail.iter().any(|&b| b == b'%' || b == b'~')
+}
+
+/// Returns true when `s` contains percent-encoding or a non-canonical `~` escape
+/// (not `~0`/`~1`), so its spelling might differ from `DefinitionsKeyword::reference`.
+#[inline]
+fn has_noncanonical_ref_byte(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    if !contains_tilde_or_percent(bytes) {
+        return false;
+    }
+    let mut i = 0;
+    while let Some(&b) = bytes.get(i) {
+        if b == b'%' {
+            return true;
+        }
+        if b == b'~' {
+            if matches!(bytes.get(i + 1), Some(b'0' | b'1')) {
+                i += 2;
+                continue;
+            }
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
 /// Verifies that every reference outside nested resources targets a root
 /// `definitions` entry, collects definition names referenced with a pointer
 /// suffix or sibling keywords (which must not be inlined or structurally
-/// rewritten), and reports whether any non-root subschema introduces a scope.
-fn inspect_references_and_scope(schema: &Value) -> Option<(BTreeSet<String>, bool)> {
-    fn walk(
-        node: &Value,
-        is_root: bool,
-        definitions: &Map<String, Value>,
-        pinned: &mut BTreeSet<String>,
-        has_scoped: &mut bool,
-    ) -> bool {
+/// rewritten), reports whether any non-root subschema introduces a scope, and
+/// reports whether every visited `$ref` uses exact canonical `#/definitions/<k>` spelling.
+fn inspect_references_and_scope(
+    schema: &Value,
+    caller_has_scoped: bool,
+) -> Option<(BTreeSet<String>, bool, bool)> {
+    struct InspectState<'a> {
+        def_names: FastStrSet<&'a str>,
+        def_refs: FastStrSet<String>,
+        caller_has_scoped: bool,
+        pinned: BTreeSet<String>,
+        has_scoped: bool,
+        canonical_refs_only: bool,
+    }
+
+    fn walk(node: &Value, is_root: bool, state: &mut InspectState<'_>) -> bool {
         let Some(object) = node.as_object() else {
             return true;
         };
         if object.len() == 1
-            && let Some(reference) = object.get("$ref").and_then(Value::as_str)
+            && let Some((key, value)) = object.iter().next()
+            && key == "$ref"
+            && let Some(reference) = value.as_str()
         {
+            if state.def_refs.contains(reference) {
+                return true;
+            }
+            state.canonical_refs_only = false;
             let Some(DefinitionReferenceParts {
                 keyword,
                 name,
@@ -269,20 +381,24 @@ fn inspect_references_and_scope(schema: &Value) -> Option<(BTreeSet<String>, boo
                 return false;
             };
             if keyword != DefinitionsKeyword::Definitions
-                || !definitions.contains_key(name.as_ref())
+                || !state.def_names.contains(name.as_ref())
             {
                 return false;
             }
             if !suffix.is_empty() {
-                pinned.insert(name.into_owned());
+                state.pinned.insert(name.into_owned());
             }
             return true;
         }
-        if !is_root && has_reference_scope(node) {
-            *has_scoped = true;
+        if !is_root && state.caller_has_scoped && has_reference_scope(node) {
+            state.has_scoped = true;
+            state.canonical_refs_only = false;
             return true;
         }
         if let Some(reference) = object.get("$ref").and_then(Value::as_str) {
+            if !state.def_refs.contains(reference) {
+                state.canonical_refs_only = false;
+            }
             let Some(DefinitionReferenceParts {
                 keyword,
                 name,
@@ -292,17 +408,17 @@ fn inspect_references_and_scope(schema: &Value) -> Option<(BTreeSet<String>, boo
                 return false;
             };
             if keyword != DefinitionsKeyword::Definitions
-                || !definitions.contains_key(name.as_ref())
+                || !state.def_names.contains(name.as_ref())
             {
                 return false;
             }
             if !suffix.is_empty() || object.len() != 1 {
-                pinned.insert(name.into_owned());
+                state.pinned.insert(name.into_owned());
             }
         }
         let mut ok = true;
         visit_subschemas(node, ReferenceSiblings::Visit, &mut |child| {
-            if ok && !walk(child, false, definitions, pinned, has_scoped) {
+            if ok && !walk(child, false, state) {
                 ok = false;
             }
         });
@@ -310,15 +426,37 @@ fn inspect_references_and_scope(schema: &Value) -> Option<(BTreeSet<String>, boo
     }
 
     let definitions = schema.get("definitions").and_then(Value::as_object)?;
-    let mut pinned = BTreeSet::new();
-    let mut has_scoped = false;
-    walk(schema, true, definitions, &mut pinned, &mut has_scoped).then_some((pinned, has_scoped))
+    let mut def_names: FastStrSet<&str> = FastStrSet::with_capacity_and_hasher(
+        definitions.len(),
+        std::hash::BuildHasherDefault::default(),
+    );
+    let mut def_refs: FastStrSet<String> = FastStrSet::with_capacity_and_hasher(
+        definitions.len(),
+        std::hash::BuildHasherDefault::default(),
+    );
+    for name in definitions.keys() {
+        def_names.insert(name.as_str());
+        def_refs.insert(DefinitionsKeyword::Definitions.reference(name));
+    }
+    let mut state = InspectState {
+        def_names,
+        def_refs,
+        caller_has_scoped,
+        pinned: BTreeSet::new(),
+        has_scoped: false,
+        canonical_refs_only: true,
+    };
+    walk(schema, true, &mut state).then_some((
+        state.pinned,
+        state.has_scoped,
+        state.canonical_refs_only,
+    ))
 }
 
 fn private_definition_keys(
     anonymous: &BTreeMap<String, Vec<DefinitionOrigin>>,
     pinned: &BTreeSet<String>,
-) -> BTreeSet<String> {
+) -> FastStrSet<String> {
     anonymous
         .iter()
         .filter(|(name, origins)| origins.is_empty() && !pinned.contains(*name))
@@ -915,7 +1053,11 @@ fn dedup_junction_arms(items: Vec<Value>, kw: &str) -> (JunctionOutcome, bool) {
             }
         }
     } else {
-        let mut seen: AHashMap<u64, ExactValueBucket<usize>> = AHashMap::with_capacity(items.len());
+        let mut seen: IdentityU64Map<ExactValueBucket<usize>> =
+            IdentityU64Map::with_capacity_and_hasher(
+                items.len(),
+                std::hash::BuildHasherDefault::default(),
+            );
         for item in items {
             if (all && is_true_schema(&item)) || (!all && is_false_schema(&item)) {
                 mutated = true;
@@ -1292,7 +1434,8 @@ fn merge_if_then_in_all_of(arms: Vec<Value>, depth: usize) -> Vec<Value> {
 
 #[derive(Default)]
 struct FactorPartTable<'a> {
-    by_hash: AHashMap<u64, ExactValueBucket<u32>>,
+    by_ref: FastStrMap<&'a str, u32>,
+    by_hash: IdentityU64Map<ExactValueBucket<u32>>,
     values: Vec<&'a Value>,
     byte_lens: Vec<usize>,
     canonical: Vec<Option<String>>,
@@ -1300,6 +1443,19 @@ struct FactorPartTable<'a> {
 
 impl<'a> FactorPartTable<'a> {
     fn intern(&mut self, value: &'a Value) -> u32 {
+        if let Some(reference) = pure_ref_str(value) {
+            return match self.by_ref.entry(reference) {
+                std::collections::hash_map::Entry::Occupied(entry) => *entry.get(),
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    let id = u32::try_from(self.values.len()).unwrap_or(u32::MAX);
+                    self.values.push(value);
+                    self.byte_lens.push(0);
+                    self.canonical.push(None);
+                    entry.insert(id);
+                    id
+                }
+            };
+        }
         let hash = exact_value_hash(value);
         match self.by_hash.entry(hash) {
             std::collections::hash_map::Entry::Occupied(mut entry) => {
@@ -1769,15 +1925,19 @@ fn factor_distributive(
 
 fn dedup_private_definitions(
     schema: &mut Value,
-    private: &BTreeSet<String>,
+    private: &FastStrSet<String>,
     has_scoped: bool,
+    canonical_refs_only: bool,
 ) -> bool {
     let Some(defs) = schema.get("definitions").and_then(Value::as_object) else {
         return false;
     };
-    let mut by_body: AHashMap<u64, ExactValueBucket<(&str, &Value)>> =
-        AHashMap::with_capacity(defs.len());
-    let mut remap: AHashMap<String, String> = AHashMap::new();
+    let mut by_body: IdentityU64Map<ExactValueBucket<(&str, &Value)>> =
+        IdentityU64Map::with_capacity_and_hasher(
+            defs.len(),
+            std::hash::BuildHasherDefault::default(),
+        );
+    let mut remap: FastStrMap<String, String> = FastStrMap::default();
 
     // Seed with non-private definitions first so private duplicates merge into them.
     for (name, body) in defs {
@@ -1837,10 +1997,11 @@ fn dedup_private_definitions(
     }
 
     // Resolve alias chains safely without looping on cycles.
-    let mut resolved = AHashMap::with_capacity(remap.len());
+    let mut resolved =
+        FastStrMap::with_capacity_and_hasher(remap.len(), std::hash::BuildHasherDefault::default());
     for start in remap.keys() {
         let mut current = start.as_str();
-        let mut seen = AHashSet::new();
+        let mut seen = FastStrSet::default();
         while let Some(next) = remap.get(current) {
             if !seen.insert(current) {
                 break;
@@ -1848,7 +2009,10 @@ fn dedup_private_definitions(
             current = next.as_str();
         }
         if current != start {
-            resolved.insert(start.clone(), current.to_owned());
+            resolved.insert(
+                start.clone(),
+                DefinitionsKeyword::Definitions.reference(current),
+            );
         }
     }
     if resolved.is_empty() {
@@ -1860,31 +2024,159 @@ fn dedup_private_definitions(
             defs.remove(removed);
         }
     }
-    rewrite_def_refs(schema, &resolved, has_scoped);
+    let remap_index = RefRemap::from_name_map(resolved, canonical_refs_only);
+    rewrite_def_refs(schema, &remap_index, has_scoped);
     true
 }
 
-fn rewrite_def_refs(node: &mut Value, remap: &AHashMap<String, String>, has_scoped: bool) {
-    if let Some(object) = node.as_object()
-        && object.len() == 1
-        && let Some((key, val)) = object.iter().next()
-        && key == "$ref"
-    {
-        if let Some(reference) = val.as_str()
-            && let Some(DefinitionReferenceParts {
-                keyword: DefinitionsKeyword::Definitions,
-                name,
-                suffix,
-            }) = parse_definition_reference_parts(reference)
-            && suffix.is_empty()
-            && let Some(replacement) = remap.get(name.as_ref())
-        {
-            let replacement = DefinitionsKeyword::Definitions.reference(replacement);
-            if let Some(object) = node.as_object_mut() {
-                object.insert("$ref".to_owned(), Value::String(replacement));
+struct RefRemap {
+    by_escaped: FastStrMap<String, String>,
+    by_name: FastStrMap<String, String>,
+    len_mask: u64,
+    min_escaped_len: usize,
+    max_escaped_len: usize,
+    canonical_refs_only: bool,
+}
+
+impl RefRemap {
+    fn from_name_map(by_name: FastStrMap<String, String>, canonical_refs_only: bool) -> Self {
+        let mut by_escaped = FastStrMap::with_capacity_and_hasher(
+            by_name.len(),
+            std::hash::BuildHasherDefault::default(),
+        );
+        let mut fast_by_name = FastStrMap::with_capacity_and_hasher(
+            by_name.len(),
+            std::hash::BuildHasherDefault::default(),
+        );
+        let mut len_mask = 0_u64;
+        let mut min_escaped_len = usize::MAX;
+        let mut max_escaped_len = 0_usize;
+        for (name, target) in by_name {
+            let full = DefinitionsKeyword::Definitions.reference(&name);
+            let escaped = full
+                .strip_prefix(DEFINITIONS_REF_PREFIX)
+                .unwrap_or(&full)
+                .to_owned();
+            if escaped.len() < 64 {
+                len_mask |= 1_u64 << escaped.len();
+            }
+            min_escaped_len = min_escaped_len.min(escaped.len());
+            max_escaped_len = max_escaped_len.max(escaped.len());
+            by_escaped.insert(escaped, target.clone());
+            if !canonical_refs_only {
+                fast_by_name.insert(name, target);
             }
         }
-        return;
+        Self {
+            by_escaped,
+            by_name: fast_by_name,
+            len_mask,
+            min_escaped_len,
+            max_escaped_len,
+            canonical_refs_only,
+        }
+    }
+
+    #[inline]
+    fn get(&self, reference: &str) -> Option<&String> {
+        if let Some(escaped) = reference.strip_prefix(DEFINITIONS_REF_PREFIX) {
+            let len = escaped.len();
+            if len >= self.min_escaped_len
+                && len <= self.max_escaped_len
+                && (len >= 64 || (self.len_mask & (1_u64 << len)) != 0)
+                && let Some(target) = self.by_escaped.get(escaped)
+            {
+                return Some(target);
+            }
+            if self.canonical_refs_only || !has_noncanonical_ref_byte(escaped) {
+                return None;
+            }
+        } else if self.canonical_refs_only || !has_noncanonical_ref_byte(reference) {
+            return None;
+        }
+        let DefinitionReferenceParts {
+            keyword: DefinitionsKeyword::Definitions,
+            name,
+            suffix,
+        } = parse_definition_reference_parts(reference)?
+        else {
+            return None;
+        };
+        suffix
+            .is_empty()
+            .then(|| self.by_name.get(name.as_ref()))
+            .flatten()
+    }
+}
+
+fn rewrite_def_refs(node: &mut Value, remap: &RefRemap, has_scoped: bool) {
+    if let Value::Object(object) = node {
+        if object.len() == 1
+            && let Some((key, val)) = object.iter_mut().next()
+        {
+            match key.as_str() {
+                "$ref" => {
+                    if let Value::String(reference) = val
+                        && let Some(replacement_ref) = remap.get(reference)
+                    {
+                        reference.clone_from(replacement_ref);
+                    }
+                    return;
+                }
+                "allOf" | "anyOf" => {
+                    if let Value::Array(items) = val {
+                        for item in items {
+                            if (item.is_object() || item.is_boolean())
+                                && (!has_scoped || !has_reference_scope(item))
+                            {
+                                rewrite_def_refs(item, remap, has_scoped);
+                            }
+                        }
+                    }
+                    return;
+                }
+                "not" => {
+                    if (val.is_object() || val.is_boolean())
+                        && (!has_scoped || !has_reference_scope(val))
+                    {
+                        rewrite_def_refs(val, remap, has_scoped);
+                    }
+                    return;
+                }
+                "properties" => {
+                    if let Value::Object(props) = val {
+                        for child in props.values_mut() {
+                            if (child.is_object() || child.is_boolean())
+                                && (!has_scoped || !has_reference_scope(child))
+                            {
+                                rewrite_def_refs(child, remap, has_scoped);
+                            }
+                        }
+                    }
+                    return;
+                }
+                "type" | "const" | "enum" | "required" | "pattern" | "description" | "title"
+                | "default" | "format" | "minimum" | "maximum" | "exclusiveMinimum"
+                | "exclusiveMaximum" | "multipleOf" | "minLength" | "maxLength" | "minItems"
+                | "maxItems" | "uniqueItems" | "minProperties" | "maxProperties" => {
+                    return;
+                }
+                _ => {}
+            }
+        } else if (object.len() == 2 || object.len() == 3)
+            && object
+                .keys()
+                .all(|k| matches!(k.as_str(), "if" | "then" | "else"))
+        {
+            for child in object.values_mut() {
+                if (child.is_object() || child.is_boolean())
+                    && (!has_scoped || !has_reference_scope(child))
+                {
+                    rewrite_def_refs(child, remap, has_scoped);
+                }
+            }
+            return;
+        }
     }
     visit_subschemas_mut(node, ReferenceSiblings::Visit, &mut |child| {
         if !has_scoped || !has_reference_scope(child) {
@@ -1908,37 +2200,110 @@ enum ParentJunction {
     AnyOf,
 }
 
+struct UsageCollector<'a> {
+    plain: FastStrMap<Cow<'a, str>, UsageCounts>,
+    fallback: FastStrMap<&'a str, UsageCounts>,
+}
+
+#[inline]
 fn record_usage_ref<'a>(
     reference: &'a str,
     depth: usize,
     pure_junction: Option<ParentJunction>,
-    usage: &mut AHashMap<Cow<'a, str>, UsageCounts>,
+    collector: &mut UsageCollector<'a>,
 ) {
-    let Some(DefinitionReferenceParts {
-        keyword: DefinitionsKeyword::Definitions,
-        name,
-        suffix,
-    }) = parse_definition_reference_parts(reference)
-    else {
-        return;
-    };
-    let counts = if let Some(existing) = usage.get_mut(name.as_ref()) {
-        existing
+    let counts = if let Some(rest) = reference.strip_prefix(DEFINITIONS_REF_PREFIX)
+        && !rest.is_empty()
+        && !contains_slash_tilde_percent(rest.as_bytes())
+    {
+        if let Some(counts) = collector.plain.get_mut(rest) {
+            counts
+        } else {
+            collector.plain.entry(Cow::Borrowed(rest)).or_default()
+        }
     } else {
-        usage.entry(name).or_default()
+        collector.fallback.entry(reference).or_default()
     };
     counts.total += 1;
     if depth > counts.max_site_depth {
         counts.max_site_depth = depth;
     }
-    if suffix.is_empty()
-        && let Some(junction) = pure_junction
-    {
+    if let Some(junction) = pure_junction {
         match junction {
             ParentJunction::AllOf => counts.in_all_of += 1,
             ParentJunction::AnyOf => counts.in_any_of += 1,
             ParentJunction::None => {}
         }
+    }
+}
+
+#[inline]
+fn collect_usage_child<'a>(
+    child: &'a Value,
+    depth: usize,
+    junction: ParentJunction,
+    has_scoped: bool,
+    collector: &mut UsageCollector<'a>,
+) {
+    if let Some(reference) = pure_ref_str(child) {
+        record_usage_ref(reference, depth, Some(junction), collector);
+    } else if child.is_object() {
+        collect_usage_walk(child, depth, false, junction, has_scoped, collector);
+    }
+}
+
+fn collect_usage_single_key<'a>(
+    key: &str,
+    val: &'a Value,
+    depth: usize,
+    next_depth: usize,
+    junction: ParentJunction,
+    has_scoped: bool,
+    collector: &mut UsageCollector<'a>,
+) -> bool {
+    match key {
+        "$ref" => {
+            if let Value::String(reference) = val {
+                record_usage_ref(reference, depth, Some(junction), collector);
+            }
+            true
+        }
+        "allOf" | "anyOf" => {
+            if let Value::Array(values) = val {
+                let child_junction = if key == "allOf" {
+                    ParentJunction::AllOf
+                } else {
+                    ParentJunction::AnyOf
+                };
+                for child in values {
+                    collect_usage_child(child, next_depth, child_junction, has_scoped, collector);
+                }
+            }
+            true
+        }
+        "not" => {
+            collect_usage_child(val, next_depth, ParentJunction::None, has_scoped, collector);
+            true
+        }
+        "properties" => {
+            if let Value::Object(props) = val {
+                for child in props.values() {
+                    collect_usage_child(
+                        child,
+                        next_depth,
+                        ParentJunction::None,
+                        has_scoped,
+                        collector,
+                    );
+                }
+            }
+            true
+        }
+        "type" | "const" | "enum" | "required" | "pattern" | "description" | "title"
+        | "default" | "format" | "minimum" | "maximum" | "exclusiveMinimum"
+        | "exclusiveMaximum" | "multipleOf" | "minLength" | "maxLength" | "minItems"
+        | "maxItems" | "uniqueItems" | "minProperties" | "maxProperties" => true,
+        _ => false,
     }
 }
 
@@ -1948,57 +2313,57 @@ fn collect_usage_walk<'a>(
     is_root: bool,
     junction: ParentJunction,
     has_scoped: bool,
-    usage: &mut AHashMap<Cow<'a, str>, UsageCounts>,
+    collector: &mut UsageCollector<'a>,
 ) {
     if !is_root && has_scoped && has_reference_scope(node) {
         return;
     }
-    let Some(object) = node.as_object() else {
+    let Value::Object(object) = node else {
         return;
     };
+    let next_depth = depth.saturating_add(2);
     if object.len() == 1
         && let Some((key, val)) = object.iter().next()
-        && key == "$ref"
+        && collect_usage_single_key(
+            key.as_str(),
+            val,
+            depth,
+            next_depth,
+            junction,
+            has_scoped,
+            collector,
+        )
     {
-        if let Some(reference) = val.as_str() {
-            record_usage_ref(reference, depth, Some(junction), usage);
-        }
         return;
     }
-    let next_depth = depth.saturating_add(2);
     for (key, value) in object {
         match schema_child_context_for_keyword(key) {
             SchemaTraversalContext::Ref => {
-                if let Some(reference) = value.as_str() {
-                    record_usage_ref(reference, depth, None, usage);
+                if let Value::String(reference) = value {
+                    record_usage_ref(reference, depth, None, collector);
                 }
             }
             SchemaTraversalContext::Schema => match value {
                 Value::Array(values) => {
                     for child in values {
-                        if child.is_object() || child.is_boolean() {
-                            collect_usage_walk(
-                                child,
-                                next_depth,
-                                false,
-                                ParentJunction::None,
-                                has_scoped,
-                                usage,
-                            );
-                        }
+                        collect_usage_child(
+                            child,
+                            next_depth,
+                            ParentJunction::None,
+                            has_scoped,
+                            collector,
+                        );
                     }
                 }
-                _ if value.is_object() || value.is_boolean() => {
-                    collect_usage_walk(
+                _ => {
+                    collect_usage_child(
                         value,
                         next_depth,
-                        false,
                         ParentJunction::None,
                         has_scoped,
-                        usage,
+                        collector,
                     );
                 }
-                _ => {}
             },
             SchemaTraversalContext::SchemaArray => {
                 if let Value::Array(values) = value {
@@ -2008,32 +2373,26 @@ fn collect_usage_walk<'a>(
                         _ => ParentJunction::None,
                     };
                     for child in values {
-                        if child.is_object() || child.is_boolean() {
-                            collect_usage_walk(
-                                child,
-                                next_depth,
-                                false,
-                                child_junction,
-                                has_scoped,
-                                usage,
-                            );
-                        }
+                        collect_usage_child(
+                            child,
+                            next_depth,
+                            child_junction,
+                            has_scoped,
+                            collector,
+                        );
                     }
                 }
             }
             SchemaTraversalContext::SchemaMapValues => {
                 if let Value::Object(values) = value {
                     for child in values.values() {
-                        if child.is_object() || child.is_boolean() {
-                            collect_usage_walk(
-                                child,
-                                next_depth,
-                                false,
-                                ParentJunction::None,
-                                has_scoped,
-                                usage,
-                            );
-                        }
+                        collect_usage_child(
+                            child,
+                            next_depth,
+                            ParentJunction::None,
+                            has_scoped,
+                            collector,
+                        );
                     }
                 }
             }
@@ -2042,21 +2401,50 @@ fn collect_usage_walk<'a>(
     }
 }
 
-fn collect_usage(schema: &Value, has_scoped: bool) -> AHashMap<Cow<'_, str>, UsageCounts> {
+fn collect_usage(schema: &Value, has_scoped: bool) -> FastStrMap<Cow<'_, str>, UsageCounts> {
     let capacity = schema
         .get("definitions")
         .and_then(Value::as_object)
         .map_or(0, Map::len);
-    let mut usage = AHashMap::with_capacity(capacity);
+    let mut collector = UsageCollector {
+        plain: FastStrMap::with_capacity_and_hasher(
+            capacity,
+            std::hash::BuildHasherDefault::default(),
+        ),
+        fallback: FastStrMap::default(),
+    };
     collect_usage_walk(
         schema,
         0,
         true,
         ParentJunction::None,
         has_scoped,
-        &mut usage,
+        &mut collector,
     );
-    usage
+    let UsageCollector {
+        mut plain,
+        fallback,
+    } = collector;
+    for (reference, raw) in fallback {
+        let Some(DefinitionReferenceParts {
+            keyword: DefinitionsKeyword::Definitions,
+            name,
+            suffix,
+        }) = parse_definition_reference_parts(reference)
+        else {
+            continue;
+        };
+        let entry = plain.entry(name).or_default();
+        entry.total += raw.total;
+        if raw.max_site_depth > entry.max_site_depth {
+            entry.max_site_depth = raw.max_site_depth;
+        }
+        if suffix.is_empty() {
+            entry.in_all_of += raw.in_all_of;
+            entry.in_any_of += raw.in_any_of;
+        }
+    }
+    plain
 }
 
 fn value_height(value: &Value) -> usize {
@@ -2093,7 +2481,7 @@ fn value_height_exceeds(value: &Value, max_height: usize) -> bool {
 fn direct_def_refs_borrowed<'a>(
     node: &'a Value,
     has_scoped: bool,
-    out: &mut AHashSet<Cow<'a, str>>,
+    out: &mut FastStrSet<Cow<'a, str>>,
 ) {
     if let Some(object) = node.as_object()
         && object.len() == 1
@@ -2121,7 +2509,8 @@ fn direct_def_refs_borrowed<'a>(
 
 fn collect_direct_def_ref_ids(
     node: &Value,
-    name_to_id: &AHashMap<&str, u32>,
+    ref_to_id: &FastStrMap<String, u32>,
+    name_to_id: &FastStrMap<&str, u32>,
     has_scoped: bool,
     out: &mut Vec<u32>,
 ) {
@@ -2130,45 +2519,62 @@ fn collect_direct_def_ref_ids(
         && let Some((key, val)) = object.iter().next()
         && key == "$ref"
     {
-        if let Some(reference) = val.as_str()
-            && let Some(DefinitionReferenceParts {
-                keyword: DefinitionsKeyword::Definitions,
-                name,
-                suffix,
-            }) = parse_definition_reference_parts(reference)
-            && suffix.is_empty()
-            && let Some(&target_id) = name_to_id.get(name.as_ref())
-        {
-            out.push(target_id);
+        if let Some(reference) = val.as_str() {
+            if let Some(&target_id) = ref_to_id.get(reference) {
+                out.push(target_id);
+            } else if has_noncanonical_ref_byte(reference)
+                && let Some(DefinitionReferenceParts {
+                    keyword: DefinitionsKeyword::Definitions,
+                    name,
+                    suffix,
+                }) = parse_definition_reference_parts(reference)
+                && suffix.is_empty()
+                && let Some(&target_id) = name_to_id.get(name.as_ref())
+            {
+                out.push(target_id);
+            }
         }
         return;
     }
     visit_subschemas(node, ReferenceSiblings::Visit, &mut |child| {
         if !has_scoped || !has_reference_scope(child) {
-            collect_direct_def_ref_ids(child, name_to_id, has_scoped, out);
+            collect_direct_def_ref_ids(child, ref_to_id, name_to_id, has_scoped, out);
         }
     });
 }
 
-fn cyclic_definitions(defs: &Map<String, Value>, has_scoped: bool) -> AHashSet<String> {
-    const UNVISITED: u32 = u32::MAX;
+fn build_definition_adjacency<'a>(
+    defs: &'a Map<String, Value>,
+    has_scoped: bool,
+) -> (Vec<&'a str>, Vec<Vec<u32>>) {
     let count = defs.len();
-    let mut names: Vec<&str> = Vec::with_capacity(count);
-    let mut name_to_id: AHashMap<&str, u32> = AHashMap::with_capacity(count);
+    let mut names: Vec<&'a str> = Vec::with_capacity(count);
+    let mut name_to_id: FastStrMap<&'a str, u32> =
+        FastStrMap::with_capacity_and_hasher(count, std::hash::BuildHasherDefault::default());
+    let mut ref_to_id: FastStrMap<String, u32> =
+        FastStrMap::with_capacity_and_hasher(count, std::hash::BuildHasherDefault::default());
     for (idx, name) in defs.keys().enumerate() {
         let id = u32::try_from(idx).unwrap_or(u32::MAX);
         names.push(name.as_str());
         name_to_id.insert(name.as_str(), id);
+        ref_to_id.insert(DefinitionsKeyword::Definitions.reference(name), id);
     }
 
     let mut adj: Vec<Vec<u32>> = Vec::with_capacity(count);
     for body in defs.values() {
         let mut targets = Vec::new();
-        collect_direct_def_ref_ids(body, &name_to_id, has_scoped, &mut targets);
+        collect_direct_def_ref_ids(body, &ref_to_id, &name_to_id, has_scoped, &mut targets);
         targets.sort_unstable();
         targets.dedup();
         adj.push(targets);
     }
+    (names, adj)
+}
+
+fn cyclic_definitions(defs: &Map<String, Value>, has_scoped: bool) -> FastStrSet<String> {
+    const UNVISITED: u32 = u32::MAX;
+    let count = defs.len();
+    let (names, adj) = build_definition_adjacency(defs, has_scoped);
 
     // Iterative Tarjan SCC on dense `u32` node IDs.
     let mut index_counter = 0u32;
@@ -2177,7 +2583,7 @@ fn cyclic_definitions(defs: &Map<String, Value>, has_scoped: bool) -> AHashSet<S
     let mut on_stack = vec![false; count];
     let mut stack: Vec<u32> = Vec::new();
     let mut call_stack: Vec<(u32, usize)> = Vec::new();
-    let mut cyclic: AHashSet<String> = AHashSet::new();
+    let mut cyclic: FastStrSet<String> = FastStrSet::default();
 
     for start in 0..count {
         if indices.get(start).copied() != Some(UNVISITED) {
@@ -2349,9 +2755,10 @@ fn json_byte_len_bounded(value: &Value, limit: usize) -> Option<usize> {
 
 fn inline_unprofitable_waves(
     schema: &mut Value,
-    private: &BTreeSet<String>,
+    private: &FastStrSet<String>,
     max_waves: usize,
     has_scoped: bool,
+    canonical_refs_only: bool,
 ) -> bool {
     let cyclic = schema
         .get("definitions")
@@ -2360,7 +2767,13 @@ fn inline_unprofitable_waves(
         .unwrap_or_default();
     let mut any_changed = false;
     for _ in 0..max_waves {
-        if !inline_unprofitable_definitions(schema, private, &cyclic, has_scoped) {
+        if !inline_unprofitable_definitions(
+            schema,
+            private,
+            &cyclic,
+            has_scoped,
+            canonical_refs_only,
+        ) {
             break;
         }
         any_changed = true;
@@ -2415,9 +2828,10 @@ fn is_profitable_to_inline(body: &Value, counts: UsageCounts) -> bool {
 
 fn inline_unprofitable_definitions(
     schema: &mut Value,
-    private: &BTreeSet<String>,
-    cyclic: &AHashSet<String>,
+    private: &FastStrSet<String>,
+    cyclic: &FastStrSet<String>,
     has_scoped: bool,
+    canonical_refs_only: bool,
 ) -> bool {
     let (zero_keys, wave_names) = {
         let usage = collect_usage(schema, has_scoped);
@@ -2425,7 +2839,7 @@ fn inline_unprofitable_definitions(
             return false;
         };
         let mut zero_keys: Vec<String> = Vec::new();
-        let mut candidates: Vec<&str> = Vec::new();
+        let mut candidates: Vec<(&str, &Value)> = Vec::new();
         for (name, body) in defs {
             if !private.contains(name) {
                 continue;
@@ -2441,23 +2855,20 @@ fn inline_unprofitable_definitions(
             {
                 continue;
             }
-            candidates.push(name.as_str());
+            candidates.push((name.as_str(), body));
         }
 
         // Choose an independent set in the reference graph so one substitution pass
         // can never leave a dangling `$ref` into another member removed in the same wave.
         let mut wave_names: Vec<String> = Vec::new();
         if !candidates.is_empty() {
-            let mut wave_set: AHashSet<&str> = AHashSet::new();
-            let mut referenced_by_wave: AHashSet<Cow<'_, str>> = AHashSet::new();
-            let mut refs: AHashSet<Cow<'_, str>> = AHashSet::new();
-            for name in candidates {
+            let mut wave_set: FastStrSet<&str> = FastStrSet::default();
+            let mut referenced_by_wave: FastStrSet<Cow<'_, str>> = FastStrSet::default();
+            let mut refs: FastStrSet<Cow<'_, str>> = FastStrSet::default();
+            for (name, body) in candidates {
                 if referenced_by_wave.contains(name) {
                     continue;
                 }
-                let Some(body) = defs.get(name) else {
-                    continue;
-                };
                 refs.clear();
                 direct_def_refs_borrowed(body, has_scoped, &mut refs);
                 if !refs.contains(name)
@@ -2483,7 +2894,7 @@ fn inline_unprofitable_definitions(
         return removed_zero;
     }
 
-    let mut wave_bodies: AHashMap<String, Value> = AHashMap::with_capacity(wave_names.len());
+    let mut wave_bodies = WaveBodies::with_capacity(wave_names.len(), canonical_refs_only);
     if let Some(defs) = schema.get_mut("definitions").and_then(Value::as_object_mut) {
         for name in wave_names {
             if let Some(body) = defs.remove(&name) {
@@ -2493,6 +2904,87 @@ fn inline_unprofitable_definitions(
     }
     substitute_and_splice(schema, &wave_bodies, true, has_scoped);
     true
+}
+
+struct WaveBodies {
+    by_escaped: FastStrMap<String, Value>,
+    name_to_escaped: FastStrMap<String, String>,
+    len_mask: u64,
+    min_escaped_len: usize,
+    max_escaped_len: usize,
+    canonical_refs_only: bool,
+}
+
+impl WaveBodies {
+    fn with_capacity(capacity: usize, canonical_refs_only: bool) -> Self {
+        Self {
+            by_escaped: FastStrMap::with_capacity_and_hasher(
+                capacity,
+                std::hash::BuildHasherDefault::default(),
+            ),
+            name_to_escaped: if canonical_refs_only {
+                FastStrMap::default()
+            } else {
+                FastStrMap::with_capacity_and_hasher(
+                    capacity,
+                    std::hash::BuildHasherDefault::default(),
+                )
+            },
+            len_mask: 0,
+            min_escaped_len: usize::MAX,
+            max_escaped_len: 0,
+            canonical_refs_only,
+        }
+    }
+
+    fn insert(&mut self, name: String, body: Value) {
+        let reference = DefinitionsKeyword::Definitions.reference(&name);
+        let escaped = reference
+            .strip_prefix(DEFINITIONS_REF_PREFIX)
+            .unwrap_or(&reference)
+            .to_owned();
+        if escaped.len() < 64 {
+            self.len_mask |= 1_u64 << escaped.len();
+        }
+        self.min_escaped_len = self.min_escaped_len.min(escaped.len());
+        self.max_escaped_len = self.max_escaped_len.max(escaped.len());
+        if !self.canonical_refs_only {
+            self.name_to_escaped.insert(name, escaped.clone());
+        }
+        self.by_escaped.insert(escaped, body);
+    }
+
+    #[inline]
+    fn get(&self, reference: &str) -> Option<&Value> {
+        if let Some(escaped) = reference.strip_prefix(DEFINITIONS_REF_PREFIX) {
+            let len = escaped.len();
+            if len >= self.min_escaped_len
+                && len <= self.max_escaped_len
+                && (len >= 64 || (self.len_mask & (1_u64 << len)) != 0)
+                && let Some(body) = self.by_escaped.get(escaped)
+            {
+                return Some(body);
+            }
+            if self.canonical_refs_only || !has_noncanonical_ref_byte(escaped) {
+                return None;
+            }
+        } else if self.canonical_refs_only || !has_noncanonical_ref_byte(reference) {
+            return None;
+        }
+        let DefinitionReferenceParts {
+            keyword: DefinitionsKeyword::Definitions,
+            name,
+            suffix,
+        } = parse_definition_reference_parts(reference)?
+        else {
+            return None;
+        };
+        if !suffix.is_empty() {
+            return None;
+        }
+        let canonical = self.name_to_escaped.get(name.as_ref())?;
+        self.by_escaped.get(canonical)
+    }
 }
 
 fn splice_nested_junction(items: &mut Vec<Value>, kw: &str) {
@@ -2515,12 +3007,7 @@ fn splice_nested_junction(items: &mut Vec<Value>, kw: &str) {
     }
 }
 
-fn substitute_and_splice(
-    node: &mut Value,
-    bodies: &AHashMap<String, Value>,
-    is_root: bool,
-    has_scoped: bool,
-) {
+fn substitute_and_splice(node: &mut Value, bodies: &WaveBodies, is_root: bool, has_scoped: bool) {
     if !is_root && has_scoped && has_reference_scope(node) {
         return;
     }
@@ -2531,13 +3018,7 @@ fn substitute_and_splice(
         match key.as_str() {
             "$ref" => {
                 if let Some(reference) = val.as_str()
-                    && let Some(DefinitionReferenceParts {
-                        keyword: DefinitionsKeyword::Definitions,
-                        name,
-                        suffix,
-                    }) = parse_definition_reference_parts(reference)
-                    && suffix.is_empty()
-                    && let Some(replacement) = bodies.get(name.as_ref())
+                    && let Some(replacement) = bodies.get(reference)
                 {
                     node.clone_from(replacement);
                 }
@@ -2566,6 +3047,18 @@ fn substitute_and_splice(
                 }
                 return;
             }
+            "properties" => {
+                if let Some(object) = node.as_object_mut()
+                    && let Some((_, Value::Object(props))) = object.iter_mut().next()
+                {
+                    for child in props.values_mut() {
+                        if child.is_object() || child.is_boolean() {
+                            substitute_and_splice(child, bodies, false, has_scoped);
+                        }
+                    }
+                }
+                return;
+            }
             "type" | "const" | "enum" | "required" | "pattern" | "description" | "title"
             | "default" | "format" | "minimum" | "maximum" | "exclusiveMinimum"
             | "exclusiveMaximum" | "multipleOf" | "minLength" | "maxLength" | "minItems"
@@ -2574,6 +3067,20 @@ fn substitute_and_splice(
             }
             _ => {}
         }
+    } else if let Some(object) = node.as_object()
+        && (object.len() == 2 || object.len() == 3)
+        && object
+            .keys()
+            .all(|k| matches!(k.as_str(), "if" | "then" | "else"))
+    {
+        if let Some(object) = node.as_object_mut() {
+            for child in object.values_mut() {
+                if child.is_object() || child.is_boolean() {
+                    substitute_and_splice(child, bodies, false, has_scoped);
+                }
+            }
+        }
+        return;
     }
     visit_subschemas_mut(node, ReferenceSiblings::Visit, &mut |child| {
         substitute_and_splice(child, bodies, false, has_scoped);
@@ -2595,7 +3102,8 @@ fn substitute_and_splice(
 
 #[derive(Default)]
 struct PairInterner<'a> {
-    by_hash: AHashMap<u64, ExactValueBucket<u32>>,
+    by_ref: FastStrMap<&'a str, u32>,
+    by_hash: IdentityU64Map<ExactValueBucket<u32>>,
     values: Vec<&'a Value>,
     byte_lens: Vec<usize>,
     keys: Vec<Option<String>>,
@@ -2603,6 +3111,19 @@ struct PairInterner<'a> {
 
 impl<'a> PairInterner<'a> {
     fn intern(&mut self, value: &'a Value) -> u32 {
+        if let Some(reference) = pure_ref_str(value) {
+            return match self.by_ref.entry(reference) {
+                std::collections::hash_map::Entry::Occupied(entry) => *entry.get(),
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    let id = u32::try_from(self.values.len()).unwrap_or(u32::MAX);
+                    self.values.push(value);
+                    self.byte_lens.push(0);
+                    self.keys.push(None);
+                    entry.insert(id);
+                    id
+                }
+            };
+        }
         let hash = exact_value_hash(value);
         match self.by_hash.entry(hash) {
             std::collections::hash_map::Entry::Occupied(mut entry) => {
@@ -2664,15 +3185,34 @@ impl<'a> PairInterner<'a> {
     }
 }
 
+#[inline]
+fn pack_junction_pair_key(kw_tag: u8, a: u32, b: u32) -> u64 {
+    (u64::from(kw_tag) << 62) | (u64::from(a & 0x7fff_ffff) << 31) | u64::from(b & 0x7fff_ffff)
+}
+
+#[inline]
+fn unpack_junction_pair_key(key: u64) -> (u8, u32, u32) {
+    let kw_tag = u8::try_from(key >> 62).unwrap_or(0);
+    let a = u32::try_from((key >> 31) & 0x7fff_ffff).unwrap_or(0);
+    let b = u32::try_from(key & 0x7fff_ffff).unwrap_or(0);
+    (kw_tag, a, b)
+}
+
+#[inline]
+fn pack_used_element_key(kw_tag: u8, id: u32) -> u64 {
+    (u64::from(kw_tag) << 32) | u64::from(id)
+}
+
 fn rank_junction_pairs(
     interner: &mut PairInterner<'_>,
-    pair_counts: AHashMap<(u8, u32, u32), usize>,
+    pair_counts: FastIntKeyMap<u64, usize>,
 ) -> Vec<((u8, u32, u32), usize)> {
     let mut candidates: Vec<((u8, u32, u32), usize)> = Vec::new();
-    for ((kw_tag, raw_a, raw_b), count) in pair_counts {
+    for (packed_key, count) in pair_counts {
         if count < 3 {
             continue;
         }
+        let (kw_tag, raw_a, raw_b) = unpack_junction_pair_key(packed_key);
         let (Some(len_a), Some(len_b)) = (interner.byte_len(raw_a), interner.byte_len(raw_b))
         else {
             continue;
@@ -2720,7 +3260,7 @@ fn rank_junction_pairs(
 fn repair_junction_pairs(
     schema: &mut Value,
     anonymous: &mut BTreeMap<String, Vec<DefinitionOrigin>>,
-    private: &mut BTreeSet<String>,
+    private: &mut FastStrSet<String>,
     has_scoped: bool,
 ) {
     let mut existing = existing_definition_names(schema, DefinitionsKeyword::Definitions);
@@ -2729,7 +3269,7 @@ fn repair_junction_pairs(
     for _ in 0..3 {
         let (chosen_all_of, chosen_any_of, new_defs) = {
             let mut interner = PairInterner::default();
-            let mut pair_counts: AHashMap<(u8, u32, u32), usize> = AHashMap::new();
+            let mut pair_counts: FastIntKeyMap<u64, usize> = FastIntKeyMap::default();
             let mut ids_scratch: Vec<u32> = Vec::new();
 
             scan_junction_pairs(
@@ -2748,12 +3288,12 @@ fn repair_junction_pairs(
             let mut chosen_any_of: BTreeMap<(String, String), (Value, Value, Value)> =
                 BTreeMap::new();
             let mut new_defs: Vec<(String, Value)> = Vec::new();
-            let mut used_elements: AHashSet<(u8, u32)> = AHashSet::new();
+            let mut used_elements: FastIntKeySet<u64> = FastIntKeySet::default();
 
             for ((kw_tag, left_id, right_id), _) in ranked {
-                if used_elements.contains(&(kw_tag, left_id))
-                    || used_elements.contains(&(kw_tag, right_id))
-                {
+                let left_used = pack_used_element_key(kw_tag, left_id);
+                let right_used = pack_used_element_key(kw_tag, right_id);
+                if used_elements.contains(&left_used) || used_elements.contains(&right_used) {
                     continue;
                 }
                 let (Some(left_key), Some(right_key), Some(&left_val), Some(&right_val)) = (
@@ -2764,8 +3304,8 @@ fn repair_junction_pairs(
                 ) else {
                     continue;
                 };
-                used_elements.insert((kw_tag, left_id));
-                used_elements.insert((kw_tag, right_id));
+                used_elements.insert(left_used);
+                used_elements.insert(right_used);
 
                 let (id, following) = next_planning_id(&existing, next_id);
                 existing.insert(id.clone());
@@ -2796,7 +3336,7 @@ fn repair_junction_pairs(
 
         let all_of_index = PairReplacementIndex::from_map(chosen_all_of);
         let any_of_index = PairReplacementIndex::from_map(chosen_any_of);
-        let new_def_names: AHashSet<String> =
+        let new_def_names: FastStrSet<String> =
             new_defs.iter().map(|(name, _)| name.clone()).collect();
         apply_pair_replacements(
             schema,
@@ -2825,15 +3365,16 @@ struct ChosenPair {
 /// `apply_pair_replacements` is `O(arms)` per junction with zero JSON serialization or rescanning.
 struct PairReplacementIndex {
     pairs: Vec<ChosenPair>,
-    ref_to_pair: AHashMap<String, (usize, bool)>,
-    element_to_pair: AHashMap<u64, ExactValueBucket<(usize, bool)>>,
+    ref_to_pair: FastStrMap<String, (usize, bool)>,
+    element_to_pair: IdentityU64Map<ExactValueBucket<(usize, bool)>>,
 }
 
 impl PairReplacementIndex {
     fn from_map(map: BTreeMap<(String, String), (Value, Value, Value)>) -> Self {
         let mut pairs = Vec::with_capacity(map.len());
-        let mut ref_to_pair: AHashMap<String, (usize, bool)> = AHashMap::new();
-        let mut element_to_pair: AHashMap<u64, ExactValueBucket<(usize, bool)>> = AHashMap::new();
+        let mut ref_to_pair: FastStrMap<String, (usize, bool)> = FastStrMap::default();
+        let mut element_to_pair: IdentityU64Map<ExactValueBucket<(usize, bool)>> =
+            IdentityU64Map::default();
         for (_, (left, right, reference)) in map {
             let index = pairs.len();
             let same_sides = exact_value_eq(&left, &right);
@@ -2905,44 +3446,110 @@ impl PairReplacementIndex {
     }
 }
 
+fn count_junction_array_pairs<'a>(
+    kw_tag: u8,
+    items: &'a [Value],
+    interner: &mut PairInterner<'a>,
+    counts: &mut FastIntKeyMap<u64, usize>,
+    ids: &mut Vec<u32>,
+) {
+    if !(2..=48).contains(&items.len()) {
+        return;
+    }
+    ids.clear();
+    ids.extend(items.iter().map(|item| interner.intern(item)));
+    for left_idx in 0..ids.len() {
+        let Some(&left_id) = ids.get(left_idx) else {
+            continue;
+        };
+        for right_idx in (left_idx + 1)..ids.len() {
+            let Some(&right_id) = ids.get(right_idx) else {
+                continue;
+            };
+            let (a, b) = if left_id <= right_id {
+                (left_id, right_id)
+            } else {
+                (right_id, left_id)
+            };
+            *counts
+                .entry(pack_junction_pair_key(kw_tag, a, b))
+                .or_insert(0) += 1;
+        }
+    }
+}
+
 fn scan_junction_pairs<'a>(
     node: &'a Value,
     is_root: bool,
     has_scoped: bool,
     interner: &mut PairInterner<'a>,
-    counts: &mut AHashMap<(u8, u32, u32), usize>,
+    counts: &mut FastIntKeyMap<u64, usize>,
     ids: &mut Vec<u32>,
 ) {
     if !is_root && has_scoped && has_reference_scope(node) {
         return;
     }
-    if !is_root && is_pure_ref_object(node) {
+    let Some(object) = node.as_object() else {
         return;
-    }
-    if let Some(object) = node.as_object() {
-        for (kw_tag, kw) in [(0u8, "allOf"), (1u8, "anyOf")] {
-            if let Some(Value::Array(items)) = object.get(kw)
-                && (2..=48).contains(&items.len())
-            {
-                ids.clear();
-                ids.extend(items.iter().map(|item| interner.intern(item)));
-                for left_idx in 0..ids.len() {
-                    let Some(&left_id) = ids.get(left_idx) else {
-                        continue;
-                    };
-                    for right_idx in (left_idx + 1)..ids.len() {
-                        let Some(&right_id) = ids.get(right_idx) else {
-                            continue;
-                        };
-                        let (a, b) = if left_id <= right_id {
-                            (left_id, right_id)
-                        } else {
-                            (right_id, left_id)
-                        };
-                        *counts.entry((kw_tag, a, b)).or_insert(0) += 1;
+    };
+    if !is_root
+        && object.len() == 1
+        && let Some((key, val)) = object.iter().next()
+    {
+        match key.as_str() {
+            "$ref" | "type" | "const" | "enum" | "required" | "pattern" | "description"
+            | "title" | "default" | "format" | "minimum" | "maximum" | "exclusiveMinimum"
+            | "exclusiveMaximum" | "multipleOf" | "minLength" | "maxLength" | "minItems"
+            | "maxItems" | "uniqueItems" | "minProperties" | "maxProperties" => {
+                return;
+            }
+            "allOf" | "anyOf" => {
+                if let Value::Array(items) = val {
+                    let kw_tag = u8::from(key == "anyOf");
+                    count_junction_array_pairs(kw_tag, items, interner, counts, ids);
+                    for child in items {
+                        if child.is_object() {
+                            scan_junction_pairs(child, false, has_scoped, interner, counts, ids);
+                        }
                     }
                 }
+                return;
             }
+            "not" => {
+                if val.is_object() {
+                    scan_junction_pairs(val, false, has_scoped, interner, counts, ids);
+                }
+                return;
+            }
+            "properties" => {
+                if let Value::Object(props) = val {
+                    for child in props.values() {
+                        if child.is_object() {
+                            scan_junction_pairs(child, false, has_scoped, interner, counts, ids);
+                        }
+                    }
+                }
+                return;
+            }
+            _ => {}
+        }
+    }
+    if !is_root
+        && (object.len() == 2 || object.len() == 3)
+        && object
+            .keys()
+            .all(|k| matches!(k.as_str(), "if" | "then" | "else"))
+    {
+        for child in object.values() {
+            if child.is_object() {
+                scan_junction_pairs(child, false, has_scoped, interner, counts, ids);
+            }
+        }
+        return;
+    }
+    for (kw_tag, kw) in [(0u8, "allOf"), (1u8, "anyOf")] {
+        if let Some(Value::Array(items)) = object.get(kw) {
+            count_junction_array_pairs(kw_tag, items, interner, counts, ids);
         }
     }
     visit_subschemas(node, ReferenceSiblings::Visit, &mut |child| {
@@ -3030,21 +3637,126 @@ fn replace_pairs_in_array(items: &mut Vec<Value>, index: &PairReplacementIndex) 
     }
 }
 
+fn apply_pair_replacements_fast(
+    object: &mut Map<String, Value>,
+    has_scoped: bool,
+    all_of_pairs: &PairReplacementIndex,
+    any_of_pairs: &PairReplacementIndex,
+    skip_defs: &FastStrSet<String>,
+) -> bool {
+    if object.len() == 1
+        && let Some((key, val)) = object.iter_mut().next()
+    {
+        match key.as_str() {
+            "$ref" | "type" | "const" | "enum" | "required" | "pattern" | "description"
+            | "title" | "default" | "format" | "minimum" | "maximum" | "exclusiveMinimum"
+            | "exclusiveMaximum" | "multipleOf" | "minLength" | "maxLength" | "minItems"
+            | "maxItems" | "uniqueItems" | "minProperties" | "maxProperties" => {
+                return true;
+            }
+            "allOf" | "anyOf" => {
+                let index = if key == "allOf" {
+                    all_of_pairs
+                } else {
+                    any_of_pairs
+                };
+                if let Value::Array(items) = val {
+                    if !index.is_empty() && items.len() >= 2 {
+                        replace_pairs_in_array(items, index);
+                    }
+                    for child in items {
+                        if child.is_object() {
+                            apply_pair_replacements(
+                                child,
+                                false,
+                                has_scoped,
+                                all_of_pairs,
+                                any_of_pairs,
+                                skip_defs,
+                            );
+                        }
+                    }
+                }
+                return true;
+            }
+            "not" => {
+                if val.is_object() {
+                    apply_pair_replacements(
+                        val,
+                        false,
+                        has_scoped,
+                        all_of_pairs,
+                        any_of_pairs,
+                        skip_defs,
+                    );
+                }
+                return true;
+            }
+            "properties" => {
+                if let Value::Object(props) = val {
+                    for child in props.values_mut() {
+                        if child.is_object() {
+                            apply_pair_replacements(
+                                child,
+                                false,
+                                has_scoped,
+                                all_of_pairs,
+                                any_of_pairs,
+                                skip_defs,
+                            );
+                        }
+                    }
+                }
+                return true;
+            }
+            _ => return false,
+        }
+    }
+    if (object.len() == 2 || object.len() == 3)
+        && object
+            .keys()
+            .all(|k| matches!(k.as_str(), "if" | "then" | "else"))
+    {
+        for child in object.values_mut() {
+            if child.is_object() {
+                apply_pair_replacements(
+                    child,
+                    false,
+                    has_scoped,
+                    all_of_pairs,
+                    any_of_pairs,
+                    skip_defs,
+                );
+            }
+        }
+        return true;
+    }
+    false
+}
+
 fn apply_pair_replacements(
     node: &mut Value,
     is_root: bool,
     has_scoped: bool,
     all_of_pairs: &PairReplacementIndex,
     any_of_pairs: &PairReplacementIndex,
-    skip_defs: &AHashSet<String>,
+    skip_defs: &FastStrSet<String>,
 ) {
     if !is_root && has_scoped && has_reference_scope(node) {
         return;
     }
-    if !is_root && is_pure_ref_object(node) {
-        return;
-    }
     if let Some(object) = node.as_object_mut() {
+        if !is_root
+            && apply_pair_replacements_fast(
+                object,
+                has_scoped,
+                all_of_pairs,
+                any_of_pairs,
+                skip_defs,
+            )
+        {
+            return;
+        }
         for (kw, index) in [("allOf", all_of_pairs), ("anyOf", any_of_pairs)] {
             if !index.is_empty()
                 && let Some(Value::Array(items)) = object.get_mut(kw)
@@ -3102,8 +3814,8 @@ fn apply_pair_replacements(
 fn decrement_removed_body_refs(
     node: &Value,
     has_scoped: bool,
-    private: &BTreeSet<String>,
-    total: &mut AHashMap<String, usize>,
+    private: &FastStrSet<String>,
+    total: &mut FastStrMap<String, usize>,
     queue: &mut Vec<String>,
 ) {
     if has_scoped && has_reference_scope(node) {
@@ -3135,7 +3847,7 @@ fn decrement_removed_body_refs(
 
 fn prune_unused_private_definitions(
     schema: &mut Value,
-    private: &BTreeSet<String>,
+    private: &FastStrSet<String>,
     has_scoped: bool,
 ) {
     let (mut total, mut queue) = {
@@ -3143,7 +3855,10 @@ fn prune_unused_private_definitions(
         let Some(defs) = schema.get("definitions").and_then(Value::as_object) else {
             return;
         };
-        let mut total: AHashMap<String, usize> = AHashMap::with_capacity(usage.len());
+        let mut total: FastStrMap<String, usize> = FastStrMap::with_capacity_and_hasher(
+            usage.len(),
+            std::hash::BuildHasherDefault::default(),
+        );
         for (name, counts) in usage {
             total.insert(name.into_owned(), counts.total);
         }

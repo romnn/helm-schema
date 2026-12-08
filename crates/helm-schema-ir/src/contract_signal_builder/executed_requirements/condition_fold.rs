@@ -1,7 +1,49 @@
 //! Shares raw residual unions until their universal projection has completed.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::Arc;
+
+use ahash::AHashMap;
+
+/// Fast non-cryptographic hasher for integer/tuple projection keys.
+#[derive(Default)]
+struct FastIntHasher(u64);
+
+impl Hasher for FastIntHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        let mut h = self.0;
+        h ^= h >> 30;
+        h = h.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        h ^ (h >> 27)
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_u8(&mut self, value: u8) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(value)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline]
+    fn write_u32(&mut self, value: u32) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(value)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, value: usize) {
+        self.0 = (self.0.rotate_left(5) ^ u64::try_from(value).unwrap_or(u64::MAX))
+            .wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+}
+
+type FastIntMap<K, V> = HashMap<K, V, BuildHasherDefault<FastIntHasher>>;
 
 use helm_schema_core::{
     ConditionalGuard, Guard, GuardPrefix, RequirementAtom, RequirementBdd,
@@ -18,7 +60,7 @@ use crate::value::{
 };
 
 /// A canonical Patricia set of occurrence IDs; zero denotes the empty union.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 enum RawShape {
     Empty,
     Leaf(usize),
@@ -48,14 +90,14 @@ struct RawNode {
 
 struct RawUnion {
     occurrences: Vec<FrozenConsumption>,
-    variables: BTreeMap<Guard, SplitVariable>,
+    variables: AHashMap<Guard, SplitVariable>,
     occurrence_ids: BTreeMap<RequirementOrderKey, usize>,
     guards: RequirementGuardInterner,
     identities: RequirementIdentities,
     nodes: Vec<RawNode>,
-    unique: BTreeMap<RawShape, usize>,
-    unions: BTreeMap<(usize, usize), usize>,
-    cofactors: BTreeMap<(usize, usize, bool), (usize, usize)>,
+    unique: FastIntMap<RawShape, usize>,
+    unions: FastIntMap<(usize, usize), usize>,
+    cofactors: FastIntMap<(usize, usize, bool), (usize, usize)>,
 }
 
 struct SplitVariable {
@@ -76,9 +118,11 @@ impl RawUnion {
     }
 
     fn new(identities: RequirementIdentities, guards: RequirementGuardInterner) -> Self {
+        let mut unique = FastIntMap::default();
+        unique.insert(RawShape::Empty, 0);
         Self {
             occurrences: Vec::new(),
-            variables: BTreeMap::new(),
+            variables: AHashMap::new(),
             occurrence_ids: BTreeMap::new(),
             guards,
             identities,
@@ -88,9 +132,9 @@ impl RawUnion {
                 first_variable: None,
                 support_complete: true,
             }],
-            unique: BTreeMap::from([(RawShape::Empty, 0)]),
-            unions: BTreeMap::new(),
-            cofactors: BTreeMap::new(),
+            unique,
+            unions: FastIntMap::default(),
+            cofactors: FastIntMap::default(),
         }
     }
 
@@ -120,15 +164,15 @@ impl RawUnion {
                 &mut self.identities,
             )
             .is_some();
-        let variables = atoms
+        let mut variables: Vec<Guard> = atoms
             .into_iter()
             .filter_map(|atom| match atom {
                 RequirementAtom::Value(guard) => Some(RequirementBdd::cofactor_variable(&guard)),
                 RequirementAtom::Choice(_) => None,
             })
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter()
-            .collect::<Vec<_>>();
+            .collect();
+        variables.sort_unstable();
+        variables.dedup();
         let first_variable = variables.into_iter().find_map(|atom| {
             let ordinal = self.variables.len();
             let variable = self
@@ -374,9 +418,70 @@ struct Disposition {
     absence_covered: bool,
 }
 
-#[derive(Clone)]
+impl Disposition {
+    const ALL: [Self; 4] = [
+        Self {
+            covered: false,
+            absence_covered: false,
+        },
+        Self {
+            covered: false,
+            absence_covered: true,
+        },
+        Self {
+            covered: true,
+            absence_covered: false,
+        },
+        Self {
+            covered: true,
+            absence_covered: true,
+        },
+    ];
+
+    const fn slot(self) -> usize {
+        (if self.covered { 2 } else { 0 }) | (if self.absence_covered { 1 } else { 0 })
+    }
+}
+
+/// Maps each of the 4 [`Disposition`] states to a condition root (`FALSE` = absent).
+#[derive(Clone, Copy)]
+struct ProjectedRoots {
+    slots: [usize; 4],
+}
+
+impl Default for ProjectedRoots {
+    fn default() -> Self {
+        Self {
+            slots: [RequirementConditionBuilder::FALSE; 4],
+        }
+    }
+}
+
+impl ProjectedRoots {
+    fn get(self, disposition: Disposition) -> usize {
+        self.slots
+            .get(disposition.slot())
+            .copied()
+            .unwrap_or(RequirementConditionBuilder::FALSE)
+    }
+
+    fn set(&mut self, disposition: Disposition, root: usize) {
+        if let Some(slot) = self.slots.get_mut(disposition.slot()) {
+            *slot = root;
+        }
+    }
+
+    fn iter(self) -> impl Iterator<Item = (Disposition, usize)> {
+        Disposition::ALL
+            .into_iter()
+            .zip(self.slots)
+            .filter(|&(_, root)| root != RequirementConditionBuilder::FALSE)
+    }
+}
+
+#[derive(Clone, Copy)]
 struct Projected {
-    roots: BTreeMap<Disposition, usize>,
+    roots: ProjectedRoots,
     unknown: bool,
     proved_impossible: bool,
 }
@@ -384,7 +489,7 @@ struct Projected {
 impl Default for Projected {
     fn default() -> Self {
         Self {
-            roots: BTreeMap::new(),
+            roots: ProjectedRoots::default(),
             unknown: false,
             proved_impossible: true,
         }
@@ -401,18 +506,18 @@ impl Projected {
             proved_impossible,
         } = folded;
         let root = graph.guard(guard);
+        let mut roots = ProjectedRoots::default();
+        if root != RequirementConditionBuilder::FALSE {
+            roots.set(
+                Disposition {
+                    covered,
+                    absence_covered,
+                },
+                root,
+            );
+        }
         Self {
-            roots: if root == RequirementConditionBuilder::FALSE {
-                BTreeMap::new()
-            } else {
-                BTreeMap::from([(
-                    Disposition {
-                        covered,
-                        absence_covered,
-                    },
-                    root,
-                )])
-            },
+            roots,
             unknown: root == RequirementConditionBuilder::FALSE && !proved_impossible,
             proved_impossible,
         }
@@ -421,14 +526,22 @@ impl Projected {
     fn union(mut self, other: Self, graph: &mut RequirementConditionBuilder) -> Self {
         self.unknown |= other.unknown;
         self.proved_impossible &= other.proved_impossible;
-        for (disposition, root) in other.roots {
-            self.roots
-                .entry(disposition)
-                .and_modify(|previous| *previous = graph.union([*previous, root]))
-                .or_insert(root);
+        for (disposition, root) in other.roots.iter() {
+            let previous = self.roots.get(disposition);
+            let combined = if previous == RequirementConditionBuilder::FALSE {
+                root
+            } else {
+                graph.union([previous, root])
+            };
+            self.roots.set(disposition, combined);
         }
         self
     }
+}
+
+enum RootFold {
+    Folded(Projected),
+    NeedsRefine { split_atom: Option<Arc<Guard>> },
 }
 
 struct Projection<'a> {
@@ -437,37 +550,95 @@ struct Projection<'a> {
     covers: &'a ExistingCoverage,
     presence: Option<&'a ValuesPath>,
     work: usize,
-    memo: BTreeMap<(usize, usize, usize), (Projected, usize)>,
-    fallback: BTreeMap<usize, Projected>,
-    alone: BTreeMap<usize, (bool, Projected)>,
+    memo: FastIntMap<(usize, usize, usize), (Projected, usize)>,
+    folded_by_root: FastIntMap<usize, RootFold>,
+    fallback: FastIntMap<usize, Projected>,
+    alone: FastIntMap<usize, (bool, Projected)>,
 }
 
 impl Projection<'_> {
+    fn split_atom_for(&self, root: usize, ids: &[usize]) -> Option<Arc<Guard>> {
+        self.raw.node(root).first_variable.clone().filter(|atom| {
+            ids.iter().all(|id| {
+                self.raw
+                    .occurrences
+                    .get(*id)
+                    .is_some_and(|occurrence| occurrence.can_split_on(atom))
+            })
+        })
+    }
+
     fn fold(&mut self, root: usize, parts: usize, depth: usize) -> (Projected, usize) {
         let key = (root, parts, depth);
-        if let Some(projected) = self.memo.get(&key) {
-            return projected.clone();
+        if let Some(&projected) = self.memo.get(&key) {
+            return projected;
         }
-        let mut ids = Vec::new();
-        self.raw.occurrence_ids(root, &mut ids);
-        let folded = fold_or_uncovered(
-            &ids.iter()
-                .filter_map(|id| self.raw.occurrences.get(*id))
-                .collect::<Vec<_>>(),
-            self.covers,
-            self.presence,
-            &mut self.raw.identities,
-            self.work,
-        );
-        let (result, spent) = if let Some(folded) = folded {
-            (Projected::leaf(folded, &mut self.graph), 1)
-        } else {
-            self.refine(root, parts, depth, &ids)
+        let split_atom = match self.folded_by_root.get(&root) {
+            Some(RootFold::Folded(projected)) => {
+                let entry = (*projected, 1);
+                self.memo.insert(key, entry);
+                return entry;
+            }
+            Some(RootFold::NeedsRefine { split_atom }) => split_atom.clone(),
+            None => {
+                if let RawShape::Leaf(id) = self.raw.node(root).shape
+                    && let Some(&(fits, projected)) = self.alone.get(&id)
+                {
+                    if fits {
+                        self.folded_by_root
+                            .insert(root, RootFold::Folded(projected));
+                        let entry = (projected, 1);
+                        self.memo.insert(key, entry);
+                        return entry;
+                    }
+                    let split_atom = self.split_atom_for(root, &[id]);
+                    self.folded_by_root.insert(
+                        root,
+                        RootFold::NeedsRefine {
+                            split_atom: split_atom.clone(),
+                        },
+                    );
+                    split_atom
+                } else {
+                    let mut ids = Vec::new();
+                    self.raw.occurrence_ids(root, &mut ids);
+                    let folded = fold_or_uncovered(
+                        &ids.iter()
+                            .filter_map(|id| self.raw.occurrences.get(*id))
+                            .collect::<Vec<_>>(),
+                        self.covers,
+                        self.presence,
+                        &mut self.raw.identities,
+                        self.work,
+                    );
+                    if let Some(folded) = folded {
+                        let projected = Projected::leaf(folded, &mut self.graph);
+                        self.folded_by_root
+                            .insert(root, RootFold::Folded(projected));
+                        if let RawShape::Leaf(id) = self.raw.node(root).shape {
+                            self.alone.entry(id).or_insert((true, projected));
+                        }
+                        let entry = (projected, 1);
+                        self.memo.insert(key, entry);
+                        return entry;
+                    }
+                    let split_atom = self.split_atom_for(root, &ids);
+                    self.folded_by_root.insert(
+                        root,
+                        RootFold::NeedsRefine {
+                            split_atom: split_atom.clone(),
+                        },
+                    );
+                    split_atom
+                }
+            }
         };
-        self.memo.insert(key, (result.clone(), spent));
+        let (result, spent) = self.refine_with_atom(root, parts, depth, split_atom);
+        self.memo.insert(key, (result, spent));
         (result, spent)
     }
 
+    #[cfg(test)]
     fn refine(
         &mut self,
         root: usize,
@@ -475,14 +646,17 @@ impl Projection<'_> {
         depth: usize,
         ids: &[usize],
     ) -> (Projected, usize) {
-        let atom = self.raw.node(root).first_variable.clone().filter(|atom| {
-            ids.iter().all(|id| {
-                self.raw
-                    .occurrences
-                    .get(*id)
-                    .is_some_and(|occurrence| occurrence.can_split_on(atom))
-            })
-        });
+        let split_atom = self.split_atom_for(root, ids);
+        self.refine_with_atom(root, parts, depth, split_atom)
+    }
+
+    fn refine_with_atom(
+        &mut self,
+        root: usize,
+        parts: usize,
+        depth: usize,
+        atom: Option<Arc<Guard>>,
+    ) -> (Projected, usize) {
         if let Some(atom) = atom {
             if parts <= 1 || depth == 0 {
                 let _bound = tracing::debug_span!(
@@ -506,25 +680,22 @@ impl Projection<'_> {
             let high = high.union(high_failed, &mut self.graph);
             let low = low.union(low_failed, &mut self.graph);
             let mut result = Projected {
-                roots: BTreeMap::new(),
+                roots: ProjectedRoots::default(),
                 unknown: low.unknown || high.unknown,
                 proved_impossible: low.proved_impossible && high.proved_impossible,
             };
             if let Some(test) = split_literal(&atom, true) {
-                for disposition in low.roots.keys().chain(high.roots.keys()) {
-                    let high = high
-                        .roots
-                        .get(disposition)
-                        .copied()
-                        .unwrap_or(RequirementConditionBuilder::FALSE);
-                    let low = low
-                        .roots
-                        .get(disposition)
-                        .copied()
-                        .unwrap_or(RequirementConditionBuilder::FALSE);
+                for disposition in Disposition::ALL {
+                    let high = high.roots.get(disposition);
+                    let low = low.roots.get(disposition);
+                    if high == RequirementConditionBuilder::FALSE
+                        && low == RequirementConditionBuilder::FALSE
+                    {
+                        continue;
+                    }
                     let root = self.graph.split(test.clone(), high, low);
                     if root != RequirementConditionBuilder::FALSE {
-                        result.roots.insert(*disposition, root);
+                        result.roots.set(disposition, root);
                     }
                 }
             }
@@ -539,8 +710,8 @@ impl Projection<'_> {
     /// them keep their shared proof (ADR 0072 §10). `tried` says the whole union's joint fold
     /// already failed on this allowance, which the same occurrences would repeat.
     fn fallback(&mut self, root: usize, tried: bool) -> Projected {
-        if let Some(projected) = self.fallback.get(&root) {
-            return projected.clone();
+        if let Some(&projected) = self.fallback.get(&root) {
+            return projected;
         }
         let mut ids = Vec::new();
         self.raw.occurrence_ids(root, &mut ids);
@@ -577,26 +748,44 @@ impl Projection<'_> {
                 result = result.union(alone, &mut self.graph);
             }
         }
-        self.fallback.insert(root, result.clone());
+        self.fallback.insert(root, result);
         result
     }
 
     /// One occurrence projected by itself, and whether it fits the union's own allowance. One
     /// that does not still gets the single-occurrence budget before it widens to unknown.
     fn alone(&mut self, id: usize) -> (bool, Projected) {
-        if let Some(alone) = self.alone.get(&id) {
-            return alone.clone();
+        if let Some(&alone) = self.alone.get(&id) {
+            return alone;
         }
+        let leaf_root = self.raw.unique.get(&RawShape::Leaf(id)).copied();
+        if let Some(leaf_root) = leaf_root
+            && let Some(RootFold::Folded(projected)) = self.folded_by_root.get(&leaf_root)
+        {
+            let entry = (true, *projected);
+            self.alone.insert(id, entry);
+            return entry;
+        }
+        let already_failed = leaf_root.is_some_and(|r| {
+            matches!(
+                self.folded_by_root.get(&r),
+                Some(RootFold::NeedsRefine { .. })
+            )
+        });
         let Some(occurrence) = self.raw.occurrences.get(id) else {
             return (true, Projected::default());
         };
-        let fitted = fold_or_uncovered(
-            &[occurrence],
-            self.covers,
-            self.presence,
-            &mut self.raw.identities,
-            self.work,
-        );
+        let fitted = if already_failed {
+            None
+        } else {
+            fold_or_uncovered(
+                &[occurrence],
+                self.covers,
+                self.presence,
+                &mut self.raw.identities,
+                self.work,
+            )
+        };
         let fits = fitted.is_some();
         let folded = if fits || self.work >= RequirementBdd::WORK_BUDGET {
             fitted
@@ -622,7 +811,7 @@ impl Projection<'_> {
                 ..Projected::default()
             }
         };
-        self.alone.insert(id, (fits, projected.clone()));
+        self.alone.insert(id, (fits, projected));
         (fits, projected)
     }
 }
@@ -663,9 +852,10 @@ pub(super) fn fold_scope(
         covers,
         presence,
         work,
-        memo: BTreeMap::new(),
-        fallback: BTreeMap::new(),
-        alone: BTreeMap::new(),
+        memo: FastIntMap::default(),
+        folded_by_root: FastIntMap::default(),
+        fallback: FastIntMap::default(),
+        alone: FastIntMap::default(),
     };
     let occurrence_count = occurrences.len();
     let mut leaves = Vec::new();
@@ -679,12 +869,20 @@ pub(super) fn fold_scope(
     let root = projection.raw.build_from_leaves(&leaves);
     let (projected, _) = if leaves.len() == occurrence_count {
         // The unsplit union already exhausted on the same ordered occurrences.
-        projection.refine(root, 256, 64, &(0..occurrence_count).collect::<Vec<_>>())
+        let ids: Vec<usize> = (0..occurrence_count).collect();
+        let split_atom = projection.split_atom_for(root, &ids);
+        projection.folded_by_root.insert(
+            root,
+            RootFold::NeedsRefine {
+                split_atom: split_atom.clone(),
+            },
+        );
+        projection.refine_with_atom(root, 256, 64, split_atom)
     } else {
         projection.fold(root, 256, 64)
     };
     let graph = projection.graph.freeze();
-    for (disposition, root) in projected.roots {
+    for (disposition, root) in projected.roots.iter() {
         clauses.push(FoldedClause {
             prefix: prefix.clone(),
             folded: FoldedRequirement {

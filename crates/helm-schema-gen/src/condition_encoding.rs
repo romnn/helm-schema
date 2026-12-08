@@ -1,5 +1,5 @@
-use std::collections::{BTreeMap, BTreeSet};
-use std::hash::{BuildHasher, Hash, Hasher};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::hash::{BuildHasher, BuildHasherDefault, Hash, Hasher};
 use std::sync::Arc;
 
 use ahash::{AHashMap, AHashSet};
@@ -7,7 +7,7 @@ use ahash::{AHashMap, AHashSet};
 use helm_schema_core::{
     CanonicalGuardComponents, CollectionDomain, CollectionQuantifier, ConditionalGuard,
     GuardConjunction, GuardPrefix, GuardValue, Predicate, RequirementCondition,
-    RequirementConditionNode, RequirementDecision, Segment, ValuePattern, ValuesPath,
+    RequirementConditionNode, RequirementDecision, ValuePattern, ValuesPath,
 };
 use serde_json::Value;
 use serde_yaml::Value as YamlValue;
@@ -199,6 +199,30 @@ impl ContextInterner {
     }
 }
 
+#[derive(Default)]
+struct IdentityU64Hasher(u64);
+
+impl Hasher for IdentityU64Hasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_u64(&mut self, value: u64) {
+        self.0 = value;
+    }
+}
+
+type FastU64Map<V> = HashMap<u64, V, BuildHasherDefault<IdentityU64Hasher>>;
+
 fn fixed_ahasher() -> ahash::AHasher {
     ahash::RandomState::with_seeds(
         0x243f_6a88_85a3_08d3,
@@ -309,7 +333,12 @@ struct MaterializedPrefix {
 #[derive(Default)]
 pub(crate) struct ConditionFragmentCache {
     contexts: ContextInterner,
-    fragments: Vec<BTreeMap<ConditionalGuard, Option<Arc<EncodedFragment>>>>,
+    /// O(1)-hashable guards (flat leaf guards, pre-hashed validity chains, and fingerprinted
+    /// requirement DAGs).
+    fragments: Vec<AHashMap<ConditionalGuard, Option<Arc<EncodedFragment>>>>,
+    /// Recursive/shared-DAG guards (`Not`, `AllOf`, `AnyOf`, `Decision`, and pattern trees)
+    /// whose `Ord` short-circuits via `Arc::ptr_eq`, avoiding exponential tree hashing.
+    compound_fragments: Vec<BTreeMap<ConditionalGuard, Option<Arc<EncodedFragment>>>>,
     compounds: Vec<AHashMap<(CompoundGuardId, bool), CompoundGuardEntry>>,
     prefixes: AHashMap<(ContextId, usize), CachedPrefix<Arc<EncodedPrefix>>>,
     validity_prefixes: AHashMap<usize, Arc<EncodedPrefix>>,
@@ -324,7 +353,7 @@ pub(crate) struct ConditionFragmentCache {
     type_partitions: TypePartitionMemo,
     reserved: BTreeSet<String>,
     shared: bool,
-    decision_nodes: AHashMap<u64, Vec<String>>,
+    decision_nodes: FastU64Map<Vec<String>>,
     terminal_conditions: bool,
     /// The schema of each distinct value pattern, bucketed by bottom-up structural hash.
     pattern_schemas: AHashMap<u64, Vec<(ValuePattern, Option<Value>)>>,
@@ -354,7 +383,9 @@ impl ConditionFragmentCache {
             ancestor, values, absence, polarity,
         ));
         if id.index() >= self.fragments.len() {
-            self.fragments.resize_with(id.index() + 1, BTreeMap::new);
+            self.fragments.resize_with(id.index() + 1, AHashMap::new);
+            self.compound_fragments
+                .resize_with(id.index() + 1, BTreeMap::new);
             self.compounds.resize_with(id.index() + 1, AHashMap::new);
         }
         id
@@ -363,7 +394,13 @@ impl ConditionFragmentCache {
     pub(crate) fn record_storage(&self) {
         tracing::info_span!(
             target: "helm_schema_gen::counters", "condition_encoding_storage",
-            fragments = self.fragments.iter().map(BTreeMap::len).sum::<usize>(), prefixes = self.prefixes.len(),
+            fragments = self.fragments.iter().map(|entries| entries.len()).sum::<usize>()
+                + self
+                    .compound_fragments
+                    .iter()
+                    .map(BTreeMap::len)
+                    .sum::<usize>(),
+            prefixes = self.prefixes.len(),
             definitions = self.definitions.len(), compact_prefixes = self.prefix_definitions.len(),
             requirement_encoding_visits = self.requirement_encoding_visits,
             requirement_availability_visits = self.requirement_availability_visits,
@@ -694,13 +731,14 @@ impl ConditionFragmentCache {
     pub(crate) fn clear_pre_materialization_caches(&mut self) {
         self.contexts = ContextInterner::default();
         self.fragments = Vec::new();
+        self.compound_fragments = Vec::new();
         self.compounds = Vec::new();
         self.prefixes = AHashMap::new();
         self.validity_prefixes = AHashMap::new();
         self.prefix_availability = AHashMap::new();
         self.requirements = AHashMap::new();
         self.requirement_availability = AHashMap::new();
-        self.decision_nodes = AHashMap::new();
+        self.decision_nodes = FastU64Map::default();
         self.pattern_schemas = AHashMap::new();
         self.pattern_schema_count = 0;
         self.pattern_schemas_by_ptr = AHashMap::new();
@@ -880,16 +918,21 @@ impl ConditionFragmentCache {
     }
 
     fn define_leaf_condition(&mut self, body: Value) -> SchemaNode {
+        let hash = condition_body_hash(&body);
+        self.define_leaf_condition_with_hash(body, hash)
+    }
+
+    fn define_leaf_condition_with_hash(&mut self, body: Value, body_hash: u64) -> SchemaNode {
         // Compact references use their own namespace and do not advance leaf ordinals.
         let ordinal = self
             .definitions
             .len()
             .saturating_sub(self.prefix_definitions.len());
-        self.define_condition("helm-condition-", ordinal, body)
+        self.define_condition_with_hash("helm-condition-", ordinal, body, body_hash)
     }
 
-    fn existing_decision(&self, body: &Value) -> Option<SchemaNode> {
-        let names = self.decision_nodes.get(&condition_body_hash(body))?;
+    fn existing_decision_with_hash(&self, body: &Value, body_hash: u64) -> Option<SchemaNode> {
+        let names = self.decision_nodes.get(&body_hash)?;
         let name = names
             .iter()
             .find(|name| self.definitions.get(*name) == Some(body))?;
@@ -897,17 +940,29 @@ impl ConditionFragmentCache {
     }
 
     fn define_decision_condition(&mut self, body: Value) -> SchemaNode {
-        if let Some(existing) = self.existing_decision(&body) {
+        let body_hash = condition_body_hash(&body);
+        if let Some(existing) = self.existing_decision_with_hash(&body, body_hash) {
             if self.terminal_conditions {
                 return existing;
             }
             // Conditional host grouping observes the root name. Its body can still be shared.
             return self.define_leaf_condition(existing.into_value());
         }
-        self.define_leaf_condition(body)
+        self.define_leaf_condition_with_hash(body, body_hash)
     }
 
-    fn define_condition(&mut self, stem: &str, mut ordinal: usize, body: Value) -> SchemaNode {
+    fn define_condition(&mut self, stem: &str, ordinal: usize, body: Value) -> SchemaNode {
+        let body_hash = condition_body_hash(&body);
+        self.define_condition_with_hash(stem, ordinal, body, body_hash)
+    }
+
+    fn define_condition_with_hash(
+        &mut self,
+        stem: &str,
+        mut ordinal: usize,
+        body: Value,
+        body_hash: u64,
+    ) -> SchemaNode {
         let name = loop {
             let name = format!("{stem}{ordinal}");
             if self.reserved.insert(name.clone()) {
@@ -916,7 +971,7 @@ impl ConditionFragmentCache {
             ordinal += 1;
         };
         self.decision_nodes
-            .entry(condition_body_hash(&body))
+            .entry(body_hash)
             .or_default()
             .push(name.clone());
         self.definitions.insert(name.clone(), body);
@@ -1263,11 +1318,18 @@ impl ConditionFragmentCache {
                 CachedFragment::Available(fragment) => return Some(fragment.clone()),
             }
         }
-        let cached = self
-            .fragments
-            .get(context.index())
-            .and_then(|guards| guards.get(guard))
-            .cloned();
+        let hashable = is_o1_hashable_fragment_guard(guard);
+        let cached = if hashable {
+            self.fragments
+                .get(context.index())
+                .and_then(|guards| guards.get(guard))
+                .cloned()
+        } else {
+            self.compound_fragments
+                .get(context.index())
+                .and_then(|guards| guards.get(guard))
+                .cloned()
+        };
         let fragment = cached.unwrap_or_else(|| {
             let mut fragment =
                 build_single_condition_fragment(guard, ancestor, values, absence, polarity, self);
@@ -1283,7 +1345,11 @@ impl ConditionFragmentCache {
                 fragment = Some(self.define_decision_condition(body.into_value()));
             }
             let fragment = fragment.map(|schema| Arc::new(EncodedFragment::new(schema)));
-            if let Some(guards) = self.fragments.get_mut(context.index()) {
+            if hashable {
+                if let Some(guards) = self.fragments.get_mut(context.index()) {
+                    guards.insert(guard.clone(), fragment.clone());
+                }
+            } else if let Some(guards) = self.compound_fragments.get_mut(context.index()) {
                 guards.insert(guard.clone(), fragment.clone());
             }
             fragment
@@ -1541,10 +1607,132 @@ fn hash_value_pattern_single(pattern: &ValuePattern) -> u64 {
     hash_value_pattern_tree(pattern, &mut hashes)
 }
 
+const BODY_HASH_SEED: u64 = 0x2d35_8dcc_aa6c_78a5;
+const BODY_HASH_S0: u64 = 0xa076_1d64_78bd_642f;
+const BODY_HASH_S1: u64 = 0xe703_7ed1_a0b4_28db;
+const BODY_HASH_S2: u64 = 0x8ebc_6af0_9c88_c6e3;
+
+#[inline]
+const fn body_wy_mix(a: u64, b: u64) -> u64 {
+    let [
+        b0,
+        b1,
+        b2,
+        b3,
+        b4,
+        b5,
+        b6,
+        b7,
+        b8,
+        b9,
+        b10,
+        b11,
+        b12,
+        b13,
+        b14,
+        b15,
+    ] = (a as u128).wrapping_mul(b as u128).to_le_bytes();
+    let lo = u64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7]);
+    let hi = u64::from_le_bytes([b8, b9, b10, b11, b12, b13, b14, b15]);
+    lo ^ hi
+}
+
+#[inline]
+const fn body_hash_u64(state: u64, value: u64) -> u64 {
+    body_wy_mix(state ^ value, BODY_HASH_S0)
+}
+
+#[inline]
+fn body_hash_bytes(state: u64, bytes: &[u8]) -> u64 {
+    let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    if let (Some(&head), Some(&tail)) = (bytes.first_chunk::<8>(), bytes.last_chunk::<8>()) {
+        if bytes.len() == 8 {
+            return body_wy_mix(state ^ u64::from_le_bytes(head), BODY_HASH_S1 ^ 8);
+        }
+        if bytes.len() <= 16 {
+            let a = u64::from_le_bytes(head);
+            let b = u64::from_le_bytes(tail);
+            return body_wy_mix(state ^ a, BODY_HASH_S1 ^ b ^ len);
+        }
+        let mut acc = state;
+        let (chunks, _) = bytes.as_chunks::<8>();
+        for &arr in chunks {
+            acc = body_wy_mix(acc ^ u64::from_le_bytes(arr), BODY_HASH_S1);
+        }
+        return body_wy_mix(acc ^ u64::from_le_bytes(tail), BODY_HASH_S2 ^ len);
+    }
+    if let (Some(&head), Some(&tail)) = (bytes.first_chunk::<4>(), bytes.last_chunk::<4>()) {
+        let word =
+            u64::from(u32::from_le_bytes(head)) | (u64::from(u32::from_le_bytes(tail)) << 32);
+        return body_wy_mix(state ^ word, BODY_HASH_S1 ^ len);
+    }
+    if let (Some(&first), Some(&last)) = (bytes.first(), bytes.last()) {
+        let mid = bytes.get(bytes.len() >> 1).copied().unwrap_or(0);
+        let word = u64::from(first) | (u64::from(mid) << 8) | (u64::from(last) << 16);
+        return body_wy_mix(state ^ word, BODY_HASH_S2 ^ len);
+    }
+    body_wy_mix(state, BODY_HASH_S0)
+}
+
 fn condition_body_hash(body: &Value) -> u64 {
-    let mut hasher = fixed_ahasher();
-    body.hash(&mut hasher);
-    hasher.finish()
+    fn hash_into(mut state: u64, value: &Value) -> u64 {
+        match value {
+            Value::Null => body_hash_u64(state, 0),
+            Value::Bool(b) => body_hash_u64(state, 1 + u64::from(*b)),
+            Value::Number(n) => {
+                state = body_hash_u64(state, 10);
+                if let Some(u) = n.as_u64() {
+                    body_hash_u64(body_hash_u64(state, 0), u)
+                } else if let Some(i) = n.as_i64() {
+                    body_hash_u64(body_hash_u64(state, 1), i.cast_unsigned())
+                } else if let Some(f) = n.as_f64() {
+                    let bits = if f == 0.0 {
+                        0.0_f64.to_bits()
+                    } else {
+                        f.to_bits()
+                    };
+                    body_hash_u64(body_hash_u64(state, 2), bits)
+                } else {
+                    body_hash_bytes(body_hash_u64(state, 3), n.to_string().as_bytes())
+                }
+            }
+            Value::String(s) => body_hash_bytes(body_hash_u64(state, 3), s.as_bytes()),
+            Value::Array(items) => {
+                state = body_hash_u64(
+                    body_hash_u64(state, 4),
+                    u64::try_from(items.len()).unwrap_or(u64::MAX),
+                );
+                for item in items {
+                    state = hash_into(state, item);
+                }
+                state
+            }
+            Value::Object(map) => {
+                state = body_hash_u64(
+                    body_hash_u64(state, 5),
+                    u64::try_from(map.len()).unwrap_or(u64::MAX),
+                );
+                if helm_schema_json_schema_walk::map_is_always_sorted() {
+                    for (key, val) in map {
+                        state = body_hash_bytes(state, key.as_bytes());
+                        state = hash_into(state, val);
+                    }
+                } else {
+                    let mut keys: Vec<&str> = map.keys().map(String::as_str).collect();
+                    keys.sort_unstable();
+                    for key in keys {
+                        state = body_hash_bytes(state, key.as_bytes());
+                        if let Some(val) = map.get(key) {
+                            state = hash_into(state, val);
+                        }
+                    }
+                }
+                state
+            }
+        }
+    }
+
+    hash_into(BODY_HASH_SEED, body)
 }
 
 fn exact_requirement_test(guard: &ConditionalGuard) -> bool {
@@ -2128,9 +2316,10 @@ fn build_single_condition_fragment(
                 let reference = if nodes.len() == graph.root() {
                     cache.define_decision_condition(body)
                 } else {
+                    let body_hash = condition_body_hash(&body);
                     cache
-                        .existing_decision(&body)
-                        .unwrap_or_else(|| cache.define_leaf_condition(body))
+                        .existing_decision_with_hash(&body, body_hash)
+                        .unwrap_or_else(|| cache.define_leaf_condition_with_hash(body, body_hash))
                 };
                 nodes.push(reference);
             }
@@ -3145,6 +3334,9 @@ pub(crate) struct DependencyPresence<'a> {
     paths: AHashMap<GuardVisitKey, Arc<BTreeSet<ValuesPath>>>,
     predicates: AHashMap<GuardVisitKey, Predicate>,
     normalizer: helm_schema_core::PredicateMemo,
+    root_has_approximation: Option<bool>,
+    scopes: AHashMap<GuardVisitKey, DependencyScope>,
+    specialized: AHashMap<GuardVisitKey, Option<Predicate>>,
 }
 
 impl<'a> DependencyPresence<'a> {
@@ -3154,7 +3346,19 @@ impl<'a> DependencyPresence<'a> {
             paths: AHashMap::new(),
             predicates: AHashMap::new(),
             normalizer: helm_schema_core::PredicateMemo::new(),
+            root_has_approximation: None,
+            scopes: AHashMap::new(),
+            specialized: AHashMap::new(),
         }
+    }
+
+    fn root_contains_approximation(&mut self) -> bool {
+        if let Some(has_approx) = self.root_has_approximation {
+            return has_approx;
+        }
+        let has_approx = self.predicate(self.guard).contains_approximation();
+        self.root_has_approximation = Some(has_approx);
+        has_approx
     }
 
     /// Whether filling or deleting this scalar leaves the guard unchanged.
@@ -3164,7 +3368,9 @@ impl<'a> DependencyPresence<'a> {
         values: &YamlValue,
         runtime_defaults: &YamlValue,
     ) -> bool {
-        if subject.segments().any(Segment::is_each_member)
+        if !subject
+            .segments()
+            .all(|segment| segment.literal().is_some())
             || !matches!(
                 yaml_value_at_path(values, subject),
                 Some(YamlValue::String(_) | YamlValue::Bool(_) | YamlValue::Number(_))
@@ -3172,33 +3378,57 @@ impl<'a> DependencyPresence<'a> {
         {
             return false;
         }
-        let mut scopes = AHashMap::new();
-        let Some(omitted) = self.cofactor(subject, &YamlValue::Null, &mut scopes) else {
-            return false;
-        };
-        let mut normalized_omitted = None;
-        let mut equivalent = |document: &YamlValue| {
-            self.cofactor(subject, document, &mut scopes)
-                .is_some_and(|present| {
-                    present == omitted
-                        || self.normalizer.normalize(present)
-                            == *normalized_omitted
-                                .get_or_insert_with(|| self.normalizer.normalize(omitted.clone()))
-                })
-        };
-        if !equivalent(values) || !equivalent(runtime_defaults) {
-            return false;
-        }
-        let null_leaf = subject
-            .segments()
-            .rev()
-            .try_fold(YamlValue::Null, |value, segment| {
-                let key = YamlValue::String(segment.literal()?.to_owned());
-                Some(YamlValue::Mapping(serde_yaml::Mapping::from_iter([(
-                    key, value,
-                )])))
+        if let ConditionalGuard::Validity(validity) = self.guard {
+            let unrelated = validity.value_paths_ref().iter().all(|path| {
+                path != subject
+                    && !path.is_descendant_of(subject)
+                    && !subject.is_descendant_of(path)
             });
-        null_leaf.is_some_and(|document| equivalent(&document))
+            return unrelated && !self.root_contains_approximation();
+        }
+        if matches!(
+            self.classify_scope(self.guard, subject),
+            DependencyScope::Unrelated
+        ) {
+            return !self.root_contains_approximation();
+        }
+        let mut scopes = std::mem::take(&mut self.scopes);
+        scopes.clear();
+        let mut specialized = std::mem::take(&mut self.specialized);
+        let result = (|| {
+            let Some(omitted) =
+                self.cofactor(subject, &YamlValue::Null, &mut scopes, &mut specialized)
+            else {
+                return false;
+            };
+            let mut normalized_omitted = None;
+            let mut equivalent = |document: &YamlValue| {
+                self.cofactor(subject, document, &mut scopes, &mut specialized)
+                    .is_some_and(|present| {
+                        present == omitted
+                            || self.normalizer.normalize(present)
+                                == *normalized_omitted.get_or_insert_with(|| {
+                                    self.normalizer.normalize(omitted.clone())
+                                })
+                    })
+            };
+            if !equivalent(values) || !equivalent(runtime_defaults) {
+                return false;
+            }
+            let null_leaf = subject
+                .segments()
+                .rev()
+                .try_fold(YamlValue::Null, |value, segment| {
+                    let key = YamlValue::String(segment.literal()?.to_owned());
+                    Some(YamlValue::Mapping(serde_yaml::Mapping::from_iter([(
+                        key, value,
+                    )])))
+                });
+            null_leaf.is_some_and(|document| equivalent(&document))
+        })();
+        self.scopes = scopes;
+        self.specialized = specialized;
+        result
     }
 
     fn cofactor(
@@ -3206,9 +3436,49 @@ impl<'a> DependencyPresence<'a> {
         subject: &ValuesPath,
         values: &YamlValue,
         scopes: &mut AHashMap<GuardVisitKey, DependencyScope>,
+        specialized: &mut AHashMap<GuardVisitKey, Option<Predicate>>,
     ) -> Option<Predicate> {
-        self.specialize(self.guard, subject, values, scopes, &mut AHashMap::new())
+        specialized.clear();
+        self.specialize(self.guard, subject, values, scopes, specialized)
             .filter(|predicate| !predicate.contains_approximation())
+    }
+
+    fn classify_scope(
+        &mut self,
+        guard: &'a ConditionalGuard,
+        subject: &ValuesPath,
+    ) -> DependencyScope {
+        if let Some(path) = single_guard_path(guard) {
+            return if path == subject || path.is_descendant_of(subject) {
+                DependencyScope::Subject
+            } else if subject.is_descendant_of(path) {
+                DependencyScope::Mixed
+            } else {
+                DependencyScope::Unrelated
+            };
+        }
+        let paths = self.paths(guard);
+        let mut all_subject = true;
+        let mut all_unrelated = true;
+        for path in paths.iter() {
+            if path == subject || path.is_descendant_of(subject) {
+                all_unrelated = false;
+            } else if subject.is_descendant_of(path) {
+                return DependencyScope::Mixed;
+            } else {
+                all_subject = false;
+            }
+            if !all_subject && !all_unrelated {
+                return DependencyScope::Mixed;
+            }
+        }
+        if all_subject {
+            DependencyScope::Subject
+        } else if all_unrelated {
+            DependencyScope::Unrelated
+        } else {
+            DependencyScope::Mixed
+        }
     }
 
     fn paths(&mut self, guard: &'a ConditionalGuard) -> Arc<BTreeSet<ValuesPath>> {
@@ -3221,7 +3491,11 @@ impl<'a> DependencyPresence<'a> {
             ConditionalGuard::AllOf(parts) | ConditionalGuard::AnyOf(parts) => {
                 let mut paths = BTreeSet::new();
                 for part in parts.iter() {
-                    paths.extend(self.paths(part).iter().cloned());
+                    if let Some(path) = single_guard_path(part) {
+                        paths.insert(path.clone());
+                    } else {
+                        paths.extend(self.paths(part).iter().cloned());
+                    }
                 }
                 Arc::new(paths)
             }
@@ -3259,6 +3533,21 @@ impl<'a> DependencyPresence<'a> {
         scopes: &mut AHashMap<GuardVisitKey, DependencyScope>,
         specialized: &mut AHashMap<GuardVisitKey, Option<Predicate>>,
     ) -> Option<Predicate> {
+        if let Some(path) = single_guard_path(guard) {
+            return if path == subject || path.is_descendant_of(subject) {
+                evaluate_guard_on_values(guard, values).map(|holds| {
+                    if holds {
+                        Predicate::True
+                    } else {
+                        Predicate::False
+                    }
+                })
+            } else if subject.is_descendant_of(path) {
+                None
+            } else {
+                Some(self.predicate(guard))
+            };
+        }
         let key = GuardVisitKey::of(guard);
         if let Some(predicate) = specialized.get(&key) {
             return predicate.clone();
@@ -3274,23 +3563,13 @@ impl<'a> DependencyPresence<'a> {
                 })
                 .then(|| self.predicate(guard));
         }
-        let scope = *scopes.entry(key).or_insert_with(|| {
-            let paths = self.paths(guard);
-            if paths
-                .iter()
-                .all(|path| path == subject || path.is_descendant_of(subject))
-            {
-                DependencyScope::Subject
-            } else if paths.iter().all(|path| {
-                path != subject
-                    && !path.is_descendant_of(subject)
-                    && !subject.is_descendant_of(path)
-            }) {
-                DependencyScope::Unrelated
-            } else {
-                DependencyScope::Mixed
-            }
-        });
+        let scope = if let Some(&scope) = scopes.get(&key) {
+            scope
+        } else {
+            let scope = self.classify_scope(guard, subject);
+            scopes.insert(key, scope);
+            scope
+        };
         let predicate = match scope {
             DependencyScope::Subject => evaluate_guard_on_values(guard, values).map(|holds| {
                 if holds {
@@ -3306,6 +3585,92 @@ impl<'a> DependencyPresence<'a> {
         };
         specialized.insert(key, predicate.clone());
         predicate
+    }
+}
+
+fn is_o1_hashable_fragment_guard(guard: &ConditionalGuard) -> bool {
+    match guard {
+        ConditionalGuard::Truthy { path: _ }
+        | ConditionalGuard::With { path: _ }
+        | ConditionalGuard::Eq { path: _, value: _ }
+        | ConditionalGuard::NotEq { path: _, value: _ }
+        | ConditionalGuard::Absent { path: _ }
+        | ConditionalGuard::TypeIs {
+            path: _,
+            schema_type: _,
+        }
+        | ConditionalGuard::MatchesPattern {
+            path: _,
+            pattern: _,
+        }
+        | ConditionalGuard::IntGt { path: _, bound: _ }
+        | ConditionalGuard::IntLt { path: _, bound: _ }
+        | ConditionalGuard::HasKey { path: _, key: _ }
+        | ConditionalGuard::ContainsMemberEquals {
+            path: _,
+            member: _,
+            value: _,
+        }
+        | ConditionalGuard::ContainsTruthyMember { path: _, member: _ }
+        | ConditionalGuard::ContainsEquals { path: _, value: _ }
+        | ConditionalGuard::AtMostOneMember { path: _ }
+        | ConditionalGuard::MinMembers { path: _, bound: _ }
+        | ConditionalGuard::Requirement(_)
+        | ConditionalGuard::Validity(_) => true,
+        ConditionalGuard::MatchesValue {
+            path: _,
+            pattern: _,
+        }
+        | ConditionalGuard::CollectionPattern {
+            path: _,
+            domain: _,
+            quantifier: _,
+            pattern: _,
+        }
+        | ConditionalGuard::Decision(_)
+        | ConditionalGuard::Not(_)
+        | ConditionalGuard::AllOf(_)
+        | ConditionalGuard::AnyOf(_) => false,
+    }
+}
+
+fn single_guard_path(guard: &ConditionalGuard) -> Option<&ValuesPath> {
+    match guard {
+        ConditionalGuard::Truthy { path }
+        | ConditionalGuard::With { path }
+        | ConditionalGuard::Eq { path, value: _ }
+        | ConditionalGuard::NotEq { path, value: _ }
+        | ConditionalGuard::Absent { path }
+        | ConditionalGuard::TypeIs {
+            path,
+            schema_type: _,
+        }
+        | ConditionalGuard::MatchesPattern { path, pattern: _ }
+        | ConditionalGuard::MatchesValue { path, pattern: _ }
+        | ConditionalGuard::CollectionPattern {
+            path,
+            domain: _,
+            quantifier: _,
+            pattern: _,
+        }
+        | ConditionalGuard::IntGt { path, bound: _ }
+        | ConditionalGuard::IntLt { path, bound: _ }
+        | ConditionalGuard::HasKey { path, key: _ }
+        | ConditionalGuard::ContainsMemberEquals {
+            path,
+            member: _,
+            value: _,
+        }
+        | ConditionalGuard::ContainsTruthyMember { path, member: _ }
+        | ConditionalGuard::ContainsEquals { path, value: _ }
+        | ConditionalGuard::AtMostOneMember { path }
+        | ConditionalGuard::MinMembers { path, bound: _ } => Some(path),
+        ConditionalGuard::Decision(_)
+        | ConditionalGuard::Requirement(_)
+        | ConditionalGuard::Validity(_)
+        | ConditionalGuard::Not(_)
+        | ConditionalGuard::AllOf(_)
+        | ConditionalGuard::AnyOf(_) => None,
     }
 }
 

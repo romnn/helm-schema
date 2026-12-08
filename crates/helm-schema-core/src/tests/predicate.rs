@@ -624,3 +624,44 @@ fn conditional_guard_hash_eq_and_ord_memoize_deep_shared_graphs() {
     sim_assert_eq!(have: left.cmp(&right), want: std::cmp::Ordering::Equal);
     sim_assert_eq!(have: hash_of(&left), want: hash_of(&right));
 }
+
+#[test]
+fn values_path_interned_ordering_and_roundtrips_match_encoded_bytes() {
+    let cases = [
+        ValuesPath::default(),
+        ValuesPath::parse("a"),
+        ValuesPath::parse("a.b"),
+        ValuesPath::parse("ab"),
+        ValuesPath::parse("01234567"),
+        ValuesPath::parse("012345678"),
+        ValuesPath::parse("0123456789abcdef"),
+        ValuesPath::parse("0123456789abcdef0"),
+        ValuesPath::parse("0123456789abcdef1"),
+        ValuesPath::parse("a.*.b"),
+        ValuesPath::parse("a.\\*.b"),
+        ValuesPath::parse("a.b\\.c.d"),
+        ValuesPath::parse("a..b"),
+        ValuesPath::from_segments(["a\0b", "c"]),
+        ValuesPath::from_segments(["a\0", "c"]),
+        ValuesPath::from_segments(["a"]),
+    ];
+    for left in &cases {
+        let mut pushed = left.clone();
+        pushed.push("leaf");
+        sim_assert_eq!(have: pushed.parent().as_ref(), want: Some(left));
+        sim_assert_eq!(
+            have: ValuesPath::parse(&pushed.encode()),
+            want: pushed
+        );
+        for right in &cases {
+            sim_assert_eq!(
+                have: left.cmp(right),
+                want: left.encode().cmp(&right.encode())
+            );
+            sim_assert_eq!(
+                have: left == right,
+                want: left.encode() == right.encode()
+            );
+        }
+    }
+}

@@ -15,7 +15,7 @@
 use crate::Span;
 use crate::rendered::{HoleShape, LayoutUncertainty, RenderedArm, RenderedBody, RenderedPiece};
 use helm_schema_goyaml::{
-    Event, EventKind, Mark, Reader, ScalarStyle as ScalarStyleEvent, Syntax, Token, TokenKind,
+    EventKind, Mark, Reader, ScalarStyle as ScalarStyleEvent, Syntax, TokenKind,
 };
 
 /// Upper bound on one arm's skeleton, in bytes. It is well above the largest
@@ -423,7 +423,7 @@ pub fn first_document_ownership(skeleton: Skeleton) -> Result<YamlOwnership, Lay
 /// The caller may supply a proved line break after the literal prefix.
 #[must_use]
 pub fn yaml_block_start(text: &str, line_break: bool) -> Option<(YamlNodeKind, usize)> {
-    let mut reader = Reader::default();
+    let mut reader = Reader::syntax_only();
     let mut first = None;
     for character in text.chars().chain(line_break.then_some('\n')) {
         reader
@@ -449,6 +449,66 @@ pub fn yaml_block_start(text: &str, line_break: bool) -> Option<(YamlNodeKind, u
         }
     }
     None
+}
+
+const MAX_OWNERSHIP_SCRATCH_CAP: usize = 16_384;
+
+#[derive(Default)]
+struct OwnershipScratch {
+    tokens: Vec<SlimToken>,
+    events: Vec<SlimEvent>,
+    drafts: Vec<Draft>,
+    child_counts: Vec<usize>,
+    offsets: Vec<usize>,
+    cursor: Vec<usize>,
+    flat_children: Vec<usize>,
+    stack: Vec<(usize, Option<usize>)>,
+}
+
+thread_local! {
+    static OWNERSHIP_SCRATCH: std::cell::RefCell<OwnershipScratch> =
+        std::cell::RefCell::default();
+}
+
+struct OwnershipScratchGuard(OwnershipScratch);
+
+impl OwnershipScratchGuard {
+    fn take() -> Self {
+        let scratch = OWNERSHIP_SCRATCH
+            .try_with(|cell| {
+                cell.try_borrow_mut()
+                    .map(|mut scratch| std::mem::take(&mut *scratch))
+                    .unwrap_or_default()
+            })
+            .unwrap_or_default();
+        Self(scratch)
+    }
+}
+
+fn reset_vec<T>(vec: &mut Vec<T>) {
+    vec.clear();
+    if vec.capacity() > MAX_OWNERSHIP_SCRATCH_CAP {
+        *vec = Vec::new();
+    }
+}
+
+impl Drop for OwnershipScratchGuard {
+    fn drop(&mut self) {
+        let mut scratch = std::mem::take(&mut self.0);
+        reset_vec(&mut scratch.tokens);
+        reset_vec(&mut scratch.events);
+        reset_vec(&mut scratch.drafts);
+        reset_vec(&mut scratch.child_counts);
+        reset_vec(&mut scratch.offsets);
+        reset_vec(&mut scratch.cursor);
+        reset_vec(&mut scratch.flat_children);
+        reset_vec(&mut scratch.stack);
+        let _ = OWNERSHIP_SCRATCH.try_with(|cell| {
+            if let Ok(mut slot) = cell.try_borrow_mut() {
+                *slot = scratch;
+            }
+        });
+    }
 }
 
 /// Reads a skeleton with Helm's pinned go-yaml reader and maps its nodes to pieces.
@@ -479,13 +539,27 @@ fn ownership(skeleton: Skeleton, first_only: bool) -> Result<YamlOwnership, Layo
                 .unwrap_or_default()
         }
     };
-    let mut tree = Tree::default();
+    let has_comments = skeleton.text.as_bytes().contains(&b'#');
+    let mut guard = OwnershipScratchGuard::take();
+    let scratch = &mut guard.0;
+    let mut tree = Tree {
+        drafts: std::mem::take(&mut scratch.drafts),
+    };
+    tree.drafts.clear();
     let mut base = 0;
     loop {
         let rest = skeleton.text.get(byte(base)..).unwrap_or_default();
-        let read = read_first_document(rest)?;
+        scratch.tokens.clear();
+        scratch.events.clear();
+        read_first_document(rest, has_comments, &mut scratch.tokens, &mut scratch.events)?;
         let at = |mark: Mark| byte(base + mark.index);
-        let Some(end) = tree.document(&read, &at, &skeleton.text)? else {
+        let Some(end) = tree.document(
+            (&scratch.tokens, &scratch.events),
+            &at,
+            &skeleton.text,
+            has_comments,
+        )?
+        else {
             break;
         };
         if first_only || end.index == 0 {
@@ -495,7 +569,9 @@ fn ownership(skeleton: Skeleton, first_only: bool) -> Result<YamlOwnership, Layo
     }
     let mut nodes = Vec::with_capacity(tree.drafts.len());
     let mut blocks = Vec::new();
-    tree.flatten(&skeleton, &mut nodes, &mut blocks)?;
+    let flatten_result = tree.flatten(&skeleton, &mut nodes, &mut blocks, scratch);
+    scratch.drafts = tree.drafts;
+    flatten_result?;
     if may_form_merge_key(&nodes, &skeleton) {
         return Err(LayoutUncertainty::MergeKey);
     }
@@ -536,15 +612,124 @@ pub fn decoded_yaml_value(text: &str) -> Option<serde_json::Value> {
     helm_schema_goyaml::unmarshal_json(text.as_bytes(), helm_schema_goyaml::Target::Generic).ok()
 }
 
+#[derive(Clone, Copy)]
+enum SlimTokenKind {
+    BlockMappingStart,
+    FlowMappingStart,
+    BlockSequenceStart,
+    FlowSequenceStart,
+    BlockEntry,
+    Other,
+}
+
+#[derive(Clone, Copy)]
+struct SlimToken {
+    kind: SlimTokenKind,
+    start: Mark,
+    end: Mark,
+}
+
+#[derive(Clone, Copy)]
+enum SlimEventKind {
+    Stream,
+    DocumentStart,
+    DocumentEnd {
+        implicit: bool,
+    },
+    Alias,
+    Scalar {
+        style: ScalarStyleEvent,
+        tagged: bool,
+    },
+    MappingStart {
+        tagged: bool,
+    },
+    SequenceStart {
+        tagged: bool,
+    },
+    CollectionEnd,
+}
+
+#[derive(Clone, Copy)]
+struct SlimEvent {
+    kind: SlimEventKind,
+    start: Mark,
+    end: Mark,
+}
+
 /// The tokens and events of the first document of `text`, as the pinned reader delivers them.
-fn read_first_document(text: &str) -> Result<(Vec<Token>, Vec<Event>), LayoutUncertainty> {
-    let mut reader = Reader::default();
-    let mut tokens = Vec::new();
-    let mut events = Vec::new();
+fn read_first_document(
+    text: &str,
+    collect_other_tokens: bool,
+    tokens: &mut Vec<SlimToken>,
+    events: &mut Vec<SlimEvent>,
+) -> Result<(), LayoutUncertainty> {
+    let mut reader = Reader::syntax_only();
     let mut observe = |syntax: Syntax<'_>| {
         match syntax {
-            Syntax::Token(token) => tokens.push(token.clone()),
-            Syntax::Event(event) => events.push(event.clone()),
+            Syntax::Token(token) => {
+                let kind = match token.kind {
+                    TokenKind::BlockMappingStart => SlimTokenKind::BlockMappingStart,
+                    TokenKind::FlowMappingStart => SlimTokenKind::FlowMappingStart,
+                    TokenKind::BlockSequenceStart => SlimTokenKind::BlockSequenceStart,
+                    TokenKind::FlowSequenceStart => SlimTokenKind::FlowSequenceStart,
+                    TokenKind::BlockEntry => SlimTokenKind::BlockEntry,
+                    TokenKind::StreamStart
+                    | TokenKind::StreamEnd
+                    | TokenKind::VersionDirective(..)
+                    | TokenKind::TagDirective(..)
+                    | TokenKind::DocumentStart
+                    | TokenKind::DocumentEnd
+                    | TokenKind::BlockEnd
+                    | TokenKind::FlowSequenceEnd
+                    | TokenKind::FlowMappingEnd
+                    | TokenKind::FlowEntry
+                    | TokenKind::Key
+                    | TokenKind::Value
+                    | TokenKind::Alias(_)
+                    | TokenKind::Anchor(_)
+                    | TokenKind::Tag(..)
+                    | TokenKind::Scalar { .. } => {
+                        if !collect_other_tokens {
+                            return Ok(());
+                        }
+                        SlimTokenKind::Other
+                    }
+                };
+                tokens.push(SlimToken {
+                    kind,
+                    start: token.start,
+                    end: token.end,
+                });
+            }
+            Syntax::Event(event) => {
+                let kind = match &event.kind {
+                    EventKind::StreamStart | EventKind::StreamEnd => SlimEventKind::Stream,
+                    EventKind::DocumentStart { .. } => SlimEventKind::DocumentStart,
+                    EventKind::DocumentEnd { implicit } => SlimEventKind::DocumentEnd {
+                        implicit: *implicit,
+                    },
+                    EventKind::Alias(_) => SlimEventKind::Alias,
+                    EventKind::Scalar {
+                        anchor, tag, style, ..
+                    } => SlimEventKind::Scalar {
+                        style: *style,
+                        tagged: !anchor.is_empty() || !tag.is_empty(),
+                    },
+                    EventKind::MappingStart { anchor, tag, .. } => SlimEventKind::MappingStart {
+                        tagged: !anchor.is_empty() || !tag.is_empty(),
+                    },
+                    EventKind::SequenceStart { anchor, tag, .. } => SlimEventKind::SequenceStart {
+                        tagged: !anchor.is_empty() || !tag.is_empty(),
+                    },
+                    EventKind::MappingEnd | EventKind::SequenceEnd => SlimEventKind::CollectionEnd,
+                };
+                events.push(SlimEvent {
+                    kind,
+                    start: event.start,
+                    end: event.end,
+                });
+            }
         }
         Ok(())
     };
@@ -554,7 +739,7 @@ fn read_first_document(text: &str) -> Result<(Vec<Token>, Vec<Event>), LayoutUnc
     reader
         .finish_syntax(&mut observe)
         .map_err(|_| LayoutUncertainty::Parse)?;
-    Ok((tokens, events))
+    Ok(())
 }
 
 fn push(
@@ -607,8 +792,8 @@ struct Tree {
 
 /// Where one read's tokens put collection openers, block entries and trivia.
 struct TokenIndex {
-    /// Collection openers per start offset, in token order: mapping and flow style.
-    openers: std::collections::BTreeMap<usize, Vec<(bool, bool)>>,
+    /// Collection openers sorted stably by start offset: `(start, mapping, flow, consumed)`.
+    openers: Vec<(usize, bool, bool, bool)>,
     /// Block entry `-` indicators in token order.
     entries: std::vec::IntoIter<(usize, usize)>,
     /// Every token's extent.
@@ -616,41 +801,40 @@ struct TokenIndex {
 }
 
 impl TokenIndex {
-    fn new(tokens: &[Token], at: &impl Fn(Mark) -> usize) -> Self {
-        let mut openers: std::collections::BTreeMap<usize, Vec<(bool, bool)>> =
-            std::collections::BTreeMap::new();
+    fn new(tokens: &[SlimToken], at: &impl Fn(Mark) -> usize, collect_spans: bool) -> Self {
+        let mut openers = Vec::new();
+        let mut sorted = true;
+        let mut last_start = 0_usize;
         let mut entries = Vec::new();
-        let mut spans = Vec::with_capacity(tokens.len());
-        for Token { kind, start, end } in tokens {
-            let span = (at(*start), at(*end));
-            spans.push(span);
+        let mut spans = if collect_spans {
+            Vec::with_capacity(tokens.len())
+        } else {
+            Vec::new()
+        };
+        for &SlimToken { kind, start, end } in tokens {
+            let span = (at(start), at(end));
+            if collect_spans {
+                spans.push(span);
+            }
             let opener = match kind {
-                TokenKind::BlockMappingStart => (true, false),
-                TokenKind::FlowMappingStart => (true, true),
-                TokenKind::BlockSequenceStart => (false, false),
-                TokenKind::FlowSequenceStart => (false, true),
-                TokenKind::BlockEntry => {
+                SlimTokenKind::BlockMappingStart => (true, false),
+                SlimTokenKind::FlowMappingStart => (true, true),
+                SlimTokenKind::BlockSequenceStart => (false, false),
+                SlimTokenKind::FlowSequenceStart => (false, true),
+                SlimTokenKind::BlockEntry => {
                     entries.push(span);
                     continue;
                 }
-                TokenKind::StreamStart
-                | TokenKind::StreamEnd
-                | TokenKind::VersionDirective(..)
-                | TokenKind::TagDirective(..)
-                | TokenKind::DocumentStart
-                | TokenKind::DocumentEnd
-                | TokenKind::BlockEnd
-                | TokenKind::FlowSequenceEnd
-                | TokenKind::FlowMappingEnd
-                | TokenKind::FlowEntry
-                | TokenKind::Key
-                | TokenKind::Value
-                | TokenKind::Alias(_)
-                | TokenKind::Anchor(_)
-                | TokenKind::Tag(..)
-                | TokenKind::Scalar { .. } => continue,
+                SlimTokenKind::Other => continue,
             };
-            openers.entry(span.0).or_default().push(opener);
+            if span.0 < last_start {
+                sorted = false;
+            }
+            last_start = span.0;
+            openers.push((span.0, opener.0, opener.1, false));
+        }
+        if !sorted {
+            openers.sort_by_key(|&(start, _, _, _)| start);
         }
         Self {
             openers,
@@ -662,18 +846,30 @@ impl TokenIndex {
     /// Consumes the opener of a mapping or sequence starting at `start`; `Some(true)` when it
     /// is a flow bracket.
     fn flow(&mut self, start: usize, mapping: bool) -> Option<bool> {
-        let openers = self.openers.get_mut(&start)?;
-        let index = openers.iter().position(|(kind, _)| *kind == mapping)?;
-        Some(openers.remove(index).1)
+        let first = self
+            .openers
+            .partition_point(|&(opener_start, _, _, _)| opener_start < start);
+        for (opener_start, kind, flow, consumed) in
+            self.openers.get_mut(first..).unwrap_or_default()
+        {
+            if *opener_start != start {
+                break;
+            }
+            if !*consumed && *kind == mapping {
+                *consumed = true;
+                return Some(*flow);
+            }
+        }
+        None
     }
 }
 
 /// Anchors, tags and aliases are interpretations the layout does not resolve.
-fn untagged(anchor: &str, tag: &str) -> Result<(), LayoutUncertainty> {
-    if anchor.is_empty() && tag.is_empty() {
-        Ok(())
-    } else {
+fn untagged(tagged: bool) -> Result<(), LayoutUncertainty> {
+    if tagged {
         Err(LayoutUncertainty::TagOrAlias)
+    } else {
+        Ok(())
     }
 }
 
@@ -682,23 +878,24 @@ impl Tree {
     /// without a document.
     fn document(
         &mut self,
-        (tokens, events): &(Vec<Token>, Vec<Event>),
+        (tokens, events): (&[SlimToken], &[SlimEvent]),
         at: &impl Fn(Mark) -> usize,
         text: &str,
+        has_comments: bool,
     ) -> Result<Option<Mark>, LayoutUncertainty> {
-        let mut index = TokenIndex::new(tokens, at);
+        let mut index = TokenIndex::new(tokens, at, has_comments);
         let mut stack: Vec<Frame> = Vec::new();
         let mut document = None;
-        for Event { kind, start, end } in events {
-            let (start, end_offset) = (at(*start), at(*end));
+        for &SlimEvent { kind, start, end } in events {
+            let (start, end_offset) = (at(start), at(end));
             match kind {
-                EventKind::StreamStart | EventKind::StreamEnd => {}
-                EventKind::DocumentStart { implicit: _ } => {
+                SlimEventKind::Stream => {}
+                SlimEventKind::DocumentStart => {
                     let node = self.push(None, YamlNodeKind::Document, false, start);
                     document = Some(node);
                     stack.push(Frame::Document(node));
                 }
-                EventKind::DocumentEnd { implicit } => {
+                SlimEventKind::DocumentEnd { implicit } => {
                     let Some(node) = document else {
                         return Err(LayoutUncertainty::Parse);
                     };
@@ -707,37 +904,25 @@ impl Tree {
                         self.extend(marker, end_offset);
                     }
                     self.extend(node, end_offset);
-                    self.comments(node, &index.spans, text);
-                    return Ok(Some(*end));
+                    if has_comments {
+                        self.comments(node, &mut index.spans, text);
+                    }
+                    return Ok(Some(end));
                 }
-                EventKind::Alias(_) => return Err(LayoutUncertainty::TagOrAlias),
-                EventKind::Scalar {
-                    anchor,
-                    tag,
-                    value: _,
-                    style,
-                    implicit: _,
-                } => {
-                    untagged(anchor, tag)?;
-                    self.scalar(&mut stack, &mut index, *style, (start, end_offset), text)?;
+                SlimEventKind::Alias => return Err(LayoutUncertainty::TagOrAlias),
+                SlimEventKind::Scalar { style, tagged } => {
+                    untagged(tagged)?;
+                    self.scalar(&mut stack, &mut index, style, (start, end_offset), text)?;
                 }
-                EventKind::MappingStart {
-                    anchor,
-                    tag,
-                    implicit: _,
-                } => {
-                    untagged(anchor, tag)?;
+                SlimEventKind::MappingStart { tagged } => {
+                    untagged(tagged)?;
                     self.open_collection(&mut stack, &mut index, true, start)?;
                 }
-                EventKind::SequenceStart {
-                    anchor,
-                    tag,
-                    implicit: _,
-                } => {
-                    untagged(anchor, tag)?;
+                SlimEventKind::SequenceStart { tagged } => {
+                    untagged(tagged)?;
                     self.open_collection(&mut stack, &mut index, false, start)?;
                 }
-                EventKind::MappingEnd | EventKind::SequenceEnd => {
+                SlimEventKind::CollectionEnd => {
                     self.close_collection(&mut stack, end_offset, text)?;
                 }
             }
@@ -947,16 +1132,23 @@ impl Tree {
     ///
     /// Outside its tokens a document holds only blanks, line breaks and comments
     /// (`scannerc.go:1443`), so a `#` there starts a comment that runs to the line break.
-    fn comments(&mut self, document: usize, spans: &[(usize, usize)], text: &str) {
+    fn comments(&mut self, document: usize, spans: &mut [(usize, usize)], text: &str) {
         let Some(Draft { start, end, .. }) = self.drafts.get(document) else {
             return;
         };
         let (start, end) = (*start, *end);
-        let mut spans = spans.to_vec();
+        if !text
+            .get(start..end)
+            .unwrap_or_default()
+            .as_bytes()
+            .contains(&b'#')
+        {
+            return;
+        }
         spans.sort_unstable();
         let mut gaps = Vec::new();
         let mut cursor = start;
-        for (token_start, token_end) in spans {
+        for &(token_start, token_end) in spans.iter() {
             if token_start > cursor {
                 gaps.push((cursor, token_start.min(end)));
             }
@@ -982,6 +1174,9 @@ impl Tree {
                 ));
                 offset = comment_start + length;
             }
+        }
+        if comments.is_empty() {
+            return;
         }
         // Containers were created at their starts, parents first, so one sweep keeps the
         // chain of those containing the current comment.
@@ -1028,21 +1223,63 @@ impl Tree {
         skeleton: &Skeleton,
         nodes: &mut Vec<YamlNode>,
         blocks: &mut Vec<BlockScalarOwnership>,
+        scratch: &mut OwnershipScratch,
     ) -> Result<(), LayoutUncertainty> {
-        let mut children: Vec<Vec<usize>> = vec![Vec::new(); self.drafts.len()];
+        let count = self.drafts.len();
+        scratch.child_counts.clear();
+        scratch.child_counts.resize(count, 0);
         let mut roots = Vec::new();
         for (index, draft) in self.drafts.iter().enumerate() {
-            match draft.parent.and_then(|parent| children.get_mut(parent)) {
-                Some(siblings) => siblings.push(index),
+            match draft
+                .parent
+                .and_then(|parent| scratch.child_counts.get_mut(parent))
+            {
+                Some(slot) => *slot += 1,
                 None => roots.push(index),
             }
         }
-        for siblings in &mut children {
-            siblings.sort_by_key(|&index| self.drafts.get(index).map(|draft| draft.start));
+        scratch.offsets.clear();
+        scratch.offsets.reserve(count + 1);
+        let mut total = 0_usize;
+        for &child_count in &scratch.child_counts {
+            scratch.offsets.push(total);
+            total += child_count;
         }
-        let mut stack: Vec<(usize, Option<usize>)> =
-            roots.into_iter().rev().map(|root| (root, None)).collect();
-        while let Some((index, parent)) = stack.pop() {
+        scratch.offsets.push(total);
+        scratch.cursor.clear();
+        scratch
+            .cursor
+            .extend_from_slice(scratch.offsets.get(..count).unwrap_or_default());
+        scratch.flat_children.clear();
+        scratch.flat_children.resize(total, 0);
+        for (index, draft) in self.drafts.iter().enumerate() {
+            if let Some(parent) = draft.parent
+                && let Some(pos) = scratch.cursor.get_mut(parent)
+                && let Some(slot) = scratch.flat_children.get_mut(*pos)
+            {
+                *slot = index;
+                *pos += 1;
+            }
+        }
+        for parent in 0..count {
+            let (Some(&start), Some(&end)) =
+                (scratch.offsets.get(parent), scratch.offsets.get(parent + 1))
+            else {
+                continue;
+            };
+            if end - start > 1
+                && let Some(siblings) = scratch.flat_children.get_mut(start..end)
+                && !siblings.is_sorted_by_key(|&index| self.drafts.get(index).map(|d| d.start))
+            {
+                siblings.sort_by_key(|&index| self.drafts.get(index).map(|draft| draft.start));
+            }
+        }
+        scratch.stack.clear();
+        scratch
+            .stack
+            .extend(roots.into_iter().rev().map(|root| (root, None)));
+        let mut seg_hint = 0_usize;
+        while let Some((index, parent)) = scratch.stack.pop() {
             let Some(Draft {
                 parent: _,
                 kind,
@@ -1060,7 +1297,7 @@ impl Tree {
                 kind: *kind,
                 key: *key,
                 span,
-                pieces: covered_pieces(skeleton, span),
+                pieces: covered_pieces_hinted(skeleton, span, &mut seg_hint),
             });
             if *kind == YamlNodeKind::BlockScalar {
                 let text = skeleton.text.get(span.start..span.end).unwrap_or_default();
@@ -1069,23 +1306,78 @@ impl Tree {
                     header: block_header(text).ok_or(LayoutUncertainty::Parse)?,
                 });
             }
-            if let Some(siblings) = children.get(index) {
-                stack.extend(siblings.iter().rev().map(|child| (*child, Some(position))));
+            if let (Some(&start), Some(&end)) =
+                (scratch.offsets.get(index), scratch.offsets.get(index + 1))
+                && let Some(siblings) = scratch.flat_children.get(start..end)
+            {
+                scratch
+                    .stack
+                    .extend(siblings.iter().rev().map(|child| (*child, Some(position))));
             }
         }
         Ok(())
     }
 }
 
-/// The first and last arm-local pieces whose bytes intersect `span`.
-fn covered_pieces(skeleton: &Skeleton, span: Span) -> Option<(usize, usize)> {
-    let first = skeleton
-        .segments
-        .partition_point(|segment| segment.range.end <= span.start);
-    let end = skeleton
-        .segments
-        .partition_point(|segment| segment.range.start < span.end);
-    let covered = skeleton.segments.get(first..end)?;
+/// The first and last arm-local pieces whose bytes intersect `span`, using a
+/// monotonic segment cursor hint to skip binary searches on document-ordered nodes.
+fn covered_pieces_hinted(
+    skeleton: &Skeleton,
+    span: Span,
+    hint: &mut usize,
+) -> Option<(usize, usize)> {
+    let segments = &skeleton.segments;
+    if span.start < span.end
+        && let Some(seg) = segments.get(*hint)
+    {
+        if seg.range.start <= span.start && span.start < seg.range.end {
+            let prev_ok = *hint == 0
+                || segments
+                    .get(*hint - 1)
+                    .is_some_and(|prev| prev.range.end <= span.start);
+            if prev_ok && span.end <= seg.range.end {
+                let next_ok = segments
+                    .get(*hint + 1)
+                    .is_none_or(|next| next.range.start >= span.end);
+                if next_ok {
+                    return Some((seg.piece, seg.piece));
+                }
+            }
+        } else if seg.range.end <= span.start {
+            let mut probe = *hint + 1;
+            let limit = (probe + 8).min(segments.len());
+            while probe < limit
+                && segments
+                    .get(probe)
+                    .is_some_and(|candidate| candidate.range.end <= span.start)
+            {
+                probe += 1;
+            }
+            if let Some(candidate) = segments.get(probe)
+                && candidate.range.end > span.start
+            {
+                *hint = probe;
+                if candidate.range.start < span.end
+                    && span.end <= candidate.range.end
+                    && segments
+                        .get(probe + 1)
+                        .is_none_or(|next| next.range.start >= span.end)
+                {
+                    return Some((candidate.piece, candidate.piece));
+                }
+            }
+        }
+    }
+    let first = segments.partition_point(|segment| segment.range.end <= span.start);
+    let end = first
+        + segments
+            .get(first..)
+            .unwrap_or_default()
+            .partition_point(|segment| segment.range.start < span.end);
+    let covered = segments.get(first..end)?;
+    if !covered.is_empty() {
+        *hint = first;
+    }
     Some((covered.first()?.piece, covered.last()?.piece))
 }
 
@@ -1188,24 +1480,25 @@ fn structure(owned: &YamlOwnership) -> Vec<(YamlNodeKind, bool, Option<usize>)> 
             .parent
             .and_then(|parent| owned.nodes.get(parent))
             .map(|parent| parent.kind);
-        matches!(node.kind, YamlNodeKind::Scalar(_))
-            && !node.key
-            && matches!(
+        if !matches!(node.kind, YamlNodeKind::Scalar(_))
+            || node.key
+            || !matches!(
                 parent,
                 Some(YamlNodeKind::Pair | YamlNodeKind::FlowPair | YamlNodeKind::Item)
             )
-            && {
-                let first = skeleton
-                    .segments
-                    .partition_point(|segment| segment.range.end <= node.span.start);
-                let end = skeleton
-                    .segments
-                    .partition_point(|segment| segment.range.start < node.span.end);
-                skeleton
-                    .segments
-                    .get(first..end)
-                    .is_none_or(|covered| covered.iter().all(|segment| segment.placeholder))
-            }
+        {
+            return false;
+        }
+        let first = skeleton
+            .segments
+            .partition_point(|segment| segment.range.end <= node.span.start);
+        skeleton
+            .segments
+            .get(first..)
+            .unwrap_or_default()
+            .iter()
+            .take_while(|segment| segment.range.start < node.span.end)
+            .all(|segment| segment.placeholder)
     };
     // Kept nodes renumbered, so a vanished leaf shifts no parent reference.
     let mut kept_index = Vec::with_capacity(owned.nodes.len());

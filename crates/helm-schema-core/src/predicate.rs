@@ -73,6 +73,8 @@ struct PredicateNode {
     structural_hash: u64,
     syntax_size: usize,
     contains_approximation: bool,
+    /// True when an `And`/`Or` node's children are already strictly sorted under [`Predicate::cmp`].
+    sorted_strict: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -102,7 +104,7 @@ pub(crate) fn guard_syntax_size(guard: &Guard) -> usize {
 }
 
 impl PredicateNode {
-    fn new(kind: PredicateNodeKind) -> Self {
+    fn new(kind: PredicateNodeKind, sorted_strict: bool) -> Self {
         let structural_hash = if let PredicateNodeKind::Guard(guard) = &kind
             && let Guard::MatchesValue { path, pattern } = guard.as_ref()
         {
@@ -140,6 +142,7 @@ impl PredicateNode {
             structural_hash,
             syntax_size,
             contains_approximation,
+            sorted_strict,
         }
     }
 }
@@ -318,7 +321,39 @@ impl Predicate {
     }
 
     fn shared(kind: PredicateNodeKind) -> Self {
-        Self(PredicateStorage::Shared(Arc::new(PredicateNode::new(kind))))
+        Self(PredicateStorage::Shared(Arc::new(PredicateNode::new(
+            kind, false,
+        ))))
+    }
+
+    pub(crate) fn and_sorted(predicates: Vec<Self>) -> Self {
+        Self(PredicateStorage::Shared(Arc::new(PredicateNode::new(
+            PredicateNodeKind::And(predicates),
+            true,
+        ))))
+    }
+
+    pub(crate) fn or_sorted(predicates: Vec<Self>) -> Self {
+        Self(PredicateStorage::Shared(Arc::new(PredicateNode::new(
+            PredicateNodeKind::Or(predicates),
+            true,
+        ))))
+    }
+
+    pub(crate) fn all_sorted(mut predicates: Vec<Self>) -> Self {
+        match predicates.len() {
+            0 => Self::True,
+            1 => predicates.pop().unwrap_or(Self::True),
+            _ => Self::and_sorted(predicates),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn has_sorted_children(&self) -> bool {
+        match &self.0 {
+            PredicateStorage::True | PredicateStorage::False => true,
+            PredicateStorage::Shared(node) => node.sorted_strict,
+        }
     }
 
     /// Identifies this shared node while a copy of the predicate is alive.
@@ -341,6 +376,7 @@ impl Predicate {
             structural_hash,
             syntax_size,
             contains_approximation,
+            sorted_strict,
         } = node.as_ref();
         let PredicateNodeKind::Guard(guard) = kind else {
             return None;
@@ -350,6 +386,7 @@ impl Predicate {
             structural_hash: *structural_hash,
             syntax_size: *syntax_size,
             contains_approximation: *contains_approximation,
+            sorted_strict: *sorted_strict,
         }))))
     }
 
@@ -391,6 +428,26 @@ impl fmt::Debug for Predicate {
     }
 }
 
+#[inline]
+fn quick_compound_eq(left_children: &[Predicate], right_children: &[Predicate]) -> Option<bool> {
+    if left_children.len() != right_children.len() {
+        return Some(false);
+    }
+    let mut all_same_ptr = true;
+    for (left_child, right_child) in left_children.iter().zip(right_children) {
+        if left_child.node_id() == right_child.node_id() {
+            continue;
+        }
+        if left_child.structural_hash() != right_child.structural_hash()
+            || left_child.syntax_size() != right_child.syntax_size()
+        {
+            return Some(false);
+        }
+        all_same_ptr = false;
+    }
+    all_same_ptr.then_some(true)
+}
+
 impl PartialEq for Predicate {
     fn eq(&self, other: &Self) -> bool {
         let (left, right) = match (&self.0, &other.0) {
@@ -415,23 +472,15 @@ impl PartialEq for Predicate {
             return left.kind == right.kind;
         }
         // Wrapper nodes rebuilt around the same shared children (e.g. `Predicate::all`)
-        // match in one linear scan without touching the DAG visited set.
+        // match or reject in one linear scan without touching the DAG visited set.
         if std::mem::discriminant(&left.kind) == std::mem::discriminant(&right.kind)
             && matches!(
                 left.kind,
                 PredicateNodeKind::Not(_) | PredicateNodeKind::And(_) | PredicateNodeKind::Or(_)
             )
+            && let Some(decided) = quick_compound_eq(self.children(), other.children())
         {
-            let left_children = self.children();
-            let right_children = other.children();
-            if left_children.len() == right_children.len()
-                && left_children
-                    .iter()
-                    .zip(right_children)
-                    .all(|(left_child, right_child)| left_child.node_id() == right_child.node_id())
-            {
-                return true;
-            }
+            return decided;
         }
         let mut visited = EqVisited::take();
         let mut pending = Vec::with_capacity(16);
@@ -566,52 +615,69 @@ impl PartialOrd for Predicate {
 
 impl Ord for Predicate {
     fn cmp(&self, other: &Self) -> Ordering {
-        match (&self.0, &other.0) {
+        let (left, right) = match (&self.0, &other.0) {
             (PredicateStorage::True, PredicateStorage::True)
             | (PredicateStorage::False, PredicateStorage::False) => return Ordering::Equal,
-            (PredicateStorage::Shared(left), PredicateStorage::Shared(right)) => {
-                if Arc::ptr_eq(left, right) {
-                    return Ordering::Equal;
-                }
-                if left.structural_hash == right.structural_hash
-                    && left.syntax_size == right.syntax_size
-                    && left.syntax_size > DIRECT_WALK_NODES
-                    && self == other
-                {
-                    return Ordering::Equal;
+            (PredicateStorage::True, _) => return Ordering::Less,
+            (_, PredicateStorage::True) => return Ordering::Greater,
+            (PredicateStorage::False, _) => return Ordering::Less,
+            (_, PredicateStorage::False) => return Ordering::Greater,
+            (PredicateStorage::Shared(left), PredicateStorage::Shared(right)) => (left, right),
+        };
+        if Arc::ptr_eq(left, right) {
+            return Ordering::Equal;
+        }
+        if left.structural_hash == right.structural_hash
+            && left.syntax_size == right.syntax_size
+            && left.syntax_size > DIRECT_WALK_NODES
+            && self == other
+        {
+            return Ordering::Equal;
+        }
+        match (&left.kind, &right.kind) {
+            (PredicateNodeKind::Guard(left_guard), PredicateNodeKind::Guard(right_guard)) => {
+                if Arc::ptr_eq(left_guard, right_guard) {
+                    Ordering::Equal
+                } else {
+                    crate::guard::guards_cmp(left_guard, right_guard)
                 }
             }
-            _ => {}
-        }
-        predicate_kind_rank(self.kind())
-            .cmp(&predicate_kind_rank(other.kind()))
-            .then_with(|| match (self.kind(), other.kind()) {
-                (
-                    PredicateKind::Approximate {
-                        marker: left_marker,
-                        paths: left_paths,
-                        role: left_role,
-                        sound_subset: left_subset,
-                    },
-                    PredicateKind::Approximate {
-                        marker: right_marker,
-                        paths: right_paths,
-                        role: right_role,
-                        sound_subset: right_subset,
-                    },
-                ) => left_marker
-                    .cmp(right_marker)
-                    .then_with(|| left_paths.cmp(right_paths))
-                    .then_with(|| left_role.cmp(&right_role))
-                    .then_with(|| left_subset.cmp(&right_subset)),
-                (PredicateKind::Guard(left), PredicateKind::Guard(right)) => {
-                    crate::guard::guards_cmp(left, right)
+            (PredicateNodeKind::Not(left), PredicateNodeKind::Not(right)) => left.cmp(right),
+            (PredicateNodeKind::And(left), PredicateNodeKind::And(right))
+            | (PredicateNodeKind::Or(left), PredicateNodeKind::Or(right)) => {
+                for (left_item, right_item) in left.iter().zip(right.iter()) {
+                    if left_item.node_id() == right_item.node_id() {
+                        continue;
+                    }
+                    let ord = left_item.cmp(right_item);
+                    if ord.is_ne() {
+                        return ord;
+                    }
                 }
-                (PredicateKind::Not(left), PredicateKind::Not(right)) => left.cmp(right),
-                (PredicateKind::And(left), PredicateKind::And(right))
-                | (PredicateKind::Or(left), PredicateKind::Or(right)) => left.cmp(right),
-                _ => Ordering::Equal,
-            })
+                left.len().cmp(&right.len())
+            }
+            (
+                PredicateNodeKind::Approximate {
+                    marker: left_marker,
+                    paths: left_paths,
+                    role: left_role,
+                    sound_subset: left_subset,
+                },
+                PredicateNodeKind::Approximate {
+                    marker: right_marker,
+                    paths: right_paths,
+                    role: right_role,
+                    sound_subset: right_subset,
+                },
+            ) => left_marker
+                .cmp(right_marker)
+                .then_with(|| left_paths.cmp(right_paths))
+                .then_with(|| left_role.cmp(right_role))
+                .then_with(|| left_subset.cmp(right_subset)),
+            (left_kind, right_kind) => {
+                predicate_node_kind_rank(left_kind).cmp(&predicate_node_kind_rank(right_kind))
+            }
+        }
     }
 }
 
@@ -621,15 +687,14 @@ impl Hash for Predicate {
     }
 }
 
-fn predicate_kind_rank(kind: PredicateKind<'_>) -> u8 {
+#[inline]
+const fn predicate_node_kind_rank(kind: &PredicateNodeKind) -> u8 {
     match kind {
-        PredicateKind::True => 0,
-        PredicateKind::False => 1,
-        PredicateKind::Approximate { .. } => 2,
-        PredicateKind::Guard(_) => 3,
-        PredicateKind::Not(_) => 4,
-        PredicateKind::And(_) => 5,
-        PredicateKind::Or(_) => 6,
+        PredicateNodeKind::Approximate { .. } => 2,
+        PredicateNodeKind::Guard(_) => 3,
+        PredicateNodeKind::Not(_) => 4,
+        PredicateNodeKind::And(_) => 5,
+        PredicateNodeKind::Or(_) => 6,
     }
 }
 
@@ -647,13 +712,14 @@ impl Conjunction {
         fn append(
             predicate: Predicate,
             out: &mut Vec<Predicate>,
-            visited: &mut ahash::AHashMap<usize, Predicate>,
+            visited: &mut Option<ahash::AHashMap<usize, Predicate>>,
         ) {
             match predicate.kind() {
                 PredicateKind::True => {}
                 PredicateKind::And(items) => {
                     if predicate.syntax_size() > DIRECT_WALK_NODES
                         && visited
+                            .get_or_insert_with(ahash::AHashMap::new)
                             .insert(predicate.node_id(), predicate.clone())
                             .is_some()
                     {
@@ -669,12 +735,26 @@ impl Conjunction {
 
         let mut canonical = Vec::new();
         // Retain nodes from lazy iterators so visited addresses cannot be reused.
-        let mut visited = ahash::AHashMap::new();
+        let mut visited = None;
         for predicate in predicates {
             append(predicate, &mut canonical, &mut visited);
         }
-        canonical.sort_unstable();
-        canonical.dedup();
+        if canonical.len() == 2 {
+            let ord = match canonical.as_slice() {
+                [first, second] => first.cmp(second),
+                _ => Ordering::Less,
+            };
+            match ord {
+                Ordering::Less => {}
+                Ordering::Equal => {
+                    canonical.pop();
+                }
+                Ordering::Greater => canonical.swap(0, 1),
+            }
+        } else if canonical.len() > 2 {
+            canonical.sort_unstable();
+            canonical.dedup();
+        }
         Self(canonical)
     }
 
@@ -691,7 +771,15 @@ impl Conjunction {
 
     /// Adds one predicate and restores canonical form.
     pub fn push(&mut self, predicate: Predicate) {
-        self.extend([predicate]);
+        match predicate.kind() {
+            PredicateKind::True => {}
+            PredicateKind::And(_) => self.extend([predicate]),
+            _ => {
+                if let Err(index) = self.0.binary_search(&predicate) {
+                    self.0.insert(index, predicate);
+                }
+            }
+        }
     }
 
     /// Prepends predicate parts and restores canonical form.
@@ -1034,9 +1122,7 @@ impl Predicate {
     /// Returns every values path referenced by the formula.
     #[must_use]
     pub fn value_paths(&self) -> BTreeSet<ValuesPath> {
-        let mut paths = BTreeSet::new();
-        self.collect_paths(false, &mut paths, &mut ahash::AHashSet::new());
-        paths
+        self.collect_paths_set(false)
     }
 
     /// Expands header predicates into the context-selection facts active in their bodies.
@@ -1137,9 +1223,7 @@ impl Predicate {
     /// Returns values paths whose branch structure permits them to be absent.
     #[must_use]
     pub fn conditionally_optional_paths(&self) -> BTreeSet<ValuesPath> {
-        let mut paths = BTreeSet::new();
-        self.collect_paths(true, &mut paths, &mut ahash::AHashSet::new());
-        paths
+        self.collect_paths_set(true)
     }
 
     /// Projects this formula exactly into the contract guard vocabulary.
@@ -1174,20 +1258,23 @@ impl Predicate {
         }
     }
 
-    fn collect_paths(
-        &self,
-        optional: bool,
-        out: &mut BTreeSet<ValuesPath>,
-        visited: &mut ahash::AHashSet<PathWalkKey>,
-    ) {
-        if self.syntax_size() > DIRECT_WALK_NODES
-            && !visited.insert(PathWalkKey {
-                node: self.node_id(),
-                optional,
-            })
-        {
-            return;
+    fn collect_paths_set(&self, optional: bool) -> BTreeSet<ValuesPath> {
+        match &self.0 {
+            PredicateStorage::True | PredicateStorage::False => return BTreeSet::new(),
+            PredicateStorage::Shared(node) if node.syntax_size <= 4 => {
+                let mut paths = BTreeSet::new();
+                self.collect_paths_direct(optional, &mut paths);
+                return paths;
+            }
+            PredicateStorage::Shared(_) => {}
         }
+        let mut seen: ahash::AHashSet<&ValuesPath> = ahash::AHashSet::new();
+        let mut visited: Option<ahash::AHashSet<PathWalkKey>> = None;
+        self.collect_paths(optional, &mut seen, &mut visited);
+        seen.into_iter().cloned().collect()
+    }
+
+    fn collect_paths_direct(&self, optional: bool, out: &mut BTreeSet<ValuesPath>) {
         match self.kind() {
             PredicateKind::True | PredicateKind::False => {}
             PredicateKind::Approximate { paths, .. } => {
@@ -1205,6 +1292,54 @@ impl Predicate {
             PredicateKind::Not(inner) => {
                 if optional && let PredicateKind::Guard(Guard::Truthy { path }) = inner.kind() {
                     out.insert(path.clone());
+                } else {
+                    inner.collect_paths_direct(optional, out);
+                }
+            }
+            PredicateKind::And(parts) | PredicateKind::Or(parts) => {
+                let optional = optional && matches!(self.kind(), PredicateKind::And(_));
+                for part in parts {
+                    part.collect_paths_direct(optional, out);
+                }
+            }
+        }
+    }
+
+    fn collect_paths<'a>(
+        &'a self,
+        optional: bool,
+        out: &mut ahash::AHashSet<&'a ValuesPath>,
+        visited: &mut Option<ahash::AHashSet<PathWalkKey>>,
+    ) {
+        if self.syntax_size() > DIRECT_WALK_NODES
+            && !visited
+                .get_or_insert_with(ahash::AHashSet::new)
+                .insert(PathWalkKey {
+                    node: self.node_id(),
+                    optional,
+                })
+        {
+            return;
+        }
+        match self.kind() {
+            PredicateKind::True | PredicateKind::False => {}
+            PredicateKind::Approximate { paths, .. } => {
+                if !optional {
+                    for path in paths {
+                        out.insert(path);
+                    }
+                }
+            }
+            PredicateKind::Guard(guard) => {
+                if !optional || matches!(guard, Guard::NotEq { .. } | Guard::Absent { .. }) {
+                    guard.visit_value_paths(&mut |path| {
+                        out.insert(path);
+                    });
+                }
+            }
+            PredicateKind::Not(inner) => {
+                if optional && let PredicateKind::Guard(Guard::Truthy { path }) = inner.kind() {
+                    out.insert(path);
                 } else {
                     inner.collect_paths(optional, out, visited);
                 }
@@ -1267,7 +1402,7 @@ impl Predicate {
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        self.map_paths(map, &mut None)
+        self.map_paths_changed(map, None).0
     }
 }
 
@@ -1286,7 +1421,7 @@ impl Predicate {
         F: FnMut(ValuesPath) -> ValuesPath,
     {
         let mut cache = PredicateMapping::default();
-        self.map_paths(map, &mut Some(&mut cache))
+        self.map_paths_changed(map, Some(&mut cache)).0
     }
 
     /// Rewrites paths with a deterministic mapping, sharing rewritten nodes across calls via `cache`.
@@ -1295,108 +1430,112 @@ impl Predicate {
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        self.map_paths(map, &mut Some(cache))
+        self.map_paths_changed(map, Some(cache)).0
     }
 
-    fn map_paths<F>(&self, map: &mut F, cache: &mut Option<&mut PredicateMapping>) -> Self
+    pub(crate) fn map_paths_changed<F>(
+        &self,
+        map: &mut F,
+        mut cache: Option<&mut PredicateMapping>,
+    ) -> (Self, bool)
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        if let Some((original, mapped)) = cache
-            .as_ref()
-            .and_then(|cache| cache.0.get(&self.node_id()))
-        {
-            debug_assert!(original.ptr_eq(self));
-            return mapped.clone();
+        match &self.0 {
+            PredicateStorage::True => return (Self::True, false),
+            PredicateStorage::False => return (Self::False, false),
+            PredicateStorage::Shared(_) => {}
         }
-        let mapped = match self.kind() {
-            PredicateKind::True => Self::True,
-            PredicateKind::False => Self::False,
+        let node_id = self.node_id();
+        if let Some((original, mapped)) = cache.as_deref().and_then(|cache| cache.0.get(&node_id)) {
+            debug_assert!(original.ptr_eq(self));
+            return (mapped.clone(), !mapped.ptr_eq(original));
+        }
+        let (mapped, changed) = match self.kind() {
+            PredicateKind::True => (Self::True, false),
+            PredicateKind::False => (Self::False, false),
             PredicateKind::Approximate {
                 marker,
                 paths,
                 role,
                 sound_subset,
             } => {
-                let mapped_paths: BTreeSet<ValuesPath> =
-                    paths.iter().cloned().map(&mut *map).collect();
-                let mapped_subset = sound_subset.map(|predicate| predicate.map_paths(map, cache));
-                let subset_unchanged = match (sound_subset, &mapped_subset) {
-                    (None, None) => true,
-                    (Some(orig), Some(mapped)) => orig.ptr_eq(mapped),
-                    _ => false,
-                };
-                if subset_unchanged && mapped_paths == *paths {
-                    self.clone()
-                } else {
-                    Self::Approximate(
-                        marker.to_owned(),
-                        mapped_paths,
-                        role,
-                        mapped_subset.map(Box::new),
+                let mut changed = false;
+                let mapped_paths: BTreeSet<ValuesPath> = paths
+                    .iter()
+                    .map(|path| {
+                        let (mapped, path_changed) =
+                            crate::guard::map_values_path_changed(path.clone(), map);
+                        changed |= path_changed;
+                        mapped
+                    })
+                    .collect();
+                let mapped_subset = sound_subset.map(|predicate| {
+                    let (mapped, sub_changed) =
+                        predicate.map_paths_changed(map, cache.as_deref_mut());
+                    changed |= sub_changed;
+                    Box::new(mapped)
+                });
+                if changed {
+                    (
+                        Self::Approximate(marker.to_owned(), mapped_paths, role, mapped_subset),
+                        true,
                     )
+                } else {
+                    (self.clone(), false)
                 }
             }
             PredicateKind::Guard(guard) => {
-                let mapped = guard.clone().map_value_paths(map);
-                if mapped == *guard {
-                    self.clone()
+                let (mapped, changed) = guard.clone().map_value_paths_changed(map);
+                if changed {
+                    (Self::Guard(mapped), true)
                 } else {
-                    Self::Guard(mapped)
+                    (self.clone(), false)
                 }
             }
             PredicateKind::Not(inner) => {
-                let mapped = inner.map_paths(map, cache);
-                if mapped.ptr_eq(inner) || mapped == *inner {
-                    self.clone()
+                let (mapped, changed) = inner.map_paths_changed(map, cache.as_deref_mut());
+                if changed {
+                    (Self::Not(Box::new(mapped)), true)
                 } else {
-                    Self::Not(Box::new(mapped))
+                    (self.clone(), false)
                 }
             }
-            PredicateKind::And(predicates) => {
-                let mapped = predicates
-                    .iter()
-                    .map(|predicate| predicate.map_paths(map, cache))
-                    .collect::<Vec<_>>();
-                if mapped
-                    .iter()
-                    .zip(predicates)
-                    .all(|(left, right)| left.ptr_eq(right))
-                    || mapped.as_slice() == predicates
-                {
-                    self.clone()
-                } else {
-                    Self::And(mapped)
+            PredicateKind::And(predicates) | PredicateKind::Or(predicates) => {
+                let mut mapped_items: Option<Vec<Self>> = None;
+                for (index, predicate) in predicates.iter().enumerate() {
+                    let (mapped, child_changed) =
+                        predicate.map_paths_changed(map, cache.as_deref_mut());
+                    if child_changed {
+                        let vec = mapped_items.get_or_insert_with(|| {
+                            let mut prefix = Vec::with_capacity(predicates.len());
+                            if let Some(unchanged) = predicates.get(..index) {
+                                prefix.extend(unchanged.iter().cloned());
+                            }
+                            prefix
+                        });
+                        vec.push(mapped);
+                    } else if let Some(vec) = &mut mapped_items {
+                        vec.push(mapped);
+                    }
+                }
+                match mapped_items {
+                    Some(items) => (
+                        if matches!(self.kind(), PredicateKind::And(_)) {
+                            Self::And(items)
+                        } else {
+                            Self::Or(items)
+                        },
+                        true,
+                    ),
+                    None => (self.clone(), false),
                 }
             }
-            PredicateKind::Or(predicates) => {
-                let mapped = predicates
-                    .iter()
-                    .map(|predicate| predicate.map_paths(map, cache))
-                    .collect::<Vec<_>>();
-                if mapped
-                    .iter()
-                    .zip(predicates)
-                    .all(|(left, right)| left.ptr_eq(right))
-                    || mapped.as_slice() == predicates
-                {
-                    self.clone()
-                } else {
-                    Self::Or(mapped)
-                }
-            }
-        };
-        let mapped = if mapped.ptr_eq(self) || mapped == *self {
-            self.clone()
-        } else {
-            mapped
         };
         if let Some(cache) = cache {
-            cache
-                .0
-                .insert(self.node_id(), (self.clone(), mapped.clone()));
+            cache.0.insert(node_id, (self.clone(), mapped.clone()));
         }
-        mapped
+        (mapped, changed)
     }
 }
 

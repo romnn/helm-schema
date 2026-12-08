@@ -1220,6 +1220,17 @@ pub(super) fn value_references(
     true
 }
 
+fn flush_sole_reach(
+    sole_reach: &mut Option<Rc<super::ReachSet>>,
+    targets: &mut BTreeSet<ObjectId>,
+    inputs: &mut BTreeSet<ValuesPath>,
+) {
+    if let Some(first_reach) = sole_reach.take() {
+        targets.extend(first_reach.objects.iter().cloned());
+        inputs.extend(first_reach.inputs.iter().cloned());
+    }
+}
+
 /// The objects and input subtrees the values in `values` may reference.
 pub(super) fn values_reach<'a>(values: impl IntoIterator<Item = &'a Value>) -> super::Reach {
     let mut iter = values.into_iter();
@@ -1232,11 +1243,11 @@ pub(super) fn values_reach<'a>(values: impl IntoIterator<Item = &'a Value>) -> s
     {
         return fast;
     }
-    let mut pending: Vec<Value> = Vec::new();
-    pending.push(first.clone());
+    let mut pending: Vec<&'a Value> = Vec::new();
+    pending.push(first);
     if let Some(second) = second {
-        pending.push(second.clone());
-        pending.extend(iter.cloned());
+        pending.push(second);
+        pending.extend(iter);
     }
     let mut targets = BTreeSet::new();
     let mut inputs = BTreeSet::new();
@@ -1248,44 +1259,73 @@ pub(super) fn values_reach<'a>(values: impl IntoIterator<Item = &'a Value>) -> s
         if !seen.insert(Rc::as_ptr(&value.node)) {
             continue;
         }
-        if let super::ValueNode::Leaf(super::Leaf {
-            datum: super::Datum::Unknown(super::UnknownValue { types, aliases }),
-            origin: _,
-        }) = value.node.as_ref()
-            && !matches!(types, super::TypeCoverage::Scalar(_))
-            && let super::Reach::Bounded(reach) = aliases
-        {
-            if !seen_reach_sets.insert(Rc::as_ptr(reach)) {
-                continue;
-            }
-            if !has_direct_entries
-                && sole_reach.is_none()
-                && targets.is_empty()
-                && inputs.is_empty()
-            {
-                sole_reach = Some(Rc::clone(reach));
-            } else {
-                if let Some(first_reach) = sole_reach.take() {
-                    targets.extend(first_reach.objects.iter().cloned());
-                    inputs.extend(first_reach.inputs.iter().cloned());
+        match value.node.as_ref() {
+            super::ValueNode::Select {
+                decision: _,
+                yes,
+                no,
+            } => pending.extend([yes, no]),
+            super::ValueNode::Leaf(super::Leaf { datum, origin }) => match datum {
+                super::Datum::Text(_)
+                | super::Datum::Scalar { .. }
+                | super::Datum::Map { target: None, .. } => {}
+                super::Datum::Map {
+                    target: Some(id), ..
                 }
-                targets.extend(reach.objects.iter().cloned());
-                inputs.extend(reach.inputs.iter().cloned());
-                has_direct_entries = true;
-            }
-            continue;
-        }
-        let before_targets = targets.len();
-        let before_inputs = inputs.len();
-        if !value_references(&value, &mut pending, &mut targets, &mut inputs) {
-            return super::Reach::Top;
-        }
-        if targets.len() != before_targets || inputs.len() != before_inputs {
-            if let Some(first_reach) = sole_reach.take() {
-                targets.extend(first_reach.objects.iter().cloned());
-                inputs.extend(first_reach.inputs.iter().cloned());
-            }
-            has_direct_entries = true;
+                | super::Datum::Slot { backing: id, .. } => {
+                    flush_sole_reach(&mut sole_reach, &mut targets, &mut inputs);
+                    targets.insert(id.clone());
+                    has_direct_entries = true;
+                }
+                super::Datum::Strings(slice) => {
+                    flush_sole_reach(&mut sole_reach, &mut targets, &mut inputs);
+                    targets.insert(slice.backing.clone());
+                    has_direct_entries = true;
+                }
+                super::Datum::Sequence(sequence) => {
+                    pending.extend(sequence.storage.iter().flat_map(|items| items.iter()));
+                }
+                super::Datum::Unknown(super::UnknownValue { types, aliases }) => {
+                    if matches!(types, super::TypeCoverage::Scalar(_)) {
+                        continue;
+                    }
+                    match aliases {
+                        super::Reach::Bounded(reach) => {
+                            if !seen_reach_sets.insert(Rc::as_ptr(reach)) {
+                                continue;
+                            }
+                            if !has_direct_entries
+                                && sole_reach.is_none()
+                                && targets.is_empty()
+                                && inputs.is_empty()
+                            {
+                                sole_reach = Some(Rc::clone(reach));
+                            } else {
+                                flush_sole_reach(&mut sole_reach, &mut targets, &mut inputs);
+                                targets.extend(reach.objects.iter().cloned());
+                                inputs.extend(reach.inputs.iter().cloned());
+                                has_direct_entries = true;
+                            }
+                        }
+                        super::Reach::Top => {
+                            let Some(path) = origin
+                                .identity
+                                .as_ref()
+                                .filter(|_| origin.derivation.is_none())
+                            else {
+                                return super::Reach::Top;
+                            };
+                            let prefix = literal_prefix(path);
+                            if prefix.segments().next().is_none() {
+                                return super::Reach::Top;
+                            }
+                            flush_sole_reach(&mut sole_reach, &mut targets, &mut inputs);
+                            inputs.insert(prefix);
+                            has_direct_entries = true;
+                        }
+                    }
+                }
+            },
         }
     }
     if let Some(reach) = sole_reach {

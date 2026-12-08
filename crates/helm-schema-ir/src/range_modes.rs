@@ -67,6 +67,21 @@ impl RangeModes {
         }
     }
 
+    /// Union the flags of both scopes per path, taking ownership of `other`.
+    pub(crate) fn merge_owned(&mut self, other: Self) {
+        if self.modes.is_empty() {
+            self.modes = other.modes;
+            return;
+        }
+        for (path, mode) in other.modes {
+            let merged = self.modes.entry(path).or_default();
+            merged.input_identity |= mode.input_identity;
+            merged.member_identity |= mode.member_identity;
+            merged.json_decoded |= mode.json_decoded;
+            merged.destructured |= mode.destructured;
+        }
+    }
+
     pub(crate) fn iter(&self) -> impl Iterator<Item = (&ValuesPath, RangeMode)> {
         self.modes.iter().map(|(path, mode)| (path, *mode))
     }

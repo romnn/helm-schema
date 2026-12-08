@@ -8,8 +8,9 @@ use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hash, Hasher};
 use std::ops::Not;
 
-use ahash::AHashMap;
 use serde_json::Value;
+
+use crate::FastStrMap;
 
 /// Fast non-cryptographic hasher for compact `u32`/`u16` BDD keys.
 #[derive(Default)]
@@ -47,13 +48,15 @@ impl Hasher for FastIntHasher {
 pub(super) type FastIntMap<K, V> = HashMap<K, V, BuildHasherDefault<FastIntHasher>>;
 
 #[inline]
-fn mix_triple(a: u32, b: u32, c: u32) -> u64 {
-    let ab = (u64::from(a) << 32) | u64::from(b);
-    let mut h =
+fn hash_triple(ab: u64, c: u32) -> u64 {
+    let mixed =
         ab.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ u64::from(c).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    h ^= h >> 30;
-    h = h.wrapping_mul(0x94d0_49bb_1331_11eb);
-    h ^ (h >> 31)
+    (mixed ^ (mixed >> 32)).wrapping_mul(0xd6e8_feb8_6659_fd93)
+}
+
+#[inline]
+fn pack_u32_pair(high: u32, low: u32) -> u64 {
+    (u64::from(high) << 32) | u64::from(low)
 }
 
 #[inline]
@@ -90,6 +93,140 @@ impl Not for Predicate {
     }
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct TripleSlot {
+    ab: u64,
+    c: u32,
+    /// Non-zero stored value; `0` marks an empty slot.
+    value: u32,
+}
+
+/// Zero-overflow 16-byte-per-slot open-addressing table for `(u32, u32, u32)` BDD keys.
+///
+/// Stores `(a, b)` packed into `ab: u64`, `c: u32`, and a strictly non-zero `value: u32`
+/// with zero alignment padding and no fallback overflow map.
+#[derive(Default)]
+struct TripleTable {
+    slots: Vec<TripleSlot>,
+    len: usize,
+    shift: u32,
+}
+
+impl TripleTable {
+    fn with_capacity(expected: usize) -> Self {
+        if expected == 0 {
+            return Self::default();
+        }
+        let slots_len = expected
+            .saturating_mul(3)
+            .div_ceil(2)
+            .next_power_of_two()
+            .max(16);
+        Self {
+            slots: vec![TripleSlot::default(); slots_len],
+            len: 0,
+            shift: 64 - slots_len.trailing_zeros(),
+        }
+    }
+
+    #[inline]
+    fn get(&self, ab: u64, c: u32, hash: u64) -> Option<u32> {
+        if self.len == 0 {
+            return None;
+        }
+        let mask = self.slots.len() - 1;
+        let mut index = usize::try_from(hash >> self.shift).unwrap_or(0);
+        loop {
+            let slot = self.slots.get(index)?;
+            if slot.value == 0 {
+                return None;
+            }
+            if slot.ab == ab && slot.c == c {
+                return Some(slot.value);
+            }
+            index = (index + 1) & mask;
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn grow(&mut self) {
+        let new_len = if self.slots.is_empty() {
+            64
+        } else {
+            self.slots.len() * 2
+        };
+        let new_shift = 64 - new_len.trailing_zeros();
+        let mask = new_len - 1;
+        let mut next = vec![TripleSlot::default(); new_len];
+        for &entry in &self.slots {
+            if entry.value == 0 {
+                continue;
+            }
+            let mut index =
+                usize::try_from(hash_triple(entry.ab, entry.c) >> new_shift).unwrap_or(0);
+            while let Some(target) = next.get_mut(index) {
+                if target.value == 0 {
+                    *target = entry;
+                    break;
+                }
+                index = (index + 1) & mask;
+            }
+        }
+        self.slots = next;
+        self.shift = new_shift;
+    }
+
+    #[inline]
+    fn insert(&mut self, ab: u64, c: u32, hash: u64, value: u32) {
+        if self.slots.is_empty() || (self.len + 1) * 3 > self.slots.len() * 2 {
+            self.grow();
+        }
+        let mask = self.slots.len() - 1;
+        let mut index = usize::try_from(hash >> self.shift).unwrap_or(0);
+        loop {
+            let Some(slot) = self.slots.get_mut(index) else {
+                return;
+            };
+            if slot.value == 0 {
+                *slot = TripleSlot { ab, c, value };
+                self.len += 1;
+                return;
+            }
+            if slot.ab == ab && slot.c == c {
+                slot.value = value;
+                return;
+            }
+            index = (index + 1) & mask;
+        }
+    }
+
+    #[inline]
+    fn get_or_insert(&mut self, ab: u64, c: u32, make_val: impl FnOnce() -> u32) -> u32 {
+        if self.slots.is_empty() || (self.len + 1) * 3 > self.slots.len() * 2 {
+            self.grow();
+        }
+        let mask = self.slots.len() - 1;
+        let mut index = usize::try_from(hash_triple(ab, c) >> self.shift).unwrap_or(0);
+        loop {
+            let Some(slot) = self.slots.get_mut(index) else {
+                return make_val();
+            };
+            if slot.value == 0 {
+                let value = make_val();
+                *slot = TripleSlot { ab, c, value };
+                self.len += 1;
+                return value;
+            }
+            if slot.ab == ab && slot.c == c {
+                return slot.value;
+            }
+            index = (index + 1) & mask;
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Decision {
     variable: u32,
@@ -97,22 +234,11 @@ struct Decision {
     no: Predicate,
 }
 
-impl Hash for Decision {
-    #[inline]
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        state.write_u64(mix_triple(self.variable, self.yes.0, self.no.0));
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct SelectKey(Predicate, Predicate, Predicate);
-
-impl Hash for SelectKey {
-    #[inline]
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        state.write_u64(mix_triple(self.0.0, self.1.0, self.2.0));
-    }
-}
+const TERMINAL_DECISION: Decision = Decision {
+    variable: u32::MAX,
+    yes: Predicate::TRUE,
+    no: Predicate::FALSE,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct PairKey(u32, u32);
@@ -124,61 +250,94 @@ impl Hash for PairKey {
     }
 }
 
-#[derive(Default)]
 pub(super) struct Predicates {
+    /// Slot 0 holds [`TERMINAL_DECISION`] so `decisions[(edge.0 >> 1) as usize]` is branchless.
     decisions: Vec<Decision>,
-    interned: FastIntMap<Decision, Predicate>,
-    selections: FastIntMap<SelectKey, Predicate>,
+    interned: TripleTable,
+    selections: TripleTable,
     next_variable: u32,
     kind_bits: Option<[Predicate; 4]>,
     masks: FastIntMap<u16, Predicate>,
-    properties: AHashMap<String, (u32, Predicate)>,
+    properties: FastStrMap<String, (u32, Predicate)>,
     child_variables: FastIntMap<PairKey, Predicate>,
     projected: FastIntMap<PairKey, Predicate>,
 }
 
+impl Default for Predicates {
+    fn default() -> Self {
+        Self::with_capacity(0)
+    }
+}
+
+struct SelectCofactors {
+    variable: u32,
+    gt: Predicate,
+    gf: Predicate,
+    yt: Predicate,
+    yf: Predicate,
+    nt: Predicate,
+    nf: Predicate,
+}
+
 impl Predicates {
     pub(super) fn with_capacity(definitions: usize) -> Self {
-        let initial = definitions.saturating_mul(4).clamp(64, 131_072);
+        let initial = if definitions == 0 {
+            0
+        } else {
+            definitions.saturating_mul(2).clamp(64, 16_384)
+        };
+        let mut decisions = Vec::with_capacity(initial.saturating_add(1));
+        decisions.push(TERMINAL_DECISION);
         Self {
-            decisions: Vec::with_capacity(initial),
-            interned: FastIntMap::with_capacity_and_hasher(initial, BuildHasherDefault::default()),
-            selections: FastIntMap::with_capacity_and_hasher(
-                initial.saturating_mul(2),
-                BuildHasherDefault::default(),
-            ),
+            decisions,
+            interned: TripleTable::with_capacity(initial),
+            selections: TripleTable::with_capacity(initial),
             next_variable: 0,
             kind_bits: None,
             masks: FastIntMap::default(),
-            properties: AHashMap::default(),
+            properties: FastStrMap::default(),
             child_variables: FastIntMap::default(),
             projected: FastIntMap::default(),
         }
     }
 
     #[inline]
-    fn decision(&self, edge: Predicate) -> Option<Decision> {
+    fn decision_raw(&self, edge: Predicate) -> Decision {
         self.decisions
-            .get(((edge.0 >> 1) as usize).checked_sub(1)?)
+            .get((edge.0 >> 1) as usize)
             .copied()
+            .unwrap_or(TERMINAL_DECISION)
     }
 
+    #[inline]
+    fn decision(&self, edge: Predicate) -> Option<Decision> {
+        let index = (edge.0 >> 1) as usize;
+        (index != 0)
+            .then(|| self.decisions.get(index).copied())
+            .flatten()
+    }
+
+    #[inline]
     fn intern(&mut self, variable: u32, yes: Predicate, no: Predicate) -> Predicate {
         if yes == no {
             return yes;
         }
         let negative = yes.negative();
-        let decision = Decision {
-            variable,
-            yes: yes.with_sign(negative),
-            no: no.with_sign(negative),
+        let yes_norm = yes.with_sign(negative);
+        let no_norm = no.with_sign(negative);
+        let decisions = &mut self.decisions;
+        let make = || {
+            let slot = u32::try_from(decisions.len()).unwrap_or((u32::MAX / 2) - 1);
+            decisions.push(Decision {
+                variable,
+                yes: yes_norm,
+                no: no_norm,
+            });
+            slot << 1
         };
-        let edge = self.interned.entry(decision).or_insert_with(|| {
-            self.decisions.push(decision);
-            let slot = u32::try_from(self.decisions.len()).unwrap_or(u32::MAX / 2);
-            Predicate(slot << 1)
-        });
-        edge.with_sign(negative)
+        let ab = pack_u32_pair(variable, yes_norm.0);
+        let raw_edge = self.interned.get_or_insert(ab, no_norm.0, make);
+        Predicate(raw_edge).with_sign(negative)
     }
 
     pub(super) fn variable(&mut self) -> Predicate {
@@ -192,19 +351,251 @@ impl Predicates {
             .unwrap_or_else(|| self.variable())
     }
 
-    fn try_select(
-        &mut self,
-        mut guard: Predicate,
-        mut yes: Predicate,
-        mut no: Predicate,
-        remaining: &mut usize,
-    ) -> Option<Predicate> {
+    #[inline]
+    fn select_and_cofactors(&self, guard: Predicate, yes: Predicate) -> Option<SelectCofactors> {
+        let dg = self.decision_raw(guard);
+        let dy = self.decision_raw(yes);
+        if dg.variable == u32::MAX || dy.variable == u32::MAX {
+            return None;
+        }
+        Some(match dg.variable.cmp(&dy.variable) {
+            std::cmp::Ordering::Less => SelectCofactors {
+                variable: dg.variable,
+                gt: dg.yes,
+                gf: dg.no,
+                yt: yes,
+                yf: yes,
+                nt: Predicate::FALSE,
+                nf: Predicate::FALSE,
+            },
+            std::cmp::Ordering::Greater => SelectCofactors {
+                variable: dy.variable,
+                gt: guard,
+                gf: guard,
+                yt: dy.yes,
+                yf: dy.no,
+                nt: Predicate::FALSE,
+                nf: Predicate::FALSE,
+            },
+            std::cmp::Ordering::Equal => SelectCofactors {
+                variable: dg.variable,
+                gt: dg.yes,
+                gf: dg.no,
+                yt: dy.yes,
+                yf: dy.no,
+                nt: Predicate::FALSE,
+                nf: Predicate::FALSE,
+            },
+        })
+    }
+
+    #[inline]
+    fn select_or_cofactors(&self, guard: Predicate, no: Predicate) -> Option<SelectCofactors> {
+        let dg = self.decision_raw(guard);
+        let dn = self.decision_raw(no);
+        if dg.variable == u32::MAX || dn.variable == u32::MAX {
+            return None;
+        }
+        let no_neg = no.negative();
+        Some(match dg.variable.cmp(&dn.variable) {
+            std::cmp::Ordering::Less => SelectCofactors {
+                variable: dg.variable,
+                gt: dg.yes,
+                gf: dg.no,
+                yt: Predicate::TRUE,
+                yf: Predicate::TRUE,
+                nt: no,
+                nf: no,
+            },
+            std::cmp::Ordering::Greater => SelectCofactors {
+                variable: dn.variable,
+                gt: guard,
+                gf: guard,
+                yt: Predicate::TRUE,
+                yf: Predicate::TRUE,
+                nt: dn.yes.with_sign(no_neg),
+                nf: dn.no.with_sign(no_neg),
+            },
+            std::cmp::Ordering::Equal => SelectCofactors {
+                variable: dg.variable,
+                gt: dg.yes,
+                gf: dg.no,
+                yt: Predicate::TRUE,
+                yf: Predicate::TRUE,
+                nt: dn.yes.with_sign(no_neg),
+                nf: dn.no.with_sign(no_neg),
+            },
+        })
+    }
+
+    #[inline]
+    fn select_implies_cofactors(
+        &self,
+        guard: Predicate,
+        yes: Predicate,
+    ) -> Option<SelectCofactors> {
+        let dg = self.decision_raw(guard);
+        let dy = self.decision_raw(yes);
+        if dg.variable == u32::MAX || dy.variable == u32::MAX {
+            return None;
+        }
+        Some(match dg.variable.cmp(&dy.variable) {
+            std::cmp::Ordering::Less => SelectCofactors {
+                variable: dg.variable,
+                gt: dg.yes,
+                gf: dg.no,
+                yt: yes,
+                yf: yes,
+                nt: Predicate::TRUE,
+                nf: Predicate::TRUE,
+            },
+            std::cmp::Ordering::Greater => SelectCofactors {
+                variable: dy.variable,
+                gt: guard,
+                gf: guard,
+                yt: dy.yes,
+                yf: dy.no,
+                nt: Predicate::TRUE,
+                nf: Predicate::TRUE,
+            },
+            std::cmp::Ordering::Equal => SelectCofactors {
+                variable: dg.variable,
+                gt: dg.yes,
+                gf: dg.no,
+                yt: dy.yes,
+                yf: dy.no,
+                nt: Predicate::TRUE,
+                nf: Predicate::TRUE,
+            },
+        })
+    }
+
+    #[inline]
+    fn select_cofactors(
+        &self,
+        guard: Predicate,
+        yes: Predicate,
+        no: Predicate,
+    ) -> Option<SelectCofactors> {
+        if no == Predicate::FALSE {
+            return self.select_and_cofactors(guard, yes);
+        }
+        if yes == Predicate::TRUE {
+            return self.select_or_cofactors(guard, no);
+        }
+        if no == Predicate::TRUE {
+            return self.select_implies_cofactors(guard, yes);
+        }
+        let dg = self.decision_raw(guard);
+        let dy = self.decision_raw(yes);
+        let dn = self.decision_raw(no);
+        let variable = dg.variable.min(dy.variable).min(dn.variable);
+        if variable == u32::MAX {
+            return None;
+        }
+        let (gt, gf) = if dg.variable == variable {
+            (dg.yes, dg.no)
+        } else {
+            (guard, guard)
+        };
+        let (yt, yf) = if dy.variable == variable {
+            (dy.yes, dy.no)
+        } else {
+            (yes, yes)
+        };
+        let (nt, nf) = if dn.variable == variable {
+            let no_neg = no.negative();
+            (dn.yes.with_sign(no_neg), dn.no.with_sign(no_neg))
+        } else {
+            (no, no)
+        };
+        Some(SelectCofactors {
+            variable,
+            gt,
+            gf,
+            yt,
+            yf,
+            nt,
+            nf,
+        })
+    }
+
+    #[inline]
+    fn terminal_select(guard: Predicate, yes: Predicate, no: Predicate) -> Option<Predicate> {
         if guard == Predicate::TRUE || yes == no {
             return Some(yes);
         }
         if guard == Predicate::FALSE {
             return Some(no);
         }
+        if yes == Predicate::TRUE && no == Predicate::FALSE {
+            return Some(guard);
+        }
+        if yes == Predicate::FALSE && no == Predicate::TRUE {
+            return Some(!guard);
+        }
+        None
+    }
+
+    #[inline]
+    fn try_select(
+        &mut self,
+        guard: Predicate,
+        yes: Predicate,
+        no: Predicate,
+        remaining: &mut usize,
+    ) -> Option<Predicate> {
+        if let Some(terminal) = Self::terminal_select(guard, yes, no) {
+            return Some(terminal);
+        }
+        self.try_select_nonterminal(guard, yes, no, remaining)
+    }
+
+    #[inline]
+    fn try_select_and_child(
+        &mut self,
+        guard: Predicate,
+        yes: Predicate,
+        remaining: &mut usize,
+    ) -> Option<Predicate> {
+        if guard == Predicate::FALSE || yes == Predicate::FALSE {
+            return Some(Predicate::FALSE);
+        }
+        if guard == Predicate::TRUE {
+            return Some(yes);
+        }
+        if yes == Predicate::TRUE {
+            return Some(guard);
+        }
+        self.try_select_nonterminal(guard, yes, Predicate::FALSE, remaining)
+    }
+
+    #[inline]
+    fn try_select_or_child(
+        &mut self,
+        guard: Predicate,
+        no: Predicate,
+        remaining: &mut usize,
+    ) -> Option<Predicate> {
+        if guard == Predicate::TRUE || no == Predicate::TRUE {
+            return Some(Predicate::TRUE);
+        }
+        if guard == Predicate::FALSE {
+            return Some(no);
+        }
+        if no == Predicate::FALSE {
+            return Some(guard);
+        }
+        self.try_select_nonterminal(guard, Predicate::TRUE, no, remaining)
+    }
+
+    fn try_select_nonterminal(
+        &mut self,
+        mut guard: Predicate,
+        mut yes: Predicate,
+        mut no: Predicate,
+        remaining: &mut usize,
+    ) -> Option<Predicate> {
         if guard.negative() {
             guard = !guard;
             std::mem::swap(&mut yes, &mut no);
@@ -214,49 +605,46 @@ impl Predicates {
             yes = !yes;
             no = !no;
         }
-        if yes == Predicate::TRUE && no == Predicate::FALSE {
-            return Some(guard.with_sign(negate));
-        }
-        let key = SelectKey(guard, yes, no);
-        if let Some(&known) = self.selections.get(&key) {
-            return Some(known.with_sign(negate));
+        let ab = pack_u32_pair(guard.0, yes.0);
+        let c = no.0;
+        let hash = hash_triple(ab, c);
+        if let Some(known_raw) = self.selections.get(ab, c, hash) {
+            return Some(Predicate(known_raw - 1).with_sign(negate));
         }
         *remaining = remaining.checked_sub(1)?;
-        let dg = self.decision(guard);
-        let dy = self.decision(yes);
-        let dn = self.decision(no);
-        let mut variable = u32::MAX;
-        if let Some(d) = dg {
-            variable = variable.min(d.variable);
-        }
-        if let Some(d) = dy {
-            variable = variable.min(d.variable);
-        }
-        if let Some(d) = dn {
-            variable = variable.min(d.variable);
-        }
-        if variable == u32::MAX {
-            return None;
-        }
-        let (gt, gf) = match dg {
-            Some(d) if d.variable == variable => (d.yes, d.no),
-            _ => (guard, guard),
+        let SelectCofactors {
+            variable,
+            gt,
+            gf,
+            yt,
+            yf,
+            nt,
+            nf,
+        } = self.select_cofactors(guard, yes, no)?;
+        let (high, low) = if no == Predicate::FALSE {
+            (
+                self.try_select_and_child(gt, yt, remaining)?,
+                self.try_select_and_child(gf, yf, remaining)?,
+            )
+        } else if yes == Predicate::TRUE {
+            (
+                self.try_select_or_child(gt, nt, remaining)?,
+                self.try_select_or_child(gf, nf, remaining)?,
+            )
+        } else {
+            let high = match Self::terminal_select(gt, yt, nt) {
+                Some(terminal) => terminal,
+                None => self.try_select_nonterminal(gt, yt, nt, remaining)?,
+            };
+            let low = match Self::terminal_select(gf, yf, nf) {
+                Some(terminal) => terminal,
+                None => self.try_select_nonterminal(gf, yf, nf, remaining)?,
+            };
+            (high, low)
         };
-        let (yt, yf) = match dy {
-            Some(d) if d.variable == variable => (d.yes, d.no),
-            _ => (yes, yes),
-        };
-        let (nt, nf) = match dn {
-            Some(d) if d.variable == variable => {
-                let no_neg = no.negative();
-                (d.yes.with_sign(no_neg), d.no.with_sign(no_neg))
-            }
-            _ => (no, no),
-        };
-        let high = self.try_select(gt, yt, nt, remaining)?;
-        let low = self.try_select(gf, yf, nf, remaining)?;
         let result = self.intern(variable, high, low);
-        self.selections.insert(key, result);
+        let stored = result.0.saturating_add(1);
+        self.selections.insert(ab, c, hash, stored);
         Some(result.with_sign(negate))
     }
 

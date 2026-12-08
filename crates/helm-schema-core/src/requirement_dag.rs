@@ -430,18 +430,90 @@ impl RequirementCondition {
     /// Maps the tested values paths and rebuilds their structural identities.
     #[must_use]
     pub fn map_value_paths(&self, map: &mut impl FnMut(ValuesPath) -> ValuesPath) -> Self {
-        let mut builder = RequirementConditionBuilder::default();
-        let mut changed = false;
-        let root = builder.import(self, |guard| {
-            let mapped = guard.clone().map_value_paths(map);
-            changed |= &mapped != guard;
-            mapped
-        });
-        if changed {
-            builder.freeze().root(root, self.projection_exact)
-        } else {
-            self.clone()
+        self.map_value_paths_changed(map).0
+    }
+
+    #[must_use]
+    pub(crate) fn map_value_paths_changed(
+        &self,
+        map: &mut impl FnMut(ValuesPath) -> ValuesPath,
+    ) -> (Self, bool) {
+        let reachable = self.reachable_ids();
+        let mut mapped_guards: Option<Vec<(usize, ConditionalGuard)>> = None;
+        for &id in &reachable {
+            let Some(node) = self.node(id) else {
+                continue;
+            };
+            let guard = match node {
+                RequirementConditionNode::Guard(guard)
+                | RequirementConditionNode::Decision(RequirementDecision {
+                    test: guard,
+                    when_true: _,
+                    when_false: _,
+                })
+                | RequirementConditionNode::Split(RequirementDecision {
+                    test: guard,
+                    when_true: _,
+                    when_false: _,
+                }) => guard,
+                RequirementConditionNode::False
+                | RequirementConditionNode::True
+                | RequirementConditionNode::And(_)
+                | RequirementConditionNode::Or(_) => continue,
+            };
+            let (mapped, changed) = guard.clone().map_value_paths_changed(map);
+            if changed {
+                mapped_guards
+                    .get_or_insert_with(Vec::new)
+                    .push((id, mapped));
+            } else if let Some(vec) = &mut mapped_guards {
+                vec.push((id, mapped));
+            }
         }
+        let Some(mapped_guards) = mapped_guards else {
+            return (self.clone(), false);
+        };
+        let mut guard_iter = mapped_guards.into_iter().peekable();
+        let mut builder = RequirementConditionBuilder::default();
+        let mut ids = AHashMap::with_capacity(reachable.len());
+        for id in reachable {
+            let Some(node) = self.node(id) else {
+                continue;
+            };
+            let next_guard = |original: &ConditionalGuard| {
+                if guard_iter
+                    .peek()
+                    .is_some_and(|(guard_id, _)| *guard_id == id)
+                {
+                    guard_iter
+                        .next()
+                        .map_or_else(|| original.clone(), |(_, mapped)| mapped)
+                } else {
+                    original.clone()
+                }
+            };
+            let node = node.remap(|child| mapped_id(&ids, child), next_guard);
+            let mapped = match node {
+                RequirementConditionNode::False => RequirementConditionBuilder::FALSE,
+                RequirementConditionNode::True => RequirementConditionBuilder::TRUE,
+                RequirementConditionNode::Guard(guard) => builder.guard(guard),
+                RequirementConditionNode::And(parts) => builder.and(parts),
+                RequirementConditionNode::Or(parts) => builder.union(parts),
+                RequirementConditionNode::Decision(RequirementDecision {
+                    test,
+                    when_true,
+                    when_false,
+                }) => builder.decision(test, when_true, when_false),
+                RequirementConditionNode::Split(RequirementDecision {
+                    test,
+                    when_true,
+                    when_false,
+                }) => builder.split(test, when_true, when_false),
+            };
+            ids.insert(id, mapped);
+        }
+        let root = mapped_id(&ids, self.root);
+        (builder.freeze().root(root, self.projection_exact), true)
     }
 
     /// Reconstructs the Boolean predicate with shared successors.

@@ -66,6 +66,7 @@ pub(super) struct ScannerCore {
     buffer_end: usize,
     buffer_open: bool,
     cache_wait: Option<usize>,
+    pub(super) syntax_only: bool,
 }
 
 /// The scanner's complete suspended control state.
@@ -102,12 +103,20 @@ impl Default for Scanner {
                 buffer_end: 0,
                 buffer_open: true,
                 cache_wait: None,
+                syntax_only: false,
             },
         }
     }
 }
 
 impl Scanner {
+    /// Creates a scanner that validates syntax and tracks marks without accumulating scalar text.
+    pub(crate) fn syntax_only() -> Self {
+        let mut scanner = Self::default();
+        scanner.core.syntax_only = true;
+        scanner
+    }
+
     /// Projects control state, retaining every register consulted by a transition.
     pub fn control(&self) -> ScannerControl {
         let mut scanner = self.clone();
@@ -176,7 +185,29 @@ impl Scanner {
             scanner.core.buffer_head = Some('a');
         }
         scanner.core.parsed = 1025;
+        scanner.core.syntax_only = false;
         ScannerControl(scanner)
+    }
+
+    /// Supplies a slice of validated ASCII bytes without scanning past a parser's demand.
+    pub(crate) fn push_ascii_slice(&mut self, bytes: &[u8]) {
+        if self.core.eof || self.core.ended {
+            return;
+        }
+        let Some(&first) = bytes.first() else {
+            return;
+        };
+        if self.core.buffer_head.is_none() {
+            self.core.buffer_head = Some(char::from(first));
+        }
+        self.core.look.reserve(bytes.len());
+        self.core
+            .look
+            .extend(bytes.iter().map(|&byte| char::from(byte)));
+        self.core.buffer_end = self
+            .core
+            .buffer_end
+            .max(self.core.mark.index + self.core.look.len());
     }
 
     /// Supplies one decoded character without scanning past a parser's demand.
@@ -252,16 +283,7 @@ impl Scanner {
             At::Between => self.between(),
             At::Dispatch => self.dispatch(),
             At::TriviaBreak => self.trivia_break(),
-            At::Comment => loop {
-                if !self.core.available(1) {
-                    return Ok(false);
-                }
-                if is_breakz(self.core.peek(0)) {
-                    self.at = At::Between;
-                    return self.trivia_break();
-                }
-                self.core.skip();
-            },
+            At::Comment => self.skip_comment(),
             At::Plain(scalar) => match self.core.plain(scalar)? {
                 Step::Continue => Ok(true),
                 Step::Suspend => Ok(false),
@@ -339,9 +361,54 @@ impl Scanner {
         }
     }
 
+    fn skip_comment(&mut self) -> Result<bool, Error> {
+        if self.core.buffer_open && self.core.cache_wait.is_none() {
+            let count = self.core.count_leading(|c| !is_breakz(c));
+            if count > 0 {
+                self.core.skip_batch(count);
+            }
+            if !self.core.eof && self.core.look.is_empty() {
+                return Ok(false);
+            }
+            self.at = At::Between;
+            return self.trivia_break();
+        }
+        loop {
+            if !self.core.available(1) {
+                return Ok(false);
+            }
+            if is_breakz(self.core.peek(0)) {
+                self.at = At::Between;
+                return self.trivia_break();
+            }
+            self.core.skip();
+        }
+    }
+
     /// Ports `yaml_parser_scan_to_next_token`, `scannerc.go:1443`.
     fn between(&mut self) -> Result<bool, Error> {
         loop {
+            if self.core.buffer_open
+                && self.core.cache_wait.is_none()
+                && (self.core.mark.column != 0 || self.core.buffer_head != Some('\u{feff}'))
+            {
+                let allow_tab = self.core.flow_level > 0 || !self.core.simple_key_allowed;
+                let count = self
+                    .core
+                    .count_leading(|c| c == ' ' || (allow_tab && c == '\t'));
+                if count > 0 {
+                    self.core.skip_batch(count);
+                }
+                if !self.core.eof && self.core.look.is_empty() {
+                    return Ok(false);
+                }
+                let character = self.core.peek(0);
+                if character == '#' {
+                    self.at = At::Comment;
+                    return Ok(true);
+                }
+                return self.trivia_break();
+            }
             if !self.core.available(1) {
                 return Ok(false);
             }
@@ -654,7 +721,11 @@ impl ScannerCore {
     }
 
     /// Ports `cache` (`scannerc.go:485`) and decoded-buffer refill (`readerc.go:91`).
+    #[inline]
     pub(super) fn available(&mut self, count: usize) -> bool {
+        if self.buffer_open && self.cache_wait.is_none() {
+            return self.eof || self.look.len() >= count;
+        }
         let remaining = self.buffer_end.saturating_sub(self.mark.index);
         if let Some(wait) = self.cache_wait {
             if self.buffer_open || remaining >= wait {
@@ -676,6 +747,37 @@ impl ScannerCore {
 
     pub(super) fn peek(&self, offset: usize) -> char {
         self.look.get(offset).copied().unwrap_or('\0')
+    }
+
+    #[inline]
+    pub(super) fn fast_lookahead_open(&self) -> bool {
+        self.buffer_open && self.cache_wait.is_none()
+    }
+
+    #[inline]
+    pub(super) fn count_leading(&self, mut pred: impl FnMut(char) -> bool) -> usize {
+        let (front, back) = self.look.as_slices();
+        let mut count = 0_usize;
+        for &c in front {
+            if !pred(c) {
+                return count;
+            }
+            count += 1;
+        }
+        for &c in back {
+            if !pred(c) {
+                return count;
+            }
+            count += 1;
+        }
+        count
+    }
+
+    #[inline]
+    pub(super) fn skip_batch(&mut self, count: usize) {
+        self.look.drain(..count);
+        self.mark.index += count;
+        self.mark.column += count;
     }
 
     /// Ports `skip`, `scannerc.go:491`.

@@ -1,18 +1,96 @@
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::collections::BTreeSet;
+use std::hash::{Hash, Hasher};
+use std::sync::{Arc, LazyLock};
 
+use ahash::AHashMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::guard_algebra::minimize_disjunction_by;
 use crate::{ConditionalGuard, Conjunction, Guard, Predicate, PredicateKind};
 
+#[derive(Default)]
+struct DnfHasher(u64);
+
+impl Hasher for DnfHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        }
+    }
+
+    #[inline]
+    fn write_u64(&mut self, value: u64) {
+        self.0 = (self.0 ^ value).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        self.0 ^= self.0 >> 32;
+    }
+
+    #[inline]
+    fn write_usize(&mut self, value: usize) {
+        self.write_u64(u64::try_from(value).unwrap_or(u64::MAX));
+    }
+}
+
+fn hash_disjuncts(disjuncts: &BTreeSet<BTreeSet<Predicate>>) -> u64 {
+    let mut hasher = DnfHasher(0x517c_c1b7_2722_0a95);
+    hasher.write_usize(disjuncts.len());
+    for conjunction in disjuncts {
+        hasher.write_usize(conjunction.len());
+        for predicate in conjunction {
+            predicate.hash(&mut hasher);
+        }
+    }
+    hasher.finish()
+}
+
+#[derive(Clone, Debug)]
+struct GuardDnfInner {
+    disjuncts: BTreeSet<BTreeSet<Predicate>>,
+    hash: u64,
+}
+
+impl GuardDnfInner {
+    fn new(disjuncts: BTreeSet<BTreeSet<Predicate>>) -> Self {
+        let hash = hash_disjuncts(&disjuncts);
+        Self { disjuncts, hash }
+    }
+}
+
+static UNCONDITIONAL_DNF: LazyLock<Arc<GuardDnfInner>> =
+    LazyLock::new(|| Arc::new(GuardDnfInner::new(BTreeSet::from([BTreeSet::new()]))));
+
+static NEVER_DNF: LazyLock<Arc<GuardDnfInner>> =
+    LazyLock::new(|| Arc::new(GuardDnfInner::new(BTreeSet::new())));
+
 /// Disjunction of conjunctions of typed predicates.
 ///
 /// Construction removes impossible conjunctions and normalizes exact
 /// complementary resolution, absorption, and deduplication.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct GuardDnf(Arc<BTreeSet<BTreeSet<Predicate>>>);
+#[derive(Clone, Debug)]
+pub struct GuardDnf(Arc<GuardDnfInner>);
+
+impl PartialEq for GuardDnf {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+            || (self.0.hash == other.0.hash && self.0.disjuncts == other.0.disjuncts)
+    }
+}
+
+impl Eq for GuardDnf {}
+
+impl Hash for GuardDnf {
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u64(self.0.hash);
+    }
+}
 
 impl PartialOrd for GuardDnf {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
@@ -25,7 +103,7 @@ impl Ord for GuardDnf {
         if Arc::ptr_eq(&self.0, &other.0) {
             Ordering::Equal
         } else {
-            self.0.cmp(&other.0)
+            self.0.disjuncts.cmp(&other.0.disjuncts)
         }
     }
 }
@@ -40,13 +118,13 @@ impl GuardDnf {
     /// Returns the formula that accepts every input.
     #[must_use]
     pub fn unconditional() -> Self {
-        Self(Arc::new(BTreeSet::from([BTreeSet::new()])))
+        Self(Arc::clone(&UNCONDITIONAL_DNF))
     }
 
     /// Returns the formula that accepts no input.
     #[must_use]
     pub fn never() -> Self {
-        Self(Arc::default())
+        Self(Arc::clone(&NEVER_DNF))
     }
 
     /// Builds a normalized DNF from one predicate conjunction.
@@ -124,36 +202,42 @@ impl GuardDnf {
         let keys = [first, second]
             .into_iter()
             .chain(conditions)
-            .flat_map(|condition| condition.0.iter())
+            .flat_map(|condition| condition.0.disjuncts.iter())
             .map(|term| term.iter().cloned().collect())
             .collect();
         Self::from_keys(minimize_disjunction_by(keys, predicates_are_complementary))
     }
 
     fn from_keys(keys: Vec<Vec<Predicate>>) -> Self {
-        Self(Arc::new(
-            keys.into_iter()
-                .map(|key| key.into_iter().collect())
-                .collect(),
-        ))
+        if keys.is_empty() {
+            return Self::never();
+        }
+        if keys.len() == 1 && keys.first().is_some_and(Vec::is_empty) {
+            return Self::unconditional();
+        }
+        let disjuncts: BTreeSet<BTreeSet<Predicate>> = keys
+            .into_iter()
+            .map(|key| key.into_iter().collect())
+            .collect();
+        Self(Arc::new(GuardDnfInner::new(disjuncts)))
     }
 
     /// Reports whether the formula accepts every input.
     #[must_use]
     pub fn is_unconditional(&self) -> bool {
-        self.0.contains(&BTreeSet::new())
+        self.0.disjuncts.first().is_some_and(BTreeSet::is_empty)
     }
 
     /// Reports whether the formula accepts no input.
     #[must_use]
     pub fn is_never(&self) -> bool {
-        self.0.is_empty()
+        self.0.disjuncts.is_empty()
     }
 
     /// Returns normalized predicate conjunctions in stable order.
     #[must_use]
     pub fn disjuncts(&self) -> &BTreeSet<BTreeSet<Predicate>> {
-        &self.0
+        &self.0.disjuncts
     }
 
     /// Projects each predicate conjunction into serializable contract guards.
@@ -161,7 +245,7 @@ impl GuardDnf {
     pub fn guard_conjunctions(&self) -> Vec<Vec<Guard>> {
         let mut seen = BTreeSet::new();
         let mut projected = Vec::new();
-        for conjunction in self.0.iter() {
+        for conjunction in &self.0.disjuncts {
             // Approximate predicates remain in the in-memory DNF consumed by
             // schema inference, where they force abstention. The serialized
             // inspection format cannot represent them, but it can retain the
@@ -186,8 +270,8 @@ impl GuardDnf {
     /// Returns the conjunction of this formula and `other`.
     #[must_use]
     pub fn conjoined(&self, other: &Self) -> Self {
-        Self::from_disjunction(self.0.iter().flat_map(|left| {
-            other.0.iter().map(|right| {
+        Self::from_disjunction(self.0.disjuncts.iter().flat_map(|left| {
+            other.0.disjuncts.iter().map(|right| {
                 left.iter()
                     .chain(right)
                     .cloned()
@@ -205,47 +289,67 @@ impl GuardDnf {
     /// Union conditions after their evidence payloads are known to be equal,
     /// re-normalizing so duplicate and subsumed disjuncts are absorbed.
     pub fn union_absorbing(&mut self, other: Self) {
-        let mut other_disjuncts = Arc::unwrap_or_clone(other.0);
-        let Some(incoming) = other_disjuncts.pop_first() else {
+        if Arc::ptr_eq(&self.0, &other.0) || other.is_never() || self.is_unconditional() {
             return;
-        };
-        if !other_disjuncts.is_empty()
-            || self
+        }
+        if self.is_never() {
+            *self = other;
+            return;
+        }
+        if other.is_unconditional() {
+            *self = Self::unconditional();
+            return;
+        }
+        if other.0.disjuncts.len() == 1
+            && let Some(incoming) = other.0.disjuncts.first()
+            && !self
                 .0
+                .disjuncts
                 .iter()
-                .any(|existing| conjunctions_resolve_complementary(existing, &incoming))
+                .any(|existing| conjunctions_resolve_complementary(existing, incoming))
         {
-            let keys = Arc::unwrap_or_clone(std::mem::take(&mut self.0))
-                .into_iter()
-                .chain(std::iter::once(incoming))
-                .chain(other_disjuncts)
-                .filter_map(|conjunction| {
-                    // Resolution only removes literals. A smaller conjunction can fit a
-                    // previously exhausted implication proof for an approximation.
-                    if conjunction.iter().any(|predicate| {
-                        matches!(
-                            predicate.kind(),
-                            PredicateKind::Approximate {
-                                sound_subset: Some(_),
-                                ..
-                            }
-                        )
-                    }) {
-                        normalize_conjunction(conjunction)
-                    } else {
-                        Some(conjunction.into_iter().collect())
-                    }
-                })
-                .collect::<Vec<_>>();
-            *self = Self::from_keys(minimize_disjunction_by(keys, predicates_are_complementary));
+            if self
+                .0
+                .disjuncts
+                .iter()
+                .any(|existing| existing.is_subset(incoming))
+            {
+                return;
+            }
+            let incoming = incoming.clone();
+            let inner = Arc::make_mut(&mut self.0);
+            inner
+                .disjuncts
+                .retain(|existing| !incoming.is_subset(existing));
+            inner.disjuncts.insert(incoming);
+            inner.hash = hash_disjuncts(&inner.disjuncts);
             return;
         }
-        if self.0.iter().any(|existing| existing.is_subset(&incoming)) {
-            return;
-        }
-        let disjuncts = Arc::make_mut(&mut self.0);
-        disjuncts.retain(|existing| !incoming.is_subset(existing));
-        disjuncts.insert(incoming);
+        let other_disjuncts = Arc::unwrap_or_clone(other.0).disjuncts;
+        let current = std::mem::replace(&mut self.0, Arc::clone(&NEVER_DNF));
+        let keys = Arc::unwrap_or_clone(current)
+            .disjuncts
+            .into_iter()
+            .chain(other_disjuncts)
+            .filter_map(|conjunction| {
+                // Resolution only removes literals. A smaller conjunction can fit a
+                // previously exhausted implication proof for an approximation.
+                if conjunction.iter().any(|predicate| {
+                    matches!(
+                        predicate.kind(),
+                        PredicateKind::Approximate {
+                            sound_subset: Some(_),
+                            ..
+                        }
+                    )
+                }) {
+                    normalize_conjunction(conjunction)
+                } else {
+                    Some(conjunction.into_iter().collect())
+                }
+            })
+            .collect::<Vec<_>>();
+        *self = Self::from_keys(minimize_disjunction_by(keys, predicates_are_complementary));
     }
 
     /// Rewrites every values path and re-normalizes the formula.
@@ -281,39 +385,59 @@ impl GuardDnf {
     ) where
         F: FnMut(crate::ValuesPath) -> crate::ValuesPath,
     {
-        if shared {
-            let mut changed = false;
-            let mut mapped_disjuncts = Vec::with_capacity(self.0.len());
-            for conjunction in self.0.iter() {
-                let mut mapped_conj = Vec::with_capacity(conjunction.len());
-                for predicate in conjunction {
-                    let mapped = match cache.as_deref_mut() {
-                        Some(cache) => predicate.map_value_paths_shared_in(map, cache),
-                        None => predicate.clone().map_value_paths_shared(map),
-                    };
-                    if !mapped.ptr_eq(predicate) {
-                        changed = true;
-                    }
-                    mapped_conj.push(mapped);
-                }
-                mapped_disjuncts.push(mapped_conj);
-            }
-            if !changed {
-                return;
-            }
-            *self = Self::from_disjunction(mapped_disjuncts);
+        if self.is_never() || self.is_unconditional() {
             return;
         }
-        *self = Self::from_disjunction(
-            Arc::unwrap_or_clone(std::mem::take(&mut self.0))
-                .into_iter()
-                .map(|conjunction| {
-                    conjunction
-                        .into_iter()
-                        .map(|predicate| predicate.map_value_paths(map))
-                        .collect::<Vec<_>>()
-                }),
-        );
+        let mut local_cache;
+        let mut active_cache = if shared {
+            if let Some(existing) = cache.take() {
+                Some(existing)
+            } else {
+                local_cache = crate::PredicateMapping::default();
+                Some(&mut local_cache)
+            }
+        } else {
+            None
+        };
+        let mut mapped_disjuncts: Option<Vec<Vec<Predicate>>> = None;
+        for (conj_index, conjunction) in self.0.disjuncts.iter().enumerate() {
+            let mut mapped_conj: Option<Vec<Predicate>> = None;
+            for (pred_index, predicate) in conjunction.iter().enumerate() {
+                let (mapped, changed) = match active_cache.as_deref_mut() {
+                    Some(mapping) => {
+                        let mapped = predicate.map_value_paths_shared_in(map, mapping);
+                        let changed = !mapped.ptr_eq(predicate);
+                        (mapped, changed)
+                    }
+                    None => predicate.map_paths_changed(map, None),
+                };
+                if changed {
+                    let vec = mapped_conj.get_or_insert_with(|| {
+                        let mut prefix = Vec::with_capacity(conjunction.len());
+                        prefix.extend(conjunction.iter().take(pred_index).cloned());
+                        prefix
+                    });
+                    vec.push(mapped);
+                } else if let Some(vec) = &mut mapped_conj {
+                    vec.push(mapped);
+                }
+            }
+            if let Some(conj) = mapped_conj {
+                let disj = mapped_disjuncts.get_or_insert_with(|| {
+                    let mut prefix = Vec::with_capacity(self.0.disjuncts.len());
+                    for prev in self.0.disjuncts.iter().take(conj_index) {
+                        prefix.push(prev.iter().cloned().collect());
+                    }
+                    prefix
+                });
+                disj.push(conj);
+            } else if let Some(disj) = &mut mapped_disjuncts {
+                disj.push(conjunction.iter().cloned().collect());
+            }
+        }
+        if let Some(disjuncts) = mapped_disjuncts {
+            *self = Self::from_disjunction(disjuncts);
+        }
     }
 }
 
@@ -396,8 +520,8 @@ fn normalize_conjunction(
     // `True` and nested `And` already eliminated, so a `Vec` preserves canonical order.
     let mut normalized: Vec<Predicate> = Vec::with_capacity(predicates.len());
     let mut typed_or_eq_guards: Vec<usize> = Vec::new();
-    let mut negated: BTreeMap<Predicate, Predicate> = BTreeMap::new();
-    let mut paths: BTreeMap<crate::ValuesPath, Vec<usize>> = BTreeMap::new();
+    let mut negated: AHashMap<Predicate, Predicate> = AHashMap::new();
+    let mut paths: AHashMap<crate::ValuesPath, Vec<usize>> = AHashMap::new();
     let indexed = predicates.len() >= 32;
     let mut has_or = false;
     let mut has_approx_subset = false;
@@ -486,8 +610,8 @@ fn predicate_contradicts_normalized(
     predicate: &Predicate,
     normalized: &[Predicate],
     typed_or_eq_guards: &[usize],
-    negated: &BTreeMap<Predicate, Predicate>,
-    paths: &BTreeMap<crate::ValuesPath, Vec<usize>>,
+    negated: &AHashMap<Predicate, Predicate>,
+    paths: &AHashMap<crate::ValuesPath, Vec<usize>>,
     indexed: bool,
 ) -> bool {
     // Contradictions require structural complements (`Not`) or guards from

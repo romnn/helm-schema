@@ -1,13 +1,15 @@
 use std::collections::BTreeMap;
 
-use ahash::{AHashMap, AHashSet};
 use helm_schema_json_schema_walk::{
     DefinitionReferenceParts, DefinitionsKeyword, ReferenceSiblings, local_reference_fragment,
     parse_definition_reference_parts, visit_subschemas, visit_subschemas_mut,
 };
 use serde_json::Value;
 
-use crate::{has_reference_scope, protected_reference_targets, value_address};
+use crate::{
+    FastIntKeyMap, FastIntKeySet, FastStrMap, has_reference_scope,
+    protected_reference_targets_with_scope, value_address,
+};
 
 /// Output-layout budget in JSON containers for a single inlined body at its use site.
 /// A body that would exceed this budget keeps its reference and validation meaning.
@@ -18,9 +20,16 @@ const INLINE_DEPTH_BUDGET: usize = 64;
 const DEFINITION_ENCLOSING_DEPTH: usize = 2;
 
 /// Moves a definition body to its sole, sibling-free reference in the same resource.
-#[tracing::instrument(skip_all, fields(depth_limited = tracing::field::Empty))]
+#[cfg(test)]
 pub(crate) fn inline_single_use_definitions(schema: &mut Value) {
-    let Some(graph) = ReferenceGraph::new(schema) else {
+    inline_single_use_definitions_with_scope(schema, true);
+}
+
+/// Moves a definition body to its sole, sibling-free reference in the same resource,
+/// reusing a caller-verified non-root reference-scope flag.
+#[tracing::instrument(skip_all, fields(depth_limited = tracing::field::Empty))]
+pub(crate) fn inline_single_use_definitions_with_scope(schema: &mut Value, has_scoped: bool) {
+    let Some(graph) = ReferenceGraph::new(schema, has_scoped) else {
         return;
     };
     let order = graph.finish_order();
@@ -77,10 +86,12 @@ struct DefinitionPlan<'a> {
 fn planned_height<'schema>(
     mut value: &'schema Value,
     enclosing_depth: usize,
-    reference_sites: &AHashMap<usize, usize>,
+    reference_sites: &FastIntKeyMap<usize, usize>,
     plans: &mut [Option<DefinitionPlan<'schema>>],
 ) -> usize {
-    while let Some(&id) = reference_sites.get(&value_address(value))
+    while let Value::Object(members) = value
+        && members.len() == 1
+        && let Some(&id) = reference_sites.get(&value_address(value))
         && let Some(Some(plan)) = plans.get_mut(id)
         && let Some(height) = plan.height
         && enclosing_depth + height <= INLINE_DEPTH_BUDGET
@@ -95,18 +106,24 @@ fn planned_height<'schema>(
     let child_depth = enclosing_depth + 1;
     match value {
         Value::Object(members) => {
-            1 + members
-                .values()
-                .map(|child| planned_height(child, child_depth, reference_sites, plans))
-                .max()
-                .unwrap_or(0)
+            let mut max_child = 0_usize;
+            for child in members.values() {
+                if child.is_object() || child.is_array() {
+                    max_child =
+                        max_child.max(planned_height(child, child_depth, reference_sites, plans));
+                }
+            }
+            1 + max_child
         }
         Value::Array(items) => {
-            1 + items
-                .iter()
-                .map(|child| planned_height(child, child_depth, reference_sites, plans))
-                .max()
-                .unwrap_or(0)
+            let mut max_child = 0_usize;
+            for child in items {
+                if child.is_object() || child.is_array() {
+                    max_child =
+                        max_child.max(planned_height(child, child_depth, reference_sites, plans));
+                }
+            }
+            1 + max_child
         }
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => 0,
     }
@@ -143,8 +160,8 @@ enum Uses {
 }
 
 struct ReferenceGraph {
-    definitions: BTreeMap<DefinitionsKeyword, AHashMap<String, usize>>,
-    reference_sites: AHashMap<usize, usize>,
+    definitions: BTreeMap<DefinitionsKeyword, FastStrMap<String, usize>>,
+    reference_sites: FastIntKeyMap<usize, usize>,
     edges: Vec<Vec<usize>>,
     incoming: Vec<Vec<usize>>,
     uses: Vec<Uses>,
@@ -153,9 +170,9 @@ struct ReferenceGraph {
 impl ReferenceGraph {
     const DOCUMENT: usize = 0;
 
-    fn new(schema: &Value) -> Option<Self> {
-        let mut definitions = BTreeMap::<_, AHashMap<_, _>>::new();
-        let mut locations = AHashMap::new();
+    fn new(schema: &Value, has_scoped: bool) -> Option<Self> {
+        let mut definitions = BTreeMap::<_, FastStrMap<_, _>>::new();
+        let mut locations = FastIntKeyMap::default();
         for keyword in DefinitionsKeyword::ALL {
             let Some(bodies) = schema.get(keyword.as_str()).and_then(Value::as_object) else {
                 continue;
@@ -169,19 +186,21 @@ impl ReferenceGraph {
                 container.insert(name.clone(), id);
             }
         }
-        if definitions.is_empty() || protected_reference_targets(schema).is_none() {
+        if definitions.is_empty()
+            || protected_reference_targets_with_scope(schema, has_scoped).is_none()
+        {
             return None;
         }
 
         let count = locations.len() + 1;
         let mut graph = Self {
             definitions,
-            reference_sites: AHashMap::new(),
+            reference_sites: FastIntKeyMap::default(),
             edges: vec![Vec::new(); count],
             incoming: vec![Vec::new(); count],
             uses: vec![Uses::None; count],
         };
-        graph.record_references(schema, Self::DOCUMENT, &locations, true)?;
+        graph.record_references(schema, Self::DOCUMENT, &locations, true, has_scoped)?;
         Some(graph)
     }
 
@@ -189,8 +208,8 @@ impl ReferenceGraph {
         &self,
         schema: &Value,
         order: &[usize],
-        recursive: &AHashSet<usize>,
-    ) -> AHashSet<usize> {
+        recursive: &FastIntKeySet<usize>,
+    ) -> FastIntKeySet<usize> {
         let mut plans = (0..self.edges.len()).map(|_| None).collect::<Vec<_>>();
         for (keyword, names) in &self.definitions {
             for (name, &id) in names {
@@ -235,7 +254,7 @@ impl ReferenceGraph {
                 }
             }
         }
-        let mut moves = AHashSet::new();
+        let mut moves = FastIntKeySet::default();
         let mut depth_limited = 0;
         for (id, plan) in plans.into_iter().enumerate() {
             if let Some(plan) = plan {
@@ -266,44 +285,31 @@ impl ReferenceGraph {
         &mut self,
         schema: &Value,
         source: usize,
-        locations: &AHashMap<usize, usize>,
+        locations: &FastIntKeyMap<usize, usize>,
         root: bool,
+        has_scoped: bool,
     ) -> Option<()> {
-        if (!root && has_reference_scope(schema))
-            || schema.get("$dynamicRef").is_some()
-            || schema.get("$recursiveRef").is_some()
+        let Some(object) = schema.as_object() else {
+            return Some(());
+        };
+        if !root
+            && object.len() == 1
+            && let Some((key, value)) = object.iter().next()
+            && key == "$ref"
+        {
+            if let Some(reference) = value.as_str() {
+                self.record_one_reference(schema, reference, source, true)?;
+            }
+            return Some(());
+        }
+        if (!root && has_scoped && has_reference_scope(schema))
+            || ((root || has_scoped)
+                && (object.contains_key("$dynamicRef") || object.contains_key("$recursiveRef")))
         {
             return None;
         }
-        if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
-            let target = if let Some(DefinitionReferenceParts {
-                keyword,
-                name,
-                suffix,
-            }) = parse_definition_reference_parts(reference)
-            {
-                let id = *self.definitions.get(&keyword)?.get(name.as_ref())?;
-                let uses = self.uses.get_mut(id)?;
-                *uses =
-                    if *uses == Uses::None && suffix.is_empty() && pure_reference(schema).is_some()
-                    {
-                        self.reference_sites.insert(value_address(schema), id);
-                        Uses::Once
-                    } else {
-                        Uses::Pinned
-                    };
-                id
-            } else {
-                let fragment = local_reference_fragment(reference)?;
-                if !fragment.is_empty() && !fragment.starts_with('/') {
-                    return None;
-                }
-                // A pointer outside definitions can return to any definition
-                // reached through the document's own schema positions.
-                Self::DOCUMENT
-            };
-            self.edges.get_mut(source)?.push(target);
-            self.incoming.get_mut(target)?.push(source);
+        if let Some(reference) = object.get("$ref").and_then(Value::as_str) {
+            self.record_one_reference(schema, reference, source, object.len() == 1)?;
         }
         let mut complete = Some(());
         visit_subschemas(schema, ReferenceSiblings::Visit, &mut |child| {
@@ -315,25 +321,67 @@ impl ReferenceGraph {
             } else {
                 source
             };
-            complete =
-                complete.and_then(|()| self.record_references(child, source, locations, false));
+            complete = complete
+                .and_then(|()| self.record_references(child, source, locations, false, has_scoped));
         });
         complete
     }
 
+    fn record_one_reference(
+        &mut self,
+        schema: &Value,
+        reference: &str,
+        source: usize,
+        is_pure_ref: bool,
+    ) -> Option<()> {
+        let target = if let Some(DefinitionReferenceParts {
+            keyword,
+            name,
+            suffix,
+        }) = parse_definition_reference_parts(reference)
+        {
+            let id = *self.definitions.get(&keyword)?.get(name.as_ref())?;
+            let uses = self.uses.get_mut(id)?;
+            *uses = if *uses == Uses::None && suffix.is_empty() && is_pure_ref {
+                self.reference_sites.insert(value_address(schema), id);
+                Uses::Once
+            } else {
+                Uses::Pinned
+            };
+            id
+        } else {
+            let fragment = local_reference_fragment(reference)?;
+            if !fragment.is_empty() && !fragment.starts_with('/') {
+                return None;
+            }
+            // A pointer outside definitions can return to any definition
+            // reached through the document's own schema positions.
+            Self::DOCUMENT
+        };
+        self.edges.get_mut(source)?.push(target);
+        self.incoming.get_mut(target)?.push(source);
+        Some(())
+    }
+
     /// Depth-first postorder on the reference graph.
     fn finish_order(&self) -> Vec<usize> {
-        let mut seen = AHashSet::with_capacity(self.edges.len());
+        let mut seen = vec![false; self.edges.len()];
         let mut order = Vec::with_capacity(self.edges.len());
         let mut stack = Vec::new();
         for (root, children) in self.edges.iter().enumerate() {
-            if !seen.insert(root) {
+            let Some(slot) = seen.get_mut(root) else {
+                continue;
+            };
+            if *slot {
                 continue;
             }
+            *slot = true;
             stack.push((root, children.iter()));
             while let Some((node, mut children)) = stack.pop() {
-                if let Some(&child) = children.find(|&&child| seen.insert(child))
-                    && let Some(edges) = self.edges.get(child)
+                if let Some(&child) = children.find(|&&child| {
+                    seen.get_mut(child)
+                        .is_some_and(|slot| !std::mem::replace(slot, true))
+                }) && let Some(edges) = self.edges.get(child)
                 {
                     stack.push((node, children));
                     stack.push((child, edges.iter()));
@@ -346,20 +394,27 @@ impl ReferenceGraph {
     }
 
     /// Collect strongly connected components via the reverse graph in reverse postorder.
-    fn recursive_definitions(&self, order: &[usize]) -> AHashSet<usize> {
-        let mut seen = AHashSet::with_capacity(self.edges.len());
-        let mut recursive = AHashSet::new();
+    fn recursive_definitions(&self, order: &[usize]) -> FastIntKeySet<usize> {
+        let mut seen = vec![false; self.edges.len()];
+        let mut recursive = FastIntKeySet::default();
         let mut stack = Vec::new();
         let mut component = Vec::new();
         for &root in order.iter().rev() {
-            if !seen.insert(root) {
+            let Some(slot) = seen.get_mut(root) else {
+                continue;
+            };
+            if *slot {
                 continue;
             }
+            *slot = true;
             stack.push(root);
             while let Some(node) = stack.pop() {
                 component.push(node);
                 for &parent in self.incoming.get(node).into_iter().flatten() {
-                    if seen.insert(parent) {
+                    if let Some(slot) = seen.get_mut(parent)
+                        && !*slot
+                    {
+                        *slot = true;
                         stack.push(parent);
                     }
                 }

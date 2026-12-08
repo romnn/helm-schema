@@ -89,12 +89,21 @@ pub(crate) fn project_execution_at_offset(
             for index in projection.document.roots() {
                 projection.node(index, &YamlPath(Vec::new()), &Predicate::True, &mut rows);
             }
-            for row in rows {
-                contract.push(row);
-            }
+            contract.extend_uses(rows);
         });
     }
-    for read in execution.projection_reads() {
+    let projection_reads = execution.projection_reads();
+    let dep_reads = projection_reads
+        .iter()
+        .filter(|read| read.dependency && !read.condition.is_never())
+        .count();
+    let main_reads = projection_reads
+        .iter()
+        .filter(|read| !read.dependency && !read.condition.is_never())
+        .count();
+    contract.reserve_dependency_uses(dep_reads);
+    contract.reserve_uses(main_reads);
+    for read in projection_reads {
         if read.condition.is_never() {
             continue;
         }

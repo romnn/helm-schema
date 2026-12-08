@@ -1414,100 +1414,142 @@ impl ConditionalGuard {
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        let original = self.clone();
-        let mapped = match self {
-            Self::Truthy { path } => Self::Truthy { path: map(path) },
-            Self::With { path } => Self::With { path: map(path) },
-            Self::Eq { path, value } => Self::Eq {
-                path: map(path),
-                value,
-            },
-            Self::NotEq { path, value } => Self::NotEq {
-                path: map(path),
-                value,
-            },
-            Self::Absent { path } => Self::Absent { path: map(path) },
-            Self::TypeIs { path, schema_type } => Self::TypeIs {
-                path: map(path),
-                schema_type,
-            },
-            Self::MatchesPattern { path, pattern } => Self::MatchesPattern {
-                path: map(path),
-                pattern,
-            },
-            Self::MatchesValue { path, pattern } => Self::MatchesValue {
-                path: map(path),
-                pattern,
-            },
+        self.map_value_paths_changed(map).0
+    }
+
+    #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "keeping the exhaustive path rewrite in one match makes variant coverage auditable"
+    )]
+    pub(crate) fn map_value_paths_changed<F>(self, map: &mut F) -> (Self, bool)
+    where
+        F: FnMut(ValuesPath) -> ValuesPath,
+    {
+        use crate::guard::map_values_path_changed;
+
+        match self {
+            Self::Truthy { path } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::Truthy { path }, changed)
+            }
+            Self::With { path } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::With { path }, changed)
+            }
+            Self::Eq { path, value } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::Eq { path, value }, changed)
+            }
+            Self::NotEq { path, value } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::NotEq { path, value }, changed)
+            }
+            Self::Absent { path } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::Absent { path }, changed)
+            }
+            Self::TypeIs { path, schema_type } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::TypeIs { path, schema_type }, changed)
+            }
+            Self::MatchesPattern { path, pattern } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::MatchesPattern { path, pattern }, changed)
+            }
+            Self::MatchesValue { path, pattern } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::MatchesValue { path, pattern }, changed)
+            }
             Self::CollectionPattern {
                 path,
                 domain,
                 quantifier,
                 pattern,
-            } => Self::CollectionPattern {
-                path: map(path),
-                domain,
-                quantifier,
-                pattern,
-            },
-            Self::IntGt { path, bound } => Self::IntGt {
-                path: map(path),
-                bound,
-            },
-            Self::IntLt { path, bound } => Self::IntLt {
-                path: map(path),
-                bound,
-            },
-            Self::HasKey { path, key } => Self::HasKey {
-                path: map(path),
-                key,
-            },
+            } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (
+                    Self::CollectionPattern {
+                        path,
+                        domain,
+                        quantifier,
+                        pattern,
+                    },
+                    changed,
+                )
+            }
+            Self::IntGt { path, bound } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::IntGt { path, bound }, changed)
+            }
+            Self::IntLt { path, bound } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::IntLt { path, bound }, changed)
+            }
+            Self::HasKey { path, key } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::HasKey { path, key }, changed)
+            }
             Self::ContainsMemberEquals {
                 path,
                 member,
                 value,
-            } => Self::ContainsMemberEquals {
-                path: map(path),
-                member,
-                value,
-            },
-            Self::ContainsTruthyMember { path, member } => Self::ContainsTruthyMember {
-                path: map(path),
-                member,
-            },
-            Self::ContainsEquals { path, value } => Self::ContainsEquals {
-                path: map(path),
-                value,
-            },
-            Self::AtMostOneMember { path } => Self::AtMostOneMember { path: map(path) },
-            Self::MinMembers { path, bound } => Self::MinMembers {
-                path: map(path),
-                bound,
-            },
-            Self::Decision(graph) => {
-                Self::Decision(Arc::new(Arc::unwrap_or_clone(graph).map_value_paths(map)))
+            } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (
+                    Self::ContainsMemberEquals {
+                        path,
+                        member,
+                        value,
+                    },
+                    changed,
+                )
             }
-            Self::Requirement(graph) => Self::Requirement(graph.map_value_paths(map)),
-            Self::Validity(validity) => Self::Validity(validity.map_value_paths(map)),
-            Self::Not(inner) => Self::Not(Arc::new(inner.as_ref().clone().map_value_paths(map))),
-            Self::AllOf(guards) => Self::AllOf(
-                guards
-                    .iter()
-                    .cloned()
-                    .map(|guard| guard.map_value_paths(map))
-                    .collect::<Vec<_>>()
-                    .into(),
-            ),
-            Self::AnyOf(guards) => Self::AnyOf(
-                guards
-                    .iter()
-                    .cloned()
-                    .map(|guard| guard.map_value_paths(map))
-                    .collect::<Vec<_>>()
-                    .into(),
-            ),
-        };
-        if mapped == original { original } else { mapped }
+            Self::ContainsTruthyMember { path, member } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::ContainsTruthyMember { path, member }, changed)
+            }
+            Self::ContainsEquals { path, value } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::ContainsEquals { path, value }, changed)
+            }
+            Self::AtMostOneMember { path } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::AtMostOneMember { path }, changed)
+            }
+            Self::MinMembers { path, bound } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Self::MinMembers { path, bound }, changed)
+            }
+            Self::Decision(graph) => match graph.map_value_paths_if_changed(map) {
+                Some(mapped) => (Self::Decision(Arc::new(mapped)), true),
+                None => (Self::Decision(graph), false),
+            },
+            Self::Requirement(graph) => {
+                let (mapped, changed) = graph.map_value_paths_changed(map);
+                (Self::Requirement(mapped), changed)
+            }
+            Self::Validity(validity) => {
+                let (mapped, changed) = validity.map_value_paths_changed(map);
+                (Self::Validity(mapped), changed)
+            }
+            Self::Not(inner) => {
+                let (mapped, changed) = inner.as_ref().clone().map_value_paths_changed(map);
+                if changed {
+                    (Self::Not(Arc::new(mapped)), true)
+                } else {
+                    (Self::Not(inner), false)
+                }
+            }
+            Self::AllOf(guards) => {
+                let (mapped, changed) = map_guard_arc_vec_changed(guards, map);
+                (Self::AllOf(mapped), changed)
+            }
+            Self::AnyOf(guards) => {
+                let (mapped, changed) = map_guard_arc_vec_changed(guards, map);
+                (Self::AnyOf(mapped), changed)
+            }
+        }
     }
 
     pub(crate) fn collect_value_paths(
@@ -1543,12 +1585,16 @@ impl ConditionalGuard {
             Self::Validity(_) => {}
             Self::Decision(graph) => {
                 if visited.insert(self.guard_identity()) {
-                    paths.extend(graph.value_paths());
+                    for decision in graph.decisions() {
+                        decision.test.collect_value_paths(paths, visited);
+                    }
                 }
             }
             Self::Requirement(graph) => {
                 if visited.insert(self.guard_identity()) {
-                    paths.extend(graph.value_paths());
+                    for test in graph.guards() {
+                        test.collect_value_paths(paths, visited);
+                    }
                 }
             }
             Self::Not(inner) => {
@@ -1569,6 +1615,7 @@ impl ConditionalGuard {
     fn guard_identity(&self) -> GuardIdentity {
         match self {
             Self::Decision(graph) => GuardIdentity::Decision(Arc::as_ptr(graph).addr()),
+            Self::Requirement(graph) => GuardIdentity::Requirement(graph.arena_id(), graph.root()),
             Self::Not(inner) => GuardIdentity::Not(Arc::as_ptr(inner).addr()),
             Self::AllOf(guards) => GuardIdentity::AllOf(Arc::as_ptr(guards).addr()),
             Self::AnyOf(guards) => GuardIdentity::AnyOf(Arc::as_ptr(guards).addr()),
@@ -1577,9 +1624,39 @@ impl ConditionalGuard {
     }
 }
 
+fn map_guard_arc_vec_changed<F>(
+    guards: Arc<Vec<ConditionalGuard>>,
+    map: &mut F,
+) -> (Arc<Vec<ConditionalGuard>>, bool)
+where
+    F: FnMut(ValuesPath) -> ValuesPath,
+{
+    let mut mapped_items: Option<Vec<ConditionalGuard>> = None;
+    for (index, guard) in guards.iter().enumerate() {
+        let (mapped, changed) = guard.clone().map_value_paths_changed(map);
+        if changed {
+            let vec = mapped_items.get_or_insert_with(|| {
+                let mut prefix = Vec::with_capacity(guards.len());
+                if let Some(unchanged) = guards.get(..index) {
+                    prefix.extend(unchanged.iter().cloned());
+                }
+                prefix
+            });
+            vec.push(mapped);
+        } else if let Some(vec) = &mut mapped_items {
+            vec.push(mapped);
+        }
+    }
+    match mapped_items {
+        Some(items) => (Arc::new(items), true),
+        None => (guards, false),
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum GuardIdentity {
     Decision(usize),
+    Requirement(usize, usize),
     Not(usize),
     AllOf(usize),
     AnyOf(usize),

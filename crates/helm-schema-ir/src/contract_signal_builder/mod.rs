@@ -1,3 +1,4 @@
+use ahash::AHashMap;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::scalar_value::TruthCondition;

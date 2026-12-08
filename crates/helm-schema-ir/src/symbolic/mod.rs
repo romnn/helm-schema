@@ -152,10 +152,8 @@ impl SymbolicIrContext {
         sources: &[SymbolicTemplate<'_>],
         charts: &[SymbolicChart],
     ) -> GraphContracts {
-        let mut contracts = GraphContracts {
-            files: sources.iter().map(|_| ContractIr::default()).collect(),
-            startup: ContractIr::default(),
-        };
+        let mut file_chunks: Vec<Vec<ContractIr>> = sources.iter().map(|_| Vec::new()).collect();
+        let mut startup_chunks: Vec<ContractIr> = Vec::new();
         let prepared = sources
             .iter()
             .map(|source| {
@@ -172,15 +170,13 @@ impl SymbolicIrContext {
             charts,
             |index, program, execution| {
                 let Some(index) = index else {
-                    contracts
-                        .startup
-                        .append(crate::fragment_eval::project_execution_at_offset(
-                            "",
-                            None,
-                            0,
-                            &self.analysis_db,
-                            execution,
-                        ));
+                    startup_chunks.push(crate::fragment_eval::project_execution_at_offset(
+                        "",
+                        None,
+                        0,
+                        &self.analysis_db,
+                        execution,
+                    ));
                     return;
                 };
                 let Some(source) = sources.get(index) else {
@@ -201,12 +197,14 @@ impl SymbolicIrContext {
                     &self.analysis_db,
                     execution,
                 );
-                if let Some(contract) = contracts.files.get_mut(index) {
-                    contract.append(document);
+                if let Some(chunks) = file_chunks.get_mut(index) {
+                    chunks.push(document);
                 }
             },
         );
-        contracts
+        let files = file_chunks.into_iter().map(merge_contract_chunks).collect();
+        let startup = merge_contract_chunks(startup_chunks);
+        GraphContracts { files, startup }
     }
 
     fn generate_contract_ir_with_provenance(
@@ -217,7 +215,7 @@ impl SymbolicIrContext {
         let parsed =
             self.analysis_db
                 .parsed_source(src, source_path, source_path.unwrap_or("gotpl"));
-        let mut contract = ContractIr::default();
+        let mut chunks = Vec::new();
         crate::value::project_documents(
             vec![parsed],
             &self.analysis_db,
@@ -236,11 +234,26 @@ impl SymbolicIrContext {
                     &self.analysis_db,
                     execution,
                 );
-                contract.append(document);
+                chunks.push(document);
             },
         );
-        contract
+        merge_contract_chunks(chunks)
     }
+}
+
+fn merge_contract_chunks(mut chunks: Vec<ContractIr>) -> ContractIr {
+    let mut iter = chunks.drain(..);
+    let Some(mut first) = iter.next() else {
+        return ContractIr::default();
+    };
+    let rest = iter.as_slice();
+    if !rest.is_empty() {
+        first.reserve_for_append(rest);
+        for chunk in iter {
+            first.append(chunk);
+        }
+    }
+    first
 }
 
 #[cfg(test)]

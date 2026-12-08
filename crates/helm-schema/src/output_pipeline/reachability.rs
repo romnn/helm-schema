@@ -1,8 +1,48 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::hash::{BuildHasherDefault, Hasher};
 
-use helm_schema_json_schema_walk::DefinitionsKeyword;
+use helm_schema_json_schema_walk::{
+    DefinitionReferenceParts, DefinitionsKeyword, parse_definition_reference_parts,
+};
 use serde_json::Value;
+
+#[derive(Default)]
+struct FastRefHasher(u64);
+
+impl Hasher for FastRefHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        let mut acc = self.0 ^ 0x2d35_8dcc_aa6c_78a5;
+        let (chunks, tail) = bytes.as_chunks::<8>();
+        for &chunk in chunks {
+            acc = (acc ^ u64::from_le_bytes(chunk)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        }
+        for &byte in tail {
+            acc = (acc ^ u64::from(byte)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+        self.0 = acc ^ (acc >> 32);
+    }
+
+    #[inline]
+    fn write_u8(&mut self, value: u8) {
+        self.0 = (self.0 ^ u64::from(value)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, value: usize) {
+        let v = u64::try_from(value).unwrap_or(u64::MAX);
+        self.0 = (self.0 ^ v).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+}
+
+type FastRefMap<K, V> = HashMap<K, V, BuildHasherDefault<FastRefHasher>>;
+type FastRefSet<T> = HashSet<T, BuildHasherDefault<FastRefHasher>>;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct DefinitionId {
@@ -93,26 +133,26 @@ impl DefContainer {
 }
 
 struct ContainerMap<'a, V> {
-    defs: HashMap<&'a str, V>,
-    definitions: HashMap<&'a str, V>,
+    defs: FastRefMap<&'a str, V>,
+    definitions: FastRefMap<&'a str, V>,
 }
 
 impl<'a, V> ContainerMap<'a, V> {
     fn new() -> Self {
         Self {
-            defs: HashMap::new(),
-            definitions: HashMap::new(),
+            defs: FastRefMap::default(),
+            definitions: FastRefMap::default(),
         }
     }
 
-    fn map(&self, container: DefContainer) -> &HashMap<&'a str, V> {
+    fn map(&self, container: DefContainer) -> &FastRefMap<&'a str, V> {
         match container {
             DefContainer::Defs => &self.defs,
             DefContainer::Definitions => &self.definitions,
         }
     }
 
-    fn map_mut(&mut self, container: DefContainer) -> &mut HashMap<&'a str, V> {
+    fn map_mut(&mut self, container: DefContainer) -> &mut FastRefMap<&'a str, V> {
         match container {
             DefContainer::Defs => &mut self.defs,
             DefContainer::Definitions => &mut self.definitions,
@@ -136,26 +176,26 @@ impl<'a, V> ContainerMap<'a, V> {
 }
 
 struct ContainerSet<'a> {
-    defs: HashSet<&'a str>,
-    definitions: HashSet<&'a str>,
+    defs: FastRefSet<&'a str>,
+    definitions: FastRefSet<&'a str>,
 }
 
 impl<'a> ContainerSet<'a> {
     fn new() -> Self {
         Self {
-            defs: HashSet::new(),
-            definitions: HashSet::new(),
+            defs: FastRefSet::default(),
+            definitions: FastRefSet::default(),
         }
     }
 
-    fn set(&self, container: DefContainer) -> &HashSet<&'a str> {
+    fn set(&self, container: DefContainer) -> &FastRefSet<&'a str> {
         match container {
             DefContainer::Defs => &self.defs,
             DefContainer::Definitions => &self.definitions,
         }
     }
 
-    fn set_mut(&mut self, container: DefContainer) -> &mut HashSet<&'a str> {
+    fn set_mut(&mut self, container: DefContainer) -> &mut FastRefSet<&'a str> {
         match container {
             DefContainer::Defs => &mut self.defs,
             DefContainer::Definitions => &mut self.definitions,
@@ -180,8 +220,8 @@ pub(crate) fn prune_unreachable_owned_definitions(
             owned_names.set_mut(container).insert(id.name.as_str());
         }
     }
-    let mut reachable: HashSet<(DefContainer, &str)> =
-        HashSet::with_capacity(all_definitions.len());
+    let mut reachable: FastRefSet<(DefContainer, &str)> =
+        FastRefSet::with_capacity_and_hasher(all_definitions.len(), BuildHasherDefault::default());
     let mut pending: VecDeque<(DefContainer, &str)> = VecDeque::new();
     for pair @ (container, name) in all_definitions.keys() {
         if !owned_names.set(container).contains(name) && reachable.insert(pair) {
@@ -287,7 +327,7 @@ fn collect_references_outside_root_definitions_borrowed<'a>(
     schema: &'a Value,
     all_definitions: &ContainerMap<'a, &'a Value>,
     owned_names: &ContainerSet<'a>,
-    reachable: &mut HashSet<(DefContainer, &'a str)>,
+    reachable: &mut FastRefSet<(DefContainer, &'a str)>,
     pending: &mut VecDeque<(DefContainer, &'a str)>,
 ) -> bool {
     let Some(root) = schema.as_object() else {
@@ -331,11 +371,36 @@ fn collect_references_borrowed<'a>(
     schema: &'a Value,
     all_definitions: &ContainerMap<'a, &'a Value>,
     owned_names: &ContainerSet<'a>,
-    reachable: &mut HashSet<(DefContainer, &'a str)>,
+    reachable: &mut FastRefSet<(DefContainer, &'a str)>,
     pending: &mut VecDeque<(DefContainer, &'a str)>,
 ) -> bool {
     match schema {
         Value::Object(object) => {
+            if object.len() == 1
+                && let Some((key, child)) = object.iter().next()
+            {
+                if key == "$ref"
+                    && let Value::String(reference) = child
+                {
+                    return record_reference_borrowed(
+                        reference,
+                        all_definitions,
+                        owned_names,
+                        reachable,
+                        pending,
+                    );
+                }
+                if matches!(child, Value::Object(_) | Value::Array(_)) {
+                    return collect_references_borrowed(
+                        child,
+                        all_definitions,
+                        owned_names,
+                        reachable,
+                        pending,
+                    );
+                }
+                return false;
+            }
             let mut preserve_all = false;
             for (key, child) in object {
                 if key == "$ref"
@@ -383,7 +448,7 @@ fn record_reference_borrowed<'a>(
     reference: &str,
     all_definitions: &ContainerMap<'a, &'a Value>,
     owned_names: &ContainerSet<'a>,
-    reachable: &mut HashSet<(DefContainer, &'a str)>,
+    reachable: &mut FastRefSet<(DefContainer, &'a str)>,
     pending: &mut VecDeque<(DefContainer, &'a str)>,
 ) -> bool {
     match definition_pair_from_reference(reference) {
@@ -405,27 +470,20 @@ fn record_reference_borrowed<'a>(
     }
 }
 
-fn is_unencoded_fragment_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/?".contains(&byte)
-}
-
 fn definition_pair_from_reference(
     reference: &str,
 ) -> Result<Option<(DefContainer, Cow<'_, str>)>, ()> {
-    if let Some((container, rest)) = reference
-        .strip_prefix("#/definitions/")
-        .map(|rest| (DefContainer::Definitions, rest))
-        .or_else(|| {
-            reference
-                .strip_prefix("#/$defs/")
-                .map(|rest| (DefContainer::Defs, rest))
-        })
-        && rest.bytes().all(is_unencoded_fragment_byte)
+    if let Some(DefinitionReferenceParts {
+        keyword,
+        name,
+        suffix: _,
+    }) = parse_definition_reference_parts(reference)
     {
-        let name = rest.split_once('/').map_or(rest, |(first, _)| first);
-        if !name.contains('~') {
-            return Ok(Some((container, Cow::Borrowed(name))));
-        }
+        let container = match keyword {
+            DefinitionsKeyword::Defs => DefContainer::Defs,
+            DefinitionsKeyword::Definitions => DefContainer::Definitions,
+        };
+        return Ok(Some((container, name)));
     }
     let Some(fragment) = helm_schema_json_schema_walk::local_reference_fragment(reference) else {
         // A same-document reference that is no valid URI reference may

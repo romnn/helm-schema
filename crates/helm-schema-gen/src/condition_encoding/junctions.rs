@@ -125,6 +125,12 @@ struct JunctionUses {
     descendant_addressed: bool,
 }
 
+struct DefEntry<'a> {
+    body: &'a Value,
+    reachable: bool,
+    uses: Option<JunctionUses>,
+}
+
 /// Fused single-pass reachability pruning and schema-position junction-use counting.
 ///
 /// Reaches definitions via any `$ref` in `document` or reachable definitions (matching
@@ -140,61 +146,54 @@ fn prune_and_count_junction_uses(
         return AHashMap::new();
     }
     let (keep_names, owned_uses) = {
-        let def_index: AHashMap<&str, &Value> = definitions
+        let entries: AHashMap<&str, DefEntry<'_>> = definitions
             .iter()
-            .map(|(name, body)| (name.as_str(), body))
-            .collect();
-        let mut uses: AHashMap<&str, JunctionUses> = definitions
-            .iter()
-            .filter_map(|(name, body)| {
-                let (keyword, _) = pure_junction(body)?;
-                Some((
+            .map(|(name, body)| {
+                let uses = pure_junction(body).map(|(keyword, _)| JunctionUses {
+                    keyword,
+                    whole: 0,
+                    descendant_addressed: false,
+                });
+                (
                     name.as_str(),
-                    JunctionUses {
-                        keyword,
-                        whole: 0,
-                        descendant_addressed: false,
+                    DefEntry {
+                        body,
+                        reachable: false,
+                        uses,
                     },
-                ))
+                )
             })
             .collect();
-        let mut reachable = AHashSet::<&str>::with_capacity(definitions.len());
-        let mut pending = Vec::<&str>::new();
+        let mut ctx = FusedVisitCtx {
+            entries,
+            reachable_count: 0,
+            pending: Vec::new(),
+        };
         document.visit_embedded_values(&mut |value| {
-            visit_value_fused(
-                value,
-                true,
-                &def_index,
-                &mut reachable,
-                &mut pending,
-                &mut uses,
-            );
+            ctx.visit(value, true);
         });
-        while let Some(name) = pending.pop() {
-            let Some(&body) = def_index.get(name) else {
-                continue;
-            };
-            visit_value_fused(
-                body,
-                true,
-                &def_index,
-                &mut reachable,
-                &mut pending,
-                &mut uses,
-            );
+        while let Some(body) = ctx.pending.pop() {
+            ctx.visit(body, true);
         }
-        let owned_uses = uses
-            .into_iter()
-            .filter(|(name, _)| reachable.contains(name))
-            .map(|(name, usage)| (name.to_owned(), usage))
-            .collect::<AHashMap<_, _>>();
-        let keep_names = (reachable.len() != definitions.len()).then(|| {
-            reachable
-                .into_iter()
-                .map(str::to_owned)
-                .collect::<AHashSet<_>>()
-        });
-        (keep_names, owned_uses)
+        let all_reachable = ctx.reachable_count == definitions.len();
+        let mut owned_uses = AHashMap::new();
+        let mut keep = if all_reachable {
+            None
+        } else {
+            Some(AHashSet::with_capacity(ctx.reachable_count))
+        };
+        for (name, entry) in ctx.entries {
+            if !entry.reachable {
+                continue;
+            }
+            if let Some(keep_set) = &mut keep {
+                keep_set.insert(name.to_owned());
+            }
+            if let Some(usage) = entry.uses {
+                owned_uses.insert(name.to_owned(), usage);
+            }
+        }
+        (keep, owned_uses)
     };
     if let Some(keep) = keep_names {
         definitions.retain(|name, _| keep.contains(name));
@@ -202,136 +201,110 @@ fn prune_and_count_junction_uses(
     owned_uses
 }
 
-fn record_ref<'a>(
-    reference: &str,
-    in_schema: bool,
-    def_index: &AHashMap<&'a str, &'a Value>,
-    reachable: &mut AHashSet<&'a str>,
-    pending: &mut Vec<&'a str>,
-    uses: &mut AHashMap<&'a str, JunctionUses>,
-) {
-    if let Some((name, has_suffix)) = parse_generated_definition_ref(reference)
-        && let Some((&stored, _)) = def_index.get_key_value(name.as_ref())
-    {
-        if reachable.insert(stored) {
-            pending.push(stored);
-        }
-        if in_schema && let Some(usage) = uses.get_mut(stored) {
-            if has_suffix {
-                // An addressed junction keeps its body as well as its definition name.
-                usage.descendant_addressed = true;
-            } else {
-                usage.whole += 1;
+struct FusedVisitCtx<'a> {
+    entries: AHashMap<&'a str, DefEntry<'a>>,
+    reachable_count: usize,
+    pending: Vec<&'a Value>,
+}
+
+impl FusedVisitCtx<'_> {
+    fn record_ref(&mut self, reference: &str, in_schema: bool) {
+        if let Some((name, has_suffix)) = parse_generated_definition_ref(reference)
+            && let Some(entry) = self.entries.get_mut(name.as_ref())
+        {
+            if !entry.reachable {
+                entry.reachable = true;
+                self.reachable_count += 1;
+                self.pending.push(entry.body);
+            }
+            if in_schema && let Some(usage) = &mut entry.uses {
+                if has_suffix {
+                    // An addressed junction keeps its body as well as its definition name.
+                    usage.descendant_addressed = true;
+                } else {
+                    usage.whole += 1;
+                }
             }
         }
     }
-}
 
-fn visit_value_fused<'a>(
-    value: &Value,
-    in_schema: bool,
-    def_index: &AHashMap<&'a str, &'a Value>,
-    reachable: &mut AHashSet<&'a str>,
-    pending: &mut Vec<&'a str>,
-    uses: &mut AHashMap<&'a str, JunctionUses>,
-) {
-    match value {
-        Value::Object(object) => {
-            if object.len() == 1
-                && let Some((key, child)) = object.iter().next()
-                && key == "$ref"
-            {
-                if let Value::String(reference) = child {
-                    record_ref(reference, in_schema, def_index, reachable, pending, uses);
-                }
-                return;
-            }
-            for (key, child) in object {
-                if key == "$ref"
-                    && let Value::String(reference) = child
+    fn visit_schema_child(&mut self, child: &Value) {
+        match child {
+            Value::Object(_) => self.visit(child, true),
+            Value::Array(_) => self.visit(child, false),
+            _ => {}
+        }
+    }
+
+    fn visit(&mut self, value: &Value, in_schema: bool) {
+        match value {
+            Value::Object(object) => {
+                if object.len() == 1
+                    && let Some((key, child)) = object.iter().next()
+                    && key == "$ref"
                 {
-                    record_ref(reference, in_schema, def_index, reachable, pending, uses);
-                    continue;
+                    if let Value::String(reference) = child {
+                        self.record_ref(reference, in_schema);
+                    }
+                    return;
                 }
-                if !matches!(child, Value::Object(_) | Value::Array(_)) {
-                    continue;
-                }
-                if !in_schema {
-                    visit_value_fused(child, false, def_index, reachable, pending, uses);
-                    continue;
-                }
-                match schema_child_context_for_keyword(key) {
-                    SchemaTraversalContext::Schema => match child {
-                        Value::Array(items) => {
-                            for item in items {
-                                match item {
-                                    Value::Object(_) => visit_value_fused(
-                                        item, true, def_index, reachable, pending, uses,
-                                    ),
-                                    Value::Array(_) => visit_value_fused(
-                                        item, false, def_index, reachable, pending, uses,
-                                    ),
-                                    _ => {}
+                for (key, child) in object {
+                    if key == "$ref"
+                        && let Value::String(reference) = child
+                    {
+                        self.record_ref(reference, in_schema);
+                        continue;
+                    }
+                    if !matches!(child, Value::Object(_) | Value::Array(_)) {
+                        continue;
+                    }
+                    if !in_schema {
+                        self.visit(child, false);
+                        continue;
+                    }
+                    match schema_child_context_for_keyword(key) {
+                        SchemaTraversalContext::Schema => match child {
+                            Value::Array(items) => {
+                                for item in items {
+                                    self.visit_schema_child(item);
                                 }
                             }
-                        }
-                        Value::Object(_) => {
-                            visit_value_fused(child, true, def_index, reachable, pending, uses);
-                        }
-                        _ => {}
-                    },
-                    SchemaTraversalContext::SchemaArray => match child {
-                        Value::Array(items) => {
-                            for item in items {
-                                match item {
-                                    Value::Object(_) => visit_value_fused(
-                                        item, true, def_index, reachable, pending, uses,
-                                    ),
-                                    Value::Array(_) => visit_value_fused(
-                                        item, false, def_index, reachable, pending, uses,
-                                    ),
-                                    _ => {}
+                            Value::Object(_) => self.visit(child, true),
+                            _ => {}
+                        },
+                        SchemaTraversalContext::SchemaArray => match child {
+                            Value::Array(items) => {
+                                for item in items {
+                                    self.visit_schema_child(item);
                                 }
                             }
-                        }
-                        Value::Object(_) => {
-                            visit_value_fused(child, false, def_index, reachable, pending, uses);
-                        }
-                        _ => {}
-                    },
-                    SchemaTraversalContext::SchemaMapValues => match child {
-                        Value::Object(entries) => {
-                            for entry in entries.values() {
-                                match entry {
-                                    Value::Object(_) => visit_value_fused(
-                                        entry, true, def_index, reachable, pending, uses,
-                                    ),
-                                    Value::Array(_) => visit_value_fused(
-                                        entry, false, def_index, reachable, pending, uses,
-                                    ),
-                                    _ => {}
+                            Value::Object(_) => self.visit(child, false),
+                            _ => {}
+                        },
+                        SchemaTraversalContext::SchemaMapValues => match child {
+                            Value::Object(entries_map) => {
+                                for entry in entries_map.values() {
+                                    self.visit_schema_child(entry);
                                 }
                             }
+                            Value::Array(_) => self.visit(child, false),
+                            _ => {}
+                        },
+                        SchemaTraversalContext::Data | SchemaTraversalContext::Ref => {
+                            self.visit(child, false);
                         }
-                        Value::Array(_) => {
-                            visit_value_fused(child, false, def_index, reachable, pending, uses);
-                        }
-                        _ => {}
-                    },
-                    SchemaTraversalContext::Data | SchemaTraversalContext::Ref => {
-                        visit_value_fused(child, false, def_index, reachable, pending, uses);
                     }
                 }
             }
-        }
-        Value::Array(items) => {
-            for item in items {
-                if matches!(item, Value::Object(_) | Value::Array(_)) {
-                    visit_value_fused(item, false, def_index, reachable, pending, uses);
+            Value::Array(items) => {
+                for item in items {
+                    if matches!(item, Value::Object(_) | Value::Array(_)) {
+                        self.visit(item, false);
+                    }
                 }
             }
+            _ => {}
         }
-        _ => {}
     }
 }
 

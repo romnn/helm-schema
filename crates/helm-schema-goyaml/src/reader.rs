@@ -54,6 +54,11 @@ impl ByteReader {
         Ok(())
     }
 
+    /// Advances the byte offset for a validated printable-ASCII slice.
+    pub(crate) fn accept_ascii_len(&mut self, len: usize) {
+        self.offset += len;
+    }
+
     pub(crate) fn pending_len(&self) -> usize {
         self.pending.len()
     }

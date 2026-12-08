@@ -26,10 +26,12 @@ fn generated_reference_inlining_is_one_step_and_preserves_other_scopes() {
         },
         "default": {"$ref": "#/$defs/1"}
     });
-    let replacements = AHashMap::from([
+    let replacements: FastStrMap<String, Value> = [
         ("1".to_string(), json!({"$ref": "#/$defs/2"})),
         ("2".to_string(), json!({"type": "string"})),
-    ]);
+    ]
+    .into_iter()
+    .collect();
 
     inline_generated_references(&mut schema, &replacements, DefinitionsKeyword::Defs, true);
 
@@ -504,9 +506,9 @@ fn digest_collisions_still_require_exact_canonical_identity() {
         digest: 0,
         byte_len: first_canonical.len(),
     };
-    let candidates = AHashMap::from([(
+    let candidates: DigestMap<CandidateBucket<'_>> = [(
         fingerprint,
-        vec![
+        CandidateBucket::Many(vec![
             ExactCandidate {
                 schema: &first,
                 byte_len: first_canonical.len(),
@@ -517,10 +519,12 @@ fn digest_collisions_still_require_exact_canonical_identity() {
                 byte_len: second_canonical.len(),
                 occurrences: 3,
             },
-        ],
-    )]);
+        ]),
+    )]
+    .into_iter()
+    .collect();
 
-    let planned = plan_definitions(BTreeSet::new(), candidates, DefinitionsKeyword::Defs);
+    let planned = plan_definitions(FastStrSet::default(), candidates, DefinitionsKeyword::Defs);
     let first_id = planned.definition_id(fingerprint, &first);
     let second_id = planned.definition_id(fingerprint, &second);
     sim_assert_eq!(have: first_id.is_some(), want: true);
@@ -667,4 +671,48 @@ fn exact_value_eq_and_hash_distinguish_zero_spellings() {
         have: exact_value_hash(&neg_float_zero),
         want: exact_value_hash(&json!(-0.0))
     );
+}
+
+#[test]
+fn fnv_update_len_fast_paths_match_byte_for_byte_fnv1a() {
+    for &len in &[0_usize, 1, 7, 255, 256, 1024, 65_535, 65_536, 1_000_000] {
+        let mut fast = FNV_OFFSET;
+        fnv_update_len_mut(&mut fast, len);
+        let mut slow = FNV_OFFSET;
+        fnv_update_bytes_mut(
+            &mut slow,
+            &u64::try_from(len).unwrap_or(u64::MAX).to_be_bytes(),
+        );
+        sim_assert_eq!(have: fast, want: slow);
+    }
+}
+
+#[test]
+fn exact_value_hash_fast_prefixes_match_general_hash_bytes() {
+    for &(label, bytes) in &[
+        ("$ref", b"$ref".as_slice()),
+        ("type", b"type"),
+        ("not", b"not"),
+    ] {
+        let fast = hash_short_const(EXACT_OBJ1_PREFIX, bytes);
+        let general = hash_bytes(EXACT_OBJ1_PREFIX, bytes);
+        sim_assert_eq!(have: (label, fast), want: (label, general));
+    }
+}
+
+#[test]
+fn fnv_update_tag_len_matches_byte_for_byte_fnv1a() {
+    for &tag in &[3_u8, 4, 5] {
+        for &len in &[0_usize, 1, 7, 255, 256, 1024, 65_535, 65_536, 1_000_000] {
+            let mut fast = FNV_OFFSET;
+            fnv_update_tag_len_mut(&mut fast, tag, len);
+            let mut slow = FNV_OFFSET;
+            fnv_update_bytes_mut(&mut slow, &[tag]);
+            fnv_update_bytes_mut(
+                &mut slow,
+                &u64::try_from(len).unwrap_or(u64::MAX).to_be_bytes(),
+            );
+            sim_assert_eq!(have: fast, want: slow);
+        }
+    }
 }

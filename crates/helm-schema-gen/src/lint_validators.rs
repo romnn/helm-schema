@@ -35,12 +35,47 @@
 
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::hash::{BuildHasherDefault, Hasher};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use ahash::{AHashMap, AHashSet};
 use serde_json::Value;
+
+/// Fast non-cryptographic hasher for `(usize, u64)` verdict cache keys.
+#[derive(Default)]
+struct FastPairHasher(u64);
+
+impl Hasher for FastPairHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        let mut h = self.0;
+        h ^= h >> 30;
+        h = h.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        h ^ (h >> 27)
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_u64(&mut self, value: u64) {
+        self.0 = (self.0.rotate_left(5) ^ value).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, value: usize) {
+        self.0 = (self.0.rotate_left(5) ^ u64::try_from(value).unwrap_or(u64::MAX))
+            .wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+}
+
+type FastPairMap<K, V> = HashMap<K, V, BuildHasherDefault<FastPairHasher>>;
 
 use crate::condition_encoding::{
     EncodedConjunction, EncodedPrefix, HELM_TRUTHY_DEFINITION_NAME, helm_truthy_definition_schema,
@@ -144,9 +179,10 @@ enum ConstraintJudge {
 }
 
 impl ConstraintValidator {
+    #[cfg(test)]
     pub(crate) fn is_valid(&self, instance: &Value) -> bool {
         let addr = std::ptr::from_ref(instance).addr();
-        let mut verdicts = AHashMap::new();
+        let mut verdicts = FastPairMap::default();
         self.evaluate(instance, |judge, instance| {
             judge.is_valid_cached(instance, addr, &mut verdicts)
         })
@@ -277,7 +313,7 @@ impl Judge {
         &self,
         instance: &Value,
         instance_addr: usize,
-        verdicts: &mut AHashMap<(usize, u64), bool>,
+        verdicts: &mut FastPairMap<(usize, u64), bool>,
     ) -> bool {
         if let Some(valid) = self.is_valid_leaf(instance) {
             return valid;
@@ -307,7 +343,7 @@ impl Judge {
         &self,
         instance: &Value,
         instance_addr: usize,
-        verdicts: &mut AHashMap<(usize, u64), bool>,
+        verdicts: &mut FastPairMap<(usize, u64), bool>,
     ) -> bool {
         match &self.kind {
             JudgeKind::Bool(value) => *value,
@@ -404,37 +440,60 @@ impl Judge {
         properties: &[(String, Rc<Self>)],
         additional_properties: Option<&Self>,
         property_names: Option<&Self>,
-        verdicts: &mut AHashMap<(usize, u64), bool>,
+        verdicts: &mut FastPairMap<(usize, u64), bool>,
     ) -> bool {
         let Value::Object(map) = instance else {
             return !require_object;
         };
-        required.iter().all(|name| map.contains_key(name))
-            && properties.iter().all(|(name, child)| {
-                map.get(name).is_none_or(|value| {
-                    child.is_valid_cached(value, std::ptr::from_ref(value).addr(), verdicts)
-                })
+        if !required.iter().all(|name| map.contains_key(name)) {
+            return false;
+        }
+        if let Some(extra) = additional_properties {
+            let valid = map.iter().all(|(name, value)| {
+                let target = properties
+                    .binary_search_by(|(known, _)| known.as_str().cmp(name.as_str()))
+                    .ok()
+                    .and_then(|index| properties.get(index))
+                    .map_or(extra, |(_, child)| child.as_ref());
+                target.is_valid_cached(value, std::ptr::from_ref(value).addr(), verdicts)
+            });
+            if !valid {
+                return false;
+            }
+        } else if map.len() < properties.len() {
+            let valid = map.iter().all(|(name, value)| {
+                properties
+                    .binary_search_by(|(known, _)| known.as_str().cmp(name.as_str()))
+                    .ok()
+                    .and_then(|index| properties.get(index))
+                    .is_none_or(|(_, child)| {
+                        child.is_valid_cached(value, std::ptr::from_ref(value).addr(), verdicts)
+                    })
+            });
+            if !valid {
+                return false;
+            }
+        } else if !properties.iter().all(|(name, child)| {
+            map.get(name).is_none_or(|value| {
+                child.is_valid_cached(value, std::ptr::from_ref(value).addr(), verdicts)
             })
-            && additional_properties.is_none_or(|extra| {
-                map.iter().all(|(name, value)| {
-                    properties.iter().any(|(known, _)| known == name)
-                        || extra.is_valid_cached(value, std::ptr::from_ref(value).addr(), verdicts)
-                })
+        }) {
+            return false;
+        }
+        property_names.is_none_or(|names| {
+            // Ephemeral key values live on the stack and reuse the same address
+            // across iterations, so each key uses a cleared local verdict map.
+            let mut key_verdicts = FastPairMap::default();
+            map.keys().all(|name| {
+                key_verdicts.clear();
+                let key_value = Value::String(name.clone());
+                names.is_valid_cached(
+                    &key_value,
+                    std::ptr::from_ref(&key_value).addr(),
+                    &mut key_verdicts,
+                )
             })
-            && property_names.is_none_or(|names| {
-                // Ephemeral key values live on the stack and reuse the same address
-                // across iterations, so each key uses a cleared local verdict map.
-                let mut key_verdicts = AHashMap::new();
-                map.keys().all(|name| {
-                    key_verdicts.clear();
-                    let key_value = Value::String(name.clone());
-                    names.is_valid_cached(
-                        &key_value,
-                        std::ptr::from_ref(&key_value).addr(),
-                        &mut key_verdicts,
-                    )
-                })
-            })
+        })
     }
 
     fn is_valid_tuple_items(
@@ -444,7 +503,7 @@ impl Judge {
         max_items: Option<usize>,
         items: &[Rc<Self>],
         additional_items: Option<&Self>,
-        verdicts: &mut AHashMap<(usize, u64), bool>,
+        verdicts: &mut FastPairMap<(usize, u64), bool>,
     ) -> bool {
         let Value::Array(elements) = instance else {
             return !require_array;
@@ -579,7 +638,9 @@ pub(crate) struct LintValidators<'a> {
     prefixes: RefCell<AHashMap<usize, Rc<PrefixJudge>>>,
     next_judge_id: Cell<u64>,
     /// Cached verdicts for long-lived immutable lint documents keyed by `(instance_addr, judge_id)`.
-    stable_verdicts: RefCell<AHashMap<(usize, u64), bool>>,
+    stable_verdicts: RefCell<FastPairMap<(usize, u64), bool>>,
+    /// Reused scratch verdict map for ephemeral lint documents (such as created-floor clones).
+    ephemeral_verdicts: RefCell<FastPairMap<(usize, u64), bool>>,
 }
 
 impl<'a> LintValidators<'a> {
@@ -616,6 +677,7 @@ impl<'a> LintValidators<'a> {
             prefixes: RefCell::default(),
             next_judge_id: Cell::new(1),
             stable_verdicts: RefCell::default(),
+            ephemeral_verdicts: RefCell::default(),
         }
     }
 
@@ -626,6 +688,7 @@ impl<'a> LintValidators<'a> {
         self.unshadowed_builtins.get_mut().clear();
         self.parts.get_mut().clear();
         self.stable_verdicts.get_mut().clear();
+        self.ephemeral_verdicts.get_mut().clear();
         self.shadowed_cache.set(None);
     }
 
@@ -638,6 +701,20 @@ impl<'a> LintValidators<'a> {
     ) -> bool {
         let addr = std::ptr::from_ref(instance).addr();
         let mut verdicts = self.stable_verdicts.borrow_mut();
+        validator.evaluate(instance, |judge, instance| {
+            judge.is_valid_cached(instance, addr, &mut verdicts)
+        })
+    }
+
+    /// Evaluates `validator` against an ephemeral lint document, reusing a cleared scratch table.
+    pub(crate) fn is_valid_ephemeral(
+        &self,
+        validator: &ConstraintValidator,
+        instance: &Value,
+    ) -> bool {
+        let addr = std::ptr::from_ref(instance).addr();
+        let mut verdicts = self.ephemeral_verdicts.borrow_mut();
+        verdicts.clear();
         validator.evaluate(instance, |judge, instance| {
             judge.is_valid_cached(instance, addr, &mut verdicts)
         })
@@ -1877,6 +1954,7 @@ fn compile_object_properties_judge<'v, E>(
         };
         compiled_properties.push((name.to_owned(), judge));
     }
+    compiled_properties.sort_by(|left, right| left.0.cmp(&right.0));
     let additional_properties = match compile_optional_judge(additional_properties, compile)? {
         CompiledBranch::Absent => None,
         CompiledBranch::Present(judge) => Some(judge),

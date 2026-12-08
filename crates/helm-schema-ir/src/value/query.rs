@@ -1731,14 +1731,16 @@ impl State {
                 .is_some_and(|path| path.segments().next().is_none())
         {
             let mut members = Vec::new();
-            if let Some(field) = self.lookup_field(value, key)
-                && !field_inputs_with_budget(
+            if let Some(field) = self.lookup_field(value, key) {
+                let mut scratch = InputCollectScratchGuard::take();
+                if !field_inputs_with_budget(
                     &field,
+                    &mut scratch.tables.fields,
                     &mut members,
                     &mut super::work::WorkBudget::new(65_536),
-                )
-            {
-                return Value::influenced(value.inputs(), lost!(flat FieldAccess));
+                ) {
+                    return Value::influenced(value.inputs(), lost!(flat FieldAccess));
+                }
             }
             let erased = if members.is_empty() {
                 self.untouched_map_child_identity(value, key).is_none()
@@ -2588,7 +2590,8 @@ fn field_needs_unknown(field: &Field) -> bool {
 /// dependencies are the objects it may reference, which the caller walks.
 fn collect_object_inputs(
     data: &ObjectData,
-    seen_input_sets: &mut AHashSet<*const BTreeSet<ValuesPath>>,
+    seen_input_sets: &mut QueryGenU64Set,
+    seen_fields: &mut QueryGenU64Set,
     inputs: &mut BTreeSet<ValuesPath>,
     values: &mut Vec<Value>,
     budget: &mut super::work::WorkBudget,
@@ -2598,7 +2601,7 @@ fn collect_object_inputs(
             remainder_inputs(remainder, seen_input_sets, inputs, values, budget)
                 && fields
                     .values()
-                    .all(|field| field_inputs_with_budget(field, values, budget))
+                    .all(|field| field_inputs_with_budget(field, seen_fields, values, budget))
         }
         ObjectData::Strings(slots) => {
             values.extend(slots.iter().cloned());
@@ -2609,7 +2612,8 @@ fn collect_object_inputs(
             reachable: _,
         } => {
             let charged = budget.charge(known.len());
-            if charged && seen_input_sets.insert(Rc::as_ptr(known)) {
+            let key = (Rc::as_ptr(known).addr() as u64).rotate_right(3);
+            if charged && seen_input_sets.insert(key) {
                 inputs.extend(known.iter().cloned());
             }
             charged
@@ -2621,7 +2625,7 @@ fn collect_object_inputs(
 /// Collects a map remainder's dependencies, charging inputs independently of pointer sharing.
 fn remainder_inputs(
     remainder: &super::Remainder,
-    seen: &mut AHashSet<*const BTreeSet<ValuesPath>>,
+    seen: &mut QueryGenU64Set,
     inputs: &mut BTreeSet<ValuesPath>,
     values: &mut Vec<Value>,
     budget: &mut super::work::WorkBudget,
@@ -2644,7 +2648,8 @@ fn remainder_inputs(
         if !budget.charge(known.len()) {
             return false;
         }
-        if seen.insert(Rc::as_ptr(known)) {
+        let key = (Rc::as_ptr(known).addr() as u64).rotate_right(3);
+        if seen.insert(key) {
             inputs.extend(known.iter().cloned());
         }
     }
@@ -2873,13 +2878,18 @@ impl FrozenValue {
                 Some(known)
             }
         };
-        let mut seen_objects = AHashSet::new();
-        let mut seen_values = AHashSet::new();
-        let mut seen_input_sets = AHashSet::new();
+        let mut scratch = InputCollectScratchGuard::take();
+        let InputCollectScratch {
+            objects: seen_objects,
+            values: seen_values,
+            input_sets: seen_input_sets,
+            fields: seen_fields,
+        } = &mut scratch.tables;
         let mut expanded_render_graph = false;
         while !values.is_empty() || !objects.is_empty() {
             while let Some(value) = values.pop() {
-                if !seen_values.insert(Rc::as_ptr(&value.node)) {
+                let value_key = (Rc::as_ptr(&value.node).addr() as u64).rotate_right(3);
+                if !seen_values.insert(value_key) {
                     continue;
                 }
                 if !budget.charge(1) {
@@ -2931,7 +2941,8 @@ impl FrozenValue {
                 }
                 let complete = collect_object_inputs(
                     &object.data,
-                    &mut seen_input_sets,
+                    seen_input_sets,
+                    seen_fields,
                     &mut inputs,
                     &mut values,
                     budget,
@@ -3667,8 +3678,166 @@ fn extend_aliases(
         }
     }
 }
+const QUERY_GEN_RETAIN_CAP: usize = 16_384;
+
+#[derive(Clone, Copy, Default)]
+struct QueryGenSlot {
+    key: u64,
+    generation: u32,
+}
+
+struct QueryGenU64Set {
+    slots: Vec<QueryGenSlot>,
+    generation: u32,
+    len: usize,
+    shift: u32,
+}
+
+impl Default for QueryGenU64Set {
+    fn default() -> Self {
+        Self {
+            slots: Vec::new(),
+            generation: 1,
+            len: 0,
+            shift: 64,
+        }
+    }
+}
+
+impl QueryGenU64Set {
+    #[inline]
+    fn bucket(key: u64, shift: u32) -> usize {
+        usize::try_from(key.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> shift).unwrap_or(0)
+    }
+
+    #[inline]
+    fn clear(&mut self) {
+        if self.len == 0 {
+            return;
+        }
+        self.len = 0;
+        let (next, wrapped) = self.generation.overflowing_add(1);
+        if wrapped || next == 0 {
+            self.slots.fill(QueryGenSlot::default());
+            self.generation = 1;
+        } else {
+            self.generation = next;
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn grow(&mut self) {
+        let new_len = if self.slots.is_empty() {
+            64
+        } else {
+            self.slots.len() * 2
+        };
+        let new_shift = 64 - new_len.trailing_zeros();
+        let mask = new_len - 1;
+        let generation = self.generation;
+        let mut next = vec![QueryGenSlot::default(); new_len];
+        for slot in &self.slots {
+            if slot.generation != generation {
+                continue;
+            }
+            let mut index = Self::bucket(slot.key, new_shift);
+            while let Some(target) = next.get_mut(index) {
+                if target.generation == 0 {
+                    *target = QueryGenSlot {
+                        key: slot.key,
+                        generation: 1,
+                    };
+                    break;
+                }
+                index = (index + 1) & mask;
+            }
+        }
+        self.slots = next;
+        self.generation = 1;
+        self.shift = new_shift;
+    }
+
+    #[inline]
+    fn insert(&mut self, key: u64) -> bool {
+        if self.slots.is_empty() || (self.len + 1) * 2 > self.slots.len() {
+            self.grow();
+        }
+        let mask = self.slots.len() - 1;
+        let generation = self.generation;
+        let mut index = Self::bucket(key, self.shift);
+        loop {
+            let Some(slot) = self.slots.get_mut(index) else {
+                return false;
+            };
+            if slot.generation != generation {
+                *slot = QueryGenSlot { key, generation };
+                self.len += 1;
+                return true;
+            }
+            if slot.key == key {
+                return false;
+            }
+            index = (index + 1) & mask;
+        }
+    }
+}
+
+#[derive(Default)]
+struct InputCollectScratch {
+    objects: QueryGenU64Set,
+    values: QueryGenU64Set,
+    input_sets: QueryGenU64Set,
+    fields: QueryGenU64Set,
+}
+
+thread_local! {
+    static INPUT_COLLECT_SCRATCH: std::cell::RefCell<InputCollectScratch> =
+        std::cell::RefCell::default();
+}
+
+struct InputCollectScratchGuard {
+    tables: InputCollectScratch,
+}
+
+impl InputCollectScratchGuard {
+    fn take() -> Self {
+        let tables = INPUT_COLLECT_SCRATCH
+            .try_with(|cell| {
+                cell.try_borrow_mut()
+                    .map(|mut guard| std::mem::take(&mut *guard))
+                    .unwrap_or_default()
+            })
+            .unwrap_or_default();
+        Self { tables }
+    }
+}
+
+impl Drop for InputCollectScratchGuard {
+    fn drop(&mut self) {
+        let mut tables = std::mem::take(&mut self.tables);
+        for set in [
+            &mut tables.objects,
+            &mut tables.values,
+            &mut tables.input_sets,
+            &mut tables.fields,
+        ] {
+            set.clear();
+            if set.slots.len() > QUERY_GEN_RETAIN_CAP {
+                *set = QueryGenU64Set::default();
+            }
+        }
+        let _ = INPUT_COLLECT_SCRATCH.try_with(|cell| {
+            if let Ok(mut guard) = cell.try_borrow_mut() {
+                *guard = tables;
+            }
+        });
+    }
+}
+
 fn field_inputs_with_budget(
     field: &Field,
+    seen: &mut QueryGenU64Set,
     values: &mut Vec<Value>,
     budget: &mut super::work::WorkBudget,
 ) -> bool {
@@ -3683,14 +3852,44 @@ fn field_inputs_with_budget(
         Field::Absent | Field::Unknown => return budget.charge(1),
         Field::Select {
             decision: _,
+            yes,
+            no,
+        } if !matches!(yes.as_ref(), Field::Select { .. })
+            && !matches!(no.as_ref(), Field::Select { .. }) =>
+        {
+            // Fast path for depth-1 Select leaves without allocating a stack or touching `seen`.
+            // Note the stack loop pops `no` before `yes`, so mirror that order.
+            if !budget.charge(1) {
+                return false;
+            }
+            if !budget.charge(1) {
+                return false;
+            }
+            if let Field::Present(value) = no.as_ref() {
+                values.push(value.clone());
+            }
+            if !std::ptr::eq(yes.as_ref(), no.as_ref()) {
+                if !budget.charge(1) {
+                    return false;
+                }
+                if let Field::Present(value) = yes.as_ref() {
+                    values.push(value.clone());
+                }
+            }
+            return true;
+        }
+        Field::Select {
+            decision: _,
             yes: _,
             no: _,
         } => {}
     }
-    let mut pending = vec![field];
-    let mut seen = AHashSet::new();
+    seen.clear();
+    let mut pending = Vec::with_capacity(8);
+    pending.push(field);
     while let Some(field) = pending.pop() {
-        if !seen.insert(std::ptr::from_ref(field)) {
+        let key = (std::ptr::from_ref(field).addr() as u64).rotate_right(3);
+        if !seen.insert(key) {
             continue;
         }
         if !budget.charge(1) {

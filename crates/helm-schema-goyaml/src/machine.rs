@@ -93,6 +93,18 @@ pub struct ReaderControl {
 }
 
 impl Reader {
+    /// Creates a reader that validates syntax and marks without accumulating scalar text.
+    ///
+    /// Emits the same token/event kinds, marks, and errors as [`Self::default`], leaving
+    /// scalar values empty.
+    #[must_use]
+    pub fn syntax_only() -> Self {
+        Self {
+            scanner: Scanner::syntax_only(),
+            ..Self::default()
+        }
+    }
+
     /// Steps the scanner immediately with one Unicode symbol.
     ///
     /// Ports `readerc.go:91` and `parserc.go:62`, with the raw validator kept separately.
@@ -128,7 +140,8 @@ impl Reader {
             match self.bytes.accept_utf8(character) {
                 Ok(()) => {
                     self.decoded_seen += 1;
-                    self.scan_character(character, observer);
+                    let mut events = Vec::new();
+                    self.scan_character(character, &mut events, observer);
                 }
                 Err(err) => self.validator.invalid = Some(err),
             }
@@ -165,12 +178,32 @@ impl Reader {
                 rest = after_bom;
             }
         }
+        let mut events = Vec::new();
         while !rest.is_empty() {
             if self.validator.committed.is_some() {
                 return self.validator.result();
             }
             if self.validator.active() && self.bytes.utf8_ready() && self.validator.phase < 511 {
                 let max_bytes = 511 - self.validator.phase;
+                let rest_bytes = rest.as_bytes();
+                let limit = max_bytes.min(rest_bytes.len());
+                let ascii_len = rest_bytes
+                    .get(..limit)
+                    .unwrap_or_default()
+                    .iter()
+                    .take_while(|&&byte| is_printable_ascii_yaml(byte))
+                    .count();
+                if ascii_len > 0 {
+                    self.input_seen = true;
+                    self.validator.phase += ascii_len;
+                    self.bytes.accept_ascii_len(ascii_len);
+                    self.decoded_seen += ascii_len;
+                    self.scanner
+                        .push_ascii_slice(rest_bytes.get(..ascii_len).unwrap_or_default());
+                    rest = rest.get(ascii_len..).unwrap_or_default();
+                    self.drain_with(&mut events, observer);
+                    continue;
+                }
                 let mut consumed = 0_usize;
                 let mut invalid_err = None;
                 for character in rest.chars() {
@@ -194,7 +227,7 @@ impl Reader {
                 }
                 if consumed > 0 {
                     rest = rest.get(consumed..).unwrap_or_default();
-                    self.drain(observer);
+                    self.drain_with(&mut events, observer);
                     if let Some(err) = invalid_err {
                         self.validator.invalid = Some(err);
                     }
@@ -224,6 +257,7 @@ impl Reader {
         observer: &mut impl FnMut(Syntax<'_>) -> Result<(), Error>,
     ) -> Result<(), Error> {
         self.validator.result()?;
+        let mut events = Vec::new();
         for &byte in input {
             if self.validator.committed.is_some() {
                 break;
@@ -235,7 +269,7 @@ impl Reader {
                     Ok(characters) => {
                         for character in characters {
                             self.decoded_seen += 1;
-                            self.scan_character(character, observer);
+                            self.scan_character(character, &mut events, observer);
                         }
                     }
                     Err(err) => self.validator.invalid = Some(err),
@@ -243,7 +277,7 @@ impl Reader {
             }
             if self.validator.phase == 512 {
                 self.scanner.close_buffer(self.decoded_seen);
-                self.drain(observer);
+                self.drain_with(&mut events, observer);
                 self.validator.commit()?;
                 if self.validator.committed.is_none() {
                     self.validator.phase = self.bytes.pending_len();
@@ -274,21 +308,23 @@ impl Reader {
         if self.validator.pending.is_some() || self.validator.invalid.is_some() {
             return self.validator.commit();
         }
+        let mut events = Vec::new();
         match self.bytes.finish() {
             Ok(characters) => {
                 for character in characters {
                     self.decoded_seen += 1;
-                    self.scan_character(character, observer);
+                    self.scan_character(character, &mut events, observer);
                 }
             }
             Err(err) => self.validator.invalid = Some(err),
         }
         self.scanner.close_buffer(self.decoded_seen);
         self.scanner.finish_input();
-        self.drain(observer);
+        self.drain_with(&mut events, observer);
         if self.validator.active() {
-            match self.parser.finish() {
-                Ok(events) => self.deliver(&events, observer),
+            events.clear();
+            match self.parser.finish_into(&mut events) {
+                Ok(()) => self.deliver(&events, observer),
                 Err(err) => self.validator.pending = Some(Outcome::Failed(err)),
             }
         }
@@ -399,16 +435,21 @@ impl Reader {
     fn scan_character(
         &mut self,
         character: char,
+        events: &mut Vec<Event>,
         observer: &mut impl FnMut(Syntax<'_>) -> Result<(), Error>,
     ) {
         if self.validator.active() {
             self.scanner.push_input(character);
-            self.drain(observer);
+            self.drain_with(events, observer);
         }
     }
 
     /// Requests tokens in Go's pull order (`parserc.go:46-60`).
-    fn drain(&mut self, observer: &mut impl FnMut(Syntax<'_>) -> Result<(), Error>) {
+    fn drain_with(
+        &mut self,
+        events: &mut Vec<Event>,
+        observer: &mut impl FnMut(Syntax<'_>) -> Result<(), Error>,
+    ) {
         while self.validator.active() {
             match self.scanner.next_token() {
                 Ok(Some(token)) => {
@@ -416,13 +457,172 @@ impl Reader {
                         self.validator.pending = Some(Outcome::Failed(err));
                         break;
                     }
-                    match self.parser.push(token) {
-                        Ok(events) => self.deliver(&events, observer),
+                    events.clear();
+                    match self.parser.push_into(token, events) {
+                        Ok(()) => self.deliver(events, observer),
                         Err(err) => self.validator.pending = Some(Outcome::Failed(err)),
                     }
                 }
                 Ok(None) => break,
                 Err(err) => self.validator.pending = Some(Outcome::Failed(err)),
+            }
+        }
+    }
+
+    /// Supplies all bytes and EOF, delivering owned events to `sink` without cloning payloads.
+    pub(crate) fn read_all_events_owned(
+        &mut self,
+        input: &[u8],
+        sink: &mut impl FnMut(Event) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        self.validator.result()?;
+        let mut events = Vec::new();
+        let mut rest = input;
+        while !rest.is_empty() {
+            if self.validator.committed.is_some() {
+                break;
+            }
+            if self.validator.active() && self.bytes.utf8_ready() && self.validator.phase < 511 {
+                let limit = (511 - self.validator.phase).min(rest.len());
+                let ascii_len = rest
+                    .get(..limit)
+                    .unwrap_or_default()
+                    .iter()
+                    .take_while(|&&byte| is_printable_ascii_yaml(byte))
+                    .count();
+                if ascii_len > 0 {
+                    self.input_seen = true;
+                    self.validator.phase += ascii_len;
+                    self.bytes.accept_ascii_len(ascii_len);
+                    self.decoded_seen += ascii_len;
+                    self.scanner
+                        .push_ascii_slice(rest.get(..ascii_len).unwrap_or_default());
+                    rest = rest.get(ascii_len..).unwrap_or_default();
+                    self.drain_owned(&mut events, sink);
+                    continue;
+                }
+            }
+            let Some((&byte, tail)) = rest.split_first() else {
+                break;
+            };
+            rest = tail;
+            self.input_seen = true;
+            self.validator.phase += 1;
+            if self.validator.invalid.is_none() {
+                match self.bytes.push(byte) {
+                    Ok(characters) => {
+                        for character in characters {
+                            self.decoded_seen += 1;
+                            if self.validator.active() {
+                                self.scanner.push_input(character);
+                                self.drain_owned(&mut events, sink);
+                            }
+                        }
+                    }
+                    Err(err) => self.validator.invalid = Some(err),
+                }
+            }
+            if self.validator.phase == 512 {
+                self.scanner.close_buffer(self.decoded_seen);
+                self.drain_owned(&mut events, sink);
+                self.validator.commit()?;
+                if self.validator.committed.is_none() {
+                    self.validator.phase = self.bytes.pending_len();
+                    self.scanner.open_buffer();
+                }
+            }
+        }
+        self.finish_events_owned(&mut events, sink)
+    }
+
+    fn finish_events_owned(
+        &mut self,
+        events: &mut Vec<Event>,
+        sink: &mut impl FnMut(Event) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        if self.validator.committed.is_some() {
+            return self.validator.result();
+        }
+        if !self.input_seen {
+            self.bytes.assume_utf8();
+            self.input_seen = true;
+            self.validator.phase += 1;
+            self.bytes.accept_ascii_len(1);
+            self.decoded_seen += 1;
+            if self.validator.active() {
+                self.scanner.push_input('\n');
+                self.drain_owned(events, sink);
+            }
+        }
+        if self.validator.pending.is_some() || self.validator.invalid.is_some() {
+            return self.validator.commit();
+        }
+        match self.bytes.finish() {
+            Ok(characters) => {
+                for character in characters {
+                    self.decoded_seen += 1;
+                    if self.validator.active() {
+                        self.scanner.push_input(character);
+                        self.drain_owned(events, sink);
+                    }
+                }
+            }
+            Err(err) => self.validator.invalid = Some(err),
+        }
+        self.scanner.close_buffer(self.decoded_seen);
+        self.scanner.finish_input();
+        self.drain_owned(events, sink);
+        if self.validator.active() {
+            events.clear();
+            match self.parser.finish_into(events) {
+                Ok(()) => self.deliver_owned(events, sink),
+                Err(err) => self.validator.pending = Some(Outcome::Failed(err)),
+            }
+        }
+        self.validator.commit()
+    }
+
+    fn drain_owned(
+        &mut self,
+        events: &mut Vec<Event>,
+        sink: &mut impl FnMut(Event) -> Result<(), Error>,
+    ) {
+        while self.validator.active() {
+            match self.scanner.next_token() {
+                Ok(Some(token)) => {
+                    events.clear();
+                    match self.parser.push_into(token, events) {
+                        Ok(()) => self.deliver_owned(events, sink),
+                        Err(err) => self.validator.pending = Some(Outcome::Failed(err)),
+                    }
+                }
+                Ok(None) => break,
+                Err(err) => self.validator.pending = Some(Outcome::Failed(err)),
+            }
+        }
+    }
+
+    fn deliver_owned(
+        &mut self,
+        events: &mut Vec<Event>,
+        sink: &mut impl FnMut(Event) -> Result<(), Error>,
+    ) {
+        for event in events.drain(..) {
+            if !self.validator.active() {
+                break;
+            }
+            let end_mark = matches!(
+                event.kind,
+                EventKind::DocumentEnd { .. } | EventKind::StreamEnd
+            )
+            .then_some(event.end);
+            if let Err(err) = sink(event) {
+                self.validator.pending = Some(Outcome::Failed(err));
+                break;
+            }
+            if let Some(end) = end_mark {
+                self.document_end = Some(end);
+                self.validator.pending = Some(Outcome::Done);
             }
         }
     }
@@ -449,6 +649,12 @@ impl Reader {
             }
         }
     }
+}
+
+/// Whether `byte` is an ASCII byte permitted verbatim by go-yaml's UTF-8 reader.
+#[inline]
+fn is_printable_ascii_yaml(byte: u8) -> bool {
+    matches!(byte, 0x09 | 0x0a | 0x0d | 0x20..=0x7e)
 }
 
 /// Adapts an event sink to a syntax observer that ignores tokens.

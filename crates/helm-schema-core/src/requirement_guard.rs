@@ -112,9 +112,46 @@ impl RequirementGuard {
     #[must_use]
     pub fn map_value_paths(mut self, map: &mut impl FnMut(ValuesPath) -> ValuesPath) -> Self {
         for node in &mut self.decisions {
-            node.test = node.test.clone().map_value_paths(map);
+            node.test = node.test.clone().map_value_paths_changed(map).0;
         }
         self
+    }
+
+    /// Maps every tested path, returning `None` when every decision test is unchanged.
+    #[must_use]
+    pub(crate) fn map_value_paths_if_changed(
+        &self,
+        map: &mut impl FnMut(ValuesPath) -> ValuesPath,
+    ) -> Option<Self> {
+        let mut decisions: Option<Vec<RequirementDecision>> = None;
+        for (index, node) in self.decisions.iter().enumerate() {
+            let (mapped_test, changed) = node.test.clone().map_value_paths_changed(map);
+            if changed {
+                let vec = decisions.get_or_insert_with(|| {
+                    let mut prefix = Vec::with_capacity(self.decisions.len());
+                    if let Some(unchanged) = self.decisions.get(..index) {
+                        prefix.extend(unchanged.iter().cloned());
+                    }
+                    prefix
+                });
+                vec.push(RequirementDecision {
+                    test: mapped_test,
+                    when_true: node.when_true,
+                    when_false: node.when_false,
+                });
+            } else if let Some(vec) = &mut decisions {
+                vec.push(RequirementDecision {
+                    test: mapped_test,
+                    when_true: node.when_true,
+                    when_false: node.when_false,
+                });
+            }
+        }
+        decisions.map(|decisions| Self {
+            decisions,
+            root: self.root,
+            projection_exact: self.projection_exact,
+        })
     }
 
     /// Reconstructs the shared Boolean formula without expanding paths.

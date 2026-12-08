@@ -279,4 +279,77 @@ impl ObservedFacts {
             .extend(values_root_helper_includes.iter().cloned());
         self.captures.extend(captures.iter().cloned());
     }
+
+    #[tracing::instrument(skip_all, level = "debug")]
+    pub(crate) fn absorb_owned(&mut self, other: Self) {
+        let Self {
+            type_hints,
+            mut resources,
+            mut shape_erased_paths,
+            range_modes,
+            mut opaque_values_root_paths,
+            mut values_default_sources,
+            mut activated_values_default_sources,
+            mut values_root_overlays,
+            mut activated_values_root_overlays,
+            mut values_root_helper_includes,
+            mut captures,
+            mut consumptions,
+        } = other;
+        if self.consumptions.is_empty() && self.consumptions.capacity() < consumptions.len() {
+            self.consumptions = consumptions;
+        } else {
+            self.consumptions.append(&mut consumptions);
+        }
+        append_btree_set(&mut self.resources, &mut resources);
+        if self.type_hints.is_empty() {
+            self.type_hints = type_hints;
+        } else {
+            for (path, mut hints) in type_hints {
+                match self.type_hints.entry(path) {
+                    std::collections::btree_map::Entry::Vacant(slot) => {
+                        slot.insert(hints);
+                    }
+                    std::collections::btree_map::Entry::Occupied(mut slot) => {
+                        slot.get_mut().append(&mut hints);
+                    }
+                }
+            }
+        }
+        append_btree_set(&mut self.shape_erased_paths, &mut shape_erased_paths);
+        self.range_modes.merge_owned(range_modes);
+        append_btree_set(
+            &mut self.opaque_values_root_paths,
+            &mut opaque_values_root_paths,
+        );
+        append_btree_set(
+            &mut self.values_default_sources,
+            &mut values_default_sources,
+        );
+        append_btree_set(
+            &mut self.activated_values_default_sources,
+            &mut activated_values_default_sources,
+        );
+        append_btree_set(&mut self.values_root_overlays, &mut values_root_overlays);
+        append_btree_set(
+            &mut self.activated_values_root_overlays,
+            &mut activated_values_root_overlays,
+        );
+        append_btree_set(
+            &mut self.values_root_helper_includes,
+            &mut values_root_helper_includes,
+        );
+        append_btree_set(&mut self.captures, &mut captures);
+    }
+}
+
+fn append_btree_set<T: Ord>(target: &mut BTreeSet<T>, source: &mut BTreeSet<T>) {
+    if source.is_empty() {
+        return;
+    }
+    if target.is_empty() {
+        std::mem::swap(target, source);
+    } else {
+        target.append(source);
+    }
 }

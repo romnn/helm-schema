@@ -18,7 +18,6 @@ pub(crate) fn collect_manifest_contract_for_charts(
     charts: &[chart::ChartContext],
     symbolic_context: &SymbolicIrContext,
 ) -> EngineResult<ManifestContractAnalysis> {
-    let mut contract = ContractIr::default();
     let mut local_resource_schemas = Vec::new();
     let mut graph = Vec::new();
     let mut loaded = Vec::new();
@@ -73,11 +72,10 @@ pub(crate) fn collect_manifest_contract_for_charts(
         })
         .collect();
     let GraphContracts {
-        files: contracts,
+        files: mut contracts,
         startup,
     } = symbolic_context.generate_contract_irs_for_render_graph(&sources, &graph);
-    contract.append(startup);
-    for (file, mut manifest_contract) in files.iter().zip(contracts) {
+    for (file, manifest_contract) in files.iter().zip(&mut contracts) {
         // NOTES and other non-YAML templates execute in the same schedule, but their text is
         // not a YAML manifest.
         if file.textual {
@@ -90,6 +88,10 @@ pub(crate) fn collect_manifest_contract_for_charts(
             ));
         }
         manifest_contract.project_dependency_global_contracts(file.values_prefix);
+    }
+    let mut contract = startup;
+    contract.reserve_for_append(&contracts);
+    for manifest_contract in contracts {
         contract.append(manifest_contract);
     }
     Ok(ManifestContractAnalysis {

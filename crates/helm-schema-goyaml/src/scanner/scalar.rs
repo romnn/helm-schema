@@ -183,29 +183,22 @@ impl ScannerCore {
                             self.end_plain(scalar);
                             return Ok(Step::Done);
                         }
-                        if scalar.leading_blanks {
-                            fold(
-                                &mut scalar.text,
-                                &mut scalar.leading_break,
-                                &mut scalar.trailing_breaks,
-                            );
+                        if self.syntax_only {
                             scalar.leading_blanks = false;
-                        } else if !scalar.whitespaces.is_empty() {
-                            scalar.text.push_str(&scalar.whitespaces);
-                            scalar.whitespaces.clear();
-                        }
-                        scalar.text.push(self.skip());
-                        // Consume contiguous non-blank plain characters in a tight inner loop.
-                        while self.available(2) {
-                            let next = self.peek(0);
-                            if is_blankz(next)
-                                || next == ':' && is_blankz(self.peek(1))
-                                || self.flow_level > 0
-                                    && matches!(next, ',' | '?' | '[' | ']' | '{' | '}')
-                            {
-                                break;
+                            self.skip_plain_run();
+                        } else {
+                            if scalar.leading_blanks {
+                                fold(
+                                    &mut scalar.text,
+                                    &mut scalar.leading_break,
+                                    &mut scalar.trailing_breaks,
+                                );
+                                scalar.leading_blanks = false;
+                            } else if !scalar.whitespaces.is_empty() {
+                                scalar.text.push_str(&scalar.whitespaces);
+                                scalar.whitespaces.clear();
                             }
-                            scalar.text.push(self.skip());
+                            self.read_plain_run(&mut scalar.text);
                         }
                         scalar.end = self.mark;
                     } else if is_blank(character) || is_break(character) {
@@ -225,7 +218,7 @@ impl ScannerCore {
                                 self.error("found a tab character that violates indentation")
                             );
                         }
-                        if scalar.leading_blanks {
+                        if scalar.leading_blanks || self.syntax_only {
                             self.skip();
                         } else {
                             scalar.whitespaces.push(self.skip());
@@ -234,11 +227,16 @@ impl ScannerCore {
                         if !self.available(2) {
                             return Ok(Step::Suspend);
                         }
+                        let line_break = self.line();
                         if scalar.leading_blanks {
-                            scalar.trailing_breaks.push(self.line());
+                            if !self.syntax_only {
+                                scalar.trailing_breaks.push(line_break);
+                            }
                         } else {
-                            scalar.whitespaces.clear();
-                            scalar.leading_break.push(self.line());
+                            if !self.syntax_only {
+                                scalar.whitespaces.clear();
+                                scalar.leading_break.push(line_break);
+                            }
                             scalar.leading_blanks = true;
                         }
                     } else {
@@ -255,6 +253,100 @@ impl ScannerCore {
                     scalar.at = PlainAt::Check;
                 }
             }
+        }
+    }
+
+    #[inline]
+    fn plain_run_prefix_in_front(&self) -> usize {
+        let (front, _) = self.look.as_slices();
+        let in_flow = self.flow_level > 0;
+        let mut count = 0_usize;
+        for pair in front.windows(2) {
+            let [current, next] = *pair else {
+                break;
+            };
+            if is_blankz(current)
+                || current == ':' && is_blankz(next)
+                || in_flow && matches!(current, ',' | '?' | '[' | ']' | '{' | '}')
+            {
+                break;
+            }
+            count += 1;
+        }
+        count
+    }
+
+    fn skip_plain_run(&mut self) {
+        self.skip();
+        if self.fast_lookahead_open() {
+            loop {
+                let count = self.plain_run_prefix_in_front();
+                if count > 0 {
+                    self.skip_batch(count);
+                }
+                if !self.available(2) {
+                    return;
+                }
+                let next = self.peek(0);
+                if is_blankz(next)
+                    || next == ':' && is_blankz(self.peek(1))
+                    || self.flow_level > 0 && matches!(next, ',' | '?' | '[' | ']' | '{' | '}')
+                {
+                    return;
+                }
+                self.skip();
+            }
+        }
+        while self.available(2) {
+            let next = self.peek(0);
+            if is_blankz(next)
+                || next == ':' && is_blankz(self.peek(1))
+                || self.flow_level > 0 && matches!(next, ',' | '?' | '[' | ']' | '{' | '}')
+            {
+                break;
+            }
+            self.skip();
+        }
+    }
+
+    fn read_plain_run(&mut self, text: &mut String) {
+        text.push(self.skip());
+        if self.fast_lookahead_open() {
+            loop {
+                let count = self.plain_run_prefix_in_front();
+                if count > 0 {
+                    let (front, _) = self.look.as_slices();
+                    if let Some(slice) = front.get(..count) {
+                        text.reserve(count);
+                        for &ch in slice {
+                            text.push(ch);
+                        }
+                    }
+                    self.skip_batch(count);
+                }
+                if !self.available(2) {
+                    return;
+                }
+                let next = self.peek(0);
+                if is_blankz(next)
+                    || next == ':' && is_blankz(self.peek(1))
+                    || self.flow_level > 0 && matches!(next, ',' | '?' | '[' | ']' | '{' | '}')
+                {
+                    return;
+                }
+                text.push(self.skip());
+            }
+        }
+        // Consume contiguous non-blank plain characters in a tight inner loop.
+        while self.available(2) {
+            let next = self.peek(0);
+            if is_blankz(next)
+                || next == ':' && is_blankz(self.peek(1))
+                || self.flow_level > 0 && matches!(next, ',' | '?' | '[' | ']' | '{' | '}')
+            {
+                break;
+            }
+            text.push(self.skip());
         }
     }
 
@@ -304,7 +396,9 @@ impl ScannerCore {
                     if scalar.single && character == '\'' && self.peek(1) == '\'' {
                         self.skip();
                         self.skip();
-                        scalar.text.push('\'');
+                        if !self.syntax_only {
+                            scalar.text.push('\'');
+                        }
                     } else if scalar.single && character == '\''
                         || !scalar.single && character == '"'
                     {
@@ -359,7 +453,9 @@ impl ScannerCore {
                             self.skip();
                             self.skip();
                             if let Some(value) = value {
-                                scalar.text.push(value);
+                                if !self.syntax_only {
+                                    scalar.text.push(value);
+                                }
                             } else {
                                 scalar.at = QuotedAt::Hex {
                                     left: match escape {
@@ -373,6 +469,18 @@ impl ScannerCore {
                         }
                     } else if is_blankz(character) {
                         scalar.at = QuotedAt::White;
+                    } else if self.syntax_only {
+                        self.skip();
+                        while self.available(2) {
+                            let next = self.peek(0);
+                            if is_blankz(next)
+                                || scalar.single && next == '\''
+                                || !scalar.single && matches!(next, '"' | '\\')
+                            {
+                                break;
+                            }
+                            self.skip();
+                        }
                     } else {
                         scalar.text.push(self.skip());
                         while self.available(2) {
@@ -397,7 +505,9 @@ impl ScannerCore {
                         let Some(character) = char::from_u32(value) else {
                             return Err(self.error("found invalid Unicode character escape code"));
                         };
-                        scalar.text.push(character);
+                        if !self.syntax_only {
+                            scalar.text.push(character);
+                        }
                         scalar.at = QuotedAt::Text;
                     } else {
                         scalar.at = QuotedAt::Hex {
@@ -408,7 +518,7 @@ impl ScannerCore {
                 }
                 QuotedAt::White => {
                     if is_blank(character) {
-                        if scalar.leading_blanks {
+                        if scalar.leading_blanks || self.syntax_only {
                             self.skip();
                         } else {
                             scalar.whitespaces.push(self.skip());
@@ -417,23 +527,30 @@ impl ScannerCore {
                         if !self.available(2) {
                             return Ok(Step::Suspend);
                         }
+                        let line_break = self.line();
                         if scalar.leading_blanks {
-                            scalar.trailing_breaks.push(self.line());
+                            if !self.syntax_only {
+                                scalar.trailing_breaks.push(line_break);
+                            }
                         } else {
-                            scalar.whitespaces.clear();
-                            scalar.leading_break.push(self.line());
+                            if !self.syntax_only {
+                                scalar.whitespaces.clear();
+                                scalar.leading_break.push(line_break);
+                            }
                             scalar.leading_blanks = true;
                         }
                     } else {
-                        if scalar.leading_blanks {
-                            fold(
-                                &mut scalar.text,
-                                &mut scalar.leading_break,
-                                &mut scalar.trailing_breaks,
-                            );
-                        } else if !scalar.whitespaces.is_empty() {
-                            scalar.text.push_str(&scalar.whitespaces);
-                            scalar.whitespaces.clear();
+                        if !self.syntax_only {
+                            if scalar.leading_blanks {
+                                fold(
+                                    &mut scalar.text,
+                                    &mut scalar.leading_break,
+                                    &mut scalar.trailing_breaks,
+                                );
+                            } else if !scalar.whitespaces.is_empty() {
+                                scalar.text.push_str(&scalar.whitespaces);
+                                scalar.whitespaces.clear();
+                            }
                         }
                         scalar.at = QuotedAt::Check;
                     }
@@ -551,7 +668,10 @@ impl ScannerCore {
                         if !self.available(2) {
                             return Ok(Step::Suspend);
                         }
-                        scalar.trailing_breaks.push(self.line());
+                        let line_break = self.line();
+                        if !self.syntax_only {
+                            scalar.trailing_breaks.push(line_break);
+                        }
                         scalar.end = self.mark;
                         scalar.at = BlockAt::BreakSpaces;
                     } else {
@@ -566,11 +686,13 @@ impl ScannerCore {
                 }
                 BlockAt::ContentStart => {
                     if self.mark.column != scalar.indent || character == '\0' {
-                        if scalar.chomping != -1 {
-                            scalar.text.push_str(&scalar.leading_break);
-                        }
-                        if scalar.chomping == 1 {
-                            scalar.text.push_str(&scalar.trailing_breaks);
+                        if !self.syntax_only {
+                            if scalar.chomping != -1 {
+                                scalar.text.push_str(&scalar.leading_break);
+                            }
+                            if scalar.chomping == 1 {
+                                scalar.text.push_str(&scalar.trailing_breaks);
+                            }
                         }
                         let style = if scalar.literal {
                             ScalarStyle::Literal
@@ -587,27 +709,34 @@ impl ScannerCore {
                         );
                         return Ok(Step::Done);
                     }
-                    let trailing_blank = is_blank(character);
-                    if !scalar.literal
-                        && !scalar.leading_blank
-                        && !trailing_blank
-                        && scalar.leading_break.starts_with('\n')
-                    {
-                        if scalar.trailing_breaks.is_empty() {
-                            scalar.text.push(' ');
+                    if !self.syntax_only {
+                        let trailing_blank = is_blank(character);
+                        if !scalar.literal
+                            && !scalar.leading_blank
+                            && !trailing_blank
+                            && scalar.leading_break.starts_with('\n')
+                        {
+                            if scalar.trailing_breaks.is_empty() {
+                                scalar.text.push(' ');
+                            }
+                        } else {
+                            scalar.text.push_str(&scalar.leading_break);
                         }
-                    } else {
-                        scalar.text.push_str(&scalar.leading_break);
+                        scalar.leading_break.clear();
+                        scalar.text.push_str(&scalar.trailing_breaks);
+                        scalar.trailing_breaks.clear();
+                        scalar.leading_blank = trailing_blank;
                     }
-                    scalar.leading_break.clear();
-                    scalar.text.push_str(&scalar.trailing_breaks);
-                    scalar.trailing_breaks.clear();
-                    scalar.leading_blank = is_blank(character);
                     scalar.at = BlockAt::Content;
                 }
                 BlockAt::Content => {
                     if is_breakz(character) {
                         scalar.at = BlockAt::ContentBreak;
+                    } else if self.syntax_only {
+                        self.skip();
+                        while self.available(1) && !is_breakz(self.peek(0)) {
+                            self.skip();
+                        }
                     } else {
                         scalar.text.push(self.skip());
                         while self.available(1) && !is_breakz(self.peek(0)) {
@@ -617,7 +746,10 @@ impl ScannerCore {
                 }
                 BlockAt::ContentBreak => {
                     if is_break(character) {
-                        scalar.leading_break.push(self.line());
+                        let line_break = self.line();
+                        if !self.syntax_only {
+                            scalar.leading_break.push(line_break);
+                        }
                     }
                     scalar.end = self.mark;
                     scalar.max_indent = 0;

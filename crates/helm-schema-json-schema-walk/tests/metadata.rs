@@ -141,7 +141,16 @@ fn schema_objects_index_and_compact_byte_len_match_full_index() {
                 "items": { "type": ["string", "null"] },
                 "type": "array"
             },
-            "ref_leaf": { "$ref": "#/definitions/foo" }
+            "ref_leaf": { "$ref": "#/definitions/foo" },
+            "ref_ext": { "$ref": "external.json" },
+            "t_null": { "type": "null" },
+            "t_bool": { "type": "boolean" },
+            "t_int": { "type": "integer" },
+            "t_num": { "type": "number" },
+            "t_str": { "type": "string" },
+            "t_arr": { "type": "array" },
+            "t_obj": { "type": "object" },
+            "t_custom": { "type": "custom" }
         }
     });
     let full = SchemaMetadataIndex::new(&schema);
@@ -153,6 +162,15 @@ fn schema_objects_index_and_compact_byte_len_match_full_index() {
         "/properties/nested",
         "/properties/nested/items",
         "/properties/ref_leaf",
+        "/properties/ref_ext",
+        "/properties/t_null",
+        "/properties/t_bool",
+        "/properties/t_int",
+        "/properties/t_num",
+        "/properties/t_str",
+        "/properties/t_arr",
+        "/properties/t_obj",
+        "/properties/t_custom",
     ] {
         let node = schema.pointer(ptr);
         sim_assert_eq!(

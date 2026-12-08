@@ -63,6 +63,9 @@ struct TestedGuardPaths {
     paths: Rc<BTreeSet<ValuesPath>>,
 }
 
+type DependencyGuardIgnoreCache =
+    AHashMap<(CompoundGuardId, usize, usize), AHashMap<ValuesPath, bool>>;
+
 #[derive(Default)]
 struct FloorOverrideCache {
     bases: BTreeMap<BTreeSet<ValuesPath>, Rc<Value>>,
@@ -340,7 +343,7 @@ pub(crate) struct UncoalescedRootGate<'a> {
     floor_prefixes: RefCell<AHashMap<usize, Rc<FloorPrefixFacts>>>,
     floor_overrides: RefCell<FloorOverrideCache>,
     tested_guard_paths: RefCell<AHashMap<CompoundGuardId, TestedGuardPaths>>,
-    dependency_guard_ignores: RefCell<AHashMap<(CompoundGuardId, ValuesPath, usize, usize), bool>>,
+    dependency_guard_ignores: RefCell<DependencyGuardIgnoreCache>,
     floor_validity_holds: RefCell<AHashMap<helm_schema_core::Validity, bool>>,
     floor_compound_holds: RefCell<AHashMap<CompoundGuardId, (ConditionalGuard, bool)>>,
     validity_overlaps_unknown: RefCell<AHashMap<helm_schema_core::Validity, bool>>,
@@ -691,7 +694,9 @@ impl<'a> UncoalescedRootGate<'a> {
         );
         let mut created = Cow::Borrowed(floor.as_ref());
         self.create_requirement_floor_tables(&anchor, guards, &then_value, &mut created);
-        let proof_documents = self.raw_proof_documents(raw, floor.as_ref(), created.as_ref());
+        let created_distinct = matches!(created, Cow::Owned(_));
+        let proof_documents =
+            self.raw_proof_documents(raw, floor.as_ref(), created.as_ref(), created_distinct);
         let instances = self.lint_proof_instances(proof_documents, ancestor, &then_value);
         let then_compiles = instances.is_some();
         let instances = instances.unwrap_or_default();
@@ -765,6 +770,7 @@ impl<'a> UncoalescedRootGate<'a> {
         raw: &'v Value,
         floor: &'v Value,
         created: &'v Value,
+        created_distinct: bool,
     ) -> Vec<(LintProofDocument, &'v Value)>
     where
         'a: 'v,
@@ -776,7 +782,9 @@ impl<'a> UncoalescedRootGate<'a> {
         }
         documents.push((LintProofDocument::Coalesced, self.coalesced_defaults));
         documents.push((LintProofDocument::Floor, floor));
-        documents.push((LintProofDocument::CreatedFloor, created));
+        if created_distinct {
+            documents.push((LintProofDocument::CreatedFloor, created));
+        }
         documents.push((
             LintProofDocument::ProjectedCoalesced,
             self.coalesced_defaults,
@@ -1180,7 +1188,7 @@ impl<'a> UncoalescedRootGate<'a> {
         if stable {
             self.validators.is_valid_stable(validator, instance)
         } else {
-            validator.is_valid(instance)
+            self.validators.is_valid_ephemeral(validator, instance)
         }
     }
 
@@ -1901,8 +1909,13 @@ impl<'a> UncoalescedRootGate<'a> {
             return false;
         }
         let ignores = if let Some(id) = guard_id {
-            let key = (id, path.clone(), composed_addr, runtime_addr);
-            if let Some(&cached) = self.dependency_guard_ignores.borrow().get(&key) {
+            let group_key = (id, composed_addr, runtime_addr);
+            if let Some(&cached) = self
+                .dependency_guard_ignores
+                .borrow()
+                .get(&group_key)
+                .and_then(|by_path| by_path.get(path))
+            {
                 cached
             } else {
                 let result = presence
@@ -1914,7 +1927,9 @@ impl<'a> UncoalescedRootGate<'a> {
                     );
                 self.dependency_guard_ignores
                     .borrow_mut()
-                    .insert(key, result);
+                    .entry(group_key)
+                    .or_default()
+                    .insert(path.clone(), result);
                 result
             }
         } else {
@@ -2142,7 +2157,9 @@ impl<'a> UncoalescedRootGate<'a> {
                 Rc::new(value)
             }
         };
-        for (document, stable) in [(Rc::clone(floor), true), (created, created_stable)] {
+        for (document, stable) in std::iter::once((Rc::clone(floor), true))
+            .chain((!Rc::ptr_eq(&created, floor)).then_some((created, created_stable)))
+        {
             let mut instances = Vec::new();
             collect_anchored_instances(&document, ancestor_segments, &mut instances);
             if self.fails_only_lint(

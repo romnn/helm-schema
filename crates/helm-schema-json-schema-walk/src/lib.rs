@@ -31,25 +31,25 @@ impl Digest128 {
     }
 
     #[inline]
-    fn finish(self) -> u128 {
+    const fn finish(self) -> u128 {
         let mut lo = self.lo ^ (self.hi >> 29);
         let mut hi = self.hi ^ (self.lo >> 31);
         lo = lo.wrapping_mul(MIX_B);
         hi = hi.wrapping_mul(MIX_C);
         lo ^= lo >> 31;
         hi ^= hi >> 27;
-        (u128::from(hi) << 64) | u128::from(lo)
+        ((hi as u128) << 64) | (lo as u128)
     }
 
     #[inline]
-    fn write_u64(&mut self, value: u64) {
+    const fn write_u64(&mut self, value: u64) {
         self.lo = (self.lo ^ value).wrapping_mul(MIX_A);
         self.hi = (self.hi ^ value.rotate_left(27)).wrapping_mul(MIX_B);
     }
 
     #[inline]
-    fn write_tag(&mut self, tag: u8) {
-        self.write_u64(u64::from(tag));
+    const fn write_tag(&mut self, tag: u8) {
+        self.write_u64(tag as u64);
     }
 
     #[inline]
@@ -58,7 +58,7 @@ impl Digest128 {
     }
 
     #[inline]
-    fn write_u128(&mut self, value: u128) {
+    const fn write_u128(&mut self, value: u128) {
         let [
             b0,
             b1,
@@ -82,17 +82,50 @@ impl Digest128 {
     }
 
     #[inline]
+    const fn write_short_tail_const(&mut self, bytes: &[u8]) {
+        match bytes {
+            [b0, b1, b2, b3] => {
+                let half = u32::from_le_bytes([*b0, *b1, *b2, *b3]) as u64;
+                self.write_u64(half | (half << 32));
+            }
+            [b0, b1, b2, b3, b4] => {
+                let head = u32::from_le_bytes([*b0, *b1, *b2, *b3]) as u64;
+                let tail = u32::from_le_bytes([*b1, *b2, *b3, *b4]) as u64;
+                self.write_u64(head | (tail << 32));
+            }
+            [b0, b1, b2, b3, b4, b5] => {
+                let head = u32::from_le_bytes([*b0, *b1, *b2, *b3]) as u64;
+                let tail = u32::from_le_bytes([*b2, *b3, *b4, *b5]) as u64;
+                self.write_u64(head | (tail << 32));
+            }
+            [b0, b1, b2, b3, b4, b5, b6] => {
+                let head = u32::from_le_bytes([*b0, *b1, *b2, *b3]) as u64;
+                let tail = u32::from_le_bytes([*b3, *b4, *b5, *b6]) as u64;
+                self.write_u64(head | (tail << 32));
+            }
+            [b0] => self.write_u64((*b0 as u64) | ((*b0 as u64) << 8) | ((*b0 as u64) << 16)),
+            [b0, b1] => self.write_u64((*b0 as u64) | ((*b1 as u64) << 8) | ((*b1 as u64) << 16)),
+            [b0, b1, b2] => {
+                self.write_u64((*b0 as u64) | ((*b1 as u64) << 8) | ((*b2 as u64) << 16));
+            }
+            _ => {}
+        }
+    }
+
+    #[inline]
     fn write_bytes(&mut self, bytes: &[u8]) {
         let (chunks, rem) = bytes.as_chunks::<8>();
         for &chunk in chunks {
             self.write_u64(u64::from_le_bytes(chunk));
         }
-        if !rem.is_empty() {
-            let mut buf = [0u8; 8];
-            if let Some(dst) = buf.get_mut(..rem.len()) {
-                dst.copy_from_slice(rem);
-            }
-            self.write_u64(u64::from_le_bytes(buf) ^ (u64::try_from(rem.len()).unwrap_or(0) << 56));
+        if let (Some(&head), Some(&tail)) = (rem.first_chunk::<4>(), rem.last_chunk::<4>()) {
+            let word =
+                u64::from(u32::from_le_bytes(head)) | (u64::from(u32::from_le_bytes(tail)) << 32);
+            self.write_u64(word);
+        } else if let (Some(&first), Some(&last)) = (rem.first(), rem.last()) {
+            let mid = rem.get(rem.len() >> 1).copied().unwrap_or(0);
+            let word = u64::from(first) | (u64::from(mid) << 8) | (u64::from(last) << 16);
+            self.write_u64(word);
         }
     }
 
@@ -102,6 +135,42 @@ impl Digest128 {
         self.write_bytes(bytes);
     }
 }
+
+const fn digest_obj1_key_prefix(key: &[u8]) -> Digest128 {
+    let mut digest = Digest128::new();
+    digest.write_tag(5);
+    digest.write_u64(1);
+    digest.write_u64(key.len() as u64);
+    digest.write_short_tail_const(key);
+    digest
+}
+
+const fn digest_type_object_meta(kind: &[u8]) -> SchemaValueMetadata {
+    let mut scalar = Digest128::new();
+    scalar.write_tag(3);
+    scalar.write_u64(kind.len() as u64);
+    scalar.write_short_tail_const(kind);
+    let mut obj = DIGEST_OBJ1_TYPE_PREFIX;
+    obj.write_u128(scalar.finish());
+    SchemaValueMetadata {
+        canonical: CanonicalJsonMetadata {
+            digest: obj.finish(),
+            byte_len: 11 + kind.len(),
+        },
+        contains_unsafe_reference_scope_keyword: false,
+    }
+}
+
+const DIGEST_OBJ1_REF_PREFIX: Digest128 = digest_obj1_key_prefix(b"$ref");
+const DIGEST_OBJ1_TYPE_PREFIX: Digest128 = digest_obj1_key_prefix(b"type");
+
+const META_TYPE_NULL: SchemaValueMetadata = digest_type_object_meta(b"null");
+const META_TYPE_BOOLEAN: SchemaValueMetadata = digest_type_object_meta(b"boolean");
+const META_TYPE_INTEGER: SchemaValueMetadata = digest_type_object_meta(b"integer");
+const META_TYPE_NUMBER: SchemaValueMetadata = digest_type_object_meta(b"number");
+const META_TYPE_STRING: SchemaValueMetadata = digest_type_object_meta(b"string");
+const META_TYPE_ARRAY: SchemaValueMetadata = digest_type_object_meta(b"array");
+const META_TYPE_OBJECT: SchemaValueMetadata = digest_type_object_meta(b"object");
 
 /// Fast non-cryptographic hasher for pointer-address (`usize`) keys inside
 /// transient per-document indices.
@@ -278,6 +347,53 @@ fn value_address(value: &Value) -> usize {
     std::ptr::from_ref(value).addr()
 }
 
+#[inline]
+fn index_single_key_schema_object(key: &str, value: &Value) -> Option<SchemaValueMetadata> {
+    let Value::String(text) = value else {
+        return None;
+    };
+    if key == "$ref" {
+        let mut scalar = Digest128::new();
+        scalar.write_tag(3);
+        scalar.write_sized(text.as_bytes());
+        let mut obj = DIGEST_OBJ1_REF_PREFIX;
+        obj.write_u128(scalar.finish());
+        return Some(SchemaValueMetadata {
+            canonical: CanonicalJsonMetadata {
+                digest: obj.finish(),
+                byte_len: 9 + json_string_len(text),
+            },
+            contains_unsafe_reference_scope_keyword: !is_definition_reference(text),
+        });
+    }
+    if key == "type" {
+        return Some(match text.as_str() {
+            "null" => META_TYPE_NULL,
+            "boolean" => META_TYPE_BOOLEAN,
+            "integer" => META_TYPE_INTEGER,
+            "number" => META_TYPE_NUMBER,
+            "string" => META_TYPE_STRING,
+            "array" => META_TYPE_ARRAY,
+            "object" => META_TYPE_OBJECT,
+            other => {
+                let mut scalar = Digest128::new();
+                scalar.write_tag(3);
+                scalar.write_sized(other.as_bytes());
+                let mut obj = DIGEST_OBJ1_TYPE_PREFIX;
+                obj.write_u128(scalar.finish());
+                SchemaValueMetadata {
+                    canonical: CanonicalJsonMetadata {
+                        digest: obj.finish(),
+                        byte_len: 9 + json_string_len(other),
+                    },
+                    contains_unsafe_reference_scope_keyword: false,
+                }
+            }
+        });
+    }
+    None
+}
+
 fn index_object(
     object: &Map<String, Value>,
     context: SchemaTraversalContext,
@@ -289,6 +405,14 @@ fn index_object(
         context,
         SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray
     );
+    if !store_all
+        && is_schema
+        && object.len() == 1
+        && let Some((key, value)) = object.iter().next()
+        && let Some(meta) = index_single_key_schema_object(key.as_str(), value)
+    {
+        return meta;
+    }
     let mut child_scope = false;
     let mut own_scope = false;
     let canonical = if sorted_maps {
@@ -537,9 +661,17 @@ pub fn compact_json_byte_len(value: &Value) -> usize {
     }
 }
 
+#[inline]
 fn json_string_len(value: &str) -> usize {
+    let bytes = value.as_bytes();
+    if !bytes
+        .iter()
+        .any(|&byte| byte < 0x20 || byte == b'"' || byte == b'\\')
+    {
+        return bytes.len() + 2;
+    }
     let mut len = 2;
-    for byte in value.bytes() {
+    for &byte in bytes {
         len += match byte {
             b'"' | b'\\' | 0x08 | 0x09 | 0x0a | 0x0c | 0x0d => 2,
             0x00..=0x1f => 6,
@@ -556,7 +688,7 @@ fn is_unsafe_scope_entry(key: &str, value: &Value) -> bool {
             if key == "$ref" {
                 value
                     .as_str()
-                    .is_none_or(|reference| parse_definition_reference_parts(reference).is_none())
+                    .is_none_or(|reference| !is_definition_reference(reference))
             } else {
                 matches!(
                     key,
@@ -673,12 +805,37 @@ impl DefinitionsKeyword {
     /// The `$ref` value naming root definition `name`.
     #[must_use]
     pub fn reference(self, name: &str) -> String {
-        DefinitionReference {
-            keyword: self,
-            name: name.to_string(),
-            suffix: String::new(),
+        let prefix = match self {
+            Self::Definitions => "#/definitions/",
+            Self::Defs => "#/$defs/",
+        };
+        let bytes = name.as_bytes();
+        if is_all_plain_def_name(bytes) {
+            let mut out = String::with_capacity(prefix.len() + name.len());
+            out.push_str(prefix);
+            out.push_str(name);
+            return out;
         }
-        .to_reference()
+        if is_all_unencoded_fragment(bytes) {
+            let extra = bytes.iter().filter(|&&b| b == b'/' || b == b'~').count();
+            let mut out = String::with_capacity(prefix.len() + name.len() + extra);
+            out.push_str(prefix);
+            let mut start = 0;
+            for (index, &byte) in bytes.iter().enumerate() {
+                if byte == b'/' || byte == b'~' {
+                    if let Some(chunk) = name.get(start..index) {
+                        out.push_str(chunk);
+                    }
+                    out.push_str(if byte == b'/' { "~1" } else { "~0" });
+                    start = index + 1;
+                }
+            }
+            if let Some(tail) = name.get(start..) {
+                out.push_str(tail);
+            }
+            return out;
+        }
+        format_definition_reference_slow(self, name, "")
     }
 }
 
@@ -698,13 +855,35 @@ impl DefinitionReference {
     /// the fragment percent-encoded where RFC 3986 requires.
     #[must_use]
     pub fn to_reference(&self) -> String {
-        let mut pointer = format!("/{}/", self.keyword.as_str());
-        referencing::write_escaped_str(&mut pointer, &self.name);
-        pointer.push_str(&self.suffix);
-        let mut fragment = fluent_uri::pct_enc::EString::<Fragment>::new();
-        fragment.encode_str::<Fragment>(&pointer);
-        format!("#{}", fragment.as_str())
+        if is_all_plain_def_name(self.name.as_bytes())
+            && self.suffix.bytes().all(is_unencoded_fragment_byte)
+        {
+            let prefix = match self.keyword {
+                DefinitionsKeyword::Definitions => "#/definitions/",
+                DefinitionsKeyword::Defs => "#/$defs/",
+            };
+            let mut out = String::with_capacity(prefix.len() + self.name.len() + self.suffix.len());
+            out.push_str(prefix);
+            out.push_str(&self.name);
+            out.push_str(&self.suffix);
+            return out;
+        }
+        format_definition_reference_slow(self.keyword, &self.name, &self.suffix)
     }
+}
+
+#[cold]
+fn format_definition_reference_slow(
+    keyword: DefinitionsKeyword,
+    name: &str,
+    suffix: &str,
+) -> String {
+    let mut pointer = format!("/{}/", keyword.as_str());
+    referencing::write_escaped_str(&mut pointer, name);
+    pointer.push_str(suffix);
+    let mut fragment = fluent_uri::pct_enc::EString::<Fragment>::new();
+    fragment.encode_str::<Fragment>(&pointer);
+    format!("#{}", fragment.as_str())
 }
 
 /// Borrowed view of a parsed local definition reference, avoiding heap
@@ -719,30 +898,67 @@ pub struct DefinitionReferenceParts<'a> {
     pub suffix: Cow<'a, str>,
 }
 
+const DEFINITIONS_PREFIX_HEAD: [u8; 8] = *b"#/defini";
+const DEFINITIONS_PREFIX_TAIL: [u8; 8] = *b"nitions/";
+const DEFS_PREFIX_BYTES: [u8; 8] = *b"#/$defs/";
+
+#[inline]
+fn strip_definitions_prefix(reference: &str) -> Option<(DefinitionsKeyword, &str)> {
+    let bytes = reference.as_bytes();
+    let &head = bytes.first_chunk::<8>()?;
+    if head == DEFINITIONS_PREFIX_HEAD
+        && bytes.get(6..14) == Some(DEFINITIONS_PREFIX_TAIL.as_slice())
+        && let Some(rest) = reference.get(14..)
+    {
+        return Some((DefinitionsKeyword::Definitions, rest));
+    }
+    if head == DEFS_PREFIX_BYTES
+        && let Some(rest) = reference.get(8..)
+    {
+        return Some((DefinitionsKeyword::Defs, rest));
+    }
+    None
+}
+
+#[inline]
+fn is_definition_reference(reference: &str) -> bool {
+    if let Some((_, rest)) = strip_definitions_prefix(reference)
+        && is_all_unencoded_fragment(rest.as_bytes())
+    {
+        return true;
+    }
+    parse_definition_reference_parts_slow(reference).is_some()
+}
+
 /// Parses a local definition reference without allocating on plain unescaped
-/// `#/definitions/<name>` and `#/$defs/<name>` pointers.
+/// `#/definitions/<name>` and `#/$defs/<name>` pointers (with or without a plain suffix).
 #[must_use]
 #[inline]
 pub fn parse_definition_reference_parts(reference: &str) -> Option<DefinitionReferenceParts<'_>> {
-    // Fast path: plain unescaped `#/definitions/<name>` or `#/$defs/<name>` with no suffix.
-    let bytes = reference.as_bytes();
-    if bytes.len() >= 8 && bytes.first() == Some(&b'#') && bytes.get(1) == Some(&b'/') {
-        let matched = match bytes.get(2) {
-            Some(&b'd') => reference
-                .strip_prefix("#/definitions/")
-                .map(|rest| (DefinitionsKeyword::Definitions, rest)),
-            Some(&b'$') => reference
-                .strip_prefix("#/$defs/")
-                .map(|rest| (DefinitionsKeyword::Defs, rest)),
-            _ => None,
-        };
-        if let Some((keyword, rest)) = matched
-            && rest.bytes().all(is_plain_def_name_byte)
-        {
+    // Fast path: unencoded RFC 3986 `#/definitions/<name>` or `#/$defs/<name>` (with optional suffix).
+    if let Some((keyword, rest)) = strip_definitions_prefix(reference) {
+        let flags = classify_def_rest(rest.as_bytes());
+        if (flags & PLAIN_NAME_BIT) != 0 {
             return Some(DefinitionReferenceParts {
                 keyword,
                 name: Cow::Borrowed(rest),
                 suffix: Cow::Borrowed(""),
+            });
+        }
+        if (flags & FRAGMENT_BIT) != 0 {
+            let (token, suffix) = match rest.as_bytes().iter().position(|&b| b == b'/') {
+                Some(slash) => rest.split_at_checked(slash).unwrap_or((rest, "")),
+                None => (rest, ""),
+            };
+            let name = if token.as_bytes().contains(&b'~') {
+                Cow::Owned(referencing::unescape_segment(token).into_owned())
+            } else {
+                Cow::Borrowed(token)
+            };
+            return Some(DefinitionReferenceParts {
+                keyword,
+                name,
+                suffix: Cow::Borrowed(suffix),
             });
         }
     }
@@ -818,83 +1034,94 @@ fn decoded_local_reference_fragment(reference: &str) -> Option<Cow<'_, str>> {
 const FRAGMENT_BIT: u8 = 1;
 const PLAIN_NAME_BIT: u8 = 2;
 
-const fn fragment_byte_flags(byte: u8) -> u8 {
-    let is_frag = matches!(
-        byte,
-        b'0'..=b'9'
-            | b'A'..=b'Z'
-            | b'a'..=b'z'
-            | b'-'
-            | b'.'
-            | b'_'
-            | b'~'
-            | b'!'
-            | b'$'
-            | b'&'
-            | b'\''
-            | b'('
-            | b')'
-            | b'*'
-            | b'+'
-            | b','
-            | b';'
-            | b'='
-            | b':'
-            | b'@'
-            | b'/'
-            | b'?'
-    );
-    if is_frag {
-        if byte != b'/' && byte != b'~' {
-            FRAGMENT_BIT | PLAIN_NAME_BIT
-        } else {
-            FRAGMENT_BIT
-        }
-    } else {
-        0
-    }
+const fn fragment_table() -> [u8; 256] {
+    const P: u8 = FRAGMENT_BIT | PLAIN_NAME_BIT;
+    const F: u8 = FRAGMENT_BIT;
+    // RFC 3986 fragment bytes (`F`) and plain unescaped JSON Pointer token bytes (`P`).
+    // Row = high nibble (0x00..0xF0), col = low nibble (0x0..0xF).
+    // 0x00..0x1F: control chars -> 0
+    // 0x20..0x2F: SP ! " # $ % & ' ( ) * + , - . /
+    //             0  P 0 0 P 0 P P P P P P P P P F
+    // 0x30..0x3F: 0-9 : ; < = > ?
+    //             P*10 P P 0 P 0 P
+    // 0x40..0x4F: @ A-O -> P*16
+    // 0x50..0x5F: P-Z [ \ ] ^ _ -> P*11 0 0 0 0 P
+    // 0x60..0x6F: ` a-o -> 0 P*15
+    // 0x70..0x7F: p-z { | } ~ DEL -> P*11 0 0 0 F 0
+    [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // 0x00..0x0F
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // 0x10..0x1F
+        0, P, 0, 0, P, 0, P, P, P, P, P, P, P, P, P, F, // 0x20..0x2F
+        P, P, P, P, P, P, P, P, P, P, P, P, 0, P, 0, P, // 0x30..0x3F
+        P, P, P, P, P, P, P, P, P, P, P, P, P, P, P, P, // 0x40..0x4F
+        P, P, P, P, P, P, P, P, P, P, P, 0, 0, 0, 0, P, // 0x50..0x5F
+        0, P, P, P, P, P, P, P, P, P, P, P, P, P, P, P, // 0x60..0x6F
+        P, P, P, P, P, P, P, P, P, P, P, 0, 0, 0, F, 0, // 0x70..0x7F
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // 0x80..0x8F
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // 0x90..0x9F
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // 0xA0..0xAF
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // 0xB0..0xBF
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // 0xC0..0xCF
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // 0xD0..0xDF
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // 0xE0..0xEF
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // 0xF0..0xFF
+    ]
 }
 
-const fn ascii_bitmask(bit: u8, high_half: bool) -> u64 {
-    let base = if high_half { 64u8 } else { 0u8 };
-    let mut mask = 0u64;
-    let mut offset = 0u8;
-    while offset < 64 {
-        if fragment_byte_flags(base + offset) & bit != 0 {
-            mask |= 1u64 << offset;
-        }
-        offset += 1;
-    }
-    mask
-}
-
-const FRAGMENT_LO_MASK: u64 = ascii_bitmask(FRAGMENT_BIT, false);
-const FRAGMENT_HI_MASK: u64 = ascii_bitmask(FRAGMENT_BIT, true);
-const PLAIN_NAME_LO_MASK: u64 = ascii_bitmask(PLAIN_NAME_BIT, false);
-const PLAIN_NAME_HI_MASK: u64 = ascii_bitmask(PLAIN_NAME_BIT, true);
+const FRAGMENT_TABLE: [u8; 256] = fragment_table();
 
 /// Whether `byte` may appear unencoded in an RFC 3986 fragment: an
 /// unreserved or sub-delimiter character, `:`, `@`, `/` or `?`.
 #[inline]
-const fn is_unencoded_fragment_byte(byte: u8) -> bool {
-    if byte < 64 {
-        (FRAGMENT_LO_MASK >> byte) & 1 != 0
-    } else if byte < 128 {
-        (FRAGMENT_HI_MASK >> (byte - 64)) & 1 != 0
-    } else {
-        false
-    }
+fn is_unencoded_fragment_byte(byte: u8) -> bool {
+    FRAGMENT_TABLE.get(usize::from(byte)).copied().unwrap_or(0) & FRAGMENT_BIT != 0
 }
 
 #[inline]
-const fn is_plain_def_name_byte(byte: u8) -> bool {
-    if byte < 64 {
-        (PLAIN_NAME_LO_MASK >> byte) & 1 != 0
-    } else if byte < 128 {
-        (PLAIN_NAME_HI_MASK >> (byte - 64)) & 1 != 0
-    } else {
-        false
+fn classify_def_rest(bytes: &[u8]) -> u8 {
+    let (chunks, tail) = bytes.as_chunks::<8>();
+    let mut acc = PLAIN_NAME_BIT | FRAGMENT_BIT;
+    for &[b0, b1, b2, b3, b4, b5, b6, b7] in chunks {
+        let f0 = FRAGMENT_TABLE.get(usize::from(b0)).copied().unwrap_or(0);
+        let f1 = FRAGMENT_TABLE.get(usize::from(b1)).copied().unwrap_or(0);
+        let f2 = FRAGMENT_TABLE.get(usize::from(b2)).copied().unwrap_or(0);
+        let f3 = FRAGMENT_TABLE.get(usize::from(b3)).copied().unwrap_or(0);
+        let f4 = FRAGMENT_TABLE.get(usize::from(b4)).copied().unwrap_or(0);
+        let f5 = FRAGMENT_TABLE.get(usize::from(b5)).copied().unwrap_or(0);
+        let f6 = FRAGMENT_TABLE.get(usize::from(b6)).copied().unwrap_or(0);
+        let f7 = FRAGMENT_TABLE.get(usize::from(b7)).copied().unwrap_or(0);
+        acc &= (f0 & f1) & (f2 & f3) & (f4 & f5) & (f6 & f7);
     }
+    for &b in tail {
+        acc &= FRAGMENT_TABLE.get(usize::from(b)).copied().unwrap_or(0);
+    }
+    acc
+}
+
+#[inline]
+fn is_all_plain_def_name(bytes: &[u8]) -> bool {
+    (classify_def_rest(bytes) & PLAIN_NAME_BIT) != 0
+}
+
+#[inline]
+fn is_all_unencoded_fragment(bytes: &[u8]) -> bool {
+    let (chunks, tail) = bytes.as_chunks::<8>();
+    let mut acc = FRAGMENT_BIT;
+    for &[b0, b1, b2, b3, b4, b5, b6, b7] in chunks {
+        let f0 = FRAGMENT_TABLE.get(usize::from(b0)).copied().unwrap_or(0);
+        let f1 = FRAGMENT_TABLE.get(usize::from(b1)).copied().unwrap_or(0);
+        let f2 = FRAGMENT_TABLE.get(usize::from(b2)).copied().unwrap_or(0);
+        let f3 = FRAGMENT_TABLE.get(usize::from(b3)).copied().unwrap_or(0);
+        let f4 = FRAGMENT_TABLE.get(usize::from(b4)).copied().unwrap_or(0);
+        let f5 = FRAGMENT_TABLE.get(usize::from(b5)).copied().unwrap_or(0);
+        let f6 = FRAGMENT_TABLE.get(usize::from(b6)).copied().unwrap_or(0);
+        let f7 = FRAGMENT_TABLE.get(usize::from(b7)).copied().unwrap_or(0);
+        acc &= (f0 & f1) & (f2 & f3) & (f4 & f5) & (f6 & f7);
+    }
+    for &b in tail {
+        acc &= FRAGMENT_TABLE.get(usize::from(b)).copied().unwrap_or(0);
+    }
+    acc != 0
 }
 
 /// Describes how a JSON value is interpreted while traversing a schema.
@@ -912,74 +1139,104 @@ pub enum SchemaTraversalContext {
     Data,
 }
 
+const KEYWORD_CONTEXT_TABLE: [(&str, SchemaTraversalContext); 64] = {
+    use SchemaTraversalContext::{Data, Ref, Schema, SchemaArray, SchemaMapValues};
+    const E: (&str, SchemaTraversalContext) = ("", Data);
+    [
+        E,                                      // 0
+        E,                                      // 1
+        ("$ref", Ref),                          // 2
+        E,                                      // 3
+        ("anyOf", SchemaArray),                 // 4
+        E,                                      // 5
+        ("patternProperties", SchemaMapValues), // 6
+        E,                                      // 7
+        E,                                      // 8
+        E,                                      // 9
+        ("else", Schema),                       // 10
+        E,                                      // 11
+        ("definitions", SchemaMapValues),       // 12
+        ("dependencies", SchemaMapValues),      // 13
+        E,                                      // 14
+        E,                                      // 15
+        ("contains", Schema),                   // 16
+        ("dependentSchemas", SchemaMapValues),  // 17
+        E,                                      // 18
+        ("contentSchema", Schema),              // 19
+        E,                                      // 20
+        E,                                      // 21
+        E,                                      // 22
+        E,                                      // 23
+        ("unevaluatedItems", Schema),           // 24
+        ("if", Schema),                         // 25
+        ("oneOf", SchemaArray),                 // 26
+        E,                                      // 27
+        E,                                      // 28
+        ("unevaluatedProperties", Schema),      // 29
+        E,                                      // 30
+        E,                                      // 31
+        E,                                      // 32
+        E,                                      // 33
+        E,                                      // 34
+        ("not", Schema),                        // 35
+        E,                                      // 36
+        E,                                      // 37
+        E,                                      // 38
+        E,                                      // 39
+        E,                                      // 40
+        ("properties", SchemaMapValues),        // 41
+        ("prefixItems", SchemaArray),           // 42
+        E,                                      // 43
+        ("propertyNames", Schema),              // 44
+        ("items", Schema),                      // 45
+        E,                                      // 46
+        ("additionalItems", Schema),            // 47
+        ("allOf", SchemaArray),                 // 48
+        E,                                      // 49
+        E,                                      // 50
+        E,                                      // 51
+        ("additionalProperties", Schema),       // 52
+        E,                                      // 53
+        ("then", Schema),                       // 54
+        E,                                      // 55
+        E,                                      // 56
+        E,                                      // 57
+        E,                                      // 58
+        E,                                      // 59
+        ("$defs", SchemaMapValues),             // 60
+        E,                                      // 61
+        E,                                      // 62
+        E,                                      // 63
+    ]
+};
+
 /// Returns the traversal context for a JSON Schema keyword's value.
 #[must_use]
 #[inline]
 pub fn schema_child_context_for_keyword(key: &str) -> SchemaTraversalContext {
-    match key.as_bytes().first() {
-        Some(&b'a') => match key {
-            "allOf" | "anyOf" => SchemaTraversalContext::SchemaArray,
-            "additionalProperties" | "additionalItems" => SchemaTraversalContext::Schema,
-            _ => SchemaTraversalContext::Data,
-        },
-        Some(&b'p') => match key {
-            "properties" | "patternProperties" => SchemaTraversalContext::SchemaMapValues,
-            "prefixItems" => SchemaTraversalContext::SchemaArray,
-            "propertyNames" => SchemaTraversalContext::Schema,
-            _ => SchemaTraversalContext::Data,
-        },
-        Some(&b'$') => match key {
-            "$ref" => SchemaTraversalContext::Ref,
-            "$defs" => SchemaTraversalContext::SchemaMapValues,
-            _ => SchemaTraversalContext::Data,
-        },
-        Some(&b'i') => match key {
-            "if" | "items" => SchemaTraversalContext::Schema,
-            _ => SchemaTraversalContext::Data,
-        },
-        Some(&b't') => {
-            if key == "then" {
-                SchemaTraversalContext::Schema
-            } else {
-                SchemaTraversalContext::Data
-            }
-        }
-        Some(&b'e') => {
-            if key == "else" {
-                SchemaTraversalContext::Schema
-            } else {
-                SchemaTraversalContext::Data
-            }
-        }
-        Some(&b'n') => {
-            if key == "not" {
-                SchemaTraversalContext::Schema
-            } else {
-                SchemaTraversalContext::Data
-            }
-        }
-        Some(&b'd') => match key {
-            "definitions" | "dependencies" | "dependentSchemas" => {
-                SchemaTraversalContext::SchemaMapValues
-            }
-            _ => SchemaTraversalContext::Data,
-        },
-        Some(&b'o') => {
-            if key == "oneOf" {
-                SchemaTraversalContext::SchemaArray
-            } else {
-                SchemaTraversalContext::Data
-            }
-        }
-        Some(&b'c') => match key {
-            "contains" | "contentSchema" => SchemaTraversalContext::Schema,
-            _ => SchemaTraversalContext::Data,
-        },
-        Some(&b'u') => match key {
-            "unevaluatedItems" | "unevaluatedProperties" => SchemaTraversalContext::Schema,
-            _ => SchemaTraversalContext::Data,
-        },
-        _ => SchemaTraversalContext::Data,
+    let bytes = key.as_bytes();
+    let len = bytes.len();
+    if !(2..=21).contains(&len) {
+        return SchemaTraversalContext::Data;
+    }
+    let [b0, b1, ..] = bytes else {
+        return SchemaTraversalContext::Data;
+    };
+    let Some(&last) = bytes.last() else {
+        return SchemaTraversalContext::Data;
+    };
+    let idx = (usize::from(*b0)
+        .wrapping_mul(29)
+        .wrapping_add(usize::from(*b1).wrapping_mul(10))
+        .wrapping_add(usize::from(last).wrapping_mul(25))
+        .wrapping_add(len))
+        & 63;
+    if let Some(&(expected, context)) = KEYWORD_CONTEXT_TABLE.get(idx)
+        && expected == key
+    {
+        context
+    } else {
+        SchemaTraversalContext::Data
     }
 }
 

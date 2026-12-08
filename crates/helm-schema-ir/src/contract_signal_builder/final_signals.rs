@@ -1,8 +1,9 @@
 use super::{
-    BTreeMap, BTreeSet, ConditionalGuard, ConditionalOverlayFlavor, ConditionalPathOverlay,
-    ContractPathAccumulator, ContractPathSchemaEvidence, ContractSchemaSignals,
-    ContractValuePathFacts, MetadataFieldKind, PathSchemaFactsAccumulator, ProviderSchemaUse,
-    ValuesPath, collect_paths_with_descendants, record_member_access_implications,
+    AHashMap, BTreeMap, BTreeSet, ConditionalGuard, ConditionalOverlayFlavor,
+    ConditionalPathOverlay, ContractPathAccumulator, ContractPathSchemaEvidence,
+    ContractSchemaSignals, ContractValuePathFacts, MetadataFieldKind, PathSchemaFactsAccumulator,
+    ProviderSchemaUse, ValuesPath, collect_paths_with_descendants,
+    record_member_access_implications,
 };
 
 /// Split an overlay whose provider uses name a values-selected kind into one
@@ -144,7 +145,7 @@ fn kind_selector_path(
 }
 
 pub(super) fn finish_schema_signals(
-    mut paths: BTreeMap<ValuesPath, ContractPathAccumulator>,
+    mut paths: AHashMap<ValuesPath, ContractPathAccumulator>,
     mut terminal_clauses: Vec<Vec<ConditionalGuard>>,
     consumptions: &[crate::value::FrozenConsumption],
     predicate_memo: &helm_schema_core::PredicateMemo,
@@ -189,7 +190,9 @@ pub(super) fn finish_schema_signals(
             .has_string_contract_items = true;
     }
 
-    let schema_evidence_by_value_path = paths
+    let mut ordered_paths: Vec<(ValuesPath, ContractPathAccumulator)> = paths.into_iter().collect();
+    ordered_paths.sort_unstable_by(|left, right| left.0.cmp(&right.0));
+    let schema_evidence_by_value_path = ordered_paths
         .into_iter()
         .map(|(value_path, acc)| {
             let has_descendants = paths_with_referenced_descendants.contains(&value_path);
@@ -212,7 +215,7 @@ pub(super) fn finish_schema_signals(
 }
 
 pub(super) fn path_accumulator<'a>(
-    paths: &'a mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &'a mut AHashMap<ValuesPath, ContractPathAccumulator>,
     path: &ValuesPath,
 ) -> &'a mut ContractPathAccumulator {
     paths.entry(path.clone()).or_default()
@@ -303,6 +306,8 @@ impl ContractPathAccumulator {
         let ContractPathAccumulator {
             referenced,
             guard_predicates,
+            guard_evidence_seen: _,
+            guard_predicates_seen: _,
             facts: mut path_facts,
             requiredness,
             type_hints,

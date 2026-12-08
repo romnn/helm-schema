@@ -456,7 +456,7 @@ impl Guard {
     }
 
     /// Visits every `.Values.*` path referenced by this guard without allocating.
-    pub fn visit_value_paths(&self, visit: &mut impl FnMut(&ValuesPath)) {
+    pub fn visit_value_paths<'a>(&'a self, visit: &mut impl FnMut(&'a ValuesPath)) {
         match self {
             Guard::Truthy { path }
             | Guard::Not { path }
@@ -553,139 +553,182 @@ impl Guard {
 
     /// Rewrite value paths carried by this guard.
     #[must_use]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "keeping the exhaustive path rewrite in one match makes variant coverage auditable"
-    )]
     pub fn map_value_paths<F>(self, map: &mut F) -> Self
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
+        self.map_value_paths_changed(map).0
+    }
+
+    #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "keeping the exhaustive path rewrite in one match makes variant coverage auditable"
+    )]
+    pub(crate) fn map_value_paths_changed<F>(self, map: &mut F) -> (Self, bool)
+    where
+        F: FnMut(ValuesPath) -> ValuesPath,
+    {
         match self {
-            Guard::Truthy { path } => Guard::Truthy {
-                path: map_values_path(&path, map),
-            },
-            Guard::Not { path } => Guard::Not {
-                path: map_values_path(&path, map),
-            },
-            Guard::Eq { path, value } => Guard::Eq {
-                path: map_values_path(&path, map),
-                value,
-            },
-            Guard::NotEq { path, value } => Guard::NotEq {
-                path: map_values_path(&path, map),
-                value,
-            },
-            Guard::Absent { path } => Guard::Absent {
-                path: map_values_path(&path, map),
-            },
+            Guard::Truthy { path } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::Truthy { path }, changed)
+            }
+            Guard::Not { path } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::Not { path }, changed)
+            }
+            Guard::Eq { path, value } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::Eq { path, value }, changed)
+            }
+            Guard::NotEq { path, value } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::NotEq { path, value }, changed)
+            }
+            Guard::Absent { path } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::Absent { path }, changed)
+            }
             Guard::MatchesPattern {
                 path,
                 pattern,
                 templated,
-            } => Guard::MatchesPattern {
-                path: map_values_path(&path, map),
-                pattern,
-                templated,
-            },
+            } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (
+                    Guard::MatchesPattern {
+                        path,
+                        pattern,
+                        templated,
+                    },
+                    changed,
+                )
+            }
             Guard::CollectionPattern {
                 path,
                 domain,
                 quantifier,
                 pattern,
-            } => Guard::CollectionPattern {
-                path: map_values_path(&path, map),
-                domain,
-                quantifier,
-                pattern,
-            },
-            Guard::MatchesValue { path, pattern } => Guard::MatchesValue {
-                path: map_values_path(&path, map),
-                pattern,
-            },
-            Guard::NotMatchesPattern { path, pattern } => Guard::NotMatchesPattern {
-                path: map_values_path(&path, map),
-                pattern,
-            },
-            Guard::RangeKeyEquals { path, key } => Guard::RangeKeyEquals {
-                path: map_values_path(&path, map),
-                key,
-            },
-            Guard::RangeKeyPrefix { path, prefix } => Guard::RangeKeyPrefix {
-                path: map_values_path(&path, map),
-                prefix,
-            },
-            Guard::RangeKeyMatches { path, pattern } => Guard::RangeKeyMatches {
-                path: map_values_path(&path, map),
-                pattern,
-            },
-            Guard::Or { paths } => Guard::Or {
-                paths: paths
+            } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (
+                    Guard::CollectionPattern {
+                        path,
+                        domain,
+                        quantifier,
+                        pattern,
+                    },
+                    changed,
+                )
+            }
+            Guard::MatchesValue { path, pattern } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::MatchesValue { path, pattern }, changed)
+            }
+            Guard::NotMatchesPattern { path, pattern } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::NotMatchesPattern { path, pattern }, changed)
+            }
+            Guard::RangeKeyEquals { path, key } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::RangeKeyEquals { path, key }, changed)
+            }
+            Guard::RangeKeyPrefix { path, prefix } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::RangeKeyPrefix { path, prefix }, changed)
+            }
+            Guard::RangeKeyMatches { path, pattern } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::RangeKeyMatches { path, pattern }, changed)
+            }
+            Guard::Or { paths } => {
+                let mut changed = false;
+                let paths = paths
                     .into_iter()
-                    .map(|path| map_values_path(&path, map))
-                    .collect(),
-            },
-            Guard::AnyOf { alternatives } => Guard::AnyOf {
-                alternatives: map_guard_alternatives(alternatives, map),
-            },
-            Guard::Range { path } => Guard::Range {
-                path: map_values_path(&path, map),
-            },
-            Guard::With { path } => Guard::With {
-                path: map_values_path(&path, map),
-            },
-            Guard::Default { path } => Guard::Default {
-                path: map_values_path(&path, map),
-            },
-            Guard::TypeIs { path, schema_type } => Guard::TypeIs {
-                path: map_values_path(&path, map),
-                schema_type,
-            },
-            Guard::NotTypeIs { path, schema_type } => Guard::NotTypeIs {
-                path: map_values_path(&path, map),
-                schema_type,
-            },
-            Guard::IntGt { path, bound } => Guard::IntGt {
-                path: map_values_path(&path, map),
-                bound,
-            },
-            Guard::IntLt { path, bound } => Guard::IntLt {
-                path: map_values_path(&path, map),
-                bound,
-            },
-            Guard::AtMostOneMember { path } => Guard::AtMostOneMember {
-                path: map_values_path(&path, map),
-            },
-            Guard::MinMembers { path, bound } => Guard::MinMembers {
-                path: map_values_path(&path, map),
-                bound,
-            },
-            Guard::HasKey { path, key } => Guard::HasKey {
-                path: map_values_path(&path, map),
-                key,
-            },
-            Guard::NotHasKey { path, key } => Guard::NotHasKey {
-                path: map_values_path(&path, map),
-                key,
-            },
-            Guard::ContainsEquals { path, value } => Guard::ContainsEquals {
-                path: map_values_path(&path, map),
-                value,
-            },
+                    .map(|path| {
+                        let (mapped, item_changed) = map_values_path_changed(path, map);
+                        changed |= item_changed;
+                        mapped
+                    })
+                    .collect();
+                (Guard::Or { paths }, changed)
+            }
+            Guard::AnyOf { alternatives } => {
+                let (alternatives, changed) = map_guard_alternatives_changed(alternatives, map);
+                (Guard::AnyOf { alternatives }, changed)
+            }
+            Guard::Range { path } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::Range { path }, changed)
+            }
+            Guard::With { path } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::With { path }, changed)
+            }
+            Guard::Default { path } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::Default { path }, changed)
+            }
+            Guard::TypeIs { path, schema_type } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::TypeIs { path, schema_type }, changed)
+            }
+            Guard::NotTypeIs { path, schema_type } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::NotTypeIs { path, schema_type }, changed)
+            }
+            Guard::IntGt { path, bound } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::IntGt { path, bound }, changed)
+            }
+            Guard::IntLt { path, bound } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::IntLt { path, bound }, changed)
+            }
+            Guard::AtMostOneMember { path } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::AtMostOneMember { path }, changed)
+            }
+            Guard::MinMembers { path, bound } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::MinMembers { path, bound }, changed)
+            }
+            Guard::HasKey { path, key } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::HasKey { path, key }, changed)
+            }
+            Guard::NotHasKey { path, key } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::NotHasKey { path, key }, changed)
+            }
+            Guard::ContainsEquals { path, value } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::ContainsEquals { path, value }, changed)
+            }
             Guard::ContainsMemberEquals {
                 path,
                 member,
                 value,
-            } => Guard::ContainsMemberEquals {
-                path: map_values_path(&path, map),
-                member,
-                value,
-            },
-            Guard::ContainsTruthyMember { path, member } => Guard::ContainsTruthyMember {
-                path: map_values_path(&path, map),
-                member,
-            },
-            Guard::Validity(validity) => Guard::Validity(validity.map_value_paths(map)),
+            } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (
+                    Guard::ContainsMemberEquals {
+                        path,
+                        member,
+                        value,
+                    },
+                    changed,
+                )
+            }
+            Guard::ContainsTruthyMember { path, member } => {
+                let (path, changed) = map_values_path_changed(path, map);
+                (Guard::ContainsTruthyMember { path, member }, changed)
+            }
+            Guard::Validity(validity) => {
+                let (validity, changed) = validity.map_value_paths_changed(map);
+                (Guard::Validity(validity), changed)
+            }
         }
     }
 }
@@ -737,24 +780,38 @@ pub(crate) fn guards_cmp(left: &Guard, right: &Guard) -> std::cmp::Ordering {
     }
 }
 
-fn map_values_path<F>(path: &ValuesPath, map: &mut F) -> ValuesPath
+pub(crate) fn map_values_path_changed<F>(path: ValuesPath, map: &mut F) -> (ValuesPath, bool)
 where
     F: FnMut(ValuesPath) -> ValuesPath,
 {
-    map(path.clone())
+    let mapped = map(path.clone());
+    if mapped == path {
+        (path, false)
+    } else {
+        (mapped, true)
+    }
 }
 
-fn map_guard_alternatives<F>(alternatives: Vec<Vec<Guard>>, map: &mut F) -> Vec<Vec<Guard>>
+fn map_guard_alternatives_changed<F>(
+    alternatives: Vec<Vec<Guard>>,
+    map: &mut F,
+) -> (Vec<Vec<Guard>>, bool)
 where
     F: FnMut(ValuesPath) -> ValuesPath,
 {
-    alternatives
+    let mut changed = false;
+    let mapped = alternatives
         .into_iter()
         .map(|alternative| {
             alternative
                 .into_iter()
-                .map(|guard| guard.map_value_paths(map))
+                .map(|guard| {
+                    let (mapped, guard_changed) = guard.map_value_paths_changed(map);
+                    changed |= guard_changed;
+                    mapped
+                })
                 .collect()
         })
-        .collect()
+        .collect();
+    (mapped, changed)
 }

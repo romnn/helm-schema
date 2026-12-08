@@ -187,6 +187,69 @@ impl Tree {
         }
         Ok(())
     }
+
+    /// Builds the node graph in-place from an owned event without cloning scalar payloads.
+    fn event_owned(&mut self, event: Event) -> Result<(), Error> {
+        let (kind, anchor) = match event.kind {
+            EventKind::Scalar {
+                anchor,
+                tag,
+                value,
+                style: _,
+                implicit,
+            } => (
+                NodeKind::Scalar {
+                    tag,
+                    value,
+                    implicit,
+                },
+                anchor,
+            ),
+            EventKind::SequenceStart {
+                anchor,
+                tag: _,
+                implicit: _,
+            } => (NodeKind::Sequence(Vec::new()), anchor),
+            EventKind::MappingStart {
+                anchor,
+                tag: _,
+                implicit: _,
+            } => (NodeKind::Mapping(Vec::new()), anchor),
+            EventKind::Alias(name) => {
+                let target = *self
+                    .anchors
+                    .get(&name)
+                    .ok_or_else(|| decode_error(format!("unknown anchor '{name}' referenced")))?;
+                (NodeKind::Alias { name, target }, String::new())
+            }
+            EventKind::SequenceEnd | EventKind::MappingEnd => {
+                self.stack.pop();
+                return Ok(());
+            }
+            EventKind::StreamStart
+            | EventKind::StreamEnd
+            | EventKind::DocumentStart { implicit: _ }
+            | EventKind::DocumentEnd { implicit: _ } => return Ok(()),
+        };
+        let collection = matches!(kind, NodeKind::Sequence(_) | NodeKind::Mapping(_));
+        let id = self.nodes.len();
+        self.nodes.push(Node { kind });
+        if !anchor.is_empty() {
+            self.anchors.insert(anchor, id);
+        }
+        if let Some(parent) = self.stack.last().and_then(|id| self.nodes.get_mut(*id)) {
+            match &mut parent.kind {
+                NodeKind::Sequence(children) | NodeKind::Mapping(children) => children.push(id),
+                NodeKind::Scalar { .. } | NodeKind::Alias { .. } => {}
+            }
+        } else {
+            self.root = Some(id);
+        }
+        if collection {
+            self.stack.push(id);
+        }
+        Ok(())
+    }
 }
 
 #[derive(Default)]
@@ -1023,4 +1086,20 @@ pub fn read_document(input: &[u8]) -> Result<Document, Error> {
         events,
         end: reader.document_end(),
     })
+}
+
+/// Decodes the first document directly without retaining or cloning its parser event stream.
+pub(crate) fn read_value(input: &[u8]) -> Result<Value, Error> {
+    let mut reader = Reader::default();
+    let mut tree = Tree::default();
+    reader.read_all_events_owned(input, &mut |event| tree.event_owned(event))?;
+    if let Some(root) = tree.root {
+        Decoder {
+            decode_count: 1,
+            ..Decoder::default()
+        }
+        .node(&tree, root)
+    } else {
+        Ok(Value::Null)
+    }
 }

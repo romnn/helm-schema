@@ -27,21 +27,21 @@
 //! mentions them back.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::fmt::Write as _;
+use std::hash::{BuildHasherDefault, Hasher};
 use std::ops::Bound;
 use std::rc::Rc;
 
-use ahash::{AHashMap, AHashSet};
-
 use helm_schema_json_schema_walk::{
     DefinitionReference, DefinitionsKeyword, ReferenceSiblings, SchemaTraversalContext,
-    canonical_json_string, local_reference_fragment, parse_definition_reference,
-    schema_child_context_for_keyword, unescape_json_pointer_segment, visit_subschemas,
-    visit_subschemas_mut,
+    canonical_json_string, local_reference_fragment, map_is_always_sorted,
+    parse_definition_reference, parse_definition_reference_parts, schema_child_context_for_keyword,
+    unescape_json_pointer_segment, visit_subschemas, visit_subschemas_mut,
 };
 use serde_json::{Map, Value};
 
-use crate::{base62, is_nested_resource};
+use crate::{FastStrMap, FastStrSet, base62, is_nested_resource};
 
 /// Keywords whose identifiers or dynamic resolution the short rename does
 /// not model; a document using any of them keeps its names.
@@ -361,7 +361,11 @@ fn rename_in_container(
         }
         *definitions = rekeyed;
     }
-    rewrite_definition_references(schema, keyword, renames);
+    let fast_renames: FastStrMap<&str, (&str, String)> = renames
+        .iter()
+        .map(|(old, new)| (old.as_str(), (new.as_str(), keyword.reference(new))))
+        .collect();
+    rewrite_definition_references(schema, keyword, &fast_renames);
 }
 
 /// Source names: a recorded origin; else the smallest stable source path of
@@ -492,21 +496,24 @@ fn references_by_target<'a>(
     definitions: RootDefinitions<'a>,
 ) -> BTreeMap<&'a str, Vec<(Option<&'a str>, Site<'a>)>> {
     let mut references = BTreeMap::<&str, Vec<(Option<&str>, Site<'_>)>>::new();
+    let def_names: FastStrSet<&str> = definitions.bodies.keys().map(String::as_str).collect();
     let mut containers = vec![(None, schema)];
     for (name, body) in definitions.bodies {
         containers.push((Some(name.as_str()), body));
     }
+    let mut steps = String::new();
+    let mut ctx = CollectReferencesCtx {
+        keyword: definitions.keyword,
+        def_names: &def_names,
+        sorted: map_is_always_sorted(),
+        steps: &mut steps,
+        sites: &mut Vec::new(),
+    };
     for (container, body) in containers {
-        let mut sites = Vec::new();
-        collect_references(
-            body,
-            definitions,
-            container.is_none(),
-            &mut String::new(),
-            None,
-            &mut sites,
-        );
-        for site in sites {
+        ctx.sites.clear();
+        ctx.steps.clear();
+        ctx.collect(body, container.is_none(), None);
+        for site in ctx.sites.drain(..) {
             references
                 .entry(site.target)
                 .or_default()
@@ -628,8 +635,13 @@ fn meaning_name(
         }
         return Some(cut_name(&name));
     }
-    let paths = walk.paths(root);
-    (!paths.is_empty()).then(|| cut_name(&format!("constrains/{}", paths.render())))
+    let mut paths = walk.paths(root);
+    (!paths.is_empty()).then(|| {
+        cut_name(&format!(
+            "constrains/{}",
+            paths.render(&walk.program.paths.texts)
+        ))
+    })
 }
 
 /// Words of a description kept in a leaf name.
@@ -767,10 +779,10 @@ impl<'a> RootDefinitions<'a> {
 /// lookups every naming walk repeats.
 struct DefinitionIndex<'a> {
     keyword: DefinitionsKeyword,
-    bodies: AHashMap<&'a str, (&'a str, &'a Value)>,
-    anonymous: AHashSet<&'a str>,
+    bodies: FastStrMap<&'a str, (&'a str, &'a Value)>,
+    anonymous: FastStrSet<&'a str>,
     /// The root definition each distinct `$ref` text names, if any.
-    references: RefCell<AHashMap<&'a str, Option<(&'a str, &'a Value)>>>,
+    references: RefCell<FastStrMap<&'a str, Option<(&'a str, &'a Value)>>>,
 }
 
 impl<'a> DefinitionIndex<'a> {
@@ -786,7 +798,7 @@ impl<'a> DefinitionIndex<'a> {
                 .map(|(name, body)| (name.as_str(), (name.as_str(), body)))
                 .collect(),
             anonymous: anonymous.keys().map(String::as_str).collect(),
-            references: RefCell::new(AHashMap::new()),
+            references: RefCell::new(FastStrMap::default()),
         }
     }
 
@@ -916,6 +928,37 @@ enum PathStep {
     Required,
 }
 
+#[derive(Default)]
+struct FastStepHasher(u64);
+
+impl Hasher for FastStepHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_u8(&mut self, value: u8) {
+        self.0 = (self.0 ^ u64::from(value)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, value: usize) {
+        let mut h = self.0 ^ u64::try_from(value).unwrap_or(u64::MAX);
+        h = (h ^ (h >> 32)).wrapping_mul(0xd6e8_feb8_6659_fd93);
+        self.0 = h ^ (h >> 32);
+    }
+}
+
+type FastStepMap<V> = HashMap<(PathId, PathStep), V, BuildHasherDefault<FastStepHasher>>;
+
 /// Every values path the walks of one document spell, each text once.
 ///
 /// A path is keyed by its parent and the step below it; two keys that spell
@@ -923,21 +966,23 @@ enum PathStep {
 #[derive(Debug)]
 struct PathTable {
     texts: Vec<Rc<str>>,
-    by_text: AHashMap<Rc<str>, PathId>,
-    steps: AHashMap<(PathId, PathStep), PathId>,
+    by_text: FastStrMap<Rc<str>, PathId>,
+    steps: FastStepMap<PathId>,
     words: Vec<String>,
-    word_ids: AHashMap<String, WordId>,
+    word_ids: FastStrMap<String, WordId>,
 }
 
 impl Default for PathTable {
     fn default() -> Self {
         let root: Rc<str> = Rc::from("");
+        let mut by_text = FastStrMap::default();
+        by_text.insert(Rc::clone(&root), ROOT_PATH);
         Self {
-            texts: vec![Rc::clone(&root)],
-            by_text: AHashMap::from_iter([(root, ROOT_PATH)]),
-            steps: AHashMap::new(),
+            texts: vec![root],
+            by_text,
+            steps: FastStepMap::default(),
             words: Vec::new(),
-            word_ids: AHashMap::new(),
+            word_ids: FastStrMap::default(),
         }
     }
 }
@@ -1002,7 +1047,7 @@ enum DefinitionRoot<'a> {
 /// a path another walk already did.
 struct MeaningProgram<'i, 'a> {
     index: &'i DefinitionIndex<'a>,
-    definition_ids: AHashMap<&'a str, DefinitionId>,
+    definition_ids: FastStrMap<&'a str, DefinitionId>,
     roots: Vec<DefinitionRoot<'a>>,
     nodes: Vec<Rc<MeaningNode>>,
     paths: PathTable,
@@ -1018,7 +1063,7 @@ impl<'i, 'a> MeaningProgram<'i, 'a> {
     fn new(index: &'i DefinitionIndex<'a>) -> Self {
         Self {
             index,
-            definition_ids: AHashMap::new(),
+            definition_ids: FastStrMap::default(),
             roots: Vec::new(),
             nodes: Vec::new(),
             paths: PathTable::default(),
@@ -1155,32 +1200,65 @@ impl<'i, 'a> MeaningProgram<'i, 'a> {
     }
 }
 
-/// The values paths one walk reached, ordered by text.
+/// The values paths one walk reached, ordered by text at render time.
 struct PathSet {
-    texts: BTreeSet<Rc<str>>,
+    ids: Vec<PathId>,
+    /// Populated lazily only when `has_prefix` runs on a large path set.
+    sorted_texts: Option<BTreeSet<Rc<str>>>,
     /// This set's mark in [`MeaningProgram::held_by`].
     mark: usize,
 }
 
 impl PathSet {
     fn len(&self) -> usize {
-        self.texts.len()
+        self.ids.len()
     }
 
     fn is_empty(&self) -> bool {
-        self.texts.is_empty()
+        self.ids.is_empty()
     }
 
     /// Whether a held path starts with `prefix`.
-    fn has_prefix(&self, prefix: &str) -> bool {
-        self.texts
+    fn has_prefix(&mut self, prefix: &str, texts: &[Rc<str>]) -> bool {
+        if let Some(set) = &self.sorted_texts {
+            return set
+                .range::<str, _>((Bound::Included(prefix), Bound::Unbounded))
+                .next()
+                .is_some_and(|text| text.starts_with(prefix));
+        }
+        if self.ids.len() <= 32 {
+            return self
+                .ids
+                .iter()
+                .any(|&id| texts.get(id).is_some_and(|text| text.starts_with(prefix)));
+        }
+        let set: BTreeSet<Rc<str>> = self
+            .ids
+            .iter()
+            .filter_map(|&id| texts.get(id).map(Rc::clone))
+            .collect();
+        let found = set
             .range::<str, _>((Bound::Included(prefix), Bound::Unbounded))
             .next()
-            .is_some_and(|text| text.starts_with(prefix))
+            .is_some_and(|text| text.starts_with(prefix));
+        self.sorted_texts = Some(set);
+        found
     }
 
-    fn render(&self) -> String {
-        render_path_list(self.texts.iter().map(|text| &**text))
+    fn render(&mut self, texts: &[Rc<str>]) -> String {
+        if let Some(set) = &self.sorted_texts {
+            return render_path_list(set.iter().map(|text| &**text));
+        }
+        self.ids.sort_unstable_by(|&left, &right| {
+            let left_text = texts.get(left).map_or("", |text| &**text);
+            let right_text = texts.get(right).map_or("", |text| &**text);
+            left_text.cmp(right_text)
+        });
+        render_path_list(
+            self.ids
+                .iter()
+                .map(|&id| texts.get(id).map_or("", |text| &**text)),
+        )
     }
 }
 
@@ -1208,18 +1286,19 @@ impl<'p, 'i, 'a> MeaningWalk<'p, 'i, 'a> {
         if *schema == Value::Bool(false) {
             return "fail".to_string();
         }
-        let paths = self.paths(node);
+        let mut paths = self.paths(node);
         if paths.is_empty() {
             "any".to_string()
         } else {
-            paths.render()
+            paths.render(&self.program.paths.texts)
         }
     }
 
     fn paths(&mut self, node: Option<NodeId>) -> PathSet {
         self.program.path_sets += 1;
         let mut paths = PathSet {
-            texts: BTreeSet::new(),
+            ids: Vec::new(),
+            sorted_texts: None,
             mark: self.program.path_sets,
         };
         if let Some(node) = node {
@@ -1247,8 +1326,11 @@ impl<'p, 'i, 'a> MeaningWalk<'p, 'i, 'a> {
             && *held_by != paths.mark
         {
             *held_by = paths.mark;
-            if let Some(text) = self.program.paths.texts.get(path) {
-                paths.texts.insert(Rc::clone(text));
+            paths.ids.push(path);
+            if let Some(set) = &mut paths.sorted_texts
+                && let Some(text) = self.program.paths.texts.get(path)
+            {
+                set.insert(Rc::clone(text));
             }
         }
     }
@@ -1299,7 +1381,8 @@ impl<'p, 'i, 'a> MeaningWalk<'p, 'i, 'a> {
         }
         for &key in &node.required {
             let child_path = self.program.paths.child(path, PathStep::Key(key));
-            if !paths.has_prefix(self.program.paths.text(child_path)) {
+            let prefix = self.program.paths.text(child_path);
+            if !paths.has_prefix(prefix, &self.program.paths.texts) {
                 let required = self.program.paths.child(child_path, PathStep::Required);
                 self.insert(paths, required);
             }
@@ -1394,6 +1477,8 @@ fn destination_names(
     for (name, body) in definitions.bodies {
         roots.push((Some(name.as_str()), body));
     }
+    let def_names: FastStrSet<&str> = definitions.bodies.keys().map(String::as_str).collect();
+    let mut steps = String::new();
     for (root, body) in roots {
         if let Some(root) = root {
             if !reached.insert(root) {
@@ -1413,14 +1498,15 @@ fn destination_names(
                 .cloned()
                 .unwrap_or_default();
             let mut sites = Vec::new();
-            collect_references(
-                body,
-                definitions,
-                container.is_none(),
-                &mut String::new(),
-                None,
-                &mut sites,
-            );
+            steps.clear();
+            let mut ctx = CollectReferencesCtx {
+                keyword: definitions.keyword,
+                def_names: &def_names,
+                sorted: map_is_always_sorted(),
+                steps: &mut steps,
+                sites: &mut sites,
+            };
+            ctx.collect(body, container.is_none(), None);
             for Site { steps, target, .. } in sites {
                 if !reached.insert(target) {
                     continue;
@@ -1461,87 +1547,137 @@ struct Site<'a> {
 /// canonical order: object keys sorted, array items in order.
 ///
 /// The root definitions container being named is skipped when `is_document_root`.
-fn collect_references<'a>(
-    schema: &Value,
-    definitions: RootDefinitions<'a>,
-    is_document_root: bool,
-    steps: &mut String,
-    first_index: Option<usize>,
-    sites: &mut Vec<Site<'a>>,
-) {
-    let Value::Object(object) = schema else {
-        return;
-    };
-    if let Some(reference) = object.get("$ref").and_then(Value::as_str)
-        && let Some(parsed) = parse_definition_reference(reference)
-        && parsed.keyword == definitions.keyword
-        && parsed.suffix.is_empty()
-        && let Some((target, _)) = definitions.bodies.get_key_value(&parsed.name)
-    {
-        sites.push(Site {
-            steps: steps.clone(),
-            first_index,
-            target: target.as_str(),
-        });
-    }
-    let mut keys = object.keys().collect::<Vec<_>>();
-    keys.sort_unstable();
-    for key in keys {
-        if is_document_root && key == definitions.keyword.as_str() {
-            continue;
-        }
-        let Some(value) = object.get(key) else {
-            continue;
+struct CollectReferencesCtx<'a, 'b> {
+    keyword: DefinitionsKeyword,
+    def_names: &'b FastStrSet<&'a str>,
+    sorted: bool,
+    steps: &'b mut String,
+    sites: &'b mut Vec<Site<'a>>,
+}
+
+impl CollectReferencesCtx<'_, '_> {
+    fn collect(&mut self, schema: &Value, is_document_root: bool, first_index: Option<usize>) {
+        let Value::Object(object) = schema else {
+            return;
         };
-        let length = steps.len();
+        if object.len() == 1
+            && let Some((key, val)) = object.iter().next()
+            && key == "$ref"
+        {
+            if let Value::String(reference) = val
+                && let Some(parsed) = parse_definition_reference_parts(reference)
+                && parsed.keyword == self.keyword
+                && parsed.suffix.is_empty()
+                && let Some(&target) = self.def_names.get(parsed.name.as_ref())
+            {
+                self.sites.push(Site {
+                    steps: self.steps.clone(),
+                    first_index,
+                    target,
+                });
+            }
+            return;
+        }
+        if (!self.sorted
+            || object
+                .keys()
+                .next()
+                .is_some_and(|first| first.as_str() <= "$ref"))
+            && let Some(reference) = object.get("$ref").and_then(Value::as_str)
+            && let Some(parsed) = parse_definition_reference_parts(reference)
+            && parsed.keyword == self.keyword
+            && parsed.suffix.is_empty()
+            && let Some(&target) = self.def_names.get(parsed.name.as_ref())
+        {
+            self.sites.push(Site {
+                steps: self.steps.clone(),
+                first_index,
+                target,
+            });
+        }
+        if self.sorted {
+            for (key, value) in object {
+                self.collect_entry(key, value, is_document_root, first_index);
+            }
+        } else {
+            let mut keys = object.keys().collect::<Vec<_>>();
+            keys.sort_unstable();
+            for key in keys {
+                if let Some(value) = object.get(key) {
+                    self.collect_entry(key, value, is_document_root, first_index);
+                }
+            }
+        }
+    }
+
+    fn collect_entry(
+        &mut self,
+        key: &str,
+        value: &Value,
+        is_document_root: bool,
+        first_index: Option<usize>,
+    ) {
+        if is_document_root && key == self.keyword.as_str() {
+            return;
+        }
+        let length = self.steps.len();
         match (schema_child_context_for_keyword(key), value) {
             (
                 SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray,
                 Value::Array(items),
             ) => {
                 for (index, item) in items.iter().enumerate() {
-                    push_step(steps, key, Some(&index.to_string()));
+                    let _ = write!(self.steps, "@{key}({index})");
                     let first_index = first_index.or(Some(length));
-                    collect_child(item, definitions, steps, first_index, sites);
-                    steps.truncate(length);
+                    self.collect_child(item, first_index);
+                    self.steps.truncate(length);
                 }
             }
             (SchemaTraversalContext::Schema, _) => {
-                push_step(steps, key, None);
-                collect_child(value, definitions, steps, first_index, sites);
-                steps.truncate(length);
+                push_step(self.steps, key, None);
+                self.collect_child(value, first_index);
+                self.steps.truncate(length);
             }
             (SchemaTraversalContext::SchemaMapValues, Value::Object(entries)) => {
-                let mut entry_keys = entries.keys().collect::<Vec<_>>();
-                entry_keys.sort_unstable();
-                for entry_key in entry_keys {
-                    let Some(entry) = entries.get(entry_key) else {
-                        continue;
-                    };
-                    if key == "properties" {
-                        steps.push('.');
-                        steps.push_str(&encode_key(entry_key));
-                    } else {
-                        push_step(steps, key, Some(&encode_key(entry_key)));
+                if self.sorted {
+                    for (entry_key, entry) in entries {
+                        push_map_entry_step(self.steps, key, entry_key);
+                        self.collect_child(entry, first_index);
+                        self.steps.truncate(length);
                     }
-                    collect_child(entry, definitions, steps, first_index, sites);
-                    steps.truncate(length);
+                } else {
+                    let mut entry_keys = entries.keys().collect::<Vec<_>>();
+                    entry_keys.sort_unstable();
+                    for entry_key in entry_keys {
+                        if let Some(entry) = entries.get(entry_key) {
+                            push_map_entry_step(self.steps, key, entry_key);
+                            self.collect_child(entry, first_index);
+                            self.steps.truncate(length);
+                        }
+                    }
                 }
             }
             _ => {}
         }
     }
+
+    fn collect_child(&mut self, schema: &Value, first_index: Option<usize>) {
+        if !is_nested_resource(schema) {
+            self.collect(schema, false, first_index);
+        }
+    }
 }
 
-fn collect_child<'a>(
-    schema: &Value,
-    definitions: RootDefinitions<'a>,
-    steps: &mut String,
-    first_index: Option<usize>,
-    sites: &mut Vec<Site<'a>>,
-) {
-    if !is_nested_resource(schema) {
-        collect_references(schema, definitions, false, steps, first_index, sites);
+fn push_map_entry_step(steps: &mut String, key: &str, entry_key: &str) {
+    if key == "properties" {
+        steps.push('.');
+        push_encoded_key(steps, entry_key);
+    } else {
+        steps.push('@');
+        steps.push_str(key);
+        steps.push('(');
+        push_encoded_key(steps, entry_key);
+        steps.push(')');
     }
 }
 
@@ -1673,10 +1809,7 @@ fn push_step(steps: &mut String, keyword: &str, argument: Option<&str>) {
 
 /// Appends a character a URI fragment cannot carry as `(hex)`.
 fn push_escaped(out: &mut String, character: char) {
-    let hex = format!("{:x}", u32::from(character));
-    out.push('(');
-    out.push_str(&hex);
-    out.push(')');
+    let _ = write!(out, "({:x})", u32::from(character));
 }
 
 /// A document identity, whose `/`-separated segments and dots stay bare.
@@ -1699,8 +1832,8 @@ fn encode_document(document: &str) -> String {
 /// stays taken, and each name's ordinals are probed once.
 #[derive(Default)]
 struct TakenNames {
-    names: AHashSet<String>,
-    next_ordinal: AHashMap<String, usize>,
+    names: FastStrSet<String>,
+    next_ordinal: FastStrMap<String, usize>,
 }
 
 impl TakenNames {
@@ -1735,23 +1868,23 @@ fn short_definition_names(schema: &Value) -> BTreeMap<String, String> {
     {
         return BTreeMap::new();
     }
-    let mut counts = definitions
+    let mut counts: FastStrMap<&str, usize> = definitions
         .bodies
         .keys()
-        .map(|name| (name.clone(), 0usize))
-        .collect::<BTreeMap<_, _>>();
+        .map(|name| (name.as_str(), 0usize))
+        .collect();
     if !count_definition_references(schema, definitions.keyword, &mut counts) {
         return BTreeMap::new();
     }
     let mut ranked = counts.into_iter().collect::<Vec<_>>();
-    ranked.sort_by(|(left_name, left_count), (right_name, right_count)| {
+    ranked.sort_unstable_by(|(left_name, left_count), (right_name, right_count)| {
         right_count
             .cmp(left_count)
             .then_with(|| left_name.cmp(right_name))
     });
     let mut names = BTreeMap::new();
     for (index, (name, _)) in ranked.into_iter().enumerate() {
-        names.insert(name, base62(index + 1));
+        names.insert(name.to_owned(), base62(index + 1));
     }
     names
 }
@@ -1759,19 +1892,51 @@ fn short_definition_names(schema: &Value) -> BTreeMap<String, String> {
 fn rewrite_definition_references(
     schema: &mut Value,
     keyword: DefinitionsKeyword,
-    renames: &BTreeMap<String, String>,
+    renames: &FastStrMap<&str, (&str, String)>,
 ) {
-    if let Some(Value::String(reference)) = schema.get_mut("$ref")
-        && let Some(parsed) = parse_definition_reference(reference)
-        && parsed.keyword == keyword
-        && let Some(renamed) = renames.get(&parsed.name)
-    {
-        *reference = DefinitionReference {
-            keyword,
-            name: renamed.clone(),
-            suffix: parsed.suffix,
+    if let Value::Object(object) = schema {
+        if object.len() == 1
+            && let Some((key, Value::String(reference))) = object.iter_mut().next()
+            && key == "$ref"
+        {
+            if let Some(parsed) = parse_definition_reference_parts(reference)
+                && parsed.keyword == keyword
+                && let Some(&(renamed, ref whole_ref)) = renames.get(parsed.name.as_ref())
+            {
+                if parsed.suffix.is_empty() {
+                    reference.clone_from(whole_ref);
+                } else {
+                    *reference = DefinitionReference {
+                        keyword,
+                        name: renamed.to_owned(),
+                        suffix: parsed.suffix.into_owned(),
+                    }
+                    .to_reference();
+                }
+            }
+            return;
         }
-        .to_reference();
+        if (!map_is_always_sorted()
+            || object
+                .keys()
+                .next()
+                .is_some_and(|first| first.as_str() <= "$ref"))
+            && let Some(Value::String(reference)) = object.get_mut("$ref")
+            && let Some(parsed) = parse_definition_reference_parts(reference)
+            && parsed.keyword == keyword
+            && let Some(&(renamed, ref whole_ref)) = renames.get(parsed.name.as_ref())
+        {
+            if parsed.suffix.is_empty() {
+                reference.clone_from(whole_ref);
+            } else {
+                *reference = DefinitionReference {
+                    keyword,
+                    name: renamed.to_owned(),
+                    suffix: parsed.suffix.into_owned(),
+                }
+                .to_reference();
+            }
+        }
     }
     visit_subschemas_mut(schema, ReferenceSiblings::Visit, &mut |child| {
         if !is_nested_resource(child) {
@@ -1783,9 +1948,25 @@ fn rewrite_definition_references(
 /// Whether a schema uses a keyword the short rename does not model; the
 /// root may carry its own `$id`.
 fn uses_unmodelled_references(schema: &Value, is_root: bool) -> bool {
-    for keyword in UNMODELLED_REFERENCE_KEYWORDS {
-        if schema.get(keyword).is_some() && !(is_root && matches!(keyword, "$id" | "id")) {
-            return true;
+    let Value::Object(object) = schema else {
+        return false;
+    };
+    if object.len() == 1
+        && let Some((key, _)) = object.iter().next()
+        && key == "$ref"
+    {
+        return false;
+    }
+    if !map_is_always_sorted()
+        || object
+            .keys()
+            .next()
+            .is_some_and(|first| first.as_str() <= "id")
+    {
+        for keyword in UNMODELLED_REFERENCE_KEYWORDS {
+            if object.contains_key(keyword) && !(is_root && matches!(keyword, "$id" | "id")) {
+                return true;
+            }
         }
     }
     let mut found = false;
@@ -1800,21 +1981,26 @@ fn uses_unmodelled_references(schema: &Value, is_root: bool) -> bool {
 fn count_definition_references(
     schema: &Value,
     keyword: DefinitionsKeyword,
-    counts: &mut BTreeMap<String, usize>,
+    counts: &mut FastStrMap<&str, usize>,
 ) -> bool {
-    if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
-        let Some(fragment) = local_reference_fragment(reference) else {
-            return false;
-        };
-        if !(fragment.is_empty() || fragment.starts_with('/')) {
-            return false;
-        }
-        if let Some(parsed) = parse_definition_reference(reference)
-            && parsed.keyword == keyword
-            && let Some(count) = counts.get_mut(&parsed.name)
-        {
-            *count += 1;
-        }
+    let Value::Object(object) = schema else {
+        return true;
+    };
+    if object.len() == 1
+        && let Some((key, Value::String(reference))) = object.iter().next()
+        && key == "$ref"
+    {
+        return count_one_reference(reference, keyword, counts);
+    }
+    if (!map_is_always_sorted()
+        || object
+            .keys()
+            .next()
+            .is_some_and(|first| first.as_str() <= "$ref"))
+        && let Some(reference) = object.get("$ref").and_then(Value::as_str)
+        && !count_one_reference(reference, keyword, counts)
+    {
+        return false;
     }
     let mut faithful = true;
     visit_subschemas(schema, ReferenceSiblings::Visit, &mut |child| {
@@ -1823,4 +2009,23 @@ fn count_definition_references(
         }
     });
     faithful
+}
+
+fn count_one_reference(
+    reference: &str,
+    keyword: DefinitionsKeyword,
+    counts: &mut FastStrMap<&str, usize>,
+) -> bool {
+    if let Some(parsed) = parse_definition_reference_parts(reference) {
+        if parsed.keyword == keyword
+            && let Some(count) = counts.get_mut(parsed.name.as_ref())
+        {
+            *count += 1;
+        }
+        return true;
+    }
+    let Some(fragment) = local_reference_fragment(reference) else {
+        return false;
+    };
+    fragment.is_empty() || fragment.starts_with('/')
 }

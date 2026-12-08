@@ -1,7 +1,7 @@
 //! Export identical input preimages from captured runtime guards.
 
 use super::{
-    BTreeMap, ConditionalGuard, ContractPathAccumulator, ContractRequirementImplication,
+    AHashMap, BTreeMap, ConditionalGuard, ContractPathAccumulator, ContractRequirementImplication,
     ContractRequirementTarget, ValuesPath, path_accumulator,
 };
 use crate::value::{ConsumptionDomain, ConsumptionKey, FrozenConsumption};
@@ -17,7 +17,7 @@ const MAX_GROUP_COVERAGE_WORK: usize = 1 << 18;
 
 #[tracing::instrument(skip_all, fields(consumptions = consumptions.len(), terminals_before = terminal_clauses.len(), terminals_after = tracing::field::Empty, terminal_literals = tracing::field::Empty, terminal_owned_slots = tracing::field::Empty, implication_literals = tracing::field::Empty, implication_owned_slots = tracing::field::Empty))]
 pub(super) fn record_executed_requirements(
-    paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
     terminal_clauses: &mut Vec<GuardConjunction>,
     consumptions: &[FrozenConsumption],
 ) {
@@ -250,7 +250,7 @@ fn split_literal(atom: &helm_schema_core::Guard, taken: bool) -> Option<Conditio
 }
 
 fn emit_requirement(
-    paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
     terminal_clauses: &mut Vec<GuardConjunction>,
     key: ConsumptionKey,
     mut folded: FoldedRequirement,
@@ -297,7 +297,7 @@ fn emit_requirement(
 }
 
 fn emit_known_requirement(
-    paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
     terminal_clauses: &mut Vec<GuardConjunction>,
     path: ValuesPath,
     mut preimage: super::FailValueRequirement,
@@ -575,7 +575,7 @@ fn member_conditions(
 /// any opaque use, and the type it would assert under the use's guard is asserted under that
 /// guard's narrowest under-approximation, `never`: losing the guard only widens (ADR 0072 §10).
 fn record_opaque_use_without_guard(
-    paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
     path: &ValuesPath,
 ) {
     let mut remaining = helm_schema_core::RequirementBdd::WORK_BUDGET;
@@ -656,7 +656,7 @@ fn group_consumptions(consumptions: &[FrozenConsumption]) -> Grouped<'_> {
 
 /// The dependency values roots; a linear scan of the recorded paths.
 fn collect_dependency_roots(
-    paths: &BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &AHashMap<ValuesPath, ContractPathAccumulator>,
 ) -> std::collections::BTreeSet<ValuesPath> {
     paths
         .iter()
@@ -690,8 +690,8 @@ pub(super) struct ExistingCoverage {
 /// allowance is left out: it then covers nothing, so the requirement it would cover is emitted.
 fn absence_coverage(
     terminal: &[GuardConjunction],
-) -> BTreeMap<ValuesPath, Vec<helm_schema_core::Predicate>> {
-    let mut indexed = BTreeMap::<ValuesPath, Vec<helm_schema_core::Predicate>>::new();
+) -> ahash::AHashMap<ValuesPath, Vec<helm_schema_core::Predicate>> {
+    let mut indexed = ahash::AHashMap::<ValuesPath, Vec<helm_schema_core::Predicate>>::new();
     for guards in terminal {
         let mut allowance = MAX_ITEM_WORK;
         if guards.len() > 64
@@ -726,9 +726,9 @@ fn absence_coverage(
 }
 
 fn existing_coverage(
-    paths: &BTreeMap<ValuesPath, ContractPathAccumulator>,
+    paths: &AHashMap<ValuesPath, ContractPathAccumulator>,
     terminal: &[GuardConjunction],
-    absence_by_path: &BTreeMap<ValuesPath, Vec<helm_schema_core::Predicate>>,
+    absence_by_path: &ahash::AHashMap<ValuesPath, Vec<helm_schema_core::Predicate>>,
     key: &ConsumptionKey,
     remaining: &mut usize,
 ) -> Option<ExistingCoverage> {

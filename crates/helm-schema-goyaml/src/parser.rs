@@ -59,9 +59,76 @@ pub struct Parser {
     marks: Vec<Mark>,
     tokens: VecDeque<Token>,
     tag_directives: Vec<TagDirective>,
+    default_directives_applied: bool,
     version_directive: bool,
     directive_start: Option<Mark>,
     done: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum TokenTag {
+    StreamStart,
+    StreamEnd,
+    VersionDirective,
+    TagDirective,
+    DocumentStart,
+    DocumentEnd,
+    BlockSequenceStart,
+    BlockMappingStart,
+    BlockEnd,
+    FlowSequenceStart,
+    FlowSequenceEnd,
+    FlowMappingStart,
+    FlowMappingEnd,
+    BlockEntry,
+    FlowEntry,
+    Key,
+    Value,
+    Alias,
+    Anchor,
+    Tag,
+    Scalar,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct TokenHead {
+    tag: TokenTag,
+    start: Mark,
+    end: Mark,
+}
+
+impl TokenHead {
+    #[inline]
+    fn from_token(token: &Token) -> Self {
+        let tag = match token.kind {
+            TokenKind::StreamStart => TokenTag::StreamStart,
+            TokenKind::StreamEnd => TokenTag::StreamEnd,
+            TokenKind::VersionDirective(..) => TokenTag::VersionDirective,
+            TokenKind::TagDirective(..) => TokenTag::TagDirective,
+            TokenKind::DocumentStart => TokenTag::DocumentStart,
+            TokenKind::DocumentEnd => TokenTag::DocumentEnd,
+            TokenKind::BlockSequenceStart => TokenTag::BlockSequenceStart,
+            TokenKind::BlockMappingStart => TokenTag::BlockMappingStart,
+            TokenKind::BlockEnd => TokenTag::BlockEnd,
+            TokenKind::FlowSequenceStart => TokenTag::FlowSequenceStart,
+            TokenKind::FlowSequenceEnd => TokenTag::FlowSequenceEnd,
+            TokenKind::FlowMappingStart => TokenTag::FlowMappingStart,
+            TokenKind::FlowMappingEnd => TokenTag::FlowMappingEnd,
+            TokenKind::BlockEntry => TokenTag::BlockEntry,
+            TokenKind::FlowEntry => TokenTag::FlowEntry,
+            TokenKind::Key => TokenTag::Key,
+            TokenKind::Value => TokenTag::Value,
+            TokenKind::Alias(_) => TokenTag::Alias,
+            TokenKind::Anchor(_) => TokenTag::Anchor,
+            TokenKind::Tag(..) => TokenTag::Tag,
+            TokenKind::Scalar { .. } => TokenTag::Scalar,
+        };
+        Self {
+            tag,
+            start: token.start,
+            end: token.end,
+        }
+    }
 }
 
 /// A parser merge key with write-only scalar and alias payloads removed.
@@ -69,30 +136,30 @@ pub struct Parser {
 pub struct ParserControl(Parser);
 
 impl Parser {
-    /// Supplies one token and emits all events it makes decidable.
+    /// Supplies one token and appends all decidable events into `events`.
     ///
     /// Port of `parserc.go:62` (`yaml_parser_parse`).
     ///
     /// # Errors
     ///
     /// Returns the pinned parser's production and directive failures.
-    pub fn push(&mut self, token: Token) -> Result<Vec<Event>, Error> {
+    pub(crate) fn push_into(&mut self, token: Token, events: &mut Vec<Event>) -> Result<(), Error> {
         if self.done {
-            return Ok(Vec::new());
+            return Ok(());
         }
         self.tokens.push_back(token);
-        self.drain_events()
+        self.drain_events_into(events)
     }
 
-    /// Emits any remaining events after the scanner's stream-end token.
+    /// Appends any remaining events after the scanner's stream-end token into `events`.
     ///
     /// Port of `parserc.go:62` (`yaml_parser_parse`).
     ///
     /// # Errors
     ///
     /// Returns a grammar failure if a buffered token cannot continue the production.
-    pub fn finish(&mut self) -> Result<Vec<Event>, Error> {
-        self.drain_events()
+    pub(crate) fn finish_into(&mut self, events: &mut Vec<Event>) -> Result<(), Error> {
+        self.drain_events_into(events)
     }
 
     /// Returns the suspended grammar state without write-only node content.
@@ -106,6 +173,12 @@ impl Parser {
         }
         parser.marks.fill(Mark::default());
         parser.directive_start = parser.directive_start.map(|_| Mark::default());
+        if parser.default_directives_applied && !parser.tag_directives.is_empty() {
+            parser.tag_directives.retain(|directive| {
+                !((directive.handle == "!" && directive.prefix == "!")
+                    || (directive.handle == "!!" && directive.prefix == "tag:yaml.org,2002:"))
+            });
+        }
         for token in &mut parser.tokens {
             token.start = Mark::default();
             token.end = Mark::default();
@@ -137,8 +210,7 @@ impl Parser {
     }
 
     /// Port of `parserc.go:93` (`yaml_parser_state_machine`).
-    fn drain_events(&mut self) -> Result<Vec<Event>, Error> {
-        let mut events = Vec::new();
+    fn drain_events_into(&mut self, events: &mut Vec<Event>) -> Result<(), Error> {
         while !self.done && !self.tokens.is_empty() {
             match self.next_event()? {
                 Progress::Event(event) => {
@@ -154,53 +226,54 @@ impl Parser {
                 Progress::Wait => break,
             }
         }
-        Ok(events)
+        Ok(())
     }
 
     /// Port of `parserc.go:93-171` (`yaml_parser_state_machine`).
     fn next_event(&mut self) -> Result<Progress, Error> {
-        let Some(token) = self.tokens.front().cloned() else {
+        let Some(front) = self.tokens.front() else {
             return Ok(Progress::Wait);
         };
+        let token = TokenHead::from_token(front);
         match self.state {
-            State::StreamStart => self.stream_start(&token),
+            State::StreamStart => self.stream_start(token),
             State::ImplicitDocumentStart => self.document_start(token, true),
             State::DocumentStart => self.document_start(token, false),
-            State::DocumentContent => self.document_content(&token),
-            State::DocumentEnd => Ok(self.document_end(&token)),
+            State::DocumentContent => self.document_content(token),
+            State::DocumentEnd => Ok(self.document_end(token)),
             State::BlockNode => self.node(true, false),
             State::BlockNodeOrIndentlessSequence => self.node(true, true),
             State::FlowNode => self.node(false, false),
             State::BlockSequenceFirstEntry => {
-                self.open_collection(&token, State::BlockSequenceEntry);
+                self.open_collection(token, State::BlockSequenceEntry);
                 Ok(Progress::Continue)
             }
-            State::BlockSequenceEntry => self.block_sequence_entry(&token),
+            State::BlockSequenceEntry => self.block_sequence_entry(token),
             State::BlockSequenceAfterEntry(mark) => {
-                Ok(self.block_sequence_after_entry(&token, mark))
+                Ok(self.block_sequence_after_entry(token, mark))
             }
-            State::IndentlessSequenceEntry => self.indentless_sequence_entry(&token),
+            State::IndentlessSequenceEntry => self.indentless_sequence_entry(token),
             State::IndentlessSequenceAfterEntry(mark) => {
-                Ok(self.indentless_sequence_after_entry(&token, mark))
+                Ok(self.indentless_sequence_after_entry(token, mark))
             }
             State::BlockMappingFirstKey => {
-                self.open_collection(&token, State::BlockMappingKey);
+                self.open_collection(token, State::BlockMappingKey);
                 Ok(Progress::Continue)
             }
-            State::BlockMappingKey => self.block_mapping_key(&token),
-            State::BlockMappingAfterKey(mark) => Ok(self.block_mapping_after_key(&token, mark)),
-            State::BlockMappingValue => Ok(self.block_mapping_value(&token)),
-            State::BlockMappingAfterValue(mark) => Ok(self.block_mapping_after_value(&token, mark)),
+            State::BlockMappingKey => self.block_mapping_key(token),
+            State::BlockMappingAfterKey(mark) => Ok(self.block_mapping_after_key(token, mark)),
+            State::BlockMappingValue => Ok(self.block_mapping_value(token)),
+            State::BlockMappingAfterValue(mark) => Ok(self.block_mapping_after_value(token, mark)),
             State::FlowSequenceFirstEntry => {
-                self.open_collection(&token, State::FlowSequenceContent);
+                self.open_collection(token, State::FlowSequenceContent);
                 Ok(Progress::Continue)
             }
-            State::FlowSequenceEntry => self.flow_sequence_entry(&token),
-            State::FlowSequenceContent => self.flow_sequence_content(&token),
-            State::FlowSequenceEntryMappingKey => Ok(self.flow_sequence_mapping_key(&token)),
-            State::FlowSequenceEntryMappingValue => Ok(self.flow_sequence_mapping_value(&token)),
+            State::FlowSequenceEntry => self.flow_sequence_entry(token),
+            State::FlowSequenceContent => self.flow_sequence_content(token),
+            State::FlowSequenceEntryMappingKey => Ok(self.flow_sequence_mapping_key(token)),
+            State::FlowSequenceEntryMappingValue => Ok(self.flow_sequence_mapping_value(token)),
             State::FlowSequenceEntryMappingAfterValue(mark) => {
-                Ok(self.flow_sequence_mapping_after_value(&token, mark))
+                Ok(self.flow_sequence_mapping_after_value(token, mark))
             }
             State::FlowSequenceEntryMappingEnd => {
                 self.state = State::FlowSequenceEntry;
@@ -211,14 +284,14 @@ impl Parser {
                 )))
             }
             State::FlowMappingFirstKey => {
-                self.open_collection(&token, State::FlowMappingContent);
+                self.open_collection(token, State::FlowMappingContent);
                 Ok(Progress::Continue)
             }
-            State::FlowMappingKey => self.flow_mapping_key(&token),
-            State::FlowMappingContent => self.flow_mapping_content(&token),
-            State::FlowMappingAfterKey => Ok(self.flow_mapping_after_key(&token)),
-            State::FlowMappingValue => Ok(self.flow_mapping_value(&token)),
-            State::FlowMappingAfterValue => Ok(self.flow_mapping_after_value(&token)),
+            State::FlowMappingKey => self.flow_mapping_key(token),
+            State::FlowMappingContent => self.flow_mapping_content(token),
+            State::FlowMappingAfterKey => Ok(self.flow_mapping_after_key(token)),
+            State::FlowMappingValue => Ok(self.flow_mapping_value(token)),
+            State::FlowMappingAfterValue => Ok(self.flow_mapping_after_value(token)),
             State::FlowMappingEmptyValue => {
                 self.state = State::FlowMappingKey;
                 Ok(Progress::Event(empty_scalar(token.start)))
@@ -228,8 +301,8 @@ impl Parser {
     }
 
     /// Port of `parserc.go:174` (`yaml_parser_parse_stream_start`).
-    fn stream_start(&mut self, token: &Token) -> Result<Progress, Error> {
-        if token.kind != TokenKind::StreamStart {
+    fn stream_start(&mut self, token: TokenHead) -> Result<Progress, Error> {
+        if token.tag != TokenTag::StreamStart {
             return Err(parser_error(
                 "did not find expected <stream-start>",
                 token.start,
@@ -246,19 +319,19 @@ impl Parser {
     }
 
     /// Port of `parserc.go:198` (`yaml_parser_parse_document_start`).
-    fn document_start(&mut self, token: Token, implicit: bool) -> Result<Progress, Error> {
-        if !implicit && token.kind == TokenKind::DocumentEnd {
+    fn document_start(&mut self, token: TokenHead, implicit: bool) -> Result<Progress, Error> {
+        if !implicit && token.tag == TokenTag::DocumentEnd {
             self.tokens.pop_front();
             return Ok(Progress::Continue);
         }
         if implicit
             && self.directive_start.is_none()
             && !matches!(
-                token.kind,
-                TokenKind::VersionDirective(..)
-                    | TokenKind::TagDirective(..)
-                    | TokenKind::DocumentStart
-                    | TokenKind::StreamEnd
+                token.tag,
+                TokenTag::VersionDirective
+                    | TokenTag::TagDirective
+                    | TokenTag::DocumentStart
+                    | TokenTag::StreamEnd
             )
         {
             self.default_directives();
@@ -270,7 +343,7 @@ impl Parser {
                 token.end,
             )));
         }
-        if token.kind == TokenKind::StreamEnd && self.directive_start.is_none() {
+        if token.tag == TokenTag::StreamEnd && self.directive_start.is_none() {
             self.tokens.pop_front();
             self.state = State::End;
             return Ok(Progress::Event(event(
@@ -279,55 +352,14 @@ impl Parser {
                 token.end,
             )));
         }
-        match token.kind {
-            TokenKind::VersionDirective(major, minor) => {
-                self.directive_start.get_or_insert(token.start);
-                if self.version_directive {
-                    return Err(parser_error(
-                        "found duplicate %YAML directive",
-                        token.start,
-                        None,
-                    ));
-                }
-                if major != 1 || minor != 1 {
-                    return Err(parser_error(
-                        "found incompatible YAML document",
-                        token.start,
-                        None,
-                    ));
-                }
-                self.version_directive = true;
-                self.tokens.pop_front();
-                return Ok(Progress::Continue);
-            }
-            TokenKind::TagDirective(handle, prefix) => {
-                self.directive_start.get_or_insert(token.start);
-                self.append_tag_directive(TagDirective { handle, prefix }, token.start)?;
-                self.tokens.pop_front();
-                return Ok(Progress::Continue);
-            }
-            TokenKind::StreamStart
-            | TokenKind::StreamEnd
-            | TokenKind::DocumentStart
-            | TokenKind::DocumentEnd
-            | TokenKind::BlockSequenceStart
-            | TokenKind::BlockMappingStart
-            | TokenKind::BlockEnd
-            | TokenKind::FlowSequenceStart
-            | TokenKind::FlowSequenceEnd
-            | TokenKind::FlowMappingStart
-            | TokenKind::FlowMappingEnd
-            | TokenKind::BlockEntry
-            | TokenKind::FlowEntry
-            | TokenKind::Key
-            | TokenKind::Value
-            | TokenKind::Alias(_)
-            | TokenKind::Anchor(_)
-            | TokenKind::Tag(..)
-            | TokenKind::Scalar { .. } => {}
+        if matches!(
+            token.tag,
+            TokenTag::VersionDirective | TokenTag::TagDirective
+        ) {
+            return self.consume_directive(token);
         }
         self.default_directives();
-        if token.kind != TokenKind::DocumentStart {
+        if token.tag != TokenTag::DocumentStart {
             return Err(parser_error(
                 "did not find expected <document start>",
                 token.start,
@@ -345,15 +377,70 @@ impl Parser {
         )))
     }
 
+    fn consume_directive(&mut self, token: TokenHead) -> Result<Progress, Error> {
+        self.directive_start.get_or_insert(token.start);
+        if token.tag == TokenTag::VersionDirective {
+            if self.version_directive {
+                return Err(parser_error(
+                    "found duplicate %YAML directive",
+                    token.start,
+                    None,
+                ));
+            }
+            let Some(Token {
+                kind: TokenKind::VersionDirective(major, minor),
+                ..
+            }) = self.tokens.front()
+            else {
+                return Ok(Progress::Wait);
+            };
+            if *major != 1 || *minor != 1 {
+                return Err(parser_error(
+                    "found incompatible YAML document",
+                    token.start,
+                    None,
+                ));
+            }
+            self.version_directive = true;
+            self.tokens.pop_front();
+            return Ok(Progress::Continue);
+        }
+        let duplicate = match self.tokens.front() {
+            Some(Token {
+                kind: TokenKind::TagDirective(handle, _),
+                ..
+            }) => self
+                .tag_directives
+                .iter()
+                .any(|entry| entry.handle == *handle),
+            _ => return Ok(Progress::Wait),
+        };
+        if duplicate {
+            return Err(parser_error(
+                "found duplicate %TAG directive",
+                token.start,
+                None,
+            ));
+        }
+        if let Some(Token {
+            kind: TokenKind::TagDirective(handle, prefix),
+            ..
+        }) = self.tokens.pop_front()
+        {
+            self.tag_directives.push(TagDirective { handle, prefix });
+        }
+        Ok(Progress::Continue)
+    }
+
     /// Port of `parserc.go:282` (`yaml_parser_parse_document_content`).
-    fn document_content(&mut self, token: &Token) -> Result<Progress, Error> {
+    fn document_content(&mut self, token: TokenHead) -> Result<Progress, Error> {
         if matches!(
-            token.kind,
-            TokenKind::VersionDirective(..)
-                | TokenKind::TagDirective(..)
-                | TokenKind::DocumentStart
-                | TokenKind::DocumentEnd
-                | TokenKind::StreamEnd
+            token.tag,
+            TokenTag::VersionDirective
+                | TokenTag::TagDirective
+                | TokenTag::DocumentStart
+                | TokenTag::DocumentEnd
+                | TokenTag::StreamEnd
         ) {
             self.return_state(token.start)?;
             return Ok(Progress::Event(empty_scalar(token.start)));
@@ -363,13 +450,14 @@ impl Parser {
     }
 
     /// Port of `parserc.go:305` (`yaml_parser_parse_document_end`).
-    fn document_end(&mut self, token: &Token) -> Progress {
-        let implicit = token.kind != TokenKind::DocumentEnd;
+    fn document_end(&mut self, token: TokenHead) -> Progress {
+        let implicit = token.tag != TokenTag::DocumentEnd;
         let end = if implicit { token.start } else { token.end };
         if !implicit {
             self.tokens.pop_front();
         }
         self.tag_directives.clear();
+        self.default_directives_applied = false;
         self.state = State::DocumentStart;
         Progress::Event(event(EventKind::DocumentEnd { implicit }, token.start, end))
     }
@@ -383,14 +471,22 @@ impl Parser {
         let Some(first) = self.tokens.front() else {
             return Ok(Progress::Wait);
         };
-        if let TokenKind::Alias(anchor) = &first.kind {
-            let output = event(EventKind::Alias(anchor.clone()), first.start, first.end);
-            let mark = first.start;
-            self.tokens.pop_front();
-            self.return_state(mark)?;
-            return Ok(Progress::Event(output));
+        if matches!(first.kind, TokenKind::Alias(_)) {
+            let Some(Token {
+                kind: TokenKind::Alias(anchor),
+                start,
+                end,
+            }) = self.tokens.pop_front()
+            else {
+                return Ok(Progress::Wait);
+            };
+            self.return_state(start)?;
+            return Ok(Progress::Event(event(EventKind::Alias(anchor), start, end)));
         }
         let start = first.start;
+        if !matches!(first.kind, TokenKind::Anchor(_) | TokenKind::Tag(..)) {
+            return self.plain_node(block, indentless, start);
+        }
         let mut end = start;
         let mut anchor = String::new();
         let mut tag_parts = None;
@@ -430,32 +526,19 @@ impl Parser {
                     consumed += 1;
                 }
             }
-            TokenKind::StreamStart
-            | TokenKind::StreamEnd
-            | TokenKind::VersionDirective(..)
-            | TokenKind::TagDirective(..)
-            | TokenKind::DocumentStart
-            | TokenKind::DocumentEnd
-            | TokenKind::BlockSequenceStart
-            | TokenKind::BlockMappingStart
-            | TokenKind::BlockEnd
-            | TokenKind::FlowSequenceStart
-            | TokenKind::FlowSequenceEnd
-            | TokenKind::FlowMappingStart
-            | TokenKind::FlowMappingEnd
-            | TokenKind::BlockEntry
-            | TokenKind::FlowEntry
-            | TokenKind::Key
-            | TokenKind::Value
-            | TokenKind::Alias(_)
-            | TokenKind::Scalar { .. } => {}
+            _ => {}
         }
-        let Some(token) = self.tokens.get(consumed).cloned() else {
+        let Some(token) = self.tokens.get(consumed) else {
             return Ok(Progress::Wait);
+        };
+        let token_head = TokenHead::from_token(token);
+        let scalar_style = match token.kind {
+            TokenKind::Scalar { style, .. } => Some(style),
+            _ => None,
         };
         let tag = self.resolve_tag(tag_parts, start)?;
         let implicit = tag.is_empty();
-        let output = if indentless && token.kind == TokenKind::BlockEntry {
+        let output = if indentless && token_head.tag == TokenTag::BlockEntry {
             self.state = State::IndentlessSequenceEntry;
             event(
                 EventKind::SequenceStart {
@@ -464,28 +547,33 @@ impl Parser {
                     implicit,
                 },
                 start,
-                token.end,
+                token_head.end,
             )
+        } else if let Some(style) = scalar_style {
+            let plain_implicit = (tag.is_empty() && style == ScalarStyle::Plain) || tag == "!";
+            self.return_state(start)?;
+            self.tokens.drain(..consumed);
+            let value = match self.tokens.pop_front() {
+                Some(Token {
+                    kind: TokenKind::Scalar { value, .. },
+                    ..
+                }) => value,
+                _ => String::new(),
+            };
+            return Ok(Progress::Event(event(
+                EventKind::Scalar {
+                    anchor,
+                    tag,
+                    value,
+                    style,
+                    implicit: plain_implicit,
+                },
+                start,
+                token_head.end,
+            )));
         } else {
-            match token.kind {
-                TokenKind::Scalar { value, style } => {
-                    let plain_implicit =
-                        (tag.is_empty() && style == ScalarStyle::Plain) || tag == "!";
-                    consumed += 1;
-                    self.return_state(start)?;
-                    event(
-                        EventKind::Scalar {
-                            anchor,
-                            tag,
-                            value,
-                            style,
-                            implicit: plain_implicit,
-                        },
-                        start,
-                        token.end,
-                    )
-                }
-                TokenKind::FlowSequenceStart => {
+            match token_head.tag {
+                TokenTag::FlowSequenceStart => {
                     self.state = State::FlowSequenceFirstEntry;
                     event(
                         EventKind::SequenceStart {
@@ -494,10 +582,10 @@ impl Parser {
                             implicit,
                         },
                         start,
-                        token.end,
+                        token_head.end,
                     )
                 }
-                TokenKind::FlowMappingStart => {
+                TokenTag::FlowMappingStart => {
                     self.state = State::FlowMappingFirstKey;
                     event(
                         EventKind::MappingStart {
@@ -506,10 +594,10 @@ impl Parser {
                             implicit,
                         },
                         start,
-                        token.end,
+                        token_head.end,
                     )
                 }
-                TokenKind::BlockSequenceStart if block => {
+                TokenTag::BlockSequenceStart if block => {
                     self.state = State::BlockSequenceFirstEntry;
                     event(
                         EventKind::SequenceStart {
@@ -518,10 +606,10 @@ impl Parser {
                             implicit,
                         },
                         start,
-                        token.end,
+                        token_head.end,
                     )
                 }
-                TokenKind::BlockMappingStart if block => {
+                TokenTag::BlockMappingStart if block => {
                     self.state = State::BlockMappingFirstKey;
                     event(
                         EventKind::MappingStart {
@@ -530,31 +618,14 @@ impl Parser {
                             implicit,
                         },
                         start,
-                        token.end,
+                        token_head.end,
                     )
                 }
-                TokenKind::StreamStart
-                | TokenKind::StreamEnd
-                | TokenKind::VersionDirective(..)
-                | TokenKind::TagDirective(..)
-                | TokenKind::DocumentStart
-                | TokenKind::DocumentEnd
-                | TokenKind::BlockSequenceStart
-                | TokenKind::BlockMappingStart
-                | TokenKind::BlockEnd
-                | TokenKind::FlowSequenceEnd
-                | TokenKind::FlowMappingEnd
-                | TokenKind::BlockEntry
-                | TokenKind::FlowEntry
-                | TokenKind::Key
-                | TokenKind::Value
-                | TokenKind::Alias(_)
-                | TokenKind::Anchor(_)
-                | TokenKind::Tag(..) => {
+                _ => {
                     if anchor.is_empty() && tag.is_empty() {
                         return Err(parser_error(
                             "did not find expected node content",
-                            token.start,
+                            token_head.start,
                             Some(start),
                         ));
                     }
@@ -577,6 +648,107 @@ impl Parser {
         Ok(Progress::Event(output))
     }
 
+    /// Fast path of [`Self::node`] when the node has neither anchor nor tag.
+    fn plain_node(
+        &mut self,
+        block: bool,
+        indentless: bool,
+        start: Mark,
+    ) -> Result<Progress, Error> {
+        let Some(first) = self.tokens.front() else {
+            return Ok(Progress::Wait);
+        };
+        let end = first.end;
+        if indentless && first.kind == TokenKind::BlockEntry {
+            self.state = State::IndentlessSequenceEntry;
+            return Ok(Progress::Event(event(
+                EventKind::SequenceStart {
+                    anchor: String::new(),
+                    tag: String::new(),
+                    implicit: true,
+                },
+                start,
+                end,
+            )));
+        }
+        match first.kind {
+            TokenKind::Scalar { style, .. } => {
+                self.return_state(start)?;
+                let value = match self.tokens.pop_front() {
+                    Some(Token {
+                        kind: TokenKind::Scalar { value, .. },
+                        ..
+                    }) => value,
+                    _ => String::new(),
+                };
+                Ok(Progress::Event(event(
+                    EventKind::Scalar {
+                        anchor: String::new(),
+                        tag: String::new(),
+                        value,
+                        style,
+                        implicit: style == ScalarStyle::Plain,
+                    },
+                    start,
+                    end,
+                )))
+            }
+            TokenKind::FlowSequenceStart => {
+                self.state = State::FlowSequenceFirstEntry;
+                Ok(Progress::Event(event(
+                    EventKind::SequenceStart {
+                        anchor: String::new(),
+                        tag: String::new(),
+                        implicit: true,
+                    },
+                    start,
+                    end,
+                )))
+            }
+            TokenKind::FlowMappingStart => {
+                self.state = State::FlowMappingFirstKey;
+                Ok(Progress::Event(event(
+                    EventKind::MappingStart {
+                        anchor: String::new(),
+                        tag: String::new(),
+                        implicit: true,
+                    },
+                    start,
+                    end,
+                )))
+            }
+            TokenKind::BlockSequenceStart if block => {
+                self.state = State::BlockSequenceFirstEntry;
+                Ok(Progress::Event(event(
+                    EventKind::SequenceStart {
+                        anchor: String::new(),
+                        tag: String::new(),
+                        implicit: true,
+                    },
+                    start,
+                    end,
+                )))
+            }
+            TokenKind::BlockMappingStart if block => {
+                self.state = State::BlockMappingFirstKey;
+                Ok(Progress::Event(event(
+                    EventKind::MappingStart {
+                        anchor: String::new(),
+                        tag: String::new(),
+                        implicit: true,
+                    },
+                    start,
+                    end,
+                )))
+            }
+            _ => Err(parser_error(
+                "did not find expected node content",
+                start,
+                Some(start),
+            )),
+        }
+    }
+
     /// Port of `parserc.go:359` (`yaml_parser_parse_node`, tag resolution).
     fn resolve_tag(&self, parts: Option<TagParts>, start: Mark) -> Result<String, Error> {
         let Some(TagParts {
@@ -590,42 +762,55 @@ impl Parser {
         if handle.is_empty() {
             return Ok(suffix);
         }
-        let directive = self
+        if let Some(directive) = self
             .tag_directives
             .iter()
             .find(|directive| directive.handle == handle)
-            .ok_or_else(|| parser_error("found undefined tag handle", mark, Some(start)))?;
-        Ok(format!("{}{suffix}", directive.prefix))
+        {
+            return Ok(format!("{}{suffix}", directive.prefix));
+        }
+        if self.default_directives_applied {
+            match handle.as_str() {
+                "!" => return Ok(format!("!{suffix}")),
+                "!!" => return Ok(format!("tag:yaml.org,2002:{suffix}")),
+                _ => {}
+            }
+        }
+        Err(parser_error(
+            "found undefined tag handle",
+            mark,
+            Some(start),
+        ))
     }
 
     /// Port of `parserc.go:579` (`yaml_parser_parse_block_sequence_entry`).
-    fn block_sequence_entry(&mut self, token: &Token) -> Result<Progress, Error> {
-        match token.kind {
-            TokenKind::BlockEntry => {
+    fn block_sequence_entry(&mut self, token: TokenHead) -> Result<Progress, Error> {
+        match token.tag {
+            TokenTag::BlockEntry => {
                 self.tokens.pop_front();
                 self.state = State::BlockSequenceAfterEntry(token.end);
                 Ok(Progress::Continue)
             }
-            TokenKind::BlockEnd => self.close_collection(token, EventKind::SequenceEnd),
-            TokenKind::StreamStart
-            | TokenKind::StreamEnd
-            | TokenKind::VersionDirective(..)
-            | TokenKind::TagDirective(..)
-            | TokenKind::DocumentStart
-            | TokenKind::DocumentEnd
-            | TokenKind::BlockSequenceStart
-            | TokenKind::BlockMappingStart
-            | TokenKind::FlowSequenceStart
-            | TokenKind::FlowSequenceEnd
-            | TokenKind::FlowMappingStart
-            | TokenKind::FlowMappingEnd
-            | TokenKind::FlowEntry
-            | TokenKind::Key
-            | TokenKind::Value
-            | TokenKind::Alias(_)
-            | TokenKind::Anchor(_)
-            | TokenKind::Tag(..)
-            | TokenKind::Scalar { .. } => Err(parser_error(
+            TokenTag::BlockEnd => self.close_collection(token, EventKind::SequenceEnd),
+            TokenTag::StreamStart
+            | TokenTag::StreamEnd
+            | TokenTag::VersionDirective
+            | TokenTag::TagDirective
+            | TokenTag::DocumentStart
+            | TokenTag::DocumentEnd
+            | TokenTag::BlockSequenceStart
+            | TokenTag::BlockMappingStart
+            | TokenTag::FlowSequenceStart
+            | TokenTag::FlowSequenceEnd
+            | TokenTag::FlowMappingStart
+            | TokenTag::FlowMappingEnd
+            | TokenTag::FlowEntry
+            | TokenTag::Key
+            | TokenTag::Value
+            | TokenTag::Alias
+            | TokenTag::Anchor
+            | TokenTag::Tag
+            | TokenTag::Scalar => Err(parser_error(
                 "did not find expected '-' indicator",
                 token.start,
                 self.marks.last().copied(),
@@ -634,8 +819,8 @@ impl Parser {
     }
 
     /// Port of `parserc.go:579` (`yaml_parser_parse_block_sequence_entry`).
-    fn block_sequence_after_entry(&mut self, token: &Token, mark: Mark) -> Progress {
-        if matches!(token.kind, TokenKind::BlockEntry | TokenKind::BlockEnd) {
+    fn block_sequence_after_entry(&mut self, token: TokenHead, mark: Mark) -> Progress {
+        if matches!(token.tag, TokenTag::BlockEntry | TokenTag::BlockEnd) {
             self.state = State::BlockSequenceEntry;
             return Progress::Event(empty_scalar(mark));
         }
@@ -645,8 +830,8 @@ impl Parser {
     }
 
     /// Port of `parserc.go:631` (`yaml_parser_parse_indentless_sequence_entry`).
-    fn indentless_sequence_entry(&mut self, token: &Token) -> Result<Progress, Error> {
-        if token.kind == TokenKind::BlockEntry {
+    fn indentless_sequence_entry(&mut self, token: TokenHead) -> Result<Progress, Error> {
+        if token.tag == TokenTag::BlockEntry {
             self.tokens.pop_front();
             self.state = State::IndentlessSequenceAfterEntry(token.end);
             return Ok(Progress::Continue);
@@ -660,10 +845,10 @@ impl Parser {
     }
 
     /// Port of `parserc.go:631` (`yaml_parser_parse_indentless_sequence_entry`).
-    fn indentless_sequence_after_entry(&mut self, token: &Token, mark: Mark) -> Progress {
+    fn indentless_sequence_after_entry(&mut self, token: TokenHead, mark: Mark) -> Progress {
         if matches!(
-            token.kind,
-            TokenKind::BlockEntry | TokenKind::Key | TokenKind::Value | TokenKind::BlockEnd
+            token.tag,
+            TokenTag::BlockEntry | TokenTag::Key | TokenTag::Value | TokenTag::BlockEnd
         ) {
             self.state = State::IndentlessSequenceEntry;
             return Progress::Event(empty_scalar(mark));
@@ -674,13 +859,13 @@ impl Parser {
     }
 
     /// Port of `parserc.go:675` (`yaml_parser_parse_block_mapping_key`).
-    fn block_mapping_key(&mut self, token: &Token) -> Result<Progress, Error> {
-        if token.kind == TokenKind::Key {
+    fn block_mapping_key(&mut self, token: TokenHead) -> Result<Progress, Error> {
+        if token.tag == TokenTag::Key {
             self.tokens.pop_front();
             self.state = State::BlockMappingAfterKey(token.end);
             return Ok(Progress::Continue);
         }
-        if token.kind == TokenKind::BlockEnd {
+        if token.tag == TokenTag::BlockEnd {
             return self.close_collection(token, EventKind::MappingEnd);
         }
         Err(parser_error(
@@ -691,10 +876,10 @@ impl Parser {
     }
 
     /// Port of `parserc.go:675` (`yaml_parser_parse_block_mapping_key`).
-    fn block_mapping_after_key(&mut self, token: &Token, mark: Mark) -> Progress {
+    fn block_mapping_after_key(&mut self, token: TokenHead, mark: Mark) -> Progress {
         if matches!(
-            token.kind,
-            TokenKind::Key | TokenKind::Value | TokenKind::BlockEnd
+            token.tag,
+            TokenTag::Key | TokenTag::Value | TokenTag::BlockEnd
         ) {
             self.state = State::BlockMappingValue;
             return Progress::Event(empty_scalar(mark));
@@ -705,8 +890,8 @@ impl Parser {
     }
 
     /// Port of `parserc.go:733` (`yaml_parser_parse_block_mapping_value`).
-    fn block_mapping_value(&mut self, token: &Token) -> Progress {
-        if token.kind == TokenKind::Value {
+    fn block_mapping_value(&mut self, token: TokenHead) -> Progress {
+        if token.tag == TokenTag::Value {
             self.tokens.pop_front();
             self.state = State::BlockMappingAfterValue(token.end);
             return Progress::Continue;
@@ -716,10 +901,10 @@ impl Parser {
     }
 
     /// Port of `parserc.go:733` (`yaml_parser_parse_block_mapping_value`).
-    fn block_mapping_after_value(&mut self, token: &Token, mark: Mark) -> Progress {
+    fn block_mapping_after_value(&mut self, token: TokenHead, mark: Mark) -> Progress {
         if matches!(
-            token.kind,
-            TokenKind::Key | TokenKind::Value | TokenKind::BlockEnd
+            token.tag,
+            TokenTag::Key | TokenTag::Value | TokenTag::BlockEnd
         ) {
             self.state = State::BlockMappingKey;
             return Progress::Event(empty_scalar(mark));
@@ -730,11 +915,11 @@ impl Parser {
     }
 
     /// Port of `parserc.go:770` (`yaml_parser_parse_flow_sequence_entry`).
-    fn flow_sequence_entry(&mut self, token: &Token) -> Result<Progress, Error> {
-        if token.kind == TokenKind::FlowSequenceEnd {
+    fn flow_sequence_entry(&mut self, token: TokenHead) -> Result<Progress, Error> {
+        if token.tag == TokenTag::FlowSequenceEnd {
             return self.close_collection(token, EventKind::SequenceEnd);
         }
-        if token.kind != TokenKind::FlowEntry {
+        if token.tag != TokenTag::FlowEntry {
             return Err(parser_error(
                 "did not find expected ',' or ']'",
                 token.start,
@@ -747,8 +932,8 @@ impl Parser {
     }
 
     /// Port of `parserc.go:770` (`yaml_parser_parse_flow_sequence_entry`).
-    fn flow_sequence_content(&mut self, token: &Token) -> Result<Progress, Error> {
-        if token.kind == TokenKind::Key {
+    fn flow_sequence_content(&mut self, token: TokenHead) -> Result<Progress, Error> {
+        if token.tag == TokenTag::Key {
             self.state = State::FlowSequenceEntryMappingKey;
             self.tokens.pop_front();
             return Ok(Progress::Event(event(
@@ -761,7 +946,7 @@ impl Parser {
                 token.end,
             )));
         }
-        if token.kind == TokenKind::FlowSequenceEnd {
+        if token.tag == TokenTag::FlowSequenceEnd {
             return self.close_collection(token, EventKind::SequenceEnd);
         }
         self.states.push(State::FlowSequenceEntry);
@@ -770,10 +955,10 @@ impl Parser {
     }
 
     /// Port of `parserc.go:833` (`yaml_parser_parse_flow_sequence_entry_mapping_key`).
-    fn flow_sequence_mapping_key(&mut self, token: &Token) -> Progress {
+    fn flow_sequence_mapping_key(&mut self, token: TokenHead) -> Progress {
         if !matches!(
-            token.kind,
-            TokenKind::Value | TokenKind::FlowEntry | TokenKind::FlowSequenceEnd
+            token.tag,
+            TokenTag::Value | TokenTag::FlowEntry | TokenTag::FlowSequenceEnd
         ) {
             self.states.push(State::FlowSequenceEntryMappingValue);
             self.state = State::FlowNode;
@@ -785,8 +970,8 @@ impl Parser {
     }
 
     /// Port of `parserc.go:854` (`yaml_parser_parse_flow_sequence_entry_mapping_value`).
-    fn flow_sequence_mapping_value(&mut self, token: &Token) -> Progress {
-        if token.kind == TokenKind::Value {
+    fn flow_sequence_mapping_value(&mut self, token: TokenHead) -> Progress {
+        if token.tag == TokenTag::Value {
             self.tokens.pop_front();
             self.state = State::FlowSequenceEntryMappingAfterValue(token.start);
             return Progress::Continue;
@@ -796,11 +981,8 @@ impl Parser {
     }
 
     /// Port of `parserc.go:854` (`yaml_parser_parse_flow_sequence_entry_mapping_value`).
-    fn flow_sequence_mapping_after_value(&mut self, token: &Token, mark: Mark) -> Progress {
-        if matches!(
-            token.kind,
-            TokenKind::FlowEntry | TokenKind::FlowSequenceEnd
-        ) {
+    fn flow_sequence_mapping_after_value(&mut self, token: TokenHead, mark: Mark) -> Progress {
+        if matches!(token.tag, TokenTag::FlowEntry | TokenTag::FlowSequenceEnd) {
             self.state = State::FlowSequenceEntryMappingEnd;
             return Progress::Event(empty_scalar(mark));
         }
@@ -810,11 +992,11 @@ impl Parser {
     }
 
     /// Port of `parserc.go:904` (`yaml_parser_parse_flow_mapping_key`).
-    fn flow_mapping_key(&mut self, token: &Token) -> Result<Progress, Error> {
-        if token.kind == TokenKind::FlowMappingEnd {
+    fn flow_mapping_key(&mut self, token: TokenHead) -> Result<Progress, Error> {
+        if token.tag == TokenTag::FlowMappingEnd {
             return self.close_collection(token, EventKind::MappingEnd);
         }
-        if token.kind != TokenKind::FlowEntry {
+        if token.tag != TokenTag::FlowEntry {
             return Err(parser_error(
                 "did not find expected ',' or '}'",
                 token.start,
@@ -827,13 +1009,13 @@ impl Parser {
     }
 
     /// Port of `parserc.go:904` (`yaml_parser_parse_flow_mapping_key`).
-    fn flow_mapping_content(&mut self, token: &Token) -> Result<Progress, Error> {
-        if token.kind == TokenKind::Key {
+    fn flow_mapping_content(&mut self, token: TokenHead) -> Result<Progress, Error> {
+        if token.tag == TokenTag::Key {
             self.tokens.pop_front();
             self.state = State::FlowMappingAfterKey;
             return Ok(Progress::Continue);
         }
-        if token.kind == TokenKind::FlowMappingEnd {
+        if token.tag == TokenTag::FlowMappingEnd {
             return self.close_collection(token, EventKind::MappingEnd);
         }
         self.states.push(State::FlowMappingEmptyValue);
@@ -842,10 +1024,10 @@ impl Parser {
     }
 
     /// Port of `parserc.go:904` (`yaml_parser_parse_flow_mapping_key`).
-    fn flow_mapping_after_key(&mut self, token: &Token) -> Progress {
+    fn flow_mapping_after_key(&mut self, token: TokenHead) -> Progress {
         if matches!(
-            token.kind,
-            TokenKind::Value | TokenKind::FlowEntry | TokenKind::FlowMappingEnd
+            token.tag,
+            TokenTag::Value | TokenTag::FlowEntry | TokenTag::FlowMappingEnd
         ) {
             self.state = State::FlowMappingValue;
             return Progress::Event(empty_scalar(token.start));
@@ -856,8 +1038,8 @@ impl Parser {
     }
 
     /// Port of `parserc.go:970` (`yaml_parser_parse_flow_mapping_value`).
-    fn flow_mapping_value(&mut self, token: &Token) -> Progress {
-        if token.kind == TokenKind::Value {
+    fn flow_mapping_value(&mut self, token: TokenHead) -> Progress {
+        if token.tag == TokenTag::Value {
             self.tokens.pop_front();
             self.state = State::FlowMappingAfterValue;
             return Progress::Continue;
@@ -867,8 +1049,8 @@ impl Parser {
     }
 
     /// Port of `parserc.go:970` (`yaml_parser_parse_flow_mapping_value`).
-    fn flow_mapping_after_value(&mut self, token: &Token) -> Progress {
-        if matches!(token.kind, TokenKind::FlowEntry | TokenKind::FlowMappingEnd) {
+    fn flow_mapping_after_value(&mut self, token: TokenHead) -> Progress {
+        if matches!(token.tag, TokenTag::FlowEntry | TokenTag::FlowMappingEnd) {
             self.state = State::FlowMappingKey;
             return Progress::Event(empty_scalar(token.start));
         }
@@ -878,14 +1060,14 @@ impl Parser {
     }
 
     /// Port of `parserc.go:579,675,770,904` (collection opening).
-    fn open_collection(&mut self, token: &Token, state: State) {
+    fn open_collection(&mut self, token: TokenHead, state: State) {
         self.marks.push(token.start);
         self.tokens.pop_front();
         self.state = state;
     }
 
     /// Port of `parserc.go:579,675,770,904` (collection closing).
-    fn close_collection(&mut self, token: &Token, kind: EventKind) -> Result<Progress, Error> {
+    fn close_collection(&mut self, token: TokenHead, kind: EventKind) -> Result<Progress, Error> {
         self.return_state(token.start)?;
         self.marks.pop();
         self.tokens.pop_front();
@@ -903,31 +1085,7 @@ impl Parser {
 
     /// Port of `parserc.go:1013` (`yaml_parser_process_directives`).
     fn default_directives(&mut self) {
-        for (handle, prefix) in [("!", "!"), ("!!", "tag:yaml.org,2002:")] {
-            if !self
-                .tag_directives
-                .iter()
-                .any(|directive| directive.handle == handle)
-            {
-                self.tag_directives.push(TagDirective {
-                    handle: handle.to_owned(),
-                    prefix: prefix.to_owned(),
-                });
-            }
-        }
-    }
-
-    /// Port of `parserc.go:1075` (`yaml_parser_append_tag_directive`).
-    fn append_tag_directive(&mut self, directive: TagDirective, mark: Mark) -> Result<(), Error> {
-        if self
-            .tag_directives
-            .iter()
-            .any(|entry| entry.handle == directive.handle)
-        {
-            return Err(parser_error("found duplicate %TAG directive", mark, None));
-        }
-        self.tag_directives.push(directive);
-        Ok(())
+        self.default_directives_applied = true;
     }
 }
 

@@ -68,7 +68,7 @@ impl History {
             let root = {
                 let mut store = arena.guards.borrow_mut();
                 store.working.clear();
-                store.select(Rc::clone(test), yes.clone(), no.clone())
+                store.select(test, yes.clone(), no.clone())
             };
             self.query(&root, "feasible warmup");
             if self.reference.known(&root).is_some() || attempt == 63 {
@@ -117,8 +117,8 @@ fn witness_queries_preserve_production_sized_canonical_histories() -> eyre::Resu
             let y = inputs.get(index + pairs).ok_or_eyre("y input missing")?;
             let pair = {
                 let mut store = arena.guards.borrow_mut();
-                let y = store.select(Rc::clone(y), RuntimeGuard::True, RuntimeGuard::False);
-                store.select(Rc::clone(x), RuntimeGuard::True, y)
+                let y = store.select(y, RuntimeGuard::True, RuntimeGuard::False);
+                store.select(x, RuntimeGuard::True, y)
             };
             clauses.push(arena.budget_test(pair));
         }
@@ -146,7 +146,7 @@ fn witness_queries_preserve_production_sized_canonical_histories() -> eyre::Resu
             let contradiction = {
                 let mut store = arena.guards.borrow_mut();
                 store.working.clear();
-                store.select(Rc::clone(&left_test), opposite.clone(), RuntimeGuard::False)
+                store.select(&left_test, opposite.clone(), RuntimeGuard::False)
             };
             history.query(&contradiction, "equivalent guards under opposite outcomes");
         }
@@ -179,11 +179,12 @@ fn cold_memo<K: Copy + Eq + std::hash::Hash, T: Copy>(
                 super::WorkEntry::Pending => super::WorkEntry::Pending,
                 super::WorkEntry::Complete { value: _, work } => super::WorkEntry::Complete {
                     value: None,
-                    work: work.clone(),
+                    work: *work,
                 },
             })
             .collect(),
         completed: Vec::new(),
+        certificates: memo.certificates.clone(),
     }
 }
 
@@ -196,6 +197,8 @@ fn cold_table(table: &CanonicalGuards) -> CanonicalGuards {
         composed: cold_memo(&table.composed),
         compatible: cold_memo(&table.compatible),
         memo_capacity: table.memo_capacity,
+        ite_pending: Vec::new(),
+        joint_pending: Vec::new(),
     }
 }
 
@@ -393,7 +396,7 @@ fn canonical_guard_queries_ignore_warm_shuffled_and_tiny_histories() {
             };
             let yes = guards[random.next(guards.len())].clone();
             let no = guards[random.next(guards.len())].clone();
-            guards.push(arena.guards.borrow_mut().select(test, yes, no));
+            guards.push(arena.guards.borrow_mut().select(&test, yes, no));
         }
         let context = Rc::as_ptr(&arena.guards.borrow().queries);
         let mut warm = CanonicalGuards::default();
@@ -470,7 +473,7 @@ fn canonical_completed_composition_charges_its_cold_work() {
     let operands = [variable, super::FALSE, super::TRUE];
     let cold = observe_ite(&mut tables, operands, 8);
     sim_assert_eq!(have: cold.remaining, want: 7);
-    sim_assert_eq!(have: tables.composed.get(&operands).and_then(|proof| proof.work()?.cold.map(std::num::NonZeroUsize::get)), want: Some(1));
+    sim_assert_eq!(have: tables.composed.get(&operands).and_then(|proof| proof.work()?.cold_count()), want: Some(1));
     sim_assert_eq!(have: observe_ite(&mut tables, operands, 8), want: cold);
     let warm_boundary = observe_ite(&mut tables, operands, 1);
     tables.composed.clear();
@@ -522,8 +525,8 @@ fn every_memoized_composition_hit_pays_its_full_cold_charge() {
     assert!(tables.composed.completed.len() > 256);
     assert!(tables.compatible.completed.len() > 256);
     // Disable every memo for the cold observation, then retain exactly the entry under test.
-    for (&operands, &id) in &tables.composed.keys {
-        let completed = tables.composed.entries[id.index()].clone();
+    for (operands, id) in tables.composed.keys.iter() {
+        let completed = tables.composed.entries[id.index()];
         let Some(value) = completed.value() else {
             continue;
         };
@@ -536,7 +539,7 @@ fn every_memoized_composition_hit_pays_its_full_cold_charge() {
             let mut cold = cold_table(&tables);
             cold.memo_capacity = 0;
             let mut warm = cold_table(&tables);
-            warm.composed.entries[id.index()] = completed.clone();
+            warm.composed.entries[id.index()] = completed;
             warm.composed.completed.push(id);
             let mut cold_work = allowance;
             let mut warm_work = allowance;
@@ -546,14 +549,14 @@ fn every_memoized_composition_hit_pays_its_full_cold_charge() {
             sim_assert_eq!(have: allowance - warm_work, want: allowance.min(work));
             if allowance >= work {
                 sim_assert_eq!(have: expected, want: Some(value));
-                sim_assert_eq!(have: warm.composed.get(&operands).and_then(|entry| entry.work()?.cold.map(std::num::NonZeroUsize::get)), want: Some(work));
+                sim_assert_eq!(have: warm.composed.get(&operands).and_then(|entry| entry.work()?.cold_count()), want: Some(work));
             } else {
                 sim_assert_eq!(have: expected, want: None);
             }
         }
     }
-    for (&operands, &id) in &tables.compatible.keys {
-        let completed = tables.compatible.entries[id.index()].clone();
+    for (operands, id) in tables.compatible.keys.iter() {
+        let completed = tables.compatible.entries[id.index()];
         let Some(value) = completed.value() else {
             continue;
         };
@@ -566,14 +569,14 @@ fn every_memoized_composition_hit_pays_its_full_cold_charge() {
             let mut cold = cold_table(&tables);
             cold.memo_capacity = 0;
             let mut warm = cold_table(&tables);
-            warm.compatible.entries[id.index()] = completed.clone();
+            warm.compatible.entries[id.index()] = completed;
             warm.compatible.completed.push(id);
             let expected = observe_compatibility(&mut cold, operands, allowance);
             sim_assert_eq!(have: observe_compatibility(&mut warm, operands, allowance), want: expected);
             sim_assert_eq!(have: allowance - expected.remaining, want: allowance.min(work));
             if allowance >= work {
                 sim_assert_eq!(have: expected.result, want: Some(value));
-                sim_assert_eq!(have: warm.compatible.get(&operands).and_then(|entry| entry.work()?.cold.map(std::num::NonZeroUsize::get)), want: Some(work));
+                sim_assert_eq!(have: warm.compatible.get(&operands).and_then(|entry| entry.work()?.cold_count()), want: Some(work));
             } else {
                 sim_assert_eq!(have: expected.result, want: None);
             }
@@ -594,7 +597,7 @@ fn exhausted_parent_preserves_only_fully_charged_children() {
     sim_assert_eq!(have: tables.ite(operands, &mut work), want: None);
     sim_assert_eq!(have: work, want: 0);
     assert!(tables.composed.get(&operands).is_none());
-    sim_assert_eq!(have: tables.composed.get(&child).and_then(|proof| proof.work()?.cold.map(std::num::NonZeroUsize::get)), want: Some(2));
+    sim_assert_eq!(have: tables.composed.get(&child).and_then(|proof| proof.work()?.cold_count()), want: Some(2));
     let mut cold = cold_table(&tables);
     cold.memo_capacity = 0;
     for allowance in [3, 4, 5] {
@@ -811,7 +814,7 @@ fn fragmented_prefixes_share_work_instead_of_copying_transitive_sets() -> eyre::
         .entries
         .iter()
         .filter_map(|entry| entry.work())
-        .map(|work| work.children.into_iter().flatten().count())
+        .map(|work| work.children().into_iter().flatten().count())
         .sum::<usize>();
     assert!(edges <= 2 * table.composed.entries.len());
     assert!(table.composed.storage.live.get() <= 32 * table.composed.entries.len());
@@ -865,11 +868,13 @@ fn certificate_exhaustion_keeps_every_completed_composition_shared() -> eyre::Re
     let mut unexpanded = None;
     for selector in selectors {
         let operands = [selector, super::FALSE, super::TRUE];
-        let entry = table
+        let id = table
             .composed
-            .get(&operands)
-            .ok_or_eyre("every completed selector remains shared")?;
-        if entry.work().is_some_and(|work| work.fast.is_none()) {
+            .keys
+            .get(operands)
+            .map(|raw| super::WorkId(raw - 1))
+            .ok_or_eyre("every completed selector remains indexed")?;
+        if !table.composed.certificates.contains_key(&id) {
             unexpanded = Some(operands);
         }
     }

@@ -10,10 +10,10 @@ mod junction_groups;
 mod naming;
 mod single_use;
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::hash::Hasher as _;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::hash::{BuildHasherDefault, Hasher};
 
-use ahash::{AHashMap, AHashSet, AHasher};
+use ahash::AHashSet;
 use helm_schema_json_schema_walk::{
     DefinitionReferenceParts, DefinitionsKeyword, ReferenceSiblings, SchemaMetadataIndex,
     compact_json_byte_len, local_reference_fragment, map_is_always_sorted,
@@ -46,29 +46,43 @@ pub fn minimize_schema(
     names: DefinitionNames,
 ) -> Value {
     let has_private_definitions = anonymous.values().any(Vec::is_empty);
-    definition_graph::compact(&mut schema, anonymous);
+    // None of the compaction/extraction passes introduce reference-scope keywords
+    // on non-root subschemas, so one upfront scan certifies the whole pipeline.
+    let has_scoped = has_nested_reference_scope(&schema);
+    definition_graph::compact_with_scope(&mut schema, anonymous, has_scoped);
     if has_private_definitions
         && definition_count(&schema) >= compact_draft07::COMPACT_DEFINITION_THRESHOLD
     {
-        compact_draft07::compact_property_tests(&mut schema);
+        compact_draft07::compact_property_tests_with_scope(&mut schema, has_scoped);
     }
-    let (mut minimized, generated) = extract_repeated_subschemas(schema);
+    let (mut minimized, generated) =
+        extract_repeated_subschemas_with_scope(schema, false, has_scoped);
     let mut anonymous = anonymous.clone();
     for id in generated {
         anonymous.entry(id).or_default();
     }
-    single_use::inline_single_use_definitions(&mut minimized);
+    single_use::inline_single_use_definitions_with_scope(&mut minimized, has_scoped);
     if has_private_definitions {
-        junction_groups::flatten_junctions(&mut minimized);
+        junction_groups::flatten_junctions_with_scope(&mut minimized, has_scoped);
         if definition_count(&minimized) >= compact_draft07::COMPACT_DEFINITION_THRESHOLD {
-            compact_draft07::compact(&mut minimized, &mut anonymous);
+            compact_draft07::compact_with_scope(&mut minimized, &mut anonymous, has_scoped);
         }
     }
     name_definitions(&mut minimized, &anonymous, names);
     if has_private_definitions {
-        junction_groups::share_reference_groups(&mut minimized);
+        junction_groups::share_reference_groups_with_scope(&mut minimized, has_scoped);
     }
     minimized
+}
+
+fn has_nested_reference_scope(schema: &Value) -> bool {
+    let mut scoped = false;
+    visit_subschemas(schema, ReferenceSiblings::Visit, &mut |child| {
+        if !scoped {
+            scoped = has_reference_scope(child) || has_nested_reference_scope(child);
+        }
+    });
+    scoped
 }
 
 fn definition_count(schema: &Value) -> usize {
@@ -76,12 +90,6 @@ fn definition_count(schema: &Value) -> usize {
         .get("definitions")
         .and_then(Value::as_object)
         .map_or(0, Map::len)
-}
-
-/// Extracts repeated subtrees under planning ids, which are returned.
-#[tracing::instrument(skip_all)]
-fn extract_repeated_subschemas(schema: Value) -> (Value, BTreeSet<String>) {
-    extract_repeated_subschemas_with_scope(schema, false, true)
 }
 
 /// Extracts repeated subtrees, optionally reusing caller-verified reference-scope
@@ -102,7 +110,7 @@ pub(crate) fn extract_repeated_subschemas_with_scope(
         normalize_logical_schema_at_scoped(&mut schema, None, true, has_scoped);
         None
     } else {
-        let Some(protected) = normalize_logical_schema(&mut schema) else {
+        let Some(protected) = normalize_logical_schema_with_scope(&mut schema, has_scoped) else {
             return (schema, BTreeSet::new());
         };
         Some(protected)
@@ -110,32 +118,17 @@ pub(crate) fn extract_repeated_subschemas_with_scope(
     let protected_ref = protected.as_ref();
     let min_ref_bytes = min_reference_bytes(keyword);
     let metadata = SchemaMetadataIndex::new_schema_objects(&schema);
-    let mut fingerprint_counts = AHashMap::new();
-    collect_candidate_fingerprints(
+    let mut candidates = DigestMap::default();
+    collect_candidates_single_pass(
         &schema,
         &metadata,
         protected_ref,
         min_ref_bytes,
         true,
         has_scoped,
-        &mut fingerprint_counts,
+        &mut candidates,
     );
-    fingerprint_counts.retain(|_, occurrences| *occurrences > 1);
-    if fingerprint_counts.is_empty() {
-        return (schema, BTreeSet::new());
-    }
     let planned = {
-        let mut candidates = AHashMap::new();
-        collect_exact_candidates(
-            &schema,
-            &metadata,
-            protected_ref,
-            min_ref_bytes,
-            true,
-            has_scoped,
-            &fingerprint_counts,
-            &mut candidates,
-        );
         let existing_names = existing_definition_names(&schema, keyword);
         plan_definitions(existing_names, candidates, keyword)
     };
@@ -143,7 +136,10 @@ pub(crate) fn extract_repeated_subschemas_with_scope(
         return (schema, BTreeSet::new());
     }
 
-    let mut definitions = BTreeMap::new();
+    let mut definitions = FastStrMap::with_capacity_and_hasher(
+        planned.by_fingerprint.len(),
+        BuildHasherDefault::default(),
+    );
     rewrite_schema_in_place(
         &mut schema,
         true,
@@ -177,17 +173,114 @@ fn can_insert_generated_definitions(schema: &Value, keyword: DefinitionsKeyword)
     }
 }
 
-#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct CandidateFingerprint {
     digest: u128,
     byte_len: usize,
 }
+
+impl std::hash::Hash for CandidateFingerprint {
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u128(self.digest);
+    }
+}
+
+/// 2-instruction hasher for pre-mixed 128-bit structural digests (`CandidateFingerprint`).
+#[derive(Default)]
+struct DigestHasher(u64);
+
+impl Hasher for DigestHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        self.0 = hash_bytes(self.0 ^ WY_SEED, bytes);
+    }
+
+    #[inline]
+    fn write_u128(&mut self, value: u128) {
+        let [
+            b0,
+            b1,
+            b2,
+            b3,
+            b4,
+            b5,
+            b6,
+            b7,
+            b8,
+            b9,
+            b10,
+            b11,
+            b12,
+            b13,
+            b14,
+            b15,
+        ] = value.to_le_bytes();
+        let lo = u64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7]);
+        let hi = u64::from_le_bytes([b8, b9, b10, b11, b12, b13, b14, b15]);
+        self.0 = lo ^ hi;
+    }
+}
+
+type DigestMap<V> = HashMap<CandidateFingerprint, V, BuildHasherDefault<DigestHasher>>;
 
 #[derive(Debug)]
 struct ExactCandidate<'a> {
     schema: &'a Value,
     byte_len: usize,
     occurrences: usize,
+}
+
+#[derive(Debug)]
+enum CandidateBucket<'a> {
+    One(ExactCandidate<'a>),
+    Many(Vec<ExactCandidate<'a>>),
+}
+
+impl<'a> CandidateBucket<'a> {
+    #[inline]
+    fn record(&mut self, schema: &'a Value, byte_len: usize) {
+        match self {
+            Self::One(existing) => {
+                if exact_value_eq(existing.schema, schema) {
+                    existing.occurrences += 1;
+                } else {
+                    let prev = ExactCandidate {
+                        schema: existing.schema,
+                        byte_len: existing.byte_len,
+                        occurrences: existing.occurrences,
+                    };
+                    *self = Self::Many(vec![
+                        prev,
+                        ExactCandidate {
+                            schema,
+                            byte_len,
+                            occurrences: 1,
+                        },
+                    ]);
+                }
+            }
+            Self::Many(items) => {
+                if let Some(existing) = items
+                    .iter_mut()
+                    .find(|candidate| exact_value_eq(candidate.schema, schema))
+                {
+                    existing.occurrences += 1;
+                } else {
+                    items.push(ExactCandidate {
+                        schema,
+                        byte_len,
+                        occurrences: 1,
+                    });
+                }
+            }
+        }
+    }
 }
 
 /// An extraction decision, keyed by a private planning id that is replaced by
@@ -200,7 +293,7 @@ struct PlannedDefinition {
 
 #[derive(Debug, Default)]
 struct PlannedDefinitions {
-    by_fingerprint: AHashMap<CandidateFingerprint, Vec<PlannedDefinition>>,
+    by_fingerprint: DigestMap<Vec<PlannedDefinition>>,
 }
 
 impl PlannedDefinitions {
@@ -224,109 +317,221 @@ fn is_pure_ref_object(schema: &Value) -> bool {
     })
 }
 
-fn collect_candidate_fingerprints(
-    schema: &Value,
-    metadata: &SchemaMetadataIndex,
-    protected: Option<&AHashSet<usize>>,
-    min_ref_bytes: usize,
-    is_root: bool,
-    has_scoped: bool,
-    candidates: &mut AHashMap<CandidateFingerprint, usize>,
-) {
-    if !is_root && has_scoped && has_reference_scope(schema) {
-        return;
-    }
-    if !is_root
-        && !protected.is_some_and(|set| set.contains(&value_address(schema)))
-        && let Some(fingerprint) = candidate_fingerprint(schema, metadata, min_ref_bytes)
-    {
-        *candidates.entry(fingerprint).or_insert(0) += 1;
-    }
-    if !is_root && is_pure_ref_object(schema) {
-        return;
-    }
+#[inline]
+fn is_leaf_schema_keyword(key: &str) -> bool {
+    matches!(
+        key,
+        "$ref"
+            | "type"
+            | "const"
+            | "enum"
+            | "required"
+            | "pattern"
+            | "description"
+            | "title"
+            | "default"
+            | "format"
+            | "minimum"
+            | "maximum"
+            | "exclusiveMinimum"
+            | "exclusiveMaximum"
+            | "multipleOf"
+            | "minLength"
+            | "maxLength"
+            | "minItems"
+            | "maxItems"
+            | "uniqueItems"
+            | "minProperties"
+            | "maxProperties"
+    )
+}
 
-    visit_subschemas(schema, ReferenceSiblings::Visit, &mut |subschema| {
-        collect_candidate_fingerprints(
-            subschema,
-            metadata,
-            protected,
-            min_ref_bytes,
-            false,
-            has_scoped,
-            candidates,
-        );
+fn visit_object_subschemas_fast<'a>(node: &'a Value, visit: &mut impl FnMut(&'a Value)) {
+    if let Some(object) = node.as_object() {
+        if object.len() == 1
+            && let Some((key, val)) = object.iter().next()
+        {
+            let key_str = key.as_str();
+            if is_leaf_schema_keyword(key_str) {
+                return;
+            }
+            match key_str {
+                "allOf" | "anyOf" => {
+                    if let Value::Array(items) = val {
+                        for child in items {
+                            if child.is_object() {
+                                visit(child);
+                            }
+                        }
+                    }
+                    return;
+                }
+                "not" => {
+                    if val.is_object() {
+                        visit(val);
+                    }
+                    return;
+                }
+                "properties" => {
+                    if let Value::Object(props) = val {
+                        for child in props.values() {
+                            if child.is_object() {
+                                visit(child);
+                            }
+                        }
+                    }
+                    return;
+                }
+                _ => {}
+            }
+        } else if (object.len() == 2 || object.len() == 3)
+            && object
+                .keys()
+                .all(|k| matches!(k.as_str(), "if" | "then" | "else"))
+        {
+            for child in object.values() {
+                if child.is_object() {
+                    visit(child);
+                }
+            }
+            return;
+        }
+    }
+    visit_subschemas(node, ReferenceSiblings::Visit, &mut |child| {
+        if child.is_object() {
+            visit(child);
+        }
     });
 }
 
-#[allow(
-    clippy::too_many_arguments,
-    reason = "internal recursive walker threading immutable extraction context"
-)]
-fn collect_exact_candidates<'a>(
+fn visit_object_subschemas_fast_mut(node: &mut Value, visit: &mut impl FnMut(&mut Value)) {
+    if let Value::Object(object) = node {
+        if object.len() == 1
+            && let Some((key, val)) = object.iter_mut().next()
+        {
+            let key_str = key.as_str();
+            if is_leaf_schema_keyword(key_str) {
+                return;
+            }
+            match key_str {
+                "allOf" | "anyOf" => {
+                    if let Value::Array(items) = val {
+                        for child in items {
+                            if child.is_object() {
+                                visit(child);
+                            }
+                        }
+                    }
+                    return;
+                }
+                "not" => {
+                    if val.is_object() {
+                        visit(val);
+                    }
+                    return;
+                }
+                "properties" => {
+                    if let Value::Object(props) = val {
+                        for child in props.values_mut() {
+                            if child.is_object() {
+                                visit(child);
+                            }
+                        }
+                    }
+                    return;
+                }
+                _ => {}
+            }
+        } else if (object.len() == 2 || object.len() == 3)
+            && object
+                .keys()
+                .all(|k| matches!(k.as_str(), "if" | "then" | "else"))
+        {
+            for child in object.values_mut() {
+                if child.is_object() {
+                    visit(child);
+                }
+            }
+            return;
+        }
+    }
+    visit_subschemas_mut(node, ReferenceSiblings::Visit, &mut |child| {
+        if child.is_object() {
+            visit(child);
+        }
+    });
+}
+
+fn collect_candidates_single_pass<'a>(
     schema: &'a Value,
     metadata: &SchemaMetadataIndex,
     protected: Option<&AHashSet<usize>>,
     min_ref_bytes: usize,
     is_root: bool,
     has_scoped: bool,
-    selected: &AHashMap<CandidateFingerprint, usize>,
-    candidates: &mut AHashMap<CandidateFingerprint, Vec<ExactCandidate<'a>>>,
+    candidates: &mut DigestMap<CandidateBucket<'a>>,
 ) {
     if !is_root && has_scoped && has_reference_scope(schema) {
+        return;
+    }
+    if !schema.is_object() {
         return;
     }
     if !is_root
         && !protected.is_some_and(|set| set.contains(&value_address(schema)))
         && let Some(fingerprint) = candidate_fingerprint(schema, metadata, min_ref_bytes)
-        && selected.contains_key(&fingerprint)
     {
-        let bucket = candidates.entry(fingerprint).or_default();
-        if let Some(candidate) = bucket
-            .iter_mut()
-            .find(|candidate| exact_value_eq(candidate.schema, schema))
-        {
-            candidate.occurrences += 1;
-        } else {
-            bucket.push(ExactCandidate {
-                schema,
-                byte_len: fingerprint.byte_len,
-                occurrences: 1,
-            });
+        match candidates.entry(fingerprint) {
+            std::collections::hash_map::Entry::Occupied(mut entry) => {
+                entry.get_mut().record(schema, fingerprint.byte_len);
+            }
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(CandidateBucket::One(ExactCandidate {
+                    schema,
+                    byte_len: fingerprint.byte_len,
+                    occurrences: 1,
+                }));
+            }
         }
     }
-    if !is_root && is_pure_ref_object(schema) {
-        return;
-    }
-
-    visit_subschemas(schema, ReferenceSiblings::Visit, &mut |subschema| {
-        collect_exact_candidates(
+    visit_object_subschemas_fast(schema, &mut |subschema| {
+        collect_candidates_single_pass(
             subschema,
             metadata,
             protected,
             min_ref_bytes,
             false,
             has_scoped,
-            selected,
             candidates,
         );
     });
 }
 
 fn plan_definitions(
-    mut existing_names: BTreeSet<String>,
-    candidates: AHashMap<CandidateFingerprint, Vec<ExactCandidate<'_>>>,
+    mut existing_names: FastStrSet<String>,
+    candidates: DigestMap<CandidateBucket<'_>>,
     keyword: DefinitionsKeyword,
 ) -> PlannedDefinitions {
-    let mut repeated: Vec<(CandidateFingerprint, ExactCandidate<'_>)> = candidates
-        .into_iter()
-        .flat_map(|(fingerprint, candidates)| {
-            candidates
-                .into_iter()
-                .filter(|candidate| candidate.occurrences > 1)
-                .map(move |candidate| (fingerprint, candidate))
-        })
-        .collect();
+    let mut repeated: Vec<(CandidateFingerprint, ExactCandidate<'_>)> = Vec::new();
+    for (fingerprint, bucket) in candidates {
+        match bucket {
+            CandidateBucket::One(candidate) => {
+                if candidate.occurrences > 1 {
+                    repeated.push((fingerprint, candidate));
+                }
+            }
+            CandidateBucket::Many(items) => {
+                for candidate in items {
+                    if candidate.occurrences > 1 {
+                        repeated.push((fingerprint, candidate));
+                    }
+                }
+            }
+        }
+    }
+    if repeated.is_empty() {
+        return PlannedDefinitions::default();
+    }
     // Largest subtree first, then most occurrences; tie-break by canonical JSON
     // string only within groups sharing identical `(byte_len, occurrences)`.
     repeated.sort_unstable_by(|(_, left), (_, right)| {
@@ -379,7 +584,7 @@ fn plan_definitions(
     planned
 }
 
-fn next_planning_id(existing_names: &BTreeSet<String>, next_id: usize) -> (String, usize) {
+fn next_planning_id(existing_names: &FastStrSet<String>, next_id: usize) -> (String, usize) {
     let mut id = next_id;
     loop {
         let candidate = base62(id);
@@ -439,7 +644,7 @@ fn rewrite_schema_in_place(
     min_ref_bytes: usize,
     has_scoped: bool,
     planned: &PlannedDefinitions,
-    definitions: &mut BTreeMap<String, Value>,
+    definitions: &mut FastStrMap<String, Value>,
     keyword: DefinitionsKeyword,
 ) {
     if !is_root && has_scoped && has_reference_scope(node) {
@@ -450,10 +655,10 @@ fn rewrite_schema_in_place(
         && let Some(fingerprint) = candidate_fingerprint(node, metadata, min_ref_bytes)
         && let Some(name) = planned.definition_id(fingerprint, node)
     {
-        let name = name.clone();
-        if definitions.contains_key(&name) {
-            *node = reference_schema(&name, keyword);
+        if definitions.contains_key(name.as_str()) {
+            *node = reference_schema(name, keyword);
         } else {
+            let name = name.clone();
             // Rewrite children in place while every child still occupies its
             // original indexed address, then move the completed body out.
             visit_subschemas_mut(node, ReferenceSiblings::Visit, &mut |child| {
@@ -474,10 +679,7 @@ fn rewrite_schema_in_place(
         }
         return;
     }
-    if !is_root && is_pure_ref_object(node) {
-        return;
-    }
-    visit_subschemas_mut(node, ReferenceSiblings::Visit, &mut |child| {
+    visit_object_subschemas_fast_mut(node, &mut |child| {
         rewrite_schema_in_place(
             child,
             false,
@@ -495,13 +697,13 @@ fn rewrite_schema_in_place(
 #[tracing::instrument(skip_all)]
 fn inline_unprofitable_definitions(
     schema: &mut Value,
-    definitions: &mut BTreeMap<String, Value>,
+    definitions: &mut FastStrMap<String, Value>,
     planned: &PlannedDefinitions,
     keyword: DefinitionsKeyword,
     has_scoped: bool,
 ) {
-    let names = definitions.keys().cloned().collect::<AHashSet<_>>();
-    let mut counts = AHashMap::new();
+    let names = definitions.keys().cloned().collect::<FastStrSet<_>>();
+    let mut counts = FastStrMap::default();
     count_generated_references(schema, &names, &mut counts, keyword, has_scoped);
     for body in definitions.values() {
         count_generated_references(body, &names, &mut counts, keyword, has_scoped);
@@ -518,7 +720,7 @@ fn inline_unprofitable_definitions(
         })
         .collect::<Vec<_>>();
     order.sort();
-    let mut removed = AHashMap::new();
+    let mut removed = FastStrMap::default();
     for (_, name) in order {
         let Some(mut body) = definitions.remove(&name) else {
             continue;
@@ -529,7 +731,7 @@ fn inline_unprofitable_definitions(
             definitions.insert(name, body);
             continue;
         }
-        let mut children = AHashMap::new();
+        let mut children = FastStrMap::default();
         count_generated_references(&body, &names, &mut children, keyword, has_scoped);
         for (child, references) in children {
             let count = counts.entry(child).or_default();
@@ -544,7 +746,7 @@ fn inline_unprofitable_definitions(
 
 fn inline_generated_references(
     schema: &mut Value,
-    replacements: &AHashMap<String, Value>,
+    replacements: &FastStrMap<String, Value>,
     keyword: DefinitionsKeyword,
     has_scoped: bool,
 ) {
@@ -580,8 +782,8 @@ fn inline_generated_references(
 
 fn count_generated_references(
     schema: &Value,
-    generated_names: &AHashSet<String>,
-    counts: &mut AHashMap<String, usize>,
+    generated_names: &FastStrSet<String>,
+    counts: &mut FastStrMap<String, usize>,
     keyword: DefinitionsKeyword,
     has_scoped: bool,
 ) {
@@ -615,7 +817,7 @@ fn count_generated_references(
 
 fn insert_definitions(
     schema: &mut Value,
-    definitions: BTreeMap<String, Value>,
+    definitions: FastStrMap<String, Value>,
     keyword: DefinitionsKeyword,
 ) {
     let Value::Object(root) = schema else {
@@ -627,8 +829,16 @@ fn insert_definitions(
     let Value::Object(existing) = entry else {
         return;
     };
-    for (name, value) in definitions {
-        existing.insert(name, value);
+    if map_is_always_sorted() {
+        for (name, value) in definitions {
+            existing.insert(name, value);
+        }
+    } else {
+        let mut ordered: Vec<(String, Value)> = definitions.into_iter().collect();
+        ordered.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
+        for (name, value) in ordered {
+            existing.insert(name, value);
+        }
     }
 }
 
@@ -654,61 +864,84 @@ fn candidate_fingerprint(
     })
 }
 
-#[tracing::instrument(skip_all)]
+#[cfg(test)]
 fn normalize_logical_schema(schema: &mut Value) -> Option<AHashSet<usize>> {
-    let protected = protected_reference_targets(schema)?;
+    normalize_logical_schema_with_scope(schema, true)
+}
+
+#[tracing::instrument(skip_all)]
+fn normalize_logical_schema_with_scope(
+    schema: &mut Value,
+    has_scoped: bool,
+) -> Option<AHashSet<usize>> {
+    let protected = protected_reference_targets_with_scope(schema, has_scoped)?;
     let root_addr = value_address(schema);
     let defs_addr = schema.get("definitions").map(value_address);
     let dollar_defs_addr = schema.get("$defs").map(value_address);
     let only_root_containers = protected.iter().all(|&addr| {
         addr == root_addr || Some(addr) == defs_addr || Some(addr) == dollar_defs_addr
     });
-    normalize_logical_schema_at_scoped(schema, Some(&protected), true, true);
+    normalize_logical_schema_at_scoped(schema, Some(&protected), true, has_scoped);
     if only_root_containers {
         // Normalization only rewrites `allOf`/`anyOf` arrays, never moving root or root containers.
         Some(protected)
     } else {
-        protected_reference_targets(schema)
+        protected_reference_targets_with_scope(schema, has_scoped)
     }
 }
 
-pub(crate) fn normalize_logical_schema_at_scoped(
-    schema: &mut Value,
-    protected: Option<&AHashSet<usize>>,
-    is_root: bool,
-    has_scoped: bool,
-) {
-    if !is_root && has_scoped && has_reference_scope(schema) {
+fn dedup_and_sort_junction_items(flattened: Vec<Value>) -> Vec<Value> {
+    let mut keyed = flattened
+        .into_iter()
+        .map(|item| (logical_sort_digest(&item), item))
+        .collect::<Vec<_>>();
+    keyed.sort_unstable_by_key(|&(digest, _)| digest);
+    let mut out = Vec::with_capacity(keyed.len());
+    let mut idx = 0_usize;
+    while idx < keyed.len() {
+        let digest = keyed.get(idx).map_or(0, |&(d, _)| d);
+        let mut end = idx + 1;
+        while keyed.get(end).is_some_and(|&(d, _)| d == digest) {
+            end += 1;
+        }
+        if end - idx == 1 {
+            if let Some((_, item)) = keyed.get_mut(idx) {
+                out.push(std::mem::take(item));
+            }
+        } else {
+            let mut bucket = Vec::with_capacity(end - idx);
+            for slot in keyed.get_mut(idx..end).unwrap_or_default() {
+                let item = std::mem::take(&mut slot.1);
+                if !bucket.contains(&item) {
+                    bucket.push(item);
+                }
+            }
+            if bucket.len() > 1 {
+                bucket.sort_by_cached_key(helm_schema_json_schema_walk::canonical_json_string);
+            }
+            out.extend(bucket);
+        }
+        idx = end;
+    }
+    out
+}
+
+fn normalize_junction_array(array: &mut Value, keyword: &str, protected: Option<&AHashSet<usize>>) {
+    if protected.is_some_and(|set| set.contains(&value_address(array))) {
         return;
     }
-    if !is_root && is_pure_ref_object(schema) {
-        return;
-    }
-    visit_subschemas_mut(schema, ReferenceSiblings::Visit, &mut |child| {
-        normalize_logical_schema_at_scoped(child, protected, false, has_scoped);
-    });
-    let Value::Object(object) = schema else {
+    let Value::Array(items) = array else {
         return;
     };
-    for keyword in ["allOf", "anyOf"] {
-        let Some(array) = object.get_mut(keyword) else {
-            continue;
-        };
-        if protected.is_some_and(|set| set.contains(&value_address(array))) {
-            continue;
-        }
-        let Value::Array(items) = array else {
-            continue;
-        };
-        if items.len() == 1
-            && items.first().is_some_and(|item| {
-                !item.as_object().is_some_and(|child| {
-                    child.len() == 1 && child.get(keyword).is_some_and(Value::is_array)
-                })
-            })
-        {
-            continue;
-        }
+    let has_nested = items.iter().any(|item| {
+        item.as_object().is_some_and(|child| {
+            child.len() == 1 && child.get(keyword).is_some_and(Value::is_array)
+        })
+    });
+    if items.len() <= 1 && !has_nested {
+        return;
+    }
+    let flattened = if has_nested {
         let mut flattened = Vec::with_capacity(items.len());
         for mut item in std::mem::take(items) {
             let nested = match &mut item {
@@ -723,49 +956,125 @@ pub(crate) fn normalize_logical_schema_at_scoped(
                 flattened.push(item);
             }
         }
-        if flattened.len() <= 1 {
-            *items = flattened;
-            continue;
+        flattened
+    } else {
+        std::mem::take(items)
+    };
+    if flattened.len() <= 1 {
+        *items = flattened;
+        return;
+    }
+    if flattened.len() == 2 {
+        let mut iter = flattened.into_iter();
+        if let (Some(left), Some(right)) = (iter.next(), iter.next()) {
+            let left_digest = logical_sort_digest(&left);
+            let right_digest = logical_sort_digest(&right);
+            *items = match left_digest.cmp(&right_digest) {
+                std::cmp::Ordering::Less => vec![left, right],
+                std::cmp::Ordering::Greater => vec![right, left],
+                std::cmp::Ordering::Equal => {
+                    if left == right {
+                        vec![left]
+                    } else if helm_schema_json_schema_walk::canonical_json_string(&left)
+                        <= helm_schema_json_schema_walk::canonical_json_string(&right)
+                    {
+                        vec![left, right]
+                    } else {
+                        vec![right, left]
+                    }
+                }
+            };
         }
-        if flattened.len() == 2 {
-            let mut iter = flattened.into_iter();
-            if let (Some(left), Some(right)) = (iter.next(), iter.next()) {
-                let left_digest = logical_sort_digest(&left);
-                let right_digest = logical_sort_digest(&right);
-                *items = match left_digest.cmp(&right_digest) {
-                    std::cmp::Ordering::Less => vec![left, right],
-                    std::cmp::Ordering::Greater => vec![right, left],
-                    std::cmp::Ordering::Equal => {
-                        if left == right {
-                            vec![left]
-                        } else if helm_schema_json_schema_walk::canonical_json_string(&left)
-                            <= helm_schema_json_schema_walk::canonical_json_string(&right)
-                        {
-                            vec![left, right]
-                        } else {
-                            vec![right, left]
+        return;
+    }
+    *items = dedup_and_sort_junction_items(flattened);
+}
+
+pub(crate) fn normalize_logical_schema_at_scoped(
+    schema: &mut Value,
+    protected: Option<&AHashSet<usize>>,
+    is_root: bool,
+    has_scoped: bool,
+) {
+    if !is_root && has_scoped && has_reference_scope(schema) {
+        return;
+    }
+    if !is_root && let Value::Object(object) = schema {
+        if object.len() == 1
+            && let Some((key, val)) = object.iter_mut().next()
+        {
+            let key_str = key.as_str();
+            if is_leaf_schema_keyword(key_str) {
+                return;
+            }
+            match key_str {
+                "allOf" | "anyOf" => {
+                    let kw = if key_str == "allOf" { "allOf" } else { "anyOf" };
+                    if let Value::Array(items) = val {
+                        for child in items {
+                            if child.is_object() {
+                                normalize_logical_schema_at_scoped(
+                                    child, protected, false, has_scoped,
+                                );
+                            }
                         }
                     }
-                };
-            }
-            continue;
-        }
-        let mut buckets = BTreeMap::<u128, Vec<Value>>::new();
-        for item in flattened {
-            let bucket = buckets.entry(logical_sort_digest(&item)).or_default();
-            if !bucket.contains(&item) {
-                bucket.push(item);
-            }
-        }
-        *items = buckets
-            .into_values()
-            .flat_map(|mut bucket| {
-                if bucket.len() > 1 {
-                    bucket.sort_by_cached_key(helm_schema_json_schema_walk::canonical_json_string);
+                    normalize_junction_array(val, kw, protected);
+                    return;
                 }
-                bucket
-            })
-            .collect();
+                "not" => {
+                    if val.is_object() {
+                        normalize_logical_schema_at_scoped(val, protected, false, has_scoped);
+                    }
+                    return;
+                }
+                "properties" => {
+                    if let Value::Object(props) = val {
+                        for child in props.values_mut() {
+                            if child.is_object() {
+                                normalize_logical_schema_at_scoped(
+                                    child, protected, false, has_scoped,
+                                );
+                            }
+                        }
+                    }
+                    return;
+                }
+                _ => {}
+            }
+        } else if (object.len() == 2 || object.len() == 3)
+            && object
+                .keys()
+                .all(|k| matches!(k.as_str(), "if" | "then" | "else"))
+        {
+            for child in object.values_mut() {
+                if child.is_object() {
+                    normalize_logical_schema_at_scoped(child, protected, false, has_scoped);
+                }
+            }
+            return;
+        }
+    }
+    visit_subschemas_mut(schema, ReferenceSiblings::Visit, &mut |child| {
+        if child.is_object() {
+            normalize_logical_schema_at_scoped(child, protected, false, has_scoped);
+        }
+    });
+    let Value::Object(object) = schema else {
+        return;
+    };
+    if map_is_always_sorted()
+        && object
+            .keys()
+            .next()
+            .is_some_and(|first| first.as_str() > "anyOf")
+    {
+        return;
+    }
+    for keyword in ["allOf", "anyOf"] {
+        if let Some(array) = object.get_mut(keyword) {
+            normalize_junction_array(array, keyword, protected);
+        }
     }
 }
 
@@ -807,71 +1116,327 @@ pub(crate) fn exact_value_eq(left: &Value, right: &Value) -> bool {
     }
 }
 
+const WY_SEED: u64 = 0x2d35_8dcc_aa6c_78a5;
+const WY_SECRET_0: u64 = 0xa076_1d64_78bd_642f;
+const WY_SECRET_1: u64 = 0xe703_7ed1_a0b4_28db;
+const WY_SECRET_2: u64 = 0x8ebc_6af0_9c88_c6e3;
+
+#[inline]
+const fn wy_mix(a: u64, b: u64) -> u64 {
+    let [
+        b0,
+        b1,
+        b2,
+        b3,
+        b4,
+        b5,
+        b6,
+        b7,
+        b8,
+        b9,
+        b10,
+        b11,
+        b12,
+        b13,
+        b14,
+        b15,
+    ] = (a as u128).wrapping_mul(b as u128).to_le_bytes();
+    let lo = u64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7]);
+    let hi = u64::from_le_bytes([b8, b9, b10, b11, b12, b13, b14, b15]);
+    lo ^ hi
+}
+
+#[inline]
+const fn hash_u64_const(seed: u64, value: u64) -> u64 {
+    wy_mix(seed ^ value, WY_SECRET_0)
+}
+
+#[inline]
+const fn hash_short_const(seed: u64, bytes: &[u8]) -> u64 {
+    match bytes {
+        [b0, b1, b2, b3] => {
+            let half = u32::from_le_bytes([*b0, *b1, *b2, *b3]) as u64;
+            let word = half | (half << 32);
+            wy_mix(seed ^ word, WY_SECRET_1 ^ 4)
+        }
+        [b0, b1, b2] => {
+            let word = (*b0 as u64) | ((*b1 as u64) << 8) | ((*b2 as u64) << 16);
+            wy_mix(seed ^ word, WY_SECRET_2 ^ 3)
+        }
+        _ => wy_mix(seed, WY_SECRET_0),
+    }
+}
+
+#[inline]
+fn hash_bytes(seed: u64, bytes: &[u8]) -> u64 {
+    let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    if let (Some(&head), Some(&tail)) = (bytes.first_chunk::<8>(), bytes.last_chunk::<8>()) {
+        if bytes.len() == 8 {
+            return wy_mix(seed ^ u64::from_le_bytes(head), WY_SECRET_1 ^ 8);
+        }
+        if bytes.len() <= 16 {
+            let a = u64::from_le_bytes(head);
+            let b = u64::from_le_bytes(tail);
+            return wy_mix(seed ^ a, WY_SECRET_1 ^ b ^ len);
+        }
+        let mut acc = seed;
+        let (chunks16, rem) = bytes.as_chunks::<16>();
+        for &[
+            b0,
+            b1,
+            b2,
+            b3,
+            b4,
+            b5,
+            b6,
+            b7,
+            b8,
+            b9,
+            b10,
+            b11,
+            b12,
+            b13,
+            b14,
+            b15,
+        ] in chunks16
+        {
+            let a = u64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7]);
+            let b = u64::from_le_bytes([b8, b9, b10, b11, b12, b13, b14, b15]);
+            acc = wy_mix(acc ^ a, WY_SECRET_1 ^ b);
+        }
+        if let Some(&mid) = rem.first_chunk::<8>() {
+            acc = wy_mix(acc ^ u64::from_le_bytes(mid), WY_SECRET_1);
+        }
+        return wy_mix(acc ^ u64::from_le_bytes(tail), WY_SECRET_2 ^ len);
+    }
+    if let (Some(&head), Some(&tail)) = (bytes.first_chunk::<4>(), bytes.last_chunk::<4>()) {
+        let word =
+            u64::from(u32::from_le_bytes(head)) | (u64::from(u32::from_le_bytes(tail)) << 32);
+        return wy_mix(seed ^ word, WY_SECRET_1 ^ len);
+    }
+    if let (Some(&first), Some(&last)) = (bytes.first(), bytes.last()) {
+        let mid = bytes.get(bytes.len() >> 1).copied().unwrap_or(0);
+        let word = u64::from(first) | (u64::from(mid) << 8) | (u64::from(last) << 16);
+        return wy_mix(seed ^ word, WY_SECRET_2 ^ len);
+    }
+    wy_mix(seed, WY_SECRET_0)
+}
+
+const EXACT_OBJ1_PREFIX: u64 = hash_u64_const(hash_u64_const(WY_SEED, 5), 1);
+const EXACT_REF_PREFIX: u64 = hash_u64_const(hash_short_const(EXACT_OBJ1_PREFIX, b"$ref"), 3);
+const EXACT_NOT_REF_PREFIX: u64 = hash_u64_const(
+    hash_short_const(
+        hash_u64_const(
+            hash_u64_const(hash_short_const(EXACT_OBJ1_PREFIX, b"not"), 5),
+            1,
+        ),
+        b"$ref",
+    ),
+    3,
+);
+const EXACT_TYPE_PREFIX: u64 = hash_u64_const(hash_short_const(EXACT_OBJ1_PREFIX, b"type"), 3);
+
+/// Fast non-cryptographic word-chunked hasher for internal string/reference tables.
+#[derive(Default)]
+pub(crate) struct FastStrHasher(u64);
+
+impl Hasher for FastStrHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        self.0 = hash_bytes(self.0 ^ WY_SEED, bytes);
+    }
+
+    #[inline]
+    fn write_u8(&mut self, value: u8) {
+        self.0 = (self.0 ^ u64::from(value)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, value: usize) {
+        self.0 = hash_u64_const(self.0, u64::try_from(value).unwrap_or(u64::MAX));
+    }
+
+    #[inline]
+    fn write_u64(&mut self, value: u64) {
+        self.0 = hash_u64_const(self.0, value);
+    }
+}
+
+pub(crate) type FastStrMap<K, V> = HashMap<K, V, BuildHasherDefault<FastStrHasher>>;
+pub(crate) type FastStrSet<T> = HashSet<T, BuildHasherDefault<FastStrHasher>>;
+
+/// Zero-cost identity hasher for pre-hashed `u64` keys (e.g. `exact_value_hash`).
+#[derive(Default)]
+pub(crate) struct IdentityU64Hasher(u64);
+
+impl Hasher for IdentityU64Hasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        self.0 = hash_bytes(self.0 ^ WY_SEED, bytes);
+    }
+
+    #[inline]
+    fn write_u64(&mut self, value: u64) {
+        self.0 = value;
+    }
+}
+
+pub(crate) type IdentityU64Map<V> = HashMap<u64, V, BuildHasherDefault<IdentityU64Hasher>>;
+
+/// Fast single-multiply hasher for integer / pointer / packed-`u64` keys.
+#[derive(Default)]
+pub(crate) struct FastIntKeyHasher(u64);
+
+impl Hasher for FastIntKeyHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        self.0 = hash_bytes(self.0 ^ WY_SEED, bytes);
+    }
+
+    #[inline]
+    fn write_u64(&mut self, value: u64) {
+        let mixed = (value ^ (value >> 32)).wrapping_mul(0xd6e8_feb8_6659_fd93);
+        self.0 = mixed ^ (mixed >> 32);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, value: usize) {
+        let v = u64::try_from(value).unwrap_or(u64::MAX);
+        let mixed = (v ^ (v >> 32)).wrapping_mul(0xd6e8_feb8_6659_fd93);
+        self.0 = mixed ^ (mixed >> 32);
+    }
+}
+
+pub(crate) type FastIntKeyMap<K, V> = HashMap<K, V, BuildHasherDefault<FastIntKeyHasher>>;
+pub(crate) type FastIntKeySet<T> = HashSet<T, BuildHasherDefault<FastIntKeyHasher>>;
+
 /// Order-independent fast structural hash consistent with [`exact_value_eq`].
 #[inline]
 pub(crate) fn exact_value_hash(value: &Value) -> u64 {
-    fn hash_into(state: &mut AHasher, value: &Value, sorted_maps: bool) {
+    value_hash_impl::<true>(value)
+}
+
+/// Order-independent fast structural hash consistent with `serde_json::Value::eq`
+/// (normalizing `-0.0` to `0.0`).
+#[inline]
+pub(crate) fn value_eq_hash(value: &Value) -> u64 {
+    value_hash_impl::<false>(value)
+}
+
+#[inline]
+fn value_hash_impl<const EXACT_NEG_ZERO: bool>(value: &Value) -> u64 {
+    fn hash_into<const EXACT_NEG_ZERO: bool, const SORTED_MAPS: bool>(
+        mut state: u64,
+        value: &Value,
+    ) -> u64 {
         match value {
-            Value::Null => state.write_u8(0),
-            Value::Bool(b) => {
-                state.write_u8(1);
-                state.write_u8(u8::from(*b));
-            }
+            Value::Null => hash_u64_const(state, 0),
+            Value::Bool(b) => hash_u64_const(state, 1 + u64::from(*b)),
             Value::Number(n) => {
-                state.write_u8(2);
+                state = hash_u64_const(state, 10);
                 if let Some(u) = n.as_u64() {
-                    state.write_u8(0);
-                    state.write_u64(u);
+                    hash_u64_const(hash_u64_const(state, 0), u)
                 } else if let Some(i) = n.as_i64() {
-                    state.write_u8(1);
-                    state.write_i64(i);
+                    hash_u64_const(hash_u64_const(state, 1), i.cast_unsigned())
                 } else if let Some(f) = n.as_f64() {
-                    state.write_u8(2);
-                    state.write_u64(f.to_bits());
+                    let bits = if !EXACT_NEG_ZERO && f == 0.0 {
+                        0.0_f64.to_bits()
+                    } else {
+                        f.to_bits()
+                    };
+                    hash_u64_const(hash_u64_const(state, 2), bits)
                 } else {
-                    state.write_u8(3);
-                    state.write(n.to_string().as_bytes());
+                    hash_bytes(hash_u64_const(state, 3), n.to_string().as_bytes())
                 }
             }
-            Value::String(s) => {
-                state.write_u8(3);
-                state.write_usize(s.len());
-                state.write(s.as_bytes());
-            }
+            Value::String(s) => hash_bytes(hash_u64_const(state, 3), s.as_bytes()),
             Value::Array(items) => {
-                state.write_u8(4);
-                state.write_usize(items.len());
+                let len = u64::try_from(items.len()).unwrap_or(u64::MAX);
+                state = hash_u64_const(state, (4_u64 << 56) | (len & 0x00ff_ffff_ffff_ffff));
                 for item in items {
-                    hash_into(state, item, sorted_maps);
+                    state = hash_into::<EXACT_NEG_ZERO, SORTED_MAPS>(state, item);
                 }
+                state
             }
             Value::Object(map) => {
-                state.write_u8(5);
-                state.write_usize(map.len());
-                if sorted_maps {
+                if map.len() == 1
+                    && let Some((key, val)) = map.iter().next()
+                {
+                    if let Value::String(text) = val {
+                        if key == "$ref" {
+                            return hash_bytes(hash_u64_const(state, 0x0501_0001), text.as_bytes());
+                        }
+                        if key == "type" {
+                            return hash_bytes(hash_u64_const(state, 0x0501_0002), text.as_bytes());
+                        }
+                    }
+                    state = hash_u64_const(state, (5_u64 << 56) | 1);
+                    state = hash_bytes(state, key.as_bytes());
+                    return hash_into::<EXACT_NEG_ZERO, SORTED_MAPS>(state, val);
+                }
+                let len = u64::try_from(map.len()).unwrap_or(u64::MAX);
+                state = hash_u64_const(state, (5_u64 << 56) | (len & 0x00ff_ffff_ffff_ffff));
+                if SORTED_MAPS {
                     for (key, val) in map {
-                        state.write_usize(key.len());
-                        state.write(key.as_bytes());
-                        hash_into(state, val, sorted_maps);
+                        state = hash_bytes(state, key.as_bytes());
+                        state = hash_into::<EXACT_NEG_ZERO, SORTED_MAPS>(state, val);
                     }
                 } else {
                     let mut keys: Vec<&str> = map.keys().map(String::as_str).collect();
                     keys.sort_unstable();
                     for key in keys {
-                        state.write_usize(key.len());
-                        state.write(key.as_bytes());
+                        state = hash_bytes(state, key.as_bytes());
                         if let Some(val) = map.get(key) {
-                            hash_into(state, val, sorted_maps);
+                            state = hash_into::<EXACT_NEG_ZERO, SORTED_MAPS>(state, val);
                         }
                     }
                 }
+                state
             }
         }
     }
 
-    let mut hasher = AHasher::default();
-    hash_into(&mut hasher, value, map_is_always_sorted());
-    hasher.finish()
+    if let Value::Object(map) = value
+        && map.len() == 1
+        && let Some((key, val)) = map.iter().next()
+    {
+        match (key.as_str(), val) {
+            ("$ref", Value::String(reference)) => {
+                return hash_bytes(EXACT_REF_PREFIX, reference.as_bytes());
+            }
+            ("type", Value::String(kind)) => {
+                return hash_bytes(EXACT_TYPE_PREFIX, kind.as_bytes());
+            }
+            ("not", Value::Object(inner)) if inner.len() == 1 => {
+                if let Some((inner_key, Value::String(reference))) = inner.iter().next()
+                    && inner_key == "$ref"
+                {
+                    return hash_bytes(EXACT_NOT_REF_PREFIX, reference.as_bytes());
+                }
+            }
+            _ => {}
+        }
+    }
+    if map_is_always_sorted() {
+        hash_into::<EXACT_NEG_ZERO, true>(WY_SEED, value)
+    } else {
+        hash_into::<EXACT_NEG_ZERO, false>(WY_SEED, value)
+    }
 }
 
 /// Zero-heap-allocation single-item bucket for `u64`-hashed exact-value tables.
@@ -1007,8 +1572,40 @@ fn is_nested_resource(schema: &Value) -> bool {
     let Some(object) = schema.as_object() else {
         return false;
     };
-    if object.len() == 1 && object.contains_key("$ref") {
+    let len = object.len();
+    if len == 0 {
         return false;
+    }
+    if len == 1 {
+        let Some((key, value)) = object.iter().next() else {
+            return false;
+        };
+        return (key == "$id" || key == "id")
+            && value
+                .as_str()
+                .is_some_and(|identifier| !identifier.starts_with('#'));
+    }
+    if map_is_always_sorted()
+        && let (Some(first), Some(last)) = (object.keys().next(), object.keys().next_back())
+    {
+        if first.as_str() > "id" || last.as_str() < "$id" {
+            return false;
+        }
+        if first.as_bytes().first().is_some_and(|&byte| byte > b'$') {
+            if last.as_str() < "id" {
+                return false;
+            }
+            return object
+                .get("id")
+                .and_then(Value::as_str)
+                .is_some_and(|identifier| !identifier.starts_with('#'));
+        }
+        if last.as_str() < "id" {
+            return object
+                .get("$id")
+                .and_then(Value::as_str)
+                .is_some_and(|identifier| !identifier.starts_with('#'));
+        }
     }
     ["$id", "id"].into_iter().any(|keyword| {
         object
@@ -1024,26 +1621,43 @@ fn is_nested_resource(schema: &Value) -> bool {
 /// transformation leaves those documents unchanged.
 /// Targets outside lexical schema positions can introduce unindexed references,
 /// so documents using those targets are also left unchanged.
-#[tracing::instrument(skip_all)]
 fn protected_reference_targets(schema: &Value) -> Option<AHashSet<usize>> {
+    protected_reference_targets_with_scope(schema, true)
+}
+
+#[tracing::instrument(skip_all)]
+fn protected_reference_targets_with_scope(
+    schema: &Value,
+    has_scoped: bool,
+) -> Option<AHashSet<usize>> {
     fn collect_refs<'a>(
         node: &'a Value,
         nested_resource: bool,
-        references: &mut AHashSet<&'a str>,
+        has_scoped: bool,
+        references: &mut FastStrSet<&'a str>,
     ) {
-        if let Some(object) = node.as_object() {
-            if let Some(reference) = object.get("$ref").and_then(Value::as_str)
-                && (!nested_resource || !reference.starts_with('#'))
+        let Some(object) = node.as_object() else {
+            return;
+        };
+        if object.len() == 1 {
+            if let Some((key, value)) = object.iter().next()
+                && key == "$ref"
             {
-                references.insert(reference);
-            }
-            if object.len() == 1 && object.contains_key("$ref") {
+                if let Some(reference) = value.as_str()
+                    && (!nested_resource || !reference.starts_with('#'))
+                {
+                    references.insert(reference);
+                }
                 return;
             }
+        } else if let Some(reference) = object.get("$ref").and_then(Value::as_str)
+            && (!nested_resource || !reference.starts_with('#'))
+        {
+            references.insert(reference);
         }
-        visit_subschemas(node, ReferenceSiblings::Visit, &mut |child| {
-            let nested_resource = nested_resource || is_nested_resource(child);
-            collect_refs(child, nested_resource, references);
+        visit_object_subschemas_fast(node, &mut |child| {
+            let nested = nested_resource || (has_scoped && is_nested_resource(child));
+            collect_refs(child, nested, has_scoped, references);
         });
     }
 
@@ -1058,8 +1672,8 @@ fn protected_reference_targets(schema: &Value) -> Option<AHashSet<usize>> {
     }
 
     // Each distinct reference protects the same targets wherever it occurs.
-    let mut references = AHashSet::new();
-    collect_refs(schema, false, &mut references);
+    let mut references = FastStrSet::default();
+    collect_refs(schema, false, has_scoped, &mut references);
     let root_addr = value_address(schema);
     let defs_container = schema
         .get(DefinitionsKeyword::Definitions.as_str())
@@ -1118,6 +1732,24 @@ fn protected_reference_targets(schema: &Value) -> Option<AHashSet<usize>> {
 
 const FNV_OFFSET: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
 const FNV_PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
+
+const fn fnv_prime_pow(mut exp: u32) -> u128 {
+    let mut result = 1_u128;
+    let mut base = FNV_PRIME;
+    while exp > 0 {
+        if exp & 1 != 0 {
+            result = result.wrapping_mul(base);
+        }
+        base = base.wrapping_mul(base);
+        exp >>= 1;
+    }
+    result
+}
+
+const FNV_PRIME_POW8: u128 = fnv_prime_pow(8);
+const FNV_PRIME_POW7: u128 = fnv_prime_pow(7);
+const FNV_PRIME_POW6: u128 = fnv_prime_pow(6);
+const FNV_PRIME_POW2: u128 = fnv_prime_pow(2);
 
 const fn fnv_update_bytes(mut hash: u128, mut bytes: &[u8]) -> u128 {
     while let Some((&byte, rest)) = bytes.split_first() {
@@ -1220,8 +1852,41 @@ fn fnv_update_number(hash: &mut u128, value: &serde_json::Number) {
 }
 
 #[inline]
+fn fnv_update_tag_len_mut(hash: &mut u128, tag: u8, len: usize) {
+    if len < 256 {
+        *hash ^= u128::from(tag);
+        *hash = hash.wrapping_mul(FNV_PRIME_POW8);
+        *hash ^= u128::from(u8::try_from(len).unwrap_or(0));
+        *hash = hash.wrapping_mul(FNV_PRIME);
+    } else if len < 65_536 {
+        *hash ^= u128::from(tag);
+        *hash = hash.wrapping_mul(FNV_PRIME_POW7);
+        *hash ^= u128::from(u8::try_from(len >> 8).unwrap_or(0));
+        *hash = hash.wrapping_mul(FNV_PRIME);
+        *hash ^= u128::from(u8::try_from(len & 0xff).unwrap_or(0));
+        *hash = hash.wrapping_mul(FNV_PRIME);
+    } else {
+        *hash ^= u128::from(tag);
+        *hash = hash.wrapping_mul(FNV_PRIME);
+        fnv_update_bytes_mut(hash, &u64::try_from(len).unwrap_or(u64::MAX).to_be_bytes());
+    }
+}
+
+#[inline]
 fn fnv_update_len_mut(hash: &mut u128, len: usize) {
-    fnv_update_bytes_mut(hash, &u64::try_from(len).unwrap_or(u64::MAX).to_be_bytes());
+    if len < 256 {
+        *hash = hash.wrapping_mul(FNV_PRIME_POW7);
+        *hash ^= u128::from(u8::try_from(len).unwrap_or(0));
+        *hash = hash.wrapping_mul(FNV_PRIME);
+    } else if len < 65_536 {
+        *hash = hash.wrapping_mul(FNV_PRIME_POW6);
+        *hash ^= u128::from(u8::try_from(len >> 8).unwrap_or(0));
+        *hash = hash.wrapping_mul(FNV_PRIME);
+        *hash ^= u128::from(u8::try_from(len & 0xff).unwrap_or(0));
+        *hash = hash.wrapping_mul(FNV_PRIME);
+    } else {
+        fnv_update_bytes_mut(hash, &u64::try_from(len).unwrap_or(u64::MAX).to_be_bytes());
+    }
 }
 
 #[inline]
@@ -1239,32 +1904,42 @@ fn fnv_update_bytes_mut(hash: &mut u128, bytes: &[u8]) {
 }
 
 fn logical_sort_digest(value: &Value) -> u128 {
-    fn update(hash: &mut u128, value: &Value, sorted_maps: bool) {
+    fn update<const SORTED_MAPS: bool>(hash: &mut u128, value: &Value) {
         match value {
-            Value::Null => fnv_update_bytes_mut(hash, &[0]),
-            Value::Bool(value) => fnv_update_bytes_mut(hash, &[1, u8::from(*value)]),
+            Value::Null => {
+                *hash = hash.wrapping_mul(FNV_PRIME);
+            }
+            Value::Bool(false) => {
+                *hash ^= 1;
+                *hash = hash.wrapping_mul(FNV_PRIME_POW2);
+            }
+            Value::Bool(true) => {
+                *hash ^= 1;
+                *hash = hash.wrapping_mul(FNV_PRIME);
+                *hash ^= 1;
+                *hash = hash.wrapping_mul(FNV_PRIME);
+            }
             Value::Number(value) => {
-                fnv_update_bytes_mut(hash, &[2]);
+                *hash ^= 2;
+                *hash = hash.wrapping_mul(FNV_PRIME);
                 fnv_update_number(hash, value);
             }
             Value::String(value) => {
-                fnv_update_bytes_mut(hash, &[3]);
-                fnv_update_sized_mut(hash, value.as_bytes());
+                fnv_update_tag_len_mut(hash, 3, value.len());
+                fnv_update_bytes_mut(hash, value.as_bytes());
             }
             Value::Array(values) => {
-                fnv_update_bytes_mut(hash, &[4]);
-                fnv_update_len_mut(hash, values.len());
+                fnv_update_tag_len_mut(hash, 4, values.len());
                 for value in values {
-                    update(hash, value, sorted_maps);
+                    update::<SORTED_MAPS>(hash, value);
                 }
             }
             Value::Object(object) => {
-                fnv_update_bytes_mut(hash, &[5]);
-                fnv_update_len_mut(hash, object.len());
-                if sorted_maps {
+                fnv_update_tag_len_mut(hash, 5, object.len());
+                if SORTED_MAPS {
                     for (key, value) in object {
                         fnv_update_sized_mut(hash, key.as_bytes());
-                        update(hash, value, sorted_maps);
+                        update::<SORTED_MAPS>(hash, value);
                     }
                 } else {
                     let mut keys = object.keys().collect::<Vec<_>>();
@@ -1272,7 +1947,7 @@ fn logical_sort_digest(value: &Value) -> u128 {
                     for key in keys {
                         fnv_update_sized_mut(hash, key.as_bytes());
                         if let Some(value) = object.get(key) {
-                            update(hash, value, sorted_maps);
+                            update::<SORTED_MAPS>(hash, value);
                         }
                     }
                 }
@@ -1320,11 +1995,15 @@ fn logical_sort_digest(value: &Value) -> u128 {
     }
 
     let mut hash = FNV_OFFSET;
-    update(&mut hash, value, map_is_always_sorted());
+    if map_is_always_sorted() {
+        update::<true>(&mut hash, value);
+    } else {
+        update::<false>(&mut hash, value);
+    }
     hash
 }
 
-fn existing_definition_names(schema: &Value, keyword: DefinitionsKeyword) -> BTreeSet<String> {
+fn existing_definition_names(schema: &Value, keyword: DefinitionsKeyword) -> FastStrSet<String> {
     schema
         .get(keyword.as_str())
         .and_then(Value::as_object)

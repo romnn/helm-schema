@@ -63,6 +63,25 @@ impl ContractIr {
         self.uses.push(contract_use);
     }
 
+    pub(crate) fn extend_uses(&mut self, mut rows: Vec<ContractUse>) {
+        if rows.is_empty() {
+            return;
+        }
+        if self.uses.is_empty() && self.uses.capacity() < rows.len() {
+            self.uses = rows;
+        } else {
+            self.uses.append(&mut rows);
+        }
+    }
+
+    pub(crate) fn reserve_uses(&mut self, additional: usize) {
+        self.uses.reserve(additional);
+    }
+
+    pub(crate) fn reserve_dependency_uses(&mut self, additional: usize) {
+        self.dependency_uses.reserve(additional);
+    }
+
     pub(crate) fn push_dependency_use(&mut self, contract_use: ContractUse) {
         self.dependency_uses.push(contract_use);
     }
@@ -86,14 +105,41 @@ impl ContractIr {
         self.dependency_values_roots.insert(root);
     }
 
+    /// Pre-allocate vector storage before appending a slice of contract graphs.
+    pub fn reserve_for_append(&mut self, others: &[Self]) {
+        let uses: usize = others.iter().map(|other| other.uses.len()).sum();
+        let dependency_uses: usize = others.iter().map(|other| other.dependency_uses.len()).sum();
+        let consumptions: usize = others
+            .iter()
+            .map(|other| other.observed_facts.consumptions.len())
+            .sum();
+        self.uses.reserve(uses);
+        self.dependency_uses.reserve(dependency_uses);
+        self.observed_facts.consumptions.reserve(consumptions);
+    }
+
     /// Move all claims from another contract graph into this graph.
     #[tracing::instrument(skip_all, level = "debug")]
     pub fn append(&mut self, mut other: Self) {
-        self.uses.append(&mut other.uses);
-        self.dependency_uses.append(&mut other.dependency_uses);
-        self.dependency_values_roots
-            .append(&mut other.dependency_values_roots);
-        self.observed_facts.absorb(&other.observed_facts);
+        if self.uses.is_empty() && self.uses.capacity() < other.uses.len() {
+            self.uses = other.uses;
+        } else {
+            self.uses.append(&mut other.uses);
+        }
+        if self.dependency_uses.is_empty()
+            && self.dependency_uses.capacity() < other.dependency_uses.len()
+        {
+            self.dependency_uses = other.dependency_uses;
+        } else {
+            self.dependency_uses.append(&mut other.dependency_uses);
+        }
+        if self.dependency_values_roots.is_empty() {
+            self.dependency_values_roots = other.dependency_values_roots;
+        } else {
+            self.dependency_values_roots
+                .append(&mut other.dependency_values_roots);
+        }
+        self.observed_facts.absorb_owned(other.observed_facts);
     }
 
     /// Record that rendering FAILS whenever `condition` holds — an
@@ -415,8 +461,14 @@ fn project_global_uses(uses: &mut Vec<ContractUse>, global_sources: &[String]) {
     let Some(dependency_global) = global_sources.last() else {
         return;
     };
-    let dependency_global_segments = helm_schema_core::split_value_path(dependency_global);
     let from = &helm_schema_core::ValuesPath::parse(dependency_global);
+    if !uses
+        .iter()
+        .any(|dependency_use| dependency_use.source_expr.is_descendant_of(from))
+    {
+        return;
+    }
+    let dependency_global_segments = helm_schema_core::split_value_path(dependency_global);
     let targets = global_sources
         .iter()
         .map(|source| helm_schema_core::ValuesPath::parse(source))
@@ -427,6 +479,10 @@ fn project_global_uses(uses: &mut Vec<ContractUse>, global_sources: &[String]) {
         .collect::<Vec<_>>();
     let mut projected = Vec::with_capacity(uses.len());
     for dependency_use in std::mem::take(uses) {
+        if !dependency_use.source_expr.is_descendant_of(from) {
+            projected.push(dependency_use);
+            continue;
+        }
         let source_segments = dependency_use
             .source_expr
             .segments()

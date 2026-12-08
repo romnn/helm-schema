@@ -117,7 +117,7 @@ fn assert_same_tables(actual: &CanonicalGuards, expected: &LegacyTables, guards:
         tables
             .unique
             .iter()
-            .map(|(node, form)| (node_shape(node), *form))
+            .map(|(node, form)| (node_shape(&node), form))
             .collect::<BTreeMap<_, _>>()
     };
     sim_assert_eq!(have: unique(actual), want: unique(&expected.tables));
@@ -143,9 +143,8 @@ fn assert_same_tables(actual: &CanonicalGuards, expected: &LegacyTables, guards:
             .map(|(operands, id)| {
                 let entry = tables.composed.entries.get(id.index());
                 let value = entry.and_then(super::WorkEntry::value);
-                let cold =
-                    entry.and_then(|entry| entry.work()?.cold.map(std::num::NonZeroUsize::get));
-                (*operands, (value, cold))
+                let cold = entry.and_then(|entry| entry.work()?.cold_count());
+                (operands, (value, cold))
             })
             .collect::<BTreeMap<_, _>>()
     };
@@ -214,18 +213,17 @@ fn compatibility_preserves_tables_through_resets_aliases_and_repeated_roots() {
     for index in 0..100 {
         let (_, atom) = atom(arena);
         let ordered = arena.intersect_runtime_guards(&old_atom, &atom);
-        let unordered =
-            arena
-                .guards
-                .borrow_mut()
-                .select(Rc::clone(&old_test), atom, RuntimeGuard::False);
+        let unordered = arena
+            .guards
+            .borrow_mut()
+            .select(&old_test, atom, RuntimeGuard::False);
         let alias_test = arena.budget_test(ordered.clone());
         let (yes, no) = if index % 2 == 0 {
             (RuntimeGuard::True, RuntimeGuard::False)
         } else {
             (RuntimeGuard::False, RuntimeGuard::True)
         };
-        let alias = arena.guards.borrow_mut().select(alias_test, yes, no);
+        let alias = arena.guards.borrow_mut().select(&alias_test, yes, no);
         assert!(matches!(&alias, RuntimeGuard::Branch(node) if node.test.runtime.is_some()));
         for operands in [
             [(&ordered, true), (&unordered, false)],
@@ -287,7 +285,7 @@ fn exhausted_form_survives_reset_and_skips_unneeded_sibling() -> eyre::Result<()
     let guard = arena
         .guards
         .borrow_mut()
-        .select(split, sibling.clone(), exhausted.clone());
+        .select(&split, sibling.clone(), exhausted.clone());
     let RuntimeGuard::Branch(exhausted_node) = &exhausted else {
         eyre::bail!("expected an ordinary atom");
     };

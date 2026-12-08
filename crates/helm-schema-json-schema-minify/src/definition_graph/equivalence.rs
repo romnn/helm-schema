@@ -1,18 +1,20 @@
 //! Replace equivalent assertions by an earlier definition or a cheaper operand.
 use std::collections::hash_map::Entry;
 
-use ahash::AHashMap;
 use helm_schema_json_schema_walk::{ReferenceSiblings, visit_subschemas_mut};
 use serde_json::{Map, Value, json};
 
 use super::predicates::{FastIntMap, Predicate, Predicates};
-use crate::{assertion_keywords, compact_draft07::shortened_cost};
+use crate::{
+    ExactValueBucket, FastStrMap, assertion_keywords, compact_draft07::shortened_cost,
+    value_eq_hash,
+};
 
 #[derive(Default)]
 pub(super) struct Equivalence {
     diagrams: Predicates,
-    atoms: AHashMap<Value, Predicate>,
-    references: AHashMap<String, Predicate>,
+    atoms: FastIntMap<u64, ExactValueBucket<(Value, Predicate)>>,
+    references: FastStrMap<String, Predicate>,
     names: FastIntMap<Predicate, String>,
     leaves: FastIntMap<Predicate, (Value, usize)>,
     type_object_predicate: Option<Predicate>,
@@ -22,8 +24,11 @@ impl Equivalence {
     pub(super) fn with_capacity(definitions: usize) -> Self {
         Self {
             diagrams: Predicates::with_capacity(definitions),
-            atoms: AHashMap::default(),
-            references: AHashMap::with_capacity(definitions),
+            atoms: FastIntMap::default(),
+            references: FastStrMap::with_capacity_and_hasher(
+                definitions,
+                std::hash::BuildHasherDefault::default(),
+            ),
             names: FastIntMap::with_capacity_and_hasher(
                 definitions,
                 std::hash::BuildHasherDefault::default(),
@@ -54,16 +59,32 @@ impl Equivalence {
         if object.is_empty() {
             return Some(Predicate::TRUE);
         }
+        if object.len() == 1
+            && let Some((only_key, only_val)) = object.iter().next()
+        {
+            let value = match only_key.as_str() {
+                "$ref" => return self.references.get(only_val.as_str()?).copied(),
+                "not" => {
+                    let child = schema.as_object_mut()?.values_mut().next()?;
+                    !self.reduce(child, false)?
+                }
+                "allOf" => self.junction(schema, "allOf", true)?,
+                "anyOf" => self.junction(schema, "anyOf", false)?,
+                "if" => self.conditional(schema)?,
+                "properties" => self.conjunction(schema)?,
+                "type" | "required" | "const" | "enum" | "pattern" | "multipleOf" | "maximum"
+                | "minimum" | "exclusiveMaximum" | "exclusiveMinimum" | "minLength"
+                | "maxLength" | "minProperties" | "maxProperties" | "minItems" | "maxItems"
+                | "uniqueItems" => self.atom(schema),
+                _ => self.reduce_opaque(schema)?,
+            };
+            self.replace(schema, value, defining);
+            return Some(value);
+        }
         if let Some(reference) = object.get("$ref") {
             return self.references.get(reference.as_str()?).copied();
         }
-        let value = if object.len() == 1 && object.contains_key("not") {
-            !self.reduce(schema.get_mut("not")?, false)?
-        } else if object.len() == 1 && object.contains_key("allOf") {
-            self.junction(schema, "allOf", true)?
-        } else if object.len() == 1 && object.contains_key("anyOf") {
-            self.junction(schema, "anyOf", false)?
-        } else if object.contains_key("if")
+        let value = if object.contains_key("if")
             && object
                 .keys()
                 .all(|k| matches!(k.as_str(), "if" | "then" | "else"))
@@ -95,27 +116,38 @@ impl Equivalence {
         }) {
             self.conjunction(schema)?
         } else {
-            // An unrecognized applicator can be an opaque predicate if all of
-            // its descendants are assertions. Annotation carriers stay in place.
-            let mut pure = assertion_keywords(object);
-            visit_subschemas_mut(schema, ReferenceSiblings::Skip, &mut |child| {
-                pure &= self.reduce(child, false).is_some();
-            });
-            if !pure {
-                return None;
-            }
-            self.atom(schema)
+            self.reduce_opaque(schema)?
         };
         self.replace(schema, value, defining);
         Some(value)
     }
 
+    fn reduce_opaque(&mut self, schema: &mut Value) -> Option<Predicate> {
+        // An unrecognized applicator can be an opaque predicate if all of
+        // its descendants are assertions. Annotation carriers stay in place.
+        let mut pure = assertion_keywords(schema.as_object()?);
+        visit_subschemas_mut(schema, ReferenceSiblings::Skip, &mut |child| {
+            pure &= self.reduce(child, false).is_some();
+        });
+        pure.then(|| self.atom(schema))
+    }
+
     fn atom(&mut self, atom: &Value) -> Predicate {
-        if let Some(&known) = self.atoms.get(atom) {
-            return known;
+        let hash = value_eq_hash(atom);
+        if let Some(bucket) = self.atoms.get(&hash) {
+            for (existing, predicate) in bucket.as_slice() {
+                if existing == atom {
+                    return *predicate;
+                }
+            }
         }
         let value = self.diagrams.assertions(atom);
-        self.atoms.insert(atom.clone(), value);
+        match self.atoms.entry(hash) {
+            Entry::Occupied(mut entry) => entry.get_mut().push((atom.clone(), value)),
+            Entry::Vacant(entry) => {
+                entry.insert(ExactValueBucket::One((atom.clone(), value)));
+            }
+        }
         value
     }
 

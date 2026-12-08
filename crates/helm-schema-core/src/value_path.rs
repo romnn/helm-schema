@@ -1,10 +1,171 @@
+use std::borrow::Borrow;
+use std::cell::RefCell;
 use std::cmp::Ordering;
+use std::collections::HashSet;
 use std::collections::hash_map::DefaultHasher;
 use std::fmt;
-use std::hash::{Hash, Hasher};
+use std::hash::{BuildHasherDefault, Hash, Hasher};
 use std::sync::{Arc, LazyLock};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+const MAX_INTERNED_PATHS: usize = 32_768;
+const PATH_WY_SEED: u64 = 0x2d35_8dcc_aa6c_78a5;
+const PATH_WY_S0: u64 = 0xa076_1d64_78bd_642f;
+const PATH_WY_S1: u64 = 0xe703_7ed1_a0b4_28db;
+const PATH_WY_S2: u64 = 0x8ebc_6af0_9c88_c6e3;
+
+#[inline]
+const fn path_wy_mix(a: u64, b: u64) -> u64 {
+    let [
+        b0,
+        b1,
+        b2,
+        b3,
+        b4,
+        b5,
+        b6,
+        b7,
+        b8,
+        b9,
+        b10,
+        b11,
+        b12,
+        b13,
+        b14,
+        b15,
+    ] = (a as u128).wrapping_mul(b as u128).to_le_bytes();
+    let lo = u64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7]);
+    let hi = u64::from_le_bytes([b8, b9, b10, b11, b12, b13, b14, b15]);
+    lo ^ hi
+}
+
+#[inline]
+fn path_hash_bytes(seed: u64, bytes: &[u8]) -> u64 {
+    let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    if let (Some(&head), Some(&tail)) = (bytes.first_chunk::<8>(), bytes.last_chunk::<8>()) {
+        if bytes.len() == 8 {
+            return path_wy_mix(seed ^ u64::from_le_bytes(head), PATH_WY_S1 ^ 8);
+        }
+        if bytes.len() <= 16 {
+            return path_wy_mix(
+                seed ^ u64::from_le_bytes(head),
+                PATH_WY_S1 ^ u64::from_le_bytes(tail) ^ len,
+            );
+        }
+        let mut acc = seed;
+        let (chunks, _) = bytes.as_chunks::<8>();
+        for &arr in chunks {
+            acc = path_wy_mix(acc ^ u64::from_le_bytes(arr), PATH_WY_S1);
+        }
+        return path_wy_mix(acc ^ u64::from_le_bytes(tail), PATH_WY_S2 ^ len);
+    }
+    if let (Some(&head), Some(&tail)) = (bytes.first_chunk::<4>(), bytes.last_chunk::<4>()) {
+        let word =
+            u64::from(u32::from_le_bytes(head)) | (u64::from(u32::from_le_bytes(tail)) << 32);
+        return path_wy_mix(seed ^ word, PATH_WY_S1 ^ len);
+    }
+    if let (Some(&first), Some(&last)) = (bytes.first(), bytes.last()) {
+        let mid = bytes.get(bytes.len() >> 1).copied().unwrap_or(0);
+        let word = u64::from(first) | (u64::from(mid) << 8) | (u64::from(last) << 16);
+        return path_wy_mix(seed ^ word, PATH_WY_S2 ^ len);
+    }
+    path_wy_mix(seed, PATH_WY_S0)
+}
+
+#[derive(Default)]
+struct FastPathHasher(u64);
+
+impl Hasher for FastPathHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        self.0 = path_hash_bytes(self.0 ^ PATH_WY_SEED, bytes);
+    }
+
+    #[inline]
+    fn write_u8(&mut self, value: u8) {
+        self.0 = (self.0 ^ u64::from(value)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+}
+
+/// Key wrapper letting the thread-local intern set borrow `PathData::encoded`
+/// without storing a duplicate `String`.
+struct InternedPath(Arc<PathData>);
+
+impl Borrow<str> for InternedPath {
+    #[inline]
+    fn borrow(&self) -> &str {
+        self.0.encoded.as_str()
+    }
+}
+
+impl PartialEq for InternedPath {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0) || self.0.encoded == other.0.encoded
+    }
+}
+
+impl Eq for InternedPath {}
+
+impl Hash for InternedPath {
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.0.encoded.as_str().hash(state);
+    }
+}
+
+#[derive(Default)]
+struct PathInterner {
+    entries: HashSet<InternedPath, BuildHasherDefault<FastPathHasher>>,
+    scratch: String,
+}
+
+impl PathInterner {
+    #[inline]
+    fn get(&self, encoded: &str) -> Option<Arc<PathData>> {
+        self.entries.get(encoded).map(|entry| Arc::clone(&entry.0))
+    }
+
+    fn insert(&mut self, data: &Arc<PathData>) {
+        if self.entries.len() >= MAX_INTERNED_PATHS {
+            self.entries.clear();
+        }
+        self.entries.insert(InternedPath(Arc::clone(data)));
+    }
+}
+
+thread_local! {
+    static PATH_INTERN: RefCell<PathInterner> = RefCell::default();
+}
+
+#[inline]
+fn is_canonical_plain_path(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    if bytes.is_empty() || bytes.first() == Some(&b'.') || bytes.last() == Some(&b'.') {
+        return false;
+    }
+    let mut prev_dot = false;
+    for &byte in bytes {
+        if byte == b'\\' {
+            return false;
+        }
+        if byte == b'.' {
+            if prev_dot {
+                return false;
+            }
+            prev_dot = true;
+        } else {
+            prev_dot = false;
+        }
+    }
+    true
+}
 
 /// A structural path beneath Helm's `.Values` root.
 ///
@@ -25,6 +186,10 @@ struct PathData {
 impl PathData {
     fn new(segments: Vec<Segment>) -> Self {
         let encoded = encode_segments(&segments);
+        Self::from_parts(segments, encoded)
+    }
+
+    fn from_parts(segments: Vec<Segment>, encoded: String) -> Self {
         let hash = path_hash(&segments);
         Self {
             segments,
@@ -32,15 +197,19 @@ impl PathData {
             hash,
         }
     }
+}
 
-    fn append(&mut self, segment: Segment) {
-        if !self.segments.is_empty() {
-            self.encoded.push('.');
-        }
-        encode_segment(&segment, &mut self.encoded);
-        self.segments.push(segment);
-        self.hash = path_hash(&self.segments);
+fn build_and_intern(segments: Vec<Segment>, encoded: String) -> Arc<PathData> {
+    if segments.is_empty() {
+        return ValuesPath::default().data;
     }
+    let data = Arc::new(PathData::from_parts(segments, encoded));
+    let _ = PATH_INTERN.try_with(|cell| {
+        if let Ok(mut intern) = cell.try_borrow_mut() {
+            intern.insert(&data);
+        }
+    });
+    data
 }
 
 impl Default for ValuesPath {
@@ -167,6 +336,31 @@ impl ValuesPath {
     /// Parses the legacy escaped-dot path spelling into structural segments.
     #[must_use]
     pub fn parse(path: &str) -> Self {
+        if path.is_empty() {
+            return Self::default();
+        }
+        if is_canonical_plain_path(path) {
+            if let Some(data) = PATH_INTERN
+                .try_with(|cell| cell.try_borrow().ok().and_then(|intern| intern.get(path)))
+                .ok()
+                .flatten()
+            {
+                return Self { data };
+            }
+            let segments = path
+                .split('.')
+                .map(|part| {
+                    if part == "*" {
+                        Segment::EachMember
+                    } else {
+                        Segment::Literal(part.to_owned())
+                    }
+                })
+                .collect();
+            return Self {
+                data: build_and_intern(segments, path.to_owned()),
+            };
+        }
         let mut segments = Vec::new();
         let mut segment = String::new();
         let mut escaped_star = false;
@@ -197,8 +391,12 @@ impl ValuesPath {
             }
         }
         push_parsed_segment(&mut segments, &mut segment, &mut escaped_star);
+        if segments.is_empty() {
+            return Self::default();
+        }
+        let encoded = encode_segments(&segments);
         Self {
-            data: Arc::new(PathData::new(segments)),
+            data: build_and_intern(segments, encoded),
         }
     }
 
@@ -209,9 +407,37 @@ impl ValuesPath {
         I: IntoIterator<Item = S>,
         S: Into<Segment>,
     {
-        let segments = segments.into_iter().map(Into::into).collect();
+        let segments: Vec<Segment> = segments.into_iter().map(Into::into).collect();
+        if segments.is_empty() {
+            return Self::default();
+        }
+        let mut segments = Some(segments);
+        let result = PATH_INTERN
+            .try_with(|cell| {
+                let mut intern = cell.try_borrow_mut().ok()?;
+                let segs_ref = segments.as_ref()?;
+                intern.scratch.clear();
+                for (index, segment) in segs_ref.iter().enumerate() {
+                    if index != 0 {
+                        intern.scratch.push('.');
+                    }
+                    encode_segment(segment, &mut intern.scratch);
+                }
+                if let Some(data) = intern.get(intern.scratch.as_str()) {
+                    return Some(data);
+                }
+                let encoded = intern.scratch.clone();
+                let data = Arc::new(PathData::from_parts(segments.take()?, encoded));
+                intern.insert(&data);
+                Some(data)
+            })
+            .ok()
+            .flatten();
+        if let Some(data) = result {
+            return Self { data };
+        }
         Self {
-            data: Arc::new(PathData::new(segments)),
+            data: Arc::new(PathData::new(segments.unwrap_or_default())),
         }
     }
 
@@ -235,22 +461,93 @@ impl ValuesPath {
     /// Returns the strict structural parent, if this path is non-root.
     #[must_use]
     pub fn parent(&self) -> Option<Self> {
-        let (_, parent) = self.data.segments.split_last()?;
+        let (last, parent) = self.data.segments.split_last()?;
+        if parent.is_empty() {
+            return Some(Self::default());
+        }
+        let last_encoded_len = encoded_segment_len(last);
+        if let Some(prefix_len) = self.data.encoded.len().checked_sub(last_encoded_len + 1)
+            && let Some(parent_encoded) = self.data.encoded.get(..prefix_len)
+        {
+            if let Some(data) = PATH_INTERN
+                .try_with(|cell| {
+                    cell.try_borrow()
+                        .ok()
+                        .and_then(|intern| intern.get(parent_encoded))
+                })
+                .ok()
+                .flatten()
+            {
+                return Some(Self { data });
+            }
+            return Some(Self {
+                data: build_and_intern(parent.to_vec(), parent_encoded.to_owned()),
+            });
+        }
+        let encoded = encode_segments(parent);
         Some(Self {
-            data: Arc::new(PathData::new(parent.to_vec())),
+            data: build_and_intern(parent.to_vec(), encoded),
         })
     }
 
     /// Appends one literal segment.
     pub fn push(&mut self, segment: impl Into<String>) {
-        let data = Arc::make_mut(&mut self.data);
-        data.append(Segment::Literal(segment.into()));
+        self.push_segment(Segment::Literal(segment.into()));
     }
 
     /// Appends the structural marker for every ranged member.
     pub fn push_each_member(&mut self) {
-        let data = Arc::make_mut(&mut self.data);
-        data.append(Segment::EachMember);
+        self.push_segment(Segment::EachMember);
+    }
+
+    fn push_segment(&mut self, segment: Segment) {
+        let mut segment = Some(segment);
+        let result = PATH_INTERN
+            .try_with(|cell| {
+                let mut intern = cell.try_borrow_mut().ok()?;
+                let seg_ref = segment.as_ref()?;
+                intern.scratch.clear();
+                intern.scratch.push_str(&self.data.encoded);
+                if !self.data.segments.is_empty() {
+                    intern.scratch.push('.');
+                }
+                encode_segment(seg_ref, &mut intern.scratch);
+                if let Some(data) = intern.get(intern.scratch.as_str()) {
+                    return Some(data);
+                }
+                let encoded = intern.scratch.clone();
+                let mut segments = Vec::with_capacity(self.data.segments.len() + 1);
+                segments.extend(self.data.segments.iter().cloned());
+                if let Some(seg) = segment.take() {
+                    segments.push(seg);
+                }
+                let data = Arc::new(PathData::from_parts(segments, encoded));
+                intern.insert(&data);
+                Some(data)
+            })
+            .ok()
+            .flatten();
+        if let Some(data) = result {
+            self.data = data;
+            return;
+        }
+        let Some(segment) = segment else {
+            return;
+        };
+        let mut encoded = String::with_capacity(
+            self.data.encoded.len()
+                + encoded_segment_len(&segment)
+                + usize::from(!self.data.segments.is_empty()),
+        );
+        encoded.push_str(&self.data.encoded);
+        if !self.data.segments.is_empty() {
+            encoded.push('.');
+        }
+        encode_segment(&segment, &mut encoded);
+        let mut segments = Vec::with_capacity(self.data.segments.len() + 1);
+        segments.extend(self.data.segments.iter().cloned());
+        segments.push(segment);
+        self.data = Arc::new(PathData::from_parts(segments, encoded));
     }
 
     /// Reports whether this path is a strict descendant of `ancestor`.
@@ -292,6 +589,20 @@ fn encode_segments(segments: &[Segment]) -> String {
         encode_segment(segment, &mut encoded);
     }
     encoded
+}
+
+fn encoded_segment_len(segment: &Segment) -> usize {
+    match segment {
+        Segment::EachMember => 1,
+        Segment::Literal(value) if value.is_empty() || value == "*" => 2,
+        Segment::Literal(value) => {
+            value.len()
+                + value
+                    .bytes()
+                    .filter(|&byte| matches!(byte, b'.' | b'\\'))
+                    .count()
+        }
+    }
 }
 
 fn encode_segment(segment: &Segment, encoded: &mut String) {
@@ -339,12 +650,12 @@ impl PartialOrd for ValuesPath {
 }
 
 impl Ord for ValuesPath {
+    #[inline]
     fn cmp(&self, other: &Self) -> Ordering {
         if Arc::ptr_eq(&self.data, &other.data) {
-            Ordering::Equal
-        } else {
-            self.data.encoded.cmp(&other.data.encoded)
+            return Ordering::Equal;
         }
+        self.data.encoded.cmp(&other.data.encoded)
     }
 }
 

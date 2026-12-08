@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_core::{
@@ -118,7 +118,7 @@ fn absence_exports_do_not_retain_doubled_guard_buffers() -> eyre::Result<()> {
     expected.push(ConditionalGuard::Absent {
         path: target.clone(),
     });
-    let mut paths = BTreeMap::new();
+    let mut paths = ahash::AHashMap::new();
     let mut terminals = Vec::new();
     emit_requirement(
         &mut paths,

@@ -1,6 +1,6 @@
 use super::conditional_overlays::RowGuardQueries;
 use super::{
-    BTreeMap, BTreeSet, ContractRequirementImplication, ContractRequirementTarget,
+    AHashMap, BTreeSet, ContractRequirementImplication, ContractRequirementTarget,
     ContractSchemaSignals, ContractUse, ContractValuePathFacts, FailValueRequirement,
     finish_schema_signals, path_accumulator, record_contract_use, record_fail_conjunction,
 };
@@ -13,7 +13,7 @@ pub(crate) fn derive_schema_signals_from_contract_parts(
     dependency_values_roots: &BTreeSet<crate::DependencyValuesRoot>,
     predicate_memo: &helm_schema_core::PredicateMemo,
 ) -> ContractSchemaSignals {
-    let mut paths = BTreeMap::new();
+    let mut paths = AHashMap::new();
     let mut terminal_clauses = Vec::new();
     let mut row_guards = RowGuardQueries::default();
     for contract_use in uses {

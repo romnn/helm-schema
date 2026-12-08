@@ -101,7 +101,7 @@ fn failure_requirement_counts_exhaustion_after_retrying_without_coverage() -> ey
         tracing_subscriber::registry().with(RequirementBoundLayer(Arc::clone(&bounds)));
     tracing::subscriber::with_default(subscriber, || {
         super::executed_requirements::record_executed_requirements(
-            &mut std::collections::BTreeMap::new(),
+            &mut ahash::AHashMap::new(),
             &mut terminal,
             &[consumption],
         );

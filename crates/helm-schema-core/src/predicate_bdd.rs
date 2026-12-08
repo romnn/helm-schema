@@ -1,6 +1,6 @@
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
-use std::hash::{Hash, Hasher};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::hash::{BuildHasherDefault, Hash, Hasher};
 
 use ahash::{AHashMap, AHashSet};
 
@@ -21,6 +21,33 @@ fn bounded_insert<K: Eq + Hash, V>(map: &mut AHashMap<K, V>, key: K, value: V) {
     }
     map.insert(key, value);
 }
+
+#[derive(Default)]
+struct FastUsizeHasher(u64);
+
+impl Hasher for FastUsizeHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_usize(&mut self, value: usize) {
+        let mut h = u64::try_from(value).unwrap_or(u64::MAX);
+        h = (h ^ (h >> 32)).wrapping_mul(0xd6e8_feb8_6659_fd93);
+        self.0 = h ^ (h >> 32);
+    }
+}
+
+type FastUsizeMap<V> = HashMap<usize, V, BuildHasherDefault<FastUsizeHasher>>;
+type FastUsizeSet = HashSet<usize, BuildHasherDefault<FastUsizeHasher>>;
 
 /// Per-analysis cache for bounded Boolean predicate operations.
 #[derive(Debug, Default)]
@@ -63,8 +90,8 @@ impl PredicateMemo {
         if self.idempotent_normal_forms.borrow().contains(&predicate) {
             return predicate;
         }
-        if let Some(cached) = self.normalized.borrow().get(&predicate).cloned() {
-            return cached;
+        if let Some(cached) = self.normalized.borrow().get(&predicate) {
+            return cached.clone();
         }
         let key = predicate.clone();
         let normalized = normalize_with_memo(predicate, self);
@@ -132,24 +159,24 @@ impl PredicateMemo {
         if let Some(cached) = self.normalized.borrow().get(&predicate) {
             return cached != &Predicate::False;
         }
-        if let Some(cached) = self.feasibility.borrow().get(&predicate) {
-            return *cached;
+        if let Some(&cached) = self.feasibility.borrow().get(&predicate) {
+            return cached;
         }
         let key = predicate.clone();
         let simplified = simplify_structure(predicate, self);
+        let feasible = self.may_be_true_simplified(simplified);
+        bounded_insert(&mut self.feasibility.borrow_mut(), key, feasible);
+        feasible
+    }
+
+    fn may_be_true_simplified(&self, simplified: Predicate) -> bool {
         if normalization_leaf(&simplified) {
-            let feasible = simplified != Predicate::False;
-            bounded_insert(&mut self.feasibility.borrow_mut(), key, feasible);
-            return feasible;
+            return simplified != Predicate::False;
         }
-        let normal_form = self
-            .normal_forms
-            .borrow()
-            .get(&simplified)
-            .map(|cached| cached != &Predicate::False);
-        let feasible = if let Some(feasible) = normal_form {
-            feasible
-        } else if simplified == Predicate::False {
+        if let Some(cached) = self.normal_forms.borrow().get(&simplified) {
+            return cached != &Predicate::False;
+        }
+        if simplified == Predicate::False {
             false
         } else if simplified == Predicate::True || simplified.contains_approximation() {
             true
@@ -159,9 +186,7 @@ impl PredicateMemo {
             feasible
         } else {
             self.fallback_may_be_true(simplified)
-        };
-        bounded_insert(&mut self.feasibility.borrow_mut(), key, feasible);
-        feasible
+        }
     }
 
     fn fallback_may_be_true(&self, simplified: Predicate) -> bool {
@@ -226,6 +251,18 @@ fn same_build_sharing<const N: usize>(roots: [(&Predicate, &Predicate); N]) -> b
     {
         return true;
     }
+    // Common case for `fallback_may_be_true` (`N == 1`): one fresh outer wrapper over
+    // identical shared children cannot share the outer node inside its strictly smaller children.
+    if let [(left_root, right_root)] = roots.as_slice()
+        && left_root.children().len() == right_root.children().len()
+        && left_root
+            .children()
+            .iter()
+            .zip(right_root.children())
+            .all(|(left_child, right_child)| left_child.node_id() == right_child.node_id())
+    {
+        return true;
+    }
     // Common case for `exact_implies`: one fresh outer conjunction over identical shared
     // children paired with an identical smaller consequent cannot share the outer node
     // anywhere inside its descendants or the smaller root, so the bijection is trivial.
@@ -262,8 +299,8 @@ fn same_build_sharing<const N: usize>(roots: [(&Predicate, &Predicate); N]) -> b
 
 #[derive(Default)]
 struct SameSharingBuffers {
-    left_ids: AHashMap<usize, usize>,
-    right_ids: AHashSet<usize>,
+    left_ids: FastUsizeMap<usize>,
+    right_ids: FastUsizeSet,
 }
 
 thread_local! {
@@ -271,8 +308,8 @@ thread_local! {
 }
 
 struct SameSharingScratch {
-    left_ids: AHashMap<usize, usize>,
-    right_ids: AHashSet<usize>,
+    left_ids: FastUsizeMap<usize>,
+    right_ids: FastUsizeSet,
 }
 
 impl SameSharingScratch {
@@ -301,10 +338,10 @@ impl Drop for SameSharingScratch {
         left_ids.clear();
         right_ids.clear();
         if left_ids.capacity() > MAX_RETAINED_BDD_CAPACITY {
-            left_ids = AHashMap::new();
+            left_ids = FastUsizeMap::default();
         }
         if right_ids.capacity() > MAX_RETAINED_BDD_CAPACITY {
-            right_ids = AHashSet::new();
+            right_ids = FastUsizeSet::default();
         }
         let _ = SAME_SHARING_SCRATCH.try_with(|cell| {
             if let Ok(mut scratch) = cell.try_borrow_mut() {
@@ -464,6 +501,8 @@ impl Hash for WitnessAtom<'_> {
 
 struct WitnessSolver<'a> {
     env: AHashMap<WitnessAtom<'a>, bool>,
+    positive_eqs: Vec<(&'a crate::ValuesPath, &'a crate::GuardValue)>,
+    positive_constraints: Vec<WitnessAtom<'a>>,
     reject_compound_guards: bool,
     require_dnf_consistent: bool,
 }
@@ -472,8 +511,26 @@ impl<'a> WitnessSolver<'a> {
     fn new(reject_compound_guards: bool, require_dnf_consistent: bool) -> Self {
         Self {
             env: AHashMap::new(),
+            positive_eqs: Vec::new(),
+            positive_constraints: Vec::new(),
             reject_compound_guards,
             require_dnf_consistent,
+        }
+    }
+
+    #[inline]
+    fn record_positive(&mut self, atom: WitnessAtom<'a>) {
+        if !self.require_dnf_consistent {
+            return;
+        }
+        match atom {
+            WitnessAtom::Eq(path, value) => self.positive_eqs.push((path, value)),
+            WitnessAtom::TypeIs(_, _)
+            | WitnessAtom::Other {
+                guard: Guard::MatchesPattern { .. },
+                ..
+            } => self.positive_constraints.push(atom),
+            _ => {}
         }
     }
 
@@ -481,7 +538,7 @@ impl<'a> WitnessSolver<'a> {
         &mut self,
         predicate: &'a Predicate,
         want: bool,
-        visited: &mut AHashSet<(usize, bool)>,
+        visited: &mut FastUsizeSet,
         remaining: &mut usize,
     ) -> bool {
         let Some(next) = remaining.checked_sub(1) else {
@@ -489,7 +546,7 @@ impl<'a> WitnessSolver<'a> {
         };
         *remaining = next;
         if predicate.syntax_size() > crate::predicate::DIRECT_WALK_NODES
-            && !visited.insert((predicate.node_id(), want))
+            && !visited.insert(predicate.node_id() | usize::from(want))
         {
             return true;
         }
@@ -514,9 +571,13 @@ impl<'a> WitnessSolver<'a> {
                 }
                 let (atom, positive) = WitnessAtom::from_predicate(predicate, guard);
                 let assigned = positive == want;
-                match self.env.insert(atom, assigned) {
-                    Some(previous) => previous == assigned,
-                    None => true,
+                if let Some(previous) = self.env.insert(atom, assigned) {
+                    previous == assigned
+                } else {
+                    if assigned {
+                        self.record_positive(atom);
+                    }
+                    true
                 }
             }
         }
@@ -557,11 +618,18 @@ impl<'a> WitnessSolver<'a> {
                     return false;
                 }
                 self.env.insert(atom, assigned);
+                if assigned {
+                    self.record_positive(atom);
+                }
                 trail.push(atom);
                 true
             }
             (PredicateKind::And(parts), true) | (PredicateKind::Or(parts), false) => {
-                let mark = trail.len();
+                let mark = (
+                    trail.len(),
+                    self.positive_eqs.len(),
+                    self.positive_constraints.len(),
+                );
                 for part in parts {
                     if !self.satisfy_branch(part, want, trail, budget) {
                         self.rollback(trail, mark);
@@ -572,7 +640,11 @@ impl<'a> WitnessSolver<'a> {
             }
             (PredicateKind::Or(parts), true) | (PredicateKind::And(parts), false) => {
                 for part in parts {
-                    let mark = trail.len();
+                    let mark = (
+                        trail.len(),
+                        self.positive_eqs.len(),
+                        self.positive_constraints.len(),
+                    );
                     if self.satisfy_branch(part, want, trail, budget) {
                         return true;
                     }
@@ -586,24 +658,31 @@ impl<'a> WitnessSolver<'a> {
         }
     }
 
-    fn rollback(&mut self, trail: &mut Vec<WitnessAtom<'a>>, mark: usize) {
-        while trail.len() > mark {
+    fn rollback(
+        &mut self,
+        trail: &mut Vec<WitnessAtom<'a>>,
+        (trail_mark, eq_mark, constraint_mark): (usize, usize, usize),
+    ) {
+        while trail.len() > trail_mark {
             if let Some(atom) = trail.pop() {
                 self.env.remove(&atom);
             }
         }
+        self.positive_eqs.truncate(eq_mark);
+        self.positive_constraints.truncate(constraint_mark);
     }
 
     fn can_assign_true_dnf_consistent(&self, candidate: WitnessAtom<'a>) -> bool {
         match candidate {
-            WitnessAtom::Eq(path, value) => self.env.iter().all(|(&atom, &assigned)| {
-                if !assigned {
-                    return true;
+            WitnessAtom::Eq(path, value) => {
+                if !self
+                    .positive_eqs
+                    .iter()
+                    .all(|&(other_path, other_value)| other_path != path || other_value == value)
+                {
+                    return false;
                 }
-                match atom {
-                    WitnessAtom::Eq(other_path, other_value) => {
-                        other_path != path || other_value == value
-                    }
+                self.positive_constraints.iter().all(|&atom| match atom {
                     WitnessAtom::TypeIs(other_path, schema_type) => {
                         other_path != path
                             || crate::guard_dnf::guard_value_has_schema_type(value, schema_type)
@@ -616,55 +695,75 @@ impl<'a> WitnessSolver<'a> {
                         hash: _,
                     } => other_path != path || matches!(value, crate::GuardValue::String(_)),
                     _ => true,
-                }
-            }),
-            WitnessAtom::TypeIs(path, schema_type) => self.env.iter().all(|(&atom, &assigned)| {
-                if !assigned {
-                    return true;
-                }
-                match atom {
-                    WitnessAtom::Eq(other_path, value) if other_path == path => {
-                        crate::guard_dnf::guard_value_has_schema_type(value, schema_type)
-                    }
-                    _ => true,
-                }
-            }),
+                })
+            }
+            WitnessAtom::TypeIs(path, schema_type) => {
+                self.positive_eqs.iter().all(|&(other_path, value)| {
+                    other_path != path
+                        || crate::guard_dnf::guard_value_has_schema_type(value, schema_type)
+                })
+            }
             WitnessAtom::Other {
                 guard: Guard::MatchesPattern { path, .. },
                 hash: _,
-            } => self.env.iter().all(|(&atom, &assigned)| {
-                if !assigned {
-                    return true;
-                }
-                match atom {
-                    WitnessAtom::Eq(other_path, value) if other_path == path => {
-                        matches!(value, crate::GuardValue::String(_))
-                    }
-                    _ => true,
-                }
+            } => self.positive_eqs.iter().all(|&(other_path, value)| {
+                other_path != path || matches!(value, crate::GuardValue::String(_))
             }),
             _ => true,
         }
     }
 
     fn env_is_dnf_consistent(&self) -> bool {
-        let mut eq_by_path: AHashMap<&crate::ValuesPath, &crate::GuardValue> = AHashMap::new();
-        for (&atom, &assigned) in &self.env {
-            if assigned
-                && let WitnessAtom::Eq(path, value) = atom
-                && let Some(previous) = eq_by_path.insert(path, value)
+        if self.positive_eqs.is_empty() {
+            return true;
+        }
+        if self.positive_eqs.len() <= 8 {
+            for (index, &(path, value)) in self.positive_eqs.iter().enumerate() {
+                if let Some(rest) = self.positive_eqs.get(index + 1..)
+                    && rest.iter().any(|&(other_path, other_value)| {
+                        other_path == path && other_value != value
+                    })
+                {
+                    return false;
+                }
+            }
+            for &atom in &self.positive_constraints {
+                match atom {
+                    WitnessAtom::TypeIs(path, schema_type)
+                        if self.positive_eqs.iter().any(|&(other_path, value)| {
+                            other_path == path
+                                && !crate::guard_dnf::guard_value_has_schema_type(
+                                    value,
+                                    schema_type,
+                                )
+                        }) =>
+                    {
+                        return false;
+                    }
+                    WitnessAtom::Other {
+                        guard: Guard::MatchesPattern { path, .. },
+                        hash: _,
+                    } if self.positive_eqs.iter().any(|&(other_path, value)| {
+                        other_path == path && !matches!(value, crate::GuardValue::String(_))
+                    }) =>
+                    {
+                        return false;
+                    }
+                    _ => {}
+                }
+            }
+            return true;
+        }
+        let mut eq_by_path: AHashMap<&crate::ValuesPath, &crate::GuardValue> =
+            AHashMap::with_capacity(self.positive_eqs.len());
+        for &(path, value) in &self.positive_eqs {
+            if let Some(previous) = eq_by_path.insert(path, value)
                 && previous != value
             {
                 return false;
             }
         }
-        if eq_by_path.is_empty() {
-            return true;
-        }
-        for (&atom, &assigned) in &self.env {
-            if !assigned {
-                continue;
-            }
+        for &atom in &self.positive_constraints {
             match atom {
                 WitnessAtom::TypeIs(path, schema_type) => {
                     if let Some(value) = eq_by_path.get(path)
@@ -693,7 +792,7 @@ impl<'a> WitnessSolver<'a> {
         &self,
         predicate: &'a Predicate,
         default_value: bool,
-        memo: &mut AHashMap<usize, bool>,
+        memo: &mut FastUsizeMap<bool>,
         remaining: &mut usize,
     ) -> Option<bool> {
         let next = remaining.checked_sub(1)?;
@@ -746,7 +845,7 @@ impl<'a> WitnessSolver<'a> {
     }
 
     fn verify(&self, predicate: &'a Predicate, want: bool, default_value: bool) -> bool {
-        let mut memo = AHashMap::new();
+        let mut memo = FastUsizeMap::default();
         let mut remaining = MAX_BDD_WORK;
         self.eval_predicate(predicate, default_value, &mut memo, &mut remaining) == Some(want)
     }
@@ -757,7 +856,7 @@ impl<'a> WitnessSolver<'a> {
         consequent: &'a Predicate,
         default_value: bool,
     ) -> bool {
-        let mut memo = AHashMap::new();
+        let mut memo = FastUsizeMap::default();
         let mut remaining = MAX_BDD_WORK;
         self.eval_predicate(antecedent, default_value, &mut memo, &mut remaining) == Some(true)
             && self.eval_predicate(consequent, default_value, &mut memo, &mut remaining)
@@ -767,7 +866,7 @@ impl<'a> WitnessSolver<'a> {
 
 fn has_dnf_consistent_witness(predicate: &Predicate) -> bool {
     let mut solver = WitnessSolver::new(true, true);
-    let mut visited = AHashSet::new();
+    let mut visited = FastUsizeSet::default();
     let mut remaining = MAX_BDD_WORK;
     if !solver.collect_forced(predicate, true, &mut visited, &mut remaining) {
         return false;
@@ -787,7 +886,7 @@ fn has_dnf_consistent_witness(predicate: &Predicate) -> bool {
 
 fn has_propositional_counterexample(antecedent: &Predicate, consequent: &Predicate) -> bool {
     let mut solver = WitnessSolver::new(false, true);
-    let mut visited = AHashSet::new();
+    let mut visited = FastUsizeSet::default();
     let mut remaining = MAX_BDD_WORK;
     if !solver.collect_forced(antecedent, true, &mut visited, &mut remaining)
         || !solver.collect_forced(consequent, false, &mut visited, &mut remaining)
@@ -958,36 +1057,31 @@ enum BooleanOp {
 
 const MAX_PACKED_BDD_FIELD: usize = (1 << 21) - 1;
 
+#[inline]
 fn pack_unique_node(variable: usize, when_false: usize, when_true: usize) -> Option<u64> {
-    if variable > MAX_PACKED_BDD_FIELD
-        || when_false > MAX_PACKED_BDD_FIELD
-        || when_true > MAX_PACKED_BDD_FIELD
-    {
+    if (variable | when_false | when_true) > MAX_PACKED_BDD_FIELD {
         return None;
     }
     Some(((variable as u64) << 42) | ((when_false as u64) << 21) | (when_true as u64))
 }
 
-fn pack_apply_key(op: BooleanOp, left: usize, right: usize) -> Option<u64> {
-    if left > MAX_PACKED_BDD_FIELD || right > MAX_PACKED_BDD_FIELD {
+#[inline]
+fn pack_apply_key_const<const IS_OR: bool>(left: usize, right: usize) -> Option<u64> {
+    if (left | right) > MAX_PACKED_BDD_FIELD {
         return None;
     }
-    let op_bits = match op {
-        BooleanOp::And => 0_u64,
-        BooleanOp::Or => 1_u64,
-    };
+    let op_bits = u64::from(IS_OR);
     Some((op_bits << 42) | ((left as u64) << 21) | (right as u64))
 }
 
 #[inline]
-fn fast_mix_u64(value: u64) -> u64 {
-    let mixed = (value ^ (value >> 32)).wrapping_mul(0xd6e8_feb8_6659_fd93);
-    mixed ^ (mixed >> 32)
+fn fast_hash_u64(value: u64) -> u64 {
+    (value ^ (value >> 32)).wrapping_mul(0xd6e8_feb8_6659_fd93)
 }
 
 #[inline]
-fn slot_index(key: u64, mask: usize) -> usize {
-    usize::try_from(fast_mix_u64(key) & (mask as u64)).unwrap_or(0)
+fn shifted_index(hash: u64, shift: u32) -> usize {
+    usize::try_from(hash >> shift).unwrap_or(0)
 }
 
 #[derive(Clone, Copy, Default)]
@@ -1003,6 +1097,7 @@ struct GenMapSlot {
 struct GenU64Map {
     slots: Vec<GenMapSlot>,
     generation: u32,
+    shift: u32,
     len: usize,
 }
 
@@ -1011,6 +1106,7 @@ impl Default for GenU64Map {
         Self {
             slots: Vec::new(),
             generation: 1,
+            shift: 64,
             len: 0,
         }
     }
@@ -1024,9 +1120,7 @@ impl GenU64Map {
         self.len = 0;
         let (next, wrapped) = self.generation.overflowing_add(1);
         if wrapped || next == 0 {
-            for slot in &mut self.slots {
-                slot.generation = 0;
-            }
+            self.slots.fill(GenMapSlot::default());
             self.generation = 1;
         } else {
             self.generation = next;
@@ -1043,12 +1137,16 @@ impl GenU64Map {
     }
 
     #[inline]
-    fn get(&self, key: u64) -> Option<u32> {
-        let mask = self.slots.len().checked_sub(1)?;
-        let mut index = slot_index(key, mask);
+    fn get_with_hash(&self, key: u64, hash: u64) -> Option<u32> {
+        if self.len == 0 {
+            return None;
+        }
+        let mask = self.slots.len() - 1;
+        let generation = self.generation;
+        let mut index = shifted_index(hash, self.shift);
         loop {
             let slot = self.slots.get(index)?;
-            if slot.generation != self.generation {
+            if slot.generation != generation {
                 return None;
             }
             if slot.key == key {
@@ -1066,13 +1164,14 @@ impl GenU64Map {
         } else {
             self.slots.len() * 2
         };
-        let mut next_slots = vec![GenMapSlot::default(); new_len];
+        let new_shift = 64 - new_len.trailing_zeros();
         let mask = new_len - 1;
+        let mut next_slots = vec![GenMapSlot::default(); new_len];
         for slot in &self.slots {
             if slot.generation != self.generation {
                 continue;
             }
-            let mut index = slot_index(slot.key, mask);
+            let mut index = shifted_index(fast_hash_u64(slot.key), new_shift);
             while let Some(target) = next_slots.get_mut(index) {
                 if target.generation == 0 {
                     *target = GenMapSlot {
@@ -1087,24 +1186,31 @@ impl GenU64Map {
         }
         self.slots = next_slots;
         self.generation = 1;
+        self.shift = new_shift;
     }
 
     #[inline]
     fn insert(&mut self, key: u64, value: u32) {
+        self.insert_with_hash(key, fast_hash_u64(key), value);
+    }
+
+    #[inline]
+    fn insert_with_hash(&mut self, key: u64, hash: u64, value: u32) {
         if self.slots.is_empty() || (self.len + 1) * 2 >= self.slots.len() {
             self.grow();
         }
         let mask = self.slots.len() - 1;
-        let mut index = slot_index(key, mask);
+        let generation = self.generation;
+        let mut index = shifted_index(hash, self.shift);
         loop {
             let Some(slot) = self.slots.get_mut(index) else {
                 return;
             };
-            if slot.generation != self.generation {
+            if slot.generation != generation {
                 *slot = GenMapSlot {
                     key,
                     value,
-                    generation: self.generation,
+                    generation,
                 };
                 self.len += 1;
                 return;
@@ -1123,12 +1229,13 @@ impl GenU64Map {
             self.grow();
         }
         let mask = self.slots.len() - 1;
-        let mut index = slot_index(key, mask);
+        let generation = self.generation;
+        let mut index = shifted_index(fast_hash_u64(key), self.shift);
         loop {
             let Some(slot) = self.slots.get(index) else {
                 return Err(index);
             };
-            if slot.generation != self.generation {
+            if slot.generation != generation {
                 return Err(index);
             }
             if slot.key == key {
@@ -1151,15 +1258,18 @@ impl GenU64Map {
     }
 
     fn remove(&mut self, key: u64) {
-        let Some(mask) = self.slots.len().checked_sub(1) else {
+        if self.len == 0 {
             return;
-        };
-        let mut hole = slot_index(key, mask);
+        }
+        let mask = self.slots.len() - 1;
+        let generation = self.generation;
+        let shift = self.shift;
+        let mut hole = shifted_index(fast_hash_u64(key), shift);
         loop {
             let Some(slot) = self.slots.get(hole) else {
                 return;
             };
-            if slot.generation != self.generation {
+            if slot.generation != generation {
                 return;
             }
             if slot.key == key {
@@ -1169,10 +1279,10 @@ impl GenU64Map {
         }
         let mut current = (hole + 1) & mask;
         while let Some(slot) = self.slots.get(current).copied() {
-            if slot.generation != self.generation {
+            if slot.generation != generation {
                 break;
             }
-            let natural = slot_index(slot.key, mask);
+            let natural = shifted_index(fast_hash_u64(slot.key), shift);
             let from_natural = current.wrapping_sub(natural) & mask;
             let from_hole = current.wrapping_sub(hole) & mask;
             if from_natural >= from_hole {
@@ -1199,6 +1309,7 @@ struct GenSetSlot {
 struct GenUsizeSet {
     slots: Vec<GenSetSlot>,
     generation: u32,
+    shift: u32,
     len: usize,
 }
 
@@ -1207,6 +1318,7 @@ impl Default for GenUsizeSet {
         Self {
             slots: Vec::new(),
             generation: 1,
+            shift: 64,
             len: 0,
         }
     }
@@ -1220,9 +1332,7 @@ impl GenUsizeSet {
         self.len = 0;
         let (next, wrapped) = self.generation.overflowing_add(1);
         if wrapped || next == 0 {
-            for slot in &mut self.slots {
-                slot.generation = 0;
-            }
+            self.slots.fill(GenSetSlot::default());
             self.generation = 1;
         } else {
             self.generation = next;
@@ -1241,13 +1351,14 @@ impl GenUsizeSet {
         } else {
             self.slots.len() * 2
         };
-        let mut next_slots = vec![GenSetSlot::default(); new_len];
+        let new_shift = 64 - new_len.trailing_zeros();
         let mask = new_len - 1;
+        let mut next_slots = vec![GenSetSlot::default(); new_len];
         for slot in &self.slots {
             if slot.generation != self.generation {
                 continue;
             }
-            let mut index = slot_index(slot.key as u64, mask);
+            let mut index = shifted_index(fast_hash_u64(slot.key as u64), new_shift);
             while let Some(target) = next_slots.get_mut(index) {
                 if target.generation == 0 {
                     *target = GenSetSlot {
@@ -1261,6 +1372,7 @@ impl GenUsizeSet {
         }
         self.slots = next_slots;
         self.generation = 1;
+        self.shift = new_shift;
     }
 
     #[inline]
@@ -1269,16 +1381,14 @@ impl GenUsizeSet {
             self.grow();
         }
         let mask = self.slots.len() - 1;
-        let mut index = slot_index(key as u64, mask);
+        let generation = self.generation;
+        let mut index = shifted_index(fast_hash_u64(key as u64), self.shift);
         loop {
             let Some(slot) = self.slots.get_mut(index) else {
                 return false;
             };
-            if slot.generation != self.generation {
-                *slot = GenSetSlot {
-                    key,
-                    generation: self.generation,
-                };
+            if slot.generation != generation {
+                *slot = GenSetSlot { key, generation };
                 self.len += 1;
                 return true;
             }
@@ -1311,7 +1421,7 @@ enum PredicateBuilds<'a> {
 
 struct PredicateBdd<'a> {
     atoms: Vec<GuardAtom<'a>>,
-    other_by_ptr: AHashMap<usize, usize>,
+    other_by_ptr: Option<FastUsizeMap<usize>>,
     atom_indices: Option<AHashMap<AtomIndexKey<'a>, usize>>,
     disjoint_exclusions: Option<Vec<(u32, Vec<u32>)>>,
     literal_prototypes: RefCell<Vec<Option<Predicate>>>,
@@ -1397,6 +1507,7 @@ struct BddScratch {
     var_cache: GenDirectMap,
     collect_visited: GenUsizeSet,
     built_identity: GenU64Map,
+    guard_atoms: GenU64Map,
 }
 
 #[derive(Default)]
@@ -1468,7 +1579,7 @@ thread_local! {
 
 const MAX_SMALL_BDD_CAPACITY: usize = 4_096;
 const MAX_MEDIUM_BDD_CAPACITY: usize = 16_384;
-const MAX_RETAINED_BDD_CAPACITY: usize = 65_536;
+const MAX_RETAINED_BDD_CAPACITY: usize = 262_144;
 
 impl Drop for BddTables {
     fn drop(&mut self) {
@@ -1481,6 +1592,7 @@ impl Drop for BddTables {
             mut var_cache,
             mut collect_visited,
             mut built_identity,
+            mut guard_atoms,
         } = std::mem::take(&mut self.scratch);
         nodes.clear();
         unique_nodes.clear();
@@ -1490,6 +1602,7 @@ impl Drop for BddTables {
         var_cache.clear();
         collect_visited.clear();
         built_identity.clear();
+        guard_atoms.clear();
         let cap_limit = self.tier.max_capacity();
         if nodes.capacity() > cap_limit {
             nodes = Vec::new();
@@ -1515,6 +1628,9 @@ impl Drop for BddTables {
         if built_identity.capacity() > cap_limit {
             built_identity = GenU64Map::default();
         }
+        if guard_atoms.capacity() > cap_limit {
+            guard_atoms = GenU64Map::default();
+        }
         let returned = BddScratch {
             nodes,
             unique_nodes,
@@ -1524,6 +1640,7 @@ impl Drop for BddTables {
             var_cache,
             collect_visited,
             built_identity,
+            guard_atoms,
         };
         let tier = self.tier;
         let _ = BDD_SCRATCH.try_with(|cell| {
@@ -1748,9 +1865,10 @@ fn simplify_structure(predicate: Predicate, memo: &PredicateMemo) -> Predicate {
     if structural_leaf(&predicate) {
         return predicate;
     }
-    if let Some(cached) = memo.simplified.borrow().get(&predicate).cloned() {
-        return cached;
+    if let Some(cached) = memo.simplified.borrow().get(&predicate) {
+        return cached.clone();
     }
+    let key_id = predicate.node_id();
     let key = predicate.clone();
     let simplified = simplify_structure_uncached(predicate, memo);
     let mut cache = memo.simplified.borrow_mut();
@@ -1758,10 +1876,12 @@ fn simplify_structure(predicate: Predicate, memo: &PredicateMemo) -> Predicate {
         cache.clear();
     }
     cache.insert(key, simplified.clone());
-    // Removing approximate factors leaves the exact entailment antecedent unchanged.
-    cache
-        .entry(simplified.clone())
-        .or_insert_with(|| simplified.clone());
+    if simplified.node_id() != key_id && !structural_leaf(&simplified) {
+        // Removing approximate factors leaves the exact entailment antecedent unchanged.
+        cache
+            .entry(simplified.clone())
+            .or_insert_with(|| simplified.clone());
+    }
     simplified
 }
 
@@ -1783,37 +1903,7 @@ fn simplify_structure_uncached(predicate: Predicate, memo: &PredicateMemo) -> Pr
             return simplify_and_structure(&predicate, predicates, memo).unwrap_or(predicate);
         }
         PredicateKind::Or(predicates) => {
-            let mut alternatives = Vec::with_capacity(predicates.len());
-            for item in predicates {
-                let simplified = simplify_structure(item.clone(), memo);
-                match simplified.kind() {
-                    PredicateKind::True => return Predicate::True,
-                    PredicateKind::False => {}
-                    PredicateKind::Or(inner) => alternatives.extend(inner.iter().cloned()),
-                    _ => alternatives.push(simplified),
-                }
-            }
-            if !alternatives.windows(2).all(|pair| match pair {
-                [left, right] => left < right,
-                _ => true,
-            }) {
-                alternatives.sort_unstable();
-                alternatives.dedup();
-            }
-            if alternatives.len() >= 2
-                && alternatives.len() == predicates.len()
-                && alternatives
-                    .iter()
-                    .zip(predicates)
-                    .all(|(left, right)| left.node_id() == right.node_id())
-            {
-                return predicate;
-            }
-            match alternatives.len() {
-                0 => Predicate::False,
-                1 => alternatives.pop().unwrap_or(Predicate::False),
-                _ => Predicate::Or(alternatives),
-            }
+            return simplify_or_structure(&predicate, predicates, memo).unwrap_or(predicate);
         }
         _ => return predicate,
     };
@@ -1824,46 +1914,139 @@ fn simplify_structure_uncached(predicate: Predicate, memo: &PredicateMemo) -> Pr
     }
 }
 
+fn simplify_or_structure(
+    predicate: &Predicate,
+    predicates: &[Predicate],
+    memo: &PredicateMemo,
+) -> Option<Predicate> {
+    let mut alternatives: Option<Vec<Predicate>> =
+        (!predicate.has_sorted_children()).then(|| Vec::with_capacity(predicates.len()));
+    for (idx, item) in predicates.iter().enumerate() {
+        let item_id = item.node_id();
+        let simplified = simplify_structure(item.clone(), memo);
+        if let Some(list) = &mut alternatives {
+            match simplified.kind() {
+                PredicateKind::True => return Some(Predicate::True),
+                PredicateKind::False => {}
+                PredicateKind::Or(inner) => list.extend(inner.iter().cloned()),
+                _ => list.push(simplified),
+            }
+        } else if simplified.node_id() != item_id
+            || matches!(
+                simplified.kind(),
+                PredicateKind::True | PredicateKind::False | PredicateKind::Or(_)
+            )
+        {
+            if matches!(simplified.kind(), PredicateKind::True) {
+                return Some(Predicate::True);
+            }
+            let mut list = Vec::with_capacity(predicates.len());
+            if let Some(prefix) = predicates.get(..idx) {
+                list.extend(prefix.iter().cloned());
+            }
+            match simplified.kind() {
+                PredicateKind::False => {}
+                PredicateKind::Or(inner) => list.extend(inner.iter().cloned()),
+                _ => list.push(simplified),
+            }
+            alternatives = Some(list);
+        }
+    }
+    let mut alternatives = alternatives?;
+    if !alternatives.windows(2).all(|pair| match pair {
+        [left, right] => left < right,
+        _ => true,
+    }) {
+        alternatives.sort_unstable();
+        alternatives.dedup();
+    }
+    if alternatives.len() >= 2
+        && alternatives.len() == predicates.len()
+        && alternatives
+            .iter()
+            .zip(predicates)
+            .all(|(left, right)| left.node_id() == right.node_id())
+    {
+        return None;
+    }
+    let simplified = match alternatives.len() {
+        0 => Predicate::False,
+        1 => alternatives.pop().unwrap_or(Predicate::False),
+        _ => Predicate::or_sorted(alternatives),
+    };
+    (simplified != *predicate).then_some(simplified)
+}
+
+#[inline]
+fn is_approx_with_subset(predicate: &Predicate) -> bool {
+    matches!(
+        predicate.kind(),
+        PredicateKind::Approximate {
+            sound_subset: Some(_),
+            ..
+        }
+    )
+}
+
+#[inline]
+fn push_and_factor(
+    simplified: Predicate,
+    list: &mut Vec<Predicate>,
+    has_approx_subset: &mut bool,
+) -> bool {
+    match simplified.kind() {
+        PredicateKind::False => return false,
+        PredicateKind::True => {}
+        PredicateKind::And(inner) => {
+            for nested in inner {
+                *has_approx_subset |= is_approx_with_subset(nested);
+                list.push(nested.clone());
+            }
+        }
+        _ => {
+            *has_approx_subset |= is_approx_with_subset(&simplified);
+            list.push(simplified);
+        }
+    }
+    true
+}
+
 fn simplify_and_structure(
     predicate: &Predicate,
     predicates: &[Predicate],
     memo: &PredicateMemo,
 ) -> Option<Predicate> {
-    let mut factors = Vec::with_capacity(predicates.len());
+    let mut factors: Option<Vec<Predicate>> =
+        (!predicate.has_sorted_children()).then(|| Vec::with_capacity(predicates.len()));
     let mut has_approx_subset = false;
-    for item in predicates {
+    for (idx, item) in predicates.iter().enumerate() {
+        let item_id = item.node_id();
         let simplified = simplify_structure(item.clone(), memo);
-        match simplified.kind() {
-            PredicateKind::False => return Some(Predicate::False),
-            PredicateKind::True => {}
-            PredicateKind::And(inner) => {
-                for nested in inner {
-                    if matches!(
-                        nested.kind(),
-                        PredicateKind::Approximate {
-                            sound_subset: Some(_),
-                            ..
-                        }
-                    ) {
-                        has_approx_subset = true;
-                    }
-                    factors.push(nested.clone());
-                }
+        if let Some(list) = &mut factors {
+            if !push_and_factor(simplified, list, &mut has_approx_subset) {
+                return Some(Predicate::False);
             }
-            _ => {
-                if matches!(
-                    simplified.kind(),
-                    PredicateKind::Approximate {
-                        sound_subset: Some(_),
-                        ..
-                    }
-                ) {
-                    has_approx_subset = true;
-                }
-                factors.push(simplified);
+        } else if simplified.node_id() != item_id
+            || is_approx_with_subset(&simplified)
+            || matches!(
+                simplified.kind(),
+                PredicateKind::False | PredicateKind::True | PredicateKind::And(_)
+            )
+        {
+            if matches!(simplified.kind(), PredicateKind::False) {
+                return Some(Predicate::False);
             }
+            let mut list = Vec::with_capacity(predicates.len());
+            if let Some(prefix) = predicates.get(..idx) {
+                list.extend(prefix.iter().cloned());
+            }
+            if !push_and_factor(simplified, &mut list, &mut has_approx_subset) {
+                return Some(Predicate::False);
+            }
+            factors = Some(list);
         }
     }
+    let mut factors = factors?;
     if !factors.windows(2).all(|pair| match pair {
         [left, right] => left < right,
         _ => true,
@@ -1872,7 +2055,7 @@ fn simplify_and_structure(
         factors.dedup();
     }
     if has_approx_subset {
-        let exact = Predicate::all(
+        let exact = Predicate::all_sorted(
             factors
                 .iter()
                 .filter(|factor| !factor.contains_approximation())
@@ -1905,7 +2088,7 @@ fn simplify_and_structure(
     let simplified = match factors.len() {
         0 => Predicate::True,
         1 => factors.pop().unwrap_or(Predicate::True),
-        _ => Predicate::And(factors),
+        _ => Predicate::and_sorted(factors),
     };
     (simplified != *predicate).then_some(simplified)
 }
@@ -2001,12 +2184,19 @@ impl<'a> PredicateBdd<'a> {
         let mut tables = BddTables::take_for_size(syntax_size);
         let mut atoms = Vec::with_capacity(syntax_size.min(64));
         let memoize_walks = syntax_size > crate::predicate::DIRECT_WALK_NODES;
-        collect_atoms(
-            predicate,
-            &mut atoms,
-            &mut tables.scratch.collect_visited,
-            memoize_walks,
-        )?;
+        if memoize_walks {
+            collect_atoms::<true>(predicate, &mut atoms, &mut tables.scratch.collect_visited)?;
+        } else {
+            collect_atoms::<false>(predicate, &mut atoms, &mut tables.scratch.collect_visited)?;
+        }
+        if atoms.len() > 16 {
+            let mut seen_fast = AHashSet::with_capacity(atoms.len());
+            let mut seen_other_ptrs = FastUsizeSet::default();
+            atoms.retain(|&atom| match atom {
+                GuardAtom::Other(guard) => seen_other_ptrs.insert(std::ptr::from_ref(guard).addr()),
+                _ => seen_fast.insert(atom.index_key()),
+            });
+        }
         atoms.sort_unstable();
         atoms.dedup();
         Some(Self::from_sorted_atoms(
@@ -2024,21 +2214,6 @@ impl<'a> PredicateBdd<'a> {
         ))
     }
 
-    fn from_atoms(
-        atoms: BTreeSet<GuardAtom<'a>>,
-        built: PredicateBuilds<'a>,
-        node_budget: NodeBudget,
-        remaining_work: usize,
-    ) -> Self {
-        Self::from_sorted_atoms(
-            atoms.into_iter().collect(),
-            BddTables::take(),
-            built,
-            node_budget,
-            remaining_work,
-        )
-    }
-
     fn from_sorted_atoms(
         atoms: Vec<GuardAtom<'a>>,
         tables: BddTables,
@@ -2046,15 +2221,9 @@ impl<'a> PredicateBdd<'a> {
         node_budget: NodeBudget,
         remaining_work: usize,
     ) -> Self {
-        let mut other_by_ptr = AHashMap::new();
-        for (index, atom) in atoms.iter().copied().enumerate() {
-            if let GuardAtom::Other(guard) = atom {
-                other_by_ptr.insert(std::ptr::from_ref(guard).addr(), index);
-            }
-        }
         Self {
             atoms,
-            other_by_ptr,
+            other_by_ptr: None,
             atom_indices: None,
             disjoint_exclusions: None,
             literal_prototypes: RefCell::default(),
@@ -2067,8 +2236,19 @@ impl<'a> PredicateBdd<'a> {
 
     fn atom_index(&mut self, atom: GuardAtom<'_>) -> Option<usize> {
         if let GuardAtom::Other(guard) = atom {
-            if let Some(&index) = self.other_by_ptr.get(&std::ptr::from_ref(guard).addr()) {
-                return Some(index);
+            if self.atoms.len() > 8 {
+                let map = self.other_by_ptr.get_or_insert_with(|| {
+                    let mut map = FastUsizeMap::default();
+                    for (index, existing) in self.atoms.iter().copied().enumerate() {
+                        if let GuardAtom::Other(existing_guard) = existing {
+                            map.insert(std::ptr::from_ref(existing_guard).addr(), index);
+                        }
+                    }
+                    map
+                });
+                if let Some(&index) = map.get(&std::ptr::from_ref(guard).addr()) {
+                    return Some(index);
+                }
             }
             return self.atoms.binary_search(&atom).ok();
         }
@@ -2088,14 +2268,19 @@ impl<'a> PredicateBdd<'a> {
     }
 
     fn build(&mut self, predicate: &'a Predicate) -> Option<usize> {
+        let mut identity_key_hash = None;
         let cached = match &self.built {
             PredicateBuilds::Uncached => None,
-            PredicateBuilds::Identity => self
-                .tables
-                .scratch
-                .built_identity
-                .get(predicate.node_id() as u64)
-                .map(|id| id as usize),
+            PredicateBuilds::Identity => {
+                let key = predicate.node_id() as u64;
+                let hash = fast_hash_u64(key);
+                identity_key_hash = Some((key, hash));
+                self.tables
+                    .scratch
+                    .built_identity
+                    .get_with_hash(key, hash)
+                    .map(|id| id as usize)
+            }
             PredicateBuilds::Structural(built) => built.get(predicate).copied(),
         };
         if let Some(result) = cached {
@@ -2106,10 +2291,13 @@ impl<'a> PredicateBdd<'a> {
         match &mut self.built {
             PredicateBuilds::Uncached => {}
             PredicateBuilds::Identity => {
-                self.tables
-                    .scratch
-                    .built_identity
-                    .insert(predicate.node_id() as u64, u32::try_from(result).ok()?);
+                if let Some((key, hash)) = identity_key_hash {
+                    self.tables.scratch.built_identity.insert_with_hash(
+                        key,
+                        hash,
+                        u32::try_from(result).ok()?,
+                    );
+                }
             }
             PredicateBuilds::Structural(built) => {
                 built.insert(predicate, result);
@@ -2123,10 +2311,26 @@ impl<'a> PredicateBdd<'a> {
             PredicateKind::True => Some(TRUE),
             PredicateKind::False => Some(FALSE),
             PredicateKind::Guard(guard) => {
-                let atom = GuardAtom::new(guard);
-                let variable = self.atom_index(atom)?;
+                let ptr = std::ptr::from_ref(guard).addr() as u64;
+                let hash = fast_hash_u64(ptr);
+                let (variable, is_positive) = if let Some(packed) =
+                    self.tables.scratch.guard_atoms.get_with_hash(ptr, hash)
+                {
+                    ((packed >> 1) as usize, (packed & 1) != 0)
+                } else {
+                    let atom = GuardAtom::new(guard);
+                    let variable = self.atom_index(atom)?;
+                    let is_positive = atom.is_positive();
+                    if let Ok(packed) = u32::try_from((variable << 1) | usize::from(is_positive)) {
+                        self.tables
+                            .scratch
+                            .guard_atoms
+                            .insert_with_hash(ptr, hash, packed);
+                    }
+                    (variable, is_positive)
+                };
                 let node = self.make_node(variable, FALSE, TRUE)?;
-                if atom.is_positive() {
+                if is_positive {
                     Some(node)
                 } else {
                     self.negated(node)
@@ -2157,22 +2361,36 @@ impl<'a> PredicateBdd<'a> {
     }
 
     #[inline]
-    fn apply_child(&mut self, op: BooleanOp, left: usize, right: usize) -> Option<usize> {
-        let terminal = match op {
-            BooleanOp::And if left == FALSE || right == FALSE => Some(FALSE),
-            BooleanOp::And if left == TRUE => Some(right),
-            BooleanOp::And if right == TRUE => Some(left),
-            BooleanOp::Or if left == TRUE || right == TRUE => Some(TRUE),
-            BooleanOp::Or if left == FALSE => Some(right),
-            BooleanOp::Or if right == FALSE => Some(left),
-            _ if left == right => Some(left),
-            _ => None,
+    fn apply_child<const IS_OR: bool>(&mut self, left: usize, right: usize) -> Option<usize> {
+        let terminal = if IS_OR {
+            if left == TRUE || right == TRUE {
+                Some(TRUE)
+            } else if left == FALSE {
+                Some(right)
+            } else if right == FALSE || left == right {
+                Some(left)
+            } else {
+                None
+            }
+        } else if left == FALSE || right == FALSE {
+            Some(FALSE)
+        } else if left == TRUE {
+            Some(right)
+        } else if right == TRUE || left == right {
+            Some(left)
+        } else {
+            None
         };
+        self.remaining_work = self.remaining_work.checked_sub(1)?;
         if let Some(terminal) = terminal {
-            self.remaining_work = self.remaining_work.checked_sub(1)?;
             return Some(terminal);
         }
-        self.apply(op, left, right)
+        let (left, right) = if left > right {
+            (right, left)
+        } else {
+            (left, right)
+        };
+        self.apply_nonterminal_charged::<IS_OR>(left, right)
     }
 
     fn apply(&mut self, op: BooleanOp, mut left: usize, mut right: usize) -> Option<usize> {
@@ -2180,40 +2398,77 @@ impl<'a> PredicateBdd<'a> {
         if left > right {
             std::mem::swap(&mut left, &mut right);
         }
-        let terminal = match op {
-            BooleanOp::And if left == FALSE => Some(FALSE),
-            BooleanOp::And if left == TRUE => Some(right),
-            BooleanOp::Or if left == FALSE => Some(right),
-            BooleanOp::Or if left == TRUE => Some(TRUE),
-            _ if left == right => Some(left),
-            _ => None,
-        };
-        if let Some(terminal) = terminal {
-            return Some(terminal);
+        match op {
+            BooleanOp::And => {
+                if left == FALSE {
+                    return Some(FALSE);
+                }
+                if left == TRUE {
+                    return Some(right);
+                }
+                if left == right {
+                    return Some(left);
+                }
+                self.apply_nonterminal_charged::<false>(left, right)
+            }
+            BooleanOp::Or => {
+                if left == FALSE {
+                    return Some(right);
+                }
+                if left == TRUE {
+                    return Some(TRUE);
+                }
+                if left == right {
+                    return Some(left);
+                }
+                self.apply_nonterminal_charged::<true>(left, right)
+            }
         }
-        let key = pack_apply_key(op, left, right)?;
-        if let Some(result) = self.tables.scratch.apply_cache.get(key) {
+    }
+
+    fn apply_nonterminal_charged<const IS_OR: bool>(
+        &mut self,
+        left: usize,
+        right: usize,
+    ) -> Option<usize> {
+        let key = pack_apply_key_const::<IS_OR>(left, right)?;
+        let hash = fast_hash_u64(key);
+        if let Some(result) = self.tables.scratch.apply_cache.get_with_hash(key, hash) {
             return Some(result as usize);
         }
         let left_node = self.node(left)?;
         let right_node = self.node(right)?;
-        let variable = left_node.variable.min(right_node.variable);
-        let cofactors = |id, node: BddNode| {
-            if node.variable == variable {
-                (node.when_false as usize, node.when_true as usize)
-            } else {
-                (id, id)
-            }
-        };
-        let (left_false, left_true) = cofactors(left, left_node);
-        let (right_false, right_true) = cofactors(right, right_node);
-        let when_false = self.apply_child(op, left_false, right_false)?;
-        let when_true = self.apply_child(op, left_true, right_true)?;
+        let (variable, left_false, right_false, left_true, right_true) =
+            match left_node.variable.cmp(&right_node.variable) {
+                std::cmp::Ordering::Less => (
+                    left_node.variable,
+                    left_node.when_false as usize,
+                    right,
+                    left_node.when_true as usize,
+                    right,
+                ),
+                std::cmp::Ordering::Greater => (
+                    right_node.variable,
+                    left,
+                    right_node.when_false as usize,
+                    left,
+                    right_node.when_true as usize,
+                ),
+                std::cmp::Ordering::Equal => (
+                    left_node.variable,
+                    left_node.when_false as usize,
+                    right_node.when_false as usize,
+                    left_node.when_true as usize,
+                    right_node.when_true as usize,
+                ),
+            };
+        let when_false = self.apply_child::<IS_OR>(left_false, right_false)?;
+        let when_true = self.apply_child::<IS_OR>(left_true, right_true)?;
         let result = self.make_node(variable as usize, when_false, when_true)?;
         self.tables
             .scratch
             .apply_cache
-            .insert(key, u32::try_from(result).ok()?);
+            .insert_with_hash(key, hash, u32::try_from(result).ok()?);
         Some(result)
     }
 
@@ -2284,6 +2539,7 @@ impl<'a> PredicateBdd<'a> {
         Some(id)
     }
 
+    #[inline]
     fn node(&self, id: usize) -> Option<BddNode> {
         self.tables.scratch.nodes.get(id.checked_sub(2)?).copied()
     }
@@ -2653,30 +2909,36 @@ impl<'a> PredicateBdd<'a> {
     }
 }
 
-fn collect_atoms<'a>(
+fn collect_atoms<'a, const MEMOIZE: bool>(
     predicate: &'a Predicate,
     atoms: &mut Vec<GuardAtom<'a>>,
     visited: &mut GenUsizeSet,
-    memoize_walks: bool,
 ) -> Option<()> {
-    if memoize_walks && !visited.insert(predicate.node_id()) {
-        return Some(());
-    }
     match predicate.kind() {
-        PredicateKind::Approximate { .. } => return None,
+        PredicateKind::True | PredicateKind::False => Some(()),
+        PredicateKind::Approximate { .. } => None,
         PredicateKind::Guard(guard) => {
-            atoms.push(GuardAtom::new(guard));
+            if !MEMOIZE || visited.insert(predicate.node_id()) {
+                atoms.push(GuardAtom::new(guard));
+            }
+            Some(())
         }
-        PredicateKind::True
-        | PredicateKind::False
-        | PredicateKind::Not(_)
-        | PredicateKind::And(_)
-        | PredicateKind::Or(_) => {}
+        PredicateKind::Not(inner) => {
+            if MEMOIZE && !visited.insert(predicate.node_id()) {
+                return Some(());
+            }
+            collect_atoms::<MEMOIZE>(inner, atoms, visited)
+        }
+        PredicateKind::And(children) | PredicateKind::Or(children) => {
+            if MEMOIZE && !visited.insert(predicate.node_id()) {
+                return Some(());
+            }
+            for child in children {
+                collect_atoms::<MEMOIZE>(child, atoms, visited)?;
+            }
+            Some(())
+        }
     }
-    for child in predicate.children() {
-        collect_atoms(child, atoms, visited, memoize_walks)?;
-    }
-    Some(())
 }
 
 #[derive(Clone, Copy)]
@@ -2780,7 +3042,22 @@ impl<'a> GuardAtom<'a> {
 
 impl PartialEq for GuardAtom<'_> {
     fn eq(&self, other: &Self) -> bool {
-        self.cmp(other).is_eq()
+        match (*self, *other) {
+            (Self::Truthy(left, _), Self::Truthy(right, _)) => {
+                std::ptr::eq(left, right) || left == right
+            }
+            (Self::Eq(left_path, left_value, _), Self::Eq(right_path, right_value, _)) => {
+                (std::ptr::eq(left_path, right_path) || left_path == right_path)
+                    && (std::ptr::eq(left_value, right_value) || left_value == right_value)
+            }
+            (Self::TypeIs(left_path, left_type, _), Self::TypeIs(right_path, right_type, _)) => {
+                (std::ptr::eq(left_path, right_path) || left_path == right_path)
+                    && left_type == right_type
+            }
+            (Self::Other(left), Self::Other(right)) => crate::guard::guards_equal(left, right),
+            (Self::Choice(left), Self::Choice(right)) => std::ptr::eq(left, right) || left == right,
+            _ => false,
+        }
     }
 }
 
@@ -2794,24 +3071,52 @@ impl PartialOrd for GuardAtom<'_> {
 
 impl Ord for GuardAtom<'_> {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        use std::cmp::Ordering;
+
         self.rank()
             .cmp(&other.rank())
             .then_with(|| match (*self, *other) {
-                (Self::Truthy(left, _), Self::Truthy(right, _)) => left.cmp(right),
+                (Self::Truthy(left, _), Self::Truthy(right, _)) => {
+                    if std::ptr::eq(left, right) {
+                        Ordering::Equal
+                    } else {
+                        left.cmp(right)
+                    }
+                }
                 (Self::Eq(left_path, left_value, _), Self::Eq(right_path, right_value, _)) => {
-                    left_path
-                        .cmp(right_path)
-                        .then_with(|| left_value.cmp(right_value))
+                    let path_ord = if std::ptr::eq(left_path, right_path) {
+                        Ordering::Equal
+                    } else {
+                        left_path.cmp(right_path)
+                    };
+                    path_ord.then_with(|| {
+                        if std::ptr::eq(left_value, right_value) {
+                            Ordering::Equal
+                        } else {
+                            left_value.cmp(right_value)
+                        }
+                    })
                 }
                 (
                     Self::TypeIs(left_path, left_type, _),
                     Self::TypeIs(right_path, right_type, _),
-                ) => left_path
-                    .cmp(right_path)
-                    .then_with(|| left_type.cmp(right_type)),
+                ) => {
+                    let path_ord = if std::ptr::eq(left_path, right_path) {
+                        Ordering::Equal
+                    } else {
+                        left_path.cmp(right_path)
+                    };
+                    path_ord.then_with(|| left_type.cmp(right_type))
+                }
                 (Self::Other(left), Self::Other(right)) => crate::guard::guards_cmp(left, right),
-                (Self::Choice(left), Self::Choice(right)) => left.cmp(right),
-                _ => std::cmp::Ordering::Equal,
+                (Self::Choice(left), Self::Choice(right)) => {
+                    if std::ptr::eq(left, right) {
+                        Ordering::Equal
+                    } else {
+                        left.cmp(right)
+                    }
+                }
+                _ => Ordering::Equal,
             })
     }
 }
@@ -3249,12 +3554,12 @@ fn materialize_ranked_cnf(
                         bdd, rank, atom_order, atom_count,
                     )?);
                 }
-                Predicate::Or(literals)
+                Predicate::or_sorted(literals)
             }
         };
         clauses.push(predicate);
     }
-    Some(Predicate::all(clauses))
+    Some(Predicate::all_sorted(clauses))
 }
 
 fn predicate_from_disjunction(
@@ -3411,7 +3716,7 @@ impl PredicateResidualNode {
 /// A missing result leaves the corresponding proof unresolved.
 pub struct PredicateResiduals<'input> {
     bdd: PredicateBdd<'input>,
-    inventories: AHashMap<usize, Vec<PredicateResidualAtom>>,
+    inventories: FastUsizeMap<Vec<PredicateResidualAtom>>,
 }
 
 impl<'input> PredicateResiduals<'input> {
@@ -3420,16 +3725,20 @@ impl<'input> PredicateResiduals<'input> {
     /// All completed inventories share one structural atom order.
     #[must_use]
     pub fn new(predicates: impl IntoIterator<Item = &'input Predicate>) -> Self {
-        let mut atoms = BTreeSet::new();
-        let mut inventories = AHashMap::new();
+        let mut all_atoms: Vec<GuardAtom<'input>> = Vec::new();
+        let mut seen_all_fast = AHashSet::new();
+        let mut seen_all_other_ptrs = FastUsizeSet::default();
+        let mut inventories = FastUsizeMap::default();
         for predicate in predicates {
             inventories.entry(predicate.node_id()).or_insert_with(|| {
                 if predicate.contains_approximation() {
                     return None;
                 }
                 let mut inventory = ResidualInventory {
-                    atoms: BTreeSet::new(),
-                    depths: AHashMap::new(),
+                    atoms: Vec::new(),
+                    seen_fast: AHashSet::new(),
+                    seen_other_ptrs: FastUsizeSet::default(),
+                    depths: FastUsizeMap::default(),
                     remaining: MAX_BDD_WORK,
                 };
                 if inventory
@@ -3442,12 +3751,25 @@ impl<'input> PredicateResiduals<'input> {
                     .entered();
                     return None;
                 }
-                atoms.extend(inventory.atoms.iter().copied());
+                for &atom in &inventory.atoms {
+                    let is_new = match atom {
+                        GuardAtom::Other(guard) => {
+                            seen_all_other_ptrs.insert(std::ptr::from_ref(guard).addr())
+                        }
+                        _ => seen_all_fast.insert(atom.index_key()),
+                    };
+                    if is_new {
+                        all_atoms.push(atom);
+                    }
+                }
                 Some(inventory.atoms)
             });
         }
-        let mut bdd = PredicateBdd::from_atoms(
-            atoms,
+        all_atoms.sort_unstable();
+        all_atoms.dedup();
+        let mut bdd = PredicateBdd::from_sorted_atoms(
+            all_atoms,
+            BddTables::take(),
             PredicateBuilds::Identity,
             NodeBudget::Operation {
                 remaining_nodes: MAX_BDD_NODES,
@@ -3457,10 +3779,12 @@ impl<'input> PredicateResiduals<'input> {
         let inventories = inventories
             .into_iter()
             .filter_map(|(predicate, atoms)| {
-                let atoms = atoms?
+                let mut atoms = atoms?
                     .into_iter()
                     .map(|atom| bdd.atom_index(atom).map(PredicateResidualAtom))
                     .collect::<Option<Vec<_>>>()?;
+                atoms.sort_unstable();
+                atoms.dedup();
                 Some((predicate, atoms))
             })
             .collect();
@@ -3582,8 +3906,10 @@ impl<'input> PredicateResiduals<'input> {
 }
 
 struct ResidualInventory<'input> {
-    atoms: BTreeSet<GuardAtom<'input>>,
-    depths: AHashMap<usize, usize>,
+    atoms: Vec<GuardAtom<'input>>,
+    seen_fast: AHashSet<AtomIndexKey<'input>>,
+    seen_other_ptrs: FastUsizeSet,
+    depths: FastUsizeMap<usize>,
     remaining: usize,
 }
 
@@ -3594,22 +3920,32 @@ impl<'input> ResidualInventory<'input> {
             return (depth <= depth_limit).then_some(depth);
         }
         let child_limit = depth_limit.checked_sub(1)?;
-        match predicate.kind() {
+        let depth = match predicate.kind() {
             PredicateKind::Approximate { .. } => return None,
             PredicateKind::Guard(guard) => {
                 let atom = GuardAtom::new(guard);
                 atom.charge_predicate(&mut self.remaining)?;
-                self.atoms.insert(atom);
+                let is_new = match atom {
+                    GuardAtom::Other(guard) => self
+                        .seen_other_ptrs
+                        .insert(std::ptr::from_ref(guard).addr()),
+                    _ => self.seen_fast.insert(atom.index_key()),
+                };
+                if is_new {
+                    self.atoms.push(atom);
+                }
+                1
             }
-            PredicateKind::True
-            | PredicateKind::False
-            | PredicateKind::Not(_)
-            | PredicateKind::And(_)
-            | PredicateKind::Or(_) => {}
-        }
-        let depth = predicate.children().iter().try_fold(0, |depth, child| {
-            Some(depth.max(self.visit(child, child_limit)?))
-        })? + 1;
+            PredicateKind::True | PredicateKind::False => 1,
+            PredicateKind::Not(inner) => self.visit(inner, child_limit)? + 1,
+            PredicateKind::And(children) | PredicateKind::Or(children) => {
+                let mut max_depth = 0_usize;
+                for child in children {
+                    max_depth = max_depth.max(self.visit(child, child_limit)?);
+                }
+                max_depth + 1
+            }
+        };
         self.depths.insert(predicate.node_id(), depth);
         Some(depth)
     }

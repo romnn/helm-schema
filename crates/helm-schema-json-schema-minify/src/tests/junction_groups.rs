@@ -160,3 +160,25 @@ fn reference_depth(schema: &Value, node: &Value) -> eyre::Result<usize> {
     }
     Ok(maximum)
 }
+
+#[test]
+fn reference_and_definition_byte_cost_formulas_match_serde_json() {
+    use super::{json_string_len, reference_item_bytes};
+
+    let with_newline = format!("#/definitions/with\"quote\\slash{}\t\x08\x0c\x01\x1f", '\n');
+    for sample in [
+        "",
+        "a",
+        "#/definitions/foo",
+        with_newline.as_str(),
+        "#/definitions/café",
+    ] {
+        let reference_bytes = json!({"$ref": sample}).to_string().len() + 1;
+        sim_assert_eq!(have: reference_item_bytes(sample), want: reference_bytes);
+        for keyword in ["allOf", "anyOf"] {
+            let definition_bytes = json!({(sample): {(keyword): []}}).to_string().len() - 2;
+            let computed_bytes = json_string_len(sample) + json_string_len(keyword) + 6;
+            sim_assert_eq!(have: computed_bytes, want: definition_bytes);
+        }
+    }
+}

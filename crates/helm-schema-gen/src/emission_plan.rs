@@ -1204,29 +1204,56 @@ fn count_emitted_carriers(
         let Some(object) = schema.as_object() else {
             if let Some(items) = schema.as_array() {
                 for item in items {
-                    visit(item, path_depth, counts);
+                    if item.is_object() || item.is_array() {
+                        visit(item, path_depth, counts);
+                    }
                 }
             }
             return;
         };
-        if object.contains_key("if") && object.contains_key("then") {
+        if object.len() == 1
+            && let Some((key, child)) = object.iter().next()
+        {
+            if child.is_object() || child.is_array() {
+                let child_depth = if matches!(
+                    key.as_str(),
+                    "properties" | "items" | "additionalProperties"
+                ) {
+                    path_depth + 1
+                } else {
+                    path_depth
+                };
+                visit(child, child_depth, counts);
+            }
+            return;
+        }
+        let mut has_if = false;
+        let mut has_then = false;
+        for (key, child) in object {
+            let key_str = key.as_str();
+            if key_str == "if" {
+                has_if = true;
+            } else if key_str == "then" {
+                has_then = true;
+            }
+            if !child.is_object() && !child.is_array() {
+                continue;
+            }
+            let child_depth = if matches!(key_str, "properties" | "items" | "additionalProperties")
+            {
+                path_depth + 1
+            } else {
+                path_depth
+            };
+            visit(child, child_depth, counts);
+        }
+        if has_if && has_then {
             counts.condition_nodes += 1;
             if path_depth == 0 {
                 counts.root += 1;
             } else {
                 counts.local += 1;
             }
-        }
-        for (key, child) in object {
-            let child_depth = if matches!(
-                key.as_str(),
-                "properties" | "items" | "additionalProperties"
-            ) {
-                path_depth + 1
-            } else {
-                path_depth
-            };
-            visit(child, child_depth, counts);
         }
     }
 
