@@ -97,13 +97,140 @@ fn replace_range_with_truthy(predicate: &Predicate) -> (Predicate, bool) {
 }
 
 /// The document-level encoding of the `ok` condition of an analysis-validity atom
-/// (`reach ⇒ ok`), returning `guard` where `guard ⇒ predicate` (ADR 0072 §2).
+/// (`reach ⇒ ok`), returning `(guard, exact)` where `guard ⇒ predicate` (ADR 0072 §2).
 ///
-/// Conditions reading below a dependency `global` are soundly under-approximated across every
-/// ancestor global source so `ok` only holds when Helm's global coalesce preserves the property.
-pub(crate) fn validity_ok_condition(predicate: &Predicate) -> Option<ConditionalGuard> {
-    let guard = predicate_to_guard(predicate, None)?;
-    project_dependency_global_guard(&guard, false).map(|(projected, _)| projected)
+/// Conditions over ranged members (`EachMember`) are soundly under-approximated over the
+/// enclosing collection when the action-free pattern is hereditary; conditions reading below a
+/// dependency `global` are soundly under-approximated across every ancestor global source so `ok`
+/// only holds when Helm's global coalesce preserves the property.
+pub(crate) fn validity_ok_condition(predicate: &Predicate) -> Option<(ConditionalGuard, bool)> {
+    let (rewritten, wildcard_exact) = under_approx_wildcard_ok(predicate)?;
+    let guard = predicate_to_guard(&rewritten, None)?;
+    let (projected, global_exact) = project_dependency_global_guard(&guard, false)?;
+    Some((projected, wildcard_exact && global_exact))
+}
+
+fn literal_prefix_before_each_member(path: &ValuesPath) -> Option<ValuesPath> {
+    let each_idx = path
+        .segments()
+        .position(helm_schema_core::Segment::is_each_member)?;
+    if each_idx == 0 {
+        return None;
+    }
+    Some(ValuesPath::from_segments(
+        path.segments().take(each_idx).cloned(),
+    ))
+}
+
+fn predicate_has_each_member(predicate: &Predicate) -> bool {
+    predicate.value_paths().iter().any(|path| {
+        path.segments()
+            .any(helm_schema_core::Segment::is_each_member)
+    })
+}
+
+fn under_approx_wildcard_ok(predicate: &Predicate) -> Option<(Predicate, bool)> {
+    use helm_schema_core::PredicateKind;
+
+    if !predicate_has_each_member(predicate) {
+        return Some((predicate.clone(), true));
+    }
+    match predicate.kind() {
+        PredicateKind::True | PredicateKind::False => Some((predicate.clone(), true)),
+        PredicateKind::Approximate { .. } | PredicateKind::Guard(_) => None,
+        PredicateKind::And(items) => {
+            let mut projected = Vec::with_capacity(items.len());
+            let mut all_exact = true;
+            for item in items {
+                let (next, exact) = under_approx_wildcard_ok(item)?;
+                all_exact &= exact;
+                projected.push(next);
+            }
+            Some((Predicate::all(projected), all_exact))
+        }
+        PredicateKind::Or(items) => under_approx_wildcard_ok_or(items),
+        PredicateKind::Not(inner) => {
+            if let PredicateKind::Guard(Guard::MatchesPattern {
+                path,
+                pattern,
+                templated: false,
+            }) = inner.kind()
+                && pattern == r"\{\{"
+                && let Some(prefix) = literal_prefix_before_each_member(path)
+            {
+                return Some((
+                    Predicate::Or(vec![
+                        Predicate::from(Guard::Absent {
+                            path: prefix.clone(),
+                        }),
+                        Predicate::from(Guard::MatchesValue {
+                            path: prefix,
+                            pattern: helm_schema_core::ValuePattern::TemplateActionFree.into(),
+                        }),
+                    ]),
+                    false,
+                ));
+            }
+            None
+        }
+    }
+}
+
+fn under_approx_wildcard_ok_or(items: &[Predicate]) -> Option<(Predicate, bool)> {
+    use helm_schema_core::PredicateKind;
+
+    let mut projected = Vec::new();
+    let mut paired_indices = BTreeSet::new();
+    let mut all_exact = true;
+    for (absent_idx, item) in items.iter().enumerate() {
+        let PredicateKind::Guard(Guard::Absent { path }) = item.kind() else {
+            continue;
+        };
+        let Some(prefix) = literal_prefix_before_each_member(path) else {
+            continue;
+        };
+        let Some((pattern_idx, pattern)) = items.iter().enumerate().find_map(|(idx, other)| {
+            if let PredicateKind::Guard(Guard::MatchesValue {
+                path: other_path,
+                pattern,
+            }) = other.kind()
+                && other_path == path
+                && is_coalesce_preserved_free_pattern(pattern)
+            {
+                Some((idx, pattern))
+            } else {
+                None
+            }
+        }) else {
+            continue;
+        };
+        paired_indices.insert(absent_idx);
+        paired_indices.insert(pattern_idx);
+        all_exact = false;
+        projected.push(Predicate::from(Guard::Absent {
+            path: prefix.clone(),
+        }));
+        projected.push(Predicate::from(Guard::MatchesValue {
+            path: prefix,
+            pattern: std::sync::Arc::clone(pattern),
+        }));
+    }
+    for (idx, item) in items.iter().enumerate() {
+        if paired_indices.contains(&idx) {
+            continue;
+        }
+        if let Some((next, exact)) = under_approx_wildcard_ok(item) {
+            all_exact &= exact;
+            projected.push(next);
+        } else {
+            all_exact = false;
+        }
+    }
+    match projected.len() {
+        0 => None,
+        1 => projected.into_iter().next().map(|only| (only, all_exact)),
+        _ => Some((Predicate::Or(projected), all_exact)),
+    }
 }
 
 fn has_dependency_global_path(path: &ValuesPath) -> bool {
@@ -295,6 +422,14 @@ fn project_over_approx_sources(
     ))
 }
 
+fn dependency_global_has_child(path: &ValuesPath) -> bool {
+    let mut segments = path.segments();
+    let len = segments.len();
+    segments
+        .position(|segment| segment.literal() == Some("global"))
+        .is_some_and(|global_idx| global_idx > 0 && len > global_idx + 1)
+}
+
 fn project_dependency_global_leaf(
     guard: &ConditionalGuard,
     over_approx: bool,
@@ -338,6 +473,27 @@ fn project_dependency_global_leaf(
                 }
             })
         }
+        ConditionalGuard::TypeIs { path, schema_type }
+            if schema_type != "null"
+                && (schema_type != "object" || dependency_global_has_child(path)) =>
+        {
+            project_over_approx_sources(path, over_approx, |path| ConditionalGuard::TypeIs {
+                path,
+                schema_type: schema_type.clone(),
+            })
+        }
+        ConditionalGuard::IntGt { path, bound } => {
+            project_over_approx_sources(path, over_approx, |path| ConditionalGuard::IntGt {
+                path,
+                bound: *bound,
+            })
+        }
+        ConditionalGuard::IntLt { path, bound } => {
+            project_over_approx_sources(path, over_approx, |path| ConditionalGuard::IntLt {
+                path,
+                bound: *bound,
+            })
+        }
         ConditionalGuard::AllOf(_)
         | ConditionalGuard::AnyOf(_)
         | ConditionalGuard::Not(_)
@@ -356,8 +512,6 @@ fn project_dependency_global_leaf(
             quantifier: _,
             pattern: _,
         }
-        | ConditionalGuard::IntGt { path: _, bound: _ }
-        | ConditionalGuard::IntLt { path: _, bound: _ }
         | ConditionalGuard::HasKey { path: _, key: _ }
         | ConditionalGuard::ContainsMemberEquals {
             path: _,

@@ -92,6 +92,14 @@ pub(super) struct Layers {
     alias_reach: OnceCell<super::Reach>,
 }
 
+/// Read-only context for walking a map's layered remainder.
+pub(super) struct MapContentsContext<'a> {
+    pub(super) path: Option<&'a ValuesPath>,
+    pub(super) heap: &'a super::HeapVersion,
+    pub(super) excluded: &'a BTreeSet<String>,
+    pub(super) own_fields: &'a BTreeSet<String>,
+}
+
 impl Layers {
     fn new(base: Base, merges: Vec<MergeLayer>) -> Self {
         Self {
@@ -3215,11 +3223,11 @@ impl Layers {
     }
 
     /// What `fact` proves of every member an unwritten key can read: the base's members and
-    /// each merge source's, as they were when the copy or merge read them. `path` is the
+    /// each merge source's, as they were when the copy or merge read them. `context.path` is the
     /// object's own input path, read by an input base.
     pub(super) fn contents<F: super::json_query::Fact>(
         &self,
-        path: Option<&ValuesPath>,
+        context: &MapContentsContext<'_>,
         depth: usize,
         active: &mut BTreeSet<super::ObjectId>,
         fact: &mut F,
@@ -3227,14 +3235,31 @@ impl Layers {
         if !fact.charge(depth) {
             return fact.unknown();
         }
+        let MapContentsContext {
+            path,
+            heap,
+            excluded,
+            own_fields,
+        } = *context;
+        let mut combined_excluded = excluded.clone();
+        combined_excluded.extend(own_fields.iter().cloned());
         let base = match &self.base {
             Base::Closed => fact.join(Vec::new()),
             Base::Input => match path {
-                Some(path) => fact.covered_input(path, false),
+                Some(path) => fact.covered_input(path, false, heap, excluded, own_fields),
                 None => fact.unknown(),
             },
-            Base::DecodedInput(path) => fact.covered_input(path, true),
-            Base::Copy { source, depth: _ } => fact.covered(source, depth, active),
+            Base::DecodedInput(path) => fact.covered_input(path, true, heap, excluded, own_fields),
+            Base::Copy {
+                source,
+                depth: copy_depth,
+            } => fact.covered(
+                source,
+                matches!(copy_depth, CopyDepth::Shallow),
+                &combined_excluded,
+                depth,
+                active,
+            ),
             Base::Unknown(_, _) => fact.unknown(),
             Base::Select {
                 decision,
@@ -3242,8 +3267,8 @@ impl Layers {
                 no,
                 unknown_inputs: _,
             } => {
-                let yes = yes.contents(path, depth + 1, active, fact);
-                let no = no.contents(path, depth + 1, active, fact);
+                let yes = yes.contents(context, depth + 1, active, fact);
+                let no = no.contents(context, depth + 1, active, fact);
                 fact.select(decision, yes, no)
             }
         };
@@ -3256,7 +3281,8 @@ impl Layers {
                 return fact.unknown();
             }
             // A layer contributes only on the branch outcomes under which its merge ran.
-            let mut contributed = fact.covered(&layer.source, depth, active);
+            let mut contributed =
+                fact.covered(&layer.source, true, &combined_excluded, depth, active);
             for (decision, taken) in layer.guard.iter().rev() {
                 let none = fact.join(Vec::new());
                 contributed = if *taken {

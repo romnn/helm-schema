@@ -279,6 +279,11 @@ impl<'a> Transfer<'a> {
             }
             ValueOperation::Merge { overwrite: _ } => return Err(lost!(pullback Merge)),
             ValueOperation::SequenceParts => return Err(lost!(pullback Concat)),
+            ValueOperation::LoopActionFree {
+                guard: _,
+                unknown_writes: _,
+                preserved_collections: _,
+            } => return Err(lost!(flat LoopSummary)),
         }
         Ok(())
     }
@@ -637,7 +642,12 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
             | ValueOperation::Item(_)
             | ValueOperation::Pick(_)
             | ValueOperation::Merge { overwrite: _ }
-            | ValueOperation::SequenceParts => false,
+            | ValueOperation::SequenceParts
+            | ValueOperation::LoopActionFree {
+                guard: _,
+                unknown_writes: _,
+                preserved_collections: _,
+            } => false,
         },
         Preimage::Text(text) => match text.term() {
             TextTerm::Indent {

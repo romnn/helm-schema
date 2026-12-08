@@ -181,6 +181,11 @@ pub(super) enum ValueOperation {
         overwrite: bool,
     },
     SequenceParts,
+    LoopActionFree {
+        guard: Predicate,
+        unknown_writes: u64,
+        preserved_collections: Rc<BTreeMap<ValuesPath, Predicate>>,
+    },
 }
 
 impl ValueOperation {
@@ -207,6 +212,11 @@ impl ValueOperation {
             Self::Pick(_) => lost!(flat PickOmit),
             Self::Merge { overwrite: _ } => lost!(flat Merge),
             Self::SequenceParts => lost!(flat Concat),
+            Self::LoopActionFree {
+                guard: _,
+                unknown_writes: _,
+                preserved_collections: _,
+            } => lost!(flat LoopSummary),
         }
     }
 }
@@ -1694,7 +1704,9 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }
         if matches!(
             derivation.operation,
-            ValueOperation::SequenceParts | ValueOperation::Item(_)
+            ValueOperation::SequenceParts
+                | ValueOperation::LoopActionFree { .. }
+                | ValueOperation::Item(_)
         ) {
             return Relationships::lost(derivation.operation.lost());
         }
@@ -2603,18 +2615,28 @@ impl super::json_query::Fact for Serializable<'_, '_, '_> {
     fn covered(
         &mut self,
         source: &FrozenValue,
+        _shallow: bool,
+        excluded: &BTreeSet<String>,
         depth: usize,
         active: &mut BTreeSet<super::ObjectId>,
     ) -> bool {
-        super::json_query::value(
+        super::json_query::value_excluding(
             &source.value,
             &super::json_query::HeapRef::Shared(&source.heap),
             depth + 1,
             active,
+            excluded,
             self,
         )
     }
-    fn covered_input(&mut self, _path: &ValuesPath, decoded: bool) -> bool {
+    fn covered_input(
+        &mut self,
+        _path: &ValuesPath,
+        decoded: bool,
+        _heap: &HeapVersion,
+        _excluded: &BTreeSet<String>,
+        _own_fields: &BTreeSet<String>,
+    ) -> bool {
         !decoded
     }
     fn remembered(&self, _heap: &HeapVersion, _object: &super::ObjectId) -> Option<bool> {
@@ -2644,6 +2666,7 @@ impl super::json_query::Fact for Serializable<'_, '_, '_> {
         value: &Value,
         heap: &super::json_query::HeapRef<'_>,
         _depth: usize,
+        _excluded: &BTreeSet<String>,
     ) -> Option<bool> {
         let heap = heap.as_ref();
         let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
@@ -2862,6 +2885,11 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
                 | ValueOperation::Pick(_)
                 | ValueOperation::Merge { overwrite: _ }
                 | ValueOperation::SequenceParts
+                | ValueOperation::LoopActionFree {
+                    guard: _,
+                    unknown_writes: _,
+                    preserved_collections: _,
+                }
                 | ValueOperation::Format(TextFormat::Value | TextFormat::String)
                 | ValueOperation::Numeric(_)
                 | ValueOperation::DecodedNumber
@@ -3402,7 +3430,12 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
         }
         | ValueOperation::SplitLiteral { separator: _ }
         | ValueOperation::Merge { overwrite: _ }
-        | ValueOperation::SequenceParts => MemberPresence::unknown(),
+        | ValueOperation::SequenceParts
+        | ValueOperation::LoopActionFree {
+            guard: _,
+            unknown_writes: _,
+            preserved_collections: _,
+        } => MemberPresence::unknown(),
     }
 }
 /// A value's membership in a pattern, lifted to its inputs.
@@ -3592,7 +3625,12 @@ impl<'a> RelationshipQuery<'a, '_> {
             | ValueOperation::Copy
             | ValueOperation::Pick(_)
             | ValueOperation::Merge { overwrite: _ }
-            | ValueOperation::SequenceParts => return LexicalPreimage::undecided(),
+            | ValueOperation::SequenceParts
+            | ValueOperation::LoopActionFree {
+                guard: _,
+                unknown_writes: _,
+                preserved_collections: _,
+            } => return LexicalPreimage::undecided(),
         };
         // A text transform's operand is a string: no other kind reaches its output.
         self.lexical_source(

@@ -1575,3 +1575,69 @@ fn nested_validity_atom_without_ok_narrows_under_widen() -> eyre::Result<()> {
     sim_assert_eq!(have: validator.is_valid(&json!({"a": false, "b": true})), want: true, "{schema:#}");
     Ok(())
 }
+
+#[test]
+fn inexact_ok_validity_atom_widens_under_negated_polarity() -> eyre::Result<()> {
+    let reach = helm_schema_core::Predicate::from(Guard::Truthy {
+        path: ValuesPath::parse("a"),
+    });
+    let ok = helm_schema_core::Predicate::from(Guard::MatchesValue {
+        path: ValuesPath::parse("b"),
+        pattern: ValuePattern::TemplateActionFree.into(),
+    });
+    let atom = helm_schema_core::ValidityAtom::new_with_polarity(
+        reach,
+        true,
+        Some(ok),
+        &mut |predicate, over_approx| match predicate.kind() {
+            helm_schema_core::PredicateKind::Guard(Guard::Truthy { path }) => {
+                Some((ConditionalGuard::Truthy { path: path.clone() }, over_approx))
+            }
+            helm_schema_core::PredicateKind::Guard(Guard::MatchesValue { path, pattern }) => {
+                Some((
+                    ConditionalGuard::MatchesValue {
+                        path: path.clone(),
+                        pattern: pattern.clone(),
+                    },
+                    false,
+                ))
+            }
+            _ => None,
+        },
+    );
+    assert!(!atom.exact_ok());
+    let validity = helm_schema_core::Validity::new(None, vec![atom]);
+    let negated = ConditionalGuard::Not(Arc::new(ConditionalGuard::Validity(validity)));
+    let defaults = serde_yaml::from_str(indoc::indoc! {"
+        a: true
+        b: plain
+    "})?;
+    let absent = serde_yaml::Value::Null;
+    let dependency_roots = BTreeSet::new();
+    let absence = AbsenceDefaults {
+        runtime_defaults: &absent,
+        dependency_refill: &absent,
+        dependency_roots: &dependency_roots,
+    };
+    let mut cache = ConditionFragmentCache::new();
+    let clauses = cache.clauses(
+        &[negated],
+        &[],
+        &defaults,
+        absence,
+        ConditionPolarity::Widen,
+    );
+    let schema = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": cache.definitions,
+        "allOf": clauses
+            .into_iter()
+            .map(crate::schema_node::SchemaNode::into_value)
+            .collect::<Vec<_>>()
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    // Under negation, an inexact `ok` cannot claim the validity atom failed, so `not(validity)`
+    // must be false even when `a` is truthy and `b` contains `{{`.
+    sim_assert_eq!(have: validator.is_valid(&json!({"a": true, "b": "{{ x }}"})), want: false, "{schema:#}");
+    Ok(())
+}

@@ -253,6 +253,90 @@ impl CompoundGuardId {
     }
 }
 
+/// Visits every [`helm_schema_core::Validity`] node reachable inside `guard` (top-level or
+/// nested beneath `Not`, `AllOf`, `AnyOf`, `Requirement`, or `Decision`), deduplicating shared
+/// compound guards across DAGs. Leaf guards perform zero allocations.
+pub(crate) fn visit_guard_validities<'guard>(
+    guard: &'guard ConditionalGuard,
+    visit: &mut impl FnMut(&'guard helm_schema_core::Validity),
+) {
+    fn walk<'guard>(
+        guard: &'guard ConditionalGuard,
+        visited: &mut AHashSet<CompoundGuardId>,
+        visit: &mut impl FnMut(&'guard helm_schema_core::Validity),
+    ) {
+        if let Some(id) = CompoundGuardId::of(guard)
+            && !visited.insert(id)
+        {
+            return;
+        }
+        match guard {
+            ConditionalGuard::Validity(head) => visit(head),
+            ConditionalGuard::Not(inner) => walk(inner, visited, visit),
+            ConditionalGuard::AllOf(parts) | ConditionalGuard::AnyOf(parts) => {
+                for part in parts.iter() {
+                    walk(part, visited, visit);
+                }
+            }
+            ConditionalGuard::Requirement(graph) => {
+                for test in graph.guards() {
+                    walk(test, visited, visit);
+                }
+            }
+            ConditionalGuard::Decision(graph) => {
+                for decision in graph.decisions() {
+                    walk(&decision.test, visited, visit);
+                }
+            }
+            ConditionalGuard::Truthy { .. }
+            | ConditionalGuard::With { .. }
+            | ConditionalGuard::Eq { .. }
+            | ConditionalGuard::NotEq { .. }
+            | ConditionalGuard::Absent { .. }
+            | ConditionalGuard::TypeIs { .. }
+            | ConditionalGuard::MatchesPattern { .. }
+            | ConditionalGuard::MatchesValue { .. }
+            | ConditionalGuard::CollectionPattern { .. }
+            | ConditionalGuard::IntGt { .. }
+            | ConditionalGuard::IntLt { .. }
+            | ConditionalGuard::HasKey { .. }
+            | ConditionalGuard::ContainsMemberEquals { .. }
+            | ConditionalGuard::ContainsTruthyMember { .. }
+            | ConditionalGuard::ContainsEquals { .. }
+            | ConditionalGuard::AtMostOneMember { .. }
+            | ConditionalGuard::MinMembers { .. } => {}
+        }
+    }
+
+    match guard {
+        ConditionalGuard::Validity(head) => visit(head),
+        ConditionalGuard::Not(_)
+        | ConditionalGuard::AllOf(_)
+        | ConditionalGuard::AnyOf(_)
+        | ConditionalGuard::Requirement(_)
+        | ConditionalGuard::Decision(_) => {
+            walk(guard, &mut AHashSet::new(), visit);
+        }
+        ConditionalGuard::Truthy { .. }
+        | ConditionalGuard::With { .. }
+        | ConditionalGuard::Eq { .. }
+        | ConditionalGuard::NotEq { .. }
+        | ConditionalGuard::Absent { .. }
+        | ConditionalGuard::TypeIs { .. }
+        | ConditionalGuard::MatchesPattern { .. }
+        | ConditionalGuard::MatchesValue { .. }
+        | ConditionalGuard::CollectionPattern { .. }
+        | ConditionalGuard::IntGt { .. }
+        | ConditionalGuard::IntLt { .. }
+        | ConditionalGuard::HasKey { .. }
+        | ConditionalGuard::ContainsMemberEquals { .. }
+        | ConditionalGuard::ContainsTruthyMember { .. }
+        | ConditionalGuard::ContainsEquals { .. }
+        | ConditionalGuard::AtMostOneMember { .. }
+        | ConditionalGuard::MinMembers { .. } => {}
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum GuardVisitKey {
     Compound(CompoundGuardId),
@@ -899,7 +983,7 @@ impl ConditionFragmentCache {
             }
             ConditionPolarity::NegatedClaim | ConditionPolarity::NegatedTerminal => {
                 match (not_reach, ok) {
-                    (Some(not_reach), Some(ok)) if atom.exact_reach() => {
+                    (Some(not_reach), Some(ok)) if atom.exact_reach() && atom.exact_ok() => {
                         Some(SchemaNode::any_of(vec![not_reach, ok]))
                     }
                     _ => None,
@@ -3500,6 +3584,20 @@ impl<'a> DependencyPresence<'a> {
                 Arc::new(paths)
             }
             ConditionalGuard::Validity(validity) => validity.value_paths_arc(),
+            ConditionalGuard::Requirement(graph) => {
+                let mut paths = BTreeSet::new();
+                for test in graph.guards() {
+                    paths.extend(self.paths(test).iter().cloned());
+                }
+                Arc::new(paths)
+            }
+            ConditionalGuard::Decision(graph) => {
+                let mut paths = BTreeSet::new();
+                for decision in graph.decisions() {
+                    paths.extend(self.paths(&decision.test).iter().cloned());
+                }
+                Arc::new(paths)
+            }
             other => Arc::new(other.value_paths()),
         };
         self.paths.insert(key, Arc::clone(&paths));
@@ -3785,9 +3883,13 @@ fn evaluate_known_guard_node(
             Some(matches_yaml_schema_type(value, schema_type))
         }
         ConditionalGuard::MatchesPattern { path, pattern } => {
-            let value = yaml_value_at_path(values_yaml_doc, path)?.as_str()?;
-            helm_schema_core::compiled_regex(&helm_schema_core::re2_to_ecma_pattern(pattern)?)
-                .map(|regex| regex.is_match(value))
+            let regex =
+                helm_schema_core::compiled_regex(&helm_schema_core::re2_to_ecma_pattern(pattern)?)?;
+            match yaml_value_at_path(values_yaml_doc, path) {
+                Some(value) if crate::values_yaml::has_unknown(value) => None,
+                Some(YamlValue::String(text)) => Some(regex.is_match(text)),
+                _ => Some(false),
+            }
         }
         ConditionalGuard::MatchesValue { path, pattern } => {
             value_pattern_on_yaml(pattern, yaml_value_at_path(values_yaml_doc, path))

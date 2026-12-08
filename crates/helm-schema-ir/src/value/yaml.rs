@@ -5692,7 +5692,12 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::Copy
             | super::relationship::ValueOperation::Pick(_)
             | super::relationship::ValueOperation::Merge { overwrite: _ }
-            | super::relationship::ValueOperation::SequenceParts => States::new(),
+            | super::relationship::ValueOperation::SequenceParts
+            | super::relationship::ValueOperation::LoopActionFree {
+                guard: _,
+                unknown_writes: _,
+                preserved_collections: _,
+            } => States::new(),
         }
     }
 

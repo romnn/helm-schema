@@ -628,3 +628,34 @@ fn activation_residual_inventory_counts_work_and_depth_exhaustion() {
     });
     sim_assert_eq!(have: count.0.load(Ordering::Relaxed), want: 2);
 }
+
+#[test]
+fn terminal_ancestor_sees_nested_validity_paths() -> eyre::Result<()> {
+    let atom = helm_schema_core::ValidityAtom::new(
+        helm_schema_core::Predicate::truthy_path("keeper.enabled"),
+        true,
+        Some(helm_schema_core::Predicate::from(
+            helm_schema_core::Guard::MatchesValue {
+                path: ValuesPath::parse("commonAnnotations"),
+                pattern: helm_schema_core::ValuePattern::TemplateActionFree.into(),
+            },
+        )),
+        &mut |_| None,
+    );
+    let validity = helm_schema_core::Validity::new(None, vec![atom]);
+    let wrapped = ConditionalGuard::AllOf(
+        vec![
+            truthy("keeper.enabled"),
+            ConditionalGuard::Validity(validity.clone()),
+        ]
+        .into(),
+    );
+    let negated = ConditionalGuard::Not(Arc::new(ConditionalGuard::Validity(validity)));
+    let row = GuardConjunction::from(vec![truthy("keeper.enabled"), wrapped]);
+    let negated_row = GuardConjunction::from(vec![truthy("keeper.enabled"), negated]);
+    let defaults = serde_yaml::to_value(json!({"keeper": {"enabled": true}}))?;
+    let mut cache = TerminalPathCache::default();
+    sim_assert_eq!(have: cache.ancestor(&row, &defaults), want: Vec::<String>::new());
+    sim_assert_eq!(have: cache.ancestor(&negated_row, &defaults), want: Vec::<String>::new());
+    Ok(())
+}

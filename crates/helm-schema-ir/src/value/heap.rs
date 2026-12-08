@@ -53,6 +53,7 @@ impl Heap {
                 store: super::heap_store::Store::default(),
                 arena: Rc::downgrade(&arena),
                 input_paths,
+                unknown_writes: 0,
             }),
             arena,
         }
@@ -180,13 +181,53 @@ impl Heap {
     fn advance(&mut self, node: &HeapUpdate) {
         let id = self.arena.snapshot();
         let store = super::heap_store::Store::advance(&self.version, node, id, &self.arena);
+        let unknown_writes = match node {
+            HeapUpdate::UnknownWrite { .. } | HeapUpdate::Widen { .. } => {
+                self.version.unknown_writes.saturating_add(1)
+            }
+            HeapUpdate::Join {
+                decision: _,
+                yes,
+                no,
+            } => yes.unknown_writes.max(no.unknown_writes),
+            HeapUpdate::Install { .. }
+            | HeapUpdate::Write { .. }
+            | HeapUpdate::WriteSlot { .. } => self.version.unknown_writes,
+        };
         self.version = Rc::new(HeapVersion {
             live_versions: super::heap_snapshot::track_version(&self.arena.live_versions),
             id,
             store,
             arena: Rc::downgrade(&self.arena),
             input_paths: Rc::clone(&self.arena.input_paths.borrow()),
+            unknown_writes,
         });
+    }
+
+    pub(super) fn note_unknown_write(&mut self) {
+        let id = self.arena.snapshot();
+        self.version = Rc::new(HeapVersion {
+            live_versions: super::heap_snapshot::track_version(&self.arena.live_versions),
+            id,
+            store: self.version.store.clone(),
+            arena: Rc::downgrade(&self.arena),
+            input_paths: Rc::clone(&self.arena.input_paths.borrow()),
+            unknown_writes: self.version.unknown_writes.saturating_add(1),
+        });
+    }
+
+    pub(super) fn empty_snapshot(&self) -> Rc<HeapVersion> {
+        Rc::clone(self.arena.empty_snapshot.get_or_init(|| {
+            let id = self.arena.snapshot();
+            Rc::new(HeapVersion {
+                live_versions: super::heap_snapshot::track_version(&self.arena.live_versions),
+                id,
+                store: super::heap_store::Store::default(),
+                arena: Rc::downgrade(&self.arena),
+                input_paths: Rc::clone(&self.arena.input_paths.borrow()),
+                unknown_writes: 0,
+            })
+        }))
     }
 
     pub(super) fn register_input(&mut self, object: ObjectId, path: ValuesPath) {
@@ -214,6 +255,7 @@ impl Heap {
             store: self.version.store.clone(),
             arena: Rc::downgrade(&self.arena),
             input_paths: paths,
+            unknown_writes: self.version.unknown_writes,
         })
     }
 
@@ -392,17 +434,7 @@ impl Heap {
         let heap = if value.depends_on_heap() {
             self.input_snapshot()
         } else {
-            Rc::clone(self.arena.empty_snapshot.get_or_init(|| {
-                let id = self.arena.snapshot();
-
-                Rc::new(HeapVersion {
-                    live_versions: super::heap_snapshot::track_version(&self.arena.live_versions),
-                    id,
-                    store: super::heap_store::Store::default(),
-                    arena: Rc::downgrade(&self.arena),
-                    input_paths: Rc::clone(&self.arena.input_paths.borrow()),
-                })
-            }))
+            self.empty_snapshot()
         };
         FrozenValue::at(heap, value)
     }
@@ -431,42 +463,55 @@ impl Value {
                         pending.push(no);
                     }
                 }
-                ValueNode::Leaf(Leaf { datum, origin: _ }) => match datum {
-                    Datum::Text(_)
-                    | Datum::Scalar {
-                        go_type: _,
-                        content: _,
+                ValueNode::Leaf(Leaf { datum, origin }) => {
+                    if matches!(
+                        origin.derivation.as_deref().map(|d| &d.operation),
+                        Some(
+                            super::relationship::ValueOperation::LoopActionFree { .. }
+                                | super::relationship::ValueOperation::SequenceParts
+                        )
+                    ) {
+                        return true;
                     }
-                    | Datum::Map {
-                        view: _,
-                        target: None,
-                    } => {}
-                    Datum::Sequence(super::InterfaceSequence {
-                        storage,
-                        start: _,
-                        length: _,
-                        capacity: _,
-                    }) => {
-                        if let Some(storage) = storage
-                            && seen.insert(Rc::as_ptr(&value.node))
-                        {
-                            pending.extend(storage.iter());
+                    match datum {
+                        Datum::Text(_)
+                        | Datum::Scalar {
+                            go_type: _,
+                            content: _,
                         }
+                        | Datum::Map {
+                            view: _,
+                            target: None,
+                        } => {}
+                        Datum::Sequence(super::InterfaceSequence {
+                            storage,
+                            start: _,
+                            length: _,
+                            capacity: _,
+                        }) => {
+                            if let Some(storage) = storage
+                                && seen.insert(Rc::as_ptr(&value.node))
+                            {
+                                pending.extend(storage.iter());
+                            }
+                        }
+                        Datum::Unknown(super::UnknownValue { types: _, aliases }) => {
+                            match aliases {
+                                super::Reach::Bounded(reach) if reach.is_empty() => {}
+                                super::Reach::Bounded(_) | super::Reach::Top => return true,
+                            }
+                        }
+                        Datum::Map {
+                            view: _,
+                            target: Some(_),
+                        }
+                        | Datum::Strings(_)
+                        | Datum::Slot {
+                            backing: _,
+                            index: _,
+                        } => return true,
                     }
-                    Datum::Unknown(super::UnknownValue { types: _, aliases }) => match aliases {
-                        super::Reach::Bounded(reach) if reach.is_empty() => {}
-                        super::Reach::Bounded(_) | super::Reach::Top => return true,
-                    },
-                    Datum::Map {
-                        view: _,
-                        target: Some(_),
-                    }
-                    | Datum::Strings(_)
-                    | Datum::Slot {
-                        backing: _,
-                        index: _,
-                    } => return true,
-                },
+                }
             }
         }
         false

@@ -102,7 +102,7 @@ pub(super) fn choice(
     })
 }
 
-fn restricted(
+pub(super) fn restricted(
     value: &Value,
     outcome: &dyn Fn(&FrozenTest) -> Option<bool>,
     budget: &mut WorkBudget,

@@ -1375,6 +1375,28 @@ fn literal_span(program: &Program<'_>, next: usize, span: Span) -> Span {
 /// Splits `Select(decision, yes, no)` when at least one arm is statically nil/invalid (such as a
 /// guarded selector `($context.Values.global).imagePullSecrets`), so the nil arm skips the loop
 /// body and the live arm retains its exact input collection identity and `Guard::Range` guard.
+fn range_arm_is_empty_or_nil(state: &State, value: &Value) -> bool {
+    let consumed = state.consumed(value);
+    state.heap.freeze(&consumed).go_type() == super::kinds::GoType::Nil
+        || entries(state, &consumed).is_some_and(|items| items.is_empty())
+}
+
+fn range_arm_has_exact_entries(state: &State, value: &Value, depth: usize) -> bool {
+    let consumed = state.consumed(value);
+    if let super::ValueNode::Select {
+        decision: _,
+        yes,
+        no,
+    } = consumed.node.as_ref()
+    {
+        return depth > 0
+            && range_arm_has_exact_entries(state, yes, depth - 1)
+            && range_arm_has_exact_entries(state, no, depth - 1);
+    }
+    state.heap.freeze(&consumed).go_type() == super::kinds::GoType::Nil
+        || entries(state, &consumed).is_some_and(|items| items.len() <= 32)
+}
+
 fn peel_nil_select_for_range(state: State, value: Value, depth: usize) -> Vec<(State, Value)> {
     if depth == 0 {
         return vec![(state, value)];
@@ -1383,9 +1405,12 @@ fn peel_nil_select_for_range(state: State, value: Value, depth: usize) -> Vec<(S
     let super::ValueNode::Select { decision, yes, no } = consumed.node.as_ref() else {
         return vec![(state, value)];
     };
-    let yes_nil = state.heap.freeze(yes).go_type() == super::kinds::GoType::Nil;
-    let no_nil = state.heap.freeze(no).go_type() == super::kinds::GoType::Nil;
-    if !yes_nil && !no_nil {
+    let arm_depth = depth.saturating_sub(1).min(4);
+    let should_peel = range_arm_is_empty_or_nil(&state, yes)
+        || range_arm_is_empty_or_nil(&state, no)
+        || (range_arm_has_exact_entries(&state, yes, arm_depth)
+            && range_arm_has_exact_entries(&state, no, arm_depth));
+    if !should_peel {
         return vec![(state, value)];
     }
     let mut arms = Vec::new();
@@ -1453,12 +1478,7 @@ fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeI
                 lost!(flat Range),
             );
             let source = state.heap.freeze(&value);
-            let member = if two_variables || matches!(source.go_type(), GoType::Map | GoType::Slice)
-            {
-                member.derived(source, super::relationship::ValueOperation::Item(None))
-            } else {
-                member
-            };
+            let member = member.derived(source, super::relationship::ValueOperation::Item(None));
             RangeInput::Summary(RangeSummary {
                 first: None,
                 member,

@@ -547,6 +547,7 @@ struct HeapVersion {
     store: heap_store::Store,
     arena: std::rc::Weak<Arena>,
     input_paths: Rc<input_paths::InputPaths>,
+    unknown_writes: u64,
 }
 
 #[derive(Debug)]

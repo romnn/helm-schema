@@ -1620,6 +1620,32 @@ fn sequence_edit_and_without_toyaml_tpl_preserve_downstream_facts_when_action_fr
     )
 }
 
+/// Go reslicing can expose a hidden backing element whose `tpl` action repairs a later read
+/// (Helm 4.2.3); the visible prefix alone cannot prove the expanded sequence action-free.
+#[test]
+fn resliced_sequence_keeps_hidden_backing_actions_reachable() -> eyre::Result<()> {
+    let defaults = json!({"end": 1, "flag": "ok"});
+    let template = indoc::indoc! {r#"
+        {{- $all := list "safe" "{{ $_ := set .Values \"flag\" \"ok\" }}" -}}
+        {{- $short := slice $all 0 1 -}}
+        {{- $expanded := slice $short 0 (int .Values.end) -}}
+        {{- $_ := tpl (toYaml $expanded) $ -}}
+        {{- if eq .Values.flag "bad" }}{{ fail "bad flag" }}{{ end }}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("inert_prefix_renders", json!({}), true),
+            (
+                "hidden_backing_action_repairs_flag",
+                json!({"end": 2, "flag": "bad"}),
+                true,
+            ),
+        ],
+    )
+}
+
 /// Recording `PathLink` and local-binding validity keeps `required` on a pre-bound local variable
 /// inside a conditional opaque `tpl` branch rejected (Go locals holding `nil`/`""` are immutable
 /// across `tpl`), while still accepting repairs of post-`tpl` `.Values` reads and post-`tpl`

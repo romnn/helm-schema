@@ -602,7 +602,8 @@ fn literal_piece_boundaries_and_unknown_widening_preserve_the_failure_domain() -
         let values = json!({"t": text});
         sim_assert_eq!(have: rejection(split, &values)?, want: rejection(whole, &values)?);
     }
-    sim_assert_eq!(have: rejection(r#"value: "{{ randAlphaNum 1 }}{{ .Values.t }}""#, &json!({"t":"a\"b"}))?, want: false);
+    sim_assert_eq!(have: rejection(r#"value: "{{ randAscii 1 }}{{ .Values.t }}""#, &json!({"t":"a\"b"}))?, want: false);
+    sim_assert_eq!(have: rejection(r#"value: "{{ randAlphaNum 1 }}{{ .Values.t }}""#, &json!({"t":"a\"b"}))?, want: true);
     Ok(())
 }
 

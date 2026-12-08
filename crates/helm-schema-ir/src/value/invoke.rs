@@ -370,7 +370,7 @@ impl Executor<'_> {
             finish_value_plan(plan, state)
         } else if matches!(
             invocation.callee.function_name(),
-            Some("eq" | "ne" | "list" | "tuple")
+            Some("eq" | "ne" | "list" | "tuple" | "splitList")
         ) {
             Self::transfer_invocation(&invocation, state, &mut remaining)
         } else {
@@ -526,9 +526,18 @@ impl Executor<'_> {
             } = value.node.as_ref()
             {
                 // A join selector no input predicate describes refines no fact on either side:
-                // the operand stands for both arms instead of forking the path.
+                // the operand stands for both arms instead of forking the path. Transfers that
+                // already consume `ValueNode::Select` trees directly keep the selector intact
+                // rather than collapsing its arms to an unknown summary.
                 if decision.is_opaque_choice() {
-                    opaque.push((index, value.clone()));
+                    let preserves_select = match invocation.callee.function_name() {
+                        Some("printf") => index >= 1,
+                        Some("toString" | "print" | "println" | "splitList") => true,
+                        _ => false,
+                    };
+                    if !preserves_select {
+                        opaque.push((index, value.clone()));
+                    }
                     continue;
                 }
                 let mut result = super::ExitBuffer::default();
@@ -551,11 +560,7 @@ impl Executor<'_> {
         let mut summarized = invocation.clone();
         for (index, value) in opaque {
             if let Some(operand) = summarized.operands.get_mut(index) {
-                operand.value = super::heap::unknown_member(
-                    std::slice::from_ref(&value),
-                    state.heap.freeze(&value).inputs(),
-                    lost!(flat Selector),
-                );
+                operand.value = summarize_opaque_operand(&value, &state);
             }
         }
         Self::transfer_invocation(&summarized, state, remaining)
@@ -715,6 +720,46 @@ fn value_leaf(
         SuccessType::Fixed(kind) => stamp_success(value, kind),
         SuccessType::Selected => value,
     })
+}
+
+fn summarize_opaque_operand(value: &Value, state: &State) -> Value {
+    let summary = super::heap::unknown_member(
+        std::slice::from_ref(value),
+        state.heap.freeze(value).inputs(),
+        lost!(flat Selector),
+    );
+    if let ValueNode::Leaf(Leaf {
+        datum:
+            Datum::Unknown(super::UnknownValue {
+                types: _,
+                aliases: super::Reach::Bounded(reach),
+            }),
+        origin: _,
+    }) = summary.node.as_ref()
+        && reach.objects.len() <= 8
+        && let Some(guard) = super::text_actions::action_free_contents(value, state)
+    {
+        let mut preserved = std::collections::BTreeMap::new();
+        for collection in super::text_actions::template_action_free_paths(&guard)
+            .into_iter()
+            .take(8)
+        {
+            if let Some(rest) =
+                super::text_actions::action_free_modulo_collection(value, state, &collection)
+            {
+                preserved.insert(collection, rest);
+            }
+        }
+        return summary.derived(
+            super::FrozenValue::at(state.heap.empty_snapshot(), Value::nil()),
+            super::relationship::ValueOperation::LoopActionFree {
+                guard,
+                unknown_writes: state.heap.version.unknown_writes,
+                preserved_collections: Rc::new(preserved),
+            },
+        );
+    }
+    summary
 }
 
 fn constant_value_test(state: &State, value: bool) -> Rc<super::FrozenTest> {

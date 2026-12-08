@@ -76,7 +76,7 @@ pub(super) struct Chain {
     atom_ids: AHashMap<(Predicate, bool, Option<Predicate>), u32>,
     atoms: Vec<ValidityAtom>,
     reach_conditions: AHashMap<Predicate, Option<(ConditionalGuard, bool)>>,
-    ok_conditions: AHashMap<Predicate, Option<ConditionalGuard>>,
+    ok_conditions: AHashMap<Predicate, Option<(ConditionalGuard, bool)>>,
     scope_bounds: AHashMap<ValuesPath, ScopeBounds>,
     refuters: AHashMap<u64, Rc<RootValidityRefuter>>,
 }
@@ -210,7 +210,7 @@ impl Chain {
                         lowered
                     } else {
                         if let Some(cached) = ok_conditions.get(predicate) {
-                            return cached.clone().map(|guard| (guard, false));
+                            return cached.clone();
                         }
                         let lowered =
                             crate::contract_signal_builder::validity_ok_condition(predicate);
@@ -218,7 +218,7 @@ impl Chain {
                             ok_conditions.clear();
                         }
                         ok_conditions.insert(predicate.clone(), lowered.clone());
-                        lowered.map(|guard| (guard, false))
+                        lowered
                     }
                 },
             );

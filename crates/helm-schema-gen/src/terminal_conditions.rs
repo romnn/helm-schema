@@ -513,6 +513,9 @@ impl GuardPaths {
                 for path in guard.value_paths() {
                     paths.include(&path);
                 }
+                crate::condition_encoding::visit_guard_validities(guard, &mut |head| {
+                    paths.extend(validity_paths(head));
+                });
             }
         }
         paths

@@ -223,6 +223,15 @@
       }
     },
     {
+      "additionalProperties": {},
+      "properties": {
+        "version": {
+          "pattern": "^v[0-9]+\\.[0-9]+$",
+          "type": "string"
+        }
+      }
+    },
+    {
       "if": {
         "anyOf": [
           {
@@ -370,6 +379,33 @@
           },
           {
             "not": {
+              "properties": {
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "not": {
+              "properties": {
+                "version": {
+                  "pattern": "^v[0-9]+\\.[0-9]+$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "not": {
               "anyOf": [
                 {
                   "not": {
@@ -425,33 +461,6 @@
                   "type": "object"
                 }
               ]
-            }
-          },
-          {
-            "not": {
-              "properties": {
-                "version": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "version"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "not": {
-              "properties": {
-                "version": {
-                  "pattern": "^v[0-9]+\\.[0-9]+$",
-                  "type": "string"
-                }
-              },
-              "required": [
-                "version"
-              ],
-              "type": "object"
             }
           },
           {
@@ -554,21 +563,6 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1local.kind=Service@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1local.kind=ConfigMap"
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1local.kind=ConfigMap"
-                }
-              },
-              {
-                "anyOf": [
-                  {
                     "$ref": "#/definitions/constrains~1local.setting@2"
                   },
                   {
@@ -597,9 +591,6 @@
                     "$ref": "#/definitions/constrains~1local.kind=ConfigMap"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1local.kind=Service"
-                  },
-                  {
                     "not": {
                       "anyOf": [
                         {
@@ -610,8 +601,26 @@
                         }
                       ]
                     }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1local.kind=Service"
                   }
                 ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1local.kind=Service@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1local.kind=ConfigMap"
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1local.kind=ConfigMap"
+                }
               }
             ]
           },
@@ -627,15 +636,6 @@
         ]
       },
       "then": false
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "version": {
-          "pattern": "^v[0-9]+\\.[0-9]+$",
-          "type": "string"
-        }
-      }
     },
     {
       "additionalProperties": {},
@@ -2220,6 +2220,16 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1setting@4"
+            },
+            {
+              "$ref": "#/definitions/constrains~1setting"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1setting"
             },
             {
@@ -2232,16 +2242,6 @@
                 "setting"
               ],
               "type": "object"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1setting@4"
-            },
-            {
-              "$ref": "#/definitions/constrains~1setting"
             }
           ]
         }
@@ -2689,56 +2689,6 @@
                     "$ref": "#/definitions/constrains~1kind=Service"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1setting@6"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1setting@6"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kind=ConfigMap@2"
-                  }
-                ]
-              }
-            ]
-          },
-          "then": {
-            "additionalProperties": {},
-            "properties": {
-              "setting": {
-                "$ref": "#/definitions/values~1local~1not~1array"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1setting@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kind=ConfigMap@2"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1kind=ConfigMap"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kind=Service"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1setting@2"
-                  },
-                  {
                     "anyOf": [
                       {
                         "$ref": "#/definitions/constrains~1kind=ConfigMap"
@@ -2881,12 +2831,62 @@
                         "type": "object"
                       }
                     ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1setting@2"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1setting@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kind=ConfigMap@2"
                   }
                 ]
               }
             ]
           },
           "then": false
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1kind=ConfigMap"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kind=Service"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1setting@6"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1setting@6"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kind=ConfigMap@2"
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "setting": {
+                "$ref": "#/definitions/values~1local~1not~1array"
+              }
+            }
+          }
         },
         {
           "if": {

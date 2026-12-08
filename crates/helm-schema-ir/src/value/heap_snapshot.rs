@@ -58,6 +58,99 @@ pub(super) enum MemberRead {
     Contents,
 }
 
+enum PathOverlap<'a> {
+    Disjoint,
+    Same {
+        literal_prefix: bool,
+    },
+    Descendant {
+        literal_prefix: bool,
+        child: Option<&'a str>,
+    },
+    Ancestor,
+}
+
+fn classify_path_overlap<'a>(original: &'a ValuesPath, path: &ValuesPath) -> PathOverlap<'a> {
+    let mut orig_iter = original.segments();
+    let mut path_iter = path.segments();
+    let mut literal_prefix = true;
+    loop {
+        match (orig_iter.next(), path_iter.next()) {
+            (Some(orig), Some(read)) => match (orig.literal(), read.literal()) {
+                (Some(left), Some(right)) => {
+                    if left != right {
+                        return PathOverlap::Disjoint;
+                    }
+                }
+                _ => literal_prefix = false,
+            },
+            (None, None) => return PathOverlap::Same { literal_prefix },
+            (Some(next_seg), None) => {
+                return PathOverlap::Descendant {
+                    literal_prefix,
+                    child: next_seg.literal(),
+                };
+            }
+            (None, Some(_)) => return PathOverlap::Ancestor,
+        }
+    }
+}
+
+fn original_path_writes_members(
+    original: &ValuesPath,
+    path: &ValuesPath,
+    excluded: &BTreeSet<String>,
+    data: &ObjectData,
+) -> bool {
+    match classify_path_overlap(original, path) {
+        PathOverlap::Disjoint => false,
+        PathOverlap::Same { literal_prefix } => match data {
+            ObjectData::Map {
+                fields,
+                remainder: Remainder::Input,
+            } => {
+                if literal_prefix {
+                    fields.keys().any(|key| !excluded.contains(key))
+                } else {
+                    !fields.is_empty()
+                }
+            }
+            ObjectData::Map {
+                fields: _,
+                remainder: _,
+            }
+            | ObjectData::Strings(_)
+            | ObjectData::Opaque { reachable: _ }
+            | ObjectData::Widened {
+                inputs: _,
+                reachable: _,
+            } => true,
+        },
+        PathOverlap::Descendant {
+            literal_prefix,
+            child,
+        } => {
+            if literal_prefix && child.is_some_and(|key| excluded.contains(key)) {
+                return false;
+            }
+            !matches!(
+                data,
+                ObjectData::Map {
+                    fields,
+                    remainder: Remainder::Input,
+                } if fields.is_empty()
+            )
+        }
+        PathOverlap::Ancestor => !matches!(
+            data,
+            ObjectData::Map {
+                fields: _,
+                remainder: Remainder::Input,
+            }
+        ),
+    }
+}
+
 impl HeapVersion {
     /// A concrete map key can name the same object as a symbolic range member.
     pub(super) fn member_input_may_be_written(&self, path: &ValuesPath, kind: MemberRead) -> bool {
@@ -122,6 +215,38 @@ impl HeapVersion {
                         } => true,
                     }
                 });
+        });
+        written
+    }
+
+    /// Whether any member reachable through `path` (outside top-level keys in `excluded`) may
+    /// have been mutated in this heap version.
+    pub(super) fn input_members_may_be_written(
+        &self,
+        path: &ValuesPath,
+        excluded: &BTreeSet<String>,
+    ) -> bool {
+        if self.store.has_unknown_write() {
+            return true;
+        }
+        let mut written = false;
+        self.input_paths.visit(|object, _| {
+            if written {
+                return;
+            }
+            let Some(ObjectVersion {
+                data,
+                multiplicity: _,
+                revision: _,
+            }) = self.borrowed_object(object)
+            else {
+                return;
+            };
+            written = self
+                .input_paths
+                .original_paths(object)
+                .iter()
+                .any(|original| original_path_writes_members(original, path, excluded, data));
         });
         written
     }

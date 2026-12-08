@@ -239,9 +239,35 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         "indent" | "nindent" => Ok(transfer_indent(input, state)),
         "repeat" => Ok(transfer_repeat(input, state)),
         "semver" => transfer_semver(&input, state),
+        "randAlpha" | "randAlphaNum" | "randNumeric" | "randBytes" => {
+            Ok(transfer_random_string(input, state))
+        }
         _ => Ok(transfer_fallback(input, state)),
     }
     .map_err(TransferDemand::Abort)
+}
+
+/// A Sprig random-string generator whose character alphabet excludes template actions.
+fn transfer_random_string(input: TransferInput<'_>, state: &mut State) -> Value {
+    let pattern = match input.function {
+        "randAlpha" => "[A-Za-z]*",
+        "randAlphaNum" => "[0-9A-Za-z]*",
+        "randNumeric" => "[0-9]*",
+        "randBytes" => "[A-Za-z0-9+/=]*",
+        _ => return transfer_fallback(input, state),
+    };
+    Value::scalar(
+        super::ScalarType::String,
+        Some(super::scalar_value::ScalarContent::StringDomain {
+            pattern,
+            min_bytes: 0,
+            max_bytes: usize::MAX,
+        }),
+    )
+    .with_influences(
+        input.influences,
+        crate::losses::uncatalogued_call(input.function),
+    )
 }
 
 /// A call without an executed transfer: its catalog heap effect, and a result influenced by its
@@ -840,7 +866,7 @@ fn transfer_concat(input: TransferInput<'_>, state: &mut State) -> Result<Value,
         Some(items) if items.is_empty() => Value::nil_sequence(),
         Some(items) => sequence_with_unknown_capacity(items),
         None => attach_sequence_parts(
-            Value::influenced(influences, lost!(flat Concat)),
+            super::heap::unknown_member(arguments, influences, lost!(flat Concat)),
             arguments,
             state,
         ),
@@ -890,7 +916,7 @@ fn attach_sequence_parts(value: Value, parts: &[Value], state: &State) -> Value 
     if parts.is_empty()
         || !parts
             .iter()
-            .all(|part| can_track_sequence_parts(part, &mut budget))
+            .all(|part| can_track_sequence_parts(part, 0, &mut budget))
     {
         return value;
     }
@@ -902,7 +928,7 @@ fn attach_sequence_parts(value: Value, parts: &[Value], state: &State) -> Value 
 
 /// Whether `value` carries concrete or traceable operands worth retaining on a `SequenceParts`
 /// derivation without pinning loop-widened summaries across heap versions.
-fn can_track_sequence_parts(value: &Value, budget: &mut usize) -> bool {
+fn can_track_sequence_parts(value: &Value, seq_depth: usize, budget: &mut usize) -> bool {
     let Some(next) = budget.checked_sub(1) else {
         return false;
     };
@@ -912,12 +938,24 @@ fn can_track_sequence_parts(value: &Value, budget: &mut usize) -> bool {
             decision: _,
             yes,
             no,
-        } => can_track_sequence_parts(yes, budget) && can_track_sequence_parts(no, budget),
+        } => {
+            can_track_sequence_parts(yes, seq_depth, budget)
+                && can_track_sequence_parts(no, seq_depth, budget)
+        }
         ValueNode::Leaf(Leaf { datum, origin }) => {
-            if let Some(derivation) = &origin.derivation
-                && derivation.operation == super::relationship::ValueOperation::SequenceParts
-            {
-                return false;
+            if let Some(derivation) = &origin.derivation {
+                match &derivation.operation {
+                    super::relationship::ValueOperation::SequenceParts => {
+                        return seq_depth < 3
+                            && can_track_sequence_parts(
+                                &derivation.source.value,
+                                seq_depth + 1,
+                                budget,
+                            );
+                    }
+                    super::relationship::ValueOperation::LoopActionFree { .. } => return true,
+                    _ => {}
+                }
             }
             if origin.identity.is_some() {
                 return true;
@@ -961,7 +999,6 @@ fn transfer_sequence_edit(
     }
 
     let fallback = |state: &State| {
-        let value = Value::influenced(influences.clone(), lost!(flat SequenceEdit));
         let parts = match function {
             "append" | "mustAppend" | "push" | "prepend" | "mustPrepend" => {
                 vec![first.clone(), last.clone()]
@@ -969,8 +1006,10 @@ fn transfer_sequence_edit(
             "reverse" | "mustReverse" | "rest" | "mustRest" | "initial" | "mustInitial" => {
                 vec![first.clone()]
             }
-            _ => return value,
+            _ => return Value::influenced(influences.clone(), lost!(flat SequenceEdit)),
         };
+        let value =
+            super::heap::unknown_member(&parts, influences.clone(), lost!(flat SequenceEdit));
         attach_sequence_parts(value, &parts, state)
     };
     let Some(mut items) = sequence_items(&first, state) else {
@@ -1098,21 +1137,129 @@ fn transfer_split_list(input: TransferInput<'_>, state: &mut State) -> Value {
         last,
     } = input;
 
-    let Some(GuardValue::String(separator)) = first.constant() else {
-        return Value::influenced(influences.clone(), lost!(flat Split));
-    };
-    let Some(GuardValue::String(text)) = last.constant() else {
-        return Value::influenced(influences.clone(), lost!(flat Split));
-    };
-    let slots: Vec<Value> = split_parts(text, separator, None)
-        .into_iter()
-        .map(|text| Value::string(&text))
-        .collect();
-    let length = slots.len();
-    let backing = state
-        .heap
-        .allocate(ObjectData::Strings(slots), super::Multiplicity::Singleton);
-    Value::strings(backing, length)
+    let guard = state.heap.arena.path_guard(&state.active);
+    let mut budget = super::work::WorkBudget::new(4096);
+    let first = state.consumed(&first);
+    let first =
+        super::heap_select::restricted(&first, &|test| guard.implies_test(test), &mut budget)
+            .unwrap_or(first);
+    let last = state.consumed(&last);
+    let last = super::heap_select::restricted(&last, &|test| guard.implies_test(test), &mut budget)
+        .unwrap_or(last);
+    let mut remaining_leaves = 32_usize;
+    split_list_with_separator(
+        &first,
+        &last,
+        &guard,
+        &influences,
+        state,
+        &mut remaining_leaves,
+    )
+    .unwrap_or_else(|| Value::influenced(influences.clone(), lost!(flat Split)))
+}
+
+fn split_list_with_separator(
+    separator: &Value,
+    value: &Value,
+    guard: &super::guard::RuntimeGuard,
+    influences: &BTreeSet<ValuesPath>,
+    state: &mut State,
+    remaining_leaves: &mut usize,
+) -> Option<Value> {
+    match separator.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => match guard.implies_test(decision) {
+            Some(true) => {
+                split_list_with_separator(yes, value, guard, influences, state, remaining_leaves)
+            }
+            Some(false) => {
+                split_list_with_separator(no, value, guard, influences, state, remaining_leaves)
+            }
+            None => {
+                let yes_split = split_list_with_separator(
+                    yes,
+                    value,
+                    guard,
+                    influences,
+                    state,
+                    remaining_leaves,
+                );
+                let no_split = split_list_with_separator(
+                    no,
+                    value,
+                    guard,
+                    influences,
+                    state,
+                    remaining_leaves,
+                );
+                if yes_split.is_none() && no_split.is_none() {
+                    return None;
+                }
+                let fallback = || Value::influenced(influences.clone(), lost!(flat Split));
+                Some(Value::select(
+                    Rc::clone(decision),
+                    yes_split.unwrap_or_else(&fallback),
+                    no_split.unwrap_or_else(&fallback),
+                ))
+            }
+        },
+        ValueNode::Leaf(_) => {
+            let GuardValue::String(separator) = separator.constant()? else {
+                return None;
+            };
+            split_list_value(value, separator, guard, influences, state, remaining_leaves)
+        }
+    }
+}
+
+fn split_list_value(
+    value: &Value,
+    separator: &str,
+    guard: &super::guard::RuntimeGuard,
+    influences: &BTreeSet<ValuesPath>,
+    state: &mut State,
+    remaining_leaves: &mut usize,
+) -> Option<Value> {
+    match value.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => match guard.implies_test(decision) {
+            Some(true) => {
+                split_list_value(yes, separator, guard, influences, state, remaining_leaves)
+            }
+            Some(false) => {
+                split_list_value(no, separator, guard, influences, state, remaining_leaves)
+            }
+            None => {
+                let yes_split =
+                    split_list_value(yes, separator, guard, influences, state, remaining_leaves);
+                let no_split =
+                    split_list_value(no, separator, guard, influences, state, remaining_leaves);
+                if yes_split.is_none() && no_split.is_none() {
+                    return None;
+                }
+                let fallback = || Value::influenced(influences.clone(), lost!(flat Split));
+                Some(Value::select(
+                    Rc::clone(decision),
+                    yes_split.unwrap_or_else(&fallback),
+                    no_split.unwrap_or_else(&fallback),
+                ))
+            }
+        },
+        ValueNode::Leaf(_) => {
+            let GuardValue::String(text) = value.constant()? else {
+                return None;
+            };
+            let next = remaining_leaves.checked_sub(1)?;
+            *remaining_leaves = next;
+            let slots: Vec<Value> = split_parts(text, separator, None)
+                .into_iter()
+                .map(|part| Value::string(&part))
+                .collect();
+            let length = slots.len();
+            let backing = state
+                .heap
+                .allocate(ObjectData::Strings(slots), super::Multiplicity::Singleton);
+            Some(Value::strings(backing, length))
+        }
+    }
 }
 
 fn transfer_regex_split(input: TransferInput<'_>, state: &State) -> Value {
@@ -2927,11 +3074,16 @@ fn transfer_print(input: TransferInput<'_>, state: &State) -> Value {
             && !is_string
             && [previous_type, current_type].contains(&super::kinds::GoType::Unknown)
         {
-            // Sprint separates adjacent nonstrings; an unknown operand may be a string.
-            return Value::scalar(super::ScalarType::String, None)
-                .with_influences(influences, lost!(flat Printf));
-        }
-        if index > 0 && (function == "println" || !previous_string && !is_string) {
+            // Go `fmt.Sprint` inserts a space only when neither adjacent operand is a string.
+            let separator_omitted = state.heap.arena.decision(
+                Predicate::False,
+                Predicate::False,
+                super::Coverage::Partial,
+            );
+            let mut space = super::TextBuffer::default();
+            space.bytes(" ");
+            graph.select(separator_omitted, super::TextBuffer::default(), space);
+        } else if index > 0 && (function == "println" || !previous_string && !is_string) {
             graph.bytes(" ");
         }
         if let Some(text) = scalar_text(value) {
@@ -3602,7 +3754,12 @@ fn derivation_max_bytes(
         | super::relationship::ValueOperation::Copy
         | super::relationship::ValueOperation::Pick(_)
         | super::relationship::ValueOperation::Merge { overwrite: _ }
-        | super::relationship::ValueOperation::SequenceParts => None,
+        | super::relationship::ValueOperation::SequenceParts
+        | super::relationship::ValueOperation::LoopActionFree {
+            guard: _,
+            unknown_writes: _,
+            preserved_collections: _,
+        } => None,
     }
 }
 
@@ -4057,6 +4214,7 @@ fn write_reached_with_extra(
     state: &mut State,
     lost: &'static crate::losses::Lost,
 ) -> Rc<BTreeSet<helm_schema_core::ValuesPath>> {
+    state.heap.note_unknown_write();
     let Reached {
         objects,
         inputs: reached_inputs,
@@ -5100,15 +5258,24 @@ fn string_slice(function: &str, first: &Value, state: &mut State) -> Result<Valu
                 lost,
             ));
         } else {
-            // `sortAlpha` sorts a `[]string` operand in place (`sprig` `strslice`).
+            // `sortAlpha` sorts a `[]string` operand in place (`sprig` `strslice`), leaving
+            // `[]interface{}` slices (including `.Values` and `list`) untouched.
             if function == "sortAlpha" {
-                widen_operands(std::slice::from_ref(first), state, lost!(flat StringSlice));
+                widen_string_slice_targets(first, &influences, state);
             }
-            return Ok(Value::influenced(influences, lost!(flat StringSlice)));
+            return Ok(attach_sequence_parts(
+                string_slice_unknown(influences),
+                std::slice::from_ref(first),
+                state,
+            ));
         };
         let capacity = values.len();
         let Some(strings) = string_members(&values, state)? else {
-            return Ok(Value::influenced(influences, lost!(flat StringSlice)));
+            return Ok(attach_sequence_parts(
+                string_slice_unknown(influences),
+                std::slice::from_ref(first),
+                state,
+            ));
         };
         let mut strings: Vec<_> = strings.iter().map(|text| Value::string(text)).collect();
         let length = strings.len();
@@ -5131,6 +5298,61 @@ fn string_slice(function: &str, first: &Value, state: &mut State) -> Result<Valu
         sort_strings_in_place(&value, influences, state)?;
     }
     Ok(value)
+}
+
+/// Unknown `[]string` slice result: strings are immutable scalars and alias no heap objects.
+fn string_slice_unknown(influences: BTreeSet<helm_schema_core::ValuesPath>) -> Value {
+    Value::with_influences(
+        Value::leaf(Datum::Unknown(super::UnknownValue {
+            types: super::TypeCoverage::Sequence,
+            aliases: super::Reach::empty(),
+        })),
+        influences,
+        lost!(flat StringSlice),
+    )
+}
+
+/// Widens only non-input `[]string` (or opaque/widened non-input) backing arrays that
+/// `sortAlpha` can mutate in place (`sprig` `strslice`). `.Values` YAML arrays are
+/// `[]interface{}` in Helm and are copied rather than mutated.
+fn widen_string_slice_targets(
+    first: &Value,
+    influences: &BTreeSet<helm_schema_core::ValuesPath>,
+    state: &mut State,
+) {
+    let Reached {
+        objects,
+        inputs: _,
+        bounded,
+        undecided: _,
+    } = reached_objects(std::slice::from_ref(first), state, ReachMode::ReadOnly);
+    let is_string_slice_target = |id: &super::ObjectId| {
+        state.heap.version.input_paths.get(id).is_none()
+            && state.heap.version.object(id).is_some_and(|object| {
+                matches!(
+                    object.data,
+                    ObjectData::Strings(_) | ObjectData::Opaque { .. } | ObjectData::Widened { .. }
+                )
+            })
+    };
+    let targets: BTreeSet<_> = if bounded {
+        objects.into_iter().filter(is_string_slice_target).collect()
+    } else {
+        state
+            .heap
+            .version
+            .store
+            .objects()
+            .into_iter()
+            .filter(is_string_slice_target)
+            .collect()
+    };
+    if targets.is_empty() {
+        return;
+    }
+    let influences = Rc::new(influences.clone());
+    crate::losses::record_region(&influences, lost!(flat StringSlice));
+    widen_objects(targets, &influences, &super::Reach::empty(), state);
 }
 
 /// Sorts a `[]string` in place, as `sortAlpha` does (`sprig` `strslice`).
@@ -5499,6 +5721,44 @@ fn pluck(arguments: &[Value], state: &mut State) -> Value {
     Value::sequence(items)
 }
 
+fn slice_index_arg(value: &Value) -> Option<i64> {
+    match value.constant() {
+        Some(GuardValue::Int(value)) => Some(*value),
+        Some(GuardValue::String(value)) => {
+            let digits = value
+                .strip_prefix('-')
+                .or_else(|| value.strip_prefix('+'))
+                .unwrap_or(value);
+            if digits.len() > 1 && digits.starts_with('0') {
+                None
+            } else {
+                value.parse::<i64>().ok()
+            }
+        }
+        Some(GuardValue::Bool(value)) => Some(i64::from(*value)),
+        Some(GuardValue::Null) => Some(0),
+        Some(GuardValue::Float(value)) => truncated_float(value),
+        None => None,
+    }
+}
+
+fn slice_fallback(first: &Value, influences: BTreeSet<ValuesPath>, state: &State) -> Value {
+    let value = Value::influenced(influences, lost!(flat Slice));
+    // Go reslicing can expose backing elements beyond the visible contents up to capacity.
+    let Some(SequenceBounds {
+        length,
+        capacity: Some(capacity),
+        known_capacity: _,
+    }) = sequence_bounds(first, state)
+    else {
+        return value;
+    };
+    if capacity != length {
+        return value;
+    }
+    attach_sequence_parts(value, std::slice::from_ref(first), state)
+}
+
 fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
     let influences = inputs(arguments, state);
     let Some(first) = arguments.first() else {
@@ -5516,7 +5776,11 @@ fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
         return if known_non_sequence(first, state) {
             Err(AbortReason::Type)
         } else {
-            Ok(Value::influenced(influences, lost!(flat Slice)))
+            Ok(super::heap::unknown_member(
+                std::slice::from_ref(first),
+                influences,
+                lost!(flat Slice),
+            ))
         };
     };
     if length == 0 {
@@ -5525,32 +5789,14 @@ fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
     let known_capacity = capacity.unwrap_or(known_capacity.max(length));
     let mut indices = [0, length];
     for (index, value) in arguments.iter().skip(1).take(2).enumerate() {
-        let number = match value.constant() {
-            Some(GuardValue::Int(value)) => Some(*value),
-            Some(GuardValue::String(value)) => {
-                let digits = value
-                    .strip_prefix('-')
-                    .or_else(|| value.strip_prefix('+'))
-                    .unwrap_or(value);
-                if digits.len() > 1 && digits.starts_with('0') {
-                    None
-                } else {
-                    value.parse::<i64>().ok()
-                }
-            }
-            Some(GuardValue::Bool(value)) => Some(i64::from(*value)),
-            Some(GuardValue::Null) => Some(0),
-            Some(GuardValue::Float(value)) => truncated_float(value),
-            None => None,
-        };
-        let Some(number) = number else {
-            return Ok(Value::influenced(influences, lost!(flat Slice)));
+        let Some(number) = slice_index_arg(value) else {
+            return Ok(slice_fallback(first, influences, state));
         };
         let Ok(number) = usize::try_from(number) else {
             return Err(AbortReason::Type);
         };
         let Some(slot) = indices.get_mut(index) else {
-            return Ok(Value::influenced(influences, lost!(flat Slice)));
+            return Ok(slice_fallback(first, influences, state));
         };
         *slot = number;
     }
@@ -5559,7 +5805,7 @@ fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
         return Err(AbortReason::Type);
     }
     if end > known_capacity {
-        return Ok(Value::influenced(influences, lost!(flat Slice)));
+        return Ok(slice_fallback(first, influences, state));
     }
     Ok(match first.node.as_ref() {
         ValueNode::Leaf(Leaf {

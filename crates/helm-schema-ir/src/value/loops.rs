@@ -7,10 +7,10 @@
 //! persistent stores' diff only finds the objects whose storage may differ; no body text is
 //! inspected. A join only raises carried locations: it records no read and no other fact.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use helm_schema_core::ValuesPath;
+use helm_schema_core::{Predicate, ValuesPath};
 
 use super::work::WorkBudget;
 use super::{
@@ -99,7 +99,8 @@ impl Carried {
                 Uncovered::Binding { frame, name } => {
                     let before = state.frames.get(frame).and_then(|f| f.bindings.get(&name));
                     let after = end.frames.get(frame).and_then(|f| f.bindings.get(&name));
-                    let summary = summary(state, before, end, after, top);
+                    let summary =
+                        summary(state, before, end, after, top, widening == Widening::Fields);
                     if let Some(target) = state.frames.get_mut(frame) {
                         Rc::make_mut(target).bindings.insert(name, summary);
                     }
@@ -458,6 +459,7 @@ fn summary(
     end: &State,
     after: Option<&Value>,
     top: bool,
+    allow_action_free: bool,
 ) -> Value {
     let mut inputs = before.map_or_else(BTreeSet::new, |value| start.heap.freeze(value).inputs());
     inputs.extend(after.map_or_else(BTreeSet::new, |value| end.heap.freeze(value).inputs()));
@@ -472,7 +474,110 @@ fn summary(
             &super::heap::values_reach(after),
         ))
     };
-    summary_value(inputs, aliases)
+    let value = summary_value(inputs, aliases.clone());
+    if !top
+        && allow_action_free
+        && start.heap.version.unknown_writes == end.heap.version.unknown_writes
+        && let Reach::Bounded(reach) = &aliases
+        && reach.objects.len() <= 8
+        && let Some((guard, preserved_collections)) =
+            combined_loop_action_free(start, before, end, after)
+    {
+        return value.derived(
+            FrozenValue::at(start.heap.empty_snapshot(), Value::nil()),
+            super::relationship::ValueOperation::LoopActionFree {
+                guard,
+                unknown_writes: end.heap.version.unknown_writes,
+                preserved_collections,
+            },
+        );
+    }
+    value
+}
+
+fn combined_loop_action_free(
+    start: &State,
+    before: Option<&Value>,
+    end: &State,
+    after: Option<&Value>,
+) -> Option<(Predicate, Rc<BTreeMap<ValuesPath, Predicate>>)> {
+    let before_guard = match before {
+        Some(value) => super::text_actions::action_free_contents(value, start)?,
+        None => Predicate::True,
+    };
+    let after_guard = match after {
+        Some(value) => super::text_actions::action_free_contents(value, end)?,
+        None => Predicate::True,
+    };
+    let combined = start
+        .heap
+        .arena
+        .predicate_memo
+        .normalize(Predicate::all(vec![before_guard, after_guard]));
+    combined.node_work(512)?;
+    let mut preserved = BTreeMap::new();
+    for collection in super::text_actions::template_action_free_paths(&combined)
+        .into_iter()
+        .take(8)
+    {
+        let before_rest = match before {
+            Some(value) => {
+                let Some(rest) =
+                    super::text_actions::action_free_modulo_collection(value, start, &collection)
+                else {
+                    continue;
+                };
+                rest
+            }
+            None => Predicate::True,
+        };
+        let after_rest = match after {
+            Some(value) => {
+                let Some(rest) =
+                    super::text_actions::action_free_modulo_collection(value, end, &collection)
+                else {
+                    continue;
+                };
+                rest
+            }
+            None => Predicate::True,
+        };
+        let rest = start
+            .heap
+            .arena
+            .predicate_memo
+            .normalize(Predicate::all(vec![before_rest, after_rest]));
+        if rest != Predicate::False
+            && rest.node_work(512).is_some()
+            && !rest
+                .value_paths()
+                .iter()
+                .any(|path| super::text_actions::paths_overlap(path, &collection))
+        {
+            preserved.insert(collection, rest);
+        }
+    }
+    if let Some((previous, _, previous_preserved)) = before.and_then(loop_action_free) {
+        if *previous != combined {
+            return None;
+        }
+        // Keep only entries already stable in `previous_preserved` so the map is strictly
+        // monotone and terminates immediately on the next pass.
+        preserved.retain(|path, rest| previous_preserved.get(path) == Some(rest));
+    }
+    Some((combined, Rc::new(preserved)))
+}
+
+fn loop_action_free(value: &Value) -> Option<(&Predicate, u64, &BTreeMap<ValuesPath, Predicate>)> {
+    let derivation = value.operation_preimage()?;
+    match &derivation.operation {
+        super::relationship::ValueOperation::LoopActionFree {
+            guard,
+            unknown_writes,
+            preserved_collections,
+        } => Some((guard, *unknown_writes, preserved_collections.as_ref())),
+        _ => None,
+    }
 }
 
 fn summary_value(inputs: BTreeSet<ValuesPath>, aliases: Reach) -> Value {
@@ -521,7 +626,20 @@ fn value_covers(start: &State, before: Option<&Value>, end: &State, after: Optio
                 aliases,
                 &carried_reach(start, end, &super::heap::values_reach([after])),
             );
+            let action_free_covered = match loop_action_free(before) {
+                None => true,
+                Some((guard, unknown_writes, preserved_collections)) => {
+                    end.heap.version.unknown_writes == unknown_writes
+                        && super::text_actions::action_free_contents(after, end)
+                            .is_some_and(|after_guard| after_guard == *guard)
+                        && preserved_collections.iter().all(|(path, rest)| {
+                            super::text_actions::action_free_modulo_collection(after, end, path)
+                                .is_some_and(|after_rest| after_rest == *rest)
+                        })
+                }
+            };
             referenced
+                && action_free_covered
                 && (have.contains(&ValuesPath::default())
                     || end.heap.freeze(after).inputs().is_subset(have))
         }),
@@ -540,13 +658,18 @@ fn summary_inputs(value: &Value) -> Option<(&BTreeSet<ValuesPath>, &Reach)> {
                 }),
             origin:
                 super::Origin {
-                    derivation: None,
+                    derivation,
                     identity: None,
                     influences,
                     lost: _,
                     read: _,
                 },
-        }) => Some((influences, aliases)),
+        }) => match derivation.as_deref().map(|d| &d.operation) {
+            None | Some(super::relationship::ValueOperation::LoopActionFree { .. }) => {
+                Some((influences, aliases))
+            }
+            Some(_) => None,
+        },
         ValueNode::Leaf(_)
         | ValueNode::Select {
             decision: _,

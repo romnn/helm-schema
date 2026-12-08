@@ -402,9 +402,34 @@ fn local_impossibility_survives_incomplete_group_ownership() -> eyre::Result<()>
 
 /// The terminal condition the executed failures of one document fold to.
 fn folded_failures(source: &str) -> Predicate {
+    folded_failures_with_policy(source, None, None)
+}
+
+fn folded_failures_with_policy(
+    source: &str,
+    source_path: Option<&str>,
+    chart_defaults: Option<serde_json::Value>,
+) -> Predicate {
     use super::executed_requirements::{ExistingCoverage, fold_clauses};
-    let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
-    let execution = crate::value::tests::execute_document(source, None, &db);
+    let mut defines = helm_schema_ast::DefineIndex::new();
+    if let Some(path) = source_path {
+        defines.add_file_source(path, source);
+    }
+    let db = match chart_defaults {
+        Some(defaults) => crate::analysis_db::IrAnalysisDb::with_policy(
+            &defines,
+            crate::symbolic::SymbolicPolicy {
+                chart_defaults: Some(Arc::new(defaults)),
+                static_root_strings: std::collections::BTreeMap::from([(
+                    vec!["Release".to_owned(), "Namespace".to_owned()],
+                    "kyverno".to_owned(),
+                )]),
+                ..crate::symbolic::SymbolicPolicy::default()
+            },
+        ),
+        None => crate::analysis_db::IrAnalysisDb::new(&defines),
+    };
+    let execution = crate::value::tests::execute_document(source, source_path, &db);
     let failures = execution
         .observed_facts()
         .consumptions
@@ -495,6 +520,572 @@ fn required_tpl_result_failures_fold_after_validity_atoms() -> eyre::Result<()> 
             (json!({"a": "1s", "name": ""}), true),
             (json!({"a": "1s", "name": "x"}), false),
             (json!({"a": "1s", "name": " "}), false),
+        ],
+    )
+}
+
+/// Ranged-member `tpl` validity atoms (`kube-prometheus-stack` `route.*.hostnames` /
+/// `additionalEndpoints`, `traefik` `ingressRoute.*.annotations`) lower a sound action-free `ok`
+/// guard over the enclosing collection instead of dropping `ok` on `EachMember` wildcards.
+/// Helm 4.2.3 receipts: action-free defaults with `flag: bad` abort at `fail`; `flag: ok` or a
+/// mutating `tpl` payload inside the ranged member (or fallback) renders.
+#[test]
+fn ranged_member_tpl_validity_atoms_lower_ok_without_wildcards() -> eyre::Result<()> {
+    use serde_json::json;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(
+            r#"{{- range $k, $r := .Values.route }}{{- if $r.enabled }}{{- with $r.hostnames }}{{ $_ := tpl (toYaml .) $ }}{{ end }}{{- end }}{{- end }}{{- if eq .Values.flag "bad" }}{{ fail "bad flag" }}{{ end }}"#,
+        ),
+        &[
+            (
+                json!({"route": {"main": {"enabled": true, "hostnames": ["example.com"]}}, "flag": "bad"}),
+                true,
+            ),
+            (
+                json!({"route": {"main": {"enabled": true, "hostnames": ["example.com"]}}, "flag": "ok"}),
+                false,
+            ),
+            (
+                json!({"route": {"main": {"enabled": true, "hostnames": [r#"{{ $_ := set $.Values "flag" "ok" }}"#]}}, "flag": "bad"}),
+                false,
+            ),
+        ],
+    )?;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(
+            r#"{{- range .Values.endpoints }}{{- if or $.Values.base .relabel }}{{- $_ := tpl (default $.Values.base .relabel | toYaml) $ }}{{- end }}{{- end }}{{- if eq .Values.flag "bad" }}{{ fail "bad flag" }}{{ end }}"#,
+        ),
+        &[
+            (
+                json!({"base": ["a"], "endpoints": [{"relabel": []}], "flag": "bad"}),
+                true,
+            ),
+            (
+                json!({"base": [r#"{{ $_ := set $.Values "flag" "ok" }}"#], "endpoints": [{"relabel": []}], "flag": "bad"}),
+                false,
+            ),
+            (
+                json!({"base": ["a"], "endpoints": [{"relabel": [r#"{{ $_ := set $.Values "flag" "ok" }}"#]}], "flag": "bad"}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// `print` of unknown-typed values (`velero` `_helpers.tpl:112`) keeps its operands in a
+/// `TextBuffer` with a conditional space separator instead of dropping to an opaque string.
+/// Helm 4.2.3 receipts: action-free maps (even holding single `{` values) and map+`{` still abort
+/// at `fail`, while string `"{"` + `"{ $_ := set ... }}"` or a mutating `tpl` map entry renders.
+#[test]
+fn print_of_unknown_operands_proves_action_free_without_hiding_brace_boundary() -> eyre::Result<()>
+{
+    use serde_json::json;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(
+            r#"{{- $_ := tpl (print .Values.a .Values.b) $ }}{{- if eq .Values.flag "bad" }}{{ fail "bad flag" }}{{ end }}"#,
+        ),
+        &[
+            (
+                json!({"a": {"k": "v"}, "b": {"m": "n"}, "flag": "bad"}),
+                true,
+            ),
+            (
+                json!({"a": {"k": "{"}, "b": {"m": "{"}, "flag": "bad"}),
+                true,
+            ),
+            (json!({"a": {"k": "{"}, "b": "{", "flag": "bad"}), true),
+            (
+                json!({"a": "{", "b": r#"{ $_ := set .Values "flag" "ok" }}"#, "flag": "bad"}),
+                false,
+            ),
+            (
+                json!({"a": {"k": r#"{{ $_ := set .Values "flag" "ok" }}"#}, "b": {}, "flag": "bad"}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Ranging over `concat` (`minio` `post-job.yaml:56`) and loop-accumulated `append` + `sortAlpha`
+/// (`kyverno` `_helpers.tpl:158`) preserves action-freedom provenance without hiding mutations.
+/// Helm 4.2.3 receipts: action-free collections with `flag: bad` abort at `fail`; mutating `tpl`
+/// payloads inside any source element render; mutating a loop-built dict after the loop also
+/// invalidates the loop summary so it never falsely rejects.
+#[test]
+fn sequence_concat_and_append_sort_alpha_preserve_action_free_provenance() -> eyre::Result<()> {
+    use serde_json::json;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(
+            r#"{{- range (concat .Values.users (default (list) .Values.svcaccts)) }}{{- $_ := tpl .secret $ }}{{- end }}{{- if eq .Values.flag "bad" }}{{ fail "bad flag" }}{{ end }}"#,
+        ),
+        &[
+            (
+                json!({"users": [{"secret": "s1"}], "svcaccts": [{"secret": "s2"}], "flag": "bad"}),
+                true,
+            ),
+            (
+                json!({"users": [{"secret": "s1"}], "svcaccts": [{"secret": r#"{{ $_ := set .Values "flag" "ok" }}"#}], "flag": "bad"}),
+                false,
+            ),
+        ],
+    )?;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(
+            r#"{{- $secrets := list -}}{{- range .Values.pullSecrets -}}{{- $secrets = append $secrets .name -}}{{- end -}}{{- $sorted := list -}}{{- if $secrets -}}{{- $sorted = sortAlpha $secrets -}}{{- end -}}{{- $refs := list -}}{{- range $sorted -}}{{- $refs = append $refs (dict "name" .) -}}{{- end -}}{{- $_ := tpl (toYaml $refs) $ -}}{{- if eq .Values.flag "bad" }}{{ fail "bad flag" }}{{ end }}"#,
+        ),
+        &[
+            (
+                json!({"pullSecrets": [{"name": "b"}, {"name": "a"}], "flag": "bad"}),
+                true,
+            ),
+            (
+                json!({"pullSecrets": [{"name": r#"{{ $_ := set .Values "flag" "ok" }}"#}], "flag": "bad"}),
+                false,
+            ),
+        ],
+    )?;
+    // Adversarial mutation soundness: mutating an item inside a loop-built list (either through
+    // `index` or through an outer aliased dict) after the loop must invalidate the action-free
+    // proof.
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(
+            r#"{{- $refs := list -}}{{- range .Values.xs -}}{{- $refs = append $refs (dict "k" "plain") -}}{{- end -}}{{- if $refs -}}{{- $_ := set (index $refs 0) "k" "{{ $_ := set .Values \"flag\" \"ok\" }}" -}}{{- $_ := tpl (toYaml $refs) $ -}}{{- end -}}{{- if eq .Values.flag "bad" }}{{ fail "bad flag" }}{{ end }}"#,
+        ),
+        &[(json!({"xs": [1], "flag": "bad"}), false)],
+    )?;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(
+            r#"{{- $shared := dict "k" "plain" -}}{{- $refs := list -}}{{- range .Values.xs -}}{{- $refs = append $refs $shared -}}{{- end -}}{{- $_ := set $shared "k" "{{ $_ := set .Values \"flag\" \"ok\" }}" -}}{{- $_ := tpl (toYaml $refs) $ -}}{{- if eq .Values.flag "bad" }}{{ fail "bad flag" }}{{ end }}"#,
+        ),
+        &[(json!({"xs": [1, 2], "flag": "bad"}), false)],
+    )
+}
+
+/// Ranging over a `ternary` choosing between a literal list of dicts and an empty list
+/// (`clickhouse` `statefulset.yaml:65`) peels the empty-arm `Select` so absent fields stay `Nil`.
+/// Helm 4.2.3 receipts: both `distribute: false` and `distribute: true` with `flag: bad` abort at
+/// `fail`, because `.namespaces` is absent on the literal dict and never reaches `tpl`.
+#[test]
+fn range_over_ternary_literal_list_keeps_absent_dict_fields_dead() -> eyre::Result<()> {
+    use serde_json::json;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(
+            r#"{{- range $shard := until (int .Values.shards) }}{{- $terms := ternary (list (dict "shard" $shard "key" "zone")) (list) $.Values.distribute }}{{- range $terms }}{{- if .namespaces }}{{ $_ := tpl (toYaml .namespaces) $ }}{{ end }}{{- end }}{{- end }}{{- if eq .Values.flag "bad" }}{{ fail "bad flag" }}{{ end }}"#,
+        ),
+        &[
+            (
+                json!({"shards": 2, "distribute": false, "flag": "bad"}),
+                true,
+            ),
+            (
+                json!({"shards": 2, "distribute": true, "flag": "bad"}),
+                true,
+            ),
+            (
+                json!({"shards": 2, "distribute": true, "flag": "ok"}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Dependency-global `Guard::Range` reach (`TypeIs`/`IntGt` under `sub.global.<key>`) projects
+/// across all ancestor global sources, while `TypeIs(sub.global, "object")` does not project
+/// because Helm's `coalesceGlobals` synthesizes an empty `global: {}` map even when neither
+/// `global` nor `sub.global` is set (verified with Helm 4.2.3).
+#[test]
+fn dependency_global_range_reach_projects_child_types_without_assuming_depth1_global_object()
+-> eyre::Result<()> {
+    let sub_global = helm_schema_core::ValuesPath::parse("minio.global");
+    let sub_pull = helm_schema_core::ValuesPath::parse("minio.global.imagePullSecrets");
+    let root_pull = helm_schema_core::ValuesPath::parse("global.imagePullSecrets");
+
+    let Some((reach, exact)) = super::validity_reach_condition(&Predicate::all(vec![
+        Predicate::from(Guard::Truthy {
+            path: sub_global.clone(),
+        }),
+        Predicate::from(Guard::Range {
+            path: sub_pull.clone(),
+        }),
+    ])) else {
+        eyre::bail!("dependency-global range reach must lower");
+    };
+    assert!(!exact);
+    let paths = reach.value_paths();
+    assert!(
+        paths.contains(&root_pull) && paths.contains(&sub_pull),
+        "expected projected range reach to reference both global.imagePullSecrets and minio.global.imagePullSecrets, got {reach:?}"
+    );
+
+    // Depth-1 `TypeIs(minio.global, "object")` must not be projected because Helm synthesizes `{}`.
+    let depth1_obj = super::validity_reach_condition(&Predicate::from(Guard::TypeIs {
+        path: sub_global,
+        schema_type: "object".to_owned(),
+    }));
+    assert!(
+        depth1_obj.is_none(),
+        "depth-1 TypeIs(sub.global, object) must widen instead of projecting, got {depth1_obj:?}"
+    );
+
+    // Paired `Absent ∨ TemplateActionFree` ok projects cleanly to both global sources.
+    let Some((ok, ok_exact)) = super::validity_ok_condition(&Predicate::Or(vec![
+        Predicate::from(Guard::Absent {
+            path: sub_pull.clone(),
+        }),
+        Predicate::from(Guard::MatchesValue {
+            path: sub_pull.clone(),
+            pattern: helm_schema_core::ValuePattern::TemplateActionFree.into(),
+        }),
+    ])) else {
+        eyre::bail!("dependency-global action-free ok must lower");
+    };
+    assert!(!ok_exact);
+    let ok_paths = ok.value_paths();
+    assert!(
+        ok_paths.contains(&root_pull) && ok_paths.contains(&sub_pull),
+        "expected projected ok to reference both global.imagePullSecrets and minio.global.imagePullSecrets, got {ok:?}"
+    );
+    Ok(())
+}
+
+/// `splitList` over a branch-selected `include` (`common.utils.getKeyFromList` ->
+/// `common.utils.getValueFromKey` -> `tpl` in Bitnami charts) projects the selected string arms
+/// into exact `Strings` slices so the downstream `range`/`index`/`tpl` retains its action-free `ok`
+/// guard on each candidate input path.
+/// Helm 4.2.3 receipts: action-free selected value aborts at `fail`; `{{ ... }}` in the active
+/// branch (string or nested map formatted by `printf "%v"`) renders; `{{ ... }}` only in the
+/// inactive branch still aborts.
+#[test]
+fn split_list_over_branch_selected_include_preserves_tpl_action_free_ok() -> eyre::Result<()> {
+    use serde_json::json;
+    let template = indoc::indoc! {r#"
+        {{- define "b1.pickKey" -}}
+        {{- $k := "b.val" -}}
+        {{- if .Values.useA -}}
+          {{- $k = "a.val" -}}
+        {{- else if .Values.useC -}}
+          {{- $k = "c.val" -}}
+        {{- end -}}
+        {{- printf "%s" $k -}}
+        {{- end -}}
+        {{- define "b1.getVal" -}}
+        {{- $parts := splitList "." .key -}}
+        {{- $cur := .ctx.Values -}}
+        {{- range $parts -}}
+          {{- $cur = index $cur . -}}
+        {{- end -}}
+        {{- printf "%v" (default "" $cur) -}}
+        {{- end -}}
+        {{- $key := include "b1.pickKey" . -}}
+        {{- $val := include "b1.getVal" (dict "key" $key "ctx" .) -}}
+        {{- if $val -}}
+          {{- $_ := tpl ($val | toString) . -}}
+        {{- end -}}
+        {{- if eq .Values.flag "bad" -}}{{ fail "bad flag" }}{{- end -}}
+    "#};
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(template),
+        &[
+            (
+                json!({"useA": false, "useC": false, "b": {"val": "plain"}, "flag": "bad"}),
+                true,
+            ),
+            (
+                json!({"useA": false, "useC": false, "b": {"val": r#"{{ $_ := set .Values "flag" "ok" }}"#}, "flag": "bad"}),
+                false,
+            ),
+            (
+                json!({"useA": false, "useC": false, "a": {"val": r#"{{ $_ := set .Values "flag" "ok" }}"#}, "b": {"val": "plain"}, "flag": "bad"}),
+                true,
+            ),
+            (
+                json!({"useA": true, "useC": false, "a": {"val": r#"{{ $_ := set .Values "flag" "ok" }}"#}, "b": {"val": "plain"}, "flag": "bad"}),
+                false,
+            ),
+            (
+                json!({"useA": false, "useC": true, "c": {"val": "plain"}, "flag": "bad"}),
+                true,
+            ),
+            (
+                json!({"useA": false, "useC": false, "b": {"val": {"nested": r#"{{ $_ := set .Values "flag" "ok" }}"#}}, "flag": "bad"}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Ranging over a mutated input map whose written field holds an `omit` shallow copy of its parent
+/// (`traefik/templates/service.yaml`) proves action-free contents for unwritten members and the
+/// omitted copy, while any later mutation to an unexcluded descendant of the shallow-copied source
+/// still invalidates the proof.
+/// Helm 4.2.3 receipts: clean values abort at `fail`; `{{ ... }}` in `service.annotations` or
+/// `service.additionalServices.extra.annotations` renders; post-`omit` mutation of
+/// `service.annotations` also renders.
+#[test]
+fn mutated_input_map_with_omitted_copy_proves_ranged_tpl_action_free_without_hiding_writes()
+-> eyre::Result<()> {
+    use serde_json::json;
+    let clean_template = indoc::indoc! {r#"
+        {{- $services := .Values.service.additionalServices -}}
+        {{- $services = set $services "default" (omit .Values.service "additionalServices") -}}
+        {{- range $name, $service := $services -}}
+          {{- with (merge dict (default dict $service.annotationsTCP) (default dict $service.annotations)) -}}
+            {{- $_ := tpl (toYaml .) $ -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if eq .Values.flag "bad" -}}{{ fail "bad flag" }}{{- end -}}
+    "#};
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(clean_template),
+        &[
+            (
+                json!({"service": {"annotations": {"a": "1"}, "additionalServices": {"extra": {"annotations": {"b": "2"}}}}, "flag": "bad"}),
+                true,
+            ),
+            (
+                json!({"service": {"annotations": {"a": r#"{{ $_ := set .Values "flag" "ok" }}"#}, "additionalServices": {}}, "flag": "bad"}),
+                false,
+            ),
+            (
+                json!({"service": {"annotations": {}, "additionalServices": {"extra": {"annotations": {"b": r#"{{ $_ := set .Values "flag" "ok" }}"#}}}}, "flag": "bad"}),
+                false,
+            ),
+        ],
+    )?;
+    // Adversarial soundness: a post-`omit` write to an unexcluded descendant (`service.annotations`)
+    // mutates the map aliased by the shallow copy and must invalidate the action-free proof.
+    let mutated_after_omit = indoc::indoc! {r#"
+        {{- $services := .Values.service.additionalServices -}}
+        {{- $services = set $services "default" (omit .Values.service "additionalServices") -}}
+        {{- if .Values.mutateAfterOmit -}}
+          {{- $_ := set .Values.service.annotations "evil" "{{ $_ := set .Values \"flag\" \"ok\" }}" -}}
+        {{- end -}}
+        {{- range $name, $service := $services -}}
+          {{- with (merge dict (default dict $service.annotationsTCP) (default dict $service.annotations)) -}}
+            {{- $_ := tpl (toYaml .) $ -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if eq .Values.flag "bad" -}}{{ fail "bad flag" }}{{- end -}}
+    "#};
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(mutated_after_omit),
+        &[(
+            json!({"service": {"annotations": {"a": "1"}, "additionalServices": {}}, "mutateAfterOmit": true, "flag": "bad"}),
+            false,
+        )],
+    )
+}
+
+/// Sequences built through `prepend`, `without`, nested `range`/`without`, `concat`, and `append`
+/// (`kyverno.config.resourceFilters`) preserve their action-free provenance and read-only default
+/// template elements into the final `range`/`tpl` loop.
+/// Helm 4.2.3 receipts: clean filters and read-only template defaults abort at `fail`; `{{ ... }}`
+/// in `resourceFilters`, `namespaceOverride`, `resourceFiltersInclude`, or
+/// `resourceFiltersIncludeNamespaces` renders, and a branch on `resourceFilters` still guards the
+/// alternate branch's elements.
+#[test]
+fn without_and_prepend_append_loops_preserve_ranged_tpl_action_free_ok() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let readonly_default = r#"[ClusterRole,*,{{ template "b3.role" . }}]"#;
+    let mutating_default = r#"{{ $_ := set .Values "flag" "ok" }}"#;
+    let template = indoc::indoc! {r#"
+        {{- define "b3.ns" -}}{{ default .Release.Namespace .Values.namespaceOverride }}{{- end -}}
+        {{- define "b3.role" -}}{{ include "b3.ns" . }}-role{{- end -}}
+        {{- $resourceFilters := .Values.config.resourceFilters -}}
+        {{- if .Values.config.excludeKyvernoNamespace -}}
+          {{- $resourceFilters = prepend .Values.config.resourceFilters (printf "[*/*,%s,*]" (include "b3.ns" .)) -}}
+        {{- end -}}
+        {{- range $resourceExclude := .Values.config.resourceFiltersExclude -}}
+          {{- $resourceFilters = without $resourceFilters $resourceExclude -}}
+        {{- end -}}
+        {{- range $exclude := .Values.config.resourceFiltersExcludeNamespaces -}}
+          {{- range $filter := $resourceFilters -}}
+            {{- if (contains (printf ",%s," $exclude) $filter) -}}
+              {{- $resourceFilters = without $resourceFilters $filter -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $resourceFilters = concat $resourceFilters .Values.config.resourceFiltersInclude -}}
+        {{- range $include := .Values.config.resourceFiltersIncludeNamespaces -}}
+          {{- $resourceFilters = append $resourceFilters (printf "[*/*,%s,*]" $include) -}}
+        {{- end -}}
+        {{- range $resourceFilter := $resourceFilters -}}
+          {{- $_ := tpl $resourceFilter $ -}}
+        {{- end -}}
+        {{- if eq .Values.flag "bad" -}}{{ fail "bad flag" }}{{- end -}}
+    "#};
+    let defaults = json!({
+        "config": {
+            "resourceFilters": ["[Event,*,*]", readonly_default, mutating_default]
+        }
+    });
+    let case = |ns: &str, filters: Vec<&str>, include: Vec<&str>, include_ns: Vec<&str>| {
+        json!({
+            "namespaceOverride": ns,
+            "config": {
+                "excludeKyvernoNamespace": true,
+                "resourceFilters": filters,
+                "resourceFiltersExclude": [],
+                "resourceFiltersExcludeNamespaces": [],
+                "resourceFiltersInclude": include,
+                "resourceFiltersIncludeNamespaces": include_ns
+            },
+            "flag": "bad"
+        })
+    };
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures_with_policy(template, Some("templates/cm.yaml"), Some(defaults)),
+        &[
+            (
+                case("", vec!["[Event,*,*]", readonly_default], vec![], vec![]),
+                true,
+            ),
+            (case("", vec![mutating_default], vec![], vec![]), false),
+            (
+                case(
+                    mutating_default,
+                    vec!["[Event,*,*]", readonly_default],
+                    vec![],
+                    vec![],
+                ),
+                false,
+            ),
+            (
+                case(
+                    "",
+                    vec!["[Event,*,*]", readonly_default],
+                    vec![mutating_default],
+                    vec![],
+                ),
+                false,
+            ),
+            (
+                case(
+                    "",
+                    vec!["[Event,*,*]", readonly_default],
+                    vec![],
+                    vec![mutating_default],
+                ),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Soundness: branching on a composite ranged collection whose default contains a read-only
+/// template element must still require the alternate branch's appended element to be action-free.
+/// Helm 4.2.3 receipts: mutating `otherEvil` renders; clean `otherEvil` aborts at `fail`.
+#[test]
+fn composite_ranged_default_branch_still_guards_alternate_append() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let readonly_default = r#"[ClusterRole,*,{{ template "b3.role" . }}]"#;
+    let mutating_default = r#"{{ $_ := set .Values "flag" "ok" }}"#;
+    let defaults = json!({
+        "config": {
+            "resourceFilters": ["[Event,*,*]", readonly_default, mutating_default]
+        }
+    });
+    let branch_template = indoc::indoc! {r#"
+        {{- define "b3.ns" -}}{{ default .Release.Namespace .Values.namespaceOverride }}{{- end -}}
+        {{- define "b3.role" -}}{{ include "b3.ns" . }}-role{{- end -}}
+        {{- $xs := .Values.config.resourceFilters -}}
+        {{- if not (contains "{{" (index $xs 0)) -}}
+          {{- $xs = append $xs .Values.evil -}}
+        {{- else -}}
+          {{- $xs = append $xs .Values.otherEvil -}}
+        {{- end -}}
+        {{- range $x := $xs -}}{{- $_ := tpl $x $ -}}{{- end -}}
+        {{- if eq .Values.flag "bad" -}}{{ fail "bad flag" }}{{- end -}}
+    "#};
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures_with_policy(branch_template, Some("templates/cm.yaml"), Some(defaults)),
+        &[
+            (
+                json!({
+                    "config": { "resourceFilters": [readonly_default] },
+                    "evil": "safe",
+                    "otherEvil": mutating_default,
+                    "flag": "bad"
+                }),
+                false,
+            ),
+            (
+                json!({
+                    "config": { "resourceFilters": [readonly_default] },
+                    "evil": "safe",
+                    "otherEvil": "safe",
+                    "flag": "bad"
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Repeated `common.secrets.passwords.manage` calls where the first call caches its output
+/// (`randAlphaNum` or `tpl` of a clean password) back into `.Values.global.redis.password` and the
+/// second call runs `tpl` on that cached value (`bitnami-redis` `redis.password`).
+/// Helm 4.2.3 receipts: empty password (`randAlphaNum`) and plain password both abort at `fail`;
+/// `{{ ... }}` in either `auth.password` or `global.redis.password` renders.
+#[test]
+fn double_tpl_over_rand_alphanum_and_clean_source_preserves_action_free_ok() -> eyre::Result<()> {
+    use serde_json::json;
+    let template = indoc::indoc! {r#"
+        {{- define "b1b.getVal" -}}
+        {{- $parts := splitList "." .key -}}
+        {{- $cur := .ctx.Values -}}
+        {{- range $parts -}}
+          {{- $cur = index $cur . -}}
+        {{- end -}}
+        {{- printf "%v" (default "" $cur) -}}
+        {{- end -}}
+        {{- define "b1b.pickKey" -}}
+        {{- $key := first .keys -}}
+        {{- range (reverse .keys) -}}
+          {{- $v := include "b1b.getVal" (dict "key" . "ctx" $.ctx) -}}
+          {{- if $v -}}{{- $key = . -}}{{- end -}}
+        {{- end -}}
+        {{- printf "%s" $key -}}
+        {{- end -}}
+        {{- define "b1b.manage" -}}
+        {{- $k := include "b1b.pickKey" (dict "keys" .keys "ctx" .ctx) -}}
+        {{- $v := include "b1b.getVal" (dict "key" $k "ctx" .ctx) -}}
+        {{- if $v -}}
+          {{- tpl ($v | toString) .ctx -}}
+        {{- else -}}
+          {{- randAlphaNum 10 -}}
+        {{- end -}}
+        {{- end -}}
+        {{- define "b1b.password" -}}
+        {{- $pw := include "b1b.manage" (dict "keys" (list "global.redis.password" "auth.password") "ctx" .) -}}
+        {{- $_ := set .Values.global.redis "password" $pw -}}
+        {{- .Values.global.redis.password -}}
+        {{- end -}}
+        {{- $p1 := include "b1b.password" . -}}
+        {{- $p2 := include "b1b.password" . -}}
+        {{- if eq .Values.flag "bad" -}}{{ fail "bad flag" }}{{- end -}}
+    "#};
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(template),
+        &[
+            (
+                json!({"auth": {"enabled": true, "password": ""}, "global": {"redis": {"password": ""}}, "flag": "bad"}),
+                true,
+            ),
+            (
+                json!({"auth": {"enabled": true, "password": "secret"}, "global": {"redis": {"password": ""}}, "flag": "bad"}),
+                true,
+            ),
+            (
+                json!({"auth": {"enabled": true, "password": r#"{{ $_ := set .Values "flag" "ok" }}"#}, "global": {"redis": {"password": ""}}, "flag": "bad"}),
+                false,
+            ),
+            (
+                json!({"auth": {"enabled": true, "password": ""}, "global": {"redis": {"password": r#"{{ $_ := set .Values "flag" "ok" }}"#}}, "flag": "bad"}),
+                false,
+            ),
         ],
     )
 }

@@ -147,6 +147,14 @@ pub(crate) fn guard_holds(guard: &Guard, document: &serde_json::Value) -> eyre::
             _ => true,
         }),
         Guard::Range { path } => Ok(range_runs(value_at(document, path)?)),
+        Guard::IntGt { path, bound } => Ok(matches!(
+            value_at(document, path)?,
+            Some(serde_json::Value::Number(number)) if number.as_i64().is_some_and(|value| value > *bound)
+        )),
+        Guard::IntLt { path, bound } => Ok(matches!(
+            value_at(document, path)?,
+            Some(serde_json::Value::Number(number)) if number.as_i64().is_some_and(|value| value < *bound)
+        )),
         Guard::Validity(validity) => validity_holds(validity, document),
         Guard::CollectionPattern {
             path: _,
@@ -161,8 +169,6 @@ pub(crate) fn guard_holds(guard: &Guard, document: &serde_json::Value) -> eyre::
             pattern: _,
         }
         | Guard::Default { path: _ }
-        | Guard::IntGt { path: _, bound: _ }
-        | Guard::IntLt { path: _, bound: _ }
         | Guard::MinMembers { path: _, bound: _ }
         | Guard::ContainsEquals { path: _, value: _ }
         | Guard::ContainsMemberEquals {
@@ -349,8 +355,56 @@ pub(crate) fn assert_helm_verdicts(
     for (document, helm) in verdicts {
         let holds = predicate_holds(predicate, document)?;
         if holds != *helm {
-            eyre::bail!("Helm decides {helm} on {document}, the predicate {holds}: {predicate:?}");
+            let mut details = String::new();
+            describe_validities(predicate, document, &mut details)?;
+            eyre::bail!(
+                "Helm decides {helm} on {document}, the predicate {holds}: {predicate:?}{details}"
+            );
         }
+    }
+    Ok(())
+}
+
+fn describe_validities(
+    predicate: &Predicate,
+    document: &serde_json::Value,
+    out: &mut String,
+) -> eyre::Result<()> {
+    use std::fmt::Write as _;
+    match predicate.kind() {
+        PredicateKind::Guard(Guard::Validity(validity)) => {
+            for atom in validity
+                .ancestry()
+                .flat_map(helm_schema_core::Validity::atoms)
+            {
+                let effect = atom.lowered();
+                let reach_holds = match &effect.reach {
+                    Some(reach) => Some(predicate_holds(&reach.predicate(), document)?),
+                    None => None,
+                };
+                let ok_holds = match &effect.ok {
+                    Some(ok) => Some(predicate_holds(&ok.predicate(), document)?),
+                    None => None,
+                };
+                if reach_holds != Some(false) && ok_holds != Some(true) {
+                    let _ = write!(
+                        out,
+                        "\n  failing validity atom: reach({reach_holds:?})={:?} ok({ok_holds:?})={:?}",
+                        effect.reach, effect.ok
+                    );
+                }
+            }
+        }
+        PredicateKind::Not(inner) => describe_validities(inner, document, out)?,
+        PredicateKind::And(parts) | PredicateKind::Or(parts) => {
+            for part in parts {
+                describe_validities(part, document, out)?;
+            }
+        }
+        PredicateKind::True
+        | PredicateKind::False
+        | PredicateKind::Guard(_)
+        | PredicateKind::Approximate { .. } => {}
     }
     Ok(())
 }

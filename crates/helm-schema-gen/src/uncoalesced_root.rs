@@ -638,15 +638,14 @@ impl<'a> UncoalescedRootGate<'a> {
                 );
             }
         };
-        if let ConditionalGuard::Validity(head) = guard {
+        for path in guard.value_paths() {
+            collect_parent(&path, &mut paths.override_tables);
+        }
+        crate::condition_encoding::visit_guard_validities(guard, &mut |head| {
             for path in head.value_paths_ref() {
                 collect_parent(path, &mut paths.override_tables);
             }
-        } else {
-            for path in guard.value_paths() {
-                collect_parent(&path, &mut paths.override_tables);
-            }
-        }
+        });
         paths
     }
 
@@ -1013,6 +1012,9 @@ impl<'a> UncoalescedRootGate<'a> {
         let mut tables = BTreeSet::from([anchor.clone()]);
         for guard in guards {
             tables.extend(guard.value_paths().iter().filter_map(ValuesPath::parent));
+            crate::condition_encoding::visit_guard_validities(guard, &mut |head| {
+                tables.extend(head.value_paths_ref().iter().filter_map(ValuesPath::parent));
+            });
         }
         let mut paths = BTreeSet::new();
         collect_property_paths(then_value, anchor, &mut paths);
@@ -1142,17 +1144,25 @@ impl<'a> UncoalescedRootGate<'a> {
                 )
             })
         };
-        if let ConditionalGuard::Validity(head) = guard {
-            if let Some(&cached) = self.validity_overlaps_unknown.borrow().get(head) {
-                return cached;
-            }
-            let overlaps = head.value_paths_ref().iter().any(path_overlaps);
-            self.validity_overlaps_unknown
-                .borrow_mut()
-                .insert(head.clone(), overlaps);
-            return overlaps;
+        if guard.value_paths().iter().any(path_overlaps) {
+            return true;
         }
-        guard.value_paths().iter().any(path_overlaps)
+        let mut overlaps_validity = false;
+        crate::condition_encoding::visit_guard_validities(guard, &mut |head| {
+            if overlaps_validity {
+                return;
+            }
+            let cached = self.validity_overlaps_unknown.borrow().get(head).copied();
+            let overlaps = cached.unwrap_or_else(|| {
+                let overlaps = head.value_paths_ref().iter().any(path_overlaps);
+                self.validity_overlaps_unknown
+                    .borrow_mut()
+                    .insert(head.clone(), overlaps);
+                overlaps
+            });
+            overlaps_validity = overlaps;
+        });
+        overlaps_validity
     }
 
     fn guard_holds_on_floor(&self, guard: &ConditionalGuard, floor: &YamlValue) -> bool {
@@ -1987,12 +1997,11 @@ impl<'a> UncoalescedRootGate<'a> {
                 if self.guard_holds_on_floor(guard, floor) {
                     held.push(guard.clone());
                 }
-                if let ConditionalGuard::Validity(head) = guard {
+                table_paths.extend(guard.value_paths().iter().filter_map(ValuesPath::parent));
+                crate::condition_encoding::visit_guard_validities(guard, &mut |head| {
                     table_paths
                         .extend(head.value_paths_ref().iter().filter_map(ValuesPath::parent));
-                } else {
-                    table_paths.extend(guard.value_paths().iter().filter_map(ValuesPath::parent));
-                }
+                });
             }
             let held_prefix = if held.len() == canonical.len() {
                 prefix.clone()
@@ -2617,21 +2626,20 @@ fn create_guard_override_tables(
     coalesced: &Value,
     created: &mut Cow<'_, Value>,
 ) {
-    if let ConditionalGuard::Validity(head) = guard {
-        for path in head.value_paths_ref() {
-            let segments = path.segments().collect::<Vec<_>>();
-            if let Some((_, parents)) = segments.split_last() {
-                create_override_tables(created, coalesced, parents);
-            }
+    let mut create_for_path = |path: &ValuesPath| {
+        let segments = path.segments().collect::<Vec<_>>();
+        if let Some((_, parents)) = segments.split_last() {
+            create_override_tables(created, coalesced, parents);
         }
-    } else {
-        for path in guard.value_paths() {
-            let segments = path.segments().collect::<Vec<_>>();
-            if let Some((_, parents)) = segments.split_last() {
-                create_override_tables(created, coalesced, parents);
-            }
-        }
+    };
+    for path in guard.value_paths() {
+        create_for_path(&path);
     }
+    crate::condition_encoding::visit_guard_validities(guard, &mut |head| {
+        for path in head.value_paths_ref() {
+            create_for_path(path);
+        }
+    });
 }
 
 fn create_override_tables_in(document: &mut Value, coalesced: &Value, segments: &[&Segment]) {

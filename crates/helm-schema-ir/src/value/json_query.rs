@@ -35,7 +35,13 @@ pub(super) trait Fact {
     type Output;
     fn charge(&mut self, depth: usize) -> bool;
     fn unknown(&self) -> Self::Output;
-    fn examine(&mut self, value: &Value, heap: &HeapRef<'_>, depth: usize) -> Option<Self::Output>;
+    fn examine(
+        &mut self,
+        value: &Value,
+        heap: &HeapRef<'_>,
+        depth: usize,
+        excluded: &BTreeSet<String>,
+    ) -> Option<Self::Output>;
     fn key(&self, key: &str) -> Self::Output;
     fn join(&self, values: Vec<Self::Output>) -> Self::Output;
     fn select(&self, decision: &FrozenTest, yes: Self::Output, no: Self::Output) -> Self::Output;
@@ -46,11 +52,20 @@ pub(super) trait Fact {
     fn covered(
         &mut self,
         source: &FrozenValue,
+        shallow: bool,
+        excluded: &BTreeSet<String>,
         depth: usize,
         active: &mut BTreeSet<ObjectId>,
     ) -> Self::Output;
     /// [`Fact::covered`] for members read from the original input at `path`.
-    fn covered_input(&mut self, path: &ValuesPath, decoded: bool) -> Self::Output;
+    fn covered_input(
+        &mut self,
+        path: &ValuesPath,
+        decoded: bool,
+        heap: &HeapVersion,
+        excluded: &BTreeSet<String>,
+        own_fields: &BTreeSet<String>,
+    ) -> Self::Output;
     /// The answer an earlier step of this walk computed for `object` at `heap`, if kept.
     fn remembered(&self, heap: &HeapVersion, object: &ObjectId) -> Option<Self::Output>;
     /// Keeps a complete answer for `object` at `heap` for later steps of this walk.
@@ -64,16 +79,27 @@ pub(super) fn value<F: Fact>(
     active: &mut BTreeSet<ObjectId>,
     fact: &mut F,
 ) -> F::Output {
+    value_excluding(source, heap, depth, active, &BTreeSet::new(), fact)
+}
+
+pub(super) fn value_excluding<F: Fact>(
+    source: &Value,
+    heap: &HeapRef<'_>,
+    depth: usize,
+    active: &mut BTreeSet<ObjectId>,
+    excluded: &BTreeSet<String>,
+    fact: &mut F,
+) -> F::Output {
     if !fact.charge(depth) {
         return fact.unknown();
     }
-    if let Some(result) = fact.examine(source, heap, depth) {
+    if let Some(result) = fact.examine(source, heap, depth, excluded) {
         return result;
     }
     let datum = match source.node.as_ref() {
         ValueNode::Select { decision, yes, no } => {
-            let yes = value(yes, heap, depth + 1, active, fact);
-            let no = value(no, heap, depth + 1, active, fact);
+            let yes = value_excluding(yes, heap, depth + 1, active, excluded, fact);
+            let no = value_excluding(no, heap, depth + 1, active, excluded, fact);
             return fact.select(decision, yes, no);
         }
         ValueNode::Leaf(Leaf { datum, origin: _ }) => datum,
@@ -83,7 +109,7 @@ pub(super) fn value<F: Fact>(
         Datum::Map {
             target: Some(target),
             view: _,
-        } => object(target, heap, depth, active, fact),
+        } => object(target, heap, depth, active, excluded, fact),
         Datum::Sequence(sequence) => {
             let Some(children) = sequence.items() else {
                 return fact.unknown();
@@ -142,10 +168,13 @@ fn object<F: Fact>(
     source: &HeapRef<'_>,
     depth: usize,
     active: &mut BTreeSet<ObjectId>,
+    excluded: &BTreeSet<String>,
     fact: &mut F,
 ) -> F::Output {
     let heap = source.as_ref();
-    if let Some(known) = fact.remembered(heap, target) {
+    if excluded.is_empty()
+        && let Some(known) = fact.remembered(heap, target)
+    {
         return known;
     }
     let object = heap.object(target);
@@ -156,16 +185,25 @@ fn object<F: Fact>(
     if !active.insert(target.clone()) {
         return fact.unknown();
     }
+    let own_fields: BTreeSet<String> = fields.keys().cloned().collect();
     let mut results = Vec::new();
     let unwritten = match remainder {
         Remainder::Closed => None,
         Remainder::Input => Some(match heap.input_paths.get(target) {
-            Some(path) => fact.covered_input(path, false),
+            Some(path) => fact.covered_input(path, false, heap, excluded, &own_fields),
             None => fact.unknown(),
         }),
-        Remainder::Layered(layers) => {
-            Some(layers.contents(heap.input_paths.get(target), depth + 1, active, fact))
-        }
+        Remainder::Layered(layers) => Some(layers.contents(
+            &super::layers::MapContentsContext {
+                path: heap.input_paths.get(target),
+                heap,
+                excluded,
+                own_fields: &own_fields,
+            },
+            depth + 1,
+            active,
+            fact,
+        )),
         Remainder::Open | Remainder::Unknown { inputs: _ } => Some(fact.unknown()),
     };
     if let Some(unwritten) = unwritten {
@@ -176,11 +214,16 @@ fn object<F: Fact>(
         results.push(unwritten);
     }
     for (key, child) in fields.iter() {
+        if excluded.contains(key) {
+            continue;
+        }
         results.push(field(child, key, source, depth + 1, active, fact));
     }
     active.remove(target);
     let result = fact.join(results);
-    fact.remember(heap, target, &result);
+    if excluded.is_empty() {
+        fact.remember(heap, target, &result);
+    }
     result
 }
 

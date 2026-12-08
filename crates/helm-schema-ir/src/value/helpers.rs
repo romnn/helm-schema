@@ -317,7 +317,9 @@ pub(super) fn ranged_default_readonly_tpl_ok(
 ) -> Option<Predicate> {
     let mut budget = 32_usize;
     let mut branch_guards = Vec::new();
-    let member = ranged_tpl_member_within(program, &mut branch_guards, &mut budget)?;
+    let Some(member) = ranged_tpl_member_within(program, &mut branch_guards, &mut budget) else {
+        return composite_ranged_default_readonly_tpl_ok(program, action_free, state, db);
+    };
     if member.collection.segments().any(Segment::is_each_member) {
         return None;
     }
@@ -342,26 +344,11 @@ pub(super) fn ranged_default_readonly_tpl_ok(
     {
         return None;
     }
-    let readonly_defaults =
-        collect_readonly_ranged_defaults(state, db, &member, &wildcard, &branch_guards);
+    let readonly_defaults = collect_readonly_ranged_defaults(state, db, &member, &branch_guards);
     if readonly_defaults.is_empty() {
         return None;
     }
-    let safe_member = helm_schema_core::ValuePattern::AnyOf(vec![
-        helm_schema_core::ValuePattern::TemplateActionFree,
-        helm_schema_core::ValuePattern::StringEnum(readonly_defaults),
-    ]);
-    let safe_collection = helm_schema_core::ValuePattern::AnyOf(vec![
-        helm_schema_core::ValuePattern::TemplateActionFree,
-        helm_schema_core::ValuePattern::Object {
-            keys: Box::new(helm_schema_core::ValuePattern::Any),
-            values: Box::new(safe_member.clone()),
-        },
-        helm_schema_core::ValuePattern::Array {
-            prefix: Vec::new(),
-            items: Some(Box::new(safe_member)),
-        },
-    ]);
+    let safe_collection = safe_ranged_collection_pattern(readonly_defaults);
     let safe = Predicate::from(Guard::MatchesValue {
         path: member.collection,
         pattern: safe_collection.into(),
@@ -376,6 +363,170 @@ pub(super) fn ranged_default_readonly_tpl_ok(
             .predicate_memo
             .normalize(Predicate::Or(vec![action_free.clone(), safe])),
     )
+}
+
+fn safe_ranged_collection_pattern(
+    readonly_defaults: Vec<String>,
+) -> helm_schema_core::ValuePattern {
+    let safe_member = helm_schema_core::ValuePattern::AnyOf(vec![
+        helm_schema_core::ValuePattern::TemplateActionFree,
+        helm_schema_core::ValuePattern::StringEnum(readonly_defaults),
+    ]);
+    helm_schema_core::ValuePattern::AnyOf(vec![
+        helm_schema_core::ValuePattern::TemplateActionFree,
+        helm_schema_core::ValuePattern::Object {
+            keys: Box::new(helm_schema_core::ValuePattern::Any),
+            values: Box::new(safe_member.clone()),
+        },
+        helm_schema_core::ValuePattern::Array {
+            prefix: Vec::new(),
+            items: Some(Box::new(safe_member)),
+        },
+    ])
+}
+
+/// Extends `action_free` for a direct `range`/`tpl` loop over a composite sequence (`prepend`,
+/// `append`, `without`, `concat`, or a preserving loop summary) containing an unchanged input
+/// collection whose chart-authored default programs are proved read-only and `define`-free.
+fn composite_ranged_default_readonly_tpl_ok(
+    program: &Value,
+    action_free: &Predicate,
+    state: &State,
+    db: &crate::analysis_db::IrAnalysisDb,
+) -> Option<Predicate> {
+    if *action_free == Predicate::False {
+        return None;
+    }
+    let mut budget = 32_usize;
+    let source = composite_ranged_tpl_source(program, &mut budget)?;
+    if source.identity().is_some() {
+        return None;
+    }
+    let mut disjuncts = Vec::new();
+    for collection in super::text_actions::template_action_free_paths(action_free)
+        .into_iter()
+        .take(16)
+    {
+        let member_programs = db.chart_default_member_programs(&collection);
+        if member_programs.is_empty() {
+            continue;
+        }
+        let mut readonly_defaults = std::collections::BTreeSet::new();
+        for default_source in member_programs {
+            let parsed = db.parsed_source(default_source, None, "gotpl");
+            if parsed_tpl_is_read_only(&parsed, &state.namespace) {
+                readonly_defaults.insert(default_source.to_owned());
+            }
+        }
+        if readonly_defaults.is_empty() {
+            continue;
+        }
+        let mut wildcard = collection.clone();
+        wildcard.push_each_member();
+        if state
+            .heap
+            .version
+            .member_input_may_be_written(&wildcard, super::heap_snapshot::MemberRead::Contents)
+            || source
+                .heap
+                .member_input_may_be_written(&wildcard, super::heap_snapshot::MemberRead::Contents)
+        {
+            continue;
+        }
+        let unchanged = {
+            let inputs = state.heap.arena.input_objects.borrow();
+            let mut query = super::relationship::RelationshipQuery::new(
+                &inputs,
+                &state.heap.arena.predicate_memo,
+                128,
+            );
+            query.original_unchanged(&collection, &state.heap.version)
+                && query.original_unchanged(&collection, &source.heap)
+        };
+        if !unchanged {
+            continue;
+        }
+        let Some(rest_clean) =
+            super::text_actions::action_free_modulo_collection(&source.value, state, &collection)
+        else {
+            continue;
+        };
+        let safe = Predicate::from(Guard::MatchesValue {
+            path: collection,
+            pattern: safe_ranged_collection_pattern(readonly_defaults.into_iter().collect()).into(),
+        });
+        disjuncts.push(Predicate::all(vec![rest_clean, safe]));
+    }
+    if disjuncts.is_empty() {
+        return None;
+    }
+    let mut all = Vec::with_capacity(disjuncts.len() + 1);
+    all.push(action_free.clone());
+    all.extend(disjuncts);
+    Some(
+        state
+            .heap
+            .arena
+            .predicate_memo
+            .normalize(Predicate::Or(all)),
+    )
+}
+
+fn composite_ranged_tpl_source<'a>(
+    program: &'a Value,
+    budget: &mut usize,
+) -> Option<&'a super::FrozenValue> {
+    let next = budget.checked_sub(1)?;
+    *budget = next;
+    let ValueNode::Leaf(Leaf { datum, origin }) = program.node.as_ref() else {
+        return None;
+    };
+    if let Some(derivation) = &origin.derivation {
+        match &derivation.operation {
+            super::relationship::ValueOperation::Item(_) => {
+                return Some(&derivation.source);
+            }
+            super::relationship::ValueOperation::Format(
+                super::relationship::TextFormat::String | super::relationship::TextFormat::Value,
+            )
+            | super::relationship::ValueOperation::Copy => {
+                return composite_ranged_tpl_source(&derivation.source.value, budget);
+            }
+            _ => {}
+        }
+    }
+    if let super::Datum::Text(text) = datum {
+        return composite_ranged_tpl_text_source(text.term(), budget);
+    }
+    None
+}
+
+fn composite_ranged_tpl_text_source<'a>(
+    term: &'a super::text::TextTerm,
+    budget: &mut usize,
+) -> Option<&'a super::FrozenValue> {
+    let next = budget.checked_sub(1)?;
+    *budget = next;
+    match term {
+        super::text::TextTerm::Resolved { term, literal: _ } => {
+            composite_ranged_tpl_text_source(term, budget)
+        }
+        super::text::TextTerm::Capture {
+            graph,
+            strip_marker: false,
+        } => {
+            let mut inner = None;
+            for part in &graph.parts {
+                match part.content() {
+                    super::TextPart::Frozen(value) if inner.is_none() => inner = Some(&value.value),
+                    super::TextPart::Bytes(bytes) if bytes.is_empty() => {}
+                    _ => return None,
+                }
+            }
+            composite_ranged_tpl_source(inner?, budget)
+        }
+        _ => None,
+    }
 }
 
 /// Extends `action_free` for an unknown `tpl` call over a concrete input path (directly or
@@ -672,11 +823,10 @@ fn collect_readonly_ranged_defaults(
     state: &State,
     db: &crate::analysis_db::IrAnalysisDb,
     member: &RangedTplMember,
-    wildcard: &ValuesPath,
     branch_guards: &[RangedBranchGuard],
 ) -> Vec<String> {
     let mut readonly_defaults = std::collections::BTreeSet::new();
-    for (_, default_source) in db.chart_default_programs_matching(&wildcard.encode()) {
+    for default_source in db.chart_default_member_programs(&member.collection) {
         if member.yaml_serialized {
             let branch_ok = branch_guards.iter().all(|guard| {
                 matches!(guard, RangedBranchGuard::Predicate(predicate) if *predicate == Predicate::True)

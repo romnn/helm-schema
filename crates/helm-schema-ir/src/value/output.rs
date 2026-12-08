@@ -256,6 +256,17 @@ impl TextBuffer {
         self.push(TextPart::Frozen(value).into());
     }
 
+    pub(super) fn select(&mut self, decision: std::rc::Rc<super::FrozenTest>, yes: Self, no: Self) {
+        self.push(
+            TextPart::Select {
+                decision,
+                yes: std::rc::Rc::new(yes),
+                no: std::rc::Rc::new(no),
+            }
+            .into(),
+        );
+    }
+
     pub(super) fn suffix_after(&self, entry: &Self) -> Option<Self> {
         let mut parts = self.parts.iter();
         for old in &entry.parts {

@@ -45,6 +45,7 @@ struct AtomNode {
     reach: Predicate,
     exact_reach: bool,
     ok: Option<Predicate>,
+    exact_ok: bool,
     lowered: LoweredEffect,
     value_paths: Arc<BTreeSet<ValuesPath>>,
 }
@@ -101,27 +102,40 @@ impl ValidityAtom {
                 None => (None, exact_reach),
             },
         };
+        let (lowered_ok, exact_ok) = match ok.as_ref() {
+            Some(predicate) => match lower(predicate, false) {
+                Some((guard, exact)) => (Some(guard), exact),
+                None => (None, false),
+            },
+            None => (None, true),
+        };
         let lowered = LoweredEffect {
             reach: lowered_reach,
-            ok: ok
-                .as_ref()
-                .and_then(|predicate| lower(predicate, false).map(|(guard, _)| guard)),
+            ok: lowered_ok,
         };
-        Self::with_lowered(reach, exact_reach, ok, lowered)
+        Self::with_lowered(reach, exact_reach, ok, exact_ok, lowered)
     }
 
     fn with_lowered(
         reach: Predicate,
         exact_reach: bool,
         ok: Option<Predicate>,
+        exact_ok: bool,
         lowered: LoweredEffect,
     ) -> Self {
         let mut hasher = DefaultHasher::new();
         reach.hash(&mut hasher);
         exact_reach.hash(&mut hasher);
         ok.hash(&mut hasher);
+        exact_ok.hash(&mut hasher);
         let mut value_paths = reach.value_paths();
         if let Some(ok) = &ok {
+            value_paths.extend(ok.value_paths());
+        }
+        if let Some(reach) = &lowered.reach {
+            value_paths.extend(reach.value_paths());
+        }
+        if let Some(ok) = &lowered.ok {
             value_paths.extend(ok.value_paths());
         }
         let value_paths = if value_paths.is_empty() {
@@ -134,6 +148,7 @@ impl ValidityAtom {
             reach,
             exact_reach,
             ok,
+            exact_ok,
             lowered,
             value_paths,
         }))
@@ -165,6 +180,12 @@ impl ValidityAtom {
     #[must_use]
     pub fn ok(&self) -> Option<&Predicate> {
         self.0.ok.as_ref()
+    }
+
+    /// Whether the lowered [`Self::ok`] guard is exact (not under-approximated).
+    #[must_use]
+    pub fn exact_ok(&self) -> bool {
+        self.0.exact_ok
     }
 
     /// The atom's conditions as the seam encodes them.
@@ -208,6 +229,7 @@ impl ValidityAtom {
                 mapped_reach,
                 self.0.exact_reach,
                 mapped_ok,
+                self.0.exact_ok,
                 LoweredEffect {
                     reach: lowered_reach,
                     ok: lowered_ok,
@@ -873,7 +895,8 @@ impl PartialEq for ValidityAtom {
             || (self.key() == other.key()
                 && self.0.reach == other.0.reach
                 && self.0.exact_reach == other.0.exact_reach
-                && self.0.ok == other.0.ok)
+                && self.0.ok == other.0.ok
+                && self.0.exact_ok == other.0.exact_ok)
     }
 }
 
@@ -926,6 +949,7 @@ impl Ord for Validity {
                                 atom.reach().clone(),
                                 atom.exact_reach(),
                                 atom.ok().cloned(),
+                                atom.exact_ok(),
                             )
                         })
                         .collect::<Vec<_>>()

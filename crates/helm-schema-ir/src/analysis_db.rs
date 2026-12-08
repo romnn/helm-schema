@@ -631,6 +631,65 @@ impl IrAnalysisDb {
             .collect()
     }
 
+    /// Chart-authored template strings directly owned by `collection` (direct string entries of a
+    /// default sequence or mapping at `collection`).
+    pub(crate) fn chart_default_member_programs<'a>(
+        &'a self,
+        collection: &helm_schema_core::ValuesPath,
+    ) -> Vec<&'a str> {
+        let mut wildcard = collection.clone();
+        wildcard.push_each_member();
+        let mut programs: Vec<&'a str> = self
+            .chart_default_programs_matching(&wildcard.encode())
+            .into_iter()
+            .map(|(_, value)| value)
+            .collect();
+        if let Some(mut current) = self.chart_defaults.as_deref() {
+            let mut resolved = true;
+            for segment in collection.segments() {
+                let helm_schema_core::Segment::Literal(key) = segment else {
+                    resolved = false;
+                    break;
+                };
+                let Some(next) = current.as_object().and_then(|map| map.get(key)) else {
+                    resolved = false;
+                    break;
+                };
+                current = next;
+            }
+            if resolved {
+                match current {
+                    serde_json::Value::Array(items) => {
+                        for member in items {
+                            if let serde_json::Value::String(text) = member
+                                && matches!(
+                                    helm_schema_ast::contains_template_action(text),
+                                    Ok(true)
+                                )
+                            {
+                                programs.push(text.as_str());
+                            }
+                        }
+                    }
+                    serde_json::Value::Object(map) => {
+                        for member in map.values() {
+                            if let serde_json::Value::String(text) = member
+                                && matches!(
+                                    helm_schema_ast::contains_template_action(text),
+                                    Ok(true)
+                                )
+                            {
+                                programs.push(text.as_str());
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        programs
+    }
+
     /// Parses and returns the chart-authored default program for a concrete values path when it
     /// contains at least one valid Go-template action.
     pub(crate) fn chart_default_tpl_source(
