@@ -68,7 +68,6 @@ fn string_literal_comparison_binds_operand_kind_contract() {
 /// Nor does it skip a nil one, except at `has` — every other operand here
 /// must be present, so the accepted documents carry all of them.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): collection function operands bind kind contracts; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn collection_function_operands_bind_kind_contracts() {
     let src = indoc! {r#"
         apiVersion: v1
@@ -289,7 +288,6 @@ fn strict_call_in_nonempty_derived_range_keeps_outer_guards() {
 /// Pipeline syntax appends its input as the final call operand, but the
 /// runtime domain is otherwise identical to the corresponding direct call.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): pipeline calls bind collection and comparison domains; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn pipeline_calls_bind_collection_and_comparison_domains() {
     let src = indoc! {r#"
         apiVersion: v1
@@ -1122,7 +1120,6 @@ fn conditional_reassignment_without_equality_sentinel_abstains() {
 /// only to the untransformed arm; raw strings containing the stripped
 /// sentinel are exempt.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): replace chain exempts stripped sentinels from the parser domain; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn replace_chain_exempts_stripped_sentinels_from_the_parser_domain() {
     let src = indoc! {r#"
         {{- $version := .Values.image.tag | replace "latest-" "" | replace "master" "1.20.0" -}}
@@ -1517,7 +1514,6 @@ fn guarded_collection_call_keeps_skipped_falsy_operands() {
 /// raw paths carry conditional operand contracts even though an
 /// unconditional `merge` consumes the selected result.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): fallback selected collection operands are truthy scoped; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn fallback_selected_collection_operands_are_truthy_scoped() {
     let src = indoc! {r"
         apiVersion: v1
@@ -1625,7 +1621,6 @@ fn additional_collection_function_catalogs_bind_operand_domains() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): nested range has key binds inner members; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn nested_range_has_key_binds_inner_members() {
     let src = indoc! {r#"
         apiVersion: v1
@@ -1927,7 +1922,6 @@ fn range_key_prefix_scopes_member_contract_to_matching_keys() {
 /// real chart in `chart_reaudit`, where the base stays open through the
 /// chart's other serialized uses.)
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): int cast guard keeps strict operand contract alive; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn int_cast_guard_keeps_strict_operand_contract_alive() {
     let src = indoc! {r#"
         {{- if gt (int64 .Values.master.count) 0 -}}
@@ -2693,7 +2687,6 @@ fn semver_guarded_string_contract_binds_conditionally() {
 /// operand claim unconditional. A statically-true flag contributes no guard
 /// of its own, so the capture keeps exactly the ambient one.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): statically true flag operands keep short circuit operand contracts; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn statically_true_flag_operands_keep_short_circuit_operand_contracts() {
     let src = indoc! {r#"
         {{- $shouldContinue := true }}
@@ -2916,7 +2909,6 @@ fn map_parameter_calls_require_a_present_operand() {
 /// `len .Values.extraVolumes`, cilium's `index .Values.extraConfig …`,
 /// airflow's `deepCopy .Values.airflowPodAnnotations`).
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): reflection backed calls require a present operand; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn reflection_backed_calls_require_a_present_operand() {
     let src = indoc! {r#"
         apiVersion: v1
@@ -3073,7 +3065,6 @@ fn non_nilable_parameters_require_a_present_operand_in_either_form() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): live unset requires a present object operand; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn live_unset_requires_a_present_object_operand() {
     let src = indoc! {r#"
         {{- if semverCompare "<1.30.0" (printf "%d.%d.0" (semver .Capabilities.KubeVersion.Version).Major (semver .Capabilities.KubeVersion.Version).Minor) -}}

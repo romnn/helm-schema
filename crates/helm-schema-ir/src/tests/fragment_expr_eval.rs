@@ -788,7 +788,6 @@ fn nested_helper_fallback_does_not_escape_a_contradictory_caller_guard() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): wrapped nested tenant program reaches the with alternative; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn wrapped_nested_tenant_program_reaches_the_with_alternative() {
     let defines = DefineIndex::new();
     let context = crate::SymbolicIrContext::new(&defines);

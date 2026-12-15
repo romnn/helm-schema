@@ -323,7 +323,6 @@ fn fail_branches_bind_validator_requirements() {
 /// validators to the real root paths (cilium's `validate.yaml` deprecation
 /// checks), and no `AsMap` property may be fabricated.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): values asmap method digs bind root fail validators; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn values_asmap_method_digs_bind_root_fail_validators() {
     let src = indoc! {r#"
         {{- if (dig "removed" "" .Values.AsMap) }}
@@ -1486,7 +1485,6 @@ fn scalar_domain_fail_guards_lower_through_sound_subsets() {
 /// through the raw-integer subsets exactly as the inline spellings would —
 /// including the new below-bound direction.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): variable bound coercion fail guards lower through sound subsets; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn variable_bound_coercion_fail_guards_lower_through_sound_subsets() {
     let helpers = indoc! {r#"
         {{- define "controller.replicas" -}}
@@ -1614,7 +1612,6 @@ fn stringified_equality_binds_the_tostring_preimage() {
 /// a string that misses the pattern reaches `fail`, while a numeric value
 /// whose rendering matches remains valid.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): stringified pattern fail arms keep the raw string mismatch subset; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn stringified_pattern_fail_arms_keep_the_raw_string_mismatch_subset() {
     let src = indoc! {r#"
         {{- if not (regexMatch "^[0-9]+$" (toString .Values.regex)) }}
@@ -1885,7 +1882,6 @@ fn multi_test_fail_negations_lower_as_member_alternatives() {
 /// coercible non-integers (booleans, fractional floats) stay a documented
 /// sound abstention.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): int cast zero equality fails reject raw zero; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn int_cast_zero_equality_fails_reject_raw_zero() {
     let helpers = indoc! {r#"
         {{- define "repro.replicas" -}}
@@ -1949,7 +1945,6 @@ fn int_cast_zero_equality_fails_reject_raw_zero() {
 /// coerces to 0 inside the region while a successful parse past the
 /// bound escapes.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): int cast string preimages cover radix and complement lanes; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn int_cast_string_preimages_cover_radix_and_complement_lanes() {
     let src = indoc! {r#"
         {{- if gt (int64 .Values.count) 0 }}
@@ -2859,7 +2854,6 @@ fn defaulted_pipeline_and_negated_disjunction_tests_decode() {
 /// fail is cluster-dependent and must abstain, keeping the valid
 /// combination open.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): pipeline tostring gates decode in helper terminals; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn pipeline_tostring_gates_decode_in_helper_terminals() {
     let helpers = indoc! {r#"
         {{- define "repro.validate" -}}
@@ -2928,7 +2922,6 @@ fn pipeline_tostring_gates_decode_in_helper_terminals() {
 /// enabling guards retained (helm rejects the unix and portless
 /// endpoints, renders the host:port one).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): scalar dot helper terminals bind the caller argument path; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn scalar_dot_helper_terminals_bind_the_caller_argument_path() {
     let helpers = indoc! {r#"
         {{- define "repro.verifyPrefix" -}}
@@ -3063,7 +3056,6 @@ fn helper_terminals_keep_caller_guards_and_boolean_include_arms() {
 /// schema, and a configuration selecting the "external" arm keeps the
 /// gated documents dormant.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): root set literal chains decode as value dispatch guards; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn root_set_literal_chains_decode_as_value_dispatch_guards() {
     let helpers = indoc! {r#"
         {{- define "repro.mode" -}}
@@ -3668,7 +3660,6 @@ fn ranged_member_nil_strict_operands_must_be_present() {
 /// item beside its selector — a collection-level guard cannot address "this
 /// member".
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): member local guards scope member local requirements; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn member_local_guards_scope_member_local_requirements() {
     let src = indoc! {r"
         {{- range .Values.users }}
@@ -3861,7 +3852,6 @@ fn type_descriptor_over_a_truncated_default_chain_admits_every_helm_falsy_primar
 /// `TypeIs(tag, string)` for every state, rejecting `0`, `false`, `[]` and
 /// `{}`.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): default over an unresolved fallback admits every helm falsy primary; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn default_over_an_unresolved_fallback_admits_every_helm_falsy_primary() {
     for test in [r#"typeIs "string" $tag"#, r#"kindIs "string" $tag"#] {
         let source = format!(
@@ -3897,7 +3887,6 @@ fn default_over_an_unresolved_fallback_admits_every_helm_falsy_primary() {
 /// the decode through the chain alone abstained on the tail and accepted
 /// the five Helm aborts (`round8-f69x-evidence/probe/`, `final` column).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): bound default chain type descriptor keeps the truthy rejection; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn bound_default_chain_type_descriptor_keeps_the_truthy_rejection() {
     for tail in [r#""lit""#, ".Release.Namespace"] {
         let source = format!(
@@ -3965,7 +3954,6 @@ fn assert_string_type_matrix(schema: &serde_json::Value, label: &str) {
 /// tail as an opaque arm under `¬truthy(namespaceOverride)`, which the
 /// dispatch records as an omitted unknown arm.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): unresolved default fallback keeps the kyverno namespace rejection; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn unresolved_default_fallback_keeps_the_kyverno_namespace_rejection() {
     let helpers = indoc! {r#"
         {{- define "kyverno.namespace" -}}
@@ -4039,7 +4027,6 @@ fn unresolved_default_fallback_keeps_the_kyverno_namespace_rejection() {
 /// RED on 7c6a2f6e: the path-keyed decode OVERWROTE `a`'s first-occurrence
 /// branch with its terminal one, so `a: 1` (Helm aborts) was accepted.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): repeated default chain type descriptor keeps every occurrence; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn repeated_default_chain_type_descriptor_keeps_every_occurrence() {
     let source = indoc! {r#"
         {{- if ne (kindOf (.Values.a | default .Values.b | default .Values.a)) "string" -}}
@@ -4085,7 +4072,6 @@ fn repeated_default_chain_type_descriptor_keeps_every_occurrence() {
 /// (`kindof-nested`); an all-falsy chain reaches a nil `c`, whose kind is
 /// `invalid`.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): nested default chain type descriptor follows the flattened order; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn nested_default_chain_type_descriptor_follows_the_flattened_order() {
     let source = indoc! {r#"
         {{- if ne (kindOf (default .Values.c (default .Values.b .Values.a))) "string" -}}
@@ -4219,7 +4205,6 @@ fn nested_default_with_an_unknown_tail_does_not_claim_the_empty_string() {
 /// tests into `(array|null) ∧ (object|null)`, so under the toggle only null
 /// survived and the chart's own default `[]` was rejected.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): kind dispatch else fail accepts every dispatched kind; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn kind_dispatch_else_fail_accepts_every_dispatched_kind() {
     let values_yaml = indoc! {"
         enabled: false

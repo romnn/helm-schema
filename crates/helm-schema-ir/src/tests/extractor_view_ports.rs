@@ -405,7 +405,6 @@ fn range_body_uses_inherit_truthy_guard_on_destructured_source() -> eyre::Result
 /// alternative that is not itself a list must not abandon the whole exact
 /// iteration: the joined value still supplies one.
 #[test]
-#[ignore = "R3b missing mechanism: selected exact-list iteration loses a/b/c/d/e identity and joined output placement."]
 fn range_over_selected_list_iterates_each_exact_alternative() {
     let template = indoc! {r#"
         {{- $parts := splitList "." (ternary "a.b" "c.d.e" .Values.pick) -}}
@@ -444,7 +443,6 @@ fn range_over_selected_list_iterates_each_exact_alternative() {
 }
 
 #[test]
-#[ignore = "R3b missing mechanism: collection consumption survives but the serialized per-item provider placement is absent."]
 fn scalar_item_range_keeps_parent_collection_path() -> eyre::Result<()> {
     let template = indoc! {r"
         apiVersion: v1

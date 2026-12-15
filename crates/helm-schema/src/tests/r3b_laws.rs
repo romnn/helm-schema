@@ -322,7 +322,6 @@ fn serialization_before_a_write_accepts_a_string_input() -> eyre::Result<()> {
 
 /// (b) The snapshot, decoded later, still demands a string of the input.
 #[test]
-#[ignore = "target: ADR 0073 step 4 (ADR 0072 §1: a deferred serialization keeps its heap version)"]
 fn serialization_before_a_write_rejects_the_snapshotted_input() -> eyre::Result<()> {
     assert_helm_verdicts(
         &snapshot_before_write_schema()?,
@@ -796,7 +795,6 @@ fn zero_iteration_arm_accepts_any_fallback_when_members_exist() -> eyre::Result<
 
 /// (d) Zero iterations consume the fallback; members are consumed as strings.
 #[test]
-#[ignore = "target: ADR 0073 step 6 (ADR 0072 §6: zero-iteration and member transfer states)"]
 fn zero_iteration_arm_rejects_its_input_and_typed_members() -> eyre::Result<()> {
     assert_helm_verdicts(
         &range_else_schema()?,
@@ -1825,7 +1823,6 @@ fn exhausted_failure_coverage_still_rejects_the_abort() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "target: ADR 0073 step 4 effects (call reached => write-free); see designs/reviews/activation2-kyverno-direction-astra-2026-11-20.md"]
 fn kyverno_readiness_requires_a_string_image_tag() -> eyre::Result<()> {
     let testdata = test_util::workspace_testdata();
     let chart_dir = testdata.join("charts/kyverno");
@@ -1943,7 +1940,6 @@ fn an_included_write_in_a_range_body_repairs_a_later_input() -> eyre::Result<()>
 
 /// (6a-A) Without a member nothing repairs the input (receipt a2 aborts at `upper`).
 #[test]
-#[ignore = "target: ADR 0073 step 4c (a join keeps the arm an input write did not reach); the loop part is step 6a1"]
 fn a_range_without_members_leaves_a_later_input_unrepaired() -> eyre::Result<()> {
     assert_helm_verdicts(
         &include_repair_schema()?,
@@ -2102,7 +2098,6 @@ fn a_member_field_read_accepts_map_members_and_a_zero_count() -> eyre::Result<()
 /// (6a-D) A string member and a positive count abort in every transport: `.name` on a
 /// string, and on the integer members `--set count=3` yields (receipts d2, d3, d3.set).
 #[test]
-#[ignore = "target: ADR 0073 step 6a (ADR 0072 §6: kind split, members and integer arms)"]
 fn a_member_field_read_rejects_scalar_members_and_positive_counts() -> eyre::Result<()> {
     assert_helm_verdicts(
         &member_field_schema()?,
@@ -2198,7 +2193,6 @@ fn a_member_program_in_a_range_body_accepts_a_repairing_member() -> eyre::Result
 /// (6a-F) When every member program is action-free the later abort stands; the atom is
 /// closed over the members at the loop exit (receipt f1 aborts at `upper`).
 #[test]
-#[ignore = "target: ADR 0073 step 6a (ADR 0072 §5-§6: a member atom closed over the loop)"]
 fn a_plain_member_program_keeps_a_later_abort() -> eyre::Result<()> {
     assert_helm_verdicts(
         &member_tpl_schema()?,
@@ -2368,7 +2362,6 @@ fn an_earlier_member_program_accepts_a_later_repaired_member() -> eyre::Result<(
 /// (6a-J) When every member program is action-free, every member value is consumed
 /// (receipt j2 aborts at `upper`).
 #[test]
-#[ignore = "target: ADR 0073 step 6a (ADR 0072 §5-§6: preceding validity guards each iteration's reads)"]
 fn plain_member_programs_reject_an_integer_member() -> eyre::Result<()> {
     assert_helm_verdicts(
         &cross_member_repair_schema()?,
@@ -2414,7 +2407,6 @@ fn a_guarded_member_consumer_accepts_skipped_members() -> eyre::Result<()> {
 /// (6a-K) The guarded consumer is a universal implication over every member
 /// (receipts k3, k4 abort at `upper`).
 #[test]
-#[ignore = "target: ADR 0073 step 6a (ADR 0072 §6: universal guarded implications)"]
 fn a_guarded_member_consumer_rejects_any_enabled_integer_name() -> eyre::Result<()> {
     assert_helm_verdicts(
         &guarded_member_schema()?,
@@ -3409,7 +3401,6 @@ fn r3b_values(chart: &str, overrides: Value) -> eyre::Result<Value> {
 /// `commonLabels: 1.5` (`agent-services.yaml`: could not find expected ':'). Receipts
 /// `transfer/receipts-6a/s_datadog_common_labels` (5 hashes in `hashes.txt`).
 #[test]
-#[ignore = "lane C: datadog is multi-instance (Release Unknown until step 5's shared heap), its fullname arms read nameOverride, and a helper-text choice is one layout hole"]
 fn datadog_common_labels_keep_their_declared_type_after_a_lowered_serialization() -> eyre::Result<()>
 {
     assert_helm_verdicts(
@@ -3507,7 +3498,6 @@ fn labels_document(document: &Value, labels: Value) -> eyre::Result<Value> {
 }
 
 #[test]
-#[ignore = "a helper's text choice (`if` around `toYaml`) is one layout hole; laying it out arm by arm must keep partial guards first (8 helm-schema-gen regressions otherwise)"]
 fn spliced_labels_reject_every_truthy_non_mapping() -> eyre::Result<()> {
     let schema = spliced_labels_schema("commonLabels: {}\n", "helm.sh/chart: law")?;
     assert_labels_splice_verdicts(&schema, &json!({}))
@@ -3747,7 +3737,6 @@ fn a_late_layered_remainder_reaches_the_next_iteration() -> eyre::Result<()> {
 /// scalar, `trunc 63 | trimSuffix "-"` leaves it unchanged, and the splice verdicts follow
 /// (receipts `transfer/receipts-lanec3/release-{quoted,raw}`, Helm 4.2.3).
 #[test]
-#[ignore = "waiting for step 5b: needs the initial Release fields once per render"]
 fn a_quoted_release_name_peer_keeps_the_splice_verdicts() -> eyre::Result<()> {
     let schema = spliced_labels_schema(
         "commonLabels: {}\n",
@@ -3759,7 +3748,6 @@ fn a_quoted_release_name_peer_keeps_the_splice_verdicts() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "waiting for step 5b: needs the initial Release fields once per render"]
 fn a_truncated_release_name_peer_keeps_the_splice_verdicts() -> eyre::Result<()> {
     let schema = spliced_labels_schema(
         "commonLabels: {}\n",
@@ -3773,7 +3761,6 @@ fn a_truncated_release_name_peer_keeps_the_splice_verdicts() -> eyre::Result<()>
 /// The datadog fullname arm: the name joined with the chart name, truncated and trimmed as a
 /// whole, inside double quotes (receipt `transfer/receipts-lanec3/release-printf`).
 #[test]
-#[ignore = "waiting for step 5b: needs the initial Release fields once per render"]
 fn a_composed_release_name_peer_keeps_the_splice_verdicts() -> eyre::Result<()> {
     let schema = spliced_labels_schema(
         "commonLabels: {}\n",
@@ -3842,7 +3829,6 @@ fn child_raw(raw: Value) -> Value {
 /// `upper` of the written number aborts (receipts
 /// `transfer/receipts-lanec3/release-write-{direct,shallow,pick}`).
 #[test]
-#[ignore = "lane C step 3: chart instances share one Release object in Helm file order (step 5 shared heap)"]
 fn a_child_write_to_release_reaches_the_parent_read() -> eyre::Result<()> {
     for child in [
         r#"{{ $_ := set .Release "Service" .Values.raw }}"#,
@@ -3909,7 +3895,6 @@ fn an_opaque_child_program_leaves_the_release_name_unknown() -> eyre::Result<()>
 /// An action-free program writes nothing, so the parent still sees the validated name and fails
 /// (same receipt, `action-free` exit 1).
 #[test]
-#[ignore = "lane C step 3: chart instances share one Release object in Helm file order (step 5 shared heap)"]
 fn an_action_free_child_program_keeps_the_release_name() -> eyre::Result<()> {
     assert_helm_verdicts(
         &release_tpl_schema()?,
@@ -3983,7 +3968,6 @@ fn a_raw_release_namespace_keeps_the_image_verdicts() -> eyre::Result<()> {
 
 /// The installable namespace never opens a flow token, so a list registry after it still fails.
 #[test]
-#[ignore = "waiting for step 5b: needs the initial Release fields once per render"]
 fn an_initial_release_namespace_keeps_the_image_rejections() -> eyre::Result<()> {
     let none = json!({});
     for namespace in [
@@ -4063,7 +4047,6 @@ fn a_written_release_namespace_keeps_the_image_verdicts() -> eyre::Result<()> {
 /// A chart writes a member of the one Release map; the name it set before is still read after it
 /// (receipt `transfer/receipts-lanec3/release-own-write-literal-seeded`).
 #[test]
-#[ignore = "waiting for step 5b: a helper's writes to the entry Release map (unknown fields) do not yet keep a seeded name precise"]
 fn a_chart_write_to_another_release_member_keeps_the_name() -> eyre::Result<()> {
     let schema = spliced_labels_schema(
         "commonLabels: {}\n",
@@ -4156,7 +4139,6 @@ fn release_fullname_schema() -> eyre::Result<Value> {
 }
 
 #[test]
-#[ignore = "waiting for step 5b: needs the initial Release fields once per render"]
 fn a_composed_fullname_without_override_keeps_the_splice_verdicts() -> eyre::Result<()> {
     assert_labels_splice_verdicts(&release_fullname_schema()?, &json!({"nameOverride": ""}))
 }
@@ -4208,7 +4190,6 @@ fn a_whole_text_trim_does_not_apply_to_one_part() -> eyre::Result<()> {
 /// the image line that renders only for a text name is rejected exactly when the program is
 /// action-free (receipt `transfer/receipts-lanec3/tpl-same-chart-image-seeded`).
 #[test]
-#[ignore = "waiting for read-identity-preserving effects (ADR 0072 §5)"]
 fn a_same_chart_program_keeps_the_image_only_when_action_free() -> eyre::Result<()> {
     let schema = image_schema(
         "{{- $_ := set .Release \"Name\" \"law\" }}\n{{- $_ := tpl (toYaml .Values.x) $ }}\n",
@@ -4250,7 +4231,6 @@ fn a_same_chart_program_keeps_the_image_only_when_action_free() -> eyre::Result<
 /// (or widens), never as one scalar token: `kz: v` is a mapping entry (receipt
 /// `transfer/receipts-lanec3/deep-text-choice`, 70 nested arms).
 #[test]
-#[ignore = "a frozen choice whose arm is YAML text is one layout hole, so `kz: v` reads as one plain scalar (also on the line)"]
 fn a_deep_text_arm_is_not_read_as_a_scalar() -> eyre::Result<()> {
     let arms = 70;
     let mut values = String::from("k: \"\"\n");
@@ -4311,7 +4291,6 @@ fn a_release_alias_exported_by_a_child_reaches_the_parent() -> eyre::Result<()> 
 
 /// Without the alias the parent still reads Helm's service and fails (same receipt, exit 1).
 #[test]
-#[ignore = "lane C step 3: chart instances share one Release object in Helm file order (step 5 shared heap)"]
 fn without_an_exported_alias_the_parent_reads_the_initial_service() -> eyre::Result<()> {
     assert_helm_verdicts(
         &release_alias_schema()?,
@@ -4325,7 +4304,6 @@ fn without_an_exported_alias_the_parent_reads_the_initial_service() -> eyre::Res
 /// `[map[]]/`, which Helm's YAML parse rejects (receipt
 /// `transfer/receipts-lanec3/coalesce-helper-text`); printed without `with` the line is rejected.
 #[test]
-#[ignore = "the `with` test over a coalesce with a helper-text operand is partial, and layout choices drop partial guards"]
 fn a_coalesced_list_behind_a_helper_text_operand_is_rejected() -> eyre::Result<()> {
     let schema = law_schema(&[
         ("Chart.yaml", CHART),
@@ -4561,7 +4539,6 @@ fn an_enabled_packaged_writer_reaches_the_parent_read() -> eyre::Result<()> {
 
 /// Disabled, the parent alone renders and reads the initial service (same receipt, exit 1).
 #[test]
-#[ignore = "lane C: every discovered instance counts, so a disabled dependency keeps Release shared (sound, imprecise)"]
 fn a_disabled_packaged_writer_leaves_the_initial_service() -> eyre::Result<()> {
     assert_helm_verdicts(
         &disabled_writer_schema()?,
@@ -4728,7 +4705,6 @@ fn release_name_peers_keep_the_splice_acceptances() -> eyre::Result<()> {
 /// `transfer/receipts-lanec3/split-rune-yaml`: `pretty-split` and `plain-none` exit 0,
 /// `plain-split` exit 1).
 #[test]
-#[ignore = "waiting for read-identity-preserving effects (ADR 0072 §5)"]
 fn a_split_rune_keeps_an_opener_only_through_to_yaml() -> eyre::Result<()> {
     let schema = law_schema(&[
         ("Chart.yaml", CHART),
@@ -4761,7 +4737,6 @@ fn a_split_rune_keeps_an_opener_only_through_to_yaml() -> eyre::Result<()> {
 /// The `toYaml` control of [`a_split_rune_keeps_an_opener_only_through_to_yaml`]: the opener a
 /// truncated input keeps through JSON encoding fails the render (same receipt, `plain-split`).
 #[test]
-#[ignore = "waiting for read-identity-preserving effects (ADR 0072 §5)"]
 fn a_split_rune_opener_through_to_yaml_fails_the_render() -> eyre::Result<()> {
     let schema = law_schema(&[
         ("Chart.yaml", CHART),

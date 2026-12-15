@@ -431,7 +431,6 @@ fn raw_range_key_occurrence_survives_a_derived_sibling() {
 /// their strict consumers constrain collection members just like structural
 /// YAML holes do.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): block scalar range variable projects its string contract; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn block_scalar_range_variable_projects_its_string_contract() {
     let src = indoc! {r"
         apiVersion: v1

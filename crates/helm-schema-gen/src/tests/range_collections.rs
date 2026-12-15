@@ -188,7 +188,6 @@ fn destructured_range_with_len_guard_preserves_shape_erased_members() {
 /// so a total stringification widens source items without erasing a separate
 /// strict item consumer.
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): collection selection projects item conversion to source items; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn collection_selection_projects_item_conversion_to_source_items() {
     let src = indoc! {r"
         apiVersion: v1

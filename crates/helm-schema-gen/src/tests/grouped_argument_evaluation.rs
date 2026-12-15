@@ -614,7 +614,6 @@ fn named_local_selector_preserves_receiver_and_leaf_boundaries() -> eyre::Result
 
 /// A helper's dot is the evaluated call argument, including when that value is nil.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): helper dot map argument tolerates nil but rejects concrete non maps; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn helper_dot_map_argument_tolerates_nil_but_rejects_concrete_non_maps() {
     let helpers = indoc! {r#"
         {{- define "test.sortedKeys" -}}
@@ -868,7 +867,6 @@ fn exact_list_range_binding_retains_direct_member_access() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): helper range binding retains direct member access; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn helper_range_binding_retains_direct_member_access() {
     let helpers = indoc! {r#"
         {{- define "test.items" -}}
@@ -2830,7 +2828,6 @@ fn conditioned_binding_survives_a_with_header_assignment() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): range header declaration binds the iterable in else and restores the outer slot; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn range_header_declaration_binds_the_iterable_in_else_and_restores_the_outer_slot() {
     let src = indoc! {r#"
         {{- $cfg := .Values.before -}}
@@ -3118,7 +3115,6 @@ fn exact_range_continue_guards_a_post_control_escaped_batch() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): exact range break joins the complete first iteration exit; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn exact_range_break_joins_the_complete_first_iteration_exit() {
     let src = indoc! {r#"
         {{- $cfg := dict -}}
@@ -3178,7 +3174,6 @@ fn exact_range_break_joins_the_complete_first_iteration_exit() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): exact range continue joins the complete last iteration exit; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn exact_range_continue_joins_the_complete_last_iteration_exit() {
     let src = indoc! {r#"
         {{- $cfg := dict -}}

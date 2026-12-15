@@ -181,7 +181,6 @@ fn range_appended_error_accumulator_reaches_the_final_fail() {
 /// A list accumulator made nonempty by guarded `append` calls retains the
 /// exact guards when a later length check terminates rendering.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): monotone list accumulator preserves guarded fail condition; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn monotone_list_accumulator_preserves_guarded_fail_condition() {
     let src = indoc! {r#"
         Thank you for installing.
@@ -269,7 +268,6 @@ fn helper_internal_self_guarded_tpl_contract_reaches_callers() {
 /// dispatch, so the comparison decodes into the matching arms' branch
 /// conditions conjoined with the negations of the arms before them.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): tpl behind literal helper mode condition binds branch guards; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn tpl_behind_literal_helper_mode_condition_binds_branch_guards() {
     let src = indoc! {r#"
         {{- if not (has (include "app.mode" .) (list "existing-configmap" "no-config")) -}}

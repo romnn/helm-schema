@@ -1978,7 +1978,6 @@ fn temporal_wrapper_pairwise_matrix_is_monotone() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "line false rejection: the declared default asserts before an earlier tpl writer; waiting for read-identity-preserving effects (ADR 0072 §5)"]
 fn temporal_wrapper_accepts_replica_count_overwritten_by_web_annotation() -> eyre::Result<()> {
     let _guard = test_util::builder().with_tracing(false).build()?;
     let chart = "schema-emission-temporal-wrapper";

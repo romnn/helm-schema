@@ -392,7 +392,6 @@ fn istiod_constructed_tpl_selector_reaches_removed_value_fail() -> eyre::Result<
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): vault fullname override requires a string when truthy; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn vault_fullname_override_requires_a_string_when_truthy() -> eyre::Result<()> {
     assert_chart_cases(
         "vault",
@@ -787,7 +786,6 @@ fn sealed_secrets_liveness_probe_keeps_its_object_type() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): jaeger range body requires string arguments; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn jaeger_range_body_requires_string_arguments() -> eyre::Result<()> {
     assert_chart_cases(
         "jaeger",
@@ -866,7 +864,6 @@ fn nats_selected_printf_operands_require_an_image_spelling() -> eyre::Result<()>
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): velero range values and merge operands keep their domains; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn velero_range_values_and_merge_operands_keep_their_domains() -> eyre::Result<()> {
     assert_chart_cases(
         "velero",
@@ -991,7 +988,6 @@ fn surveyor_range_members_and_intermediate_secrets_are_structural() -> eyre::Res
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): harbor string comparisons reject composite operands; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn harbor_string_comparisons_reject_composite_operands() -> eyre::Result<()> {
     assert_chart_cases(
         "harbor",
@@ -1116,7 +1112,6 @@ fn kube_prometheus_stack_must_uniq_requires_a_list() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): argo cd concat rejects all non list operands; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn argo_cd_concat_rejects_all_non_list_operands() -> eyre::Result<()> {
     assert_chart_cases(
         "argo-cd",
@@ -1153,7 +1148,6 @@ fn argo_cd_concat_rejects_all_non_list_operands() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): cloudnative pg merge rejects falsy wrong kinds when live; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn cloudnative_pg_merge_rejects_falsy_wrong_kinds_when_live() -> eyre::Result<()> {
     assert_chart_cases(
         "cloudnative-pg",
@@ -1288,7 +1282,6 @@ fn postgres_operator_ui_team_elements_are_formatted_as_text() -> eyre::Result<()
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): kyverno image pull secret keys require a map; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn kyverno_image_pull_secret_keys_require_a_map() -> eyre::Result<()> {
     assert_chart_cases(
         "kyverno",
@@ -1884,7 +1877,6 @@ fn cilium_backoff_env_name_collisions_are_rejected_while_live() -> eyre::Result<
 /// users body and aborts rendering; a string hashes, and every Helm-falsy
 /// spelling escapes to the `nopass` arm through the `default ""` local.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): bitnami redis acl passwords reaching sha256sum must be strings; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn bitnami_redis_acl_passwords_reaching_sha256sum_must_be_strings() -> eyre::Result<()> {
     assert_chart_cases(
         "bitnami-redis",
@@ -1984,7 +1976,6 @@ fn kube_state_metrics_null_namespace_override_composes_to_absent_key() -> eyre::
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): nats operator executes file backed client auth template; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn nats_operator_executes_file_backed_client_auth_template() -> eyre::Result<()> {
     assert_chart_cases(
         "nats-operator",
@@ -2009,7 +2000,6 @@ fn nats_operator_executes_file_backed_client_auth_template() -> eyre::Result<()>
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): minio executes base path template partials; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn minio_executes_base_path_template_partials() -> eyre::Result<()> {
     assert_chart_cases(
         "minio",
@@ -2465,7 +2455,6 @@ fn oauth2_proxy_redis_ha_config_members_render_as_block_text() -> eyre::Result<(
 /// decode for the terminal to reach the schema (helm-verified all three
 /// ways).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): oauth2 proxy standalone redis requires a connection url; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn oauth2_proxy_standalone_redis_requires_a_connection_url() -> eyre::Result<()> {
     assert_chart_cases(
         "oauth2-proxy",
@@ -2780,7 +2769,6 @@ fn jaeger_http_route_validator_requires_a_parent_reference() -> eyre::Result<()>
 /// with `substr 0 7` before comparing against `sha256:`, so a non-string tag
 /// terminates rendering while ordinary and digest tags render.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): flux2 controller tags require substr string subjects; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn flux2_controller_tags_require_substr_string_subjects() -> eyre::Result<()> {
     assert_chart_cases(
         "flux2",
@@ -2840,7 +2828,6 @@ fn cilium_upgrade_compatibility_keeps_helm_empty_inputs_open() -> eyre::Result<(
 /// before `trunc`/`contains`, and reads `namespaceOverride` only inside its
 /// own truthy `if`; Helm-empty overrides substitute or skip and render.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): cloudnative pg override fallbacks keep helm empty inputs open; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn cloudnative_pg_override_fallbacks_keep_helm_empty_inputs_open() -> eyre::Result<()> {
     assert_chart_cases(
         "cloudnative-pg",
@@ -4394,7 +4381,6 @@ fn airflow_rerooted_worker_lanes_bind_layered_provider_payloads() -> eyre::Resul
 /// (`helm template --kube-version 1.29.0` fails with "requires
 /// Kubernetes >= 1.35") — the capabilities-semver lane binds it.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): vault mode dispatch binds httproute and redundancy zone fails; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn vault_mode_dispatch_binds_httproute_and_redundancy_zone_fails() -> eyre::Result<()> {
     assert_chart_cases(
         "vault",
@@ -4451,7 +4437,6 @@ fn vault_mode_dispatch_binds_httproute_and_redundancy_zone_fails() -> eyre::Resu
 /// while a pre-1.14 override turns every dashboard document off exactly
 /// (helm-verified each way).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): kube prometheus stack dashboard gates decode the version policy; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn kube_prometheus_stack_dashboard_gates_decode_the_version_policy() -> eyre::Result<()> {
     assert_chart_cases(
         "kube-prometheus-stack",
@@ -4485,7 +4470,6 @@ fn kube_prometheus_stack_dashboard_gates_decode_the_version_policy() -> eyre::Re
 /// `defaultRules.create: false` escape keeps every spelling open — all
 /// polarities verified under `helm template`.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): kube prometheus stack dig subjects bind the even null contract; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn kube_prometheus_stack_dig_subjects_bind_the_even_null_contract() -> eyre::Result<()> {
     assert_chart_cases(
         "kube-prometheus-stack",

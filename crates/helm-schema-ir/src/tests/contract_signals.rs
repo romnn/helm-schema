@@ -2106,7 +2106,6 @@ fn unconditional_iterable_requirement() -> Vec<helm_schema_core::ContractRequire
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): range under root rebinding with keeps the plain range contract; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn range_under_root_rebinding_with_keeps_the_plain_range_contract() -> eyre::Result<()> {
     // Helm's root context always carries its built-in objects, so
     // `with $dot := .` never gates its body (falco `services.yaml`).
@@ -2145,7 +2144,6 @@ fn range_under_root_rebinding_with_keeps_the_plain_range_contract() -> eyre::Res
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): range under dollar rebinding with keeps the plain range contract; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn range_under_dollar_rebinding_with_keeps_the_plain_range_contract() -> eyre::Result<()> {
     let signals = signals_for_template(indoc! {r"
         {{- with $root := $ }}
@@ -2237,7 +2235,6 @@ fn signals_with_helpers(helpers: &str, source: &str) -> ContractSchemaSignals {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): range under list packed root with keeps the plain range contract; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn range_under_list_packed_root_with_keeps_the_plain_range_contract() -> eyre::Result<()> {
     // zabbix `zabbix.postgresAccess.variables`: the helper rebinds the
     // packed root with `with index . 1`, which never gates its body.
@@ -2267,7 +2264,6 @@ fn range_under_list_packed_root_with_keeps_the_plain_range_contract() -> eyre::R
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): range inside included define keeps iterable domain; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn range_inside_included_define_keeps_iterable_domain() -> eyre::Result<()> {
     let signals = signals_with_helpers(
         indoc! {r#"

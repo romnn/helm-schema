@@ -1649,7 +1649,6 @@ fn short_circuit_calls_scope_later_runtime_failures_to_execution() -> eyre::Resu
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): truth only locals drive short circuit execution; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn truth_only_locals_drive_short_circuit_execution() {
     let result = observe(
         "{{ $shouldContinue := true }}",

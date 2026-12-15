@@ -124,13 +124,11 @@ fn an_aliased_values_program_reaches_the_later_read() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "target: write-free reach scoped to the objects the argument reaches (read-effect footprint); the chain scopes an effect to its instance, so a detached context still taints the read"]
 fn a_detached_values_program_leaves_the_later_read() -> eyre::Result<()> {
     assert_context_laws(r#"(dict "Values" (dict))"#, false)
 }
 
 #[test]
-#[ignore = "target: write-free reach scoped to the objects the argument reaches (read-effect footprint); the chain scopes an effect to its instance, so a deep copy still taints the read"]
 fn a_copied_context_program_leaves_the_later_read() -> eyre::Result<()> {
     assert_context_laws("(deepCopy .)", false)
 }
@@ -178,7 +176,6 @@ fn a_comparison_after_the_program_reads_its_repair() -> eyre::Result<()> {
 
 /// Writes to a fresh local map never reach the receiver, however many there are.
 #[test]
-#[ignore = "target: write-free reach scoped to the objects the argument reaches (read-effect footprint); the detached program still taints the read"]
 fn many_disjoint_writes_keep_the_original_receiver() -> eyre::Result<()> {
     let setters = (0..530).fold(String::new(), |mut setters, index| {
         let _ = write!(
@@ -368,7 +365,6 @@ fn a_copied_context_program_keeps_the_affinity_failure_when_inert() -> eyre::Res
 }
 
 #[test]
-#[ignore = "target: write-free reach scoped to the objects the argument reaches (read-effect footprint); a copied context still taints the later read"]
 fn a_copied_context_program_cannot_repair_the_affinity() -> eyre::Result<()> {
     assert_cases(
         &karpenter_defaults(),
