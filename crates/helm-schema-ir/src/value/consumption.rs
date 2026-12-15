@@ -1150,7 +1150,7 @@ impl State {
             activation: Vec::new(),
             scope: condition.requirement_scope(),
             scope_identity: condition.requirement_identity(),
-            binder: self.loops.clone(),
+            binder: self.body_loops(),
         });
     }
 

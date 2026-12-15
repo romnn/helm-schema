@@ -749,7 +749,7 @@ pub(crate) struct State {
     namespace: Rc<namespace::Namespace>,
     invocations: history::History<ExecutedInvocationRecord>,
     invocation_records_complete: bool,
-    loops: Vec<LoopId>,
+    loops: Vec<LoopFrame>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -782,6 +782,19 @@ enum FrameBoundary {
 struct LoopId {
     call: u64,
     ordinal: u64,
+}
+
+/// One active `{{ range }}` region on [`State::loops`].
+///
+/// Go's `text/template` (`walkRange`) installs `errBreak` recovery around the whole `range` node
+/// (both body and `else`), while `errContinue` recovery lives only inside each body iteration.
+/// Keeping both frames on one stack lets `break` target the innermost `range` (body or `else`),
+/// `continue` and loop binders target enclosing bodies (`!in_else`), and helper calls save and
+/// restore the full stack atomically.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+struct LoopFrame {
+    id: LoopId,
+    in_else: bool,
 }
 
 #[derive(Clone, Debug)]

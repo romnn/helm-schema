@@ -146,7 +146,7 @@ impl LoopPass {
                 &[],
                 &live,
                 &condition,
-                &entry.loops,
+                &entry.body_loops(),
             );
             recorded = true;
             // The exact failure already belongs to the loop's entry proof.
@@ -303,9 +303,7 @@ fn input_member_pass(
             entry,
             &collection,
             // An enclosing range can bind a different key of the same collection.
-            entry
-                .loops
-                .is_empty()
+            (!entry.in_loop_body())
                 .then(|| super::scalar_value::ScalarContent::RangeKey(collection.clone())),
         )
     } else {
@@ -527,7 +525,7 @@ fn enter_range_iteration(
         bind_range(&mut state, name, entry_value.clone(), bindings.assignment);
     }
     if let Some(id) = id {
-        state.loops.push(id);
+        state.loops.push(super::LoopFrame { id, in_else: false });
     }
     state
 }
@@ -658,8 +656,14 @@ impl Executor<'_> {
                         );
                     }
                     ActionKind::Break | ActionKind::Continue => {
-                        if let Some(id) = exit.state.loops.last().copied() {
-                            exit.flow = if matches!(action.kind, ActionKind::Break) {
+                        let is_break = matches!(action.kind, ActionKind::Break);
+                        let target = if is_break {
+                            exit.state.break_target()
+                        } else {
+                            exit.state.continue_target()
+                        };
+                        if let Some(id) = target {
+                            exit.flow = if is_break {
                                 Flow::Break(id)
                             } else {
                                 Flow::Continue(id)
@@ -929,11 +933,12 @@ impl Executor<'_> {
                         continue;
                     }
                 };
+                let id = state.loop_id(bindings.body.start as u64);
                 if entries.is_empty() {
-                    results.extend(self.range_else(program, boundaries, state));
+                    results.extend(self.range_else(program, boundaries, state, id));
                     continue;
                 }
-                let Some(id) = state.loop_id(opener.span.start as u64) else {
+                let Some(id) = id else {
                     results.extend(normal(state, Value::unknown()));
                     continue;
                 };
@@ -981,7 +986,9 @@ impl Executor<'_> {
                     );
                 }
                 exit.state.enter_scope(Some(entry.value.clone()));
-                exit.state.loops.push(id);
+                exit.state
+                    .loops
+                    .push(super::LoopFrame { id, in_else: false });
                 let body_exits = self.window(
                     program,
                     Window {
@@ -1074,6 +1081,7 @@ impl Executor<'_> {
                         program,
                         boundaries,
                         state.fork(Rc::clone(enter), false),
+                        id,
                     ));
                 }
                 Some(pass)
@@ -1107,6 +1115,7 @@ impl Executor<'_> {
                         program,
                         boundaries,
                         entry_state.fork(Rc::clone(&test), false),
+                        id,
                     ));
                 }
                 entry_state = entry_state.fork(test, true);
@@ -1335,23 +1344,39 @@ impl Executor<'_> {
         &self,
         program: &Program<'_>,
         boundaries: &[TemplateAction],
-        state: State,
+        mut state: State,
+        id: Option<super::LoopId>,
     ) -> Vec<Exit> {
-        if let Some((branch, end)) = boundaries
+        let Some((branch, end)) = boundaries
             .split_first()
             .and_then(|(branch, rest)| rest.last().map(|end| (branch, end)))
-        {
-            self.window(
-                program,
-                Window {
-                    start: branch.span.end,
-                    end: end.span.start,
-                },
-                normal(state, Value::nil()),
-            )
-        } else {
-            normal(state, Value::nil())
+        else {
+            return normal(state, Value::nil());
+        };
+        if let Some(id) = id {
+            state.loops.push(super::LoopFrame { id, in_else: true });
         }
+        let mut exits = self.window(
+            program,
+            Window {
+                start: branch.span.end,
+                end: end.span.start,
+            },
+            normal(state, Value::nil()),
+        );
+        for exit in &mut exits {
+            if id.is_some() {
+                exit.state.loops.pop();
+            }
+            if let Flow::Break(target) = exit.flow
+                && Some(target) == id
+            {
+                exit.flow = Flow::Normal(Normal {
+                    value: Value::nil(),
+                });
+            }
+        }
+        exits
     }
 }
 

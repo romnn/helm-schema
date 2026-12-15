@@ -1340,7 +1340,7 @@ impl State {
     ) {
         let frozen = self.heap.freeze(value);
         let condition = super::output::RuntimeCondition::at_requirement(self);
-        let binder = self.loops.clone();
+        let binder = self.body_loops();
         self.record_frozen_requirement(&frozen, live, operation, &condition, &binder);
     }
 

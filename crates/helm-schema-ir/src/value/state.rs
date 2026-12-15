@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use super::{
-    Consumption, DecisionEdge, Frame, FrameBoundary, FrozenTest, Heap, LoopId, State, Value,
+    Consumption, DecisionEdge, Frame, FrameBoundary, FrozenTest, Heap, LoopFrame, LoopId, State,
+    Value,
 };
 use crate::losses::lost;
 
@@ -35,7 +36,7 @@ pub(super) struct ContinuationKey {
     frame: Option<u64>,
     calls: Vec<super::CallKey>,
     namespace: super::namespace::NamespaceId,
-    loops: Vec<LoopId>,
+    loops: Vec<LoopFrame>,
 }
 
 /// How [`State::write_opaque_tpl`] handles the heap after an unknown `tpl` call.
@@ -341,6 +342,38 @@ impl State {
                 FrameBoundary::Call(call) => Some(LoopId { call, ordinal }),
                 FrameBoundary::Lexical => None,
             })
+    }
+
+    /// Enclosing `range` bodies (excluding `range ... else` frames) for binders and loop keys.
+    pub(super) fn body_loops(&self) -> Vec<LoopId> {
+        self.loops
+            .iter()
+            .filter(|frame| !frame.in_else)
+            .map(|frame| frame.id)
+            .collect()
+    }
+
+    /// Whether execution is dynamically inside at least one `range` body (matching Go's
+    /// `text/template/parse` `rangeDepth > 0` check for `break`/`continue`).
+    pub(super) fn in_loop_body(&self) -> bool {
+        self.loops.iter().any(|frame| !frame.in_else)
+    }
+
+    /// Loop frame targeted by `{{ break }}`: the innermost `range` (body or `else`), provided
+    /// execution is dynamically inside at least one enclosing `range` body.
+    pub(super) fn break_target(&self) -> Option<LoopId> {
+        self.in_loop_body()
+            .then(|| self.loops.last().map(|frame| frame.id))
+            .flatten()
+    }
+
+    /// Loop frame targeted by `{{ continue }}`: the innermost enclosing `range` body.
+    pub(super) fn continue_target(&self) -> Option<LoopId> {
+        self.loops
+            .iter()
+            .rev()
+            .find(|frame| !frame.in_else)
+            .map(|frame| frame.id)
     }
 
     fn opaque_tpl_action_free(

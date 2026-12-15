@@ -8352,3 +8352,148 @@ fn regex_replacement_folds_sanitized_chart_metadata() -> eyre::Result<()> {
     }
     Ok(())
 }
+
+/// Real Helm 4.2.3 receipts `repro_inner_break_ok`, `repro_outer_empty_rejects_int_s`,
+/// `symbolic_empty_inner_break`, and `symbolic_nil_inner_break`: `break` in an inner empty
+/// `range`'s `else` exits only the inner `range`, keeping `$ok = true` so `.Values.s` is not
+/// constrained when `.Values.m` is non-empty.
+#[test]
+fn nested_empty_range_else_break_accepts_helm_valid_doc() -> eyre::Result<()> {
+    let literal_break = template_law_schema(
+        indoc! {r#"
+            m:
+              - 1
+            s: "ok"
+        "#},
+        &[
+            indoc! {r"
+                {{- $ok := false -}}
+                {{- range .Values.m -}}
+                  {{- range list -}}{{- else -}}{{- break -}}{{- end -}}
+                  {{- $ok = true -}}
+                {{- end -}}
+                {{- if not $ok -}}{{- upper .Values.s -}}{{- end -}}
+            "},
+            CONFIG_MAP,
+            indoc! {"
+                data:
+                  ok: {{ $ok | quote }}
+            "},
+        ],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &literal_break,
+        &[(
+            "repro_inner_break_ok: inner empty else break keeps $ok=true so upper .Values.s never runs",
+            json!({ "m": [1], "s": 7 }),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &literal_break,
+        &[(
+            "repro_outer_empty_rejects_int_s: empty outer leaves $ok=false so upper 7 aborts",
+            json!({ "m": [], "s": 7 }),
+        )],
+        false,
+    )?;
+
+    let symbolic_break = template_law_schema(
+        indoc! {r#"
+            m:
+              - 1
+            inner: []
+            s: "ok"
+        "#},
+        &[
+            indoc! {r"
+                {{- $ok := false -}}
+                {{- range .Values.m -}}
+                  {{- range $.Values.inner -}}{{- else -}}{{- break -}}{{- end -}}
+                  {{- $ok = true -}}
+                {{- end -}}
+                {{- if not $ok -}}{{- upper .Values.s -}}{{- end -}}
+            "},
+            CONFIG_MAP,
+            indoc! {"
+                data:
+                  ok: {{ $ok | quote }}
+            "},
+        ],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &symbolic_break,
+        &[
+            (
+                "symbolic_empty_inner_break: empty inner else break still sets $ok=true",
+                json!({ "m": [1], "inner": [], "s": 7 }),
+            ),
+            (
+                "symbolic_nil_inner_break: nil inner else break still sets $ok=true",
+                json!({ "m": [1], "inner": null, "s": 7 }),
+            ),
+            (
+                "symbolic non-empty inner sets $ok=true",
+                json!({ "m": [1], "inner": [9], "s": 7 }),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &symbolic_break,
+        &[(
+            "empty outer leaves $ok=false so upper 7 aborts",
+            json!({ "m": [], "inner": [], "s": 7 }),
+        )],
+        false,
+    )
+}
+
+/// Real Helm 4.2.3 receipts `symbolic_else_continue_keeps_ok_false_rejects_int_s` and
+/// `symbolic_else_continue_nonempty_sets_ok_true_accepts_int_s`: `continue` in an inner empty
+/// `range`'s `else` advances the outer `range`, leaving `$ok = false` and enforcing `upper .Values.s`.
+#[test]
+fn nested_empty_range_else_continue_keeps_outer_guard() -> eyre::Result<()> {
+    let symbolic_continue = template_law_schema(
+        indoc! {r#"
+            m:
+              - 1
+            inner: []
+            s: "ok"
+        "#},
+        &[
+            indoc! {r"
+                {{- $ok := false -}}
+                {{- range .Values.m -}}
+                  {{- range $.Values.inner -}}{{- else -}}{{- continue -}}{{- end -}}
+                  {{- $ok = true -}}
+                {{- end -}}
+                {{- if not $ok -}}{{- upper .Values.s -}}{{- end -}}
+            "},
+            CONFIG_MAP,
+            indoc! {"
+                data:
+                  ok: {{ $ok | quote }}
+            "},
+        ],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &symbolic_continue,
+        &[(
+            "symbolic_else_continue_nonempty_sets_ok_true_accepts_int_s: non-empty inner avoids else continue",
+            json!({ "m": [1], "inner": [9], "s": 7 }),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &symbolic_continue,
+        &[(
+            "symbolic_else_continue_keeps_ok_false_rejects_int_s: empty inner else continue skips $ok=true so upper 7 aborts",
+            json!({ "m": [1], "inner": [], "s": 7 }),
+        )],
+        false,
+    )
+}

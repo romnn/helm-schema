@@ -4,7 +4,7 @@ use std::rc::Rc;
 use super::eval::{Executor, normal};
 use super::namespace::{Namespace, TemplateLookup, TemplateResolution};
 use super::{
-    AbortReason, CallKey, CallOutcome, Execution, Exit, Flow, Invocation, Leaf, LoopId, Origin,
+    AbortReason, CallKey, CallOutcome, Execution, Exit, Flow, Invocation, Leaf, LoopFrame, Origin,
     ScalarType, State, TextBuffer, Value, ValueNode,
 };
 use crate::analysis_db::{ParsedProgram, ParsedTemplateSource};
@@ -23,7 +23,7 @@ struct CallerFrame {
     program: u64,
     namespace: Rc<Namespace>,
     output: TextBuffer,
-    loops: Vec<LoopId>,
+    loops: Vec<LoopFrame>,
 }
 
 enum HelperTarget {

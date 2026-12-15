@@ -642,3 +642,193 @@ fn a_first_pass_render_keeps_serialized_use_after_a_terminal_exit() {
             && read.values_path == helm_schema_core::ValuesPath::parse("labels")
     }));
 }
+
+/// Real Helm 4.2.3 receipts `repro_inner_break_ok`, `symbolic_empty_inner_break`,
+/// `symbolic_nil_inner_break`, and `repro_outer_empty_rejects_int_s`: `break` inside an inner
+/// empty `range`'s `else` exits only the inner `range`, so the outer loop body still runs.
+#[test]
+fn nested_empty_range_else_break_does_not_exit_outer_loop() -> eyre::Result<()> {
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    let exact = indoc! {r#"
+        {{- $ok := false -}}
+        {{- range list 1 -}}
+          {{- range list -}}{{- else -}}{{- break -}}{{- end -}}
+          {{- $ok = true -}}
+        {{- end -}}
+        {{- if not $ok -}}{{- fail "outer broke early" -}}{{- end -}}
+        {{- $ok -}}
+    "#};
+    sim_assert_eq!(have: text(exact), want: vec![Some("true".to_owned())]);
+
+    let literal_inner = indoc! {r#"
+        {{- $ok := false -}}
+        {{- range .Values.m -}}
+          {{- range list -}}{{- else -}}{{- break -}}{{- end -}}
+          {{- $ok = true -}}
+        {{- end -}}
+        {{- if not $ok -}}{{- fail "outer empty" -}}{{- end -}}
+    "#};
+    let guard = execute_document(literal_inner, None, &db).abort_predicate();
+    for (doc, aborts) in [
+        (serde_json::json!({ "m": [1] }), false),
+        (serde_json::json!({ "m": [] }), true),
+    ] {
+        let observed = crate::tests::guard_oracle::predicate_holds(&guard, &doc)?;
+        sim_assert_eq!(have: observed, want: aborts, "literal inner with {doc}");
+    }
+
+    let symbolic_inner = indoc! {r#"
+        {{- $ok := false -}}
+        {{- range .Values.m -}}
+          {{- range $.Values.inner -}}{{- else -}}{{- break -}}{{- end -}}
+          {{- $ok = true -}}
+        {{- end -}}
+        {{- if not $ok -}}{{- fail "outer empty" -}}{{- end -}}
+    "#};
+    let guard = execute_document(symbolic_inner, None, &db).abort_predicate();
+    for (doc, aborts) in [
+        (serde_json::json!({ "m": [1], "inner": [] }), false),
+        (serde_json::json!({ "m": [1], "inner": null }), false),
+        (serde_json::json!({ "m": [1], "inner": [9] }), false),
+        (serde_json::json!({ "m": [], "inner": [] }), true),
+    ] {
+        let observed = crate::tests::guard_oracle::predicate_holds(&guard, &doc)?;
+        sim_assert_eq!(have: observed, want: aborts, "symbolic inner with {doc}");
+    }
+    Ok(())
+}
+
+/// Real Helm 4.2.3 receipts `trace_inner_else_break`, `trace_inner_else_continue`,
+/// `symbolic_adjacent_ranges_*`, and `symbolic_body_break_else_*`: `break` exits the inner `range`
+/// while `continue` advances the enclosing `range`, including when nested ranges are adjacent.
+#[test]
+fn nested_empty_range_else_break_vs_continue_output() {
+    for (source, expected) in [
+        (
+            r"{{- range list 1 2 }}A{{- range list }}{{- else }}B{{- break }}{{- end }}D{{- end }}E",
+            "ABDABDE",
+        ),
+        (
+            r"{{- range list 1 2 }}A{{- range list }}{{- else }}B{{- continue }}{{- end }}D{{- end }}E",
+            "ABABE",
+        ),
+        (
+            r"{{- range list 1 2 }}{{- range list }}{{- else }}B{{- break }}{{- end }}D{{- end }}E",
+            "BDBDE",
+        ),
+        (
+            r"{{- range list 1 2 }}{{- range list }}{{- else }}B{{- continue }}{{- end }}D{{- end }}E",
+            "BBE",
+        ),
+        (
+            r"{{- $inner := fromJsonArray `[]` -}}{{- range list 1 2 }}A{{- range $inner }}{{- else }}B{{- break }}{{- end }}D{{- end }}E",
+            "ABDABDE",
+        ),
+        (
+            r"{{- $inner := fromJson `{}` -}}{{- range list 1 2 }}A{{- range $inner }}{{- else }}B{{- break }}{{- end }}D{{- end }}E",
+            "ABDABDE",
+        ),
+        (
+            r"{{- $inner := fromJson `null` -}}{{- range list 1 2 }}A{{- range $inner }}{{- else }}B{{- break }}{{- end }}D{{- end }}E",
+            "ABDABDE",
+        ),
+        (
+            r"{{- $inner := fromJsonArray `[]` -}}{{- range list 1 2 }}A{{- range $inner }}{{- else }}B{{- continue }}{{- end }}D{{- end }}E",
+            "ABABE",
+        ),
+        (
+            r"{{- $inner := list 9 10 -}}{{- range list 1 2 }}A{{- range $inner }}X{{- break }}{{- else }}B{{- break }}{{- end }}D{{- end }}E",
+            "AXDAXDE",
+        ),
+        (
+            r"{{- $inner := list 9 10 -}}{{- range list 1 2 }}A{{- range $inner }}X{{- break }}{{- else }}B{{- continue }}{{- end }}D{{- end }}E",
+            "AXDAXDE",
+        ),
+    ] {
+        sim_assert_eq!(have: text(source), want: vec![Some(expected.to_owned())], "{source}");
+    }
+
+    // Invalid top-level `else` `break`/`continue` (Go parse error `outside {{range}}`) must not
+    // fabricate a clean loop exit: it invalidates and falls through instead of skipping the rest
+    // of the `else` arm.
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    for invalid in [
+        r"{{ range list }}{{ else }}{{ break }}{{ fail `after` }}{{ end }}",
+        r"{{ range list }}{{ else }}{{ continue }}{{ fail `after` }}{{ end }}",
+    ] {
+        let execution = execute_document(invalid, None, &db);
+        assert!(
+            execution
+                .exits
+                .iter()
+                .all(|exit| !matches!(exit.flow, Flow::Break(_) | Flow::Continue(_))),
+            "top-level invalid control flow must not leak loop flow: {invalid}"
+        );
+        sim_assert_eq!(have: execution.abort_predicate(), want: Predicate::True, "{invalid}");
+    }
+}
+
+/// Real Helm 4.2.3 receipts `double_nested_else_{break,continue}` and
+/// `nonempty_range_inside_else_{break_then_break,continue_then_continue}`: nested `else` frames
+/// follow stack discipline for `break` and skip all `else` frames for `continue`.
+#[test]
+fn double_nested_empty_range_else_break_and_continue_stack_discipline() {
+    for (source, expected) in [
+        (
+            r"{{- range list 1 2 }}A{{- range list }}{{- else }}B{{- range list }}{{- else }}C{{- break }}{{- end }}D{{- end }}E{{- end }}F",
+            "ABCDEABCDEF",
+        ),
+        (
+            r"{{- range list 1 2 }}A{{- range list }}{{- else }}B{{- range list }}{{- else }}C{{- continue }}{{- end }}D{{- end }}E{{- end }}F",
+            "ABCABCF",
+        ),
+        (
+            r"{{- range list 1 2 }}A{{- range list }}{{- else }}B{{- range list 1 2 }}X{{- break }}{{- end }}C{{- break }}{{- end }}D{{- end }}E",
+            "ABXCDABXCDE",
+        ),
+        (
+            r"{{- range list 1 2 }}A{{- range list }}{{- else }}B{{- range list 1 2 }}X{{- continue }}{{- end }}C{{- continue }}{{- end }}D{{- end }}E",
+            "ABXXCABXXCE",
+        ),
+    ] {
+        sim_assert_eq!(have: text(source), want: vec![Some(expected.to_owned())], "{source}");
+    }
+}
+
+/// Real Helm 4.2.3 receipts `helper_inside_else_{break,continue}` and
+/// `helper_with_own_range_inside_else_break`: helper calls inside a nested `range`'s `else`
+/// execute with an empty loop stack and restore the caller's body and `else` frames atomically.
+#[test]
+fn helper_call_inside_nested_range_else_preserves_caller_loop_frames() {
+    let mut defines = DefineIndex::new();
+    defines.add_file_source(
+        "chart/templates/_helpers.tpl",
+        indoc! {r#"
+            {{- define "h" -}}H{{- end -}}
+            {{- define "hr" -}}{{- range list 1 2 }}K{{- break }}{{- end -}}{{- end -}}
+        "#},
+    );
+    let db = IrAnalysisDb::new(&defines);
+    for (source, expected) in [
+        (
+            r#"{{- range list 1 2 }}A{{- range list }}{{- else }}{{- include "h" . -}}{{- break }}{{- end }}D{{- end }}E"#,
+            "AHDAHDE",
+        ),
+        (
+            r#"{{- range list 1 2 }}A{{- range list }}{{- else }}{{- include "h" . -}}{{- continue }}{{- end }}D{{- end }}E"#,
+            "AHAHE",
+        ),
+        (
+            r#"{{- range list 1 2 }}A{{- range list }}{{- else }}{{- include "hr" . -}}B{{- break }}{{- end }}D{{- end }}E"#,
+            "AKBDAKBDE",
+        ),
+    ] {
+        let execution = execute_document(source, Some("chart/templates/test.yaml"), &db);
+        sim_assert_eq!(have: execution.abort_predicate(), want: Predicate::False, "{source}");
+        let texts: Vec<Option<String>> = execution
+            .text()
+            .map(|(_, value)| value.exact_text())
+            .collect();
+        sim_assert_eq!(have: texts, want: vec![Some(expected.to_owned())], "{source}");
+    }
+}

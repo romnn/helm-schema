@@ -1991,7 +1991,7 @@ impl super::State {
                 source_path: source_path.map(str::to_owned),
                 condition: slot.condition,
                 value: value.clone(),
-                consumption_binder: self.loops.clone(),
+                consumption_binder: self.body_loops(),
                 plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
                 rendered,
             });
