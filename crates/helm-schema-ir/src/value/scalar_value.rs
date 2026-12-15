@@ -4,6 +4,8 @@
 //! truthiness, equality, pattern matching, and semantic-version comparison
 //! all consume one typed representation.
 
+use std::borrow::Cow;
+
 use helm_schema_core::PredicateMemo;
 
 /// Exact scalar content carried by a canonical value leaf.
@@ -13,7 +15,7 @@ pub(crate) enum ScalarContent {
     Literal(helm_schema_core::GuardValue),
     /// A string restricted by a full-match language and byte-length bounds.
     StringDomain {
-        pattern: &'static str,
+        pattern: Cow<'static, str>,
         min_bytes: usize,
         max_bytes: usize,
     },

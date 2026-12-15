@@ -585,7 +585,11 @@ impl Query<'_> {
         if let Some(derivation) = value.operation_preimage()
             && let Some(shape) = self.derived_string(derivation, depth)
         {
-            return shape;
+            return if self.prefix_only {
+                shape
+            } else {
+                refine_with_leaf_domain(value, shape)
+            };
         }
         let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
             return TextShape::unknown();
@@ -1932,6 +1936,42 @@ impl ActionContents<'_, '_, '_> {
         }
         TruthCondition::Unknown
     }
+}
+
+fn refine_with_leaf_domain(value: &Value, shape: TextShape) -> TextShape {
+    if let ValueNode::Leaf(Leaf {
+        datum:
+            Datum::Scalar {
+                go_type: _,
+                content:
+                    Some(ScalarContent::StringDomain {
+                        pattern,
+                        min_bytes,
+                        max_bytes,
+                    }),
+            },
+        origin: _,
+    }) = value.node.as_ref()
+    {
+        refine_text_shape_with_domain(shape, string_domain_shape(pattern, *min_bytes, *max_bytes))
+    } else {
+        shape
+    }
+}
+
+fn refine_text_shape_with_domain(mut base: TextShape, domain: TextShape) -> TextShape {
+    let pick = |current: TruthCondition, refined: TruthCondition| match refined {
+        TruthCondition::Exact(pred) if pred == Predicate::True || pred == Predicate::False => {
+            TruthCondition::Exact(pred)
+        }
+        _ => current,
+    };
+    base.opener = pick(base.opener, domain.opener);
+    base.brace = pick(base.brace, domain.brace);
+    base.starts = pick(base.starts, domain.starts);
+    base.ends = pick(base.ends, domain.ends);
+    base.empty = pick(base.empty, domain.empty);
+    base
 }
 
 fn string_domain_shape(pattern: &str, min_bytes: usize, max_bytes: usize) -> TextShape {

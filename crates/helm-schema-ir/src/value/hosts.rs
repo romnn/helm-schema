@@ -323,7 +323,9 @@ pub(super) fn release(state: &mut State, initial_fields: bool) -> Value {
         let name = Value::scalar(
             ScalarType::String,
             Some(super::scalar_value::ScalarContent::StringDomain {
-                pattern: r"[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*",
+                pattern: std::borrow::Cow::Borrowed(
+                    r"[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*",
+                ),
                 min_bytes: 1,
                 max_bytes: 53,
             }),
@@ -335,7 +337,9 @@ pub(super) fn release(state: &mut State, initial_fields: bool) -> Value {
                 Value::scalar(
                     ScalarType::String,
                     Some(super::scalar_value::ScalarContent::StringDomain {
-                        pattern: helm_schema_core::RELEASE_NAMESPACE_PATTERN,
+                        pattern: std::borrow::Cow::Borrowed(
+                            helm_schema_core::RELEASE_NAMESPACE_PATTERN,
+                        ),
                         min_bytes: helm_schema_core::RELEASE_NAMESPACE_MIN_BYTES,
                         max_bytes: helm_schema_core::RELEASE_NAMESPACE_MAX_BYTES,
                     }),

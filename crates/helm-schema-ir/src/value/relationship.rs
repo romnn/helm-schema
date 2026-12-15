@@ -3569,7 +3569,13 @@ impl<'a> RelationshipQuery<'a, '_> {
             content: Some(ScalarContent::StringDomain { pattern, .. }),
         } = datum
         {
-            return lexical_domain(pattern, query);
+            let preimage = lexical_domain(pattern, query);
+            if preimage.exact
+                || preimage.matched != Predicate::False
+                || preimage.unmatched != Predicate::False
+            {
+                return preimage;
+            }
         }
         if let Datum::Scalar {
             go_type: _,

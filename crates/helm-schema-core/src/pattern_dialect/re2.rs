@@ -1,7 +1,9 @@
 use super::{PatternCache, memoized_pattern};
 
 thread_local! {
-    static CONVERTED: PatternCache<String> = PatternCache::default();
+    static CONVERTED_ECMA: PatternCache<String> = PatternCache::default();
+    static CONVERTED_RUST_ANCHORED: PatternCache<String> = PatternCache::default();
+    static CONVERTED_RUST_UNANCHORED: PatternCache<String> = PatternCache::default();
 }
 
 const MAX_REPEAT: u32 = 1000;
@@ -9,6 +11,12 @@ const MAX_GROUP_DEPTH: u8 = 64;
 const MAX_SOURCE_BYTES: usize = 4096;
 const MAX_EXPANDED_BYTES: usize = 1_000_000;
 const LINE_START: &str = r"(?:^|\n)";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TargetDialect {
+    Ecma,
+    RustUtf8 { allow_anchors: bool },
+}
 
 /// Parses the shared subset of Go regexp and ECMA-262 and returns its portable spelling.
 ///
@@ -19,30 +27,72 @@ pub fn re2_to_ecma_pattern(source: &str) -> Option<String> {
     if source.len() > MAX_SOURCE_BYTES {
         return None;
     }
-    CONVERTED.with(|cache| memoized_pattern(cache, source, convert))
+    CONVERTED_ECMA.with(|cache| {
+        memoized_pattern(cache, source, |source| convert(source, TargetDialect::Ecma))
+    })
 }
 
-fn convert(source: &str) -> Option<String> {
+/// Parses the supported Go RE2 subset and returns its equivalent Rust UTF-8 regex spelling
+/// (`unicode(true).utf8(true)`, `crlf(false)`).
+///
+/// When `allow_anchors` is `false`, leading `^` and trailing `$` are rejected so the returned
+/// spelling contains no anchors or look-arounds. Inline flags such as `(?m)`, `(?s)`, and `(?i)`
+/// always abstain. Returns `None` for any syntax outside this subset.
+#[must_use]
+pub(crate) fn re2_to_rust_pattern(source: &str, allow_anchors: bool) -> Option<String> {
+    if source.len() > MAX_SOURCE_BYTES {
+        return None;
+    }
+    let cache = if allow_anchors {
+        &CONVERTED_RUST_ANCHORED
+    } else {
+        &CONVERTED_RUST_UNANCHORED
+    };
+    cache.with(|cache| {
+        memoized_pattern(cache, source, |source| {
+            convert(source, TargetDialect::RustUtf8 { allow_anchors })
+        })
+    })
+}
+
+fn convert(source: &str, dialect: TargetDialect) -> Option<String> {
     let mut parser = Parser {
         source,
         output: String::with_capacity(source.len()),
+        dialect,
     };
-    let multiline = parser.eat("(?m)");
-    let anchored = if parser.eat(LINE_START) || multiline && parser.eat("^") {
-        parser.output.push_str(LINE_START);
-        true
-    } else if parser.eat("^") {
-        parser.output.push('^');
-        true
-    } else {
-        false
+    let (multiline, anchored) = match dialect {
+        TargetDialect::Ecma => {
+            let multiline = parser.eat("(?m)");
+            let anchored = if parser.eat(LINE_START) || multiline && parser.eat("^") {
+                parser.output.push_str(LINE_START);
+                true
+            } else if parser.eat("^") {
+                parser.output.push('^');
+                true
+            } else {
+                false
+            };
+            (multiline, anchored)
+        }
+        TargetDialect::RustUtf8 { allow_anchors } => {
+            let anchored = allow_anchors && parser.eat("^");
+            if anchored {
+                parser.output.push('^');
+            }
+            (false, anchored)
+        }
     };
     let (expression, alternative) = parser.expression(0)?;
     // Counted expansion stays below Go's regexp compiler limit.
     if source.len() * usize::try_from(expression.copies).ok()? > MAX_EXPANDED_BYTES {
         return None;
     }
-    let end_anchor = parser.eat("$");
+    let allow_end_anchor = match dialect {
+        TargetDialect::Ecma => true,
+        TargetDialect::RustUtf8 { allow_anchors } => allow_anchors,
+    };
+    let end_anchor = allow_end_anchor && parser.eat("$");
     if !parser.source.is_empty()
         || end_anchor && multiline
         || alternative && (anchored || end_anchor)
@@ -58,6 +108,7 @@ fn convert(source: &str) -> Option<String> {
 struct Parser<'a> {
     source: &'a str,
     output: String,
+    dialect: TargetDialect,
 }
 
 #[derive(Clone, Copy)]
@@ -131,7 +182,7 @@ impl Parser<'_> {
         ) {
             let atom = self.atom(depth)?;
             let repeat = self.repeat();
-            let piece = repeated(atom, repeat)?;
+            let piece = repeated(atom, repeat, self.dialect)?;
             if expression.nonempty_wide_run && piece.nonempty_wide_run {
                 return None;
             }
@@ -433,7 +484,7 @@ fn count(source: &str) -> Option<(u32, &str)> {
     ))
 }
 
-fn repeated(atom: Atom, repeat: Repeat) -> Option<Expression> {
+fn repeated(atom: Atom, repeat: Repeat, dialect: TargetDialect) -> Option<Expression> {
     let Repeat { min, max, counted } = repeat;
     if max.is_some_and(|max| max < min) {
         return None;
@@ -444,19 +495,25 @@ fn repeated(atom: Atom, repeat: Repeat) -> Option<Expression> {
         } => Expression::EMPTY,
         Atom::CharacterClass {
             admits_astral: true,
-        } => {
-            // These classes accept every astral scalar and both surrogate halves.
-            // An unbounded run can consume either representation.
-            (max.is_none() && min <= 1).then_some(())?;
-            Expression {
-                copies: 1,
-                nonempty_wide_run: min == 1,
+        } => match dialect {
+            TargetDialect::Ecma => {
+                // These classes accept every astral scalar and both surrogate halves.
+                // An unbounded run can consume either representation.
+                (max.is_none() && min <= 1).then_some(())?;
+                Expression {
+                    copies: 1,
+                    nonempty_wide_run: min == 1,
+                }
             }
-        }
+            TargetDialect::RustUtf8 { .. } => Expression::EMPTY,
+        },
         Atom::Group(expression) => {
             // Surrogate halves split across runs can move into the one run that
             // requires a character, or into either nullable run.
-            if expression.nonempty_wide_run && max.is_none_or(|max| max > 1) {
+            if dialect == TargetDialect::Ecma
+                && expression.nonempty_wide_run
+                && max.is_none_or(|max| max > 1)
+            {
                 return None;
             }
             expression

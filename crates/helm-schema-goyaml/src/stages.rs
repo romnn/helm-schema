@@ -2,6 +2,8 @@
 
 mod quote_print;
 
+pub use quote_print::is_print;
+
 /// Recognizes the Unicode whitespace predicate used by Go's `strings.TrimSpace`.
 ///
 /// Ports Go `unicode/graphic.go:128` (`IsSpace`).
@@ -117,7 +119,7 @@ impl Quote {
             '\r' => output.push_str("\\r"),
             '\t' => output.push_str("\\t"),
             '\u{000b}' => output.push_str("\\v"),
-            ch if quote_print::is_print(ch) => output.push(ch),
+            ch if is_print(ch) => output.push(ch),
             ch => append_escape(&mut output, ch),
         }
         output

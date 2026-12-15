@@ -675,7 +675,7 @@ fn input_descriptor(
     let number = Value::scalar(
         super::ScalarType::String,
         Some(super::scalar_value::ScalarContent::StringDomain {
-            pattern: "^(?:float64|int64)$",
+            pattern: std::borrow::Cow::Borrowed("^(?:float64|int64)$"),
             min_bytes: 5,
             max_bytes: 7,
         }),

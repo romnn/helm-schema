@@ -413,6 +413,41 @@ struct MaterializedPrefix {
     reference: Arc<SchemaNode>,
 }
 
+#[derive(Clone)]
+struct EncodedValidityBlock {
+    node_key: u64,
+    effective_len: usize,
+    prefix: SchemaNode,
+    top_block: SchemaNode,
+    jump: Option<u64>,
+}
+
+#[derive(Clone)]
+enum EncodedValidityNode {
+    Empty,
+    False,
+    NonEmpty(Arc<EncodedValidityBlock>),
+}
+
+impl EncodedValidityNode {
+    fn prefix_schema(&self) -> SchemaNode {
+        match self {
+            Self::Empty => SchemaNode::all_of(Vec::new()),
+            Self::False => SchemaNode::foreign(Value::Bool(false)),
+            Self::NonEmpty(block) => {
+                let EncodedValidityBlock {
+                    node_key: _,
+                    effective_len: _,
+                    prefix,
+                    top_block: _,
+                    jump: _,
+                } = block.as_ref();
+                prefix.clone()
+            }
+        }
+    }
+}
+
 /// One projection's condition encodings and private Boolean definitions.
 #[derive(Default)]
 pub(crate) struct ConditionFragmentCache {
@@ -446,8 +481,11 @@ pub(crate) struct ConditionFragmentCache {
     pattern_schemas_by_ptr: AHashMap<usize, (Arc<ValuePattern>, Option<Value>)>,
     /// Pointer fast path for whether a shared `Arc<ValuePattern>` encodes without JSON allocation.
     pattern_encodable_by_ptr: AHashMap<usize, (Arc<ValuePattern>, bool)>,
-    /// The reference to each analysis-validity node's definition, by encoding context.
-    validity_nodes: AHashMap<(u64, ContextId), SchemaNode>,
+    /// Cached analysis-validity nodes as a persistent binary-indexed (Fenwick) prefix DAG, by
+    /// encoding context.
+    validity_nodes: AHashMap<(u64, ContextId), EncodedValidityNode>,
+    /// Monotonic ordinal for generated `helm-validity-*` definitions.
+    validity_definition_count: usize,
     /// The reference to each analysis-validity atom's definition, by encoding context; `None`
     /// where a widening position leaves the atom out.
     validity_atoms: AHashMap<(u64, ContextId), Option<SchemaNode>>,
@@ -888,12 +926,17 @@ impl ConditionFragmentCache {
     /// One reference to the definition of an analysis-validity node (ADR 0072 §2), built with
     /// its anchors' and atoms' definitions the first time the node is encoded in this context.
     ///
-    /// A node's definition is `allOf[anchor, atoms…]` and an atom's is `anyOf[not reach, ok]`;
-    /// every node references one anchor, so a validator visits each definition once. Narrowing
-    /// positions (terminal clauses, exact decision tests) need a definition that implies the
-    /// node: a condition that does not encode drops out of the `anyOf`, and an atom with neither
-    /// part is `false`. A widening position needs one the node implies: an atom whose reach is
-    /// inexact or whose parts do not both encode is left out.
+    /// Prefix conjunctions over the ancestry are encoded as a persistent binary-indexed (Fenwick)
+    /// DAG: each non-empty node at 1-indexed effective length `len` builds an aligned trailing
+    /// block of size `2^tz` (`tz = len.trailing_zeros()`) and conjoins it with the prefix at
+    /// `len - 2^tz`. Every atom in the ancestry is visited once and maximum `$ref` depth stays
+    /// `O(log N)` instead of `O(N)`, preventing recursive Draft-07 validators from overflowing
+    /// their call stack on long validity chains.
+    ///
+    /// Narrowing positions (terminal clauses, exact decision tests) need a definition that implies
+    /// the node: a condition that does not encode drops out of the `anyOf`, and an atom with
+    /// neither part is `false`. A widening position needs one the node implies: an atom whose
+    /// reach is inexact or whose parts do not both encode is left out.
     fn validity_fragment(
         &mut self,
         validity: &helm_schema_core::Validity,
@@ -913,31 +956,122 @@ impl ConditionFragmentCache {
             .cloned()
             .collect::<Vec<_>>();
         for node in pending.into_iter().rev() {
-            let mut parts = node
-                .anchor()
-                .map(|anchor| self.validity_nodes.get(&(anchor.key(), context)).cloned())
-                .map_or(Some(Vec::new()), |anchor| anchor.map(|anchor| vec![anchor]))?;
-            if !parts.iter().any(SchemaNode::is_false_schema) {
-                for atom in node.atoms() {
-                    parts.extend(self.validity_atom(atom, ancestor, values, absence, polarity));
-                }
-            }
-            parts.retain(|part| !part.is_empty_schema());
-            let reference = if parts.iter().any(SchemaNode::is_false_schema) {
-                SchemaNode::foreign(Value::Bool(false))
-            } else if parts.len() < 2 {
-                SchemaNode::all_of(parts)
-            } else {
-                let ordinal = self.validity_nodes.len();
-                self.define_condition(
-                    "helm-validity-",
-                    ordinal,
-                    SchemaNode::all_of(parts).into_value(),
-                )
+            let anchor_state = match node.anchor() {
+                Some(anchor) => Some(self.validity_nodes.get(&(anchor.key(), context))?.clone()),
+                None => None,
             };
-            self.validity_nodes.insert((node.key(), context), reference);
+            let (prev_len, prev_key) = match &anchor_state {
+                Some(EncodedValidityNode::False) => {
+                    self.validity_nodes
+                        .insert((node.key(), context), EncodedValidityNode::False);
+                    continue;
+                }
+                None | Some(EncodedValidityNode::Empty) => (0_usize, None),
+                Some(EncodedValidityNode::NonEmpty(block)) => {
+                    let EncodedValidityBlock {
+                        node_key,
+                        effective_len,
+                        prefix: _,
+                        top_block: _,
+                        jump: _,
+                    } = block.as_ref();
+                    (*effective_len, Some(*node_key))
+                }
+            };
+            let mut atom_parts = Vec::with_capacity(node.atoms().len());
+            for atom in node.atoms() {
+                atom_parts.extend(self.validity_atom(atom, ancestor, values, absence, polarity));
+            }
+            atom_parts.retain(|part| !part.is_empty_schema());
+            if atom_parts.iter().any(SchemaNode::is_false_schema) {
+                self.validity_nodes
+                    .insert((node.key(), context), EncodedValidityNode::False);
+                continue;
+            }
+            if atom_parts.is_empty() {
+                let inherited = anchor_state.unwrap_or(EncodedValidityNode::Empty);
+                self.validity_nodes.insert((node.key(), context), inherited);
+                continue;
+            }
+            let encoded = self.encode_nonempty_validity_node(
+                node.key(),
+                context,
+                prev_len,
+                prev_key,
+                atom_parts,
+            )?;
+            self.validity_nodes.insert((node.key(), context), encoded);
         }
-        self.validity_nodes.get(&(validity.key(), context)).cloned()
+        self.validity_nodes
+            .get(&(validity.key(), context))
+            .map(EncodedValidityNode::prefix_schema)
+    }
+
+    fn encode_nonempty_validity_node(
+        &mut self,
+        node_key: u64,
+        context: ContextId,
+        prev_len: usize,
+        prev_key: Option<u64>,
+        atom_parts: Vec<SchemaNode>,
+    ) -> Option<EncodedValidityNode> {
+        let effective_len = prev_len + 1;
+        let trailing_zeros = effective_len.trailing_zeros();
+        let mut left_blocks = Vec::with_capacity(trailing_zeros as usize);
+        let mut cursor = prev_key;
+        for _ in 0..trailing_zeros {
+            let left_key = cursor?;
+            let EncodedValidityNode::NonEmpty(block) =
+                self.validity_nodes.get(&(left_key, context))?
+            else {
+                return None;
+            };
+            let EncodedValidityBlock {
+                node_key: _,
+                effective_len: _,
+                prefix: _,
+                top_block,
+                jump,
+            } = block.as_ref();
+            left_blocks.push(top_block.clone());
+            cursor = *jump;
+        }
+        left_blocks.reverse();
+        let top_block = if left_blocks.is_empty() {
+            if atom_parts.len() < 2 {
+                SchemaNode::all_of(atom_parts)
+            } else {
+                self.define_validity(SchemaNode::all_of(atom_parts))
+            }
+        } else {
+            left_blocks.extend(atom_parts);
+            self.define_validity(SchemaNode::all_of(left_blocks))
+        };
+        let prefix = match cursor {
+            None => top_block.clone(),
+            Some(jump_key) => {
+                let jump_prefix = self
+                    .validity_nodes
+                    .get(&(jump_key, context))?
+                    .prefix_schema();
+                self.define_validity(SchemaNode::all_of(vec![jump_prefix, top_block.clone()]))
+            }
+        };
+        Some(EncodedValidityNode::NonEmpty(Arc::new(
+            EncodedValidityBlock {
+                node_key,
+                effective_len,
+                prefix,
+                top_block,
+                jump: cursor,
+            },
+        )))
+    }
+
+    fn define_validity(&mut self, body: SchemaNode) -> SchemaNode {
+        let ordinal = self.validity_definition_count;
+        self.validity_definition_count += 1;
+        self.define_condition("helm-validity-", ordinal, body.into_value())
     }
 
     /// The reference to one validity atom's definition in this context, or `None` where a
@@ -1049,7 +1183,7 @@ impl ConditionFragmentCache {
     ) -> SchemaNode {
         let name = loop {
             let name = format!("{stem}{ordinal}");
-            if self.reserved.insert(name.clone()) {
+            if !self.definitions.contains_key(&name) && self.reserved.insert(name.clone()) {
                 break name;
             }
             ordinal += 1;

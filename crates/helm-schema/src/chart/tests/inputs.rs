@@ -427,3 +427,21 @@ fn review_array_collision_schema_accepts_every_winner() -> eyre::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn chart_metadata_uses_go_printable_runes() -> eyre::Result<()> {
+    let chart = indoc! {r#"
+        apiVersion: v2
+        name: "r\u200boot"
+        version: 0.1.0
+        description: "a\t\u00a0\u202fb\u200b\u00ad\u0001\ue000é!"
+        annotations: {sample: "a\u200bb"}
+    "#};
+    let charts = snapshot(&[("Chart.yaml", chart)])?;
+    let root = charts.first().ok_or_eyre("root chart")?;
+    let metadata = root.files.metadata();
+    sim_assert_eq!(have: metadata["name"].as_str(), want: Some("root"));
+    sim_assert_eq!(have: metadata["description"].as_str(), want: Some("a   bé!"));
+    sim_assert_eq!(have: metadata["annotations"]["sample"].as_str(), want: Some("a\u{200b}b"));
+    Ok(())
+}

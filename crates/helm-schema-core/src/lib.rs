@@ -17,6 +17,7 @@ mod provenance;
 mod provider_origin;
 mod provider_schema_fragment;
 mod provider_schema_use;
+mod regex_replace_domain;
 mod release_namespace;
 mod requirement_dag;
 mod requirement_guard;
@@ -61,6 +62,10 @@ pub use provider_schema_fragment::{
     ProviderSchemaFragment, ProviderSchemaSource, ProviderSourceFragment,
 };
 pub use provider_schema_use::ProviderSchemaUse;
+pub use regex_replace_domain::{
+    AsciiStringTransform, RegexReplaceDomain, regex_replace_constant, regex_replace_output_domain,
+    transform_string_domain,
+};
 pub use release_namespace::{
     RELEASE_NAMESPACE_MAX_BYTES, RELEASE_NAMESPACE_MIN_BYTES, RELEASE_NAMESPACE_PATTERN,
     is_release_namespace,

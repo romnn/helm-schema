@@ -259,7 +259,7 @@ fn transfer_random_string(input: TransferInput<'_>, state: &mut State) -> Value 
     Value::scalar(
         super::ScalarType::String,
         Some(super::scalar_value::ScalarContent::StringDomain {
-            pattern,
+            pattern: std::borrow::Cow::Borrowed(pattern),
             min_bytes: 0,
             max_bytes: usize::MAX,
         }),
@@ -2191,7 +2191,7 @@ impl DecodeSnapshot<'_> {
                     let kind = Value::scalar(
                         super::ScalarType::String,
                         Some(super::scalar_value::ScalarContent::StringDomain {
-                            pattern: "array|bool|number|string",
+                            pattern: std::borrow::Cow::Borrowed("array|bool|number|string"),
                             min_bytes: 4,
                             max_bytes: 6,
                         }),
@@ -2998,34 +2998,18 @@ fn transfer_string_transform(input: TransferInput<'_>, state: &State) -> Value {
         );
     }
     if function == "trim" {
-        if matches!(
-            last.node.as_ref(),
-            ValueNode::Select {
-                decision: _,
-                yes: _,
-                no: _,
-            }
-        ) && let Some(folded) =
-            apply_string_edit_to_constants(&last, &|text| Some(text.trim().to_owned()), &mut 64)
-        {
-            return folded.with_influences(influences, lost!(flat TextEdit));
-        }
-        let value = scalar_text(&last).map_or_else(
-            || {
-                Value::scalar(super::ScalarType::String, None)
-                    .with_influences(influences, lost!(flat TextEdit))
-            },
-            |text| Value::string(text.trim()),
-        );
-        return value.derived(
-            state.heap.freeze(&last),
-            super::relationship::ValueOperation::Trim,
-        );
+        return transfer_trim(&last, influences, state);
     }
-    let transform = if function == "upper" {
-        super::relationship::TextTransform::Upper
+    let (transform, case_transform) = if function == "upper" {
+        (
+            super::relationship::TextTransform::Upper,
+            helm_schema_core::AsciiStringTransform::Upper,
+        )
     } else {
-        super::relationship::TextTransform::Lower
+        (
+            super::relationship::TextTransform::Lower,
+            helm_schema_core::AsciiStringTransform::Lower,
+        )
     };
     if matches!(
         last.node.as_ref(),
@@ -3034,7 +3018,8 @@ fn transfer_string_transform(input: TransferInput<'_>, state: &State) -> Value {
             yes: _,
             no: _,
         }
-    ) && let Some(folded) = apply_case_transform_to_select(&last, &transform, state)
+    ) && let Some(folded) =
+        apply_case_transform_to_select(&last, &transform, case_transform, state)
     {
         return folded.with_influences(influences, lost!(flat TextEdit));
     }
@@ -3042,7 +3027,8 @@ fn transfer_string_transform(input: TransferInput<'_>, state: &State) -> Value {
         .and_then(|text| transform.apply(&text, 64 * 1024))
         .map_or_else(
             || {
-                Value::scalar(super::ScalarType::String, None)
+                let domain = transform_leaf_string_domain(&last, case_transform);
+                Value::scalar(super::ScalarType::String, domain)
                     .with_influences(influences, lost!(flat TextEdit))
             },
             |text| Value::string(&text),
@@ -3051,6 +3037,96 @@ fn transfer_string_transform(input: TransferInput<'_>, state: &State) -> Value {
             state.heap.freeze(&last),
             super::relationship::ValueOperation::Text(transform),
         )
+}
+
+fn transfer_trim(
+    last: &Value,
+    influences: BTreeSet<helm_schema_core::ValuesPath>,
+    state: &State,
+) -> Value {
+    if matches!(
+        last.node.as_ref(),
+        ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        }
+    ) {
+        if let Some(folded) =
+            apply_string_edit_to_constants(last, &|text| Some(text.trim().to_owned()), &mut 64)
+        {
+            return folded.with_influences(influences, lost!(flat TextEdit));
+        }
+        let mut simplified = false;
+        let mapped = map_select_value(last, &mut 7, &mut |leaf| {
+            let (value, hit) = apply_trim_leaf(leaf, state);
+            simplified |= hit;
+            value
+        });
+        if let Some(mapped) = mapped
+            && simplified
+        {
+            return mapped;
+        }
+    }
+    let (value, _) = apply_trim_leaf(last, state);
+    if scalar_text(last).is_some() {
+        value
+    } else {
+        value.with_influences(influences, lost!(flat TextEdit))
+    }
+}
+
+fn apply_trim_leaf(leaf: &Value, state: &State) -> (Value, bool) {
+    let frozen = state.heap.freeze(leaf);
+    if let Some(text) = scalar_text(leaf) {
+        let mut value = Value::string(text.trim());
+        let leaf_inputs = leaf.inputs();
+        if !leaf_inputs.is_empty() {
+            value = value.with_influences(leaf_inputs, lost!(flat TextEdit));
+        }
+        return (
+            value.derived(frozen, super::relationship::ValueOperation::Trim),
+            true,
+        );
+    }
+    let domain = transform_leaf_string_domain(leaf, helm_schema_core::AsciiStringTransform::Trim);
+    let simplified = domain.is_some();
+    (
+        Value::scalar(super::ScalarType::String, domain)
+            .with_influences(leaf.inputs(), lost!(flat TextEdit))
+            .derived(frozen, super::relationship::ValueOperation::Trim),
+        simplified,
+    )
+}
+
+fn transform_leaf_string_domain(
+    leaf: &Value,
+    transform: helm_schema_core::AsciiStringTransform<'_>,
+) -> Option<super::scalar_value::ScalarContent> {
+    let ValueNode::Leaf(Leaf {
+        datum:
+            Datum::Scalar {
+                go_type: super::ScalarType::String,
+                content:
+                    Some(super::scalar_value::ScalarContent::StringDomain {
+                        pattern,
+                        min_bytes,
+                        max_bytes,
+                    }),
+            },
+        origin: _,
+    }) = leaf.node.as_ref()
+    else {
+        return None;
+    };
+    let domain =
+        helm_schema_core::transform_string_domain(pattern, *min_bytes, *max_bytes, transform)?;
+    Some(super::scalar_value::ScalarContent::StringDomain {
+        pattern: std::borrow::Cow::Owned(domain.pattern),
+        min_bytes: domain.min_bytes,
+        max_bytes: domain.max_bytes,
+    })
 }
 
 fn transfer_print(input: TransferInput<'_>, state: &State) -> Value {
@@ -3187,6 +3263,7 @@ fn map_selected_leaves(
 fn apply_case_transform_to_select(
     value: &Value,
     transform: &super::relationship::TextTransform,
+    case_transform: helm_schema_core::AsciiStringTransform<'_>,
     state: &State,
 ) -> Option<Value> {
     map_selected_leaves(
@@ -3213,8 +3290,9 @@ fn apply_case_transform_to_select(
                     }),
                 }
             ) {
+                let domain = transform_leaf_string_domain(leaf, case_transform);
                 return Some(
-                    Value::scalar(super::ScalarType::String, None)
+                    Value::scalar(super::ScalarType::String, domain)
                         .with_influences(origin.influences.clone(), lost!(flat TextEdit))
                         .derived(
                             state.heap.freeze(leaf),
@@ -3420,7 +3498,7 @@ fn printf_string_with_budget(value: &Value, state: &State, remaining: &mut usize
             super::ScalarType::String,
             // A map prints `map[...]` and a nonempty slice `[...]`.
             Some(super::scalar_value::ScalarContent::StringDomain {
-                pattern: r"(?:map)?\[[\s\S]*",
+                pattern: std::borrow::Cow::Borrowed(r"(?:map)?\[[\s\S]*"),
                 min_bytes: 2,
                 max_bytes: usize::MAX,
             }),
@@ -3484,7 +3562,9 @@ fn printf_string_scalar_mismatch(
             &Value::scalar(
                 super::ScalarType::String,
                 Some(super::scalar_value::ScalarContent::StringDomain {
-                    pattern: r"(?:bool=(?:true|false)|(?:float64|int|int64|uint64)=[0-9A-Za-z.+-]+)",
+                    pattern: std::borrow::Cow::Borrowed(
+                        r"(?:bool=(?:true|false)|(?:float64|int|int64|uint64)=[0-9A-Za-z.+-]+)",
+                    ),
                     min_bytes: 5,
                     max_bytes: usize::MAX,
                 }),
@@ -3506,7 +3586,7 @@ fn printf_string_scalar_mismatch(
 }
 
 fn transfer_text_edit(input: TransferInput<'_>, state: &State) -> Value {
-    use super::relationship::{TextTransform, ValueOperation};
+    use super::relationship::TextTransform;
     let transform = match (input.function, input.first.constant()) {
         ("trunc", Some(GuardValue::Int(length))) => TextTransform::Truncate(*length),
         ("trimSuffix", Some(GuardValue::String(suffix))) => {
@@ -3527,26 +3607,15 @@ fn transfer_text_edit(input: TransferInput<'_>, state: &State) -> Value {
         }
         _ => return Value::influenced(input.influences, lost!(flat TextEdit)),
     };
-    let apply_leaf = |leaf: &Value| {
-        let frozen = state.heap.freeze(leaf);
-        let text = scalar_text(leaf).and_then(|text| transform.apply(&text, 64 * 1024));
-        if text.is_none() && edit_keeps_every_spelling(&transform, &frozen.value) {
-            // The whole operand is the result: its own choices, parts and provenance stay intact.
-            return (leaf.clone(), true);
-        }
-        let simplified = text.is_some();
-        let value = text.map_or_else(
-            || {
-                Value::scalar(super::ScalarType::String, None)
-                    .with_influences(leaf.inputs(), lost!(flat TextEdit))
-            },
-            |text| Value::string(&text),
-        );
-        (
-            value.derived(frozen, ValueOperation::Text(transform.clone())),
-            simplified,
-        )
+    let Some(ascii_transform) = text_edit_ascii_transform(&transform) else {
+        return Value::influenced(input.influences, lost!(flat TextEdit));
     };
+    let arg_influences = input
+        .arguments
+        .iter()
+        .take(input.arguments.len().saturating_sub(1))
+        .flat_map(Value::inputs)
+        .collect::<BTreeSet<_>>();
     if matches!(
         input.last.node.as_ref(),
         ValueNode::Select {
@@ -3579,7 +3648,8 @@ fn transfer_text_edit(input: TransferInput<'_>, state: &State) -> Value {
         }
         let mut simplified = false;
         let mapped = map_select_value(&input.last, &mut 7, &mut |leaf| {
-            let (value, hit) = apply_leaf(leaf);
+            let (value, hit) =
+                apply_text_edit_leaf(leaf, &transform, ascii_transform, &arg_influences, state);
             simplified |= hit;
             value
         });
@@ -3589,9 +3659,92 @@ fn transfer_text_edit(input: TransferInput<'_>, state: &State) -> Value {
             return mapped;
         }
     }
-    apply_leaf(&input.last)
-        .0
-        .with_influences(input.influences, lost!(flat TextEdit))
+    apply_text_edit_leaf(
+        &input.last,
+        &transform,
+        ascii_transform,
+        &arg_influences,
+        state,
+    )
+    .0
+    .with_influences(input.influences, lost!(flat TextEdit))
+}
+
+fn text_edit_ascii_transform(
+    transform: &super::relationship::TextTransform,
+) -> Option<helm_schema_core::AsciiStringTransform<'_>> {
+    use super::relationship::TextTransform;
+    match transform {
+        TextTransform::Truncate(length) => {
+            Some(helm_schema_core::AsciiStringTransform::Truncate(*length))
+        }
+        TextTransform::TrimPrefix(prefix) => {
+            Some(helm_schema_core::AsciiStringTransform::TrimPrefix(prefix))
+        }
+        TextTransform::TrimSuffix(suffix) => {
+            Some(helm_schema_core::AsciiStringTransform::TrimSuffix(suffix))
+        }
+        TextTransform::Replace { from, to } => {
+            Some(helm_schema_core::AsciiStringTransform::Replace { from, to })
+        }
+        TextTransform::Upper
+        | TextTransform::Lower
+        | TextTransform::Cut(_)
+        | TextTransform::RegexReplace {
+            pattern: _,
+            replacement: _,
+        }
+        | TextTransform::CodecRoundTrip => None,
+    }
+}
+
+fn apply_text_edit_leaf(
+    leaf: &Value,
+    transform: &super::relationship::TextTransform,
+    ascii_transform: helm_schema_core::AsciiStringTransform<'_>,
+    arg_influences: &BTreeSet<helm_schema_core::ValuesPath>,
+    state: &State,
+) -> (Value, bool) {
+    let frozen = state.heap.freeze(leaf);
+    let text = scalar_text(leaf).and_then(|text| transform.apply(&text, 64 * 1024));
+    if text.is_none() && edit_keeps_every_spelling(transform, &frozen.value) {
+        // The whole operand is the result: its own choices, parts and provenance stay intact.
+        let kept = if arg_influences.is_empty() {
+            leaf.clone()
+        } else {
+            leaf.clone()
+                .with_influences(arg_influences.clone(), lost!(flat TextEdit))
+        };
+        return (kept, true);
+    }
+    let domain = if text.is_none() {
+        transform_leaf_string_domain(leaf, ascii_transform)
+    } else {
+        None
+    };
+    let simplified = text.is_some() || domain.is_some();
+    let mut leaf_influences = leaf.inputs();
+    leaf_influences.extend(arg_influences.iter().cloned());
+    let value = text.map_or_else(
+        || {
+            Value::scalar(super::ScalarType::String, domain)
+                .with_influences(leaf_influences.clone(), lost!(flat TextEdit))
+        },
+        |text| {
+            let mut value = Value::string(&text);
+            if !leaf_influences.is_empty() {
+                value = value.with_influences(leaf_influences.clone(), lost!(flat TextEdit));
+            }
+            value
+        },
+    );
+    (
+        value.derived(
+            frozen,
+            super::relationship::ValueOperation::Text(transform.clone()),
+        ),
+        simplified,
+    )
 }
 
 /// Whether a whole-text edit returns every possible spelling of `value` unchanged: Sprig's
@@ -4019,28 +4172,66 @@ fn transfer_repeat(input: TransferInput<'_>, state: &mut State) -> Value {
 fn transfer_regex_replace(input: TransferInput<'_>, state: &State) -> Value {
     use super::relationship::{TextTransform, ValueOperation};
 
-    let (Some(GuardValue::String(pattern)), Some(subject), Some(GuardValue::String(replacement))) = (
-        input.first.constant(),
-        input.arguments.get(1),
-        input.last.constant(),
-    ) else {
+    let [pattern_arg, subject, replacement_arg] = input.arguments else {
         return Value::influenced(input.influences, lost!(flat TextEdit));
     };
-    // The literal variants never expand `$` references, so they replace with the text itself.
-    let replacement = if input.function.ends_with("Literal") {
-        replacement.replace('$', "$$")
-    } else {
-        replacement.clone()
+    let (Some(GuardValue::String(pattern)), Some(GuardValue::String(replacement))) =
+        (pattern_arg.constant(), replacement_arg.constant())
+    else {
+        return Value::influenced(input.influences, lost!(flat TextEdit));
     };
-    Value::scalar(super::ScalarType::String, None)
-        .with_influences(input.influences, lost!(flat TextEdit))
-        .derived(
-            state.heap.freeze(subject),
-            ValueOperation::Text(TextTransform::RegexReplace {
-                pattern: pattern.clone(),
-                replacement,
-            }),
+    let literal_replacement = input.function.ends_with("Literal");
+    let operation = ValueOperation::Text(TextTransform::RegexReplace {
+        pattern: pattern.clone(),
+        replacement: if literal_replacement {
+            replacement.replace('$', "$$")
+        } else {
+            replacement.clone()
+        },
+    });
+    let value = if subject.identity().is_none()
+        && let Some(GuardValue::String(text)) = subject.constant()
+        && let Some(folded) = helm_schema_core::regex_replace_constant(
+            pattern,
+            text,
+            replacement,
+            literal_replacement,
+            64 * 1024,
+        ) {
+        Value::string(&folded)
+    } else {
+        let subject_domain = match subject.node.as_ref() {
+            ValueNode::Leaf(Leaf {
+                datum:
+                    Datum::Scalar {
+                        go_type: super::ScalarType::String,
+                        content:
+                            Some(super::scalar_value::ScalarContent::StringDomain {
+                                pattern,
+                                min_bytes,
+                                max_bytes,
+                            }),
+                    },
+                origin: _,
+            }) => Some((pattern.as_ref(), *min_bytes, *max_bytes)),
+            _ => None,
+        };
+        let content = helm_schema_core::regex_replace_output_domain(
+            pattern,
+            replacement,
+            literal_replacement,
+            subject_domain,
         )
+        .map(|domain| super::scalar_value::ScalarContent::StringDomain {
+            pattern: std::borrow::Cow::Owned(domain.pattern),
+            min_bytes: domain.min_bytes,
+            max_bytes: domain.max_bytes,
+        });
+        Value::scalar(super::ScalarType::String, content)
+    };
+    value
+        .with_influences(input.influences, lost!(flat TextEdit))
+        .derived(state.heap.freeze(subject), operation)
 }
 
 fn transfer_indent(input: TransferInput<'_>, state: &State) -> Value {

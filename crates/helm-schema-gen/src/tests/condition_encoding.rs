@@ -1641,3 +1641,277 @@ fn inexact_ok_validity_atom_widens_under_negated_polarity() -> eyre::Result<()> 
     sim_assert_eq!(have: validator.is_valid(&json!({"a": true, "b": "{{ x }}"})), want: false, "{schema:#}");
     Ok(())
 }
+
+fn collect_definition_refs<'a>(value: &'a Value, out: &mut Vec<&'a str>) {
+    match value {
+        Value::Object(map) => {
+            if let Some(reference) = map.get("$ref").and_then(Value::as_str)
+                && let Some(name) = reference.strip_prefix("#/definitions/")
+            {
+                out.push(name);
+            }
+            for child in map.values() {
+                collect_definition_refs(child, out);
+            }
+        }
+        Value::Array(items) => {
+            for child in items {
+                collect_definition_refs(child, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn max_ref_chain_depth(definitions: &BTreeMap<String, Value>) -> usize {
+    let mut adj: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for (name, body) in definitions {
+        let mut refs = Vec::new();
+        collect_definition_refs(body, &mut refs);
+        adj.insert(name.as_str(), refs);
+    }
+    let mut depth: BTreeMap<&str, usize> = BTreeMap::new();
+    for start in definitions.keys() {
+        if depth.contains_key(start.as_str()) {
+            continue;
+        }
+        let mut stack: Vec<(&str, bool)> = vec![(start.as_str(), false)];
+        while let Some((node, exiting)) = stack.pop() {
+            if exiting {
+                let best = adj
+                    .get(node)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|target| depth.get(target).map(|d| d + 1))
+                    .max()
+                    .unwrap_or(0);
+                depth.insert(node, best);
+                continue;
+            }
+            if depth.contains_key(node) {
+                continue;
+            }
+            depth.insert(node, 0);
+            stack.push((node, true));
+            if let Some(targets) = adj.get(node) {
+                for &target in targets {
+                    if !depth.contains_key(target) {
+                        stack.push((target, false));
+                    }
+                }
+            }
+        }
+    }
+    depth.values().copied().max().unwrap_or(0)
+}
+
+fn validity_atom_for(index: usize) -> helm_schema_core::ValidityAtom {
+    let reach = helm_schema_core::Predicate::from(Guard::Truthy {
+        path: ValuesPath::parse(&format!("r{index}")),
+    });
+    let ok = helm_schema_core::Predicate::from(Guard::Truthy {
+        path: ValuesPath::parse(&format!("o{index}")),
+    });
+    helm_schema_core::ValidityAtom::new(reach, true, Some(ok), &mut |predicate| {
+        if let helm_schema_core::PredicateKind::Guard(Guard::Truthy { path }) = predicate.kind() {
+            Some(ConditionalGuard::Truthy { path: path.clone() })
+        } else {
+            None
+        }
+    })
+}
+
+fn test_truthy_cache() -> ConditionFragmentCache {
+    let mut cache = ConditionFragmentCache::new();
+    cache.definitions.insert(
+        "t".to_owned(),
+        json!({
+            "anyOf": [
+                {"const": true},
+                {"type": "number", "not": {"const": 0}},
+                {"type": "string", "minLength": 1},
+                {"type": "array", "minItems": 1},
+                {"type": "object", "minProperties": 1}
+            ]
+        }),
+    );
+    cache
+}
+
+fn encode_validity_clause(
+    cache: &mut ConditionFragmentCache,
+    validity: helm_schema_core::Validity,
+) -> eyre::Result<Value> {
+    let defaults = serde_yaml::Value::Mapping(serde_yaml::Mapping::new());
+    let absent = serde_yaml::Value::Null;
+    let dependency_roots = BTreeSet::new();
+    let absence = AbsenceDefaults {
+        runtime_defaults: &absent,
+        dependency_refill: &absent,
+        dependency_roots: &dependency_roots,
+    };
+    cache
+        .clauses(
+            &[ConditionalGuard::Validity(validity)],
+            &[],
+            &defaults,
+            absence,
+            ConditionPolarity::Widen,
+        )
+        .into_iter()
+        .next()
+        .map(SchemaNode::into_value)
+        .ok_or_eyre("expected validity clause")
+}
+
+/// Deep `Validity` chains encode with logarithmic `$ref` depth (a Fenwick prefix DAG, not a
+/// linked list) so external Draft-07 validators compile and validate them within the default
+/// worker thread stack while preserving exact branching and empty-node semantics.
+#[test]
+fn deep_validity_chain_encodes_with_logarithmic_ref_depth_and_exact_semantics() -> eyre::Result<()>
+{
+    const CHAIN_LEN: usize = 750;
+    let mut nodes: Vec<helm_schema_core::Validity> = Vec::with_capacity(CHAIN_LEN);
+    let mut current: Option<helm_schema_core::Validity> = None;
+    for i in 0..CHAIN_LEN {
+        if i == 100 {
+            let empty = helm_schema_core::Validity::new(current.clone(), Vec::new());
+            current = Some(empty);
+        }
+        let next = helm_schema_core::Validity::new(current, vec![validity_atom_for(i)]);
+        nodes.push(next.clone());
+        current = Some(next);
+    }
+    let branch =
+        helm_schema_core::Validity::new(Some(nodes[375].clone()), vec![validity_atom_for(999)]);
+    let mut cache = test_truthy_cache();
+
+    // Encode the tail first (matching gitea's root `allOf[3]` hitting the top of the chain first).
+    let tail_clause = encode_validity_clause(&mut cache, nodes[CHAIN_LEN - 1].clone())?;
+    let branch_clause = encode_validity_clause(&mut cache, branch)?;
+
+    let max_hops = max_ref_chain_depth(&cache.definitions);
+    assert!(
+        max_hops <= 24,
+        "expected O(log N) <= 24 $ref hops for {CHAIN_LEN}-node validity chain, got {max_hops}"
+    );
+
+    let tail_schema = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": cache.definitions,
+        "allOf": [tail_clause]
+    });
+    let tail_validator = jsonschema::validator_for(&tail_schema)?;
+    sim_assert_eq!(have: tail_validator.is_valid(&json!({})), want: true);
+    for failing_idx in [0_usize, 1, 99, 100, 375, 511, 512, CHAIN_LEN - 1] {
+        let mut doc = serde_json::Map::new();
+        doc.insert(format!("r{failing_idx}"), json!(true));
+        sim_assert_eq!(
+            have: tail_validator.is_valid(&Value::Object(doc.clone())),
+            want: false,
+            "tail must reject when r{failing_idx}=true without o{failing_idx}"
+        );
+        doc.insert(format!("o{failing_idx}"), json!(true));
+        sim_assert_eq!(
+            have: tail_validator.is_valid(&Value::Object(doc)),
+            want: true,
+            "tail must accept when r{failing_idx}=true and o{failing_idx}=true"
+        );
+    }
+    sim_assert_eq!(have: tail_validator.is_valid(&json!({"r999": true})), want: true);
+
+    let branch_schema = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": cache.definitions,
+        "allOf": [branch_clause]
+    });
+    let branch_validator = jsonschema::validator_for(&branch_schema)?;
+    sim_assert_eq!(have: branch_validator.is_valid(&json!({"r0": true})), want: false);
+    sim_assert_eq!(have: branch_validator.is_valid(&json!({"r375": true})), want: false);
+    sim_assert_eq!(have: branch_validator.is_valid(&json!({"r999": true})), want: false);
+    sim_assert_eq!(have: branch_validator.is_valid(&json!({"r999": true, "o999": true})), want: true);
+    sim_assert_eq!(have: branch_validator.is_valid(&json!({"r376": true})), want: true);
+    sim_assert_eq!(have: branch_validator.is_valid(&json!({"r749": true})), want: true);
+    Ok(())
+}
+
+/// Intrinsically false `Validity` nodes absorb their own descendants without poisoning a surviving
+/// sibling branch, and generated `helm-validity-*` definitions skip pre-reserved colliding names.
+#[test]
+fn validity_dag_handles_false_branches_siblings_and_reserved_definition_names() -> eyre::Result<()>
+{
+    let root = helm_schema_core::Validity::new(None, vec![validity_atom_for(0)]);
+    let shared = helm_schema_core::Validity::new(Some(root), vec![validity_atom_for(1)]);
+    let surviving_sibling =
+        helm_schema_core::Validity::new(Some(shared.clone()), vec![validity_atom_for(2)]);
+    let false_atom = helm_schema_core::ValidityAtom::new(
+        helm_schema_core::Predicate::True,
+        true,
+        Some(helm_schema_core::Predicate::False),
+        &mut |_| None,
+    );
+    let false_branch = helm_schema_core::Validity::new(Some(shared), vec![false_atom]);
+    let false_descendant =
+        helm_schema_core::Validity::new(Some(false_branch.clone()), vec![validity_atom_for(3)]);
+
+    let mut cache = test_truthy_cache();
+    let reserved_sentinel = json!({"const": "reserved-validity-collision-sentinel"});
+    cache.reserve(&json!({
+        "definitions": {
+            "helm-validity-0": reserved_sentinel,
+            "helm-validity-atom-0": reserved_sentinel,
+        }
+    }));
+    cache
+        .definitions
+        .insert("helm-validity-0".to_owned(), reserved_sentinel.clone());
+    cache
+        .definitions
+        .insert("helm-validity-1".to_owned(), reserved_sentinel.clone());
+    cache
+        .definitions
+        .insert("helm-validity-atom-0".to_owned(), reserved_sentinel.clone());
+
+    let sibling_clause = encode_validity_clause(&mut cache, surviving_sibling)?;
+    let false_branch_clause = encode_validity_clause(&mut cache, false_branch)?;
+    let false_descendant_clause = encode_validity_clause(&mut cache, false_descendant)?;
+
+    for name in ["helm-validity-0", "helm-validity-1", "helm-validity-atom-0"] {
+        sim_assert_eq!(
+            have: cache.definitions.get(name),
+            want: Some(&reserved_sentinel),
+            "reserved definition {name} must not be overwritten"
+        );
+    }
+
+    let sibling_schema = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": cache.definitions,
+        "allOf": [sibling_clause]
+    });
+    let sibling_validator = jsonschema::validator_for(&sibling_schema)?;
+    sim_assert_eq!(have: sibling_validator.is_valid(&json!({})), want: true);
+    sim_assert_eq!(have: sibling_validator.is_valid(&json!({"r1": true})), want: false);
+    sim_assert_eq!(have: sibling_validator.is_valid(&json!({"r2": true})), want: false);
+    sim_assert_eq!(have: sibling_validator.is_valid(&json!({"r2": true, "o2": true})), want: true);
+    sim_assert_eq!(have: sibling_validator.is_valid(&json!({"r3": true})), want: true);
+
+    for (label, clause) in [
+        ("false branch", false_branch_clause),
+        ("false descendant", false_descendant_clause),
+    ] {
+        let false_schema = json!({
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "definitions": cache.definitions,
+            "allOf": [clause]
+        });
+        let false_validator = jsonschema::validator_for(&false_schema)?;
+        sim_assert_eq!(have: false_validator.is_valid(&json!({})), want: false, "{label}");
+        sim_assert_eq!(
+            have: false_validator.is_valid(&json!({"r3": true, "o3": true})),
+            want: false,
+            "{label} must absorb descendants"
+        );
+    }
+    Ok(())
+}

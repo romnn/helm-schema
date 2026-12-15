@@ -1,7 +1,10 @@
 //! Printable Unicode ranges from Go 1.26.5 `strconv.IsPrint`.
 
-/// Ports Go `strconv/quote.go:518-568` and its pinned Unicode tables.
-pub(super) fn is_print(ch: char) -> bool {
+/// Reports whether Go's `unicode.IsPrint` classifies a rune as printable.
+///
+/// Uses the pinned `strconv.IsPrint` ranges, which have the same definition.
+#[must_use]
+pub fn is_print(ch: char) -> bool {
     let value = u32::from(ch);
     PRINT_RANGES
         .binary_search_by(|&(start, end)| {

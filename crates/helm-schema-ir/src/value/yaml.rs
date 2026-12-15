@@ -5675,6 +5675,26 @@ impl<'a> LexicalTransfers<'a> {
                     States::new()
                 }
             }
+            super::relationship::ValueOperation::Trim => {
+                // `TruncatableWord` starts with ASCII alphanumeric (never whitespace), so Go
+                // `strings.TrimSpace` can only trim trailing spaces and leaves a nonempty prefix.
+                let end = match state {
+                    LexicalState::PlainStart | LexicalState::Plain => Some(LexicalState::Plain),
+                    LexicalState::TruncatableStart | LexicalState::TruncatableWord => {
+                        Some(LexicalState::TruncatableWord)
+                    }
+                    _ => None,
+                };
+                let mut states = States::new();
+                if let Some(end) = end
+                    && let Some(preserved) = self
+                        .value(&derivation.source, LexicalState::TruncatableStart, memo)
+                        .remove(&LexicalState::TruncatableWord)
+                {
+                    quoted::merge(&mut states, end, preserved, memo);
+                }
+                states
+            }
             super::relationship::ValueOperation::Decode(_)
             | super::relationship::ValueOperation::DecodeCapture {
                 decoder: _,
@@ -5682,7 +5702,6 @@ impl<'a> LexicalTransfers<'a> {
             }
             | super::relationship::ValueOperation::Capability { decision: _ }
             | super::relationship::ValueOperation::Length { nonempty: _ }
-            | super::relationship::ValueOperation::Trim
             | super::relationship::ValueOperation::SplitLiteral { separator: _ }
             | super::relationship::ValueOperation::SplitSegment(_)
             | super::relationship::ValueOperation::Numeric(_)

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use helm_schema_goyaml::stages::{is_print, is_space};
 use helm_schema_goyaml::{Document, MetadataOverlay, merge_values, values_map};
 use serde_yaml::{Mapping, Value};
 
@@ -232,10 +233,10 @@ fn sanitize(value: Option<&mut Value>) {
         let sanitized: String = text
             .chars()
             .filter_map(|ch| {
-                if ch.is_whitespace() {
+                if is_space(ch) {
                     Some(' ')
                 } else {
-                    (!ch.is_control()).then_some(ch)
+                    is_print(ch).then_some(ch)
                 }
             })
             .collect();

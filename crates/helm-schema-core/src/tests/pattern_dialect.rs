@@ -546,3 +546,53 @@ fn go_patterns_abstain_on_unproven_syntax() {
         sim_assert_eq!(have: super::re2_to_ecma_pattern(source), want: None, "{source:?}");
     }
 }
+
+#[test]
+fn re2_to_rust_pattern_shares_go_repeat_rules_and_handles_utf8_classes() {
+    // Bitnami release-name pattern uses an astral-admitting negated class inside a group.
+    sim_assert_eq!(
+        have: super::re2_to_rust_pattern(r"(-?[^a-z\d\-])+-?", false),
+        want: Some(r"(-?[^a-z0-9\-])+-?".to_owned())
+    );
+    // Anchors are admitted only when explicitly requested.
+    sim_assert_eq!(
+        have: super::re2_to_rust_pattern(r"[^A-Za-z0-9]+$", false),
+        want: None
+    );
+    sim_assert_eq!(
+        have: super::re2_to_rust_pattern(r"[^A-Za-z0-9]+$", true),
+        want: Some(r"[^A-Za-z0-9]+$".to_owned())
+    );
+    // Non-canonical Go RE2 repeat braces become literal escaped braces, never quantifiers.
+    for (source, want) in [
+        ("a{01}", r"a\{01\}"),
+        ("a{00}", r"a\{00\}"),
+        ("a{1,03}", r"a\{1,03\}"),
+        ("a{1, 3}", r"a\{1, 3\}"),
+        ("a{,3}", r"a\{,3\}"),
+    ] {
+        sim_assert_eq!(
+            have: super::re2_to_rust_pattern(source, true),
+            want: Some(want.to_owned()),
+            "{source:?}"
+        );
+    }
+    // Invalid Go RE2 repeat counts, inline flags, `.`, and unsupported classes abstain cleanly.
+    for source in [
+        "a{3,1}",
+        "a{1001}",
+        "a{1,1001}",
+        "(a{100}){20}",
+        "(?s).{01}",
+        "(?m)^a",
+        "(?i)a",
+        ".",
+        r"[^a\D]",
+    ] {
+        sim_assert_eq!(
+            have: super::re2_to_rust_pattern(source, true),
+            want: None,
+            "{source:?} must abstain"
+        );
+    }
+}

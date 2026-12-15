@@ -8008,3 +8008,347 @@ fn merge1_fix_approximate_validity_guard_widens_instead_of_dropping_preservation
         true,
     )
 }
+
+#[test]
+fn tc5_1_bitnami_regex_replace_release_name_certifies_fullname_plain_scalar_and_constraints()
+-> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {r#"
+                nameOverride: ""
+                fullnameOverride: ""
+                port: 8080
+            "#},
+        ),
+        (
+            "templates/_helpers.tpl",
+            indoc! {r#"
+                {{- define "law.fullname" -}}
+                {{- if .Values.fullnameOverride -}}
+                {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+                {{- else -}}
+                {{- $name := default .Chart.Name .Values.nameOverride -}}
+                {{- $releaseName := regexReplaceAll "(-?[^a-z\\d\\-])+-?" (lower .Release.Name) "-" -}}
+                {{- if contains $name $releaseName -}}
+                {{- $releaseName | trunc 63 | trimSuffix "-" -}}
+                {{- else -}}
+                {{- printf "%s-%s" $releaseName $name | trunc 63 | trimSuffix "-" -}}
+                {{- end -}}
+                {{- end -}}
+                {{- end -}}
+            "#},
+        ),
+        (
+            "templates/pod.yaml",
+            indoc! {r#"
+                apiVersion: v1
+                kind: Pod
+                metadata:
+                  name: {{ include "law.fullname" . }}
+                spec:
+                  containers:
+                    - name: app
+                      image: nginx
+                      ports:
+                        - containerPort: {{ .Values.port }}
+            "#},
+        ),
+    ])?;
+
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "defaults accepted",
+                json!({"nameOverride": "", "fullnameOverride": "", "port": 8080}),
+            ),
+            (
+                "clean nameOverride accepted",
+                json!({"nameOverride": "web", "fullnameOverride": "", "port": 80}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "bad containerPort string rejected once regexReplaceAll releaseName certifies plain fullname",
+            json!({"nameOverride": "", "fullnameOverride": "", "port": "not-an-int"}),
+        )],
+        false,
+    )
+}
+
+#[test]
+fn tc5_1_regex_replace_constant_folds_app_version_and_sanitizes_quoted_input() -> eyre::Result<()> {
+    let chart = indoc! {"
+        apiVersion: v2
+        name: law
+        version: 0.1.0
+        appVersion: 16.4.0-rc1+
+    "};
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", chart),
+        (
+            "values.yaml",
+            indoc! {r"
+                tag: v1
+                port: 80
+            "},
+        ),
+        (
+            "templates/pod.yaml",
+            indoc! {r#"
+                apiVersion: v1
+                kind: Pod
+                metadata:
+                  name: demo
+                  labels:
+                    app.kubernetes.io/version: {{ regexReplaceAll "[^A-Za-z0-9]+$" (trunc 63 .Chart.AppVersion) "" | quote }}
+                    tag: "{{ regexReplaceAllLiteral "[^a-z0-9-]" .Values.tag "-" }}"
+                spec:
+                  containers:
+                    - name: app
+                      image: nginx
+                      ports:
+                        - containerPort: {{ .Values.port }}
+            "#},
+        ),
+    ])?;
+
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("defaults accepted", json!({"tag": "v1", "port": 80})),
+            (
+                "quotes, backslashes, newlines, template openers, and unicode in tag are sanitized and accepted",
+                json!({"tag": "a\"b\\c\n{{ .Values.x }}é", "port": 80}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "bad containerPort rejected even when tag contains quotes",
+            json!({"tag": "a\"b", "port": "bad"}),
+        )],
+        false,
+    )
+}
+
+#[test]
+fn tc5_1_trim_preserves_truncatable_word_plain_scalar_and_constraints() -> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {r"
+                port: 80
+            "},
+        ),
+        (
+            "templates/pod.yaml",
+            indoc! {r#"
+                {{- $releaseName := regexReplaceAll "(-?[^a-z\\d\\-])+-?" (lower .Release.Name) "-" -}}
+                apiVersion: v1
+                kind: Pod
+                metadata:
+                  name: {{ printf "%s-%s" $releaseName "app" | trunc 63 | trimSuffix "-" | trim }}
+                spec:
+                  containers:
+                    - name: app
+                      image: nginx
+                      ports:
+                        - containerPort: {{ .Values.port }}
+            "#},
+        ),
+    ])?;
+
+    assert_helm_verdicts(&schema, &[("defaults accepted", json!({"port": 80}))], true)?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "bad containerPort rejected when trim preserves truncatable word",
+            json!({"port": "bad"}),
+        )],
+        false,
+    )
+}
+
+#[test]
+fn tc5_1_regex_replace_dollar_capture_expansion_widens_soundly() -> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {r"
+                raw: demo
+                port: 80
+            "},
+        ),
+        (
+            "templates/pod.yaml",
+            indoc! {r#"
+                apiVersion: v1
+                kind: Pod
+                metadata:
+                  name: {{ regexReplaceAll "(.*)" .Values.raw "$1" }}
+                spec:
+                  containers:
+                    - name: app
+                      image: nginx
+                      ports:
+                        - containerPort: {{ .Values.port }}
+            "#},
+        ),
+    ])?;
+
+    // Helm 4.2.3 expands `$1` verbatim, allowing `.Values.raw` to split into a valid Pod plus a
+    // ConfigMap whose quoted string absorbs the trailing `containerPort: not-an-int"`.
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("defaults accepted", json!({"raw": "demo", "port": 80})),
+            (
+                "capture expansion injecting multi-document boundary absorbs non-int port and is accepted",
+                json!({
+                    "raw": "demo\nspec:\n  containers:\n    - name: ok\n      image: nginx\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: tail\ndata:\n  ignored: \"",
+                    "port": "not-an-int\"",
+                }),
+            ),
+        ],
+        true,
+    )
+}
+
+/// Real Helm 4.2.3 receipts (`transfer/helm-receipts/tc5-1/re2-repeat-receipts.txt`): Go's
+/// `regexp/syntax` treats `{01}`, `{1, 3}`, and `{,3}` as literal braces (not quantifiers), and
+/// rejects `{3,1}` and `{1001}` at compile time. Using the single Go RE2 parser prevents false
+/// rejections on valid Pods where `regexReplaceAll` leaves the subject non-empty, and abstains on
+/// invalid counts.
+#[test]
+fn tc5_1_go_re2_noncanonical_and_invalid_repeats_match_helm_semantics() -> eyre::Result<()> {
+    let noncanonical = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                port: 80
+            "},
+        ),
+        (
+            "templates/pod.yaml",
+            indoc! {r#"
+                {{- if not (regexReplaceAll "(?s).{01}" "foo" "") }}
+                {{- fail "(?s).{01} must keep foo" }}
+                {{- end }}
+                {{- if not (regexReplaceAll "a{01}" "a" "") }}
+                {{- fail "a{01} must keep a" }}
+                {{- end }}
+                {{- if not (regexReplaceAll "a{1, 3}" "aa" "") }}
+                {{- fail "a{1, 3} must keep aa" }}
+                {{- end }}
+                {{- if not (regexReplaceAll "a{,3}" "aa" "") }}
+                {{- fail "a{,3} must keep aa" }}
+                {{- end }}
+                {{- if regexReplaceAll "a{01}" "a{01}" "" }}
+                {{- fail "a{01} must strip literal a{01}" }}
+                {{- end }}
+                apiVersion: v1
+                kind: Pod
+                metadata:
+                  name: {{ regexReplaceAll "a{01}" "a" "" }}
+                spec:
+                  containers:
+                    - name: app
+                      image: nginx
+                      ports:
+                        - containerPort: {{ .Values.port }}
+            "#},
+        ),
+    ])?;
+
+    assert_helm_verdicts(
+        &noncanonical,
+        &[(
+            "valid Pod renders when non-canonical Go RE2 repeats stay literal",
+            json!({"port": 80}),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &noncanonical,
+        &[(
+            "invalid containerPort still rejected after literal repeat evaluation",
+            json!({"port": "bad"}),
+        )],
+        false,
+    )?;
+
+    // Invalid Go RE2 repeat counts (`{3,1}` and `{1001}`) abstain cleanly and never reject
+    // guarded charts whose inactive branch does not execute the invalid regex.
+    for invalid_pattern in ["a{3,1}", "a{1001}"] {
+        let template = formatdoc! {r#"
+            {{{{- if .Values.run }}}}
+            {{{{- $_ := regexReplaceAll "{invalid_pattern}" "aaa" "" }}}}
+            {{{{- end }}}}
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: demo
+            spec:
+              containers:
+                - name: app
+                  image: nginx
+        "#};
+        let schema = provider_law_schema(&[
+            ("Chart.yaml", CHART),
+            ("values.yaml", "run: false\n"),
+            ("templates/pod.yaml", &template),
+        ])?;
+        assert_helm_verdicts(
+            &schema,
+            &[(
+                "guarded invalid repeat count renders when branch is inactive",
+                json!({"run": false}),
+            )],
+            true,
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn regex_replacement_folds_sanitized_chart_metadata() -> eyre::Result<()> {
+    let chart = indoc! {r#"
+        apiVersion: v2
+        name: law
+        version: 0.1.0
+        appVersion: "a\u200b"
+    "#};
+    for function in [
+        "regexReplaceAll",
+        "regexReplaceAllLiteral",
+        "mustRegexReplaceAll",
+        "mustRegexReplaceAllLiteral",
+    ] {
+        let template = formatdoc! {r#"
+            {{{{- if .Values.run }}}}
+            {{{{- if {function} .Chart.AppVersion "a" "" }}}}
+            {{{{- fail "bad" }}}}
+            {{{{- end }}}}
+            {{{{- end }}}}
+            {CONFIG_MAP}
+        "#};
+        let schema = law_schema(&[
+            ("Chart.yaml", chart),
+            ("values.yaml", "run: true\n"),
+            ("templates/config.yaml", &template),
+        ])?;
+        assert_helm_verdicts(&schema, &[(function, json!({"run": true}))], true)?;
+    }
+    Ok(())
+}
