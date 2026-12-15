@@ -988,7 +988,7 @@
             "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.auth+6more@2"
           },
           {
-            "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+34more@2"
+            "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+35more@2"
           }
         ]
       },
@@ -1015,7 +1015,7 @@
             "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+1more@4"
           },
           {
-            "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+34more@2"
+            "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+35more@2"
           }
         ]
       },
@@ -1120,7 +1120,7 @@
             "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+1more@3"
           },
           {
-            "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+7more"
+            "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+5more"
           },
           {
             "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+41more@2"
@@ -1134,7 +1134,7 @@
               "$ref": "#/definitions/constrains~1dask-gateway.gateway.livenessProbe.failureThreshold+3more"
             },
             {
-              "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.timeoutSeconds"
+              "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.timeoutSeconds@2"
             },
             {
               "$ref": "#/definitions/constrains~1dask-gateway.gateway+dask-gateway.gateway.annotations+12more"
@@ -1150,7 +1150,7 @@
             "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+1more@3"
           },
           {
-            "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+7more"
+            "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+5more"
           },
           {
             "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+41more"
@@ -1164,7 +1164,7 @@
               "$ref": "#/definitions/constrains~1dask-gateway.gateway.livenessProbe.failureThreshold+3more"
             },
             {
-              "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.timeoutSeconds"
+              "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.timeoutSeconds@2"
             },
             {
               "$ref": "#/definitions/constrains~1dask-gateway.gateway+dask-gateway.gateway.annotations+dask-gateway.gateway.auth+13more"
@@ -1382,45 +1382,15 @@
               {
                 "allOf": [
                   {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1dask-gateway.gateway.auth.jupyterhub.apiToken:t"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+8more"
+                  },
+                  {
                     "anyOf": [
-                      {
-                        "not": {
-                          "properties": {
-                            "dask-gateway": {
-                              "properties": {
-                                "gateway": {
-                                  "properties": {
-                                    "auth": {
-                                      "properties": {
-                                        "jupyterhub": {
-                                          "properties": {
-                                            "apiTokenFromSecretName": {
-                                              "allOf": [
-                                                {
-                                                  "not": {
-                                                    "anyOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1group-1"
-                                                      }
-                                                    ]
-                                                  }
-                                                },
-                                                {
-                                                  "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.auth+2more~1not~1anyOf~1string;pattern-x09-x"
-                                                }
-                                              ]
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      },
                       {
                         "allOf": [
                           {
@@ -1463,6 +1433,44 @@
                         ]
                       },
                       {
+                        "not": {
+                          "properties": {
+                            "dask-gateway": {
+                              "properties": {
+                                "gateway": {
+                                  "properties": {
+                                    "auth": {
+                                      "properties": {
+                                        "jupyterhub": {
+                                          "properties": {
+                                            "apiTokenFromSecretName": {
+                                              "allOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.auth+2more~1not~1anyOf~1string;pattern-x09-x"
+                                                },
+                                                {
+                                                  "not": {
+                                                    "anyOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1group-1"
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
                         "allOf": [
                           {
                             "anyOf": [
@@ -1492,14 +1500,6 @@
                         ]
                       }
                     ]
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1dask-gateway.gateway.auth.jupyterhub.apiToken:t"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+8more"
                   }
                 ]
               }
@@ -1802,31 +1802,7 @@
                         },
                         {
                           "not": {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "not": {
-                                      "properties": {
-                                        "traefik": {
-                                          "properties": {
-                                            "service": {
-                                              "$ref": "#/definitions/constrains~1type"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1traefik.service.type"
-                                  }
-                                ]
-                              },
-                              {
-                                "type": "object"
-                              }
-                            ]
+                            "$ref": "#/definitions/constrains~1traefik.service+traefik.service.type"
                           }
                         }
                       ]
@@ -2132,7 +2108,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+7more"
+            "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+5more"
           },
           {
             "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+40more"
@@ -2163,7 +2139,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+36more"
+        "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+37more"
       },
       "then": {
         "properties": {
@@ -2845,6 +2821,9 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1jupyterhub+jupyterhub.hub+jupyterhub.hub.args+jupyterhub.hub.command+2more"
+          },
+          {
             "not": {
               "properties": {
                 "jupyterhub": {
@@ -2852,9 +2831,6 @@
                 }
               }
             }
-          },
-          {
-            "$ref": "#/definitions/constrains~1jupyterhub+jupyterhub.hub+jupyterhub.hub.args+jupyterhub.hub.command+2more"
           }
         ]
       },
@@ -3976,24 +3952,44 @@
       "if": {
         "allOf": [
           {
-            "else": {
-              "not": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1jupyterhub.singleuser.cloudMetadata.enabled:t"
-                  },
-                  {
-                    "properties": {
-                      "jupyterhub": {
-                        "properties": {
-                          "singleuser": {
-                            "properties": {
-                              "cloudMetadata": {
-                                "not": {
-                                  "required": [
-                                    "enabled"
-                                  ],
-                                  "type": "object"
+            "$ref": "#/definitions/constrains~1jupyterhub+jupyterhub.hub+jupyterhub.hub.args+jupyterhub.hub.command+2more"
+          },
+          {
+            "not": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1jupyterhub.singleuser.cloudMetadata.blockWithIptables:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1jupyterhub.singleuser.cloudMetadata.enabled:t"
+                }
+              ]
+            }
+          },
+          {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1jupyterhub.singleuser.cloudMetadata.blockWithIptables:t"
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1jupyterhub.singleuser.cloudMetadata.enabled:t"
+                    },
+                    {
+                      "properties": {
+                        "jupyterhub": {
+                          "properties": {
+                            "singleuser": {
+                              "properties": {
+                                "cloudMetadata": {
+                                  "not": {
+                                    "required": [
+                                      "enabled"
+                                    ],
+                                    "type": "object"
+                                  }
                                 }
                               }
                             }
@@ -4001,27 +3997,10 @@
                         }
                       }
                     }
-                  }
-                ]
-              }
-            },
-            "if": {
-              "not": {
-                "properties": {
-                  "jupyterhub": {
-                    "$ref": "#/definitions/constrains~1singleuser.cloudMetadata.blockWithIptables:t"
-                  }
+                  ]
                 }
               }
-            },
-            "then": {
-              "not": {
-                "$ref": "#/definitions/constrains~1jupyterhub.singleuser.cloudMetadata.enabled:t"
-              }
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1jupyterhub+jupyterhub.hub+jupyterhub.hub.args+jupyterhub.hub.command+2more"
+            ]
           }
         ]
       },
@@ -4045,6 +4024,9 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1jupyterhub+jupyterhub.hub+jupyterhub.hub.args+jupyterhub.hub.command+2more"
+          },
+          {
             "not": {
               "properties": {
                 "jupyterhub": {
@@ -4060,9 +4042,6 @@
                 }
               }
             }
-          },
-          {
-            "$ref": "#/definitions/constrains~1jupyterhub+jupyterhub.hub+jupyterhub.hub.args+jupyterhub.hub.command+2more"
           }
         ]
       },
@@ -5350,17 +5329,8 @@
         }
       ]
     },
-    "constrains/dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+22more": {
+    "constrains/dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+23more": {
       "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.enabled:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+17more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.livenessProbe+5more"
-        },
         {
           "anyOf": [
             {
@@ -5421,6 +5391,15 @@
               }
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.enabled:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+17more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.livenessProbe+5more"
         }
       ]
     },
@@ -5473,16 +5452,6 @@
         }
       ]
     },
-    "constrains/dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+34more@2": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+22more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+20more"
-        }
-      ]
-    },
     "constrains/dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+35more": {
       "allOf": [
         {
@@ -5496,13 +5465,23 @@
         }
       ]
     },
-    "constrains/dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+36more": {
+    "constrains/dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+35more@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+23more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+20more"
+        }
+      ]
+    },
+    "constrains/dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+37more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.auth+6more"
         },
         {
-          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+22more"
+          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+23more"
         },
         {
           "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+19more"
@@ -5515,10 +5494,10 @@
     "constrains/dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+40more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1dask-gateway.gateway+dask-gateway.gateway.readinessProbe+4more"
+          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+4more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+36more"
+          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+37more"
         }
       ]
     },
@@ -5528,7 +5507,7 @@
           "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.auth+6more"
         },
         {
-          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+22more"
+          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+23more"
         },
         {
           "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+19more"
@@ -5537,17 +5516,17 @@
           "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.extraConfig+1more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1dask-gateway.gateway+dask-gateway.gateway.readinessProbe+4more"
+          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+4more@2"
         }
       ]
     },
     "constrains/dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+41more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1dask-gateway.gateway+dask-gateway.gateway.readinessProbe+4more"
+          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+4more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+34more@2"
+          "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.fullnameOverride+dask-gateway.gateway+35more@2"
         },
         {
           "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.auth+6more@2"
@@ -8968,6 +8947,11 @@
     "constrains/dask-gateway+dask-gateway.gateway+dask-gateway.gateway.livenessProbe+1more/allOf/array+not/array@2": {
       "allOf": [
         {
+          "not": {
+            "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.livenessProbe+1more~1array"
+          }
+        },
+        {
           "items": {
             "anyOf": [
               {
@@ -8979,11 +8963,6 @@
             ]
           },
           "type": "array"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.livenessProbe+1more~1array"
-          }
         }
       ]
     },
@@ -10077,7 +10056,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe+1more"
+              "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe+1more@2"
             },
             {
               "not": {
@@ -10274,7 +10253,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe+1more@2"
+              "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe+1more"
             },
             {
               "not": {
@@ -10359,7 +10338,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe+1more"
+              "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe+1more@2"
             },
             {
               "not": {
@@ -10374,7 +10353,77 @@
         }
       ]
     },
-    "constrains/dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+7more": {
+    "constrains/dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+4more@2": {
+      "anyOf": [
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.initialDelaySeconds"
+              },
+              {
+                "properties": {
+                  "dask-gateway": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1gateway+gateway.readinessProbe+gateway.readinessProbe.initialDelaySeconds+2more"
+                      },
+                      {
+                        "not": {
+                          "allOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds"
+                                },
+                                {
+                                  "not": {
+                                    "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds@6"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "object"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe+1more"
+            },
+            {
+              "not": {
+                "properties": {
+                  "dask-gateway": {
+                    "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds@4"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+5more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.readinessProbe+4more"
@@ -10404,6 +10453,9 @@
                     "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.enabled:t"
                   },
                   {
+                    "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.timeoutSeconds"
+                  },
+                  {
                     "properties": {
                       "dask-gateway": {
                         "allOf": [
@@ -10417,7 +10469,7 @@
                             "$ref": "#/definitions/constrains~1gateway.readinessProbe.timeoutSeconds@6"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1gateway+gateway.readinessProbe+gateway.readinessProbe.timeoutSeconds+2more"
+                            "$ref": "#/definitions/constrains~1gateway.readinessProbe.timeoutSeconds=false+1more"
                           },
                           {
                             "not": {
@@ -10851,73 +10903,6 @@
                 }
               }
             }
-          }
-        }
-      ]
-    },
-    "constrains/dask-gateway.gateway+dask-gateway.gateway.readinessProbe+4more": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe+1more@2"
-            },
-            {
-              "not": {
-                "properties": {
-                  "dask-gateway": {
-                    "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds@4"
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.enabled:t"
-              },
-              {
-                "properties": {
-                  "dask-gateway": {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1gateway+gateway.readinessProbe+gateway.readinessProbe.initialDelaySeconds+2more"
-                      },
-                      {
-                        "not": {
-                          "allOf": [
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds"
-                                },
-                                {
-                                  "not": {
-                                    "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds@6"
-                                  }
-                                }
-                              ]
-                            },
-                            {
-                              "type": "object"
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  }
-                }
-              }
-            ]
           }
         }
       ]
@@ -11691,6 +11676,22 @@
       "not": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.initialDelaySeconds"
+          },
+          {
+            "properties": {
+              "dask-gateway": {
+                "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds@5"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "constrains/dask-gateway.gateway.readinessProbe+1more@2": {
+      "not": {
+        "allOf": [
+          {
             "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.periodSeconds"
           },
           {
@@ -11703,39 +11704,11 @@
         ]
       }
     },
-    "constrains/dask-gateway.gateway.readinessProbe+1more@2": {
-      "not": {
-        "allOf": [
-          {
-            "not": {
-              "properties": {
-                "dask-gateway": {
-                  "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds"
-                }
-              }
-            }
-          },
-          {
-            "properties": {
-              "dask-gateway": {
-                "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds@5"
-              }
-            }
-          }
-        ]
-      }
-    },
     "constrains/dask-gateway.gateway.readinessProbe+1more@3": {
       "not": {
         "allOf": [
           {
-            "not": {
-              "properties": {
-                "dask-gateway": {
-                  "$ref": "#/definitions/constrains~1gateway.readinessProbe.timeoutSeconds"
-                }
-              }
-            }
+            "$ref": "#/definitions/constrains~1dask-gateway.gateway.readinessProbe.timeoutSeconds"
           },
           {
             "properties": {
@@ -11756,6 +11729,15 @@
         }
       }
     },
+    "constrains/dask-gateway.gateway.readinessProbe.initialDelaySeconds": {
+      "not": {
+        "properties": {
+          "dask-gateway": {
+            "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds"
+          }
+        }
+      }
+    },
     "constrains/dask-gateway.gateway.readinessProbe.periodSeconds": {
       "not": {
         "properties": {
@@ -11766,6 +11748,15 @@
       }
     },
     "constrains/dask-gateway.gateway.readinessProbe.timeoutSeconds": {
+      "not": {
+        "properties": {
+          "dask-gateway": {
+            "$ref": "#/definitions/constrains~1gateway.readinessProbe.timeoutSeconds"
+          }
+        }
+      }
+    },
+    "constrains/dask-gateway.gateway.readinessProbe.timeoutSeconds@2": {
       "not": {
         "properties": {
           "dask-gateway": {
@@ -12207,13 +12198,22 @@
     "constrains/fullnameOverride": {
       "allOf": [
         {
-          "not": {
-            "properties": {
-              "fullnameOverride": {
-                "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.livenessProbe+1more~1not~1allOf~1not~1object+object"
+          "anyOf": [
+            {
+              "not": {
+                "properties": {
+                  "fullnameOverride": {
+                    "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.livenessProbe+1more~1not~1allOf~1not~1object+object"
+                  }
+                }
+              }
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1fullnameOverride@14"
               }
             }
-          }
+          ]
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride@14"
@@ -12291,39 +12291,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1hub.serviceAccount.name:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1hub.serviceAccount.name+hub.serviceAccount.name:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1fullnameOverride!=''"
             },
             {
               "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride!=''@2"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1hub.serviceAccount.name:t"
-                          }
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1hub+hub.serviceAccount+hub.serviceAccount.name+hub.serviceAccount.name:t+2more"
-                        }
-                      ]
-                    }
-                  ]
-                },
                 {
                   "allOf": [
                     {
@@ -12334,12 +12305,20 @@
                         {
                           "allOf": [
                             {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1hub.serviceAccount.name:t"
+                              }
+                            },
+                            {
                               "anyOf": [
                                 {
                                   "$ref": "#/definitions/constrains~1fullnameOverride!=''@2"
                                 },
                                 {
                                   "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride!=''"
+                                    },
                                     {
                                       "anyOf": [
                                         {
@@ -12386,18 +12365,10 @@
                                           ]
                                         }
                                       ]
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride!=''"
                                     }
                                   ]
                                 }
                               ]
-                            },
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1hub.serviceAccount.name:t"
-                              }
                             }
                           ]
                         },
@@ -12407,8 +12378,37 @@
                       ]
                     }
                   ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride!=''@2"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1hub.serviceAccount.name:t"
+                          }
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1hub+hub.serviceAccount+hub.serviceAccount.name+hub.serviceAccount.name:t+2more"
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1hub.serviceAccount.name:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1hub.serviceAccount.name+hub.serviceAccount.name:t"
             }
           ]
         }
@@ -12467,9 +12467,6 @@
                                 {
                                   "allOf": [
                                     {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride@27"
-                                    },
-                                    {
                                       "anyOf": [
                                         {
                                           "$ref": "#/definitions/constrains~1fullnameOverride@15"
@@ -12481,6 +12478,9 @@
                                           "$ref": "#/definitions/constrains~1fullnameOverride"
                                         }
                                       ]
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride@27"
                                     }
                                   ]
                                 }
@@ -12496,25 +12496,6 @@
                   ]
                 }
               ]
-            }
-          ]
-        }
-      ]
-    },
-    "constrains/fullnameOverride+fullnameOverride!=''+nameOverride+5more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1nameOverride+prePuller.hook.pullOnlyOnChanges:t+scheduling.userPods+3more"
-        },
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=''+nameOverride+nameOverride:t"
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1prePuller.hook.pullOnlyOnChanges:t"
-              }
             }
           ]
         }
@@ -12537,6 +12518,25 @@
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=''+scheduling.podPriority.enabled:t"
+        }
+      ]
+    },
+    "constrains/fullnameOverride+fullnameOverride!=''+nameOverride+nameOverride:t+5more": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=''+nameOverride+nameOverride:t"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1prePuller.hook.pullOnlyOnChanges:t"
+              }
+            }
+          ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride+prePuller.hook.pullOnlyOnChanges:t+scheduling.userPods+3more"
         }
       ]
     },
@@ -12652,23 +12652,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride@25"
-        }
-      ]
-    },
-    "constrains/fullnameOverride+fullnameOverride:t+gateway+gateway.annotations+22more": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.image+gateway.image.name+12more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1gateway+gateway.annotations+gateway.annotations:helm-marker-free+2more"
-            }
-          ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride=true+rbac+14more"
         }
       ]
     },
@@ -13023,6 +13006,23 @@
         }
       ]
     },
+    "constrains/fullnameOverride+gateway+gateway.annotations+22more": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride=true+rbac+14more"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.image+gateway.image.name+12more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1gateway+gateway.annotations+gateway.annotations:helm-marker-free+2more"
+            }
+          ]
+        }
+      ]
+    },
     "constrains/fullnameOverride+gateway+gateway.annotations+28more": {
       "allOf": [
         {
@@ -13285,6 +13285,9 @@
           "$ref": "#/definitions/constrains~1gateway+gateway.livenessProbe+gateway.livenessProbe.enabled:t+3more@2"
         },
         {
+          "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.annotations+29more"
+        },
+        {
           "not": {
             "allOf": [
               {
@@ -13323,9 +13326,6 @@
               }
             ]
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.annotations+29more"
         }
       ]
     },
@@ -13366,7 +13366,7 @@
         }
       ]
     },
-    "constrains/fullnameOverride+gateway+gateway.annotations+45more": {
+    "constrains/fullnameOverride+gateway+gateway.annotations+43more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1gateway+gateway.readinessProbe+gateway.readinessProbe.enabled:t+3more@2"
@@ -14677,7 +14677,7 @@
             "$ref": "#/definitions/constrains~1gateway.readinessProbe.timeoutSeconds@6"
           },
           {
-            "$ref": "#/definitions/constrains~1gateway+gateway.readinessProbe+gateway.readinessProbe.timeoutSeconds+2more"
+            "$ref": "#/definitions/constrains~1gateway.readinessProbe.timeoutSeconds=false+1more"
           },
           {
             "not": {
@@ -14793,6 +14793,9 @@
                 ]
               }
             ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds@6"
           }
         ]
       }
@@ -14875,96 +14878,6 @@
                   "properties": {
                     "initialDelaySeconds": {
                       "$ref": "#/definitions/constrains~1dask-gateway.gateway.replicas~1not~1string;pattern-x20@3"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        {
-          "$ref": "#/definitions/constrains~1gateway.readinessProbe.initialDelaySeconds@6"
-        }
-      ]
-    },
-    "constrains/gateway+gateway.readinessProbe+gateway.readinessProbe.timeoutSeconds+2more": {
-      "allOf": [
-        {
-          "properties": {
-            "gateway": {
-              "properties": {
-                "readinessProbe": {
-                  "properties": {
-                    "timeoutSeconds": {
-                      "not": {
-                        "const": true
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        {
-          "properties": {
-            "gateway": {
-              "properties": {
-                "readinessProbe": {
-                  "properties": {
-                    "timeoutSeconds": {
-                      "not": {
-                        "enum": [
-                          false
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        {
-          "properties": {
-            "gateway": {
-              "properties": {
-                "readinessProbe": {
-                  "properties": {
-                    "timeoutSeconds": {
-                      "not": {
-                        "type": "number"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        {
-          "properties": {
-            "gateway": {
-              "properties": {
-                "readinessProbe": {
-                  "properties": {
-                    "timeoutSeconds": {
-                      "$ref": "#/definitions/constrains~1dask-gateway.gateway.replicas~1not~1string;pattern-x20@3"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        {
-          "properties": {
-            "gateway": {
-              "properties": {
-                "readinessProbe": {
-                  "properties": {
-                    "timeoutSeconds": {
-                      "$ref": "#/definitions/constrains~1dask-gateway+dask-gateway.gateway+dask-gateway.gateway.livenessProbe+1more~1not~1object"
                     }
                   }
                 }
@@ -16219,6 +16132,21 @@
             "readinessProbe": {
               "properties": {
                 "timeoutSeconds": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "constrains/gateway.readinessProbe.timeoutSeconds=false+1more": {
+      "properties": {
+        "gateway": {
+          "properties": {
+            "readinessProbe": {
+              "properties": {
+                "timeoutSeconds": {
+                  "$ref": "#/definitions/constrains~1gateway+gateway.livenessProbe+gateway.livenessProbe.periodSeconds+2more~1allOf~1allOf~1not~1anyOf~1=false+=true+number+not~1object+not~1string;pattern-x20"
+                }
               }
             }
           }
@@ -17941,16 +17869,6 @@
               "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy+hub.config.ConfigurableHTTPProxy.auth_token!=''+14more"
             }
           ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1singleuser.extraNodeAffinity.required:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy.auth_token!=''+7more"
-            }
-          ]
         }
       ]
     },
@@ -18042,6 +17960,16 @@
           "not": {
             "$ref": "#/definitions/constrains~1proxy.secretToken!=''"
           }
+        }
+      ]
+    },
+    "constrains/hub.config.ConfigurableHTTPProxy.auth_token!=''+8more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1singleuser.extraNodeAffinity.required:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy.auth_token!=''+7more"
         }
       ]
     },
@@ -20630,14 +20558,8 @@
       "not": {
         "properties": {
           "jupyterhub": {
-            "properties": {
-              "hub": {
-                "properties": {
-                  "args": {
-                    "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+20more~1not~1:t"
-                  }
-                }
-              }
+            "not": {
+              "$ref": "#/definitions/constrains~1hub.args:t"
             }
           }
         }
@@ -21435,6 +21357,15 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "constrains/jupyterhub.singleuser.cloudMetadata.blockWithIptables:t": {
+      "not": {
+        "properties": {
+          "jupyterhub": {
+            "$ref": "#/definitions/constrains~1singleuser.cloudMetadata.blockWithIptables:t"
           }
         }
       }
@@ -23304,6 +23235,18 @@
         }
       ]
     },
+    "constrains/proxy.chp+proxy.https+proxy.https.hosts+proxy.traefik.networkPolicy.enabled:t@2": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1proxy.traefik.networkPolicy.enabled:t"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy.enabled:t+proxy.https+proxy.https.hosts"
+        }
+      ]
+    },
     "constrains/proxy.chp.extraCommandLineFlags:helm-no-template-actions": {
       "properties": {
         "proxy": {
@@ -23620,18 +23563,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1proxy.https.enabled:t+proxy.https.hosts"
-        }
-      ]
-    },
-    "constrains/proxy.chp.networkPolicy.enabled:t+proxy.https+proxy.https.hosts+proxy.traefik": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy.enabled:t+proxy.https+proxy.https.hosts"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1proxy.traefik.networkPolicy.enabled:t"
-          }
         }
       ]
     },
@@ -26522,6 +26453,9 @@
     "constrains/traefik+traefik.service+traefik.service.type+traefik.service.type=false+1more": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1traefik.service+traefik.service.type"
+        },
+        {
           "not": {
             "allOf": [
               {
@@ -26538,7 +26472,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1traefik.service+traefik.service.type"
+              "$ref": "#/definitions/constrains~1traefik.service+traefik.service.type@2"
             },
             {
               "not": {
@@ -26878,6 +26812,33 @@
       ]
     },
     "constrains/traefik.service+traefik.service.type": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "not": {
+                "properties": {
+                  "traefik": {
+                    "properties": {
+                      "service": {
+                        "$ref": "#/definitions/constrains~1type"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1traefik.service.type"
+            }
+          ]
+        },
+        {
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/traefik.service+traefik.service.type@2": {
       "not": {
         "allOf": [
           {
@@ -29920,7 +29881,7 @@
                       {
                         "allOf": [
                           {
-                            "$ref": "#/definitions/constrains~1traefik.service+traefik.service.type"
+                            "$ref": "#/definitions/constrains~1traefik.service+traefik.service.type@2"
                           },
                           {
                             "not": {
@@ -31796,7 +31757,7 @@
           "if": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.annotations+22more"
+                "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.annotations+22more"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride:t+1more"
@@ -31843,7 +31804,7 @@
           "if": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.annotations+22more"
+                "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.annotations+22more"
               },
               {
                 "not": {
@@ -32508,7 +32469,7 @@
         },
         {
           "if": {
-            "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.annotations+45more"
+            "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.annotations+43more"
           },
           "then": {
             "properties": {
@@ -32542,7 +32503,7 @@
           "if": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.annotations+45more"
+                "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.annotations+43more"
               },
               {
                 "properties": {
@@ -32591,7 +32552,7 @@
           "if": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.annotations+45more"
+                "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.annotations+43more"
               },
               {
                 "properties": {
@@ -34929,10 +34890,65 @@
                 "$ref": "#/definitions/constrains~1proxy+proxy.https+proxy.https.enabled:t+proxy.https.hosts+proxy.https.type"
               },
               {
+                "$ref": "#/definitions/constrains~1proxy+proxy.service+proxy.service.type"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hub"
+              },
+              {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1proxy.chp.extraCommandLineFlags:helm-no-template-actions+1more"
+                    "$ref": "#/definitions/constrains~1hub+hub.args+hub.command+2more"
                   },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.enabled:t+nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1hub"
+                      },
+                      {
+                        "else": {
+                          "else": {
+                            "$ref": "#/definitions/when~1scheduling.userPods.nodeAffinity+1more~1then~1hub.db.type~1else~1scheduling.userPods.nodeAffinity.matchNodePurpose"
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1hub.db+hub.db.type"
+                          },
+                          "then": {
+                            "$ref": "#/definitions/constrains~1scheduling.userPods+scheduling.userPods.nodeAffinity+1more"
+                          }
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1hub.db+hub.db.type@2"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/constrains~1scheduling.userPods+scheduling.userPods.nodeAffinity+1more@2"
+                        }
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=''+nameOverride+nameOverride:t"
+                          },
+                          {
+                            "not": {
+                              "properties": {
+                                "imagePullSecret": {
+                                  "$ref": "#/definitions/constrains~1create:t"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
                   {
                     "anyOf": [
                       {
@@ -35037,64 +35053,9 @@
                         ]
                       }
                     ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1proxy+proxy.service+proxy.service.type"
-              },
-              {
-                "$ref": "#/definitions/constrains~1hub"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1hub+hub.args+hub.command+2more"
                   },
                   {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1ingress.enabled:t+nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1hub"
-                      },
-                      {
-                        "else": {
-                          "else": {
-                            "$ref": "#/definitions/when~1scheduling.userPods.nodeAffinity+1more~1then~1hub.db.type~1else~1scheduling.userPods.nodeAffinity.matchNodePurpose"
-                          },
-                          "if": {
-                            "$ref": "#/definitions/constrains~1hub.db+hub.db.type"
-                          },
-                          "then": {
-                            "$ref": "#/definitions/constrains~1scheduling.userPods+scheduling.userPods.nodeAffinity+1more"
-                          }
-                        },
-                        "if": {
-                          "$ref": "#/definitions/constrains~1hub.db+hub.db.type@2"
-                        },
-                        "then": {
-                          "$ref": "#/definitions/constrains~1scheduling.userPods+scheduling.userPods.nodeAffinity+1more@2"
-                        }
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=''+nameOverride+nameOverride:t"
-                          },
-                          {
-                            "not": {
-                              "properties": {
-                                "imagePullSecret": {
-                                  "$ref": "#/definitions/constrains~1create:t"
-                                }
-                              }
-                            }
-                          }
-                        ]
-                      }
-                    ]
+                    "$ref": "#/definitions/constrains~1proxy.chp.extraCommandLineFlags:helm-no-template-actions+1more"
                   }
                 ]
               },
@@ -35241,23 +35202,6 @@
           "if": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1scheduling.corePods+scheduling.corePods.nodeAffinity+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy.enabled:t+proxy.https+proxy.https.hosts+proxy.traefik"
-              }
-            ]
-          },
-          "then": {
-            "not": {
-              "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy.enabled+proxy.https.hosts+proxy.traefik"
-            }
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
                 "not": {
                   "anyOf": [
                     {
@@ -35317,6 +35261,23 @@
           "then": {
             "not": {
               "$ref": "#/definitions/constrains~1hub.networkPolicy+prePuller.continuous+prePuller.hook.enabled+2more"
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1scheduling.corePods+scheduling.corePods.nodeAffinity+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1proxy.chp+proxy.https+proxy.https.hosts+proxy.traefik.networkPolicy.enabled:t@2"
+              }
+            ]
+          },
+          "then": {
+            "not": {
+              "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy.enabled+proxy.https.hosts+proxy.traefik"
             }
           }
         },
@@ -35549,29 +35510,6 @@
           "if": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1rbac.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1singleuser.extraNodeAffinity.required:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1prePuller.hook.serviceAccount.create:t+proxy.secretToken"
-              },
-              {
-                "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy.auth_token+9more"
-              }
-            ]
-          },
-          "then": {
-            "not": {
-              "$ref": "#/definitions/constrains~1hub.config+hub.networkPolicy+prePuller.continuous+prePuller.hook.enabled+4more"
-            }
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
                 "else": {
                   "$ref": "#/definitions/when~1hub.config.JupyterHub.cookie_secret!=''~1then~1hub.config.JupyterHub.cookie_secret?+hub.cookieSecret!=''~1else~1any"
                 },
@@ -35612,6 +35550,29 @@
           "if": {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1rbac.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1singleuser.extraNodeAffinity.required:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1prePuller.hook.serviceAccount.create:t+proxy.secretToken"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy.auth_token+9more"
+              }
+            ]
+          },
+          "then": {
+            "not": {
+              "$ref": "#/definitions/constrains~1hub.config+hub.networkPolicy+prePuller.continuous+prePuller.hook.enabled+4more"
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1prePuller.hook.enabled+proxy.chp.extraCommandLineFlags:helm-no-template-actions+1more"
               },
               {
@@ -35625,7 +35586,7 @@
                     }
                   },
                   {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=''+nameOverride+5more"
+                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=''+nameOverride+nameOverride:t+5more"
                   }
                 ]
               }
@@ -36124,9 +36085,6 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy.auth_token:t"
-                      },
-                      {
                         "anyOf": [
                           {
                             "allOf": [
@@ -36165,6 +36123,9 @@
                             }
                           }
                         ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy.auth_token:t"
                       }
                     ]
                   },
@@ -36292,9 +36253,6 @@
                                   {
                                     "anyOf": [
                                       {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride@22"
-                                      },
-                                      {
                                         "allOf": [
                                           {
                                             "$ref": "#/definitions/constrains~1fullnameOverride@9"
@@ -36307,15 +36265,15 @@
                                               {
                                                 "allOf": [
                                                   {
+                                                    "$ref": "#/definitions/constrains~1fullnameOverride@11"
+                                                  },
+                                                  {
                                                     "anyOf": [
                                                       {
                                                         "$ref": "#/definitions/constrains~1fullnameOverride@24"
                                                       },
                                                       {
                                                         "allOf": [
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride@10"
-                                                          },
                                                           {
                                                             "anyOf": [
                                                               {
@@ -36339,19 +36297,22 @@
                                                                 ]
                                                               }
                                                             ]
+                                                          },
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride@10"
                                                           }
                                                         ]
                                                       }
                                                     ]
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1fullnameOverride@11"
                                                   }
                                                 ]
                                               }
                                             ]
                                           }
                                         ]
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride@22"
                                       }
                                     ]
                                   }
@@ -37076,6 +37037,9 @@
                               {
                                 "anyOf": [
                                   {
+                                    "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy.auth_token!=''+8more"
+                                  },
+                                  {
                                     "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy+hub.config.ConfigurableHTTPProxy.auth_token!=''+15more"
                                   },
                                   {
@@ -37124,6 +37088,9 @@
                                         }
                                       ]
                                     }
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy.auth_token!=''+8more"
                                   },
                                   {
                                     "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy+hub.config.ConfigurableHTTPProxy.auth_token!=''+15more"
@@ -38667,30 +38634,6 @@
           "if": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1proxy.https.type!=letsencrypt+scheduling.corePods+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy.enabled:t+proxy.https+proxy.https.hosts+proxy.traefik"
-              }
-            ]
-          },
-          "then": {
-            "not": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1proxy.https+proxy.https.type@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy.enabled+proxy.https.hosts+proxy.traefik"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1proxy.https.letsencrypt+proxy.https.letsencrypt.contactEmail+8more"
               },
               {
@@ -38706,6 +38649,30 @@
                 },
                 {
                   "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy+proxy.https.hosts+proxy.traefik+3more"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1proxy.https.type!=letsencrypt+scheduling.corePods+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1proxy.chp+proxy.https+proxy.https.hosts+proxy.traefik.networkPolicy.enabled:t@2"
+              }
+            ]
+          },
+          "then": {
+            "not": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1proxy.https+proxy.https.type@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy.enabled+proxy.https.hosts+proxy.traefik"
                 }
               ]
             }
@@ -40129,6 +40096,21 @@
           "if": {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1scheduling+scheduling.podPriority+scheduling.podPriority.globalDefault"
+              },
+              {
+                "$ref": "#/definitions/constrains~1scheduling.podPriority.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1scheduling+scheduling.podPriority+scheduling.podPriority.defaultPriority"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=''@3"
+              },
+              {
                 "not": {
                   "allOf": [
                     {
@@ -40136,6 +40118,25 @@
                     },
                     {
                       "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "not": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+scheduling+scheduling.podPriority+2more"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride@13"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=''"
+                            }
+                          ]
+                        },
                         {
                           "not": {
                             "anyOf": [
@@ -40151,28 +40152,6 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=''"
-                            },
-                            {
-                              "not": {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+scheduling+scheduling.podPriority+2more"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride@13"
-                                  }
-                                ]
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@15"
-                            },
-                            {
                               "not": {
                                 "allOf": [
                                   {
@@ -40183,6 +40162,9 @@
                                   }
                                 ]
                               }
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@15"
                             }
                           ]
                         }
@@ -40190,21 +40172,6 @@
                     }
                   ]
                 }
-              },
-              {
-                "$ref": "#/definitions/constrains~1scheduling+scheduling.podPriority+scheduling.podPriority.globalDefault"
-              },
-              {
-                "$ref": "#/definitions/constrains~1scheduling.podPriority.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1scheduling+scheduling.podPriority+scheduling.podPriority.defaultPriority"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=''@3"
               }
             ]
           },
@@ -40382,7 +40349,7 @@
                 "$ref": "#/definitions/constrains~1scheduling.corePods+scheduling.corePods.nodeAffinity+2more@2"
               },
               {
-                "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy.enabled:t+proxy.https+proxy.https.hosts+proxy.traefik"
+                "$ref": "#/definitions/constrains~1proxy.chp+proxy.https+proxy.https.hosts+proxy.traefik.networkPolicy.enabled:t@2"
               }
             ]
           },
@@ -40617,20 +40584,6 @@
                 "$ref": "#/definitions/constrains~1prePuller.hook.enabled+proxy.chp.extraCommandLineFlags:helm-no-template-actions+1more"
               },
               {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1prePuller.hook.enabled+prePuller.hook.pullOnlyOnChanges+rbac.create:t"
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1singleuser.cloudMetadata"
-                      }
-                    }
-                  ]
-                }
-              },
-              {
                 "anyOf": [
                   {
                     "allOf": [
@@ -40643,7 +40596,7 @@
                             "$ref": "#/definitions/constrains~1rbac.create:t"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=''+nameOverride+5more"
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=''+nameOverride+nameOverride:t+5more"
                           }
                         ]
                       }
@@ -40655,6 +40608,20 @@
                     }
                   }
                 ]
+              },
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1prePuller.hook.enabled+prePuller.hook.pullOnlyOnChanges+rbac.create:t"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1singleuser.cloudMetadata"
+                      }
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -40762,30 +40729,6 @@
                 "$ref": "#/definitions/constrains~1singleuser+singleuser.networkPolicy+singleuser.networkPolicy.enabled:t+1more"
               },
               {
-                "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy.enabled:t+proxy.https+proxy.https.hosts+proxy.traefik"
-              }
-            ]
-          },
-          "then": {
-            "not": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1singleuser.networkPolicy.enabled"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy.enabled+proxy.https.hosts+proxy.traefik"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1singleuser+singleuser.networkPolicy+singleuser.networkPolicy.enabled:t+1more"
-              },
-              {
                 "$ref": "#/definitions/constrains~1proxy.chp+proxy.https+proxy.https.hosts+proxy.traefik.networkPolicy+3more"
               }
             ]
@@ -40798,6 +40741,30 @@
                 },
                 {
                   "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy+proxy.https.hosts+proxy.traefik+3more"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1singleuser+singleuser.networkPolicy+singleuser.networkPolicy.enabled:t+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1proxy.chp+proxy.https+proxy.https.hosts+proxy.traefik.networkPolicy.enabled:t@2"
+              }
+            ]
+          },
+          "then": {
+            "not": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1singleuser.networkPolicy.enabled"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1proxy.chp.networkPolicy.enabled+proxy.https.hosts+proxy.traefik"
                 }
               ]
             }
@@ -41799,84 +41766,6 @@
               {
                 "anyOf": [
                   {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1proxy.secretToken:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1rbac.create+singleuser.extraNodeAffinity.required:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1hub+hub.config.ConfigurableHTTPProxy+14more@2"
-                      }
-                    ]
-                  },
-                  {
-                    "else": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy.auth_token!=''+3more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1hub.cookieSecret!=''+hub.db+hub.db.type"
-                        },
-                        {
-                          "else": {
-                            "$ref": "#/definitions/when~1hub.networkPolicy+hub.networkPolicy.interNamespaceAccessLabels~1then~1hub.config.ConfigurableHTTPProxy.auth_token?+scheduling.corePods+5more~1else~1hub.networkPolicy.interNamespaceAccessLabels"
-                          },
-                          "if": {
-                            "$ref": "#/definitions/constrains~1hub.networkPolicy+hub.networkPolicy.interNamespaceAccessLabels@2"
-                          },
-                          "then": {
-                            "$ref": "#/definitions/when~1scheduling.corePods.nodeAffinity+1more~1then~1hub.config.ConfigurableHTTPProxy.auth_token?+scheduling.userPods+2more~1else~1scheduling.corePods"
-                          }
-                        }
-                      ]
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1proxy.secretToken:t"
-                    },
-                    "then": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1hub+hub.config.ConfigurableHTTPProxy+14more@2"
-                        },
-                        {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1rbac.create+singleuser.extraNodeAffinity.required:t"
-                          }
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy.auth_token+hub.config.JupyterHub.cookie_secret+8more"
-              }
-            ]
-          },
-          "then": {
-            "not": {
-              "allOf": [
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1hub.db+hub.db.type@2"
-                  }
-                },
-                {
-                  "$ref": "#/definitions/constrains~1hub.config+hub.networkPolicy+prePuller.continuous+prePuller.hook.enabled+4more"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
                     "else": {
                       "allOf": [
                         {
@@ -41956,6 +41845,84 @@
           "if": {
             "allOf": [
               {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1proxy.secretToken:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1rbac.create+singleuser.extraNodeAffinity.required:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1hub+hub.config.ConfigurableHTTPProxy+14more@2"
+                      }
+                    ]
+                  },
+                  {
+                    "else": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy.auth_token!=''+3more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1hub.cookieSecret!=''+hub.db+hub.db.type"
+                        },
+                        {
+                          "else": {
+                            "$ref": "#/definitions/when~1hub.networkPolicy+hub.networkPolicy.interNamespaceAccessLabels~1then~1hub.config.ConfigurableHTTPProxy.auth_token?+scheduling.corePods+5more~1else~1hub.networkPolicy.interNamespaceAccessLabels"
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1hub.networkPolicy+hub.networkPolicy.interNamespaceAccessLabels@2"
+                          },
+                          "then": {
+                            "$ref": "#/definitions/when~1scheduling.corePods.nodeAffinity+1more~1then~1hub.config.ConfigurableHTTPProxy.auth_token?+scheduling.userPods+2more~1else~1scheduling.corePods"
+                          }
+                        }
+                      ]
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1proxy.secretToken:t"
+                    },
+                    "then": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1hub+hub.config.ConfigurableHTTPProxy+14more@2"
+                        },
+                        {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1rbac.create+singleuser.extraNodeAffinity.required:t"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1hub.config.ConfigurableHTTPProxy.auth_token+hub.config.JupyterHub.cookie_secret+8more"
+              }
+            ]
+          },
+          "then": {
+            "not": {
+              "allOf": [
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1hub.db+hub.db.type@2"
+                  }
+                },
+                {
+                  "$ref": "#/definitions/constrains~1hub.config+hub.networkPolicy+prePuller.continuous+prePuller.hook.enabled+4more"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1proxy.chp.extraCommandLineFlags:helm-no-template-actions+1more"
               },
               false
@@ -41964,6 +41931,16 @@
           "then": {
             "not": {
               "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1hub.networkPolicy.egressAllowRules.dnsPortsCloudMetadataServer+3more"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1hub.networkPolicy+hub.networkPolicy.interNamespaceAccessLabels@3"
+                    }
+                  ]
+                },
                 {
                   "$ref": "#/definitions/constrains~1hub.config.JupyterHub"
                 },
@@ -41997,16 +41974,6 @@
                           "$ref": "#/definitions/constrains~1hub.networkPolicy.egressAllowRules.dnsPortsCloudMetadataServer+2more"
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1hub.networkPolicy.egressAllowRules.dnsPortsCloudMetadataServer+3more"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1hub.networkPolicy+hub.networkPolicy.interNamespaceAccessLabels@3"
                     }
                   ]
                 }

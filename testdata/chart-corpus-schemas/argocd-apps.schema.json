@@ -3,111 +3,6 @@
   "additionalProperties": false,
   "allOf": [
     {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1applications+itemTemplates+itemTemplates:helm-no-template-actions+2more"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1itemTemplates+itemTemplates:helm-no-template-actions+itemTemplates:t+1more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "applications": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "applications"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "applications": {}
-                      },
-                      "required": [
-                        "applications"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "properties": {
-                            "applications": {
-                              "$ref": "#/definitions/t"
-                            }
-                          },
-                          "required": [
-                            "applications"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "properties": {
-                            "applications": {
-                              "additionalProperties": {
-                                "$ref": "#/definitions/t"
-                              },
-                              "items": {
-                                "$ref": "#/definitions/t"
-                              }
-                            }
-                          },
-                          "required": [
-                            "applications"
-                          ],
-                          "type": "object"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1applications:helm-no-template-actions"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1applications:helm-no-template-actions"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "applications": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1@items:t"
-              },
-              {
-                "$ref": "#/definitions/values~1integer"
-              },
-              {
-                "$ref": "#/definitions/constrains~1@*:t"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Deploy Argo CD Applications within this helm release\nRef: https://github.com/argoproj/argo-cd/blob/master/docs/operator-manual/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nproject: guestbook\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: guestbook\ndirectory:\nrecurse: true\nArgoCD v2.6 or later\nsources:\n- chart: elasticsearch\nrepoURL: https://helm.elastic.co\ntargetRevision: 8.5.1\n- repoURL: https://github.com/argoproj/argocd-example-apps.git\npath: guestbook\ntargetRevision: HEAD\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: guestbook\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nsyncOptions:\n- CreateNamespace=true\nrevisionHistoryLimit: null\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated"
-          }
-        }
-      }
-    },
-    {
       "additionalProperties": {},
       "properties": {
         "projects": {
@@ -1077,6 +972,111 @@
             "null",
             "object"
           ]
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1itemTemplates+itemTemplates:helm-no-template-actions+itemTemplates:t+1more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "applications": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "applications"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "applications": {}
+                      },
+                      "required": [
+                        "applications"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "not": {
+                      "allOf": [
+                        {
+                          "properties": {
+                            "applications": {
+                              "$ref": "#/definitions/t"
+                            }
+                          },
+                          "required": [
+                            "applications"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "applications": {
+                              "additionalProperties": {
+                                "$ref": "#/definitions/t"
+                              },
+                              "items": {
+                                "$ref": "#/definitions/t"
+                              }
+                            }
+                          },
+                          "required": [
+                            "applications"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1applications:helm-no-template-actions"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1applications:helm-no-template-actions"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1applications+itemTemplates+itemTemplates:helm-no-template-actions+2more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "applications": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1@items:t"
+              },
+              {
+                "$ref": "#/definitions/values~1integer"
+              },
+              {
+                "$ref": "#/definitions/constrains~1@*:t"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Deploy Argo CD Applications within this helm release\nRef: https://github.com/argoproj/argo-cd/blob/master/docs/operator-manual/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nproject: guestbook\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: guestbook\ndirectory:\nrecurse: true\nArgoCD v2.6 or later\nsources:\n- chart: elasticsearch\nrepoURL: https://helm.elastic.co\ntargetRevision: 8.5.1\n- repoURL: https://github.com/argoproj/argocd-example-apps.git\npath: guestbook\ntargetRevision: HEAD\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: guestbook\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nsyncOptions:\n- CreateNamespace=true\nrevisionHistoryLimit: null\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated"
+          }
         }
       }
     },

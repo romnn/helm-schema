@@ -4,23 +4,49 @@
   "allOf": [
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+secretMounts:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1daemonset.labels:t"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+secretMounts:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1secretMounts:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
+              }
+            ]
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "daemonset": {
-            "$ref": "#/definitions/constrains~1labels"
+          "secretMounts": {
+            "type": [
+              "array",
+              "integer",
+              "null",
+              "object"
+            ]
           }
         }
       }
@@ -31,12 +57,13 @@
           {
             "allOf": [
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1deployment.labels:t"
-                }
+                "$ref": "#/definitions/constrains~1extraContainers:t"
               },
               {
                 "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraInitContainers+extraInitContainers:t"
               }
             ]
           },
@@ -46,12 +73,10 @@
                 "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
               },
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1daemonset.labels:t"
-                }
+                "$ref": "#/definitions/constrains~1extraContainers:t"
               },
               {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more"
               }
             ]
           }
@@ -60,12 +85,9 @@
       "then": {
         "additionalProperties": {},
         "properties": {
-          "labels": {
-            "type": [
-              "array",
-              "null",
-              "object"
-            ]
+          "extraContainers": {
+            "description": "- name: dummy-init\nimage: busybox\ncommand: ['echo', 'hey']",
+            "type": "string"
           }
         }
       }
@@ -173,69 +195,27 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1deployment.enabled:t+filebeatConfig:t"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+filebeatConfig:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1filebeatConfig:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "filebeatConfig": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
+            "else": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t@3"
                 },
-                "type": "array"
-              },
-              {
-                "maximum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/definitions/values~1object@2"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
+                {
+                  "$ref": "#/definitions/constrains~1managedServiceAccount:t@2"
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+            }
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
                 "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
@@ -243,51 +223,15 @@
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more"
-          },
-          {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
               },
               {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1filebeatConfig:t@2"
-                  },
-                  {
-                    "properties": {
-                      "deployment": {
-                        "properties": {
-                          "filebeatConfig": {
-                            "anyOf": [
-                              {
-                                "type": "object"
-                              },
-                              {
-                                "$ref": "#/definitions/t"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "filebeatConfig"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "deployment"
-                    ],
-                    "type": "object"
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
               }
             ]
           }
@@ -296,8 +240,8 @@
       "then": {
         "additionalProperties": {},
         "properties": {
-          "daemonset": {
-            "type": "object"
+          "fullnameOverride": {
+            "type": "string"
           }
         }
       }
@@ -311,26 +255,25 @@
                 "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1daemonset.filebeatConfig:t"
-              },
-              {
                 "else": {
-                  "$ref": "#/definitions/constrains~1filebeatConfig:t"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1filebeatConfig:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1deployment.filebeatConfig:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
+                    }
+                  ]
                 },
                 "if": {
-                  "$ref": "#/definitions/constrains~1deployment.filebeatConfig:t"
+                  "$ref": "#/definitions/constrains~1daemonset.filebeatConfig:t"
                 },
-                "then": true
-              },
-              {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+daemonset.filebeatConfig:t"
+                "then": {
+                  "$ref": "#/definitions/constrains~1deployment.enabled:t+deployment.filebeatConfig:t"
+                }
               },
               {
                 "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
@@ -338,14 +281,7 @@
             ]
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+daemonset.filebeatConfig:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1deployment.enabled:t+deployment.filebeatConfig:t"
           }
         ]
       },
@@ -354,7 +290,7 @@
           {
             "additionalProperties": {},
             "properties": {
-              "daemonset": {
+              "deployment": {
                 "additionalProperties": {},
                 "properties": {
                   "filebeatConfig": {
@@ -376,7 +312,7 @@
                         "$ref": "#/definitions/values~1object@2"
                       }
                     ],
-                    "description": "Allows you to add any config files in /usr/share/filebeat\nsuch as filebeat.yml for daemonset"
+                    "description": "- name: extras\nmountPath: /usr/share/extras\nreadOnly: true\nsuch as filebeat.yml for deployment"
                   }
                 }
               }
@@ -385,11 +321,11 @@
           {
             "additionalProperties": {},
             "properties": {
-              "daemonset": {
+              "deployment": {
                 "additionalProperties": {},
                 "properties": {
                   "filebeatConfig": {
-                    "description": "Allows you to add any config files in /usr/share/filebeat\nsuch as filebeat.yml for daemonset",
+                    "description": "- name: extras\nmountPath: /usr/share/extras\nreadOnly: true\nsuch as filebeat.yml for deployment",
                     "type": [
                       "array",
                       "null",
@@ -401,6 +337,38 @@
             }
           }
         ]
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1deployment.enabled:t"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "podAnnotations": {
+            "description": "iam.amazonaws.com/role: es-cluster",
+            "type": [
+              "array",
+              "null",
+              "object"
+            ]
+          }
+        }
       }
     },
     {
@@ -468,10 +436,10 @@
                     "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
+                    "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more"
+                    "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
                   },
                   {
                     "allOf": [
@@ -491,29 +459,6 @@
                     ]
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1daemonset+daemonset=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1daemonset+daemonset=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
               },
               {
                 "$ref": "#/definitions/constrains~1daemonset+daemonset=null"
@@ -664,7 +609,10 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more"
               },
               {
                 "$ref": "#/definitions/constrains~1daemonset+daemonset=null"
@@ -674,7 +622,20 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1managedServiceAccount:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
               },
               {
                 "anyOf": [
@@ -701,13 +662,20 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@3"
+                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
               },
               {
-                "$ref": "#/definitions/constrains~1managedServiceAccount:t@2"
+                "$ref": "#/definitions/constrains~1daemonset+daemonset=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
+                "$ref": "#/definitions/constrains~1daemonset+daemonset=null"
               }
             ]
           },
@@ -743,6 +711,47 @@
         ]
       },
       "then": false
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1daemonset.enabled:t"
+          },
+          {
+            "properties": {
+              "daemonset": {
+                "$ref": "#/definitions/constrains~1annotations:t"
+              }
+            },
+            "required": [
+              "daemonset"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "daemonset": {
+            "additionalProperties": {},
+            "properties": {
+              "annotations": {
+                "description": "Annotations to apply to the daemonset",
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
     },
     {
       "if": {
@@ -868,126 +877,67 @@
       "if": {
         "anyOf": [
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+secretMounts:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+secretMounts:t@2"
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more"
               }
             ]
           },
           {
+            "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
+          },
+          {
             "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1secretMounts:t"
-              },
               {
                 "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "secretMounts": {
-            "type": [
-              "array",
-              "integer",
-              "null",
-              "object"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "else": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t@3"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1managedServiceAccount:t@2"
-                }
-              ]
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-            }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+secretMounts:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+secretMounts:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1filebeatConfig:t@2"
+                  },
+                  {
+                    "properties": {
+                      "deployment": {
+                        "properties": {
+                          "filebeatConfig": {
+                            "anyOf": [
+                              {
+                                "type": "object"
+                              },
+                              {
+                                "$ref": "#/definitions/t"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "filebeatConfig"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "deployment"
+                    ],
+                    "type": "object"
+                  }
+                ]
               }
             ]
           }
@@ -997,48 +947,7 @@
         "additionalProperties": {},
         "properties": {
           "daemonset": {
-            "$ref": "#/definitions/constrains~1secretMounts"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1extraContainers:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraInitContainers+extraInitContainers:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1extraContainers:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "extraContainers": {
-            "description": "- name: dummy-init\nimage: busybox\ncommand: ['echo', 'hey']",
-            "type": "string"
+            "type": "object"
           }
         }
       }
@@ -1065,7 +974,7 @@
                 "$ref": "#/definitions/constrains~1filebeatConfig:t"
               },
               {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
               }
             ]
           },
@@ -1075,7 +984,7 @@
                 "$ref": "#/definitions/constrains~1daemonset.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more"
               }
             ]
           },
@@ -1106,6 +1015,40 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+secretMounts:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+secretMounts:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "daemonset": {
+            "$ref": "#/definitions/constrains~1secretMounts"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1secretMounts:t@2"
@@ -1128,309 +1071,6 @@
       "if": {
         "allOf": [
           {
-            "properties": {
-              "deployment": {
-                "$ref": "#/definitions/constrains~1annotations:t"
-              }
-            },
-            "required": [
-              "deployment"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1deployment.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "deployment": {
-            "additionalProperties": {},
-            "properties": {
-              "annotations": {
-                "description": "Annotations to apply to the deployment",
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
-              },
-              {
-                "else": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1filebeatConfig:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1deployment.filebeatConfig:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
-                    }
-                  ]
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1daemonset.filebeatConfig:t"
-                },
-                "then": {
-                  "$ref": "#/definitions/constrains~1deployment.enabled:t+deployment.filebeatConfig:t"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1deployment.enabled:t+deployment.filebeatConfig:t"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "deployment": {
-                "additionalProperties": {},
-                "properties": {
-                  "filebeatConfig": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1object@2"
-                      }
-                    ],
-                    "description": "- name: extras\nmountPath: /usr/share/extras\nreadOnly: true\nsuch as filebeat.yml for deployment"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "deployment": {
-                "additionalProperties": {},
-                "properties": {
-                  "filebeatConfig": {
-                    "description": "- name: extras\nmountPath: /usr/share/extras\nreadOnly: true\nsuch as filebeat.yml for deployment",
-                    "type": [
-                      "array",
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1daemonset.enabled:t"
-          },
-          {
-            "properties": {
-              "daemonset": {
-                "$ref": "#/definitions/constrains~1annotations:t"
-              }
-            },
-            "required": [
-              "daemonset"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "daemonset": {
-            "additionalProperties": {},
-            "properties": {
-              "annotations": {
-                "description": "Annotations to apply to the daemonset",
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1deployment.enabled:t"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "podAnnotations": {
-            "description": "iam.amazonaws.com/role: es-cluster",
-            "type": [
-              "array",
-              "null",
-              "object"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1managedServiceAccount:t@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccount": {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "pattern": "^[-?:]([ \\t]|$)"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
-                    "not": {
-                      "pattern": "^[!&*#{}\\[\\],|>@`%]"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "[ \\t]#"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "^([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))$"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                  },
-                  {
-                    "not": {
-                      "pattern": "^(|~|null|Null|NULL)$"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": ":[ \\t]|:$"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "[\\r\\n]"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                  }
-                ],
-                "description": "Name must be unique within a namespace. Is required when creating resources, although some resources may allow a client to request the generation of an appropriate name automatically. Name is primarily intended for creation idempotence and configuration definition. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names#names",
-                "type": "string"
-              },
-              {
-                "not": {
-                  "pattern": "^[A-Za-z]+\\n[A-Za-z]+$"
-                },
-                "pattern": "[\\r\\n]",
-                "type": "string"
-              },
-              {
-                "$ref": "#/definitions/values~1string@2"
-              },
-              {
-                "pattern": "^&[A-Za-z0-9_-]+[ \\t]*(#.*)?$",
-                "type": "string"
-              },
-              {
-                "$ref": "#/definitions/values~1object"
-              },
-              {
-                "pattern": "^[ \\t]*(#.*)?$",
-                "type": "string"
-              },
-              {
-                "description": "Name must be unique within a namespace. Is required when creating resources, although some resources may allow a client to request the generation of an appropriate name automatically. Name is primarily intended for creation idempotence and configuration definition. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names#names",
-                "type": "null"
-              },
-              {
-                "pattern": "^(~|null|Null|NULL)([ \\t]+#.*)?$",
-                "type": "string"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/t"
-                }
-              }
-            ],
-            "description": "Custom service account override that the pod will use"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
           },
           {
@@ -1443,7 +1083,7 @@
             "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride:t"
           },
           {
-            "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
+            "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
           },
           {
             "$ref": "#/definitions/constrains~1managedServiceAccount:t@2"
@@ -1549,6 +1189,312 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1deployment.labels:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1daemonset.labels:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "labels": {
+            "type": [
+              "array",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "deployment": {
+                "$ref": "#/definitions/constrains~1annotations:t"
+              }
+            },
+            "required": [
+              "deployment"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1deployment.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "deployment": {
+            "additionalProperties": {},
+            "properties": {
+              "annotations": {
+                "description": "Annotations to apply to the deployment",
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1managedServiceAccount:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "not": {
+                      "pattern": "^[-?:]([ \\t]|$)"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                  },
+                  {
+                    "not": {
+                      "pattern": "^[!&*#{}\\[\\],|>@`%]"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "[ \\t]#"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "^([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))$"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                  },
+                  {
+                    "not": {
+                      "pattern": "^(|~|null|Null|NULL)$"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": ":[ \\t]|:$"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                  }
+                ],
+                "description": "Name must be unique within a namespace. Is required when creating resources, although some resources may allow a client to request the generation of an appropriate name automatically. Name is primarily intended for creation idempotence and configuration definition. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names#names",
+                "type": "string"
+              },
+              {
+                "not": {
+                  "pattern": "^[A-Za-z]+\\n[A-Za-z]+$"
+                },
+                "pattern": "[\\r\\n]",
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/values~1string@2"
+              },
+              {
+                "pattern": "^&[A-Za-z0-9_-]+[ \\t]*(#.*)?$",
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/values~1object"
+              },
+              {
+                "pattern": "^[ \\t]*(#.*)?$",
+                "type": "string"
+              },
+              {
+                "description": "Name must be unique within a namespace. Is required when creating resources, although some resources may allow a client to request the generation of an appropriate name automatically. Name is primarily intended for creation idempotence and configuration definition. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names#names",
+                "type": "null"
+              },
+              {
+                "pattern": "^(~|null|Null|NULL)([ \\t]+#.*)?$",
+                "type": "string"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/t"
+                }
+              }
+            ],
+            "description": "Custom service account override that the pod will use"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1daemonset.filebeatConfig:t"
+              },
+              {
+                "else": {
+                  "$ref": "#/definitions/constrains~1filebeatConfig:t"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1deployment.filebeatConfig:t"
+                },
+                "then": true
+              },
+              {
+                "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+daemonset.filebeatConfig:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+daemonset.filebeatConfig:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "daemonset": {
+                "additionalProperties": {},
+                "properties": {
+                  "filebeatConfig": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1object@2"
+                      }
+                    ],
+                    "description": "Allows you to add any config files in /usr/share/filebeat\nsuch as filebeat.yml for daemonset"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "daemonset": {
+                "additionalProperties": {},
+                "properties": {
+                  "filebeatConfig": {
+                    "description": "Allows you to add any config files in /usr/share/filebeat\nsuch as filebeat.yml for daemonset",
+                    "type": [
+                      "array",
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1daemonset.labels:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "daemonset": {
+            "$ref": "#/definitions/constrains~1labels"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "properties": {
@@ -1599,6 +1545,60 @@
               }
             ],
             "description": "Custom service account override that the pod will use"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1deployment.enabled:t+filebeatConfig:t"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+filebeatConfig:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1filebeatConfig:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "filebeatConfig": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "maximum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/values~1object@2"
+              }
+            ]
           }
         }
       }
@@ -1680,15 +1680,28 @@
     "constrains/daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
+          "$ref": "#/definitions/constrains~1daemonset.enabled:t+extraInitContainers+extraInitContainers:t"
         },
         {
-          "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
+          "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
         }
       ]
     },
     "constrains/daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2": {
       "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more"
+        }
+      ]
+    },
+    "constrains/daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1daemonset.enabled:t+extraInitContainers+extraInitContainers:t"
+        },
         {
           "anyOf": [
             {
@@ -1709,33 +1722,26 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3"
+          "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
         }
       ]
     },
-    "constrains/daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@3": {
-      "allOf": [
+    "constrains/daemonset.enabled:t+extraInitContainers+extraInitContainers:t": {
+      "anyOf": [
         {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1extraInitContainers"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1extraInitContainers:t"
-                  }
-                ]
-              }
-            }
-          ]
+          "$ref": "#/definitions/constrains~1extraInitContainers"
         },
         {
-          "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1extraInitContainers:t"
+              }
+            ]
+          }
         }
       ]
     },

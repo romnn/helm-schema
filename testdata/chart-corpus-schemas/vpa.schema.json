@@ -38625,57 +38625,7 @@
           "not": {
             "allOf": [
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1enabled:t"
-                }
-              },
-              {
                 "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1annotations@2"
-                            },
-                            {
-                              "properties": {
-                                "annotations": {
-                                  "not": {
-                                    "$ref": "#/definitions/constrains~1metrics-server+metrics-server.commonLabels+2more~1not~1anyOf~1null+object,null"
-                                  }
-                                }
-                              },
-                              "required": [
-                                "annotations"
-                              ]
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1enabled+generateCertificate:t+secretName+2more"
-                      },
-                      {
-                        "properties": {
-                          "annotations": {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/helm-marker-free"
-                              },
-                              {
-                                "$ref": "#/definitions/t"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "annotations"
-                        ]
-                      }
-                    ]
-                  },
                   {
                     "allOf": [
                       {
@@ -38742,8 +38692,58 @@
                         "$ref": "#/definitions/constrains~1enabled+generateCertificate:t+secretName+2more@2"
                       }
                     ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1annotations@2"
+                            },
+                            {
+                              "properties": {
+                                "annotations": {
+                                  "not": {
+                                    "$ref": "#/definitions/constrains~1metrics-server+metrics-server.commonLabels+2more~1not~1anyOf~1null+object,null"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "annotations"
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1enabled+generateCertificate:t+secretName+2more"
+                      },
+                      {
+                        "properties": {
+                          "annotations": {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/helm-marker-free"
+                              },
+                              {
+                                "$ref": "#/definitions/t"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "annotations"
+                        ]
+                      }
+                    ]
                   }
                 ]
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1enabled:t"
+                }
               }
             ]
           }
