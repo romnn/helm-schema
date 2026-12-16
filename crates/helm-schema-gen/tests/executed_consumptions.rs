@@ -195,7 +195,7 @@ fn serialized_integer_preimage() -> eyre::Result<Value> {
         {"type": ["null", "boolean", "number"]},
         {"type": "string", "not": {"pattern": "<no value>"}},
         {"type": "array", "items": {"$ref": "#/definitions/helm-marker-free"}},
-        {"type": "object", "propertyNames": {"not": {"pattern": "<no value>"}}, "additionalProperties": {"$ref": "#/definitions/helm-marker-free"}}
+        {"type": "object", "propertyNames": {"not": {"pattern": "^<<$|<no value>"}}, "additionalProperties": {"$ref": "#/definitions/helm-marker-free"}}
     ]});
     let mut expected = schema("{{ $_ := .Values.replicas }}");
     let expected_object = expected
@@ -450,6 +450,47 @@ fn complementary_opaque_map_arguments_emit_their_raw_object_requirement() -> eyr
     assert!(validator.is_valid(&json!({"config": {}})));
     for document in [json!({}), json!({"config": null}), json!({"config": 7})] {
         assert!(!validator.is_valid(&document));
+    }
+    Ok(())
+}
+
+#[test]
+fn sol1_to_yaml_merge_key_in_string_map_is_accepted() -> eyre::Result<()> {
+    // Helm 4.2.3 receipt `sol1-metabase-merge-key.json`:
+    // `toYaml` emits unquoted `<<:` and go-yaml expands the YAML 1.1 merge key into the parent
+    // mapping (`{"<<": {"a": "b"}}` decodes to `{"a": "b"}`, a valid string map).
+    let observed = schema(indoc! {"
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: demo
+          labels:
+        {{- with .Values.labels }}
+        {{ toYaml . | indent 4 }}
+        {{- end }}
+    "});
+    let validator = jsonschema::validator_for(&observed)?;
+    for valid in [
+        json!({"labels": {}}),
+        json!({"labels": {"a": "b"}}),
+        json!({"labels": {"<<": {"a": "b"}}}),
+        json!({"labels": {"<<": [{"a": "b"}, {"c": "d"}]}}),
+        json!({"labels": {"a": "<<"}}),
+        json!({"labels": {"<< ": "b"}}),
+    ] {
+        assert!(
+            validator.is_valid(&valid),
+            "Helm 4.2.3 renders valid string map labels for {valid}"
+        );
+    }
+    for invalid in [
+        json!({"labels": {"a": 123}}),
+        json!({"labels": {"<< ": 123}}),
+    ] {
+        assert!(
+            !validator.is_valid(&invalid),
+            "non-merge non-string label value must still be rejected: {invalid}"
+        );
     }
     Ok(())
 }

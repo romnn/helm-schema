@@ -6,7 +6,7 @@ mod spelling;
 use locality::LocalUnknownSpan;
 pub(crate) use spelling::PayloadShape;
 pub(crate) use spelling::SpellingTransfer;
-use spelling::Spellings;
+use spelling::{Spellings, is_yaml_whitespace};
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -2619,7 +2619,7 @@ impl LayoutBuilder<'_> {
             let mut layout = LayoutContext::empty();
             layout.condition = self.memo.normalize(Predicate::Or(guards));
             let mut node = node.clone();
-            let ok = if spelling.trim().is_empty() {
+            let ok = if is_yaml_whitespace(&spelling) {
                 if layout.append(&spelling, false, node) {
                     layout.selections.push(SelectedSpan {
                         range: Span::new(0, layout.skeleton.text.len()),
@@ -3123,14 +3123,14 @@ impl LayoutBuilder<'_> {
             && prefixes
                 .known
                 .first()
-                .is_some_and(|prefix| prefix.skeleton.text.trim().is_empty())
+                .is_some_and(|prefix| is_yaml_whitespace(&prefix.skeleton.text))
         {
             return;
         }
         let non_empty = delta
             .known
             .iter()
-            .filter(|branch| !branch.skeleton.text.trim().is_empty())
+            .filter(|branch| !is_yaml_whitespace(&branch.skeleton.text))
             .count();
         let Some(contribution) = self.local_contribution(&delta.known, following, node, tail)
         else {
@@ -3141,7 +3141,7 @@ impl LayoutBuilder<'_> {
                 .contribution_host(&prefix.skeleton, contribution, self.output)
                 .is_some_and(|destination| {
                     non_empty <= 1
-                        || !prefix.skeleton.text.trim().is_empty()
+                        || !is_yaml_whitespace(&prefix.skeleton.text)
                         || destination != ContributionDestination::Node
                 })
         }) {
@@ -3211,7 +3211,7 @@ impl LayoutBuilder<'_> {
         let mut any_open_slot = false;
         let mut needs_absent_boundary = false;
         for branch in branches {
-            if branch.skeleton.text.trim().is_empty() {
+            if is_yaml_whitespace(&branch.skeleton.text) {
                 continue;
             }
             let BlockFragment::Block {

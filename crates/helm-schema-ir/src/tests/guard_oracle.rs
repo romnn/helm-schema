@@ -93,14 +93,7 @@ pub(crate) fn guard_holds(guard: &Guard, document: &serde_json::Value) -> eyre::
             path,
             pattern,
             templated,
-        } => {
-            let value = value_at(document, path)?;
-            let action = *templated
-                && value
-                    .and_then(serde_json::Value::as_str)
-                    .is_some_and(|text| text.contains("{{"));
-            Ok(action || matches(value, pattern)?.unwrap_or(false))
-        }
+        } => matches_pattern_holds(value_at(document, path)?, pattern, *templated),
         Guard::NotMatchesPattern { path, pattern } => {
             Ok(matches(value_at(document, path)?, pattern)? == Some(false))
         }
@@ -156,20 +149,22 @@ pub(crate) fn guard_holds(guard: &Guard, document: &serde_json::Value) -> eyre::
             Some(serde_json::Value::Number(number)) if number.as_i64().is_some_and(|value| value < *bound)
         )),
         Guard::Validity(validity) => validity_holds(validity, document),
-        Guard::CollectionPattern {
-            path: _,
-            domain: _,
-            quantifier: _,
-            pattern: _,
+        Guard::MinMembers { path, bound } => {
+            Ok(min_members_holds(value_at(document, path)?, *bound))
         }
-        | Guard::RangeKeyPrefix { path: _, prefix: _ }
+        Guard::CollectionPattern {
+            path,
+            domain,
+            quantifier,
+            pattern,
+        } => collection_pattern_holds(path, *domain, *quantifier, pattern, document),
+        Guard::RangeKeyPrefix { path: _, prefix: _ }
         | Guard::RangeKeyEquals { path: _, key: _ }
         | Guard::RangeKeyMatches {
             path: _,
             pattern: _,
         }
         | Guard::Default { path: _ }
-        | Guard::MinMembers { path: _, bound: _ }
         | Guard::ContainsEquals { path: _, value: _ }
         | Guard::ContainsMemberEquals {
             path: _,
@@ -180,6 +175,65 @@ pub(crate) fn guard_holds(guard: &Guard, document: &serde_json::Value) -> eyre::
             eyre::bail!("the guard oracle does not evaluate {guard:?}")
         }
     }
+}
+
+fn matches_pattern_holds(
+    value: Option<&serde_json::Value>,
+    pattern: &str,
+    templated: bool,
+) -> eyre::Result<bool> {
+    let action = templated
+        && value
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|text| text.contains("{{"));
+    Ok(action || matches(value, pattern)?.unwrap_or(false))
+}
+
+fn min_members_holds(value: Option<&serde_json::Value>, bound: i64) -> bool {
+    matches!(
+        value,
+        Some(serde_json::Value::Object(mapping))
+            if bound <= 0 || usize::try_from(bound).is_ok_and(|bound| mapping.len() >= bound)
+    )
+}
+
+fn collection_pattern_holds(
+    path: &ValuesPath,
+    domain: helm_schema_core::CollectionDomain,
+    quantifier: helm_schema_core::CollectionQuantifier,
+    pattern: &str,
+    document: &serde_json::Value,
+) -> eyre::Result<bool> {
+    let ecma = helm_schema_core::re2_to_ecma_pattern(pattern)
+        .ok_or_eyre("collection pattern could not convert to ECMA")?;
+    let regex = helm_schema_core::compiled_regex(&ecma)
+        .ok_or_eyre("collection pattern failed to compile")?;
+    let holds = match (domain, value_at(document, path)?) {
+        (
+            helm_schema_core::CollectionDomain::ObjectValues,
+            Some(serde_json::Value::Object(mapping)),
+        ) => {
+            let mut matches = mapping
+                .values()
+                .map(|val| val.as_str().is_some_and(|text| regex.is_match(text)));
+            match quantifier {
+                helm_schema_core::CollectionQuantifier::All => matches.all(std::convert::identity),
+                helm_schema_core::CollectionQuantifier::Any => matches.any(std::convert::identity),
+            }
+        }
+        (
+            helm_schema_core::CollectionDomain::ObjectKeys,
+            Some(serde_json::Value::Object(mapping)),
+        ) => {
+            let mut matches = mapping.keys().map(|key| regex.is_match(key));
+            match quantifier {
+                helm_schema_core::CollectionQuantifier::All => matches.all(std::convert::identity),
+                helm_schema_core::CollectionQuantifier::Any => matches.any(std::convert::identity),
+            }
+        }
+        _ => false,
+    };
+    Ok(holds)
 }
 
 fn range_runs(value: Option<&serde_json::Value>) -> bool {

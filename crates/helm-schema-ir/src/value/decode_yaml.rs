@@ -773,7 +773,27 @@ impl<'a> DecodeCtx<'a> {
                         )
                     });
                 match inner {
-                    Some(nested) => self.decode_node(nested, state, depth + 1)?,
+                    Some(nested) => {
+                        let nested_sel = self.selection_guard(nested, state);
+                        if nested_sel.contains_approximation() {
+                            return None;
+                        }
+                        if nested_sel == Predicate::False {
+                            Value::nil()
+                        } else {
+                            let decoded = self.decode_node(nested, state, depth + 1)?;
+                            if nested_sel == Predicate::True {
+                                decoded
+                            } else {
+                                let decision = state.heap.arena.decision(
+                                    nested_sel.clone(),
+                                    nested_sel.negated(),
+                                    Coverage::Exact,
+                                );
+                                Value::select(decision, decoded, Value::nil())
+                            }
+                        }
+                    }
                     None => Value::nil(),
                 }
             } else {

@@ -3359,6 +3359,25 @@ fn transfer_printf(input: TransferInput<'_>, state: &State) -> Value {
     } = input;
 
     let Some(GuardValue::String(format)) = first.constant() else {
+        // Go `fmt.Sprintf(s)` with no extra arguments is the identity on every `%`-free string
+        // (such as `.Release.Name` and `.Release.Namespace` DNS-label domains).
+        if arguments.len() == 1 {
+            let mut preserved = false;
+            let mapped = map_select_value(&first, &mut 16, &mut |leaf| {
+                let mut budget = 64;
+                if is_percent_free_string(leaf, &mut budget) {
+                    preserved = true;
+                    leaf.clone()
+                } else {
+                    Value::influenced(leaf.inputs(), lost!(flat Printf))
+                }
+            });
+            if let Some(mapped) = mapped
+                && preserved
+            {
+                return mapped;
+            }
+        }
         return Value::influenced(influences, lost!(flat Printf));
     };
     let Some(parts) = parse_supported_printf_format(format) else {
@@ -4067,6 +4086,115 @@ fn bytes_lack_affix(text: &str, affix: &str, end: TextEnd) -> bool {
             TextEnd::Start => !text.starts_with(affix),
             TextEnd::End => !text.ends_with(affix),
         }
+}
+
+/// Whether `value` is provably a Go `string` whose every possible spelling contains no `'%'`.
+fn is_percent_free_string(value: &Value, budget: &mut usize) -> bool {
+    let Some(rest) = budget.checked_sub(1) else {
+        return false;
+    };
+    *budget = rest;
+    if let Some(constant) = value.constant() {
+        return matches!(constant, GuardValue::String(text) if !text.contains('%'));
+    }
+    let datum = match value.node.as_ref() {
+        ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } => {
+            return is_percent_free_string(yes, budget) && is_percent_free_string(no, budget);
+        }
+        ValueNode::Leaf(Leaf { datum, origin: _ }) => datum,
+    };
+    match datum {
+        Datum::Scalar {
+            go_type: super::ScalarType::String,
+            content:
+                Some(super::scalar_value::ScalarContent::StringDomain {
+                    pattern,
+                    min_bytes: _,
+                    max_bytes: _,
+                }),
+        } => domain_lacks_char(pattern, '%'),
+        Datum::Text(text) => match text.term() {
+            super::text::TextTerm::Encoded {
+                value: _,
+                alphabet:
+                    crate::function_semantics::OutputAlphabet::Hexadecimal
+                    | crate::function_semantics::OutputAlphabet::Decimal
+                    | crate::function_semantics::OutputAlphabet::Base64,
+            } => true,
+            super::text::TextTerm::Capture {
+                graph,
+                strip_marker: _,
+            } => buffer_is_percent_free(graph, budget),
+            super::text::TextTerm::Resolved {
+                term: _,
+                literal: _,
+            }
+            | super::text::TextTerm::Quote { value: _ }
+            | super::text::TextTerm::Yaml {
+                value: _,
+                pretty: _,
+            }
+            | super::text::TextTerm::Json {
+                value: _,
+                pretty: _,
+                escape_html: _,
+                literal: _,
+            }
+            | super::text::TextTerm::Tpl {
+                source: _,
+                result: _,
+            }
+            | super::text::TextTerm::Indent {
+                value: _,
+                width: _,
+                newline: _,
+            } => false,
+        },
+        Datum::Scalar {
+            go_type: _,
+            content: _,
+        }
+        | Datum::Map { view: _, target: _ }
+        | Datum::Sequence(_)
+        | Datum::Strings(_)
+        | Datum::Slot {
+            backing: _,
+            index: _,
+        }
+        | Datum::Unknown(_) => false,
+    }
+}
+
+fn buffer_is_percent_free(buffer: &super::TextBuffer, budget: &mut usize) -> bool {
+    let Some(rest) = budget.checked_sub(1) else {
+        return false;
+    };
+    *budget = rest;
+    buffer.parts.iter().all(|part| match part.content() {
+        TextPart::Bytes(text) => !text.contains('%'),
+        TextPart::Frozen(value) => is_percent_free_string(&value.value, budget),
+        TextPart::Select {
+            decision: _,
+            yes,
+            no,
+        } => buffer_is_percent_free(yes, budget) && buffer_is_percent_free(no, budget),
+        TextPart::Unknown(_) | TextPart::Repeat(_) => false,
+    })
+}
+
+/// Whether no word of a full-match language contains `forbidden`.
+fn domain_lacks_char(pattern: &str, forbidden: char) -> bool {
+    let ends = helm_schema_core::pattern_end_states(
+        pattern,
+        false,
+        |&seen, character| Some(seen || character == forbidden),
+        4096,
+    );
+    ends.is_some_and(|ends| ends.iter().all(|seen| *seen == Some(false)))
 }
 
 /// Whether no word of a full-match language starts or ends with `affix`.

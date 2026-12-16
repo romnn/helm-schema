@@ -15,11 +15,13 @@ pub enum ValuePattern {
     Null,
     /// A null, Boolean, or number.
     Scalar,
-    /// No string or mapping key contains a template action opener or Helm's removed marker.
+    /// No string or mapping key contains a template action opener or Helm's removed marker,
+    /// and no mapping key is YAML 1.1's `<<` merge key.
     TemplateFree,
     /// No string or mapping key contains a template action opener.
     TemplateActionFree,
-    /// No string or mapping key contains Helm's removed marker.
+    /// No string or mapping key contains Helm's removed marker, and no mapping key is YAML 1.1's
+    /// `<<` merge key.
     MarkerFree,
     /// Every string and mapping key has a spelling stable in a YAML flow node.
     YamlFlowStable,
@@ -196,19 +198,27 @@ fn quantify(
 }
 
 fn serialized_text_unchanged(value: &Value, templated: bool) -> bool {
-    serialized_texts_match(value, |text| {
-        !text.contains("<no value>") && (!templated || !text.contains("{{"))
-    })
+    let preserved =
+        |text: &str| !text.contains("<no value>") && (!templated || !text.contains("{{"));
+    serialized_entries_match(value, |key| key != "<<" && preserved(key), preserved)
 }
 
 fn serialized_texts_match(value: &Value, preserved: impl Fn(&str) -> bool) -> bool {
+    serialized_entries_match(value, &preserved, &preserved)
+}
+
+fn serialized_entries_match(
+    value: &Value,
+    preserved_key: impl Fn(&str) -> bool,
+    preserved_value: impl Fn(&str) -> bool,
+) -> bool {
     let mut pending = vec![value];
     while let Some(value) = pending.pop() {
         match value {
-            Value::String(text) if !preserved(text) => return false,
+            Value::String(text) if !preserved_value(text) => return false,
             Value::Array(items) => pending.extend(items),
             Value::Object(fields) => {
-                if fields.keys().any(|key| !preserved(key)) {
+                if fields.keys().any(|key| !preserved_key(key)) {
                     return false;
                 }
                 pending.extend(fields.values());
@@ -218,3 +228,7 @@ fn serialized_texts_match(value: &Value, preserved: impl Fn(&str) -> bool) -> bo
     }
     true
 }
+
+#[cfg(test)]
+#[path = "tests/value_pattern.rs"]
+mod tests;

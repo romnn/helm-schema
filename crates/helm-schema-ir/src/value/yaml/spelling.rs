@@ -7,6 +7,16 @@ use super::super::{
 use helm_schema_core::{Predicate, PredicateMemo};
 use std::collections::BTreeMap;
 
+/// Whether `text` consists solely of ASCII YAML space and line-break characters.
+///
+/// Unlike [`str::trim`], non-YAML Unicode whitespace such as U+00A0 (NBSP) is a
+/// non-empty plain scalar in go-yaml, and tabs (`\t`) are rejected as block
+/// indentation; both return `false`.
+pub(crate) fn is_yaml_whitespace(text: &str) -> bool {
+    text.bytes()
+        .all(|byte| matches!(byte, b' ' | b'\n' | b'\r'))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum PayloadShape {
     Mapping,
@@ -70,22 +80,13 @@ impl SpellingTransfer {
     #[tracing::instrument(skip_all)]
     pub(crate) fn value(&mut self, value: &FrozenValue) -> Spellings {
         let mut view = self.frozen(value);
-        if view.known.iter().all(|arm| arm.bytes.trim().is_empty()) {
+        if view.known.iter().all(|arm| is_yaml_whitespace(&arm.bytes)) {
             view.known.clear();
             view.unknown = Predicate::True;
         }
         view
     }
     fn frozen(&mut self, value: &FrozenValue) -> Spellings {
-        if let Some(helm_schema_core::GuardValue::String(bytes)) = value.value.constant()
-            && bytes.trim().is_empty()
-        {
-            return if bytes.len() <= 64 * 1024 && self.charge(bytes.len().div_ceil(64) + 1) {
-                Self::whitespace(bytes)
-            } else {
-                Spellings::unknown()
-            };
-        }
         self.node(&value.value, &value.heap)
     }
     fn node(&mut self, value: &Value, heap: &HeapVersion) -> Spellings {
@@ -100,6 +101,15 @@ impl SpellingTransfer {
     fn node_inner(&mut self, value: &Value, heap: &HeapVersion) -> Spellings {
         if !self.charge(1) {
             return Spellings::unknown();
+        }
+        if let Some(helm_schema_core::GuardValue::String(bytes)) = value.constant()
+            && is_yaml_whitespace(bytes)
+        {
+            return if bytes.len() <= 64 * 1024 && self.charge(bytes.len().div_ceil(64) + 1) {
+                Self::whitespace(bytes)
+            } else {
+                Spellings::unknown()
+            };
         }
         let key = (std::ptr::from_ref(heap), std::rc::Rc::as_ptr(&value.node));
         if let Some(cached) = self.values.get(&key) {
@@ -254,7 +264,7 @@ impl SpellingTransfer {
                 return Spellings::unknown();
             }
             let next = match node.content() {
-                TextPart::Bytes(bytes) if bytes.trim().is_empty() => {
+                TextPart::Bytes(bytes) if is_yaml_whitespace(bytes) => {
                     if bytes.len() > 64 * 1024 || !self.charge(bytes.len().div_ceil(64) + 1) {
                         return Spellings::unknown();
                     }
@@ -310,8 +320,8 @@ impl SpellingTransfer {
                 if condition == Predicate::False {
                     continue;
                 }
-                let prefix_payload = !prefix.bytes.trim().is_empty();
-                let suffix_payload = !suffix.bytes.trim().is_empty();
+                let prefix_payload = !is_yaml_whitespace(&prefix.bytes);
+                let suffix_payload = !is_yaml_whitespace(&suffix.bytes);
                 let size = prefix.bytes.len().saturating_add(suffix.bytes.len());
                 if prefix_payload && suffix_payload
                     || size > 64 * 1024

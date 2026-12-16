@@ -472,15 +472,22 @@ pub(crate) const NO_TEMPLATE_ACTIONS_DEFINITION_NAME: &str = "helm-no-template-a
 pub(crate) const YAML_FLOW_STABLE_DEFINITION_NAME: &str = "helm-yaml-flow-stable";
 
 pub(crate) fn unchanged_serialized_schema(name: &str, templated: bool) -> Value {
-    let pattern = if templated {
-        "\\{\\{|<no value>"
+    let (key_pattern, value_pattern) = if templated {
+        ("^<<$|\\{\\{|<no value>", "\\{\\{|<no value>")
     } else {
-        "<no value>"
+        ("^<<$|<no value>", "<no value>")
     };
-    recursive_serialized_strings(
-        name,
-        serde_json::Map::from_iter([("not".to_owned(), serde_json::json!({"pattern": pattern}))]),
-    )
+    let reference = helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(name);
+    serde_json::json!({"anyOf": [
+        {"type": ["null", "boolean", "number"]},
+        {"type": "string", "not": {"pattern": value_pattern}},
+        {"type": "array", "items": {"$ref": reference}},
+        {
+            "type": "object",
+            "propertyNames": {"not": {"pattern": key_pattern}},
+            "additionalProperties": {"$ref": reference}
+        }
+    ]})
 }
 
 fn recursive_serialized_strings(

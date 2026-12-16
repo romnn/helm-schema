@@ -674,3 +674,851 @@ fn milvus_witness_places_tolerations_and_node_selector() -> eyre::Result<()> {
     );
     Ok(())
 }
+
+fn dnf_holds(dnf: &helm_schema_core::GuardDnf, document: &serde_json::Value) -> eyre::Result<bool> {
+    for conjunction in dnf.disjuncts() {
+        let mut all = true;
+        for predicate in conjunction {
+            if !crate::tests::guard_oracle::predicate_holds(predicate, document)? {
+                all = false;
+                break;
+            }
+        }
+        if all {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn any_row_holds(rows: &[&ContractUse], document: &serde_json::Value) -> eyre::Result<bool> {
+    for row in rows {
+        if dnf_holds(&row.condition, document)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn any_terminal_holds(
+    signals: &helm_schema_core::ContractSchemaSignals,
+    document: &serde_json::Value,
+) -> eyre::Result<bool> {
+    for clause in signals.terminal_clauses() {
+        let mut all = true;
+        for guard in clause {
+            if !crate::tests::guard_oracle::predicate_holds(&guard.predicate(), document)? {
+                all = false;
+                break;
+            }
+        }
+        if all {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn scalar_deployment_rows<'a>(
+    uses: &'a [ContractUse],
+    source_path: &str,
+    yaml_path: &[&str],
+) -> Vec<&'a ContractUse> {
+    let source = ValuesPath::parse(source_path);
+    uses.iter()
+        .filter(|row| {
+            row.source_expr == source
+                && row
+                    .path
+                    .0
+                    .iter()
+                    .map(String::as_str)
+                    .eq(yaml_path.iter().copied())
+                && row.resource.as_ref().is_some_and(|resource| {
+                    resource.api_version == "apps/v1" && resource.kind == "Deployment"
+                })
+        })
+        .collect()
+}
+
+fn two_depth_conditional_to_yaml_ir() -> crate::FinalizedContract {
+    let mut defines = DefineIndex::new();
+    defines.add_file_source(
+        "templates/_helpers.tpl",
+        indoc! {r#"
+            {{- define "demo.ud.labels" -}}
+            {{- if .Values.labels }}
+            {{- toYaml .Values.labels }}
+            {{- end -}}
+            {{- end -}}
+            {{- define "demo.ud.annotations" -}}
+            {{- if .Values.annotations }}
+            {{- toYaml .Values.annotations }}
+            {{- end -}}
+            {{- end -}}
+        "#},
+    );
+    let source = indoc! {r#"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+          labels:
+            component: "datacoord"
+        {{ include "demo.ud.labels" . | indent 4 }}
+          annotations:
+        {{ include "demo.ud.annotations" . | indent 4 }}
+
+        spec:
+          replicas: {{ .Values.replicas }}
+          template:
+            metadata:
+              labels:
+                component: "datacoord"
+        {{ include "demo.ud.labels" . | indent 8 }}
+              annotations:
+                checksum/config: "abc"
+        {{ include "demo.ud.annotations" . | indent 8 }}
+            spec:
+              containers:
+                - name: app
+                  image: {{ .Values.image }}
+    "#};
+    SymbolicIrContext::new(&defines)
+        .generate_contract_ir(source)
+        .finalize()
+}
+
+#[test]
+fn conditional_to_yaml_indent_all_four_empty_populated_combinations_place_replicas()
+-> eyre::Result<()> {
+    let ir = two_depth_conditional_to_yaml_ir();
+    let replicas_rows = scalar_deployment_rows(ir.uses(), "replicas", &["spec", "replicas"]);
+    let image_rows = scalar_deployment_rows(
+        ir.uses(),
+        "image",
+        &["spec", "template", "spec", "containers[*]", "image"],
+    );
+    assert!(!replicas_rows.is_empty(), "spec.replicas must be placed");
+    assert!(!image_rows.is_empty(), "container image must be placed");
+
+    // Helm 4.2.3 renders valid Deployment manifests for all four empty/populated combinations
+    // and for falsy/null/empty labels and annotations.
+    let cases = [
+        (
+            "empty_empty",
+            serde_json::json!({"labels": {}, "annotations": {}, "replicas": 1, "image": "busybox"}),
+        ),
+        (
+            "pop_empty",
+            serde_json::json!({"labels": {"a": "1"}, "annotations": {}, "replicas": 1, "image": "busybox"}),
+        ),
+        (
+            "empty_pop",
+            serde_json::json!({"labels": {}, "annotations": {"b": "2"}, "replicas": 1, "image": "busybox"}),
+        ),
+        (
+            "pop_pop",
+            serde_json::json!({"labels": {"a": "1"}, "annotations": {"b": "2"}, "replicas": 1, "image": "busybox"}),
+        ),
+        (
+            "missing_both",
+            serde_json::json!({"replicas": 1, "image": "busybox"}),
+        ),
+        (
+            "null_both",
+            serde_json::json!({"labels": null, "annotations": null, "replicas": 1, "image": "busybox"}),
+        ),
+        (
+            "falsy_variants",
+            serde_json::json!({"labels": "", "annotations": false, "replicas": 1, "image": "busybox"}),
+        ),
+        (
+            "zero_empty_list",
+            serde_json::json!({"labels": 0, "annotations": [], "replicas": 1, "image": "busybox"}),
+        ),
+    ];
+    for (name, doc) in cases {
+        let mut replicas_placed = false;
+        for row in &replicas_rows {
+            if dnf_holds(&row.condition, &doc)? {
+                replicas_placed = true;
+                break;
+            }
+        }
+        assert!(replicas_placed, "{name}: spec.replicas must be placed");
+
+        let mut image_placed = false;
+        for row in &image_rows {
+            if dnf_holds(&row.condition, &doc)? {
+                image_placed = true;
+                break;
+            }
+        }
+        assert!(image_placed, "{name}: pod container image must be placed");
+        sim_assert_eq!(
+            have: any_terminal_holds(ir.schema_signals(), &doc)?,
+            want: false
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn conditional_to_yaml_indent_malformed_and_marker_controls() -> eyre::Result<()> {
+    let ir = two_depth_conditional_to_yaml_ir();
+    let signals = ir.schema_signals();
+
+    // Helm 4.2.3 aborts with YAML parse error when labels is a truthy scalar or list
+    // under a mapping with sibling `component: "datacoord"`.
+    let labels_scalar =
+        serde_json::json!({"labels": "bad", "annotations": {}, "replicas": 1, "image": "busybox"});
+    let labels_list =
+        serde_json::json!({"labels": [1, 2], "annotations": {}, "replicas": 1, "image": "busybox"});
+    sim_assert_eq!(have: any_terminal_holds(signals, &labels_scalar)?, want: true);
+    sim_assert_eq!(have: any_terminal_holds(signals, &labels_list)?, want: true);
+
+    // Helm 4.2.3 renders rc=0 when labels value or annotations is `"<no value>"`
+    // (StripNoValue removes the marker): never falsely reject.
+    let labels_marker = serde_json::json!({"labels": {"k": "<no value>"}, "annotations": {}, "replicas": 1, "image": "busybox"});
+    let ann_marker = serde_json::json!({"labels": {}, "annotations": "<no value>", "replicas": 1, "image": "busybox"});
+    sim_assert_eq!(have: any_terminal_holds(signals, &labels_marker)?, want: false);
+    sim_assert_eq!(have: any_terminal_holds(signals, &ann_marker)?, want: false);
+    Ok(())
+}
+
+#[test]
+fn conditional_to_yaml_indent_duplicate_key_overwrite_control() -> eyre::Result<()> {
+    let mut defines = DefineIndex::new();
+    defines.add_file_source(
+        "templates/_helpers.tpl",
+        indoc! {r#"
+            {{- define "demo.ud.labels" -}}
+            {{- if .Values.labels }}
+            {{- toYaml .Values.labels }}
+            {{- end -}}
+            {{- end -}}
+        "#},
+    );
+    let source = indoc! {r#"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+          labels:
+            component: {{ .Values.component }}
+        {{ include "demo.ud.labels" . | indent 4 }}
+        spec:
+          replicas: {{ .Values.replicas }}
+    "#};
+    let ir = SymbolicIrContext::new(&defines)
+        .generate_contract_ir(source)
+        .finalize();
+    let comp_rows =
+        scalar_deployment_rows(ir.uses(), "component", &["metadata", "labels", "component"]);
+    let replicas_rows = scalar_deployment_rows(ir.uses(), "replicas", &["spec", "replicas"]);
+
+    let empty_labels = serde_json::json!({"component": "base", "labels": {}, "replicas": 1});
+    let disjoint_labels =
+        serde_json::json!({"component": "base", "labels": {"env": "prod"}, "replicas": 1});
+    let override_labels = serde_json::json!({
+        "component": "base",
+        "labels": {"component": "override"},
+        "replicas": 1
+    });
+
+    // When `labels` is empty, `.Values.component` survives. When `labels` supplies
+    // `component`, it overwrites the earlier key in Helm 4.2.3 and must not stay placed.
+    assert!(any_row_holds(&comp_rows, &empty_labels)?);
+    assert!(!any_row_holds(&comp_rows, &override_labels)?);
+    // `spec.replicas` remains placed in all three cases (including disjoint populated `labels`).
+    for doc in [&empty_labels, &disjoint_labels, &override_labels] {
+        assert!(any_row_holds(&replicas_rows, doc)?);
+    }
+
+    // Literal conditional duplicate-key override: `.Values.component` survives iff `!override`.
+    let literal_override_src = indoc! {r#"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+          labels:
+            component: {{ .Values.component }}
+        {{- if .Values.override }}
+            component: "override"
+        {{- end }}
+        spec:
+          replicas: {{ .Values.replicas }}
+    "#};
+    let literal_ir = SymbolicIrContext::new(&defines)
+        .generate_contract_ir(literal_override_src)
+        .finalize();
+    let lit_comp = scalar_deployment_rows(
+        literal_ir.uses(),
+        "component",
+        &["metadata", "labels", "component"],
+    );
+    let lit_rep = scalar_deployment_rows(literal_ir.uses(), "replicas", &["spec", "replicas"]);
+    let no_ov = serde_json::json!({"component": "base", "override": false, "replicas": 1});
+    let yes_ov = serde_json::json!({"component": "base", "override": true, "replicas": 1});
+    assert!(any_row_holds(&lit_comp, &no_ov)?);
+    assert!(!any_row_holds(&lit_comp, &yes_ov)?);
+    assert!(any_row_holds(&lit_rep, &no_ov)?);
+    assert!(any_row_holds(&lit_rep, &yes_ov)?);
+    Ok(())
+}
+
+#[test]
+fn conditional_to_yaml_indent_structural_interference_controls() -> eyre::Result<()> {
+    let mut defines = DefineIndex::new();
+    defines.add_file_source(
+        "templates/_helpers.tpl",
+        indoc! {r#"
+            {{- define "demo.ud.ann" -}}
+            {{- if .Values.annotations }}
+            {{- toYaml .Values.annotations }}
+            {{- end -}}
+            {{- end -}}
+        "#},
+    );
+
+    // 1. Open-slot hijack: an arm opening `nested:` changes the destination of `extra`.
+    let hijack_src = indoc! {"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+          annotations:
+        {{- if .Values.hijack }}
+          nested:
+        {{- end }}
+            extra: {{ .Values.extra }}
+        spec:
+          replicas: {{ .Values.replicas }}
+    "};
+    let hijack_ir = SymbolicIrContext::new(&defines)
+        .generate_contract_ir(hijack_src)
+        .finalize();
+    let ann_extra = scalar_deployment_rows(
+        hijack_ir.uses(),
+        "extra",
+        &["metadata", "annotations", "extra"],
+    );
+    let nested_extra =
+        scalar_deployment_rows(hijack_ir.uses(), "extra", &["metadata", "nested", "extra"]);
+    let hijack_true = serde_json::json!({"hijack": true, "extra": "v", "replicas": 1});
+    let hijack_false = serde_json::json!({"hijack": false, "extra": "v", "replicas": 1});
+    assert!(any_row_holds(&ann_extra, &hijack_false)?);
+    assert!(!any_row_holds(&ann_extra, &hijack_true)?);
+    assert!(any_row_holds(&nested_extra, &hijack_true)?);
+
+    // 2. Sequence after mapping under open slot: empty arm parses as sequence (Helm rc=0),
+    // populated arm aborts (Helm rc=1).
+    let seq_src = indoc! {r#"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+        spec:
+          extra:
+        {{ include "demo.ud.ann" . | indent 4 }}
+            - {{ .Values.item }}
+    "#};
+    let seq_ir = SymbolicIrContext::new(&defines)
+        .generate_contract_ir(seq_src)
+        .finalize();
+    let empty_ann = serde_json::json!({"annotations": {}, "item": "x"});
+    let pop_ann = serde_json::json!({"annotations": {"a": "1"}, "item": "x"});
+    let item_rows = scalar_deployment_rows(seq_ir.uses(), "item", &["spec", "extra[*]"]);
+    assert!(any_row_holds(&item_rows, &empty_ann)?);
+    assert!(!any_row_holds(&item_rows, &pop_ann)?);
+    Ok(())
+}
+
+#[test]
+fn milvus_datacoord_deployment_places_replicas_for_all_four_label_annotation_states()
+-> eyre::Result<()> {
+    let ir = run_chart_template("milvus", "datacoord-deployment.yaml")?;
+    let rows = scalar_deployment_rows(ir.uses(), "dataCoordinator.replicas", &["spec", "replicas"]);
+    assert!(
+        !rows.is_empty(),
+        "milvus datacoord Deployment dataCoordinator.replicas must be placed"
+    );
+    let base = |labels: serde_json::Value, annotations: serde_json::Value| {
+        serde_json::json!({
+            "cluster": {"enabled": true},
+            "dataCoordinator": {"enabled": true, "replicas": false},
+            "labels": labels,
+            "annotations": annotations,
+            "nameOverride": "",
+            "fullnameOverride": ""
+        })
+    };
+    let cases = [
+        (
+            "empty_empty",
+            base(serde_json::json!({}), serde_json::json!({})),
+        ),
+        (
+            "pop_empty",
+            base(serde_json::json!({"a": "b"}), serde_json::json!({})),
+        ),
+        (
+            "empty_pop",
+            base(serde_json::json!({}), serde_json::json!({"x": "y"})),
+        ),
+        (
+            "pop_pop",
+            base(serde_json::json!({"a": "b"}), serde_json::json!({"x": "y"})),
+        ),
+    ];
+    for (name, doc) in cases {
+        let mut placed = false;
+        for row in &rows {
+            if dnf_holds(&row.condition, &doc)? {
+                placed = true;
+                break;
+            }
+        }
+        assert!(
+            placed,
+            "{name}: dataCoordinator.replicas placement guard must hold on milvus datacoord-deployment.yaml"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn printf_one_arg_percent_free_string_domain_preserves_downstream_placement() -> eyre::Result<()> {
+    let defines = DefineIndex::new();
+    let charts = [crate::SymbolicChart {
+        namespace: "demo".to_owned(),
+        values_path: ValuesPath::parse(""),
+        enabled: helm_schema_core::Predicate::True,
+        static_root_strings: std::collections::BTreeMap::new(),
+    }];
+
+    // Positive: 1-arg `printf .Release.Name` and `printf .Release.Namespace` piped through
+    // `trunc 63 | trimSuffix "-"` keep their `%`-free DNS-label domains and do not poison
+    // downstream placements (Helm 4.2.3 receipt `printf-one-arg.json`).
+    let ok_src = indoc! {r#"
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: {{ printf .Release.Name | trunc 63 | trimSuffix "-" }}
+          namespace: {{ printf .Release.Namespace | trunc 63 | trimSuffix "-" }}
+        spec:
+          ports:
+            - port: {{ .Values.port }}
+    "#};
+    let ok_sources = [crate::SymbolicTemplate {
+        source: ok_src,
+        source_path: "demo/templates/service.yaml",
+    }];
+    let mut ok_contracts = SymbolicIrContext::new(&defines)
+        .generate_contract_irs_for_render_graph(&ok_sources, &charts);
+    let ok_ir = ok_contracts.files.remove(0).finalize();
+    let port_rows: Vec<_> = ok_ir
+        .uses()
+        .iter()
+        .filter(|row| {
+            row.source_expr == ValuesPath::parse("port")
+                && row
+                    .path
+                    .0
+                    .iter()
+                    .map(String::as_str)
+                    .eq(["spec", "ports[*]", "port"])
+                && row
+                    .resource
+                    .as_ref()
+                    .is_some_and(|r| r.api_version == "v1" && r.kind == "Service")
+        })
+        .collect();
+    assert!(!port_rows.is_empty(), "spec.ports[*].port must be placed");
+    assert!(any_row_holds(&port_rows, &serde_json::json!({"port": 80}))?);
+
+    // Negative controls (Helm 4.2.3 receipt `printf-one-arg.json`):
+    // - extra operand (`printf .Release.Name "extra"` -> `"rel%!(EXTRA string=extra)"`) must NOT
+    //   be treated as identity.
+    // - unknown user input (`printf .Values.fmt`) can contain `%` or non-strings -> must widen,
+    //   never emit a false terminal on `"hello"` or `"100%s"`.
+    let extra_src = indoc! {r#"
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: {{ printf .Release.Name "extra" }}
+        spec:
+          ports:
+            - port: {{ .Values.port }}
+    "#};
+    let extra_sources = [crate::SymbolicTemplate {
+        source: extra_src,
+        source_path: "demo/templates/service.yaml",
+    }];
+    let mut extra_contracts = SymbolicIrContext::new(&defines)
+        .generate_contract_irs_for_render_graph(&extra_sources, &charts);
+    let extra_ir = extra_contracts.files.remove(0).finalize();
+    let extra_ports: Vec<_> = extra_ir
+        .uses()
+        .iter()
+        .filter(|row| {
+            row.source_expr == ValuesPath::parse("port")
+                && row
+                    .path
+                    .0
+                    .iter()
+                    .map(String::as_str)
+                    .eq(["spec", "ports[*]", "port"])
+        })
+        .collect();
+    assert!(
+        extra_ports.is_empty(),
+        "2-arg printf with non-constant format must not be treated as identity"
+    );
+
+    let neg_src = indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+          user: {{ printf .Values.fmt | quote }}
+    "};
+    let neg_sources = [crate::SymbolicTemplate {
+        source: neg_src,
+        source_path: "demo/templates/cm.yaml",
+    }];
+    let mut neg_contracts = SymbolicIrContext::new(&defines)
+        .generate_contract_irs_for_render_graph(&neg_sources, &charts);
+    let neg_ir = neg_contracts.files.remove(0).finalize();
+    sim_assert_eq!(
+        have: any_terminal_holds(neg_ir.schema_signals(), &serde_json::json!({"fmt": "hello"}))?,
+        want: false
+    );
+    sim_assert_eq!(
+        have: any_terminal_holds(neg_ir.schema_signals(), &serde_json::json!({"fmt": "100%s"}))?,
+        want: false
+    );
+    Ok(())
+}
+
+#[test]
+fn metabase_service_places_external_port_without_name_overrides() -> eyre::Result<()> {
+    let ir = run_chart_template("metabase", "service.yaml")?;
+    let port_rows: Vec<_> = ir
+        .uses()
+        .iter()
+        .filter(|row| {
+            row.source_expr == ValuesPath::parse("service.externalPort")
+                && row
+                    .path
+                    .0
+                    .iter()
+                    .map(String::as_str)
+                    .eq(["spec", "ports[*]", "port"])
+                && row
+                    .resource
+                    .as_ref()
+                    .is_some_and(|r| r.api_version == "v1" && r.kind == "Service")
+        })
+        .collect();
+    assert!(
+        !port_rows.is_empty(),
+        "metabase Service service.externalPort must be placed"
+    );
+    let doc = serde_json::json!({
+        "nameOverride": "",
+        "fullnameOverride": "",
+        "fullnamespaceOverride": "",
+        "service": {
+            "type": "ClusterIP",
+            "externalPort": false,
+            "internalPort": 3000,
+            "name": "metabase",
+            "labels": {},
+            "annotations": {}
+        },
+        "monitoring": {"enabled": false}
+    });
+    assert!(
+        any_row_holds(&port_rows, &doc)?,
+        "metabase Service must place service.externalPort when fullnameOverride and fullnamespaceOverride are empty"
+    );
+    Ok(())
+}
+
+#[test]
+fn astra1_optional_sequence_item_decodes_nil_when_absent() -> eyre::Result<()> {
+    // Helm 4.2.3 receipt `astra1-optional-seq-value.json`:
+    // flag=false -> `[null]` (immutable absent), flag=true -> `["prod"]` (immutable placed).
+    let defines = DefineIndex::new();
+    let source = indoc! {r#"
+        {{- define "opts" -}}
+        - {{ if .Values.flag }}prod{{ end }}
+        {{- end -}}
+        {{- $a := include "opts" . | fromYamlArray -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: probe
+        {{ if index $a 0 }}immutable: {{ .Values.x }}
+        {{ end }}data:
+          seen: ok
+    "#};
+    let ir = SymbolicIrContext::new(&defines)
+        .generate_contract_ir(source)
+        .finalize();
+    let imm_rows: Vec<_> = ir
+        .uses()
+        .iter()
+        .filter(|row| {
+            row.source_expr == ValuesPath::parse("x")
+                && row.path.0.iter().map(String::as_str).eq(["immutable"])
+        })
+        .collect();
+    assert!(
+        !any_row_holds(&imm_rows, &serde_json::json!({"flag": false, "x": 7}))?,
+        "flag=false decodes [null] in Helm 4.2.3 and must not place immutable"
+    );
+    assert!(
+        any_row_holds(&imm_rows, &serde_json::json!({"flag": true, "x": 7}))?,
+        "flag=true decodes [\"prod\"] in Helm 4.2.3 and must place immutable"
+    );
+    Ok(())
+}
+
+#[test]
+fn astra2_comment_swallowing_newline_preserves_continuation_differences() -> eyre::Result<()> {
+    let defines = DefineIndex::new();
+    // Helm 4.2.3 receipt `astra2a-comment-swallow-map.json`:
+    // flag=false -> `[null]` (immutable absent), flag=true -> `[{}]` (immutable placed).
+    let map_source = indoc! {r#"
+        {{- define "opts" -}}
+        - # note{{ if .Values.flag }} extra
+        {{ end }}  {}
+        {{- end -}}
+        {{- $a := include "opts" . | fromYamlArray -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: probe
+        {{ if kindIs "map" (index $a 0) }}immutable: {{ .Values.x }}
+        {{ end }}data:
+          seen: ok
+    "#};
+    let map_ir = SymbolicIrContext::new(&defines)
+        .generate_contract_ir(map_source)
+        .finalize();
+    let map_rows: Vec<_> = map_ir
+        .uses()
+        .iter()
+        .filter(|row| {
+            row.source_expr == ValuesPath::parse("x")
+                && row.path.0.iter().map(String::as_str).eq(["immutable"])
+        })
+        .collect();
+    assert!(
+        !any_row_holds(&map_rows, &serde_json::json!({"flag": false, "x": 7}))?,
+        "flag=false swallows `{{}}` into comment -> [null], must not place immutable"
+    );
+
+    // Helm 4.2.3 receipt `astra2b-comment-swallow-scalar.json`:
+    // flag=false -> `[false]` (immutable absent), flag=true -> `["prod false"]` (immutable placed).
+    let scalar_source = indoc! {r#"
+        {{- define "opts" -}}
+        - # note{{ if .Values.flag }} extra
+        {{ end }}  prod
+          false
+        {{- end -}}
+        {{- $a := include "opts" . | fromYamlArray -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: probe
+        {{ if index $a 0 }}immutable: {{ .Values.x }}
+        {{ end }}data:
+          seen: ok
+    "#};
+    let scalar_ir = SymbolicIrContext::new(&defines)
+        .generate_contract_ir(scalar_source)
+        .finalize();
+    let scalar_rows: Vec<_> = scalar_ir
+        .uses()
+        .iter()
+        .filter(|row| {
+            row.source_expr == ValuesPath::parse("x")
+                && row.path.0.iter().map(String::as_str).eq(["immutable"])
+        })
+        .collect();
+    assert!(
+        !any_row_holds(&scalar_rows, &serde_json::json!({"flag": false, "x": 7}))?,
+        "flag=false swallows `prod` into comment -> [false], must not place immutable"
+    );
+    Ok(())
+}
+
+#[test]
+fn astra3_512_byte_validation_window_does_not_falsely_reject_valid_arm() -> eyre::Result<()> {
+    // Helm 4.2.3 receipt `astra3-512b-validation-phase.json`:
+    // flag=false places `\x01` at byte 511 -> go-yaml returns an Error map (`immutable` absent);
+    // flag=true inserts `#`, pushing `\x01` to byte 512 -> `{"fixed":"ok","next":"ok"}`
+    // (`immutable: 7` placed under `if $a.next`).
+    let defines = DefineIndex::new();
+    let pad = "a".repeat(486);
+    let source = indoc::formatdoc! {"
+        {{{{- define \"opts\" -}}}}
+        fixed: ok
+        {{{{ if .Values.flag }}}}#{{{{ end }}}}
+        next: ok
+        ...
+        #{pad}\x01
+        {{{{- end -}}}}
+        {{{{- $a := include \"opts\" . | fromYaml -}}}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {{name: probe}}
+        {{{{ if $a.next }}}}immutable: {{{{ .Values.x }}}}
+        {{{{ end }}}}data:
+          seen: {{{{ $a | toJson | quote }}}}
+    "};
+    let ir = SymbolicIrContext::new(&defines)
+        .generate_contract_ir(&source)
+        .finalize();
+    let imm_rows: Vec<_> = ir
+        .uses()
+        .iter()
+        .filter(|row| {
+            row.source_expr == ValuesPath::parse("x")
+                && row.path.0.iter().map(String::as_str).eq(["immutable"])
+        })
+        .collect();
+    assert!(
+        !any_row_holds(&imm_rows, &serde_json::json!({"flag": false, "x": 7}))?,
+        "flag=false decodes to Error map in Helm 4.2.3 and must not place immutable"
+    );
+    Ok(())
+}
+
+#[test]
+fn astra4_nbsp_arm_is_not_treated_as_empty_yaml_whitespace() -> eyre::Result<()> {
+    // Helm 4.2.3 receipt `astra4-nbsp-whitespace.json`:
+    // flag=false decodes `mode: "\u{00a0}"` (truthy non-empty string -> `not $a.mode` false,
+    // immutable absent); flag=true decodes `mode: false` (`not $a.mode` true -> immutable placed).
+    let defines = DefineIndex::new();
+    let source = indoc! {r#"
+        {{- define "opts" -}}
+        mode: {{ if .Values.flag }}false{{ else }} {{ end }}
+        other: ok
+        {{- end -}}
+        {{- $a := include "opts" . | fromYaml -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: probe}
+        {{ if not $a.mode }}immutable: {{ .Values.x }}
+        {{ end }}data:
+          seen: {{ $a | toJson | quote }}
+    "#};
+    let ir = SymbolicIrContext::new(&defines)
+        .generate_contract_ir(source)
+        .finalize();
+    let imm_rows: Vec<_> = ir
+        .uses()
+        .iter()
+        .filter(|row| {
+            row.source_expr == ValuesPath::parse("x")
+                && row.path.0.iter().map(String::as_str).eq(["immutable"])
+        })
+        .collect();
+    assert!(
+        !any_row_holds(&imm_rows, &serde_json::json!({"flag": false, "x": 7}))?,
+        "flag=false decodes mode=NBSP (truthy string in go-yaml) and must not place immutable"
+    );
+    assert!(
+        any_row_holds(&imm_rows, &serde_json::json!({"flag": true, "x": 7}))?,
+        "flag=true decodes mode=false (`not $a.mode` true) and must place immutable"
+    );
+    Ok(())
+}
+
+#[test]
+fn sol3_printf_with_format_verb_is_not_treated_as_identity() -> eyre::Result<()> {
+    // Helm 4.2.3 receipt `sol3-printf-discriminating.json`:
+    // - `printf .Values.fmt` with `fmt="100%s"` yields `"100%!s(MISSING)" != "100%s"`
+    //   (`immutable` absent). An incorrect identity transfer would turn `eq $s "100%s"` into
+    //   `Equals(fmt, "100%s")` and falsely place `immutable` for `fmt="100%s"`.
+    // - `printf (ternary "alpha" "beta" .Values.flag)` is a non-constant `%`-free Select, so
+    //   `eq $s "alpha"` preserves identity and places `immutable` iff `flag` is truthy.
+    let defines = DefineIndex::new();
+    let charts = [crate::SymbolicChart {
+        namespace: "demo".to_owned(),
+        values_path: ValuesPath::parse(""),
+        enabled: helm_schema_core::Predicate::True,
+        static_root_strings: std::collections::BTreeMap::new(),
+    }];
+
+    let var_source = indoc! {r#"
+        {{- $s := printf .Values.fmt -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: probe
+        {{ if eq $s "100%s" }}immutable: {{ .Values.x }}
+        {{ end }}data:
+          seen: {{ $s | quote }}
+    "#};
+    let var_sources = [crate::SymbolicTemplate {
+        source: var_source,
+        source_path: "demo/templates/cm.yaml",
+    }];
+    let mut var_contracts = SymbolicIrContext::new(&defines)
+        .generate_contract_irs_for_render_graph(&var_sources, &charts);
+    let var_ir = var_contracts.files.remove(0).finalize();
+    let var_imm_rows: Vec<_> = var_ir
+        .uses()
+        .iter()
+        .filter(|row| {
+            row.source_expr == ValuesPath::parse("x")
+                && row.path.0.iter().map(String::as_str).eq(["immutable"])
+        })
+        .collect();
+    assert!(
+        !any_row_holds(&var_imm_rows, &serde_json::json!({"fmt": "100%s", "x": 7}))?,
+        "non-constant printf .Values.fmt must not be treated as identity for \"100%s\""
+    );
+
+    let sel_source = indoc! {r#"
+        {{- $s := printf (ternary "alpha" "beta" .Values.flag) -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: probe
+        {{ if eq $s "alpha" }}immutable: {{ .Values.x }}
+        {{ end }}data:
+          seen: {{ $s | quote }}
+    "#};
+    let sel_sources = [crate::SymbolicTemplate {
+        source: sel_source,
+        source_path: "demo/templates/cm.yaml",
+    }];
+    let mut sel_contracts = SymbolicIrContext::new(&defines)
+        .generate_contract_irs_for_render_graph(&sel_sources, &charts);
+    let sel_ir = sel_contracts.files.remove(0).finalize();
+    let sel_imm_rows: Vec<_> = sel_ir
+        .uses()
+        .iter()
+        .filter(|row| {
+            row.source_expr == ValuesPath::parse("x")
+                && row.path.0.iter().map(String::as_str).eq(["immutable"])
+        })
+        .collect();
+    assert!(
+        any_row_holds(&sel_imm_rows, &serde_json::json!({"flag": true, "x": 7}))?,
+        "non-constant %-free Select passed to 1-arg printf must preserve identity"
+    );
+    assert!(
+        !any_row_holds(&sel_imm_rows, &serde_json::json!({"flag": false, "x": 7}))?,
+        "false arm of %-free Select yields \"beta\" != \"alpha\""
+    );
+    Ok(())
+}

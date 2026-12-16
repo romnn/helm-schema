@@ -195,7 +195,7 @@ fn shared_definitions() -> serde_json::Map<String, Value> {
             json!({"anyOf": [
                 {
                     "additionalProperties": definition("helm-marker-free"),
-                    "propertyNames": {"not": {"pattern": "<no value>"}},
+                    "propertyNames": {"not": {"pattern": "^<<$|<no value>"}},
                     "type": "object"
                 },
                 {"type": ["null", "boolean", "number"]},
