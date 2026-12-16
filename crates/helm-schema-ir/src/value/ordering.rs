@@ -146,7 +146,12 @@ pub(super) fn ordering_invocation(state: State, function: &str, arguments: &[Val
     normal(state, value)
 }
 
-fn ordered_value(state: &State, order: Order, left: &Value, right: &Value) -> Option<Value> {
+pub(super) fn ordered_value(
+    state: &State,
+    order: Order,
+    left: &Value,
+    right: &Value,
+) -> Option<Value> {
     match (left.constant(), right.constant()) {
         (Some(GuardValue::Int(left)), Some(GuardValue::Int(right))) => {
             return Some(Value::literal(GuardValue::Bool(order.holds(*left, *right))));

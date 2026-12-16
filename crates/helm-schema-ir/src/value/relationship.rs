@@ -156,6 +156,9 @@ pub(super) enum ValueOperation {
     Length {
         nonempty: Rc<super::FrozenTest>,
     },
+    IntProgression {
+        nonempty: Rc<super::FrozenTest>,
+    },
     Decode(Decoder),
     DecodeCapture {
         decoder: Decoder,
@@ -194,6 +197,7 @@ impl ValueOperation {
         match self {
             Self::Capability { decision: _ } => lost!(flat Capability),
             Self::Length { nonempty: _ } => lost!(flat Length),
+            Self::IntProgression { nonempty: _ } => lost!(flat Arithmetic),
             Self::Decode(_)
             | Self::DecodeCapture {
                 decoder: _,
@@ -225,6 +229,48 @@ impl ValueOperation {
 pub(super) struct Derivation {
     pub(super) source: FrozenValue,
     pub(super) operation: ValueOperation,
+}
+
+pub(super) struct IntProgression<'a> {
+    pub(super) operands: &'a Value,
+    nonempty: &'a Rc<super::FrozenTest>,
+}
+
+impl IntProgression<'_> {
+    pub(super) fn is_proven_empty(&self) -> bool {
+        self.nonempty.constant_outcome() == Some(false)
+    }
+}
+
+impl Derivation {
+    pub(super) fn int_progression(&self) -> Option<IntProgression<'_>> {
+        let ValueOperation::IntProgression { nonempty } = &self.operation else {
+            return None;
+        };
+        Some(IntProgression {
+            operands: &self.source.value,
+            nonempty,
+        })
+    }
+
+    pub(super) fn descriptor(&self, kind_only: bool) -> Option<&'static str> {
+        self.int_progression()
+            .map(|_| if kind_only { "slice" } else { "[]int" })
+    }
+
+    pub(super) fn nilness(&self) -> Option<bool> {
+        self.int_progression().map(|_| false)
+    }
+
+    pub(super) fn truth_decision(&self) -> Option<&Rc<super::FrozenTest>> {
+        match &self.operation {
+            ValueOperation::Capability { decision }
+            | ValueOperation::Length { nonempty: decision } => Some(decision),
+            _ => self
+                .int_progression()
+                .map(|progression| progression.nonempty),
+        }
+    }
 }
 
 impl PartialEq for Derivation {
@@ -1705,6 +1751,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         if matches!(
             derivation.operation,
             ValueOperation::SequenceParts
+                | ValueOperation::IntProgression { nonempty: _ }
                 | ValueOperation::LoopActionFree { .. }
                 | ValueOperation::Item(_)
         ) {
@@ -2880,6 +2927,7 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
                 | ValueOperation::Length { nonempty: _ }
                 | ValueOperation::Trim
                 | ValueOperation::Text(_)
+                | ValueOperation::IntProgression { nonempty: _ }
                 | ValueOperation::SplitLiteral { separator: _ }
                 | ValueOperation::SplitSegment(_)
                 | ValueOperation::Pick(_)
@@ -3428,6 +3476,7 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
             decoder: _,
             sealed: _,
         }
+        | ValueOperation::IntProgression { nonempty: _ }
         | ValueOperation::SplitLiteral { separator: _ }
         | ValueOperation::Merge { overwrite: _ }
         | ValueOperation::SequenceParts
@@ -3621,6 +3670,7 @@ impl<'a> RelationshipQuery<'a, '_> {
                 sealed: _,
             }
             | ValueOperation::Trim
+            | ValueOperation::IntProgression { nonempty: _ }
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::SplitSegment(_)
             | ValueOperation::Numeric(_)

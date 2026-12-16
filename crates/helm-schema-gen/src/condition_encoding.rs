@@ -2205,9 +2205,10 @@ fn build_single_condition_fragment(
             int_bound_leaf_schema(
                 "exclusiveMinimum",
                 *bound,
-                Some(int_region_string_preimage(true, *bound)),
+                int_region_string_preimage(true, *bound),
             ),
-            absent_coerced_int(runtime_defaults_doc, path) > *bound,
+            int_region_holds(yaml_value_at_path(runtime_defaults_doc, path), true, *bound)
+                == Some(true),
         ),
         ConditionalGuard::IntLt { path, bound } => build_default_aware_leaf_condition_fragment(
             path,
@@ -2215,9 +2216,13 @@ fn build_single_condition_fragment(
             int_bound_leaf_schema(
                 "exclusiveMaximum",
                 *bound,
-                Some(int_region_string_preimage(false, *bound)),
+                int_region_string_preimage(false, *bound),
             ),
-            absent_coerced_int(runtime_defaults_doc, path) < *bound,
+            int_region_holds(
+                yaml_value_at_path(runtime_defaults_doc, path),
+                false,
+                *bound,
+            ) == Some(true),
         ),
         ConditionalGuard::Absent { path } => {
             let segments = path
@@ -2750,25 +2755,25 @@ fn int_bound_leaf_schema(
 /// bound, a negative `IntGt` bound) contain 0, so every spelling except
 /// a successful parse beyond the bound lands inside: they claim the
 /// COMPLEMENT of an overapproximated escape language instead.
-pub(crate) fn int_region_string_preimage(greater: bool, bound: i64) -> IntStringPreimage {
-    if greater {
-        if let Some(pattern) = decimal_strings_above(bound) {
-            return IntStringPreimage::Within(pattern);
+pub(crate) fn int_region_string_preimage(greater: bool, bound: i64) -> Option<IntStringPreimage> {
+    match (greater, bound) {
+        (true, 0..) => decimal_strings_above(bound).map(IntStringPreimage::Within),
+        (false, ..=0) => decimal_strings_below(bound).map(IntStringPreimage::Within),
+        _ => {
+            let negative = greater;
+            let sign = if negative { "-" } else { "\\+?" };
+            let escape = parse_magnitude_reaching(bound.unsigned_abs(), negative);
+            Some(IntStringPreimage::Excluding(format!(
+                "^{sign}({escape}){CAST_ZERO_DECIMAL_TAIL}$"
+            )))
         }
-        // bound < 0: only a successful parse of a magnitude STRICTLY
-        // beyond |bound| escapes the region.
-        let escape = parse_magnitude_reaching(bound.unsigned_abs());
-        IntStringPreimage::Excluding(format!("^-({escape})(\\.0*)?$"))
-    } else {
-        if let Some(pattern) = decimal_strings_below(bound) {
-            return IntStringPreimage::Within(pattern);
-        }
-        // bound > 0: only a successful unsigned parse reaching the bound
-        // escapes the region.
-        let escape = parse_magnitude_reaching(bound.unsigned_abs());
-        IntStringPreimage::Excluding(format!("^\\+?({escape})(\\.0*)?$"))
     }
 }
+
+// cast scans dots and zeros backwards; a successful parse can strip zeros followed by dots.
+const CAST_ZERO_DECIMAL_TAIL: &str = r"(\.0+\.*)?";
+
+const MIN_INT_BINARY_OCTAL: [&str; 2] = ["0[bB]0*10{63}", "0[oO]?0*10{21}"];
 
 /// Overapproximation of every spelling whose successful parse reaches a
 /// magnitude of at least `bound` (`bound ≥ 1`): the EXACT clean-spelling
@@ -2776,9 +2781,8 @@ pub(crate) fn int_region_string_preimage(greater: bool, bound: i64) -> IntString
 /// residue for the spellings the windows deliberately abstain on —
 /// underscored forms (Go permits `2_55`) and the one boundary length per
 /// family where a maximal-length spelling may or may not overflow int64.
-/// Anything longer certainly overflows and coerces to 0, so it stays OUT
-/// of the escape and the complement lane claims it.
-fn parse_magnitude_reaching(bound: u64) -> String {
+/// A longer spelling stays outside the escape unless it spells the exact signed minimum.
+fn parse_magnitude_reaching(bound: u64, negative: bool) -> String {
     let mut alternates = magnitude_windows_above(bound.saturating_sub(1));
     // Underscored spellings parse to at most their digit reading, but the
     // windows cannot see through the insertions, so any underscored form
@@ -2794,12 +2798,14 @@ fn parse_magnitude_reaching(bound: u64) -> String {
     }
     // Boundary lengths: one significant digit past each family's certain
     // cap, where the parse may still land within int64 (a 19-digit decimal
-    // reaches 9.2e18 or overflows, depending on the digits). Anything
-    // longer certainly overflows.
+    // reaches 9.2e18 or overflows, depending on the digits).
     alternates.push("[1-9][0-9]{18}".to_string());
     alternates.push("0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}".to_string());
     alternates.push("0[bB]0*1[01]{62}".to_string());
     alternates.push("0[oO]?0*[1-7][0-7]{20}".to_string());
+    if negative {
+        alternates.extend(MIN_INT_BINARY_OCTAL.map(str::to_owned));
+    }
     alternates.join("|")
 }
 
@@ -2944,47 +2950,25 @@ pub(crate) fn decimal_strings_above(bound: i64) -> Option<String> {
     if alternates.is_empty() {
         return None;
     }
-    Some(format!("^\\+?({})$", alternates.join("|")))
+    Some(format!(
+        "^\\+?({}){CAST_ZERO_DECIMAL_TAIL}$",
+        alternates.join("|")
+    ))
 }
 
 /// String spellings certainly parsing strictly below `bound`; only
 /// non-positive bounds have a single-sign region.
 pub(crate) fn decimal_strings_below(bound: i64) -> Option<String> {
-    if bound > 0 {
+    if bound > 0 || bound == i64::MIN {
         return None;
     }
-    let alternates = magnitude_windows_above(bound.unsigned_abs());
-    if alternates.is_empty() {
-        return None;
-    }
-    Some(format!("^-({})$", alternates.join("|")))
-}
-
-/// The statically decided integer value of a declared default: a YAML
-/// integer, or a clean signed decimal string spelling (no leading zero).
-fn decimal_default_int_value(value: Option<&YamlValue>) -> Option<i64> {
-    match value? {
-        YamlValue::Number(number) => number.as_i64(),
-        YamlValue::String(text) => {
-            let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
-            if unsigned.is_empty()
-                || (unsigned.len() > 1 && unsigned.starts_with('0'))
-                || !unsigned.bytes().all(|byte| byte.is_ascii_digit())
-            {
-                return None;
-            }
-            text.trim_start_matches('+').parse::<i64>().ok()
-        }
-        _ => None,
-    }
-}
-
-/// The Sprig `int` coercion of the value the render reads when `path` is
-/// missing from the validated document: the render-time merge's value
-/// where one refills it, nil (0) otherwise. Non-decimal defaults coerce
-/// to 0 like every unparsable spelling.
-fn absent_coerced_int(runtime_defaults_doc: &YamlValue, path: &ValuesPath) -> i64 {
-    decimal_default_int_value(yaml_value_at_path(runtime_defaults_doc, path)).unwrap_or(0)
+    let mut alternates = magnitude_windows_above(bound.unsigned_abs());
+    alternates.extend(["9223372036854775808", "0[xX]0*80{15}"].map(str::to_owned));
+    alternates.extend(MIN_INT_BINARY_OCTAL.map(str::to_owned));
+    Some(format!(
+        "^-({}){CAST_ZERO_DECIMAL_TAIL}$",
+        alternates.join("|")
+    ))
 }
 
 /// A leaf condition over the COALESCED values document helm validates.
@@ -4267,7 +4251,7 @@ fn int_region_holds(value: Option<&YamlValue>, greater: bool, bound: i64) -> Opt
     match value {
         None => Some(in_region(0)),
         Some(YamlValue::Number(number)) => Some(number.as_i64().is_some_and(in_region)),
-        Some(YamlValue::String(text)) => match int_region_string_preimage(greater, bound) {
+        Some(YamlValue::String(text)) => match int_region_string_preimage(greater, bound)? {
             IntStringPreimage::Within(pattern) => regex::Regex::new(&pattern)
                 .ok()
                 .map(|regex| regex.is_match(text)),

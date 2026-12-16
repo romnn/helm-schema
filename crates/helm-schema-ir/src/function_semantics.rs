@@ -422,7 +422,7 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "required" => UNKNOWN.selected(&[Text, Unknown], None),
         "round" => ARITHMETIC.variadic(&[Unknown, Int], Float64, Float64),
         "semverCompare" => SEMVER_PARSER.fixed(&[Text, Text], Bool),
-        "seq" => UNKNOWN.variadic(&[], Int, Text),
+        "seq" => STRICT.variadic(&[], Int, Text),
         "split" => SPLIT.fixed(&[Text, Text], Map),
         "splitList" => SPLIT.fixed(&[Text, Text], Slice),
         "splitn" => LIMITED_SPLIT.fixed(&[Text, Int, Text], Map),
@@ -436,8 +436,8 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "tpl" => PRESERVING
             .fixed(&[Text, Unknown], Text)
             .writing(HeapEffect::Unknown),
-        "until" => UNKNOWN.selected(&[Int], None),
-        "untilStep" => UNKNOWN.selected(&[Int, Int, Int], None),
+        "until" => STRICT.fixed(&[Int], Slice),
+        "untilStep" => STRICT.fixed(&[Int, Int, Int], Slice),
         "urlParse" => URL_PARSER.fixed(&[Text], Map),
         "uuidv4" => NONEMPTY.fixed(&[], Text).nondeterministic(),
         "wrapWith" => UNKNOWN.fixed(&[Int, Text, Text], Text),

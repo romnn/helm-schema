@@ -149,18 +149,7 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
     record_operand_demands(function, input.arguments, state);
     match crate::function_semantics::function_semantics(function).behavior {
         crate::function_semantics::OutputBehavior::Encoded(alphabet) => {
-            let extra = (input.arguments.len() > 1).then(|| input.influences.clone());
-            let mut value = Value::frozen_text(
-                super::text::TextTerm::Encoded {
-                    value: state.heap.freeze(&input.first),
-                    alphabet,
-                },
-                input.influences,
-            );
-            if let Some(extra) = extra {
-                value = value.with_influences(extra, lost!(flat TextCapture));
-            }
-            return Ok(value);
+            return Ok(transfer_encoded(input, state, alphabet));
         }
         crate::function_semantics::OutputBehavior::Opaque
         | crate::function_semantics::OutputBehavior::NonEmpty
@@ -177,6 +166,8 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         }
         "dict" => Ok(transfer_dictionary(input, state)),
         "list" | "tuple" => Ok(transfer_sequence(input)),
+        "until" | "untilStep" => Ok(transfer_int_progression(input, state)),
+        "seq" => Ok(transfer_seq(input)),
         "set" | "unset" => transfer_write_map(input, state),
         "get" => {
             let Some(GuardValue::String(key)) = input.arguments.get(1).and_then(Value::constant)
@@ -245,6 +236,25 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         _ => Ok(transfer_fallback(input, state)),
     }
     .map_err(TransferDemand::Abort)
+}
+
+fn transfer_encoded(
+    input: TransferInput<'_>,
+    state: &State,
+    alphabet: crate::function_semantics::OutputAlphabet,
+) -> Value {
+    let extra = (input.arguments.len() > 1).then(|| input.influences.clone());
+    let mut value = Value::frozen_text(
+        super::text::TextTerm::Encoded {
+            value: state.heap.freeze(&input.first),
+            alphabet,
+        },
+        input.influences,
+    );
+    if let Some(extra) = extra {
+        value = value.with_influences(extra, lost!(flat TextCapture));
+    }
+    value
 }
 
 /// A Sprig random-string generator whose character alphabet excludes template actions.
@@ -433,6 +443,157 @@ fn transfer_sequence(input: TransferInput<'_>) -> Value {
     } else {
         Value::sequence(arguments.to_vec())
     }
+}
+
+fn transfer_int_progression(input: TransferInput<'_>, state: &State) -> Value {
+    let TransferInput {
+        function: _,
+        arguments,
+        influences,
+        first: _,
+        last: _,
+    } = input;
+    let nonempty = match arguments {
+        [count] => state.test(count),
+        [start, limit, stride] => progression_nonempty(state, start, limit, stride),
+        _ => return Value::unknown(),
+    };
+    Value::leaf(Datum::Unknown(super::UnknownValue {
+        types: super::TypeCoverage::Sequence,
+        aliases: super::Reach::empty(),
+    }))
+    .derived_with_inputs(
+        state.heap.freeze(&Value::sequence(arguments.to_vec())),
+        ValueOperation::IntProgression { nonempty },
+        influences,
+    )
+}
+
+impl super::relationship::IntProgression<'_> {
+    pub(super) fn items(&self) -> Option<Vec<i64>> {
+        let ValueNode::Leaf(Leaf {
+            datum: Datum::Sequence(sequence),
+            origin: _,
+        }) = self.operands.node.as_ref()
+        else {
+            return None;
+        };
+        let (start, limit, stride) = match sequence.items()? {
+            [count] => {
+                let count = int_literal(count)?;
+                (0, count, if count < 0 { -1 } else { 1 })
+            }
+            [start, limit, stride] => (
+                int_literal(start)?,
+                int_literal(limit)?,
+                int_literal(stride)?,
+            ),
+            _ => return None,
+        };
+        progression_items(start, limit, stride)
+    }
+}
+
+fn progression_nonempty(
+    state: &State,
+    start: &Value,
+    limit: &Value,
+    stride: &Value,
+) -> Rc<super::FrozenTest> {
+    use super::ordering::{Order, ordered_value};
+
+    let compare = |order, left, right| {
+        let condition = ordered_value(state, order, left, right)
+            .unwrap_or_else(|| Value::scalar(super::ScalarType::Bool, None));
+        state.test(&condition)
+    };
+    let zero = Value::literal(GuardValue::Int(0));
+    let no = state.test(&Value::literal(GuardValue::Bool(false)));
+    let arena = &state.heap.arena;
+    let descending = arena.choose_test(
+        compare(Order::Less, stride, &zero),
+        compare(Order::Greater, start, limit),
+        no,
+    );
+    arena.choose_test(
+        compare(Order::Greater, stride, &zero),
+        compare(Order::Less, start, limit),
+        descending,
+    )
+}
+
+fn transfer_seq(input: TransferInput<'_>) -> Value {
+    let TransferInput {
+        function: _,
+        arguments,
+        influences,
+        first: _,
+        last: _,
+    } = input;
+    if arguments.is_empty() || arguments.len() > 3 {
+        return Value::string("");
+    }
+    let unknown = || {
+        Value::scalar(super::ScalarType::String, None)
+            .with_influences(influences.clone(), lost!(flat Arithmetic))
+    };
+    let Some(arguments) = arguments
+        .iter()
+        .map(int_literal)
+        .collect::<Option<Vec<_>>>()
+    else {
+        return unknown();
+    };
+    let (start, end, step) = match *arguments.as_slice() {
+        [end] => (1, end, None),
+        [start, end] => (start, end, None),
+        [start, step, end] if end >= start || step <= 0 => (start, end, Some(step)),
+        _ => return Value::string(""),
+    };
+    // Sprig's inclusive endpoint adjustment wraps before untilStep checks the direction.
+    let increment = if end < start { -1 } else { 1 };
+    progression_items(
+        start,
+        end.wrapping_add(increment),
+        step.unwrap_or(increment),
+    )
+    .map_or_else(unknown, |items| {
+        Value::string(
+            &items
+                .iter()
+                .map(i64::to_string)
+                .collect::<Vec<_>>()
+                .join(" "),
+        )
+    })
+}
+
+fn int_literal(value: &Value) -> Option<i64> {
+    if let Some(GuardValue::Int(n)) = value.constant() {
+        Some(*n)
+    } else {
+        None
+    }
+}
+
+fn progression_items(start: i64, limit: i64, stride: i64) -> Option<Vec<i64>> {
+    use std::cmp::Ordering;
+
+    let in_range: fn(i64, i64) -> bool = match stride.cmp(&0) {
+        Ordering::Less => |current, limit| current > limit,
+        Ordering::Greater => |current, limit| current < limit,
+        Ordering::Equal => return Some(Vec::new()),
+    };
+    let mut items = Vec::new();
+    let mut current = start;
+    while in_range(current, limit) {
+        if items.len() == 32 {
+            return None;
+        }
+        items.push(current);
+        current = current.wrapping_add(stride);
+    }
+    Some(items)
 }
 
 /// Records the abort of every strict parser operand outside its grammar (catalog grammar column).
@@ -770,6 +931,14 @@ fn transfer_sequence_edge(
             allows_nil: false,
         },
     );
+
+    if first
+        .operation_preimage()
+        .and_then(super::relationship::Derivation::int_progression)
+        .is_some_and(|progression| progression.is_proven_empty())
+    {
+        return Ok(Value::nil());
+    }
 
     if function == "last"
         && let Some(super::relationship::Derivation {
@@ -3916,6 +4085,7 @@ fn derivation_max_bytes(
             decoder: _,
             sealed: _,
         }
+        | super::relationship::ValueOperation::IntProgression { nonempty: _ }
         | super::relationship::ValueOperation::SplitLiteral { separator: _ }
         | super::relationship::ValueOperation::SplitSegment(_)
         | super::relationship::ValueOperation::Numeric(_)

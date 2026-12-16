@@ -1443,7 +1443,7 @@ fn provider_subset_does_not_activate_unresolved_helper_fallback_typing() {
             - name: probe
               image: busybox
               env:
-                {{- include "repro.render" (dict "value" .Values.extraEnvVars "context" $) | nindent 8 }}
+                {{- include "repro.render" (dict "value" $.Values.extraEnvVars "context" $) | nindent 8 }}
         {{- end }}
     "#};
     let values_yaml = indoc! {"

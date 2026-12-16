@@ -10,6 +10,7 @@
 use crate::condition_encoding::{
     IntStringPreimage, decimal_strings_above, decimal_strings_below, int_region_string_preimage,
 };
+use test_util::prelude::sim_assert_eq;
 
 /// Go's `underscoreOK`: underscores separate digits, or the base prefix
 /// from the first digit; anything else fails the parse.
@@ -87,13 +88,18 @@ fn go_parse_int_base0(text: &str) -> Option<i64> {
     i64::try_from(signed).ok()
 }
 
-/// spf13/cast `trimZeroDecimal`: strip a `.0…` tail with at least one
-/// zero and nothing but zeros after the dot.
+/// Reference `spf13/cast` 1.7.0 `trimZeroDecimal`.
 fn trim_zero_decimal(text: &str) -> &str {
-    match text.rsplit_once('.') {
-        Some((head, tail)) if !tail.is_empty() && tail.bytes().all(|byte| byte == b'0') => head,
-        _ => text,
+    let mut found_zero = false;
+    for (index, byte) in text.bytes().enumerate().rev() {
+        match byte {
+            b'0' => found_zero = true,
+            b'.' if found_zero => return &text[..index],
+            b'.' => {}
+            _ => break,
+        }
     }
+    text
 }
 
 /// Sprig's `int64` coercion for strings: parse failures coerce to 0.
@@ -152,23 +158,44 @@ fn spelling_corpus() -> Vec<String> {
             "0777777777777777777777",
             "01777777777777777777777",
             "017777777777777777777777",
+            "2.0.",
+            "012.0..",
+            "2.0.0",
+            "-012.0..",
+            "-0o1000000000000000000000",
+            "-01000000000000000000000",
         ]
         .map(str::to_string),
     );
+    corpus.push(format!("-0b1{}", "0".repeat(63)));
     corpus
 }
 
 #[test]
 fn int_cast_preimages_agree_with_the_reference_coercion() {
     let corpus = spelling_corpus();
-    let bounds = [0i64, 1, 2, 255, 511, 4_294_967_295, -1, -2, -255];
+    let bounds = [
+        0i64,
+        1,
+        2,
+        255,
+        511,
+        4_294_967_295,
+        -1,
+        -2,
+        -255,
+        i64::MAX / 2,
+        i64::MAX,
+        i64::MIN / 2,
+        i64::MIN,
+    ];
     for bound in bounds {
         let above = decimal_strings_above(bound)
             .map(|pattern| regex::Regex::new(&pattern).expect("above pattern compiles"));
         let below = decimal_strings_below(bound)
             .map(|pattern| regex::Regex::new(&pattern).expect("below pattern compiles"));
-        let gt_region = compile_preimage(int_region_string_preimage(true, bound));
-        let lt_region = compile_preimage(int_region_string_preimage(false, bound));
+        let gt_region = int_region_string_preimage(true, bound).map(compile_preimage);
+        let lt_region = int_region_string_preimage(false, bound).map(compile_preimage);
         for spelling in &corpus {
             let coerced = sprig_int64(spelling);
             if let Some(above) = &above
@@ -189,13 +216,19 @@ fn int_cast_preimages_agree_with_the_reference_coercion() {
             }
             // The region preimages CLAIM a string when the Within pattern
             // matches, or when the Excluding escape does NOT match.
-            if preimage_claims(&gt_region, spelling) {
+            if gt_region
+                .as_ref()
+                .is_some_and(|region| preimage_claims(region, spelling))
+            {
                 assert!(
                     coerced > bound,
                     "region(>{bound}) claims {spelling:?} but it coerces to {coerced}"
                 );
             }
-            if preimage_claims(&lt_region, spelling) {
+            if lt_region
+                .as_ref()
+                .is_some_and(|region| preimage_claims(region, spelling))
+            {
                 assert!(
                     coerced < bound,
                     "region(<{bound}) claims {spelling:?} but it coerces to {coerced}"
@@ -248,7 +281,7 @@ fn refined_windows_claim_the_base0_families_exactly() {
             "{spelling:?} does not certainly parse above 1"
         );
     }
-    let IntStringPreimage::Excluding(escape) = int_region_string_preimage(false, 1) else {
+    let Some(IntStringPreimage::Excluding(escape)) = int_region_string_preimage(false, 1) else {
         panic!("bound 1 upper region rides the excluding lane");
     };
     let escape = regex::Regex::new(&escape).expect("escape compiles");
@@ -265,5 +298,49 @@ fn refined_windows_claim_the_base0_families_exactly() {
             escape.is_match(spelling),
             "{spelling:?} may reach 1 and must stay unclaimed"
         );
+    }
+}
+
+#[test]
+fn helm_cast_receipts_stay_in_their_certified_regions() {
+    let min_binary = format!("-0b1{}", "0".repeat(63));
+    for (spelling, expected) in [
+        ("2.0.", 2),
+        ("012.0..", 10),
+        (min_binary.as_str(), i64::MIN),
+        ("-0o1000000000000000000000", i64::MIN),
+        ("-01000000000000000000000", i64::MIN),
+    ] {
+        sim_assert_eq!(have: sprig_int64(spelling), want: expected, "{spelling}");
+        let region = int_region_string_preimage(expected > 0, 0).map(compile_preimage);
+        assert!(
+            region
+                .as_ref()
+                .is_some_and(|region| preimage_claims(region, spelling))
+        );
+    }
+    assert!(int_region_string_preimage(true, i64::MAX / 2).is_none());
+    assert!(int_region_string_preimage(false, i64::MIN).is_none());
+}
+
+#[test]
+fn radix_overflow_remains_in_the_certified_zero_region() {
+    let nonnegative = compile_preimage(int_region_string_preimage(true, -1).unwrap());
+    let nonpositive = compile_preimage(int_region_string_preimage(false, 1).unwrap());
+    let below_zero = compile_preimage(int_region_string_preimage(false, 0).unwrap());
+    let overflowing_binary = format!("-0b1{}1", "0".repeat(62));
+    for spelling in [
+        "-0o1000000000000000000001",
+        "0o1000000000000000000000",
+        &overflowing_binary,
+    ] {
+        sim_assert_eq!(have: sprig_int64(spelling), want: 0, "{spelling}");
+        assert!(preimage_claims(&nonnegative, spelling), "{spelling}");
+        assert!(preimage_claims(&nonpositive, spelling), "{spelling}");
+    }
+    let min_binary = format!("-0b1{}", "0".repeat(63));
+    for spelling in ["-0o1000000000000000000000", &min_binary] {
+        assert!(preimage_claims(&below_zero, spelling), "{spelling}");
+        assert!(!preimage_claims(&nonnegative, spelling), "{spelling}");
     }
 }

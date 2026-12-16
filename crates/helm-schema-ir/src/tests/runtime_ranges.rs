@@ -829,3 +829,301 @@ fn helper_call_inside_nested_range_else_preserves_caller_loop_frames() {
         sim_assert_eq!(have: texts, want: vec![Some(expected.to_owned())], "{source}");
     }
 }
+
+#[test]
+fn sprig_integer_progression_literals() {
+    for (source, expected) in [
+        (r"{{ range until 0 }}wrong{{ else }}empty{{ end }}", "empty"),
+        (r"{{ range until -1 }}{{ . }}{{ end }}", "0"),
+        (r"{{ range until 3 }}{{ . }}{{ end }}", "012"),
+        (r"{{ range untilStep 1 6 2 }}{{ . }}{{ end }}", "135"),
+        (r"{{ range untilStep 6 1 -2 }}{{ . }}{{ end }}", "642"),
+        (
+            r"{{ range untilStep 1 6 -2 }}wrong{{ else }}empty{{ end }}",
+            "empty",
+        ),
+        (
+            r"{{ range untilStep 6 1 2 }}wrong{{ else }}empty{{ end }}",
+            "empty",
+        ),
+        (
+            r"{{ range untilStep 1 6 0 }}wrong{{ else }}empty{{ end }}",
+            "empty",
+        ),
+        (
+            r"{{ range untilStep 6 6 1 }}wrong{{ else }}empty{{ end }}",
+            "empty",
+        ),
+        (
+            r"{{ if eq (first (until 0)) nil }}nil{{ else }}wrong{{ end }}",
+            "nil",
+        ),
+        (
+            r#"{{ typeIs "[]int" (until 0) }}/{{ typeIs "[]int" (untilStep 1 3 1) }}"#,
+            "true/true",
+        ),
+    ] {
+        sim_assert_eq!(have: text(source), want: vec![Some(expected.to_owned())], "{source}");
+    }
+}
+
+#[test]
+fn sprig_seq_literal_wrapping_and_string_type() -> eyre::Result<()> {
+    for (source, expected) in [
+        (r#"{{ printf "[%s]" (seq) }}"#, "[]"),
+        (r#"{{ printf "[%s]" (seq 1 2 3 4) }}"#, "[]"),
+        (r"{{ seq 0 }}", "1 0"),
+        (r"{{ seq 5 2 }}", "5 4 3 2"),
+        (r"{{ seq 5 -2 1 }}", "5 3 1"),
+        (r#"{{ printf "[%s]" (seq 1 -1 1) }}"#, "[]"),
+        (r#"{{ printf "[%s]" (seq 1 0 5) }}"#, "[]"),
+        (r#"{{ printf "[%s]" (seq 1 1 9223372036854775807) }}"#, "[]"),
+        (
+            r#"{{ printf "[%s]" (seq 1 -1 -9223372036854775808) }}"#,
+            "[]",
+        ),
+        (
+            r#"{{ printf "[%s]" (seq 9223372036854775807 9223372036854775807) }}"#,
+            "[]",
+        ),
+        (r#"{{ typeIs "string" (seq 1 1 (int .Values.n)) }}"#, "true"),
+    ] {
+        sim_assert_eq!(have: text(source), want: vec![Some(expected.to_owned())], "{source}");
+    }
+
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    for (source, n) in [
+        (
+            r#"{{ if seq 1 1 (int .Values.n) }}{{ fail "wrapped" }}{{ end }}"#,
+            i64::MAX,
+        ),
+        (
+            r#"{{ if seq 1 -1 (int .Values.n) }}{{ fail "wrapped" }}{{ end }}"#,
+            i64::MIN,
+        ),
+    ] {
+        let guard = execute_document(source, None, &db).abort_predicate();
+        let document = serde_json::json!({"n": n});
+        assert!(
+            !crate::tests::guard_oracle::predicate_holds(&guard, &document)?,
+            "{source} with {document}, {guard:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn sprig_integer_progression_consumers_admit_valid_renders() {
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    for source in [
+        r#"{{ if eq (until 0) nil }}{{ fail "nil slice" }}{{ end }}"#,
+        r"{{ $_ := slice (until 3) 3 4 }}",
+        r#"{{ if not (typeIs "[]int" (slice (until 3) 2 3)) }}{{ fail "slice type" }}{{ end }}"#,
+        r#"{{ if ne (default "empty" (until 0)) "empty" }}{{ fail "wrong default" }}{{ end }}"#,
+        r#"{{ if len (until 0) }}{{ fail "nonempty length" }}{{ end }}"#,
+        r#"{{ if not (len (until 3)) }}{{ fail "empty length" }}{{ end }}"#,
+        r#"{{ if not (empty (rest (until 1))) }}{{ fail "nonempty rest" }}{{ end }}"#,
+        r#"{{ if empty (append (until 0) 7) }}{{ fail "empty append" }}{{ end }}"#,
+        r#"{{ if not (typeIs "[]int" (until (int .Values.n))) }}{{ fail "slice type" }}{{ end }}"#,
+    ] {
+        sim_assert_eq!(have: execute_document(source, None, &db).abort_predicate(), want: Predicate::False, "{source}");
+    }
+}
+
+#[test]
+fn sprig_seq_cannot_be_ranged() {
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    for source in [
+        r"{{ range seq 3 }}{{ end }}",
+        r"{{ range seq }}{{ end }}",
+        r"{{ range seq 1 1 (int .Values.n) }}{{ end }}",
+    ] {
+        sim_assert_eq!(have: execute_document(source, None, &db).abort_predicate(), want: Predicate::True, "{source}");
+    }
+}
+
+#[test]
+fn sprig_until_int_cast_certifies_only_proven_entry_inputs() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    for (consumer, reject_negative, reject_zero, reject_positive) in [
+        (
+            r#"{{ range until (int .Values.n) }}{{ fail "entry" }}{{ end }}"#,
+            true,
+            false,
+            true,
+        ),
+        (
+            r#"{{ if until (int .Values.n) }}{{ fail "entry" }}{{ end }}"#,
+            true,
+            false,
+            true,
+        ),
+        (
+            r#"{{ if gt (len (until (int .Values.n))) 0 }}{{ fail "entry" }}{{ end }}"#,
+            true,
+            false,
+            true,
+        ),
+        (
+            r#"{{ if empty (until (int .Values.n)) }}{{ fail "empty" }}{{ end }}"#,
+            false,
+            true,
+            false,
+        ),
+        (
+            r#"{{ range untilStep 1 (int .Values.n) 1 }}{{ fail "ascending" }}{{ end }}"#,
+            false,
+            false,
+            true,
+        ),
+        (
+            r#"{{ range untilStep 1 (int .Values.n) -1 }}{{ fail "descending" }}{{ end }}"#,
+            true,
+            true,
+            false,
+        ),
+    ] {
+        let guard = execute_document(consumer, None, &db).abort_predicate();
+        for (n, expected) in [
+            (json!(-2), reject_negative),
+            (json!(0), reject_zero),
+            (json!(2), reject_positive),
+        ] {
+            let document = json!({"n": n});
+            sim_assert_eq!(have: crate::tests::guard_oracle::predicate_holds(&guard, &document)?, want: expected, "{consumer} with {document}, {guard:?}");
+        }
+        for n in [
+            json!("0"),
+            json!("abc"),
+            json!(0.5),
+            json!(true),
+            json!("2"),
+            json!([1]),
+        ] {
+            let document = json!({"n": n});
+            assert!(
+                !crate::tests::guard_oracle::predicate_holds(&guard, &document)?,
+                "{consumer} with {document}, {guard:?}"
+            );
+        }
+    }
+    for (source, expected) in [
+        (
+            r"{{ range until (int 0.5) }}wrong{{ else }}empty{{ end }}",
+            "empty",
+        ),
+        (r"{{ range until (int true) }}{{ . }}{{ end }}", "0"),
+    ] {
+        sim_assert_eq!(have: text(source), want: vec![Some(expected.to_owned())], "{source}");
+    }
+    Ok(())
+}
+
+#[test]
+fn sprig_progression_summary_preserves_member_type_and_guards() -> eyre::Result<()> {
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    for source in [
+        r"{{ range until 33 }}{{ lower . }}{{ else }}wrong{{ end }}",
+        r"{{ range untilStep 33 0 -1 }}{{ lower . }}{{ else }}wrong{{ end }}",
+    ] {
+        sim_assert_eq!(have: execute_document(source, None, &db).abort_predicate(), want: Predicate::True, "{source}");
+    }
+
+    let source = r#"{{ range until (int .Values.n) }}{{ if not (typeIs "int" .) }}{{ fail "member type" }}{{ end }}{{ end }}"#;
+    sim_assert_eq!(have: execute_document(source, None, &db).abort_predicate(), want: Predicate::False);
+    let source = r#"{{ range untilStep 0 3 (int .Values.n) }}{{ fail "entry" }}{{ end }}"#;
+    let guard = execute_document(source, None, &db).abort_predicate();
+    for (n, aborts) in [(-2, false), (0, false), (2, true)] {
+        let document = serde_json::json!({"n": n});
+        sim_assert_eq!(have: crate::tests::guard_oracle::predicate_holds(&guard, &document)?, want: aborts, "{document}, {guard:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn sprig_integer_arguments_require_go_int() -> eyre::Result<()> {
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    for source in [
+        r"{{ until (int64 2) }}",
+        r"{{ untilStep 0 (int64 2) 1 }}",
+        r"{{ seq (int64 2) }}",
+        r#"{{ until (get (fromJson `{"n":2}`) "n") }}"#,
+        r#"{{ untilStep 0 (get (fromJson `{"n":2}`) "n") 1 }}"#,
+        r#"{{ seq (get (fromJson `{"n":2}`) "n") }}"#,
+    ] {
+        sim_assert_eq!(have: execute_document(source, None, &db).abort_predicate(), want: Predicate::True, "{source}");
+    }
+
+    let guard =
+        execute_document(r"{{ range .Values.n }}{{ . }}{{ end }}", None, &db).abort_predicate();
+    let document = serde_json::json!({"n": 0});
+    assert!(
+        !crate::tests::guard_oracle::predicate_holds(&guard, &document)?,
+        "{guard:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn progression_range_index_remains_an_int_in_the_summary() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    let guard = execute_document(
+        r"{{ range $k, $v := until (int .Values.n) }}{{ lower $k }}{{ end }}",
+        None,
+        &db,
+    )
+    .abort_predicate();
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &guard,
+        &[
+            (json!({"n": 0}), false),
+            (json!({"n": 1}), true),
+            (json!({"n": 33}), true),
+        ],
+    )
+}
+
+#[test]
+fn selected_progressions_preserve_exact_range_indices() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    let guard = execute_document(
+        r#"{{ range $k, $i := ternary (until 1) (until 2) .Values.short }}{{ index (list "ok") $k }}{{ end }}"#,
+        None,
+        &db,
+    )
+    .abort_predicate();
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &guard,
+        &[
+            (json!({"short": true}), false),
+            (json!({"short": false}), true),
+        ],
+    )
+}
+
+#[test]
+fn zero_length_is_invalid_for_sequence_edges() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    for function in ["first", "last"] {
+        let source = format!(
+            "{{{{ if .Values.check }}}}{{{{ $_ := {function} (len (until 0)) }}}}{{{{ end }}}}"
+        );
+        let guard = execute_document(&source, None, &db).abort_predicate();
+        crate::tests::guard_oracle::assert_helm_verdicts(
+            &guard,
+            &[
+                (json!({"check": false}), false),
+                (json!({"check": true}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}

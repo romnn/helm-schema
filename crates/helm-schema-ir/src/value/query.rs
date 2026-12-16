@@ -2487,15 +2487,15 @@ fn truth_test(state: &State, value: &Value, budget: &mut TruthBudget<'_>) -> Rc<
     {
         return test;
     }
-    if let Some(super::relationship::Derivation {
-        source: _,
-        operation:
-            super::relationship::ValueOperation::Capability { decision }
-            | super::relationship::ValueOperation::Length { nonempty: decision },
-    }) = value.operation_preimage()
-        && value.constant().is_none()
+    if value.constant().is_none()
+        && let Some(decision) = value
+            .operation_preimage()
+            .and_then(super::relationship::Derivation::truth_decision)
     {
         return Rc::clone(decision);
+    }
+    if let Some(nonzero) = numeric_cast_truth(state, value) {
+        return truth_test(state, &nonzero, budget);
     }
     if let ValueNode::Leaf(Leaf {
         datum: Datum::Map {
@@ -2561,6 +2561,23 @@ fn truth_test(state: &State, value: &Value, budget: &mut TruthBudget<'_>) -> Rc<
                 .decision(condition.clone(), condition.negated(), Coverage::Exact)
         }
     }
+}
+
+fn numeric_cast_truth(state: &State, value: &Value) -> Option<Value> {
+    let super::relationship::Derivation {
+        source: _,
+        operation:
+            super::relationship::ValueOperation::Numeric(
+                super::ScalarType::Int | super::ScalarType::Int64,
+            ),
+    } = value.operation_preimage()?
+    else {
+        return None;
+    };
+    if value.constant().is_some() {
+        return None;
+    }
+    super::ordering::integer_comparison(state, value, super::ordering::Order::NotEqual, 0)
 }
 
 fn map_object_id(value: &Value) -> Option<&super::ObjectId> {

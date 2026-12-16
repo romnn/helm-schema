@@ -706,6 +706,7 @@ impl Query<'_> {
                 decoder: _,
                 sealed: _,
             }
+            | ValueOperation::IntProgression { nonempty: _ }
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::SplitSegment(_)
             | ValueOperation::Item(_)

@@ -752,6 +752,7 @@ fn value_text(
                     decoder: _,
                     sealed: _,
                 }
+                | super::relationship::ValueOperation::IntProgression { nonempty: _ }
                 | super::relationship::ValueOperation::SplitLiteral { separator: _ }
                 | super::relationship::ValueOperation::SplitSegment(_)
                 | super::relationship::ValueOperation::Numeric(_)

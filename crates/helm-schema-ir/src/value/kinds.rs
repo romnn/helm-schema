@@ -848,6 +848,12 @@ fn descriptor_for_input(
 
 fn descriptor_name(value: &super::Value, kind_only: bool) -> Option<&'static str> {
     use super::{Datum, Leaf, MapType, ScalarType, ValueNode};
+    if let Some(name) = value
+        .operation_preimage()
+        .and_then(|derivation| derivation.descriptor(kind_only))
+    {
+        return Some(name);
+    }
     match value.node.as_ref() {
         ValueNode::Leaf(Leaf { datum, origin: _ }) => match datum {
             Datum::Scalar {
@@ -915,6 +921,12 @@ fn descriptor_name(value: &super::Value, kind_only: bool) -> Option<&'static str
 
 pub(super) fn nilness(value: &super::Value) -> Option<bool> {
     use super::{Datum, Leaf, ScalarType, TypeCoverage, UnknownValue, ValueNode};
+    if let Some(nil) = value
+        .operation_preimage()
+        .and_then(super::relationship::Derivation::nilness)
+    {
+        return Some(nil);
+    }
     match value.node.as_ref() {
         ValueNode::Select {
             decision: _,

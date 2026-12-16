@@ -277,6 +277,9 @@ impl<'a> Transfer<'a> {
             ValueOperation::SplitLiteral { separator: _ } | ValueOperation::SplitSegment(_) => {
                 return Err(lost!(pullback Split));
             }
+            ValueOperation::IntProgression { nonempty: _ } => {
+                return Err(lost!(pullback Arithmetic));
+            }
             ValueOperation::Merge { overwrite: _ } => return Err(lost!(pullback Merge)),
             ValueOperation::SequenceParts => return Err(lost!(pullback Concat)),
             ValueOperation::LoopActionFree {
@@ -632,6 +635,7 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
                 sealed: _,
             }
             | ValueOperation::Format(_)
+            | ValueOperation::IntProgression { nonempty: _ }
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::SplitSegment(_)
             | ValueOperation::Trim

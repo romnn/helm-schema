@@ -50,7 +50,7 @@ fn piped_int_cast_comparison_decodes_like_the_call_spelling() {
                                         "type": "integer"
                                     },
                                     {
-                                        "pattern": "^\\+?([1-9][0-9]{1,17}|[2-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[2-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[2-7])$",
+                                        "pattern": "^\\+?([1-9][0-9]{1,17}|[2-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[2-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[2-7])(\\.0+\\.*)?$",
                                         "type": "string"
                                     }
                                 ]
@@ -77,6 +77,11 @@ fn piped_int_cast_comparison_decodes_like_the_call_spelling() {
             (serde_json::json!({ "count": 2 }), false),
             // A clean decimal spelling coerces into the failing region.
             (serde_json::json!({ "count": "2" }), false),
+            (serde_json::json!({ "count": "2.0." }), false),
+            (
+                serde_json::json!({ "count": "0o1000000000000000000000" }),
+                true,
+            ),
             (serde_json::json!({ "count": 1 }), true),
             (serde_json::json!({ "count": "1" }), true),
             // A missing count coerces to 0 and never enters the region.
@@ -168,7 +173,7 @@ fn defaulted_int_cast_region_claims_only_truthy_inputs() {
                                                     },
                                                     {
                                                         "not": {
-                                                            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0*)?$"
+                                                            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0+\\.*)?$"
                                                         },
                                                         "type": "string"
                                                     }
@@ -210,6 +215,11 @@ fn defaulted_int_cast_region_claims_only_truthy_inputs() {
             (serde_json::json!({ "count": -1 }), false),
             // A non-empty spelling bypasses the fallback and coerces to 0.
             (serde_json::json!({ "count": "0" }), false),
+            (
+                serde_json::json!({ "count": "0o1000000000000000000000" }),
+                false,
+            ),
+            (serde_json::json!({ "count": "2.0." }), true),
         ],
     );
 }

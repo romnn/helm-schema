@@ -33,6 +33,7 @@ enum RangeInput {
 }
 struct RangeSummary {
     first: Option<RangeEntry>,
+    key: Option<Value>,
     member: Value,
 }
 /// One execution of a range body, split by where each exit continues.
@@ -230,6 +231,24 @@ impl LoopPass {
             breaks: outputs(&self.breaks)?,
             inputs: source.inputs(),
         }))
+    }
+
+    fn finish_input_range(self, entry: &State, source: &Value) -> RangeExits {
+        let continuation = self.output_continuation(entry, source);
+        let Self {
+            mut backedge,
+            breaks,
+            mut other,
+        } = self;
+        for exit in backedge.iter_mut().chain(&mut other) {
+            exit.state.retain_rendered_uses_since(entry);
+        }
+        other.extend(breaks);
+        RangeExits {
+            completed: other,
+            backedge,
+            continuation,
+        }
     }
 
     fn member_demands<'a>(
@@ -509,16 +528,15 @@ fn enter_range_iteration(
     input: Option<&ValuesPath>,
     source: &Value,
     entry_value: &Value,
-    entry: Option<&RangeEntry>,
+    entry_key: Option<&Value>,
     id: Option<super::LoopId>,
 ) -> State {
     state.enter_scope(Some(entry_value.clone()));
     if let Some(name) = &bindings.key {
         // An index or a map key carries no heap reference.
-        let key = entry.map_or_else(
-            || summarized_range_key(&state, input, source),
-            |entry| entry.key.clone(),
-        );
+        let key = entry_key
+            .cloned()
+            .unwrap_or_else(|| summarized_range_key(&state, input, source));
         bind_range(&mut state, name, key, bindings.assignment);
     }
     if let Some(name) = &bindings.value {
@@ -1034,21 +1052,21 @@ impl Executor<'_> {
         bindings: &RangeBindings,
         summary: RangeSummary,
     ) -> Vec<Exit> {
-        let RangeSummary { first, member } = summary;
+        let RangeSummary { first, key, member } = summary;
         let id = state.loop_id(bindings.body.start as u64);
         let input = if first.is_none() && id.is_some() && !bindings.assignment {
             member_collection(state, value)
         } else {
             None
         };
-        let iteration = |state: State, entry_value: &Value, entry: Option<&RangeEntry>| {
+        let iteration = |state: State, entry_value: &Value, entry_key: Option<&Value>| {
             enter_range_iteration(
                 state,
                 bindings,
                 input.as_ref(),
                 value,
                 entry_value,
-                entry,
+                entry_key.or(key.as_ref()),
                 id,
             )
         };
@@ -1071,7 +1089,7 @@ impl Executor<'_> {
                         self.loop_pass(
                             program,
                             bindings.body,
-                            iteration(start, &entry.value, Some(entry)),
+                            iteration(start, &entry.value, Some(&entry.key)),
                             id,
                         )
                     },
@@ -1087,30 +1105,12 @@ impl Executor<'_> {
                 Some(pass)
             });
         let range = if let Some(pass) = members {
-            let continuation = pass.output_continuation(state, value);
-            let LoopPass {
-                mut backedge,
-                breaks,
-                mut other,
-            } = pass;
-            for exit in backedge.iter_mut().chain(&mut other) {
-                exit.state.retain_rendered_uses_since(state);
-            }
-            other.extend(breaks);
-            RangeExits {
-                completed: other,
-                backedge,
-                continuation,
-            }
+            pass.finish_input_range(state, value)
         } else {
             if first.is_none() {
-                let test = enter.unwrap_or_else(|| {
-                    state
-                        .heap
-                        .arena
-                        .decision(Predicate::False, Predicate::False, Coverage::Partial)
-                });
-                if zero_iterations_possible {
+                let test = enter.unwrap_or_else(|| summary_range_enter(state, value));
+                let constant = test.constant_outcome();
+                if zero_iterations_possible && constant != Some(true) {
                     exits.extend(self.range_else(
                         program,
                         boundaries,
@@ -1118,13 +1118,20 @@ impl Executor<'_> {
                         id,
                     ));
                 }
+                if constant == Some(false) {
+                    return exits;
+                }
                 entry_state = entry_state.fork(test, true);
             }
             self.iterate_members(
                 program,
                 bindings,
                 &|state, entry| {
-                    iteration(state, entry.map_or(&member, |entry| &entry.value), entry)
+                    iteration(
+                        state,
+                        entry.map_or(&member, |entry| &entry.value),
+                        entry.map(|entry| &entry.key),
+                    )
                 },
                 &entry_state,
                 value,
@@ -1471,6 +1478,16 @@ fn member_collection(state: &State, value: &Value) -> Option<ValuesPath> {
     Some(path)
 }
 
+fn summary_range_enter(state: &State, value: &Value) -> Rc<super::FrozenTest> {
+    if state.heap.freeze(value).go_type() == super::kinds::GoType::Slice {
+        return state.test(value);
+    }
+    state
+        .heap
+        .arena
+        .decision(Predicate::False, Predicate::False, Coverage::Partial)
+}
+
 fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeInput {
     use super::kinds::GoType;
 
@@ -1490,7 +1507,26 @@ fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeI
             let mut entries = entries.into_iter();
             let first = entries.next();
             let member = summarized_member(state, entries.as_slice(), value.inputs());
-            RangeInput::Summary(RangeSummary { first, member })
+            RangeInput::Summary(RangeSummary {
+                first,
+                key: None,
+                member,
+            })
+        }
+        None if value
+            .operation_preimage()
+            .and_then(super::relationship::Derivation::int_progression)
+            .is_some() =>
+        {
+            let member = Value::scalar(super::ScalarType::Int, None).derived(
+                state.heap.freeze(&value),
+                super::relationship::ValueOperation::Item(None),
+            );
+            RangeInput::Summary(RangeSummary {
+                first: None,
+                key: Some(Value::scalar(super::ScalarType::Int, None)),
+                member,
+            })
         }
         // A member references only what the collection reaches when the range begins.
         None => {
@@ -1506,6 +1542,7 @@ fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeI
             let member = member.derived(source, super::relationship::ValueOperation::Item(None));
             RangeInput::Summary(RangeSummary {
                 first: None,
+                key: None,
                 member,
             })
         }
@@ -1573,12 +1610,14 @@ fn integer_entries(value: &Value, two_variables: bool) -> RangeInput {
     else {
         return RangeInput::Summary(RangeSummary {
             first: None,
+            key: None,
             member: Value::influenced(value.inputs(), lost!(flat Range)),
         });
     };
     let Some(GuardValue::Int(count)) = value.constant() else {
         return RangeInput::Summary(RangeSummary {
             first: None,
+            key: None,
             member: Value::with_influences(
                 Value::scalar(*go_type, None),
                 value.inputs(),
@@ -1602,6 +1641,7 @@ fn integer_entries(value: &Value, two_variables: bool) -> RangeInput {
         tracing::debug!(reason = ?super::BoundReason::LoopMembers, "widen range");
         return RangeInput::Summary(RangeSummary {
             first: Some(entry(0)),
+            key: None,
             member: Value::with_influences(
                 Value::scalar(*go_type, None),
                 value.inputs(),
@@ -1631,17 +1671,7 @@ fn entries(state: &State, value: &Value) -> Option<Vec<RangeEntry>> {
         ValueNode::Leaf(Leaf {
             datum: Datum::Sequence(sequence),
             origin: _,
-        }) => Some(
-            sequence
-                .items()?
-                .iter()
-                .enumerate()
-                .map(|(index, value)| RangeEntry {
-                    key: range_index(index),
-                    value: value.clone(),
-                })
-                .collect(),
-        ),
+        }) => Some(sequence_entries(sequence.items()?.iter().cloned())),
         ValueNode::Leaf(Leaf {
             datum: Datum::Map {
                 target: None,
@@ -1683,6 +1713,17 @@ fn entries(state: &State, value: &Value) -> Option<Vec<RangeEntry>> {
                 .collect()
         }
         ValueNode::Leaf(Leaf {
+            datum: Datum::Unknown(_),
+            origin: _,
+        }) => {
+            let items = value.operation_preimage()?.int_progression()?.items()?;
+            Some(sequence_entries(
+                items
+                    .into_iter()
+                    .map(|item| Value::literal(GuardValue::Int(item))),
+            ))
+        }
+        ValueNode::Leaf(Leaf {
             datum:
                 Datum::Text(_)
                 | Datum::Scalar {
@@ -1692,8 +1733,7 @@ fn entries(state: &State, value: &Value) -> Option<Vec<RangeEntry>> {
                 | Datum::Slot {
                     backing: _,
                     index: _,
-                }
-                | Datum::Unknown(_),
+                },
             origin: _,
         })
         | ValueNode::Select {
@@ -1702,6 +1742,16 @@ fn entries(state: &State, value: &Value) -> Option<Vec<RangeEntry>> {
             no: _,
         } => None,
     }
+}
+
+fn sequence_entries(items: impl Iterator<Item = Value>) -> Vec<RangeEntry> {
+    items
+        .enumerate()
+        .map(|(index, value)| RangeEntry {
+            key: range_index(index),
+            value,
+        })
+        .collect()
 }
 fn bind_range(state: &mut State, name: &str, value: Value, assignment: bool) {
     let name = local_name(name);

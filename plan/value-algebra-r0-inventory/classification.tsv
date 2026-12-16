@@ -462,6 +462,7 @@ field:value/control.rs:RangeExits.backedge	V	runtime exits that may enter anothe
 field:value/control.rs:RangeExits.completed	V	runtime exits that leave the range and take its suffix	frozen guard over range exits	keep		range-output continuation landing, 2026-11-24	
 field:value/control.rs:RangeExits.continuation	V	the output carried by a stable range backedge	frozen guard over range exits	keep		range-output continuation landing, 2026-11-24	
 field:value/control.rs:RangeSummary.first	V	exact first key and value captured at range entry	first pass of the canonical range transfer	keep		R3b 6a1 review: exact first member of summarized ranges	""
+field:value/control.rs:RangeSummary.key	V	typed index of a summarized sequence when known	summary binder on the canonical range transfer	keep		Astra slice 1 r2	""
 field:value/control.rs:RangeSummary.member	V	bounded range member carried by the canonical loop runner	single runtime Value; common captured scalar type without representative content	keep		C05 summary member owner audit, 2026-10-27	
 field:value/eval.rs:Executor.db	D	derived runtime query/transfer/join plan Executor.db	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
 field:value/eval.rs:Executor.tpl_memo	K	pure tpl execution summaries	per-analysis summary cache	keep		validity-s4	
@@ -841,6 +842,8 @@ field:value/read_set.rs:RegionProjection.distinct_guard_nodes	D	equal guards who
 field:value/read_set.rs:RegionProjection.groups	D	immutable heap versions grouped for region projection	transient projection of observed coverage	keep		validity-s1r9	
 field:value/relationship.rs:Derivation.operation	V	executed operation preimage	canonical value origin owns operation and frozen source	keep		text transfer ownership audit, 2026-11-02	""
 field:value/relationship.rs:Derivation.source	R	frozen operation operand	canonical operation derivation owns its operand snapshot	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
+field:value/relationship.rs:IntProgression.nonempty	R	borrowed progression truth decision	canonical value derivation owns the decision	keep		Astra slice 1 r2	""
+field:value/relationship.rs:IntProgression.operands	R	borrowed frozen progression operands	canonical value derivation owns the operands	keep		Astra slice 1 r2	""
 field:value/relationship.rs:LexicalPreimage.matched	D	lexical membership lifted to inputs	query output over the canonical frozen value graph	keep		PARSE1 lexical/ordering certificate audit, 2026-11-06	
 field:value/relationship.rs:LexicalPreimage.unmatched	D	lexical non-membership lifted to inputs	query output over the canonical frozen value graph	keep		PARSE1 lexical/ordering certificate audit, 2026-11-06	
 field:value/relationship.rs:MemberKey.node	K	shared frozen relationship query key	presence uses the same heap value member and decision identity	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
@@ -1377,6 +1380,7 @@ variant:value/relationship.rs:Preimage::TemplateSource	D	borrowed runtime templa
 variant:value/relationship.rs:Preimage::Text	D	borrowed text preimage	canonical frozen text graph remains the owner	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
 variant:value/relationship.rs:ValueOperation::Capability	V	capability Boolean relation	one executed host query retained on its canonical result origin	keep		text transfer ownership audit, 2026-11-02	""
 variant:value/relationship.rs:ValueOperation::Format	V	executed formatting verb	canonical result origin owns one frozen formatting source and its verb	keep		text composition ownership audit, 2026-11-02	""
+variant:value/relationship.rs:ValueOperation::IntProgression	V	integer progression relation	canonical result origin retains the evaluated operands and slice entry decision	keep		Astra round 3 slice 1	""
 variant:value/relationship.rs:ValueOperation::Length	V	length result nonemptiness relation	One executed len query retains the operand's truth decision on its canonical result origin	keep		len operand landing, 2026-11-26	
 variant:value/relationship.rs:ValueOperation::LoopActionFree	V	loop-invariant action-free contents proof	sufficient input predicate and heap unknown-write generation carried on a converged loop summary	keep		reclose-965-v2 Batch A	""
 variant:value/scalar_value.rs:ScalarContent::RangeKey	R	bound map key origin	canonical scalar leaf owns the input collection path of the current map key	keep		r3 read-only range ownership audit	""
