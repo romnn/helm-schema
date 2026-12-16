@@ -837,10 +837,189 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
+                "$ref": "#/definitions/constrains~1deployment.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1service+serviceMonitor.enabled:t"
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+9more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1deployment+deployment.autoscaling"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+18more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1sidecar+sidecar.configReloader"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@5"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1config.snippets.extraScrapeConfigs@2"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@6"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1config.snippets.extraLimitsConfig@2"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1config.snippets.scrapeConfigs"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+sidecar.configReloader.enabled:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+10more@3"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1deployment+deployment.autoscaling"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1sidecar+sidecar.configReloader"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config.file+config.file!='server:(a)(20)(20)log_level:...'+2more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+14more@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global+image+sidecar+sidecar.configReloader"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1config+config.file"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1config.file@2"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "secret": {}
+                      },
+                      "required": [
+                        "secret"
+                      ]
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1config.snippets.extraServerConfigs@2"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1config+config.clients+config.file!='server:(a)(20)(20)log_level:...'+7more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1config.snippets.extraScrapeConfigs@2"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1config+config.clients+config.file!='server:(a)(20)(20)log_level:...'+5more@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1config.snippets.scrapeConfigs"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1config+config.clients+config.file!='server:(a)(20)(20)log_level:...'+8more@3"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1config.snippets.extraLimitsConfig@2"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'"
+                      }
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "secret": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "secret"
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1configmap.enabled:t"
               }
             ]
           },
@@ -906,6 +1085,124 @@
                         }
                       }
                     }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+5more"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1namespace+namespace:t"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1nameOverride+namespace+namespace:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "not": {
+                                      "properties": {
+                                        "serviceAccount": {
+                                          "properties": {
+                                            "automountServiceAccountToken": {
+                                              "$ref": "#/definitions/constrains~1automountServiceAccountToken+podAnnotations+podAnnotations!=null+2more~1allOf~1not~1allOf~1not~1object+object+not~1anyOf~1array+not~1string;pattern-x20+2more"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "not": {
+                                          "anyOf": [
+                                            {
+                                              "properties": {
+                                                "serviceAccount": {
+                                                  "properties": {
+                                                    "annotations": false
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "properties": {
+                                                "serviceAccount": {
+                                                  "$ref": "#/definitions/constrains~1annotations"
+                                                }
+                                              },
+                                              "required": [
+                                                "serviceAccount"
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "properties": {
+                                          "serviceAccount": {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1annotations:helm-marker-free"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1annotations:t"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "serviceAccount"
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.automountServiceAccountToken"
+                                      },
+                                      {
+                                        "not": {
+                                          "properties": {
+                                            "serviceAccount": {
+                                              "properties": {
+                                                "automountServiceAccountToken": {
+                                                  "$ref": "#/definitions/constrains~1automountServiceAccountToken+podAnnotations+podAnnotations!=null+2more~1not~1allOf~1not~1object+object"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
               }
@@ -1290,49 +1587,25 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@14"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+config.file+25more@6"
               },
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1deployment"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1daemonset"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1image"
-                  },
-                  {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1rbac.create:t"
+                        "$ref": "#/definitions/constrains~1config+configmap.enabled:t"
                       },
                       {
                         "anyOf": [
                           {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name+serviceAccount.name:t"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1namespace+namespace:t"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+6more"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
+                            "$ref": "#/definitions/constrains~1config+config.file"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+1more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config.file@2"
                           },
                           {
                             "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
@@ -1342,20 +1615,218 @@
                     ]
                   },
                   {
-                    "not": {
-                      "properties": {
-                        "rbac": {
-                          "not": {
-                            "type": "null"
-                          }
-                        }
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config.snippets+config.snippets.extraServerConfigs"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.file!='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
                       }
-                    }
+                    ]
                   },
                   {
-                    "properties": {
-                      "rbac": false
-                    }
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1daemonset.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1nameOverride+namespace+namespace:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1revisionHistoryLimit+revisionHistoryLimit:t"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1podLabels+podLabels!=null+podLabels:helm-marker-free+podLabels:t"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1podLabels+podLabels!=null+podLabels:helm-marker-free+podLabels:t@2"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+6more"
+                                                      },
+                                                      {
+                                                        "anyOf": [
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1automountServiceAccountToken+podAnnotations+podAnnotations!=null+2more"
+                                                          },
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "anyOf": [
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1hostNetwork+hostNetwork:t+podAnnotations+podAnnotations!=null+2more"
+                                                                  },
+                                                                  {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1hostNetwork+hostNetwork:t"
+                                                                      },
+                                                                      {
+                                                                        "anyOf": [
+                                                                          {
+                                                                            "allOf": [
+                                                                              {
+                                                                                "anyOf": [
+                                                                                  {
+                                                                                    "allOf": [
+                                                                                      {
+                                                                                        "$ref": "#/definitions/constrains~1global+global.imageRegistry+global.imageRegistry:t+image+image.registry+2more"
+                                                                                      },
+                                                                                      {
+                                                                                        "anyOf": [
+                                                                                          {
+                                                                                            "$ref": "#/definitions/constrains~1image+image.pullPolicy+podAnnotations+podAnnotations!=null+2more"
+                                                                                          },
+                                                                                          {
+                                                                                            "allOf": [
+                                                                                              {
+                                                                                                "$ref": "#/definitions/constrains~1image+image.pullPolicy"
+                                                                                              },
+                                                                                              {
+                                                                                                "anyOf": [
+                                                                                                  {
+                                                                                                    "$ref": "#/definitions/constrains~1extraArgs+extraArgs!=null+extraArgs:helm-marker-free+extraArgs:t+podAnnotations+1more"
+                                                                                                  },
+                                                                                                  {
+                                                                                                    "allOf": [
+                                                                                                      {
+                                                                                                        "$ref": "#/definitions/constrains~1extraArgs+extraArgs!=null+extraArgs:helm-marker-free+extraArgs:t"
+                                                                                                      },
+                                                                                                      {
+                                                                                                        "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations!=null+podAnnotations:helm-marker-free+1more@2"
+                                                                                                      },
+                                                                                                      {
+                                                                                                        "anyOf": [
+                                                                                                          {
+                                                                                                            "$ref": "#/definitions/constrains~1defaultVolumeMounts+defaultVolumeMounts!=null+2more"
+                                                                                                          },
+                                                                                                          {
+                                                                                                            "allOf": [
+                                                                                                              {
+                                                                                                                "$ref": "#/definitions/constrains~1defaultVolumeMounts+defaultVolumeMounts!=null+2more@2"
+                                                                                                              },
+                                                                                                              {
+                                                                                                                "anyOf": [
+                                                                                                                  {
+                                                                                                                    "$ref": "#/definitions/constrains~1extraVolumeMounts+extraVolumeMounts!=null+extraVolumeMounts:helm-marker-free+1more"
+                                                                                                                  },
+                                                                                                                  {
+                                                                                                                    "allOf": [
+                                                                                                                      {
+                                                                                                                        "$ref": "#/definitions/constrains~1extraVolumeMounts+extraVolumeMounts!=null+extraVolumeMounts:helm-marker-free+1more@2"
+                                                                                                                      },
+                                                                                                                      {
+                                                                                                                        "anyOf": [
+                                                                                                                          {
+                                                                                                                            "$ref": "#/definitions/constrains~1extraEnv+extraEnv!=null+extraEnv:helm-marker-free+extraEnv:t"
+                                                                                                                          },
+                                                                                                                          {
+                                                                                                                            "$ref": "#/definitions/constrains~1config+config.serverPort+extraEnv+extraEnv!=null+extraEnv:helm-marker-free+1more"
+                                                                                                                          }
+                                                                                                                        ]
+                                                                                                                      }
+                                                                                                                    ]
+                                                                                                                  }
+                                                                                                                ]
+                                                                                                              }
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        ]
+                                                                                                      }
+                                                                                                    ]
+                                                                                                  }
+                                                                                                ]
+                                                                                              }
+                                                                                            ]
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    ]
+                                                                                  },
+                                                                                  {
+                                                                                    "$ref": "#/definitions/constrains~1global+global.imageRegistry+image+image.registry+image.repository+image.tag+4more"
+                                                                                  }
+                                                                                ]
+                                                                              },
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1initContainer+initContainer!=null+initContainer:helm-template-marker-free+2more"
+                                                                              }
+                                                                            ]
+                                                                          },
+                                                                          {
+                                                                            "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations!=null+podAnnotations:helm-marker-free+3more"
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              },
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1automountServiceAccountToken"
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name+serviceAccount.name:t"
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1sidecar.configReloader.enabled:t@2"
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations!=null+podAnnotations:helm-marker-free+3more@2"
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1revisionHistoryLimit+revisionHistoryLimit:t@2"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-marker-free+annotations:t"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1namespace+namespace:t"
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
               }
@@ -1464,180 +1935,15 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1sidecar.configReloader.enabled:t@2"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "properties": {
-                                "sidecar": {
-                                  "not": {
-                                    "properties": {
-                                      "configReloader": {
-                                        "properties": {
-                                          "serviceMonitor": false
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
-                              },
-                              "required": [
-                                "sidecar"
-                              ]
-                            }
-                          },
-                          {
-                            "properties": {
-                              "sidecar": {
-                                "not": {
-                                  "properties": {
-                                    "configReloader": {
-                                      "not": {
-                                        "$ref": "#/definitions/constrains~1serviceMonitor"
-                                      }
-                                    }
-                                  }
-                                }
-                              }
-                            },
-                            "required": [
-                              "sidecar"
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+24more@2"
               },
               {
                 "anyOf": [
                   {
                     "allOf": [
                       {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1deployment+deployment.autoscaling"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1sidecar+sidecar.configReloader"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config.file+config.file!='server:(a)(20)(20)log_level:...'+2more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
-                          }
-                        ]
+                        "$ref": "#/definitions/constrains~1daemonset.enabled:t"
                       },
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+10more@3"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+9more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1deployment+deployment.autoscaling"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+18more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1sidecar+sidecar.configReloader"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@5"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1config.snippets.extraScrapeConfigs@2"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@6"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1config.snippets.extraLimitsConfig@2"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1config.snippets.scrapeConfigs"
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+sidecar.configReloader.enabled:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+14more@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+image+sidecar+sidecar.configReloader"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1daemonset"
-                  },
-                  {
-                    "allOf": [
                       {
                         "anyOf": [
                           {
@@ -1657,11 +1963,11 @@
                             "$ref": "#/definitions/constrains~1config.file+config.file!='server:(a)(20)(20)log_level:...'+2more"
                           }
                         ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1daemonset.enabled:t"
                       }
                     ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1daemonset"
                   },
                   {
                     "allOf": [
@@ -1932,9 +2238,80 @@
                     ]
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@14"
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+24more@2"
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1deployment"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1daemonset"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1image"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name+serviceAccount.name:t"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1namespace+namespace:t"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+6more"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1rbac.create:t"
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "rbac": {
+                          "not": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "rbac": false
+                    }
+                  }
+                ]
               }
             ]
           },
@@ -1961,10 +2338,482 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+9more"
+                "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service+serviceMonitor.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "config": {
+                          "properties": {
+                            "snippets": {
+                              "properties": {
+                                "extraLimitsConfig": {
+                                  "not": {
+                                    "type": "null"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "config": {
+                        "properties": {
+                          "snippets": {
+                            "properties": {
+                              "extraLimitsConfig": false
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
               },
               {
                 "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+26more@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+daemonset.enabled:t+1more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.file!='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@6"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+deployment.enabled:t+1more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.file!='server:(a)(20)(20)log_level:...'+8more@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@7"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@5"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@6"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@13"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@2"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.file!='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+config.file+25more@7"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1daemonset.enabled:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+daemonset.enabled:t+1more"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+26more@4"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+26more@3"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+26more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+26more@9"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+26more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+26more"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+deployment.enabled:t+1more"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@5"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@6"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@11"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@12"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@10"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+14more@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1deployment.enabled:t"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+26more@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+config.file+25more@12"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+27more@3"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "config": {
+                          "not": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "config": false
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+24more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@14"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config.file!='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@7"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1config.snippets.extraScrapeConfigs@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1config.snippets.scrapeConfigs"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1config.snippets.extraLimitsConfig@2"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1extraPorts:t"
+              },
+              {
+                "else": {
+                  "else": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1image.tag"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1extraPorts@2"
+                      }
+                    ]
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1nameOverride:t"
+                  },
+                  "then": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1extraPorts@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1image.tag+nameOverride"
+                      }
+                    ]
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                },
+                "then": {
+                  "else": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1image.tag"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1extraPorts@2"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                        }
+                      }
+                    ]
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1nameOverride:t"
+                  },
+                  "then": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1extraPorts@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1image.tag+nameOverride"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1sidecar.configReloader.enabled:t@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "properties": {
+                                "sidecar": {
+                                  "not": {
+                                    "properties": {
+                                      "configReloader": {
+                                        "properties": {
+                                          "serviceMonitor": false
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "required": [
+                                "sidecar"
+                              ]
+                            }
+                          },
+                          {
+                            "properties": {
+                              "sidecar": {
+                                "not": {
+                                  "properties": {
+                                    "configReloader": {
+                                      "not": {
+                                        "$ref": "#/definitions/constrains~1serviceMonitor"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "required": [
+                              "sidecar"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1image+image.tag"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configmap.enabled:t+service+serviceAccount.create+serviceMonitor"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+config.file+25more@11"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1deployment.autoscaling+deployment.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1namespace+namespace:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more@2"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
                   {
                     "$ref": "#/definitions/constrains~1deployment"
                   },
@@ -2538,863 +3387,14 @@
                     ]
                   },
                   {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1deployment.autoscaling+deployment.enabled:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1namespace+namespace:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more@2"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
                     "properties": {
                       "networkPolicy": false
                     }
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1configmap.enabled:t"
               },
               {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1config+config.file"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1config.file@2"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "secret": {}
-                      },
-                      "required": [
-                        "secret"
-                      ]
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1config.snippets.extraServerConfigs@2"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1config+config.clients+config.file!='server:(a)(20)(20)log_level:...'+7more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1config.snippets.extraScrapeConfigs@2"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1config+config.clients+config.file!='server:(a)(20)(20)log_level:...'+5more@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1config.snippets.scrapeConfigs"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1config+config.clients+config.file!='server:(a)(20)(20)log_level:...'+8more@3"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1config.snippets.extraLimitsConfig@2"
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'"
-                      }
-                    ]
-                  },
-                  {
-                    "properties": {
-                      "secret": {
-                        "type": "null"
-                      }
-                    },
-                    "required": [
-                      "secret"
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+config.file+25more@6"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config.snippets+config.snippets.extraServerConfigs"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.file!='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config+configmap.enabled:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.file"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+1more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config.file@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1daemonset.enabled:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1nameOverride+namespace+namespace:t"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1revisionHistoryLimit+revisionHistoryLimit:t"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1podLabels+podLabels!=null+podLabels:helm-marker-free+podLabels:t"
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1podLabels+podLabels!=null+podLabels:helm-marker-free+podLabels:t@2"
-                                              },
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+6more"
-                                                      },
-                                                      {
-                                                        "anyOf": [
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1automountServiceAccountToken+podAnnotations+podAnnotations!=null+2more"
-                                                          },
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "anyOf": [
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1hostNetwork+hostNetwork:t+podAnnotations+podAnnotations!=null+2more"
-                                                                  },
-                                                                  {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1hostNetwork+hostNetwork:t"
-                                                                      },
-                                                                      {
-                                                                        "anyOf": [
-                                                                          {
-                                                                            "allOf": [
-                                                                              {
-                                                                                "anyOf": [
-                                                                                  {
-                                                                                    "allOf": [
-                                                                                      {
-                                                                                        "$ref": "#/definitions/constrains~1global+global.imageRegistry+global.imageRegistry:t+image+image.registry+2more"
-                                                                                      },
-                                                                                      {
-                                                                                        "anyOf": [
-                                                                                          {
-                                                                                            "$ref": "#/definitions/constrains~1image+image.pullPolicy+podAnnotations+podAnnotations!=null+2more"
-                                                                                          },
-                                                                                          {
-                                                                                            "allOf": [
-                                                                                              {
-                                                                                                "$ref": "#/definitions/constrains~1image+image.pullPolicy"
-                                                                                              },
-                                                                                              {
-                                                                                                "anyOf": [
-                                                                                                  {
-                                                                                                    "$ref": "#/definitions/constrains~1extraArgs+extraArgs!=null+extraArgs:helm-marker-free+extraArgs:t+podAnnotations+1more"
-                                                                                                  },
-                                                                                                  {
-                                                                                                    "allOf": [
-                                                                                                      {
-                                                                                                        "$ref": "#/definitions/constrains~1extraArgs+extraArgs!=null+extraArgs:helm-marker-free+extraArgs:t"
-                                                                                                      },
-                                                                                                      {
-                                                                                                        "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations!=null+podAnnotations:helm-marker-free+1more@2"
-                                                                                                      },
-                                                                                                      {
-                                                                                                        "anyOf": [
-                                                                                                          {
-                                                                                                            "$ref": "#/definitions/constrains~1defaultVolumeMounts+defaultVolumeMounts!=null+2more"
-                                                                                                          },
-                                                                                                          {
-                                                                                                            "allOf": [
-                                                                                                              {
-                                                                                                                "$ref": "#/definitions/constrains~1defaultVolumeMounts+defaultVolumeMounts!=null+2more@2"
-                                                                                                              },
-                                                                                                              {
-                                                                                                                "anyOf": [
-                                                                                                                  {
-                                                                                                                    "$ref": "#/definitions/constrains~1extraVolumeMounts+extraVolumeMounts!=null+extraVolumeMounts:helm-marker-free+1more"
-                                                                                                                  },
-                                                                                                                  {
-                                                                                                                    "allOf": [
-                                                                                                                      {
-                                                                                                                        "$ref": "#/definitions/constrains~1extraVolumeMounts+extraVolumeMounts!=null+extraVolumeMounts:helm-marker-free+1more@2"
-                                                                                                                      },
-                                                                                                                      {
-                                                                                                                        "anyOf": [
-                                                                                                                          {
-                                                                                                                            "$ref": "#/definitions/constrains~1extraEnv+extraEnv!=null+extraEnv:helm-marker-free+extraEnv:t"
-                                                                                                                          },
-                                                                                                                          {
-                                                                                                                            "$ref": "#/definitions/constrains~1config+config.serverPort+extraEnv+extraEnv!=null+extraEnv:helm-marker-free+1more"
-                                                                                                                          }
-                                                                                                                        ]
-                                                                                                                      }
-                                                                                                                    ]
-                                                                                                                  }
-                                                                                                                ]
-                                                                                                              }
-                                                                                                            ]
-                                                                                                          }
-                                                                                                        ]
-                                                                                                      }
-                                                                                                    ]
-                                                                                                  }
-                                                                                                ]
-                                                                                              }
-                                                                                            ]
-                                                                                          }
-                                                                                        ]
-                                                                                      }
-                                                                                    ]
-                                                                                  },
-                                                                                  {
-                                                                                    "$ref": "#/definitions/constrains~1global+global.imageRegistry+image+image.registry+image.repository+image.tag+4more"
-                                                                                  }
-                                                                                ]
-                                                                              },
-                                                                              {
-                                                                                "$ref": "#/definitions/constrains~1initContainer+initContainer!=null+initContainer:helm-template-marker-free+2more"
-                                                                              }
-                                                                            ]
-                                                                          },
-                                                                          {
-                                                                            "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations!=null+podAnnotations:helm-marker-free+3more"
-                                                                          }
-                                                                        ]
-                                                                      }
-                                                                    ]
-                                                                  }
-                                                                ]
-                                                              },
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1automountServiceAccountToken"
-                                                              }
-                                                            ]
-                                                          }
-                                                        ]
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name+serviceAccount.name:t"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1sidecar.configReloader.enabled:t@2"
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations!=null+podAnnotations:helm-marker-free+3more@2"
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1revisionHistoryLimit+revisionHistoryLimit:t@2"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-marker-free+annotations:t"
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1namespace+namespace:t"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "config": {
-                          "properties": {
-                            "snippets": {
-                              "properties": {
-                                "extraLimitsConfig": {
-                                  "not": {
-                                    "type": "null"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "config": {
-                        "properties": {
-                          "snippets": {
-                            "properties": {
-                              "extraLimitsConfig": false
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+26more@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+daemonset.enabled:t+1more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.file!='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+deployment.enabled:t+1more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.file!='server:(a)(20)(20)log_level:...'+8more@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@7"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@5"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@6"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@13"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@2"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.file!='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+config.file+25more@7"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1daemonset.enabled:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+daemonset.enabled:t+1more"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+26more@4"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+26more@3"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+26more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+26more@9"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+26more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+26more"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config.file!='server:(a)(20)(20)log_level:...'+deployment.enabled:t+1more"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@5"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@6"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@11"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@12"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+12more@10"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+14more@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1deployment.enabled:t"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+26more@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+config.file+25more@12"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+27more@3"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "config": {
-                          "not": {
-                            "type": "null"
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "config": false
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+24more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@14"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config+config.file!='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@7"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1config.snippets.extraScrapeConfigs@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1config.snippets.scrapeConfigs"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+25more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1config.snippets.extraLimitsConfig@2"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1extraPorts:t"
-              },
-              {
-                "else": {
-                  "else": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1image.tag"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1extraPorts@2"
-                      }
-                    ]
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  "then": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1extraPorts@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1image.tag+nameOverride"
-                      }
-                    ]
-                  }
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                },
-                "then": {
-                  "else": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1image.tag"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1extraPorts@2"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                        }
-                      }
-                    ]
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  "then": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1extraPorts@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1image.tag+nameOverride"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                        }
-                      }
-                    ]
-                  }
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1image+image.tag"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configmap.enabled:t+service+serviceAccount.create+serviceMonitor"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+image.tag+nameOverride+nameOverride:t"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+5more"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1namespace+namespace:t"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1nameOverride+namespace+namespace:t"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "not": {
-                                      "properties": {
-                                        "serviceAccount": {
-                                          "properties": {
-                                            "automountServiceAccountToken": {
-                                              "$ref": "#/definitions/constrains~1automountServiceAccountToken+podAnnotations+podAnnotations!=null+2more~1allOf~1not~1allOf~1not~1object+object+not~1anyOf~1array+not~1string;pattern-x20+2more"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "not": {
-                                          "anyOf": [
-                                            {
-                                              "properties": {
-                                                "serviceAccount": {
-                                                  "properties": {
-                                                    "annotations": false
-                                                  }
-                                                }
-                                              }
-                                            },
-                                            {
-                                              "properties": {
-                                                "serviceAccount": {
-                                                  "$ref": "#/definitions/constrains~1annotations"
-                                                }
-                                              },
-                                              "required": [
-                                                "serviceAccount"
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      },
-                                      {
-                                        "properties": {
-                                          "serviceAccount": {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1annotations:helm-marker-free"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1annotations:t"
-                                              }
-                                            ]
-                                          }
-                                        },
-                                        "required": [
-                                          "serviceAccount"
-                                        ]
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.automountServiceAccountToken"
-                                      },
-                                      {
-                                        "not": {
-                                          "properties": {
-                                            "serviceAccount": {
-                                              "properties": {
-                                                "automountServiceAccountToken": {
-                                                  "$ref": "#/definitions/constrains~1automountServiceAccountToken+podAnnotations+podAnnotations!=null+2more~1not~1allOf~1not~1object+object"
-                                                }
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients!=null+config.file+25more@11"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.file+config.file!='server:(a)(20)(20)log_level:...'+9more"
               }
             ]
           },
@@ -5070,38 +5070,6 @@
                   {
                     "anyOf": [
                       {
-                        "items": {
-                          "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.tls"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "additionalProperties": {
-                          "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.tls"
-                        },
-                        "type": "object"
-                      }
-                    ]
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "$ref": "#/definitions/when~1ingress:t~1then~1ingress.hosts"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "additionalProperties": {
-                          "$ref": "#/definitions/when~1ingress:t~1then~1ingress.hosts"
-                        },
-                        "type": "object"
-                      }
-                    ]
-                  },
-                  {
-                    "anyOf": [
-                      {
                         "additionalProperties": {
                           "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.tls@2"
                         },
@@ -5112,6 +5080,22 @@
                           "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.tls@2"
                         },
                         "type": "array"
+                      }
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.tls"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.tls"
+                        },
+                        "type": "object"
                       }
                     ]
                   },
@@ -5138,6 +5122,22 @@
                       },
                       {
                         "items": true,
+                        "type": "array"
+                      }
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1ingress:t~1then~1ingress.hosts"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1ingress:t~1then~1ingress.hosts"
+                        },
                         "type": "array"
                       }
                     ]
@@ -16712,12 +16712,12 @@
       "not": {
         "anyOf": [
           {
-            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-            "type": "string"
-          },
-          {
             "exclusiveMinimum": 0,
             "type": "integer"
+          },
+          {
+            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+            "type": "string"
           }
         ]
       }
@@ -24038,12 +24038,6 @@
     "constrains/sidecar+sidecar.configReloader+sidecar.configReloader.config+7more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1sidecar+sidecar.configReloader+sidecar.configReloader.config+4more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1sidecar+sidecar.configReloader+sidecar.configReloader.enabled:t+2more"
-        },
-        {
           "anyOf": [
             {
               "$ref": "#/definitions/constrains~1sidecar.configReloader.extraArgs"
@@ -24161,6 +24155,12 @@
               }
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1sidecar+sidecar.configReloader+sidecar.configReloader.config+4more@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1sidecar+sidecar.configReloader+sidecar.configReloader.enabled:t+2more"
         }
       ]
     },

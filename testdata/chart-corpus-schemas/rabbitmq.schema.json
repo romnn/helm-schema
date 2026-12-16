@@ -6877,6 +6877,33 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+109more@24"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceAccount": {
+                          "not": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "serviceAccount": false
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
               },
               {
@@ -8597,33 +8624,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+106more"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+109more@24"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceAccount": {
-                          "not": {
-                            "type": "null"
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "serviceAccount": false
-                    }
                   }
                 ]
               }
@@ -13757,7 +13757,7 @@
             "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions@4"
           },
           {
-            "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+113more@17"
+            "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+115more@23"
           }
         ]
       },
@@ -13787,7 +13787,7 @@
             }
           },
           {
-            "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+113more@17"
+            "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+115more@23"
           }
         ]
       },
@@ -23073,7 +23073,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonLabels+50more"
+            "$ref": "#/definitions/constrains~1auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonAnnotations:t+51more"
           },
           {
             "not": {
@@ -23194,7 +23194,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonLabels+50more"
+        "$ref": "#/definitions/constrains~1auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonAnnotations:t+51more"
       },
       "then": {
         "properties": {
@@ -23397,7 +23397,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonLabels+50more"
+            "$ref": "#/definitions/constrains~1auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonAnnotations:t+51more"
           },
           {
             "not": {
@@ -26054,53 +26054,6 @@
         }
       ]
     },
-    "constrains/advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+113more@17": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+2more@5"
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+111more"
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+114more@4"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonLabels+3more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+109more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+111more@3"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+114more@22"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+115more@4"
-        }
-      ]
-    },
     "constrains/advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+113more@2": {
       "allOf": [
         {
@@ -26644,12 +26597,12 @@
       "not": {
         "anyOf": [
           {
-            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-            "type": "string"
-          },
-          {
             "exclusiveMinimum": 0,
             "type": "integer"
+          },
+          {
+            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+            "type": "string"
           }
         ]
       }
@@ -27075,6 +27028,53 @@
                 },
                 {
                   "$ref": "#/definitions/constrains~1auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonAnnotations:t+14more"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+115more@23": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+115more@4"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+2more@5"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+111more"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+114more@4"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonLabels+3more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+109more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+111more@3"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1advancedConfiguration+advancedConfigurationExistingSecret+affinity+args+auth+114more@22"
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }
@@ -33455,6 +33455,33 @@
         }
       ]
     },
+    "constrains/auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonAnnotations:t+51more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonAnnotations:t+17more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+17more@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonLabels+15more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1auth.tls.enabled+service+service.epmdPortEnabled:t+service.nodePorts+8more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1auth.tls.enabled:t+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+27more"
+            }
+          ]
+        }
+      ]
+    },
     "constrains/auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonAnnotations:t+56more": {
       "allOf": [
         {
@@ -33862,33 +33889,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1auth.tls.enabled:t+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+37more"
-        }
-      ]
-    },
-    "constrains/auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonLabels+50more": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonLabels+15more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1auth.tls.enabled+service+service.epmdPortEnabled:t+service.nodePorts+8more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1auth.tls.enabled:t+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+27more"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1auth.tls.enabled+auth.tls.existingSecret+commonAnnotations+commonAnnotations:t+17more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+17more@2"
-            }
-          ]
         }
       ]
     },
@@ -37882,6 +37882,69 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1networkPolicy+networkPolicy.allowExternalEgress:t+networkPolicy.extraIngress"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1metrics.enabled:t+networkPolicy+networkPolicy.allowExternal"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1metrics.enabled:t+networkPolicy+networkPolicy.allowExternal@2"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1commonAnnotations@9"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+networkPolicy+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions@7"
+                                },
+                                {
+                                  "not": {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1networkPolicy+networkPolicy.allowExternalEgress:t+networkPolicy.extraIngress"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1metrics.enabled:t+networkPolicy+networkPolicy.allowExternal@2"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1networkPolicy.extraIngress+networkPolicy.extraIngress:helm-no-template-actions"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1networkPolicy.allowExternalEgress+networkPolicy.enabled:t"
             },
             {
@@ -37961,75 +38024,15 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1networkPolicy+networkPolicy.allowExternalEgress:t+networkPolicy.extraIngress"
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1metrics.enabled:t+networkPolicy+networkPolicy.allowExternal"
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1metrics.enabled:t+networkPolicy+networkPolicy.allowExternal@2"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1commonAnnotations@9"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+networkPolicy+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions@7"
-                                },
-                                {
-                                  "not": {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1networkPolicy+networkPolicy.allowExternalEgress:t+networkPolicy.extraIngress"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1metrics.enabled:t+networkPolicy+networkPolicy.allowExternal@2"
-                                      }
-                                    ]
-                                  }
-                                }
-                              ]
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1networkPolicy.extraIngress+networkPolicy.extraIngress:helm-no-template-actions"
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1metrics.enabled:t+networkPolicy+networkPolicy.allowExternalEgress+1more"
             },
             {
               "anyOf": [
                 {
                   "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1networkPolicy.allowExternal+networkPolicy.enabled:t"
+                    },
                     {
                       "anyOf": [
                         {
@@ -38071,9 +38074,6 @@
                           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions"
                         }
                       ]
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1networkPolicy.allowExternal+networkPolicy.enabled:t"
                     }
                   ]
                 },

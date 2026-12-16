@@ -1879,641 +1879,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1hub.tracing+hub.tracing.additionalTraceHeaders"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1hub:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tracing.otlp.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1additionalVolumeMounts+affinity+autoscaling+autoscaling.scaleTargetRef.name+26more@3"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1hub.token+metrics.prometheus.serviceMonitor+8more"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1autoscaling"
-              },
-              {
-                "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef.name+18more@2"
-              }
-            ]
-          },
-          {
-            "not": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1providers.knative"
-                },
-                {
-                  "not": {
-                    "anyOf": [
-                      {
-                        "properties": {
-                          "hub": false
-                        }
-                      },
-                      {
-                        "properties": {
-                          "providers": false
-                        }
-                      }
-                    ]
-                  }
-                },
-                {
-                  "properties": {
-                    "hub": {
-                      "not": {
-                        "type": "null"
-                      }
-                    },
-                    "metrics": {},
-                    "providers": {
-                      "not": {
-                        "type": "null"
-                      }
-                    },
-                    "rbac": {},
-                    "serviceAccount": {}
-                  },
-                  "required": [
-                    "metrics",
-                    "rbac",
-                    "serviceAccount"
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1hub.apimanagement+hub.apimanagement.admission"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1additionalVolumeMounts+affinity+autoscaling+autoscaling.scaleTargetRef.name+27more@7"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1hub:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1additionalVolumeMounts+affinity+autoscaling+autoscaling.scaleTargetRef.name+26more@3"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef.name+16more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1deployment.enabled:t+deployment.kind!=Deployment"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1image"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1providers+providers.file"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1autoscaling"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1updateStrategy+updateStrategy.rollingUpdate+updateStrategy.type!=RollingUpdate"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1instanceLabelOverride+nameOverride+namespaceOverride+namespaceOverride:t"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "else": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1deployment.enabled:t"
-                        },
-                        {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1deployment+deployment.kind+deployment.kind!=Deployment+image+image.tag+4more"
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1deployment+deployment.replicas@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+2more"
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1autoscaling.enabled:t"
-                    },
-                    "then": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1deployment+deployment.kind+deployment.kind!=Deployment+image+image.tag+4more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1deployment.enabled:t"
-                        },
-                        {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef:t@2"
-                          }
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1deployment"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1deployment+deployment.enabled:t+deployment.kind"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global.azure.images+global.azure.images.proxy+oci_meta.images+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1deployment.enabled+deployment.kind!=Deployment+hub.token+versionOverride:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1deployment.enabled:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1global+global.azure+global.azure.enabled+global.azure.images+oci_meta+2more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1deployment.kind!=Deployment+versionOverride:t"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+global.azure+global.azure.enabled+global.azure.images.hub+10more"
-                                  },
-                                  {
-                                    "not": {
-                                      "$ref": "#/definitions/constrains~1image.tag+image.tag:t"
-                                    }
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                                      },
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef:t@2"
-                                      },
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1autoscaling.enabled:t+deployment+deployment.replicas"
-                                        }
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+2more"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef:t@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1autoscaling.enabled:t"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "else": {
-                                      "anyOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1deployment+deployment.kind+deployment.kind!=Deployment+image+image.tag+4more"
-                                        },
-                                        {
-                                          "allOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
-                                            },
-                                            {
-                                              "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+2more"
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    },
-                                    "if": {
-                                      "anyOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1global.azure.enabled:t"
-                                        },
-                                        {
-                                          "$ref": "#/definitions/constrains~1hub.token:t@2"
-                                        }
-                                      ]
-                                    },
-                                    "then": {
-                                      "else": {
-                                        "else": {
-                                          "else": {
-                                            "$ref": "#/definitions/constrains~1deployment+deployment.kind"
-                                          },
-                                          "if": {
-                                            "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
-                                          },
-                                          "then": {
-                                            "else": {
-                                              "$ref": "#/definitions/when~1deployment+deployment.kind~1then~1autoscaling.scaleTargetRef.apiVersion+updateStrategy+updateStrategy.type~1else~1deployment.kind"
-                                            },
-                                            "if": {
-                                              "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion@2"
-                                            },
-                                            "then": {
-                                              "$ref": "#/definitions/when~1deployment+deployment.kind~1then~1updateStrategy+updateStrategy.type~1else~1deployment.kind"
-                                            }
-                                          }
-                                        },
-                                        "if": {
-                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion!='apps~1v1'"
-                                        },
-                                        "then": {
-                                          "else": {
-                                            "$ref": "#/definitions/constrains~1deployment+deployment.kind"
-                                          },
-                                          "if": {
-                                            "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
-                                          },
-                                          "then": {
-                                            "$ref": "#/definitions/when~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion~1then~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind+4more~1else~1autoscaling.scaleTargetRef.apiVersion"
-                                          }
-                                        }
-                                      },
-                                      "if": {
-                                        "$ref": "#/definitions/constrains~1image.tag:t"
-                                      },
-                                      "then": {
-                                        "else": {
-                                          "else": {
-                                            "else": {
-                                              "$ref": "#/definitions/constrains~1deployment+deployment.kind"
-                                            },
-                                            "if": {
-                                              "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
-                                            },
-                                            "then": {
-                                              "anyOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1image.tag!=latest"
-                                                },
-                                                {
-                                                  "else": {
-                                                    "$ref": "#/definitions/when~1deployment+deployment.kind~1then~1autoscaling.scaleTargetRef.apiVersion+image+image.tag~1else~1deployment.kind"
-                                                  },
-                                                  "if": {
-                                                    "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion@2"
-                                                  },
-                                                  "then": {
-                                                    "$ref": "#/definitions/when~1deployment+deployment.kind~1then~1image+image.tag~1else~1deployment.kind"
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          },
-                                          "if": {
-                                            "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion!='apps~1v1'"
-                                          },
-                                          "then": {
-                                            "else": {
-                                              "$ref": "#/definitions/constrains~1deployment+deployment.kind"
-                                            },
-                                            "if": {
-                                              "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
-                                            },
-                                            "then": {
-                                              "anyOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1image.tag!=latest"
-                                                },
-                                                {
-                                                  "else": {
-                                                    "else": {
-                                                      "else": {
-                                                        "else": {
-                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion+autoscaling.scaleTargetRef.kind+2more"
-                                                        },
-                                                        "if": {
-                                                          "$ref": "#/definitions/constrains~1image+image.tag"
-                                                        },
-                                                        "then": {
-                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion+autoscaling.scaleTargetRef.kind+1more"
-                                                        }
-                                                      },
-                                                      "if": {
-                                                        "$ref": "#/definitions/constrains~1deployment+deployment.kind@2"
-                                                      },
-                                                      "then": {
-                                                        "else": {
-                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion+autoscaling.scaleTargetRef.kind+image.tag"
-                                                        },
-                                                        "if": {
-                                                          "$ref": "#/definitions/constrains~1image+image.tag"
-                                                        },
-                                                        "then": {
-                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion+autoscaling.scaleTargetRef.kind"
-                                                        }
-                                                      }
-                                                    },
-                                                    "if": {
-                                                      "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind"
-                                                    },
-                                                    "then": {
-                                                      "$ref": "#/definitions/when~1deployment+deployment.kind~1then~1autoscaling.scaleTargetRef.apiVersion+image+image.tag~1else~1deployment.kind"
-                                                    }
-                                                  },
-                                                  "if": {
-                                                    "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion@2"
-                                                  },
-                                                  "then": {
-                                                    "else": {
-                                                      "else": {
-                                                        "else": {
-                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.kind+deployment.kind+image.tag"
-                                                        },
-                                                        "if": {
-                                                          "$ref": "#/definitions/constrains~1image+image.tag"
-                                                        },
-                                                        "then": {
-                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.kind+deployment.kind"
-                                                        }
-                                                      },
-                                                      "if": {
-                                                        "$ref": "#/definitions/constrains~1deployment+deployment.kind@2"
-                                                      },
-                                                      "then": {
-                                                        "else": {
-                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.kind+image.tag"
-                                                        },
-                                                        "if": {
-                                                          "$ref": "#/definitions/constrains~1image+image.tag"
-                                                        },
-                                                        "then": {
-                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.kind"
-                                                        }
-                                                      }
-                                                    },
-                                                    "if": {
-                                                      "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind"
-                                                    },
-                                                    "then": {
-                                                      "$ref": "#/definitions/when~1deployment+deployment.kind~1then~1image+image.tag~1else~1deployment.kind"
-                                                    }
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          }
-                                        },
-                                        "if": {
-                                          "$ref": "#/definitions/constrains~1updateStrategy:t@2"
-                                        },
-                                        "then": {
-                                          "else": {
-                                            "$ref": "#/definitions/when~1deployment.kind!=Deployment~1then~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+7more~1else~1any"
-                                          },
-                                          "if": {
-                                            "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion!='apps~1v1'"
-                                          },
-                                          "then": {
-                                            "else": {
-                                              "else": {
-                                                "anyOf": [
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
-                                                      },
-                                                      {
-                                                        "else": {
-                                                          "anyOf": [
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1image.tag!=latest"
-                                                            },
-                                                            {
-                                                              "allOf": [
-                                                                {
-                                                                  "$ref": "#/definitions/constrains~1image+image.tag"
-                                                                },
-                                                                {
-                                                                  "$ref": "#/definitions/when~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion~1then~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind+4more~1else~1autoscaling.scaleTargetRef.apiVersion"
-                                                                },
-                                                                {
-                                                                  "not": {
-                                                                    "$ref": "#/definitions/constrains~1image.tag!=latest"
-                                                                  }
-                                                                }
-                                                              ]
-                                                            }
-                                                          ]
-                                                        },
-                                                        "if": {
-                                                          "$ref": "#/definitions/constrains~1deployment+deployment.kind@2"
-                                                        },
-                                                        "then": {
-                                                          "anyOf": [
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1image.tag!=latest"
-                                                            },
-                                                            {
-                                                              "else": {
-                                                                "else": {
-                                                                  "$ref": "#/definitions/when~1image+image.tag~1then~1autoscaling.scaleTargetRef.apiVersion+autoscaling.scaleTargetRef.kind+2more~1else~1image.tag"
-                                                                },
-                                                                "if": {
-                                                                  "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind"
-                                                                },
-                                                                "then": {
-                                                                  "$ref": "#/definitions/when~1image+image.tag~1then~1autoscaling.scaleTargetRef.apiVersion+updateStrategy+updateStrategy.type~1else~1image.tag"
-                                                                }
-                                                              },
-                                                              "if": {
-                                                                "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion@2"
-                                                              },
-                                                              "then": {
-                                                                "else": {
-                                                                  "$ref": "#/definitions/when~1image+image.tag~1then~1autoscaling.scaleTargetRef.kind+updateStrategy+updateStrategy.type~1else~1image.tag"
-                                                                },
-                                                                "if": {
-                                                                  "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind"
-                                                                },
-                                                                "then": {
-                                                                  "$ref": "#/definitions/when~1image+image.tag~1then~1updateStrategy+updateStrategy.type~1else~1image.tag"
-                                                                }
-                                                              }
-                                                            }
-                                                          ]
-                                                        }
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1deployment+deployment.kind"
-                                                      },
-                                                      {
-                                                        "not": {
-                                                          "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
-                                                        }
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              },
-                                              "if": {
-                                                "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind"
-                                              },
-                                              "then": {
-                                                "$ref": "#/definitions/when~1deployment.kind!=Deployment~1then~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+7more~1else~1any"
-                                              }
-                                            },
-                                            "if": {
-                                              "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion@2"
-                                            },
-                                            "then": {
-                                              "else": {
-                                                "$ref": "#/definitions/constrains~1deployment+deployment.kind"
-                                              },
-                                              "if": {
-                                                "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
-                                              },
-                                              "then": {
-                                                "anyOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1image.tag!=latest"
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/when~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind~1then~1deployment+deployment.kind+image+image.tag+updateStrategy+updateStrategy.type~1else~1autoscaling.scaleTargetRef.kind"
-                                                  }
-                                                ]
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  },
-                                  {
-                                    "else": {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1hub.token:t@2"
-                                        },
-                                        {
-                                          "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+11more"
-                                        }
-                                      ]
-                                    },
-                                    "if": {
-                                      "$ref": "#/definitions/constrains~1global.azure.enabled:t"
-                                    },
-                                    "then": {
-                                      "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+11more"
-                                    }
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global.azure.images+global.azure.images.hub+oci_meta.images+oci_meta.images.hub"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1deployment.enabled+deployment.kind!=Deployment+hub.token+versionOverride:t@2"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1metrics.prometheus.serviceMonitor.enabled+7more"
               },
               {
@@ -2971,43 +2336,6 @@
                           },
                           "then": {
                             "anyOf": [
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1hub.pluginRegistry.sources:t"
-                                  },
-                                  {
-                                    "else": {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1hub.pluginRegistry.sources"
-                                        },
-                                        {
-                                          "$ref": "#/definitions/constrains~1hub.token:t@2"
-                                        }
-                                      ]
-                                    },
-                                    "if": {
-                                      "$ref": "#/definitions/constrains~1hub.providers.multicluster+hub.providers.nutanixPrismCentral.enabled:t"
-                                    },
-                                    "then": {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1hub.pluginRegistry.sources"
-                                        },
-                                        {
-                                          "$ref": "#/definitions/constrains~1hub.token:t@2"
-                                        },
-                                        {
-                                          "not": {
-                                            "$ref": "#/definitions/constrains~1hub.tracing.additionalTraceHeaders.enabled:t"
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              },
                               {
                                 "else": {
                                   "anyOf": [
@@ -3925,6 +3253,43 @@
                                     }
                                   }
                                 }
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1hub.pluginRegistry.sources:t"
+                                  },
+                                  {
+                                    "else": {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1hub.pluginRegistry.sources"
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1hub.token:t@2"
+                                        }
+                                      ]
+                                    },
+                                    "if": {
+                                      "$ref": "#/definitions/constrains~1hub.providers.multicluster+hub.providers.nutanixPrismCentral.enabled:t"
+                                    },
+                                    "then": {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1hub.pluginRegistry.sources"
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1hub.token:t@2"
+                                        },
+                                        {
+                                          "not": {
+                                            "$ref": "#/definitions/constrains~1hub.tracing.additionalTraceHeaders.enabled:t"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
                               }
                             ]
                           }
@@ -4695,6 +4060,641 @@
                     "properties": {
                       "podDisruptionBudget": false
                     }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1hub.tracing+hub.tracing.additionalTraceHeaders"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1hub:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tracing.otlp.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1additionalVolumeMounts+affinity+autoscaling+autoscaling.scaleTargetRef.name+26more@3"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1hub.token+metrics.prometheus.serviceMonitor+8more"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1autoscaling"
+              },
+              {
+                "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef.name+18more@2"
+              }
+            ]
+          },
+          {
+            "not": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1providers.knative"
+                },
+                {
+                  "not": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "hub": false
+                        }
+                      },
+                      {
+                        "properties": {
+                          "providers": false
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "properties": {
+                    "hub": {
+                      "not": {
+                        "type": "null"
+                      }
+                    },
+                    "metrics": {},
+                    "providers": {
+                      "not": {
+                        "type": "null"
+                      }
+                    },
+                    "rbac": {},
+                    "serviceAccount": {}
+                  },
+                  "required": [
+                    "metrics",
+                    "rbac",
+                    "serviceAccount"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1hub.apimanagement+hub.apimanagement.admission"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1additionalVolumeMounts+affinity+autoscaling+autoscaling.scaleTargetRef.name+27more@7"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1hub:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1additionalVolumeMounts+affinity+autoscaling+autoscaling.scaleTargetRef.name+26more@3"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef.name+16more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1deployment.enabled:t+deployment.kind!=Deployment"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1image"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1providers+providers.file"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1autoscaling"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1updateStrategy+updateStrategy.rollingUpdate+updateStrategy.type!=RollingUpdate"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1instanceLabelOverride+nameOverride+namespaceOverride+namespaceOverride:t"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "else": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1deployment.enabled:t"
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1deployment+deployment.kind+deployment.kind!=Deployment+image+image.tag+4more"
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1deployment+deployment.replicas@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+2more"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1autoscaling.enabled:t"
+                    },
+                    "then": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1deployment+deployment.kind+deployment.kind!=Deployment+image+image.tag+4more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1deployment.enabled:t"
+                        },
+                        {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef:t@2"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1deployment"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1deployment+deployment.enabled:t+deployment.kind"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global.azure.images+global.azure.images.proxy+oci_meta.images+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1deployment.enabled+deployment.kind!=Deployment+hub.token+versionOverride:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1deployment.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1global+global.azure+global.azure.enabled+global.azure.images+oci_meta+2more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1deployment.kind!=Deployment+versionOverride:t"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+global.azure+global.azure.enabled+global.azure.images.hub+10more"
+                                  },
+                                  {
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1image.tag+image.tag:t"
+                                    }
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                                      },
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef:t@2"
+                                      },
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1autoscaling.enabled:t+deployment+deployment.replicas"
+                                        }
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+2more"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef:t@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1autoscaling.enabled:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "else": {
+                                      "anyOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1deployment+deployment.kind+deployment.kind!=Deployment+image+image.tag+4more"
+                                        },
+                                        {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
+                                            },
+                                            {
+                                              "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+2more"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "if": {
+                                      "anyOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1global.azure.enabled:t"
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1hub.token:t@2"
+                                        }
+                                      ]
+                                    },
+                                    "then": {
+                                      "else": {
+                                        "else": {
+                                          "else": {
+                                            "$ref": "#/definitions/constrains~1deployment+deployment.kind"
+                                          },
+                                          "if": {
+                                            "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
+                                          },
+                                          "then": {
+                                            "else": {
+                                              "$ref": "#/definitions/when~1deployment+deployment.kind~1then~1autoscaling.scaleTargetRef.apiVersion+updateStrategy+updateStrategy.type~1else~1deployment.kind"
+                                            },
+                                            "if": {
+                                              "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion@2"
+                                            },
+                                            "then": {
+                                              "$ref": "#/definitions/when~1deployment+deployment.kind~1then~1updateStrategy+updateStrategy.type~1else~1deployment.kind"
+                                            }
+                                          }
+                                        },
+                                        "if": {
+                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion!='apps~1v1'"
+                                        },
+                                        "then": {
+                                          "else": {
+                                            "$ref": "#/definitions/constrains~1deployment+deployment.kind"
+                                          },
+                                          "if": {
+                                            "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
+                                          },
+                                          "then": {
+                                            "$ref": "#/definitions/when~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion~1then~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind+4more~1else~1autoscaling.scaleTargetRef.apiVersion"
+                                          }
+                                        }
+                                      },
+                                      "if": {
+                                        "$ref": "#/definitions/constrains~1image.tag:t"
+                                      },
+                                      "then": {
+                                        "else": {
+                                          "else": {
+                                            "else": {
+                                              "$ref": "#/definitions/constrains~1deployment+deployment.kind"
+                                            },
+                                            "if": {
+                                              "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
+                                            },
+                                            "then": {
+                                              "anyOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1image.tag!=latest"
+                                                },
+                                                {
+                                                  "else": {
+                                                    "$ref": "#/definitions/when~1deployment+deployment.kind~1then~1autoscaling.scaleTargetRef.apiVersion+image+image.tag~1else~1deployment.kind"
+                                                  },
+                                                  "if": {
+                                                    "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion@2"
+                                                  },
+                                                  "then": {
+                                                    "$ref": "#/definitions/when~1deployment+deployment.kind~1then~1image+image.tag~1else~1deployment.kind"
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "if": {
+                                            "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion!='apps~1v1'"
+                                          },
+                                          "then": {
+                                            "else": {
+                                              "$ref": "#/definitions/constrains~1deployment+deployment.kind"
+                                            },
+                                            "if": {
+                                              "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
+                                            },
+                                            "then": {
+                                              "anyOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1image.tag!=latest"
+                                                },
+                                                {
+                                                  "else": {
+                                                    "else": {
+                                                      "else": {
+                                                        "else": {
+                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion+autoscaling.scaleTargetRef.kind+2more"
+                                                        },
+                                                        "if": {
+                                                          "$ref": "#/definitions/constrains~1image+image.tag"
+                                                        },
+                                                        "then": {
+                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion+autoscaling.scaleTargetRef.kind+1more"
+                                                        }
+                                                      },
+                                                      "if": {
+                                                        "$ref": "#/definitions/constrains~1deployment+deployment.kind@2"
+                                                      },
+                                                      "then": {
+                                                        "else": {
+                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion+autoscaling.scaleTargetRef.kind+image.tag"
+                                                        },
+                                                        "if": {
+                                                          "$ref": "#/definitions/constrains~1image+image.tag"
+                                                        },
+                                                        "then": {
+                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion+autoscaling.scaleTargetRef.kind"
+                                                        }
+                                                      }
+                                                    },
+                                                    "if": {
+                                                      "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind"
+                                                    },
+                                                    "then": {
+                                                      "$ref": "#/definitions/when~1deployment+deployment.kind~1then~1autoscaling.scaleTargetRef.apiVersion+image+image.tag~1else~1deployment.kind"
+                                                    }
+                                                  },
+                                                  "if": {
+                                                    "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion@2"
+                                                  },
+                                                  "then": {
+                                                    "else": {
+                                                      "else": {
+                                                        "else": {
+                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.kind+deployment.kind+image.tag"
+                                                        },
+                                                        "if": {
+                                                          "$ref": "#/definitions/constrains~1image+image.tag"
+                                                        },
+                                                        "then": {
+                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.kind+deployment.kind"
+                                                        }
+                                                      },
+                                                      "if": {
+                                                        "$ref": "#/definitions/constrains~1deployment+deployment.kind@2"
+                                                      },
+                                                      "then": {
+                                                        "else": {
+                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.kind+image.tag"
+                                                        },
+                                                        "if": {
+                                                          "$ref": "#/definitions/constrains~1image+image.tag"
+                                                        },
+                                                        "then": {
+                                                          "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.kind"
+                                                        }
+                                                      }
+                                                    },
+                                                    "if": {
+                                                      "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind"
+                                                    },
+                                                    "then": {
+                                                      "$ref": "#/definitions/when~1deployment+deployment.kind~1then~1image+image.tag~1else~1deployment.kind"
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "if": {
+                                          "$ref": "#/definitions/constrains~1updateStrategy:t@2"
+                                        },
+                                        "then": {
+                                          "else": {
+                                            "$ref": "#/definitions/when~1deployment.kind!=Deployment~1then~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+7more~1else~1any"
+                                          },
+                                          "if": {
+                                            "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef.apiVersion!='apps~1v1'"
+                                          },
+                                          "then": {
+                                            "else": {
+                                              "else": {
+                                                "anyOf": [
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
+                                                      },
+                                                      {
+                                                        "else": {
+                                                          "anyOf": [
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1image.tag!=latest"
+                                                            },
+                                                            {
+                                                              "allOf": [
+                                                                {
+                                                                  "$ref": "#/definitions/constrains~1image+image.tag"
+                                                                },
+                                                                {
+                                                                  "$ref": "#/definitions/when~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion~1then~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind+4more~1else~1autoscaling.scaleTargetRef.apiVersion"
+                                                                },
+                                                                {
+                                                                  "not": {
+                                                                    "$ref": "#/definitions/constrains~1image.tag!=latest"
+                                                                  }
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        },
+                                                        "if": {
+                                                          "$ref": "#/definitions/constrains~1deployment+deployment.kind@2"
+                                                        },
+                                                        "then": {
+                                                          "anyOf": [
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1image.tag!=latest"
+                                                            },
+                                                            {
+                                                              "else": {
+                                                                "else": {
+                                                                  "$ref": "#/definitions/when~1image+image.tag~1then~1autoscaling.scaleTargetRef.apiVersion+autoscaling.scaleTargetRef.kind+2more~1else~1image.tag"
+                                                                },
+                                                                "if": {
+                                                                  "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind"
+                                                                },
+                                                                "then": {
+                                                                  "$ref": "#/definitions/when~1image+image.tag~1then~1autoscaling.scaleTargetRef.apiVersion+updateStrategy+updateStrategy.type~1else~1image.tag"
+                                                                }
+                                                              },
+                                                              "if": {
+                                                                "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion@2"
+                                                              },
+                                                              "then": {
+                                                                "else": {
+                                                                  "$ref": "#/definitions/when~1image+image.tag~1then~1autoscaling.scaleTargetRef.kind+updateStrategy+updateStrategy.type~1else~1image.tag"
+                                                                },
+                                                                "if": {
+                                                                  "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind"
+                                                                },
+                                                                "then": {
+                                                                  "$ref": "#/definitions/when~1image+image.tag~1then~1updateStrategy+updateStrategy.type~1else~1image.tag"
+                                                                }
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1deployment+deployment.kind"
+                                                      },
+                                                      {
+                                                        "not": {
+                                                          "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              "if": {
+                                                "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind"
+                                              },
+                                              "then": {
+                                                "$ref": "#/definitions/when~1deployment.kind!=Deployment~1then~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+7more~1else~1any"
+                                              }
+                                            },
+                                            "if": {
+                                              "$ref": "#/definitions/constrains~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion@2"
+                                            },
+                                            "then": {
+                                              "else": {
+                                                "$ref": "#/definitions/constrains~1deployment+deployment.kind"
+                                              },
+                                              "if": {
+                                                "$ref": "#/definitions/constrains~1deployment.kind!=Deployment"
+                                              },
+                                              "then": {
+                                                "anyOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1image.tag!=latest"
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/when~1autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.kind~1then~1deployment+deployment.kind+image+image.tag+updateStrategy+updateStrategy.type~1else~1autoscaling.scaleTargetRef.kind"
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "else": {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1hub.token:t@2"
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+11more"
+                                        }
+                                      ]
+                                    },
+                                    "if": {
+                                      "$ref": "#/definitions/constrains~1global.azure.enabled:t"
+                                    },
+                                    "then": {
+                                      "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef+autoscaling.scaleTargetRef.apiVersion+11more"
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global.azure.images+global.azure.images.hub+oci_meta.images+oci_meta.images.hub"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1deployment.enabled+deployment.kind!=Deployment+hub.token+versionOverride:t@2"
+                      }
+                    ]
                   }
                 ]
               }
@@ -11364,9 +11364,6 @@
                   "sources": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/values~1anyOf~1anyOf~1array+object+null"
-                      },
-                      {
                         "anyOf": [
                           {
                             "allOf": [
@@ -11393,13 +11390,13 @@
                                 "anyOf": [
                                   {
                                     "items": {
-                                      "$ref": "#/definitions/when~1gitlab:t~1then~1gitlab"
+                                      "$ref": "#/definitions/when~1github:t~1then~1github"
                                     },
                                     "type": "array"
                                   },
                                   {
                                     "additionalProperties": {
-                                      "$ref": "#/definitions/when~1gitlab:t~1then~1gitlab"
+                                      "$ref": "#/definitions/when~1github:t~1then~1github"
                                     },
                                     "type": "object"
                                   }
@@ -11409,13 +11406,13 @@
                                 "anyOf": [
                                   {
                                     "items": {
-                                      "$ref": "#/definitions/when~1github:t~1then~1github"
+                                      "$ref": "#/definitions/when~1gitlab:t~1then~1gitlab"
                                     },
                                     "type": "array"
                                   },
                                   {
                                     "additionalProperties": {
-                                      "$ref": "#/definitions/when~1github:t~1then~1github"
+                                      "$ref": "#/definitions/when~1gitlab:t~1then~1gitlab"
                                     },
                                     "type": "object"
                                   }
@@ -11427,6 +11424,9 @@
                             "$ref": "#/definitions/constrains~1@*.settings+@*.settings:t~1anyOf~1integer+null"
                           }
                         ]
+                      },
+                      {
+                        "$ref": "#/definitions/values~1anyOf~1anyOf~1array+object+null"
                       }
                     ]
                   }
@@ -12353,23 +12353,20 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1@*.settings+@*.settings:t~1anyOf~1integer+null"
-                  },
-                  {
                     "allOf": [
                       {
                         "anyOf": [
-                          {
-                            "items": {
-                              "$ref": "#/definitions/when~1forwardedHeaders~1then~1forwardedHeaders"
-                            },
-                            "type": "array"
-                          },
                           {
                             "additionalProperties": {
                               "$ref": "#/definitions/when~1forwardedHeaders~1then~1forwardedHeaders"
                             },
                             "type": "object"
+                          },
+                          {
+                            "items": {
+                              "$ref": "#/definitions/when~1forwardedHeaders~1then~1forwardedHeaders"
+                            },
+                            "type": "array"
                           }
                         ]
                       },
@@ -12393,6 +12390,9 @@
                         "$ref": "#/definitions/values~1anyOf~1array+object@2"
                       }
                     ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1@*.settings+@*.settings:t~1anyOf~1integer+null"
                   }
                 ]
               }
@@ -13556,81 +13556,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1metrics.prometheus.serviceMonitor.enabled+7more"
-              },
-              {
-                "else": {
-                  "allOf": [
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1metrics.prometheus.service.enabled:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1metrics.prometheus.prometheusRule.enabled:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1persistence.enabled+persistence.existingClaim:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1podDisruptionBudget+providers.file.enabled:t"
-                        }
-                      ]
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1instanceLabelOverride:t"
-                    }
-                  ]
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1experimental.localPlugins:t"
-                },
-                "then": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1instanceLabelOverride:t"
-                    },
-                    {
-                      "else": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1metrics.prometheus.service.enabled:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1persistence+persistence.existingClaim+podDisruptionBudget+1more"
-                          }
-                        ]
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1metrics.prometheus.prometheusRule.enabled:t"
-                      },
-                      "then": {
-                        "else": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1persistence+persistence.existingClaim+podDisruptionBudget+1more"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1metrics.prometheus+metrics.prometheus.prometheusRule@2"
-                            }
-                          ]
-                        },
-                        "if": {
-                          "$ref": "#/definitions/constrains~1metrics.prometheus.service.enabled:t"
-                        },
-                        "then": {
-                          "$ref": "#/definitions/when~1persistence.enabled:t~1then~1metrics.prometheus+metrics.prometheus.prometheusRule+metrics.prometheus.service+4more~1else~1any"
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1instanceLabelOverride:t"
               },
               {
@@ -13740,6 +13665,81 @@
                       }
                     ]
                   }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1metrics.prometheus.serviceMonitor.enabled+7more"
+              },
+              {
+                "else": {
+                  "allOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1metrics.prometheus.service.enabled:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1metrics.prometheus.prometheusRule.enabled:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1persistence.enabled+persistence.existingClaim:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1podDisruptionBudget+providers.file.enabled:t"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1instanceLabelOverride:t"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1experimental.localPlugins:t"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1instanceLabelOverride:t"
+                    },
+                    {
+                      "else": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1metrics.prometheus.service.enabled:t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1persistence+persistence.existingClaim+podDisruptionBudget+1more"
+                          }
+                        ]
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1metrics.prometheus.prometheusRule.enabled:t"
+                      },
+                      "then": {
+                        "else": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1persistence+persistence.existingClaim+podDisruptionBudget+1more"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1metrics.prometheus+metrics.prometheus.prometheusRule@2"
+                            }
+                          ]
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1metrics.prometheus.service.enabled:t"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/when~1persistence.enabled:t~1then~1metrics.prometheus+metrics.prometheus.prometheusRule+metrics.prometheus.service+4more~1else~1any"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             ]
@@ -19682,16 +19682,16 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1additionalVolumeMounts+autoscaling+autoscaling.scaleTargetRef.name+23more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalVolumeMounts+affinity+autoscaling+autoscaling.scaleTargetRef.name+26more@8"
-          },
-          {
             "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef.name+21more"
           },
           {
+            "$ref": "#/definitions/constrains~1additionalVolumeMounts+autoscaling+autoscaling.scaleTargetRef.name+23more@2"
+          },
+          {
             "$ref": "#/definitions/constrains~1additionalVolumeMounts+affinity+autoscaling+autoscaling.scaleTargetRef.name+25more@7"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalVolumeMounts+affinity+autoscaling+autoscaling.scaleTargetRef.name+26more@8"
           },
           {
             "allOf": [
@@ -19763,16 +19763,16 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1additionalVolumeMounts+autoscaling+autoscaling.scaleTargetRef.name+23more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalVolumeMounts+affinity+autoscaling+autoscaling.scaleTargetRef.name+26more@8"
-          },
-          {
             "$ref": "#/definitions/constrains~1autoscaling+autoscaling.scaleTargetRef.name+21more"
           },
           {
+            "$ref": "#/definitions/constrains~1additionalVolumeMounts+autoscaling+autoscaling.scaleTargetRef.name+23more@2"
+          },
+          {
             "$ref": "#/definitions/constrains~1additionalVolumeMounts+affinity+autoscaling+autoscaling.scaleTargetRef.name+25more@7"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalVolumeMounts+affinity+autoscaling+autoscaling.scaleTargetRef.name+26more@8"
           }
         ]
       },
@@ -40789,20 +40789,6 @@
     "constrains/rbac.aggregateTo:t/allOf/anyOf/not/:t+not/anyOf/array+object+1more": {
       "allOf": [
         {
-          "not": {
-            "anyOf": [
-              {
-                "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-                "type": "string"
-              },
-              {
-                "exclusiveMinimum": 0,
-                "type": "integer"
-              }
-            ]
-          }
-        },
-        {
           "anyOf": [
             {
               "$ref": "#/definitions/constrains~1accessLog.dualOutput:t+accessLog.fields.queryParameters.defaultMode~1not~1:t"
@@ -40820,6 +40806,20 @@
               }
             }
           ]
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+                "type": "string"
+              }
+            ]
+          }
         }
       ]
     },

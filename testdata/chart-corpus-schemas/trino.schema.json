@@ -1012,6 +1012,435 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1auth.groups+auth.groupsAuthSecret+auth.passwordAuth+auth.passwordAuthSecret+14more@3"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:helm-marker-free"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1coordinatorNameOverride:t"
+                                        }
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+nameOverride=false+1more"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1coordinatorNameOverride+coordinatorNameOverride:t@2"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1commonLabels:t"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1ingress.hosts:t"
+                                  },
+                                  {
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t"
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "not": {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                                            },
+                                            {
+                                              "not": {
+                                                "allOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+nameOverride+nameOverride:t"
+                                                  },
+                                                  false
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      false
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1ingress+ingress.className+ingress.className@*@*=false+ingress.className@*@*=true"
+                                      },
+                                      {
+                                        "not": {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                                            },
+                                            {
+                                              "not": {
+                                                "allOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1ingress+ingress.className+ingress.className@*@*=false+ingress.className@*@*=true"
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+coordinatorNameOverride+5more"
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+coordinatorNameOverride+5more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1commonLabels:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1coordinatorNameOverride:t"
+                                        }
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+ingress+ingress.annotations+1more"
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride=false+nameOverride=true@2"
+                                                      },
+                                                      {
+                                                        "anyOf": [
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1nameOverride@7"
+                                                              },
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+ingress+ingress.annotations+1more"
+                                                              }
+                                                            ]
+                                                          },
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1nameOverride@3"
+                                                              },
+                                                              {
+                                                                "anyOf": [
+                                                                  {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "not": {
+                                                                          "$ref": "#/definitions/constrains~1commonLabels@5"
+                                                                        }
+                                                                      },
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free@2"
+                                                                      },
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride=false+nameOverride=true"
+                                                                      }
+                                                                    ]
+                                                                  },
+                                                                  {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1commonLabels@5"
+                                                                      },
+                                                                      {
+                                                                        "anyOf": [
+                                                                          {
+                                                                            "allOf": [
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free"
+                                                                              },
+                                                                              {
+                                                                                "anyOf": [
+                                                                                  {
+                                                                                    "allOf": [
+                                                                                      {
+                                                                                        "not": {
+                                                                                          "$ref": "#/definitions/constrains~1commonLabels@4"
+                                                                                        }
+                                                                                      },
+                                                                                      {
+                                                                                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride=false+nameOverride=true"
+                                                                                      }
+                                                                                    ]
+                                                                                  },
+                                                                                  {
+                                                                                    "allOf": [
+                                                                                      {
+                                                                                        "$ref": "#/definitions/constrains~1commonLabels@4"
+                                                                                      },
+                                                                                      {
+                                                                                        "anyOf": [
+                                                                                          {
+                                                                                            "allOf": [
+                                                                                              {
+                                                                                                "$ref": "#/definitions/constrains~1nameOverride=false+nameOverride=true"
+                                                                                              },
+                                                                                              {
+                                                                                                "anyOf": [
+                                                                                                  {
+                                                                                                    "allOf": [
+                                                                                                      {
+                                                                                                        "$ref": "#/definitions/constrains~1nameOverride@6"
+                                                                                                      },
+                                                                                                      {
+                                                                                                        "anyOf": [
+                                                                                                          {
+                                                                                                            "$ref": "#/definitions/constrains~1commonLabels"
+                                                                                                          },
+                                                                                                          {
+                                                                                                            "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:helm-marker-free"
+                                                                                                          }
+                                                                                                        ]
+                                                                                                      }
+                                                                                                    ]
+                                                                                                  },
+                                                                                                  {
+                                                                                                    "allOf": [
+                                                                                                      {
+                                                                                                        "$ref": "#/definitions/constrains~1nameOverride@2"
+                                                                                                      },
+                                                                                                      {
+                                                                                                        "$ref": "#/definitions/constrains~1commonLabels+ingress+ingress.annotations+ingress.annotations:helm-marker-free"
+                                                                                                      }
+                                                                                                    ]
+                                                                                                  }
+                                                                                                ]
+                                                                                              }
+                                                                                            ]
+                                                                                          },
+                                                                                          {
+                                                                                            "allOf": [
+                                                                                              {
+                                                                                                "$ref": "#/definitions/constrains~1commonLabels+ingress+ingress.annotations+ingress.annotations:helm-marker-free"
+                                                                                              },
+                                                                                              {
+                                                                                                "$ref": "#/definitions/constrains~1nameOverride+nameOverride=false+nameOverride=true@2"
+                                                                                              }
+                                                                                            ]
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    ]
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ]
+                                                                          },
+                                                                          {
+                                                                            "allOf": [
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1commonLabels@3"
+                                                                              },
+                                                                              {
+                                                                                "anyOf": [
+                                                                                  {
+                                                                                    "allOf": [
+                                                                                      {
+                                                                                        "$ref": "#/definitions/constrains~1commonLabels+ingress+ingress.annotations+ingress.annotations:helm-marker-free@2"
+                                                                                      },
+                                                                                      {
+                                                                                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride=false+nameOverride=true@2"
+                                                                                      }
+                                                                                    ]
+                                                                                  },
+                                                                                  {
+                                                                                    "allOf": [
+                                                                                      {
+                                                                                        "$ref": "#/definitions/constrains~1nameOverride=false+nameOverride=true"
+                                                                                      },
+                                                                                      {
+                                                                                        "anyOf": [
+                                                                                          {
+                                                                                            "allOf": [
+                                                                                              {
+                                                                                                "not": {
+                                                                                                  "$ref": "#/definitions/constrains~1nameOverride@2"
+                                                                                                }
+                                                                                              },
+                                                                                              {
+                                                                                                "anyOf": [
+                                                                                                  {
+                                                                                                    "$ref": "#/definitions/constrains~1commonLabels+nameOverride"
+                                                                                                  },
+                                                                                                  {
+                                                                                                    "allOf": [
+                                                                                                      {
+                                                                                                        "$ref": "#/definitions/constrains~1commonLabels@4"
+                                                                                                      },
+                                                                                                      {
+                                                                                                        "$ref": "#/definitions/constrains~1nameOverride@6"
+                                                                                                      },
+                                                                                                      {
+                                                                                                        "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:helm-marker-free"
+                                                                                                      }
+                                                                                                    ]
+                                                                                                  }
+                                                                                                ]
+                                                                                              }
+                                                                                            ]
+                                                                                          },
+                                                                                          {
+                                                                                            "allOf": [
+                                                                                              {
+                                                                                                "$ref": "#/definitions/constrains~1nameOverride@2"
+                                                                                              },
+                                                                                              {
+                                                                                                "$ref": "#/definitions/constrains~1commonLabels+ingress+ingress.annotations+ingress.annotations:helm-marker-free@2"
+                                                                                              }
+                                                                                            ]
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    ]
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ]
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "not": {
+                                                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                                                }
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t@2"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+ingress+ingress.annotations+1more"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1coordinatorNameOverride+coordinatorNameOverride:t@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+ingress+ingress.annotations+1more"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1gateway.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1coordinatorNameOverride+coordinatorNameOverride:t"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1server+server.keda"
               },
               {
@@ -2686,335 +3115,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+43more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1jmx+jmx.coordinator+server"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1jmx+jmx.worker+server+server.keda"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1coordinator"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1sidecarContainers"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1image+image.repository+server.keda.enabled:t"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1jmx.coordinator+jmx.coordinator.exporter"
-                      },
-                      {
-                        "$ref": "#/definitions/when~1jmx+jmx.coordinator.exporter:t+jmx.exporter~1then~1jmx.coordinator.exporter~1else~1any"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1jmx.worker"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1server.keda.enabled+server.workers+workerNameOverride+workerNameOverride:t"
-                            }
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1worker.additionalJVMConfig:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1additionalNodeProperties:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1worker.config.memory.heapHeadroomPerNode:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1server+server.keda.enabled:t+server.workers"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1image+image.tag+jmx+jmx.enabled+jmx.worker+jmx.worker.enabled:t+1more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1image.repository!='trinodb~1trino'+worker.jvm.initialHeapPercent:t+2more"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+fullnameOverride+4more@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+fullnameOverride+5more"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1kafka+kafka.tableDescriptions"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+fullnameOverride+4more"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1kafka.tableDescriptions:t"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1additionalNodeProperties+commonLabels+commonLabels:helm-template-marker-free+27more"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1additionalConfigProperties:t"
-                                  },
-                                  {
-                                    "not": {
-                                      "anyOf": [
-                                        {
-                                          "allOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1additionalConfigProperties:t"
-                                            },
-                                            {
-                                              "not": {
-                                                "properties": {
-                                                  "additionalConfigProperties": {
-                                                    "$ref": "#/definitions/constrains~1additionalNodeProperties+image.repository!='trinodb~1trino'+worker+4more~1not~1anyOf~1array+object"
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          ]
-                                        },
-                                        {
-                                          "not": {
-                                            "properties": {
-                                              "additionalConfigProperties": {
-                                                "$ref": "#/definitions/constrains~1additionalCatalogs+catalogs+catalogs:t+server.node.environment~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
-                                              }
-                                            }
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              },
-                              {
-                                "not": {
-                                  "anyOf": [
-                                    {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1server+server.keda.enabled:t+server.workers"
-                                        },
-                                        {
-                                          "anyOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1workerNameOverride+workerNameOverride:t"
-                                            },
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1server.workerExtraConfig:t"
-                                                },
-                                                {
-                                                  "not": {
-                                                    "anyOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1server.workerExtraConfig"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1workerNameOverride+workerNameOverride:t"
-                                                      }
-                                                    ]
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1worker+worker.additionalConfigFiles+worker.additionalConfigFiles:t"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1image+image.digest+image.registry+image.useRepositoryAsSoleImageReference:t"
-                                    },
-                                    {
-                                      "allOf": [
-                                        {
-                                          "not": {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+fullnameOverride+kafka+6more"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1worker.config.memory.heapHeadroomPerNode:t"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1additionalNodeProperties+image.repository!='trinodb~1trino'+worker+4more"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1server+server.keda.enabled:t+server.workers"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1image+image.tag+jmx+jmx.enabled+jmx.worker+jmx.worker.enabled:t+1more"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1additionalNodeProperties+commonLabels+commonLabels:helm-template-marker-free+27more"
-                                              },
-                                              {
-                                                "not": {
-                                                  "anyOf": [
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1worker+worker.additionalConfigFiles+worker.additionalConfigFiles:t"
-                                                    },
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1image+image.digest+image.registry+image.useRepositoryAsSoleImageReference:t"
-                                                    }
-                                                  ]
-                                                }
-                                              }
-                                            ]
-                                          }
-                                        },
-                                        {
-                                          "anyOf": [
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "anyOf": [
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1server.keda.enabled:t+server.workers"
-                                                        },
-                                                        {
-                                                          "not": {
-                                                            "$ref": "#/definitions/constrains~1server.workerExtraConfig"
-                                                          }
-                                                        }
-                                                      ]
-                                                    },
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1server.workerExtraConfig"
-                                                        },
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1server.keda.enabled+server.workers+workerNameOverride+workerNameOverride:t"
-                                                        }
-                                                      ]
-                                                    }
-                                                  ]
-                                                },
-                                                {
-                                                  "$ref": "#/definitions/constrains~1server.workerExtraConfig:t"
-                                                }
-                                              ]
-                                            },
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1server.keda.enabled+server.workers+workerNameOverride+workerNameOverride:t"
-                                                },
-                                                {
-                                                  "not": {
-                                                    "$ref": "#/definitions/constrains~1server.workerExtraConfig:t"
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1additionalLogProperties:t"
-                                  },
-                                  {
-                                    "not": {
-                                      "anyOf": [
-                                        {
-                                          "allOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1additionalLogProperties:t"
-                                            },
-                                            {
-                                              "not": {
-                                                "properties": {
-                                                  "additionalLogProperties": {
-                                                    "$ref": "#/definitions/constrains~1additionalNodeProperties+image.repository!='trinodb~1trino'+worker+4more~1not~1anyOf~1array+object"
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          ]
-                                        },
-                                        {
-                                          "not": {
-                                            "properties": {
-                                              "additionalLogProperties": {
-                                                "$ref": "#/definitions/constrains~1additionalCatalogs+catalogs+catalogs:t+server.node.environment~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
-                                              }
-                                            }
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1server.workerExtraConfig:t"
-                              },
-                              {
-                                "not": {
-                                  "anyOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1server.workerExtraConfig"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1server.keda.enabled:t+server.workers"
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "anyOf": [
                   {
                     "$ref": "#/definitions/constrains~1jmx+jmx.worker+server+server.keda"
@@ -3208,777 +3308,6 @@
               },
               {
                 "$ref": "#/definitions/when~1additionalCatalogs:t~1then~1catalogs+server.keda.enabled~1else~1catalogs"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+49more@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1jmx+jmx.worker"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1jmx.exporter+jmx.exporter.configProperties@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1jmx+jmx.exporter+jmx.exporter.configProperties+jmx.exporter.enabled+4more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1jmx.worker+jmx.worker.exporter"
-                      },
-                      {
-                        "$ref": "#/definitions/when~1jmx.worker.exporter:t~1then~1jmx.worker.exporter~1else~1jmx+jmx.exporter"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/when~1jmx.exporter.enabled:t~1then~1jmx+jmx.exporter+jmx.exporter.configProperties+jmx.exporter.enabled+jmx.worker+2more~1else~1any"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "properties": {
-                                "jmx": {
-                                  "not": {
-                                    "properties": {
-                                      "worker": {
-                                        "$ref": "#/definitions/constrains~1exporter.configProperties"
-                                      }
-                                    }
-                                  }
-                                }
-                              },
-                              "required": [
-                                "jmx"
-                              ]
-                            }
-                          },
-                          {
-                            "properties": {
-                              "jmx": {
-                                "not": {
-                                  "properties": {
-                                    "worker": {
-                                      "$ref": "#/definitions/constrains~1exporter.configProperties@3"
-                                    }
-                                  }
-                                }
-                              }
-                            },
-                            "required": [
-                              "jmx"
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+38more@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1jmx.coordinator"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1additionalCatalogs+catalogs+catalogs:t+server.node.environment"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1jmx+jmx.coordinator+server"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.node+server.node.environment"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1additionalCatalogs"
-                      },
-                      {
-                        "$ref": "#/definitions/when~1additionalCatalogs:t~1then~1catalogs~1else~1catalogs"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1worker"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+serviceAccount.create+5more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+51more@9"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1ingress.enabled:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1auth.groups+auth.groupsAuthSecret+auth.passwordAuth+auth.passwordAuthSecret+14more@3"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1auth.groups+auth.groupsAuthSecret+auth.passwordAuth+auth.passwordAuthSecret+13more@3"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1auth.groups+auth.groupsAuthSecret+auth.passwordAuth+auth.passwordAuthSecret+12more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1auth.groups+auth.groupsAuthSecret+auth.passwordAuth+auth.passwordAuthSecret+14more@5"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "ingress": {
-                          "not": {
-                            "type": "null"
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "ingress": false
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "properties": {
-                    "auth": {
-                      "not": {
-                        "properties": {
-                          "passwordAuth": {
-                            "not": {
-                              "type": "string"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  "required": [
-                    "auth"
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1auth.passwordAuth+auth.passwordAuthSecret+commonLabels+7more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1auth.passwordAuth+auth.passwordAuthSecret:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1serviceMonitor.worker"
-                }
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1serviceMonitor.worker"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.enabled+serviceMonitor.worker+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+39more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1resourceGroups+resourceGroups.type"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1resourceGroups"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+51more@4"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1accessControl.type!=configmap@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+fullnameOverride+4more@2"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server+server.autoscaling"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1server.autoscaling.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1workerNameOverride+workerNameOverride:t"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1networkPolicy"
-              },
-              {
-                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+39more@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1auth.groups+auth.groupsAuthSecret+auth.passwordAuth+auth.passwordAuthSecret+14more@3"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1gateway.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1coordinatorNameOverride+coordinatorNameOverride:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1ingress.enabled:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1coordinatorNameOverride:t"
-                                        }
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                                              },
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride=false+nameOverride=true@2"
-                                                      },
-                                                      {
-                                                        "anyOf": [
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1nameOverride@7"
-                                                              },
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+ingress+ingress.annotations+1more"
-                                                              }
-                                                            ]
-                                                          },
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1nameOverride@3"
-                                                              },
-                                                              {
-                                                                "anyOf": [
-                                                                  {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1commonLabels@5"
-                                                                      },
-                                                                      {
-                                                                        "anyOf": [
-                                                                          {
-                                                                            "allOf": [
-                                                                              {
-                                                                                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free"
-                                                                              },
-                                                                              {
-                                                                                "anyOf": [
-                                                                                  {
-                                                                                    "allOf": [
-                                                                                      {
-                                                                                        "not": {
-                                                                                          "$ref": "#/definitions/constrains~1commonLabels@4"
-                                                                                        }
-                                                                                      },
-                                                                                      {
-                                                                                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride=false+nameOverride=true"
-                                                                                      }
-                                                                                    ]
-                                                                                  },
-                                                                                  {
-                                                                                    "allOf": [
-                                                                                      {
-                                                                                        "$ref": "#/definitions/constrains~1commonLabels@4"
-                                                                                      },
-                                                                                      {
-                                                                                        "anyOf": [
-                                                                                          {
-                                                                                            "allOf": [
-                                                                                              {
-                                                                                                "$ref": "#/definitions/constrains~1commonLabels+ingress+ingress.annotations+ingress.annotations:helm-marker-free"
-                                                                                              },
-                                                                                              {
-                                                                                                "$ref": "#/definitions/constrains~1nameOverride+nameOverride=false+nameOverride=true@2"
-                                                                                              }
-                                                                                            ]
-                                                                                          },
-                                                                                          {
-                                                                                            "allOf": [
-                                                                                              {
-                                                                                                "$ref": "#/definitions/constrains~1nameOverride=false+nameOverride=true"
-                                                                                              },
-                                                                                              {
-                                                                                                "anyOf": [
-                                                                                                  {
-                                                                                                    "allOf": [
-                                                                                                      {
-                                                                                                        "$ref": "#/definitions/constrains~1nameOverride@6"
-                                                                                                      },
-                                                                                                      {
-                                                                                                        "anyOf": [
-                                                                                                          {
-                                                                                                            "$ref": "#/definitions/constrains~1commonLabels"
-                                                                                                          },
-                                                                                                          {
-                                                                                                            "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:helm-marker-free"
-                                                                                                          }
-                                                                                                        ]
-                                                                                                      }
-                                                                                                    ]
-                                                                                                  },
-                                                                                                  {
-                                                                                                    "allOf": [
-                                                                                                      {
-                                                                                                        "$ref": "#/definitions/constrains~1nameOverride@2"
-                                                                                                      },
-                                                                                                      {
-                                                                                                        "$ref": "#/definitions/constrains~1commonLabels+ingress+ingress.annotations+ingress.annotations:helm-marker-free"
-                                                                                                      }
-                                                                                                    ]
-                                                                                                  }
-                                                                                                ]
-                                                                                              }
-                                                                                            ]
-                                                                                          }
-                                                                                        ]
-                                                                                      }
-                                                                                    ]
-                                                                                  }
-                                                                                ]
-                                                                              }
-                                                                            ]
-                                                                          },
-                                                                          {
-                                                                            "allOf": [
-                                                                              {
-                                                                                "$ref": "#/definitions/constrains~1commonLabels@3"
-                                                                              },
-                                                                              {
-                                                                                "anyOf": [
-                                                                                  {
-                                                                                    "allOf": [
-                                                                                      {
-                                                                                        "anyOf": [
-                                                                                          {
-                                                                                            "allOf": [
-                                                                                              {
-                                                                                                "anyOf": [
-                                                                                                  {
-                                                                                                    "$ref": "#/definitions/constrains~1commonLabels+nameOverride"
-                                                                                                  },
-                                                                                                  {
-                                                                                                    "allOf": [
-                                                                                                      {
-                                                                                                        "$ref": "#/definitions/constrains~1commonLabels@4"
-                                                                                                      },
-                                                                                                      {
-                                                                                                        "$ref": "#/definitions/constrains~1nameOverride@6"
-                                                                                                      },
-                                                                                                      {
-                                                                                                        "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:helm-marker-free"
-                                                                                                      }
-                                                                                                    ]
-                                                                                                  }
-                                                                                                ]
-                                                                                              },
-                                                                                              {
-                                                                                                "not": {
-                                                                                                  "$ref": "#/definitions/constrains~1nameOverride@2"
-                                                                                                }
-                                                                                              }
-                                                                                            ]
-                                                                                          },
-                                                                                          {
-                                                                                            "allOf": [
-                                                                                              {
-                                                                                                "$ref": "#/definitions/constrains~1nameOverride@2"
-                                                                                              },
-                                                                                              {
-                                                                                                "$ref": "#/definitions/constrains~1commonLabels+ingress+ingress.annotations+ingress.annotations:helm-marker-free@2"
-                                                                                              }
-                                                                                            ]
-                                                                                          }
-                                                                                        ]
-                                                                                      },
-                                                                                      {
-                                                                                        "$ref": "#/definitions/constrains~1nameOverride=false+nameOverride=true"
-                                                                                      }
-                                                                                    ]
-                                                                                  },
-                                                                                  {
-                                                                                    "allOf": [
-                                                                                      {
-                                                                                        "$ref": "#/definitions/constrains~1commonLabels+ingress+ingress.annotations+ingress.annotations:helm-marker-free@2"
-                                                                                      },
-                                                                                      {
-                                                                                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride=false+nameOverride=true@2"
-                                                                                      }
-                                                                                    ]
-                                                                                  }
-                                                                                ]
-                                                                              }
-                                                                            ]
-                                                                          }
-                                                                        ]
-                                                                      }
-                                                                    ]
-                                                                  },
-                                                                  {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "not": {
-                                                                          "$ref": "#/definitions/constrains~1commonLabels@5"
-                                                                        }
-                                                                      },
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free@2"
-                                                                      },
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride=false+nameOverride=true"
-                                                                      }
-                                                                    ]
-                                                                  }
-                                                                ]
-                                                              }
-                                                            ]
-                                                          }
-                                                        ]
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+ingress+ingress.annotations+1more"
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "not": {
-                                                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                                                }
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t@2"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+ingress+ingress.annotations+1more"
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1coordinatorNameOverride+coordinatorNameOverride:t@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+ingress+ingress.annotations+1more"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1commonLabels:t"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1ingress+ingress.annotations+ingress.annotations:helm-marker-free"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1coordinatorNameOverride:t"
-                                        }
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+nameOverride=false+1more"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1coordinatorNameOverride+coordinatorNameOverride:t@2"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1commonLabels:t"
-                                }
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1ingress.hosts:t"
-                                  },
-                                  {
-                                    "not": {
-                                      "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t"
-                                    }
-                                  }
-                                ]
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "not": {
-                                          "allOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1ingress.enabled:t"
-                                            },
-                                            {
-                                              "not": {
-                                                "allOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+nameOverride+nameOverride:t"
-                                                  },
-                                                  false
-                                                ]
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      },
-                                      false
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1ingress+ingress.className+ingress.className@*@*=false+ingress.className@*@*=true"
-                                      },
-                                      {
-                                        "not": {
-                                          "allOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1ingress.enabled:t"
-                                            },
-                                            {
-                                              "not": {
-                                                "allOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1ingress+ingress.className+ingress.className@*@*=false+ingress.className@*@*=true"
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+coordinatorNameOverride+5more"
-                                                  }
-                                                ]
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+coordinatorNameOverride+5more"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1kafka"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1resourceGroups"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1resourceGroups+resourceGroups.resourceGroupsConfig"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1jmx.coordinator"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1resourceGroups.resourceGroupsConfig"
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1resourceGroups.type!=configmap@2"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+40more@8"
               }
             ]
           },
@@ -4491,6 +3820,677 @@
                     ]
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+49more@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1jmx+jmx.worker"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1jmx.exporter+jmx.exporter.configProperties@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1jmx+jmx.exporter+jmx.exporter.configProperties+jmx.exporter.enabled+4more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1jmx.worker+jmx.worker.exporter"
+                      },
+                      {
+                        "$ref": "#/definitions/when~1jmx.worker.exporter:t~1then~1jmx.worker.exporter~1else~1jmx+jmx.exporter"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/when~1jmx.exporter.enabled:t~1then~1jmx+jmx.exporter+jmx.exporter.configProperties+jmx.exporter.enabled+jmx.worker+2more~1else~1any"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "properties": {
+                                "jmx": {
+                                  "not": {
+                                    "properties": {
+                                      "worker": {
+                                        "$ref": "#/definitions/constrains~1exporter.configProperties"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "required": [
+                                "jmx"
+                              ]
+                            }
+                          },
+                          {
+                            "properties": {
+                              "jmx": {
+                                "not": {
+                                  "properties": {
+                                    "worker": {
+                                      "$ref": "#/definitions/constrains~1exporter.configProperties@3"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "required": [
+                              "jmx"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+38more@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1jmx.coordinator"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1additionalCatalogs+catalogs+catalogs:t+server.node.environment"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1jmx+jmx.coordinator+server"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.node+server.node.environment"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1additionalCatalogs"
+                      },
+                      {
+                        "$ref": "#/definitions/when~1additionalCatalogs:t~1then~1catalogs~1else~1catalogs"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1worker"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+serviceAccount.create+5more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+51more@9"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1auth.groups+auth.groupsAuthSecret+auth.passwordAuth+auth.passwordAuthSecret+14more@3"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1auth.groups+auth.groupsAuthSecret+auth.passwordAuth+auth.passwordAuthSecret+13more@3"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1auth.groups+auth.groupsAuthSecret+auth.passwordAuth+auth.passwordAuthSecret+12more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1auth.groups+auth.groupsAuthSecret+auth.passwordAuth+auth.passwordAuthSecret+14more@5"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "ingress": {
+                          "not": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "ingress": false
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+43more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1jmx+jmx.coordinator+server"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1jmx+jmx.worker+server+server.keda"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1coordinator"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1sidecarContainers"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1image+image.repository+server.keda.enabled:t"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1jmx.coordinator+jmx.coordinator.exporter"
+                      },
+                      {
+                        "$ref": "#/definitions/when~1jmx+jmx.coordinator.exporter:t+jmx.exporter~1then~1jmx.coordinator.exporter~1else~1any"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1jmx.worker"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1server.keda.enabled+server.workers+workerNameOverride+workerNameOverride:t"
+                            }
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1worker.additionalJVMConfig:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1additionalNodeProperties:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1worker.config.memory.heapHeadroomPerNode:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1server+server.keda.enabled:t+server.workers"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1image+image.tag+jmx+jmx.enabled+jmx.worker+jmx.worker.enabled:t+1more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1image.repository!='trinodb~1trino'+worker.jvm.initialHeapPercent:t+2more"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+fullnameOverride+4more@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+fullnameOverride+5more"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1kafka+kafka.tableDescriptions"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+fullnameOverride+4more"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1kafka.tableDescriptions:t"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1additionalNodeProperties+commonLabels+commonLabels:helm-template-marker-free+27more"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1additionalConfigProperties:t"
+                                  },
+                                  {
+                                    "not": {
+                                      "anyOf": [
+                                        {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1additionalConfigProperties:t"
+                                            },
+                                            {
+                                              "not": {
+                                                "properties": {
+                                                  "additionalConfigProperties": {
+                                                    "$ref": "#/definitions/constrains~1additionalNodeProperties+image.repository!='trinodb~1trino'+worker+4more~1not~1anyOf~1array+object"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "not": {
+                                            "properties": {
+                                              "additionalConfigProperties": {
+                                                "$ref": "#/definitions/constrains~1additionalCatalogs+catalogs+catalogs:t+server.node.environment~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "not": {
+                                  "anyOf": [
+                                    {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1server+server.keda.enabled:t+server.workers"
+                                        },
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1workerNameOverride+workerNameOverride:t"
+                                            },
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1server.workerExtraConfig:t"
+                                                },
+                                                {
+                                                  "not": {
+                                                    "anyOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1server.workerExtraConfig"
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1workerNameOverride+workerNameOverride:t"
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1worker+worker.additionalConfigFiles+worker.additionalConfigFiles:t"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1image+image.digest+image.registry+image.useRepositoryAsSoleImageReference:t"
+                                    },
+                                    {
+                                      "allOf": [
+                                        {
+                                          "not": {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+fullnameOverride+kafka+6more"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1worker.config.memory.heapHeadroomPerNode:t"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1additionalNodeProperties+image.repository!='trinodb~1trino'+worker+4more"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1server+server.keda.enabled:t+server.workers"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1image+image.tag+jmx+jmx.enabled+jmx.worker+jmx.worker.enabled:t+1more"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1additionalNodeProperties+commonLabels+commonLabels:helm-template-marker-free+27more"
+                                              },
+                                              {
+                                                "not": {
+                                                  "anyOf": [
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1worker+worker.additionalConfigFiles+worker.additionalConfigFiles:t"
+                                                    },
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1image+image.digest+image.registry+image.useRepositoryAsSoleImageReference:t"
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "anyOf": [
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1server.keda.enabled:t+server.workers"
+                                                        },
+                                                        {
+                                                          "not": {
+                                                            "$ref": "#/definitions/constrains~1server.workerExtraConfig"
+                                                          }
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1server.workerExtraConfig"
+                                                        },
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1server.keda.enabled+server.workers+workerNameOverride+workerNameOverride:t"
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "$ref": "#/definitions/constrains~1server.workerExtraConfig:t"
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1server.keda.enabled+server.workers+workerNameOverride+workerNameOverride:t"
+                                                },
+                                                {
+                                                  "not": {
+                                                    "$ref": "#/definitions/constrains~1server.workerExtraConfig:t"
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1additionalLogProperties:t"
+                                  },
+                                  {
+                                    "not": {
+                                      "anyOf": [
+                                        {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1additionalLogProperties:t"
+                                            },
+                                            {
+                                              "not": {
+                                                "properties": {
+                                                  "additionalLogProperties": {
+                                                    "$ref": "#/definitions/constrains~1additionalNodeProperties+image.repository!='trinodb~1trino'+worker+4more~1not~1anyOf~1array+object"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "not": {
+                                            "properties": {
+                                              "additionalLogProperties": {
+                                                "$ref": "#/definitions/constrains~1additionalCatalogs+catalogs+catalogs:t+server.node.environment~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1server.workerExtraConfig:t"
+                              },
+                              {
+                                "not": {
+                                  "anyOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1server.workerExtraConfig"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1server.keda.enabled:t+server.workers"
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "properties": {
+                    "auth": {
+                      "not": {
+                        "properties": {
+                          "passwordAuth": {
+                            "not": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "auth"
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth.passwordAuth+auth.passwordAuthSecret+commonLabels+7more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth.passwordAuth+auth.passwordAuthSecret:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1serviceMonitor.worker"
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1serviceMonitor.worker"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.enabled+serviceMonitor.worker+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+39more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1resourceGroups+resourceGroups.type"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1resourceGroups"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+51more@4"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1accessControl.type!=configmap@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-template-marker-free+fullnameOverride+4more@2"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server+server.autoscaling"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1server.autoscaling.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1workerNameOverride+workerNameOverride:t"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1networkPolicy"
+              },
+              {
+                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+39more@3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1kafka"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1resourceGroups"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1resourceGroups+resourceGroups.resourceGroupsConfig"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1jmx.coordinator"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1resourceGroups.resourceGroupsConfig"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1resourceGroups.type!=configmap@2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1accessControl.refreshPeriod+accessControl.type!=configmap+additionalCatalogs+40more@8"
               }
             ]
           },
@@ -17991,12 +17991,12 @@
       "not": {
         "anyOf": [
           {
-            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-            "type": "string"
-          },
-          {
             "exclusiveMinimum": 0,
             "type": "integer"
+          },
+          {
+            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+            "type": "string"
           }
         ]
       }
@@ -22721,7 +22721,7 @@
                       "anyOf": [
                         {
                           "not": {
-                            "pattern": "^\\+?([1-9][0-9]{3,17}|[5-9][0-9]{2}|4[5-9][0-9]|44[8-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{3,14}|0[xX]0*[2-9a-fA-F][0-9a-fA-F]{2}|0[xX]0*1[c-fC-F][0-9a-fA-F]|0[bB]0*1[0-1]{9,61}|0[bB]0*111[0-1]{6}|0[oO]?0*[1-7][0-7]{3,19}|0[oO]?0*7[0-7]{2}|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0*)?$"
+                            "pattern": "^\\+?([1-9][0-9]{3,17}|[5-9][0-9]{2}|4[5-9][0-9]|44[8-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{3,14}|0[xX]0*[2-9a-fA-F][0-9a-fA-F]{2}|0[xX]0*1[c-fC-F][0-9a-fA-F]|0[bB]0*1[0-1]{9,61}|0[bB]0*111[0-1]{6}|0[oO]?0*[1-7][0-7]{3,19}|0[oO]?0*7[0-7]{2}|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0+\\.*)?$"
                           },
                           "type": "string"
                         },
@@ -22985,7 +22985,7 @@
                       "type": "integer"
                     },
                     {
-                      "pattern": "^\\+?([1-9][0-9]{3,17}|[5-9][0-9]{2}|4[5-9][0-9]|44[8-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{3,14}|0[xX]0*[2-9a-fA-F][0-9a-fA-F]{2}|0[xX]0*1[c-fC-F][0-9a-fA-F]|0[bB]0*1[0-1]{9,61}|0[bB]0*111[0-1]{6}|0[oO]?0*[1-7][0-7]{3,19}|0[oO]?0*7[0-7]{2})$",
+                      "pattern": "^\\+?([1-9][0-9]{3,17}|[5-9][0-9]{2}|4[5-9][0-9]|44[8-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{3,14}|0[xX]0*[2-9a-fA-F][0-9a-fA-F]{2}|0[xX]0*1[c-fC-F][0-9a-fA-F]|0[bB]0*1[0-1]{9,61}|0[bB]0*111[0-1]{6}|0[oO]?0*[1-7][0-7]{3,19}|0[oO]?0*7[0-7]{2})(\\.0+\\.*)?$",
                       "type": "string"
                     }
                   ]
@@ -30731,12 +30731,6 @@
     "constrains/server+server.keda.enabled:t+server.workers": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1server.workers@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1server.keda.enabled:t"
-        },
-        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1server.workers"
@@ -30749,14 +30743,14 @@
                       "not": {
                         "anyOf": [
                           {
-                            "not": {
-                              "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0*)?$"
-                            },
-                            "type": "string"
-                          },
-                          {
                             "exclusiveMaximum": 1,
                             "type": "integer"
+                          },
+                          {
+                            "not": {
+                              "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0+\\.*)?$"
+                            },
+                            "type": "string"
                           }
                         ]
                       }
@@ -30766,6 +30760,12 @@
               }
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1server.workers@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1server.keda.enabled:t"
         }
       ]
     },

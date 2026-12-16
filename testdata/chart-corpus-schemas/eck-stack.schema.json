@@ -3557,6 +3557,9 @@
           "then": {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1eck-fleet-server.enabled+eck-fleet-server.enabled!=true"
+              },
+              {
                 "else": {
                   "else": {
                     "else": {
@@ -3592,9 +3595,6 @@
                     }
                   ]
                 }
-              },
-              {
-                "$ref": "#/definitions/constrains~1eck-fleet-server.enabled+eck-fleet-server.enabled!=true"
               }
             ]
           }
@@ -3625,6 +3625,9 @@
           },
           "then": {
             "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1eck-fleet-server.enabled+eck-fleet-server.enabled!=true"
+              },
               {
                 "else": {
                   "else": {
@@ -3661,9 +3664,6 @@
                     }
                   ]
                 }
-              },
-              {
-                "$ref": "#/definitions/constrains~1eck-fleet-server.enabled+eck-fleet-server.enabled!=true"
               }
             ]
           }
@@ -9664,26 +9664,23 @@
       "description": "Kind is a string value representing the REST resource this object represents.\nServers may infer this from the endpoint the client submits requests to.\nCannot be updated.\nIn CamelCase.\nMore info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
       "type": "string"
     },
-    "constrains/autoOpsRef+autoOpsRef.secretName+autoOpsRef.secretName!=''": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1autoOpsRef.secretName@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1autoOpsRef.secretName"
-        },
-        {
-          "$ref": "#/definitions/constrains~1autoOpsRef.secretName!=''"
-        }
-      ]
-    },
     "constrains/autoOpsRef+autoOpsRef.secretName+autoOpsRef.secretName!=''+enabled!=false": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1enabled!=false"
         },
         {
-          "$ref": "#/definitions/constrains~1autoOpsRef+autoOpsRef.secretName+autoOpsRef.secretName!=''"
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1autoOpsRef.secretName@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1autoOpsRef.secretName"
+            },
+            {
+              "$ref": "#/definitions/constrains~1autoOpsRef.secretName!=''"
+            }
+          ]
         }
       ]
     },
@@ -10159,77 +10156,6 @@
         }
       ]
     },
-    "constrains/clusterRole+clusterRole.labels.'app.kubernetes.io/name'?+3more": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1labels:t@2"
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1clusterRole.labels.'app.kubernetes.io~1name'?+clusterRole.labels:helm-marker-free"
-                },
-                {
-                  "not": {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1clusterRole:t+enabled!=false"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1labels:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1clusterRole.labels:t"
-                      }
-                    ]
-                  }
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?+labels:helm-marker-free"
-                },
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1clusterRole:t+enabled!=false+labels"
-                  }
-                }
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1labels:t"
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1clusterRole.labels.'app.kubernetes.io~1name'?+clusterRole.labels:helm-marker-free"
-                },
-                {
-                  "not": {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1clusterRole.labels:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1clusterRole:t+enabled!=false+labels"
-                      }
-                    ]
-                  }
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
     "constrains/clusterRole+clusterRole.name": {
       "anyOf": [
         {
@@ -10410,6 +10336,77 @@
                       ]
                     }
                   ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/clusterRole+enabled!=false+labels.'app.kubernetes.io/name'?+2more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1labels:t"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?+labels:helm-marker-free"
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1clusterRole:t+enabled!=false+labels"
+                  }
+                }
+              ]
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1clusterRole.labels.'app.kubernetes.io~1name'?+clusterRole.labels:helm-marker-free"
+                },
+                {
+                  "not": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1clusterRole.labels:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1clusterRole:t+enabled!=false+labels"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1labels:t@2"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1clusterRole.labels.'app.kubernetes.io~1name'?+clusterRole.labels:helm-marker-free"
+                },
+                {
+                  "not": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1clusterRole:t+enabled!=false"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1labels:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1clusterRole.labels:t"
+                      }
+                    ]
+                  }
                 }
               ]
             }
@@ -12235,6 +12232,9 @@
     "constrains/clusterRoleBinding+clusterRoleBinding.subjects+clusterRoleBinding.subjects:t": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1clusterRoleBinding.subjects:t"
+        },
+        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1clusterRoleBinding.subjects@2"
@@ -12250,9 +12250,6 @@
               ]
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1clusterRoleBinding.subjects:t"
         }
       ]
     },
@@ -13345,12 +13342,12 @@
       "not": {
         "anyOf": [
           {
-            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-            "type": "string"
-          },
-          {
             "exclusiveMinimum": 0,
             "type": "integer"
+          },
+          {
+            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+            "type": "string"
           }
         ]
       }
@@ -17423,7 +17420,7 @@
             "properties": {
               "eck-autoops-agent-policy": {
                 "not": {
-                  "$ref": "#/definitions/constrains~1resourceSelector+resourceSelector!=''"
+                  "$ref": "#/definitions/constrains~1resourceSelector+resourceSelector!=''@2"
                 }
               }
             }
@@ -24520,37 +24517,8 @@
         }
       ]
     },
-    "constrains/enabled!=false+labels:t+serviceAccount+2more": {
+    "constrains/enabled!=false+labels.'app.kubernetes.io/name'?+labels:helm-marker-free+labels:t+1more": {
       "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1labels:t@2"
-            },
-            {
-              "anyOf": [
-                {
-                  "not": {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.labels:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1enabled!=false"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1labels:t@2"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount.labels.'app.kubernetes.io~1name'?+1more"
-                }
-              ]
-            }
-          ]
-        },
         {
           "allOf": [
             {
@@ -24594,6 +24562,35 @@
                       }
                     ]
                   }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1labels:t@2"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.labels:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1enabled!=false"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1labels:t@2"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.labels.'app.kubernetes.io~1name'?+1more"
                 }
               ]
             }
@@ -25008,6 +25005,22 @@
         }
       ]
     },
+    "constrains/enabled!=false+volumeClaimDeletePolicy!='DeleteOnScaledownAnd...'+2more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1volumeClaimDeletePolicy!='DeleteOnScaledownOnl...'"
+        },
+        {
+          "$ref": "#/definitions/constrains~1volumeClaimDeletePolicy!='DeleteOnScaledownAnd...'"
+        },
+        {
+          "$ref": "#/definitions/constrains~1enabled!=false"
+        },
+        {
+          "$ref": "#/definitions/constrains~1volumeClaimDeletePolicy:t"
+        }
+      ]
+    },
     "constrains/enabled!=false+volumeClaimDeletePolicy+volumeClaimDeletePolicy:t": {
       "allOf": [
         {
@@ -25020,42 +25033,10 @@
           "not": {
             "anyOf": [
               {
-                "not": {
-                  "properties": {
-                    "volumeClaimDeletePolicy": {
-                      "not": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
+                "$ref": "#/definitions/constrains~1volumeClaimDeletePolicy"
               },
               {
-                "allOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "not": {
-                          "properties": {
-                            "volumeClaimDeletePolicy": {
-                              "not": {
-                                "type": "null"
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "properties": {
-                          "volumeClaimDeletePolicy": false
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "type": "object"
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1volumeClaimDeletePolicy@2"
               },
               {
                 "properties": {
@@ -25063,36 +25044,6 @@
                 }
               }
             ]
-          }
-        }
-      ]
-    },
-    "constrains/enabled!=false+volumeClaimDeletePolicy:t+2more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1enabled!=false"
-        },
-        {
-          "$ref": "#/definitions/constrains~1volumeClaimDeletePolicy:t"
-        },
-        {
-          "properties": {
-            "volumeClaimDeletePolicy": {
-              "not": {
-                "anyOf": [
-                  {
-                    "enum": [
-                      "DeleteOnScaledownOnly"
-                    ]
-                  },
-                  {
-                    "enum": [
-                      "DeleteOnScaledownAndClusterDeletion"
-                    ]
-                  }
-                ]
-              }
-            }
           }
         }
       ]
@@ -27708,6 +27659,18 @@
       }
     },
     "constrains/resourceSelector+resourceSelector!=''": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1resourceSelector+resourceSelector!=''@2"
+        },
+        {
+          "properties": {
+            "resourceSelector": false
+          }
+        }
+      ]
+    },
+    "constrains/resourceSelector+resourceSelector!=''@2": {
       "anyOf": [
         {
           "not": {
@@ -30954,6 +30917,25 @@
         }
       ]
     },
+    "constrains/version+volumeClaimDeletePolicy": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1version"
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1volumeClaimDeletePolicy"
+              },
+              {
+                "$ref": "#/definitions/constrains~1volumeClaimDeletePolicy@2"
+              }
+            ]
+          }
+        }
+      ]
+    },
     "constrains/version@10": {
       "properties": {
         "version": {
@@ -31110,11 +31092,71 @@
         }
       }
     },
+    "constrains/volumeClaimDeletePolicy": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "not": {
+                "properties": {
+                  "volumeClaimDeletePolicy": {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "properties": {
+                "volumeClaimDeletePolicy": false
+              }
+            }
+          ]
+        },
+        {
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/volumeClaimDeletePolicy!='DeleteOnScaledownAnd...'": {
+      "properties": {
+        "volumeClaimDeletePolicy": {
+          "not": {
+            "enum": [
+              "DeleteOnScaledownAndClusterDeletion"
+            ]
+          }
+        }
+      }
+    },
+    "constrains/volumeClaimDeletePolicy!='DeleteOnScaledownOnl...'": {
+      "properties": {
+        "volumeClaimDeletePolicy": {
+          "not": {
+            "enum": [
+              "DeleteOnScaledownOnly"
+            ]
+          }
+        }
+      }
+    },
     "constrains/volumeClaimDeletePolicy:t": {
       "not": {
         "properties": {
           "volumeClaimDeletePolicy": {
             "$ref": "#/definitions/constrains~1annotations:helm-marker-free+annotations:t~1not~1:t"
+          }
+        }
+      }
+    },
+    "constrains/volumeClaimDeletePolicy@2": {
+      "not": {
+        "properties": {
+          "volumeClaimDeletePolicy": {
+            "not": {
+              "type": "string"
+            }
           }
         }
       }
@@ -31748,7 +31790,7 @@
         "$ref": "#/definitions/constrains~1clusterRole.rules:helm-marker-free+clusterRole.rules@items.apiGroups+4more"
       }
     },
-    "when/clusterRole+clusterRole.labels.'app.kubernetes.io/name'?+16more/then/nameOverride": {
+    "when/clusterRole+clusterRole.name+clusterRole.name!=null+clusterRole.name=false+14more/then/nameOverride": {
       "if": {
         "allOf": [
           {
@@ -31769,7 +31811,7 @@
                             "$ref": "#/definitions/constrains~1clusterRole+clusterRole.name+clusterRole.name!=null+clusterRole.name=false+1more"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1clusterRole+clusterRole.labels.'app.kubernetes.io~1name'?+3more"
+                            "$ref": "#/definitions/constrains~1clusterRole+enabled!=false+labels.'app.kubernetes.io~1name'?+2more"
                           },
                           {
                             "not": {
@@ -31803,7 +31845,7 @@
                     "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name+serviceAccount.name!=null+3more"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1enabled!=false+labels:t+serviceAccount+2more"
+                    "$ref": "#/definitions/constrains~1enabled!=false+labels.'app.kubernetes.io~1name'?+labels:helm-marker-free+labels:t+1more"
                   }
                 ]
               }
@@ -33512,7 +33554,7 @@
           "$ref": "#/definitions/when~1enabled!=false+extraObjects+extraObjects:helm-no-template-actions+extraObjects:t+1more~1then~1fullnameOverride"
         },
         {
-          "$ref": "#/definitions/when~1clusterRole+clusterRole.labels.'app.kubernetes.io~1name'?+16more~1then~1nameOverride"
+          "$ref": "#/definitions/when~1clusterRole+clusterRole.name+clusterRole.name!=null+clusterRole.name=false+14more~1then~1nameOverride"
         },
         {
           "$ref": "#/definitions/when~1clusterRoleBinding+clusterRoleBinding.name+clusterRoleBinding.name!=null+9more~1then~1clusterRoleBinding+labels"
@@ -35820,46 +35862,14 @@
                     "$ref": "#/definitions/constrains~1autoOpsRef+autoOpsRef.secretName+autoOpsRef.secretName!=''+enabled!=false"
                   },
                   {
-                    "else": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1enabled!=false"
-                        },
-                        {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1version+version!=''"
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "anyOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1autoOpsRef.secretName@2"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1autoOpsRef.secretName"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "type": "object"
-                                }
-                              ]
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1resourceSelector+resourceSelector!=''"
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1autoOpsRef+autoOpsRef.secretName+autoOpsRef.secretName!=''"
-                    },
-                    "then": {
-                      "$ref": "#/definitions/constrains~1enabled!=false"
-                    }
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1enabled!=false"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1resourceSelector+resourceSelector!=''"
+                      }
+                    ]
                   }
                 ]
               }
@@ -35891,16 +35901,7 @@
                 "$ref": "#/definitions/constrains~1enabled!=false+extraObjects+extraObjects:helm-no-template-actions+extraObjects:t"
               },
               {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1resourceSelector+resourceSelector!=''"
-                  },
-                  {
-                    "properties": {
-                      "resourceSelector": false
-                    }
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1resourceSelector+resourceSelector!=''"
               }
             ]
           },
@@ -35981,7 +35982,7 @@
                         "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name+serviceAccount.name!=null+3more@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1enabled!=false+labels:t+serviceAccount+2more"
+                        "$ref": "#/definitions/constrains~1enabled!=false+labels.'app.kubernetes.io~1name'?+labels:helm-marker-free+labels:t+1more"
                       }
                     ]
                   },
@@ -36005,7 +36006,7 @@
                           {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1clusterRole+clusterRole.labels.'app.kubernetes.io~1name'?+3more"
+                                "$ref": "#/definitions/constrains~1clusterRole+enabled!=false+labels.'app.kubernetes.io~1name'?+2more"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1clusterRole+clusterRole.name+clusterRole.name!=null+clusterRole.name=false+2more"
@@ -37919,7 +37920,7 @@
                         "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+fullnameOverride:t+nameOverride"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1enabled!=false+volumeClaimDeletePolicy:t+2more"
+                        "$ref": "#/definitions/constrains~1enabled!=false+volumeClaimDeletePolicy!='DeleteOnScaledownAnd...'+2more"
                       },
                       {
                         "$ref": "#/definitions/constrains~1enabled!=false+volumeClaimDeletePolicy+volumeClaimDeletePolicy:t"
@@ -38371,7 +38372,7 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1enabled!=false+volumeClaimDeletePolicy:t+2more"
+                    "$ref": "#/definitions/constrains~1enabled!=false+volumeClaimDeletePolicy!='DeleteOnScaledownAnd...'+2more"
                   },
                   {
                     "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+fullnameOverride:t+nameOverride+version+1more"
@@ -38380,18 +38381,60 @@
                     "$ref": "#/definitions/constrains~1enabled!=false+volumeClaimDeletePolicy+volumeClaimDeletePolicy:t"
                   },
                   {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1enabled!=false"
-                      },
-                      {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1enabled!=false"
+                    },
+                    "if": {
+                      "not": {
                         "properties": {
                           "nodeSets": {
                             "$ref": "#/definitions/constrains~1annotations:helm-marker-free+annotations:t~1not~1:t"
                           }
                         }
                       }
-                    ]
+                    },
+                    "then": {
+                      "else": {
+                        "$ref": "#/definitions/constrains~1enabled!=false+version+version!=''"
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1volumeClaimDeletePolicy:t"
+                      },
+                      "then": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1enabled!=false"
+                          },
+                          {
+                            "anyOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1version+version!=''"
+                              },
+                              {
+                                "else": {
+                                  "anyOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1volumeClaimDeletePolicy!='DeleteOnScaledownOnl...'"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1version+volumeClaimDeletePolicy"
+                                    }
+                                  ]
+                                },
+                                "if": {
+                                  "not": {
+                                    "$ref": "#/definitions/constrains~1volumeClaimDeletePolicy!='DeleteOnScaledownAnd...'"
+                                  }
+                                },
+                                "then": {
+                                  "$ref": "#/definitions/constrains~1version+volumeClaimDeletePolicy"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
                   }
                 ]
               }
@@ -39931,21 +39974,6 @@
           "$ref": "#/definitions/when~1enabled!=false+fullnameOverride~1then~1fullnameOverride:t"
         },
         {
-          "$ref": "#/definitions/when~1clusterRoleBinding+clusterRoleBinding.labels+19more~1then~1clusterRoleBinding.roleRef.apiGroup@2"
-        },
-        {
-          "$ref": "#/definitions/when~1clusterRoleBinding+clusterRoleBinding.labels+18more~1then~1clusterRoleBinding.roleRef.name@2"
-        },
-        {
-          "$ref": "#/definitions/when~1clusterRole+clusterRole.labels.'app.kubernetes.io~1name'?+16more~1then~1nameOverride"
-        },
-        {
-          "$ref": "#/definitions/when~1clusterRoleBinding+clusterRoleBinding.name+clusterRoleBinding.name!=null+9more~1then~1clusterRoleBinding+labels"
-        },
-        {
-          "$ref": "#/definitions/when~1enabled!=false+serviceAccount:t~1then~1serviceAccount.name"
-        },
-        {
           "not": {
             "anyOf": [
               {
@@ -39956,6 +39984,21 @@
               }
             ]
           }
+        },
+        {
+          "$ref": "#/definitions/when~1clusterRoleBinding+clusterRoleBinding.labels+19more~1then~1clusterRoleBinding.roleRef.apiGroup@2"
+        },
+        {
+          "$ref": "#/definitions/when~1clusterRoleBinding+clusterRoleBinding.labels+18more~1then~1clusterRoleBinding.roleRef.name@2"
+        },
+        {
+          "$ref": "#/definitions/when~1clusterRole+clusterRole.name+clusterRole.name!=null+clusterRole.name=false+14more~1then~1nameOverride"
+        },
+        {
+          "$ref": "#/definitions/when~1clusterRoleBinding+clusterRoleBinding.name+clusterRoleBinding.name!=null+9more~1then~1clusterRoleBinding+labels"
+        },
+        {
+          "$ref": "#/definitions/when~1enabled!=false+serviceAccount:t~1then~1serviceAccount.name"
         },
         {
           "if": {
@@ -41365,9 +41408,6 @@
                   "else": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1enabled!=false"
-                      },
-                      {
                         "anyOf": [
                           {
                             "$ref": "#/definitions/constrains~1version+version!=''"
@@ -41381,6 +41421,9 @@
                             }
                           }
                         ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1enabled!=false"
                       }
                     ]
                   },

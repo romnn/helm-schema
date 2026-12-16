@@ -11179,6 +11179,22 @@
                       {
                         "allOf": [
                           {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "$ref": "#/definitions/when~1tls.certificateRefs!=0+tls.certificateRefs=true~1then~1tls.certificateRefs@3"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "additionalProperties": {
+                                  "$ref": "#/definitions/when~1tls.certificateRefs!=0+tls.certificateRefs=true~1then~1tls.certificateRefs@3"
+                                },
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          {
                             "$ref": "#/definitions/values~1anyOf~1array+object"
                           },
                           {
@@ -11194,22 +11210,6 @@
                                   "$ref": "#/definitions/when~1tls!=0+tls=true~1then~1tls"
                                 },
                                 "type": "object"
-                              }
-                            ]
-                          },
-                          {
-                            "anyOf": [
-                              {
-                                "additionalProperties": {
-                                  "$ref": "#/definitions/when~1tls.certificateRefs!=0+tls.certificateRefs=true~1then~1tls.certificateRefs@3"
-                                },
-                                "type": "object"
-                              },
-                              {
-                                "items": {
-                                  "$ref": "#/definitions/when~1tls.certificateRefs!=0+tls.certificateRefs=true~1then~1tls.certificateRefs@3"
-                                },
-                                "type": "array"
                               }
                             ]
                           },
@@ -12451,6 +12451,9 @@
           "imagePullSecrets": {
             "anyOf": [
               {
+                "$ref": "#/definitions/constrains~1resources!=0+resources.claims@items.name+resources.limits+resources.requests+2more~1anyOf~1not~1:helm-marker-free+not~1anyOf~1=true+array+number+object+string"
+              },
+              {
                 "additionalProperties": false,
                 "description": "PodSpec is a description of a pod.",
                 "properties": {
@@ -12564,9 +12567,6 @@
                   "object",
                   "null"
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources!=0+resources.claims@items.name+resources.limits+resources.requests+2more~1anyOf~1not~1:helm-marker-free+not~1anyOf~1=true+array+number+object+string"
               }
             ]
           }
@@ -23783,12 +23783,12 @@
       "not": {
         "anyOf": [
           {
-            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-            "type": "string"
-          },
-          {
             "exclusiveMinimum": 0,
             "type": "integer"
+          },
+          {
+            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+            "type": "string"
           }
         ]
       }
@@ -24990,14 +24990,14 @@
       "not": {
         "anyOf": [
           {
-            "not": {
-              "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0*)?$"
-            },
-            "type": "string"
-          },
-          {
             "exclusiveMaximum": 1,
             "type": "integer"
+          },
+          {
+            "not": {
+              "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0+\\.*)?$"
+            },
+            "type": "string"
           }
         ]
       }
@@ -32896,11 +32896,6 @@
     "constrains/imagePullSecrets+imagePullSecrets!=0+imagePullSecrets=true+1more": {
       "anyOf": [
         {
-          "not": {
-            "$ref": "#/definitions/constrains~1imagePullSecrets!=0+imagePullSecrets=true+systemRegistryInheritsPullSecrets"
-          }
-        },
-        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1imagePullSecrets!=0+imagePullSecrets=true+systemRegistryInheritsPullSecrets"
@@ -32946,6 +32941,11 @@
               }
             }
           ]
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1imagePullSecrets!=0+imagePullSecrets=true+systemRegistryInheritsPullSecrets"
+          }
         }
       ]
     },
@@ -39222,6 +39222,9 @@
     "constrains/replicas@3": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1replicas@9"
+        },
+        {
           "not": {
             "anyOf": [
               {
@@ -39231,14 +39234,14 @@
                       "not": {
                         "anyOf": [
                           {
-                            "not": {
-                              "pattern": "^-([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0*)?$"
-                            },
-                            "type": "string"
-                          },
-                          {
                             "exclusiveMinimum": -1,
                             "type": "integer"
+                          },
+                          {
+                            "not": {
+                              "pattern": "^-([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20}|0[bB]0*10{63}|0[oO]?0*10{21})(\\.0+\\.*)?$"
+                            },
+                            "type": "string"
                           }
                         ]
                       }
@@ -39253,9 +39256,6 @@
               }
             ]
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1replicas@9"
         }
       ]
     },
@@ -39374,7 +39374,7 @@
             "not": {
               "anyOf": [
                 {
-                  "pattern": "^-([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
+                  "pattern": "^-([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7]|9223372036854775808|0[xX]0*80{15}|0[bB]0*10{63}|0[oO]?0*10{21})(\\.0+\\.*)?$",
                   "type": "string"
                 },
                 {

@@ -2720,463 +2720,6 @@
           {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1rbac.clusterAdministrator:t+rbac.create"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+6more@2"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "not": {
-                                                      "properties": {
-                                                        "rbac": {
-                                                          "properties": {
-                                                            "clusterAdministratorName": {
-                                                              "$ref": "#/definitions/constrains~1configuration+configuration.dataMoverPrepareTimeout+2more~1not~1keywords~1maxItems+maxProperties"
-                                                            }
-                                                          }
-                                                        }
-                                                      }
-                                                    }
-                                                  },
-                                                  {
-                                                    "properties": {
-                                                      "rbac": {
-                                                        "properties": {
-                                                          "clusterAdministratorName": false
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "not": {
-                                                  "properties": {
-                                                    "rbac": {
-                                                      "properties": {
-                                                        "clusterAdministratorName": {
-                                                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+metrics+metrics.scrapeInterval+10more~1not~1allOf~1not~1object+object"
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "not": {
-                                              "properties": {
-                                                "rbac": {
-                                                  "properties": {
-                                                    "clusterAdministratorName": {
-                                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+metrics+metrics.scrapeInterval+10more~1allOf~1not~1allOf~1not~1object+object+not~1anyOf~1array+2more"
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.server+serviceAccount.server.name+1more@2"
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1cleanUpCRDs:t+podSecurityContext+securityContext"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1image+image.imagePullSecrets+image.imagePullSecrets:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1cleanUpCRDs:t"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+6more@2"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1kubectl+kubectl.image+kubectl.image.digest+kubectl.image.repository+1more"
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1kubectl.image.digest+kubectl.image.tag:t"
-                                              },
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1kubectl+kubectl.image+kubectl.image.digest+kubectl.image.digest:t+3more"
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1kubectl+kubectl.image+kubectl.image.digest+kubectl.image.digest:t+3more@2"
-                                                      },
-                                                      {
-                                                        "anyOf": [
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1kubectl+kubectl.image+kubectl.image.digest+kubectl.image.repository+2more@2"
-                                                              },
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1image+image.pullPolicy@2"
-                                                              }
-                                                            ]
-                                                          },
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1kubectl+kubectl.image+kubectl.image.digest+kubectl.image.repository+2more"
-                                                          }
-                                                        ]
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.server+serviceAccount.server.name+1more@2"
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1containerSecurityContext"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbac"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configuration+image"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1configuration@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMaps@2"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.latestJobsCount?"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t@2"
-                          },
-                          {
-                            "not": {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1configuration@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1configMaps@2"
-                                },
-                                {
-                                  "anyOf": [
-                                    {
-                                      "allOf": [
-                                        {
-                                          "not": {
-                                            "properties": {
-                                              "configuration": {
-                                                "properties": {
-                                                  "repositoryMaintenanceJob": {
-                                                    "not": {
-                                                      "type": "object"
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          }
-                                        },
-                                        {
-                                          "anyOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1configuration.uploaderType@2"
-                                            },
-                                            {
-                                              "$ref": "#/definitions/constrains~1configuration.uploaderType@3"
-                                            },
-                                            {
-                                              "not": {
-                                                "$ref": "#/definitions/constrains~1configuration.uploaderType"
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    },
-                                    {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1configMaps"
-                                        },
-                                        {
-                                          "anyOf": [
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1configMaps:t"
-                                                },
-                                                {
-                                                  "anyOf": [
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1configMaps"
-                                                    },
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1configMaps@2"
-                                                    }
-                                                  ]
-                                                }
-                                              ]
-                                            },
-                                            {
-                                              "not": {
-                                                "properties": {
-                                                  "configMaps": {
-                                                    "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.extraEnvVars+3more~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "configMaps": {
-                          "not": {
-                            "type": "null"
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "else": {
-                      "else": {
-                        "allOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.latestJobsCount?"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1configuration.uploaderType@3"
-                                }
-                              }
-                            ]
-                          },
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1configMaps"
-                            }
-                          }
-                        ]
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1configuration+configuration.uploaderType"
-                      },
-                      "then": {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.latestJobsCount?"
-                          },
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1configMaps"
-                            }
-                          }
-                        ]
-                      }
-                    },
-                    "if": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1configMaps:t"
-                        }
-                      ]
-                    },
-                    "then": {
-                      "else": {
-                        "else": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.latestJobsCount?"
-                            },
-                            {
-                              "not": {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1configuration.uploaderType@3"
-                                  }
-                                ]
-                              }
-                            }
-                          ]
-                        },
-                        "if": {
-                          "$ref": "#/definitions/constrains~1configMaps"
-                        },
-                        "then": {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                          }
-                        }
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1configuration+configuration.uploaderType"
-                      },
-                      "then": {
-                        "else": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.latestJobsCount?"
-                            },
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                              }
-                            }
-                          ]
-                        },
-                        "if": {
-                          "$ref": "#/definitions/constrains~1configMaps"
-                        },
-                        "then": {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1configuration+configuration.repositoryMaintenanceJob"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1configMaps"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1cleanUpCRDs:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1kubectl"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1kubectl+kubectl.image"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1cleanUpCRDs:t+podSecurityContext+securityContext"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t@2"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "properties": {
-                      "configMaps": false
-                    }
-                  },
-                  {
-                    "properties": {
-                      "configuration": false
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.extraEnvVars+7more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.extraEnvVars+6more@2"
               },
               {
@@ -3952,6 +3495,463 @@
                     "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.extraEnvVars+4more@3"
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1rbac.clusterAdministrator:t+rbac.create"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+6more@2"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "not": {
+                                                      "properties": {
+                                                        "rbac": {
+                                                          "properties": {
+                                                            "clusterAdministratorName": {
+                                                              "$ref": "#/definitions/constrains~1configuration+configuration.dataMoverPrepareTimeout+2more~1not~1keywords~1maxItems+maxProperties"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  },
+                                                  {
+                                                    "properties": {
+                                                      "rbac": {
+                                                        "properties": {
+                                                          "clusterAdministratorName": false
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "not": {
+                                                  "properties": {
+                                                    "rbac": {
+                                                      "properties": {
+                                                        "clusterAdministratorName": {
+                                                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+metrics+metrics.scrapeInterval+10more~1not~1allOf~1not~1object+object"
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "not": {
+                                              "properties": {
+                                                "rbac": {
+                                                  "properties": {
+                                                    "clusterAdministratorName": {
+                                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+metrics+metrics.scrapeInterval+10more~1allOf~1not~1allOf~1not~1object+object+not~1anyOf~1array+2more"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.server+serviceAccount.server.name+1more@2"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1cleanUpCRDs:t+podSecurityContext+securityContext"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1image+image.imagePullSecrets+image.imagePullSecrets:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1cleanUpCRDs:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+6more@2"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1kubectl+kubectl.image+kubectl.image.digest+kubectl.image.repository+1more"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1kubectl.image.digest+kubectl.image.tag:t"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1kubectl+kubectl.image+kubectl.image.digest+kubectl.image.digest:t+3more"
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1kubectl+kubectl.image+kubectl.image.digest+kubectl.image.digest:t+3more@2"
+                                                      },
+                                                      {
+                                                        "anyOf": [
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1kubectl+kubectl.image+kubectl.image.digest+kubectl.image.repository+2more@2"
+                                                              },
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1image+image.pullPolicy@2"
+                                                              }
+                                                            ]
+                                                          },
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1kubectl+kubectl.image+kubectl.image.digest+kubectl.image.repository+2more"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.server+serviceAccount.server.name+1more@2"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1containerSecurityContext"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1rbac"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configuration+image"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1configuration@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMaps@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.latestJobsCount?"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t@2"
+                          },
+                          {
+                            "not": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1configuration@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1configMaps@2"
+                                },
+                                {
+                                  "anyOf": [
+                                    {
+                                      "allOf": [
+                                        {
+                                          "not": {
+                                            "properties": {
+                                              "configuration": {
+                                                "properties": {
+                                                  "repositoryMaintenanceJob": {
+                                                    "not": {
+                                                      "type": "object"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1configuration.uploaderType@2"
+                                            },
+                                            {
+                                              "$ref": "#/definitions/constrains~1configuration.uploaderType@3"
+                                            },
+                                            {
+                                              "not": {
+                                                "$ref": "#/definitions/constrains~1configuration.uploaderType"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1configMaps"
+                                        },
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1configMaps:t"
+                                                },
+                                                {
+                                                  "anyOf": [
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1configMaps"
+                                                    },
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1configMaps@2"
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "not": {
+                                                "properties": {
+                                                  "configMaps": {
+                                                    "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.extraEnvVars+3more~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "configMaps": {
+                          "not": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "else": {
+                      "else": {
+                        "allOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.latestJobsCount?"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1configuration.uploaderType@3"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1configMaps"
+                            }
+                          }
+                        ]
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1configuration+configuration.uploaderType"
+                      },
+                      "then": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.latestJobsCount?"
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1configMaps"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "if": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1configMaps:t"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "else": {
+                        "else": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.latestJobsCount?"
+                            },
+                            {
+                              "not": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1configuration.uploaderType@3"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1configMaps"
+                        },
+                        "then": {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                          }
+                        }
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1configuration+configuration.uploaderType"
+                      },
+                      "then": {
+                        "else": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.latestJobsCount?"
+                            },
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                              }
+                            }
+                          ]
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1configMaps"
+                        },
+                        "then": {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1configuration+configuration.repositoryMaintenanceJob"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1configMaps"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1cleanUpCRDs:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1kubectl"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1kubectl+kubectl.image"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1cleanUpCRDs:t+podSecurityContext+securityContext"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t@2"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "configMaps": false
+                    }
+                  },
+                  {
+                    "properties": {
+                      "configuration": false
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.extraEnvVars+7more"
               }
             ]
           },
@@ -5486,6 +5486,9 @@
           {
             "anyOf": [
               {
+                "$ref": "#/definitions/constrains~1metrics.enabled:t"
+              },
+              {
                 "allOf": [
                   {
                     "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.extraEnvVars+4more@3"
@@ -5499,9 +5502,6 @@
                     }
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.enabled:t"
               }
             ]
           }
@@ -7304,200 +7304,6 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+6more"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.server.labels.'app.kubernetes.io~1name'?+1more"
-                      },
-                      {
-                        "not": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1serviceAccount.server.labels:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1serviceAccount.server.create:t"
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1upgradeCRDs:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1namespace.labels:t"
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1metrics.service.labels:helm-marker-free"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1metrics.service.labels:t"
-                                  },
-                                  {
-                                    "properties": {
-                                      "metrics": {
-                                        "properties": {
-                                          "service": {
-                                            "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?"
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                ]
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1metrics.service.labels:t"
-                                }
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1metrics.enabled:t"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.extraEnvVars+4more@3"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.repositoryConfigData.global:t+1more"
-                          },
-                          {
-                            "anyOf": [
-                              {
-                                "allOf": [
-                                  {
-                                    "anyOf": [
-                                      {
-                                        "not": {
-                                          "allOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.repositoryConfigData.name"
-                                            },
-                                            {
-                                              "properties": {
-                                                "configuration": {
-                                                  "properties": {
-                                                    "repositoryMaintenanceJob": {
-                                                      "properties": {
-                                                        "repositoryConfigData": {
-                                                          "properties": {
-                                                            "name": {
-                                                              "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.name+credentials.useSecret:t+4more~1allOf~1not~1anyOf~1null,boolean,number+string;pattern-x20+not~1object+1more"
-                                                            }
-                                                          }
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      },
-                                      {
-                                        "allOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.repositoryConfigData+1more"
-                                          },
-                                          {
-                                            "not": {
-                                              "properties": {
-                                                "configuration": {
-                                                  "properties": {
-                                                    "repositoryMaintenanceJob": {
-                                                      "properties": {
-                                                        "repositoryConfigData": {
-                                                          "properties": {
-                                                            "name": {
-                                                              "$ref": "#/definitions/constrains~1configuration+configuration.dataMoverPrepareTimeout+2more~1not~1object@2"
-                                                            }
-                                                          }
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.repositoryConfigData.name:t"
-                                  }
-                                ]
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.repositoryConfigData.name:t"
-                                }
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1rbac.create:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t"
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.extraEnvVars+3more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1credentials+credentials.name+fullnameOverride+fullnameOverride:t+nameOverride+2more"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
                     "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.extraEnvVars+7more"
                   },
                   {
@@ -7668,20 +7474,14 @@
                                   {
                                     "anyOf": [
                                       {
-                                        "$ref": "#/definitions/constrains~1labels+labels:helm-marker-free+nameOverride+nameOverride:t+revisionHistoryLimit"
-                                      },
-                                      {
                                         "allOf": [
                                           {
-                                            "$ref": "#/definitions/constrains~1credentials.useSecret:t@2"
+                                            "$ref": "#/definitions/constrains~1credentials.useSecret:t"
                                           },
                                           {
                                             "anyOf": [
                                               {
                                                 "allOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1containerSecurityContext.readOnlyRootFilesystem:t"
-                                                  },
                                                   {
                                                     "anyOf": [
                                                       {
@@ -7691,10 +7491,10 @@
                                                         "not": {
                                                           "allOf": [
                                                             {
-                                                              "$ref": "#/definitions/constrains~1containerSecurityContext.readOnlyRootFilesystem:t"
+                                                              "$ref": "#/definitions/constrains~1credentials.useSecret:t"
                                                             },
                                                             {
-                                                              "$ref": "#/definitions/constrains~1credentials.useSecret:t@2"
+                                                              "$ref": "#/definitions/constrains~1containerSecurityContext.readOnlyRootFilesystem:t"
                                                             },
                                                             {
                                                               "$ref": "#/definitions/constrains~1extraVolumes+initContainers+labels+podSecurityContext+securityContext+1more"
@@ -7703,6 +7503,9 @@
                                                         }
                                                       }
                                                     ]
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1containerSecurityContext.readOnlyRootFilesystem:t"
                                                   }
                                                 ]
                                               },
@@ -7723,7 +7526,7 @@
                                                               "$ref": "#/definitions/constrains~1containerSecurityContext.readOnlyRootFilesystem:t@2"
                                                             },
                                                             {
-                                                              "$ref": "#/definitions/constrains~1credentials.useSecret:t@2"
+                                                              "$ref": "#/definitions/constrains~1credentials.useSecret:t"
                                                             },
                                                             {
                                                               "$ref": "#/definitions/constrains~1extraVolumes+initContainers+labels+podSecurityContext+securityContext+1more"
@@ -7740,9 +7543,41 @@
                                         ]
                                       },
                                       {
+                                        "$ref": "#/definitions/constrains~1labels+labels:helm-marker-free+nameOverride+nameOverride:t+revisionHistoryLimit"
+                                      },
+                                      {
                                         "allOf": [
                                           {
                                             "anyOf": [
+                                              {
+                                                "allOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1containerSecurityContext.readOnlyRootFilesystem:t"
+                                                  },
+                                                  {
+                                                    "anyOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?+labels:helm-marker-free"
+                                                      },
+                                                      {
+                                                        "not": {
+                                                          "allOf": [
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1containerSecurityContext.readOnlyRootFilesystem:t"
+                                                            },
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1credentials.useSecret:t@2"
+                                                            },
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1extraVolumes+initContainers+labels+podSecurityContext+securityContext+1more"
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              },
                                               {
                                                 "allOf": [
                                                   {
@@ -7760,7 +7595,7 @@
                                                               "$ref": "#/definitions/constrains~1containerSecurityContext.readOnlyRootFilesystem:t@2"
                                                             },
                                                             {
-                                                              "$ref": "#/definitions/constrains~1credentials.useSecret:t"
+                                                              "$ref": "#/definitions/constrains~1credentials.useSecret:t@2"
                                                             },
                                                             {
                                                               "$ref": "#/definitions/constrains~1extraVolumes+initContainers+labels+podSecurityContext+securityContext+1more"
@@ -7769,42 +7604,13 @@
                                                         }
                                                       }
                                                     ]
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "allOf": [
-                                                  {
-                                                    "anyOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?+labels:helm-marker-free"
-                                                      },
-                                                      {
-                                                        "not": {
-                                                          "allOf": [
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1credentials.useSecret:t"
-                                                            },
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1containerSecurityContext.readOnlyRootFilesystem:t"
-                                                            },
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1extraVolumes+initContainers+labels+podSecurityContext+securityContext+1more"
-                                                            }
-                                                          ]
-                                                        }
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1containerSecurityContext.readOnlyRootFilesystem:t"
                                                   }
                                                 ]
                                               }
                                             ]
                                           },
                                           {
-                                            "$ref": "#/definitions/constrains~1credentials.useSecret:t"
+                                            "$ref": "#/definitions/constrains~1credentials.useSecret:t@2"
                                           }
                                         ]
                                       }
@@ -7830,6 +7636,200 @@
                                 "$ref": "#/definitions/constrains~1rbac.clusterAdministrator:t+rbac.create"
                               }
                             ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+6more"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.server.labels.'app.kubernetes.io~1name'?+1more"
+                      },
+                      {
+                        "not": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1serviceAccount.server.labels:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1serviceAccount.server.create:t"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1upgradeCRDs:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1namespace.labels:t"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1metrics.service.labels:helm-marker-free"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1metrics.service.labels:t"
+                                  },
+                                  {
+                                    "properties": {
+                                      "metrics": {
+                                        "properties": {
+                                          "service": {
+                                            "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1metrics.service.labels:t"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1metrics.enabled:t"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.extraEnvVars+4more@3"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.extraEnvVars+3more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1credentials+credentials.name+fullnameOverride+fullnameOverride:t+nameOverride+2more"
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.repositoryConfigData.global:t+1more"
+                          },
+                          {
+                            "anyOf": [
+                              {
+                                "allOf": [
+                                  {
+                                    "anyOf": [
+                                      {
+                                        "not": {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.repositoryConfigData.name"
+                                            },
+                                            {
+                                              "properties": {
+                                                "configuration": {
+                                                  "properties": {
+                                                    "repositoryMaintenanceJob": {
+                                                      "properties": {
+                                                        "repositoryConfigData": {
+                                                          "properties": {
+                                                            "name": {
+                                                              "$ref": "#/definitions/constrains~1credentials+credentials.existingSecret+credentials.name+credentials.useSecret:t+4more~1allOf~1not~1anyOf~1null,boolean,number+string;pattern-x20+not~1object+1more"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.repositoryConfigData+1more"
+                                          },
+                                          {
+                                            "not": {
+                                              "properties": {
+                                                "configuration": {
+                                                  "properties": {
+                                                    "repositoryMaintenanceJob": {
+                                                      "properties": {
+                                                        "repositoryConfigData": {
+                                                          "properties": {
+                                                            "name": {
+                                                              "$ref": "#/definitions/constrains~1configuration+configuration.dataMoverPrepareTimeout+2more~1not~1object@2"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.repositoryConfigData.name:t"
+                                  }
+                                ]
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1configuration.repositoryMaintenanceJob.repositoryConfigData.name:t"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1rbac.create:t"
                           },
                           {
                             "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t"
@@ -18981,12 +18981,12 @@
       "not": {
         "anyOf": [
           {
-            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-            "type": "string"
-          },
-          {
             "exclusiveMinimum": 0,
             "type": "integer"
+          },
+          {
+            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+            "type": "string"
           }
         ]
       }

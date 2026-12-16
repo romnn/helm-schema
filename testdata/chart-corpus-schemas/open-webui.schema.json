@@ -1186,6 +1186,60 @@
                   {
                     "not": {
                       "properties": {
+                        "ingress": {
+                          "not": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "ingress": false
+                    }
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1commonEnvVars+enableOpenaiApi+extraEnvFrom+extraEnvVars+extraLabels+38more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonEnvVars+enableOpenaiApi+extraEnvFrom+extraEnvVars+extraLabels+35more@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonEnvVars+enableOpenaiApi+extraEnvFrom+extraEnvVars+extraLabels+37more@6"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1commonEnvVars+enableOpenaiApi+extraEnvFrom+extraEnvVars+extraLabels+36more@5"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1commonEnvVars+enableOpenaiApi+extraEnvFrom+extraEnvVars+extraLabels+37more"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
                         "sso": {
                           "not": {
                             "properties": {
@@ -1232,6 +1286,425 @@
               },
               {
                 "$ref": "#/definitions/constrains~1sso+sso.oidc.clientExistingSecret:t+sso.oidc.enabled"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonEnvVars+enableOpenaiApi+extraEnvFrom+extraEnvVars+extraLabels+22more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1route"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1service"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
+                  },
+                  {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1service+service.type@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1service.type"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1route.enabled:t+route.httpsRedirect"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1route"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1route.redirect?"
+                              },
+                              {
+                                "not": {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1route.redirect?"
+                                    },
+                                    {
+                                      "properties": {
+                                        "route": {
+                                          "properties": {
+                                            "redirect": {
+                                              "not": {
+                                                "type": "null"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1serviceAccount.enable:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=true+5more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1serviceAccount.create+serviceAccount.enable+serviceAccount.name:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1serviceAccount.create+serviceAccount.enable:t@2"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "not": {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1group-0"
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1serviceAccount.enable:t"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceAccount.name:t@4"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@2"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+1more@2"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-template-marker-free+service.labels:t"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1service+service.type+service.type:t"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1service+service.annotations+service.annotations:helm-marker-free+1more"
+                                              },
+                                              {
+                                                "not": {
+                                                  "$ref": "#/definitions/constrains~1service.annotations"
+                                                }
+                                              },
+                                              {
+                                                "properties": {
+                                                  "service": {
+                                                    "$ref": "#/definitions/constrains~1annotations@4"
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1service+service.type+service.type!=true+service.type:t+service.type=false"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1service+service.port"
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1service+service.port+service.port=false+service.port=true"
+                                                      },
+                                                      {
+                                                        "anyOf": [
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP:t+service.type!=ClusterIP"
+                                                              },
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1service.type!=LoadBalancer"
+                                                              },
+                                                              {
+                                                                "not": {
+                                                                  "anyOf": [
+                                                                    {
+                                                                      "allOf": [
+                                                                        {
+                                                                          "anyOf": [
+                                                                            {
+                                                                              "allOf": [
+                                                                                {
+                                                                                  "not": {
+                                                                                    "properties": {
+                                                                                      "service": {
+                                                                                        "properties": {
+                                                                                          "loadBalancerIP": false
+                                                                                        }
+                                                                                      }
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                {
+                                                                                  "properties": {
+                                                                                    "service": {
+                                                                                      "properties": {
+                                                                                        "loadBalancerIP": {
+                                                                                          "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1keywords~1maxItems+maxProperties"
+                                                                                        }
+                                                                                      }
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              ]
+                                                                            },
+                                                                            {
+                                                                              "properties": {
+                                                                                "service": {
+                                                                                  "properties": {
+                                                                                    "loadBalancerIP": {
+                                                                                      "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1allOf~1not~1object+object"
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "properties": {
+                                                                            "service": {
+                                                                              "properties": {
+                                                                                "loadBalancerIP": {
+                                                                                  "$ref": "#/definitions/values~1allOf~1allOf~1allOf~1not~1allOf~1not~1object+object+not~1anyOf~1array+2more+2more"
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      ]
+                                                                    },
+                                                                    {
+                                                                      "properties": {
+                                                                        "service": {
+                                                                          "properties": {
+                                                                            "loadBalancerIP": {
+                                                                              "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+26more~1not~1:t"
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              }
+                                                            ]
+                                                          },
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1service.clusterIP:t"
+                                                              },
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1service.type!=ClusterIP"
+                                                              },
+                                                              {
+                                                                "anyOf": [
+                                                                  {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1service+service.clusterIP"
+                                                                      },
+                                                                      {
+                                                                        "not": {
+                                                                          "properties": {
+                                                                            "service": {
+                                                                              "properties": {
+                                                                                "clusterIP": {
+                                                                                  "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1allOf~1not~1object+object"
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    ]
+                                                                  },
+                                                                  {
+                                                                    "not": {
+                                                                      "properties": {
+                                                                        "service": {
+                                                                          "properties": {
+                                                                            "clusterIP": {
+                                                                              "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1allOf~1allOf~1not~1allOf~1not~1object+object+not~1anyOf~1array+2more"
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                ]
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1service.labels:t"
+                                      },
+                                      {
+                                        "not": {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1service.labels"
+                                            },
+                                            {
+                                              "anyOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1service+service.labels@2"
+                                                },
+                                                {
+                                                  "not": {
+                                                    "properties": {
+                                                      "service": {
+                                                        "$ref": "#/definitions/constrains~1labels"
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-template-marker-free"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.annotations"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.annotations+2more@2"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.automountServiceAccountToken@2"
+                                  },
+                                  {
+                                    "not": {
+                                      "properties": {
+                                        "serviceAccount": {
+                                          "properties": {
+                                            "automountServiceAccountToken": {
+                                              "$ref": "#/definitions/constrains~1service.ipFamilyPolicy~1allOf~1not~1string;pattern-x20-x5b+not~1string;pattern-x20-x7b"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=true+6more"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+namespaceOverride+namespaceOverride=false+1more"
+                      }
+                    ]
+                  }
+                ]
               }
             ]
           },
@@ -1335,15 +1808,6 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1websocket"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1persistence+persistence.enabled:t+persistence.existingClaim+persistence.provider"
-                  },
-                  {
                     "allOf": [
                       {
                         "$ref": "#/definitions/constrains~1websocket.enabled:t"
@@ -1412,9 +1876,6 @@
                                     "allOf": [
                                       {
                                         "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
-                                          },
                                           {
                                             "allOf": [
                                               {
@@ -2073,6 +2534,9 @@
                                                 ]
                                               }
                                             ]
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
                                           }
                                         ]
                                       },
@@ -2152,6 +2616,15 @@
                         ]
                       }
                     ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1websocket"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1service"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1persistence+persistence.enabled:t+persistence.existingClaim+persistence.provider"
                   }
                 ]
               }
@@ -2787,425 +3260,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1commonEnvVars+enableOpenaiApi+extraEnvFrom+extraEnvVars+extraLabels+22more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1route"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
-                  },
-                  {
-                    "not": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1service+service.type@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1service.type"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1route.enabled:t+route.httpsRedirect"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1route"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1route.redirect?"
-                              },
-                              {
-                                "not": {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1route.redirect?"
-                                    },
-                                    {
-                                      "properties": {
-                                        "route": {
-                                          "properties": {
-                                            "redirect": {
-                                              "not": {
-                                                "type": "null"
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.annotations"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.annotations+2more@2"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.automountServiceAccountToken@2"
-                                  },
-                                  {
-                                    "not": {
-                                      "properties": {
-                                        "serviceAccount": {
-                                          "properties": {
-                                            "automountServiceAccountToken": {
-                                              "$ref": "#/definitions/constrains~1service.ipFamilyPolicy~1allOf~1not~1string;pattern-x20-x5b+not~1string;pattern-x20-x7b"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=true+6more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+1more@2"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-template-marker-free+service.labels:t"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1service+service.type+service.type:t"
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1service+service.annotations+service.annotations:helm-marker-free+1more"
-                                              },
-                                              {
-                                                "not": {
-                                                  "$ref": "#/definitions/constrains~1service.annotations"
-                                                }
-                                              },
-                                              {
-                                                "properties": {
-                                                  "service": {
-                                                    "$ref": "#/definitions/constrains~1annotations@4"
-                                                  }
-                                                }
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1service+service.type+service.type!=true+service.type:t+service.type=false"
-                                              },
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1service+service.port"
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1service+service.port+service.port=false+service.port=true"
-                                                      },
-                                                      {
-                                                        "anyOf": [
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP:t+service.type!=ClusterIP"
-                                                              },
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1service.type!=LoadBalancer"
-                                                              },
-                                                              {
-                                                                "not": {
-                                                                  "anyOf": [
-                                                                    {
-                                                                      "allOf": [
-                                                                        {
-                                                                          "anyOf": [
-                                                                            {
-                                                                              "allOf": [
-                                                                                {
-                                                                                  "not": {
-                                                                                    "properties": {
-                                                                                      "service": {
-                                                                                        "properties": {
-                                                                                          "loadBalancerIP": false
-                                                                                        }
-                                                                                      }
-                                                                                    }
-                                                                                  }
-                                                                                },
-                                                                                {
-                                                                                  "properties": {
-                                                                                    "service": {
-                                                                                      "properties": {
-                                                                                        "loadBalancerIP": {
-                                                                                          "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1keywords~1maxItems+maxProperties"
-                                                                                        }
-                                                                                      }
-                                                                                    }
-                                                                                  }
-                                                                                }
-                                                                              ]
-                                                                            },
-                                                                            {
-                                                                              "properties": {
-                                                                                "service": {
-                                                                                  "properties": {
-                                                                                    "loadBalancerIP": {
-                                                                                      "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1allOf~1not~1object+object"
-                                                                                    }
-                                                                                  }
-                                                                                }
-                                                                              }
-                                                                            }
-                                                                          ]
-                                                                        },
-                                                                        {
-                                                                          "properties": {
-                                                                            "service": {
-                                                                              "properties": {
-                                                                                "loadBalancerIP": {
-                                                                                  "$ref": "#/definitions/values~1allOf~1allOf~1allOf~1not~1allOf~1not~1object+object+not~1anyOf~1array+2more+2more"
-                                                                                }
-                                                                              }
-                                                                            }
-                                                                          }
-                                                                        }
-                                                                      ]
-                                                                    },
-                                                                    {
-                                                                      "properties": {
-                                                                        "service": {
-                                                                          "properties": {
-                                                                            "loadBalancerIP": {
-                                                                              "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+26more~1not~1:t"
-                                                                            }
-                                                                          }
-                                                                        }
-                                                                      }
-                                                                    }
-                                                                  ]
-                                                                }
-                                                              }
-                                                            ]
-                                                          },
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1service.clusterIP:t"
-                                                              },
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1service.type!=ClusterIP"
-                                                              },
-                                                              {
-                                                                "anyOf": [
-                                                                  {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1service+service.clusterIP"
-                                                                      },
-                                                                      {
-                                                                        "not": {
-                                                                          "properties": {
-                                                                            "service": {
-                                                                              "properties": {
-                                                                                "clusterIP": {
-                                                                                  "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1allOf~1not~1object+object"
-                                                                                }
-                                                                              }
-                                                                            }
-                                                                          }
-                                                                        }
-                                                                      }
-                                                                    ]
-                                                                  },
-                                                                  {
-                                                                    "not": {
-                                                                      "properties": {
-                                                                        "service": {
-                                                                          "properties": {
-                                                                            "clusterIP": {
-                                                                              "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1allOf~1allOf~1not~1allOf~1not~1object+object+not~1anyOf~1array+2more"
-                                                                            }
-                                                                          }
-                                                                        }
-                                                                      }
-                                                                    }
-                                                                  }
-                                                                ]
-                                                              }
-                                                            ]
-                                                          }
-                                                        ]
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1service.labels:t"
-                                      },
-                                      {
-                                        "not": {
-                                          "allOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1service.labels"
-                                            },
-                                            {
-                                              "anyOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1service+service.labels@2"
-                                                },
-                                                {
-                                                  "not": {
-                                                    "properties": {
-                                                      "service": {
-                                                        "$ref": "#/definitions/constrains~1labels"
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-template-marker-free"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+namespaceOverride+namespaceOverride=false+1more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1serviceAccount.enable:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=true+5more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1serviceAccount.create+serviceAccount.enable+serviceAccount.name:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1serviceAccount.create+serviceAccount.enable:t@2"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "not": {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1group-0"
-                                        },
-                                        {
-                                          "$ref": "#/definitions/constrains~1serviceAccount.enable:t"
-                                        }
-                                      ]
-                                    }
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1serviceAccount.name:t@4"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@2"
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1persistence.enabled:t"
               },
               {
@@ -3308,60 +3362,6 @@
                 }
               ]
             }
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1commonEnvVars+enableOpenaiApi+extraEnvFrom+extraEnvVars+extraLabels+38more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonEnvVars+enableOpenaiApi+extraEnvFrom+extraEnvVars+extraLabels+35more@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonEnvVars+enableOpenaiApi+extraEnvFrom+extraEnvVars+extraLabels+37more@6"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1commonEnvVars+enableOpenaiApi+extraEnvFrom+extraEnvVars+extraLabels+36more@5"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1commonEnvVars+enableOpenaiApi+extraEnvFrom+extraEnvVars+extraLabels+37more"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "ingress": {
-                          "not": {
-                            "type": "null"
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "ingress": false
-                    }
-                  }
-                ]
-              }
-            ]
           },
           {
             "allOf": [
@@ -7440,12 +7440,142 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1ollama+ollama.enabled!=false+ollama.fullnameOverride+ollama.fullnameOverride:t+6more"
-          },
-          {
             "anyOf": [
               {
                 "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "not": {
+                          "properties": {
+                            "ollama": {
+                              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free@2"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "properties": {
+                          "ollama": {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1service.labels:t"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1ollama.nameOverride+ollama.nameOverride:t"
+                  },
+                  {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1ollama.knative.enabled:t"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "not": {
+                                "properties": {
+                                  "ollama": {
+                                    "$ref": "#/definitions/constrains~1service.type@2"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "allOf": [
+                                    {
+                                      "not": {
+                                        "properties": {
+                                          "ollama": {
+                                            "$ref": "#/definitions/constrains~1service.type@2"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "properties": {
+                                        "ollama": {
+                                          "$ref": "#/definitions/constrains~1service.type@11"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "properties": {
+                                    "ollama": {
+                                      "$ref": "#/definitions/constrains~1service.type@9"
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "properties": {
+                                "ollama": {
+                                  "$ref": "#/definitions/constrains~1service+service.type+service.type!=true+service.type=false@2"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "not": {
+                          "properties": {
+                            "ollama": {
+                              "anyOf": [
+                                {
+                                  "allOf": [
+                                    {
+                                      "not": {
+                                        "$ref": "#/definitions/constrains~1httpRoute+httpRoute.labels"
+                                      }
+                                    },
+                                    {
+                                      "properties": {
+                                        "httpRoute": {
+                                          "$ref": "#/definitions/constrains~1labels:helm-marker-free"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "not": {
+                                    "$ref": "#/definitions/constrains~1httpRoute.labels"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "properties": {
+                          "ollama": {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1httpRoute.labels:t"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
                   {
                     "anyOf": [
                       {
@@ -7608,50 +7738,6 @@
                     "$ref": "#/definitions/constrains~1ollama.httpRoute.enabled:t"
                   },
                   {
-                    "anyOf": [
-                      {
-                        "not": {
-                          "properties": {
-                            "ollama": {
-                              "anyOf": [
-                                {
-                                  "not": {
-                                    "$ref": "#/definitions/constrains~1httpRoute.labels"
-                                  }
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "not": {
-                                        "$ref": "#/definitions/constrains~1httpRoute+httpRoute.labels"
-                                      }
-                                    },
-                                    {
-                                      "properties": {
-                                        "httpRoute": {
-                                          "$ref": "#/definitions/constrains~1labels:helm-marker-free"
-                                        }
-                                      }
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "properties": {
-                          "ollama": {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1httpRoute.labels:t"
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
                     "properties": {
                       "ollama": {
                         "$ref": "#/definitions/constrains~1httpRoute.rules:t"
@@ -7659,97 +7745,11 @@
                     }
                   }
                 ]
-              },
-              {
-                "allOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "not": {
-                          "properties": {
-                            "ollama": {
-                              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free@2"
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "properties": {
-                          "ollama": {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1service.labels:t"
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1ollama.nameOverride+ollama.nameOverride:t"
-                  },
-                  {
-                    "not": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1ollama.knative.enabled:t"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "not": {
-                                "properties": {
-                                  "ollama": {
-                                    "$ref": "#/definitions/constrains~1service.type@2"
-                                  }
-                                }
-                              }
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "allOf": [
-                                    {
-                                      "not": {
-                                        "properties": {
-                                          "ollama": {
-                                            "$ref": "#/definitions/constrains~1service.type@2"
-                                          }
-                                        }
-                                      }
-                                    },
-                                    {
-                                      "properties": {
-                                        "ollama": {
-                                          "$ref": "#/definitions/constrains~1service.type@11"
-                                        }
-                                      }
-                                    }
-                                  ]
-                                },
-                                {
-                                  "properties": {
-                                    "ollama": {
-                                      "$ref": "#/definitions/constrains~1service.type@9"
-                                    }
-                                  }
-                                }
-                              ]
-                            },
-                            {
-                              "properties": {
-                                "ollama": {
-                                  "$ref": "#/definitions/constrains~1service+service.type+service.type!=true+service.type=false@2"
-                                }
-                              }
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  }
-                ]
               }
             ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1ollama+ollama.enabled!=false+ollama.fullnameOverride+ollama.fullnameOverride:t+6more"
           }
         ]
       },
@@ -8353,6 +8353,18 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1ollama+ollama.enabled!=false+ollama.fullnameOverride+ollama.fullnameOverride:t+6more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ollama.gateway.enabled+ollama.nameOverride+ollama.nameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ollama.gateway.listener:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ollama.gateway+ollama.gateway.labels+ollama.gateway.labels:helm-marker-free+1more"
+          },
+          {
             "not": {
               "allOf": [
                 {
@@ -8433,18 +8445,6 @@
                 }
               ]
             }
-          },
-          {
-            "$ref": "#/definitions/constrains~1ollama+ollama.enabled!=false+ollama.fullnameOverride+ollama.fullnameOverride:t+6more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ollama.gateway.enabled+ollama.nameOverride+ollama.nameOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ollama.gateway.listener:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ollama.gateway+ollama.gateway.labels+ollama.gateway.labels:helm-marker-free+1more"
           }
         ]
       },
@@ -9754,72 +9754,6 @@
             "$ref": "#/definitions/constrains~1pipelines+pipelines.enabled!=false+pipelines.fullnameOverride+7more"
           },
           {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1pipelines.serviceAccount.automountServiceAccountToken:t"
-                  },
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "anyOf": [
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1pipelines.serviceAccount.automountServiceAccountToken"
-                                },
-                                {
-                                  "properties": {
-                                    "pipelines": {
-                                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@6"
-                                    }
-                                  }
-                                }
-                              ]
-                            },
-                            {
-                              "properties": {
-                                "pipelines": {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@5"
-                                }
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1pipelines.serviceAccount.automountServiceAccountToken"
-                        },
-                        {
-                          "properties": {
-                            "pipelines": {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@4"
-                                },
-                                {
-                                  "not": {
-                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.automountServiceAccountToken"
-                                  }
-                                }
-                              ]
-                            }
-                          }
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1pipelines.serviceAccount.automountServiceAccountToken:t"
-                }
-              }
-            ]
-          },
-          {
             "not": {
               "anyOf": [
                 {
@@ -10711,6 +10645,72 @@
               {
                 "allOf": [
                   {
+                    "$ref": "#/definitions/constrains~1pipelines.serviceAccount.automountServiceAccountToken:t"
+                  },
+                  {
+                    "not": {
+                      "allOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1pipelines.serviceAccount.automountServiceAccountToken"
+                                },
+                                {
+                                  "properties": {
+                                    "pipelines": {
+                                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@6"
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "properties": {
+                                "pipelines": {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@5"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1pipelines.serviceAccount.automountServiceAccountToken"
+                        },
+                        {
+                          "properties": {
+                            "pipelines": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@4"
+                                },
+                                {
+                                  "not": {
+                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.automountServiceAccountToken"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1pipelines.serviceAccount.automountServiceAccountToken:t"
+                }
+              }
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
                     "anyOf": [
                       {
                         "not": {
@@ -11056,11 +11056,6 @@
             "$ref": "#/definitions/constrains~1pipelines.persistence.enabled:t"
           },
           {
-            "not": {
-              "$ref": "#/definitions/constrains~1pipelines.persistence.existingClaim:t"
-            }
-          },
-          {
             "anyOf": [
               {
                 "allOf": [
@@ -11124,6 +11119,11 @@
                 }
               }
             ]
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1pipelines.persistence.existingClaim:t"
+            }
           }
         ]
       },
@@ -11830,12 +11830,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1route+route.apiVersion+route.enabled:t+route.extraLabels+2more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=true+4more"
-          },
-          {
             "anyOf": [
               {
                 "allOf": [
@@ -11872,6 +11866,9 @@
                         },
                         {
                           "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1route.redirect.parentRefs:t"
+                            },
                             {
                               "anyOf": [
                                 {
@@ -11916,9 +11913,6 @@
                                   ]
                                 }
                               ]
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1route.redirect.parentRefs:t"
                             }
                           ]
                         }
@@ -11928,6 +11922,12 @@
                 ]
               }
             ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1route+route.apiVersion+route.enabled:t+route.extraLabels+2more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=true+4more"
           }
         ]
       },
@@ -13160,6 +13160,9 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1terminals+terminals.enabled!=false+terminals.fullnameOverride+9more"
+          },
+          {
             "not": {
               "allOf": [
                 {
@@ -13220,9 +13223,6 @@
                 }
               ]
             }
-          },
-          {
-            "$ref": "#/definitions/constrains~1terminals+terminals.enabled!=false+terminals.fullnameOverride+9more"
           }
         ]
       },
@@ -17924,16 +17924,7 @@
           "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+gateway.enabled:t+httpRoute+httpRoute.rules+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+gateway.enabled+httpRoute+httpRoute.parentRefs+3more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+ingress+ingress.hosts+ingress.tls+6more"
-        },
-        {
           "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+fullnameOverride:t+nameOverride+2more"
-            },
             {
               "anyOf": [
                 {
@@ -17978,8 +17969,17 @@
                   ]
                 }
               ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+fullnameOverride:t+nameOverride+2more"
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+gateway.enabled+httpRoute+httpRoute.parentRefs+3more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+ingress+ingress.hosts+ingress.tls+6more"
         }
       ]
     },
@@ -27368,9 +27368,6 @@
           "$ref": "#/definitions/constrains~1orchestrator+orchestrator.service+orchestrator.service.type+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+fullnameOverride:t+nameOverride+2more"
-        },
-        {
           "anyOf": [
             {
               "$ref": "#/definitions/constrains~1orchestrator.service+orchestrator.service.port"
@@ -27410,6 +27407,9 @@
               }
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+fullnameOverride:t+nameOverride+2more"
         }
       ]
     },
@@ -28066,10 +28066,10 @@
             {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1gateway.enabled:t+httpRoute"
+                  "$ref": "#/definitions/constrains~1gateway.enabled:t+httpRoute@2"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1gateway.enabled:t+httpRoute@2"
+                  "$ref": "#/definitions/constrains~1gateway.enabled:t+httpRoute"
                 }
               ]
             },
@@ -29793,35 +29793,8 @@
         }
       ]
     },
-    "constrains/fullnameOverride+gateway+gateway.enabled:t+gateway.name+httpRoute+5more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1gateway.enabled:t+httpRoute@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.name+httpRoute+httpRoute.labels+5more"
-        }
-      ]
-    },
-    "constrains/fullnameOverride+gateway+gateway.enabled:t+gateway.name+httpRoute.parentRefs+3more": {
+    "constrains/fullnameOverride+gateway+gateway.enabled+gateway.name+httpRoute.parentRefs+4more": {
       "anyOf": [
-        {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1gateway.enabled:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.enabled:t+gateway.name+nameOverride+2more"
-                }
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            }
-          ]
-        },
         {
           "allOf": [
             {
@@ -29838,6 +29811,33 @@
               ]
             }
           ]
+        },
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1gateway.enabled:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.enabled:t+gateway.name+nameOverride+2more"
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/fullnameOverride+gateway+gateway.enabled:t+gateway.name+httpRoute+5more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1gateway.enabled:t+httpRoute@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.name+httpRoute+httpRoute.labels+5more"
         }
       ]
     },
@@ -29944,7 +29944,7 @@
               "$ref": "#/definitions/constrains~1httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+httpRoute.rules:t"
             },
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.enabled:t+gateway.name+httpRoute.parentRefs+3more"
+              "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.enabled+gateway.name+httpRoute.parentRefs+4more"
             }
           ]
         }
@@ -30087,39 +30087,6 @@
     "constrains/fullnameOverride+image+image.repository+image.repository!=false+12more": {
       "allOf": [
         {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1image+image.repository"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=true@2"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1image.repository"
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1image+image.repository@2"
-                },
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1image.repository@3"
-                  }
-                }
-              ]
-            }
-          ]
-        },
-        {
           "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=true+5more@2"
         },
         {
@@ -30166,6 +30133,39 @@
                       ]
                     }
                   ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=true@2"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1image.repository"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1image+image.repository@2"
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1image.repository@3"
+                  }
                 }
               ]
             }
@@ -30950,6 +30950,9 @@
     "constrains/gateway+gateway.className+gateway.enabled+gateway.labels+3more": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1gateway+gateway.enabled+gateway.labels+gateway.labels:helm-marker-free+2more"
+        },
+        {
           "anyOf": [
             {
               "$ref": "#/definitions/constrains~1gateway+gateway.className"
@@ -30991,9 +30994,6 @@
               ]
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1gateway+gateway.enabled+gateway.labels+gateway.labels:helm-marker-free+2more"
         }
       ]
     },
@@ -31656,9 +31656,6 @@
           "not": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1httpRoute.labels"
-              },
-              {
                 "anyOf": [
                   {
                     "not": {
@@ -31682,6 +31679,9 @@
                     }
                   }
                 ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1httpRoute.labels"
               }
             ]
           }
@@ -31787,12 +31787,12 @@
       "not": {
         "anyOf": [
           {
-            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-            "type": "string"
-          },
-          {
             "exclusiveMinimum": 0,
             "type": "integer"
+          },
+          {
+            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+            "type": "string"
           }
         ]
       }
@@ -36635,16 +36635,26 @@
                         {
                           "anyOf": [
                             {
-                              "items": {
-                                "$ref": "#/definitions/constrains~1paths"
-                              },
-                              "type": "array"
-                            },
-                            {
                               "additionalProperties": {
-                                "$ref": "#/definitions/constrains~1paths"
+                                "properties": {
+                                  "paths": {
+                                    "$ref": "#/definitions/constrains~1ingress.hosts@*.paths+ingress.hosts@items.paths~1array,integer,null,object"
+                                  }
+                                },
+                                "type": "object"
                               },
                               "type": "object"
+                            },
+                            {
+                              "items": {
+                                "properties": {
+                                  "paths": {
+                                    "$ref": "#/definitions/constrains~1ingress.hosts@*.paths+ingress.hosts@items.paths~1array,integer,null,object"
+                                  }
+                                },
+                                "type": "object"
+                              },
+                              "type": "array"
                             }
                           ]
                         },
@@ -36652,23 +36662,13 @@
                           "anyOf": [
                             {
                               "additionalProperties": {
-                                "properties": {
-                                  "paths": {
-                                    "$ref": "#/definitions/constrains~1ingress.hosts@*.paths+ingress.hosts@items.paths~1array,integer,null,object"
-                                  }
-                                },
-                                "type": "object"
+                                "$ref": "#/definitions/constrains~1paths"
                               },
                               "type": "object"
                             },
                             {
                               "items": {
-                                "properties": {
-                                  "paths": {
-                                    "$ref": "#/definitions/constrains~1ingress.hosts@*.paths+ingress.hosts@items.paths~1array,integer,null,object"
-                                  }
-                                },
-                                "type": "object"
+                                "$ref": "#/definitions/constrains~1paths"
                               },
                               "type": "array"
                             }
@@ -41258,6 +41258,23 @@
     "constrains/persistence+persistence.accessModes+persistence.accessModes:t": {
       "anyOf": [
         {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1persistence.accessModes@2"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1persistence.accessModes:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1persistence.accessModes@6"
+                }
+              ]
+            }
+          ]
+        },
+        {
           "$ref": "#/definitions/constrains~1persistence.accessModes@6"
         },
         {
@@ -41278,23 +41295,6 @@
               }
             ]
           }
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1persistence.accessModes@2"
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1persistence.accessModes:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1persistence.accessModes@6"
-                }
-              ]
-            }
-          ]
         }
       ]
     },
@@ -45434,6 +45434,9 @@
           "not": {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1service.labels"
+              },
+              {
                 "anyOf": [
                   {
                     "$ref": "#/definitions/constrains~1service+service.labels"
@@ -45457,9 +45460,6 @@
                     }
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labels"
               }
             ]
           }
@@ -45508,11 +45508,6 @@
     "constrains/service+service.labels+service.labels:helm-marker-free@2": {
       "anyOf": [
         {
-          "not": {
-            "$ref": "#/definitions/constrains~1service.labels"
-          }
-        },
-        {
           "allOf": [
             {
               "not": {
@@ -45527,6 +45522,11 @@
               }
             }
           ]
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1service.labels"
+          }
         }
       ]
     },
@@ -47117,6 +47117,11 @@
         {
           "allOf": [
             {
+              "not": {
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken:t"
+              }
+            },
+            {
               "anyOf": [
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.automountServiceAccountToken"
@@ -47148,11 +47153,6 @@
                   }
                 }
               ]
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken:t"
-              }
             }
           ]
         }
@@ -55683,18 +55683,6 @@
     "ollama": {
       "allOf": [
         {
-          "$ref": "#/definitions/when~1enabled!=false+serviceAccount.create:t+serviceAccount.name~1then~1serviceAccount.name"
-        },
-        {
-          "$ref": "#/definitions/when~1enabled!=false+serviceAccount.create:t+serviceAccount.name~1then~1serviceAccount.name@2"
-        },
-        {
-          "$ref": "#/definitions/when~1enabled!=false+serviceAccount.create:t~1then~1serviceAccount.name"
-        },
-        {
-          "$ref": "#/definitions/when~1enabled!=false+fullnameOverride+ingress+ingress.enabled+ingress.hosts+8more~1then~1ingress.className"
-        },
-        {
           "not": {
             "anyOf": [
               {
@@ -55725,6 +55713,30 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1enabled!=false+knative.enabled:t@2"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1enabled!=false+extraObjects+initContainers+3more@2"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1enabled!=false+knative+ollama+ollama.gpu+ollama.gpu.enabled:t+ollama.gpu.type"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1enabled!=false+knative.enabled:t"
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
               },
@@ -56682,30 +56694,6 @@
                 ]
               },
               {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1enabled!=false+extraObjects+initContainers+3more@2"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1enabled!=false+knative+ollama+ollama.gpu+ollama.gpu.enabled:t+ollama.gpu.type"
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1enabled!=false+knative.enabled:t"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
                 "else": {
                   "allOf": [
                     {
@@ -56761,9 +56749,6 @@
                       "then": {
                         "allOf": [
                           {
-                            "$ref": "#/definitions/constrains~1enabled!=false"
-                          },
-                          {
                             "anyOf": [
                               {
                                 "$ref": "#/definitions/constrains~1gateway+gateway.className@2"
@@ -56790,6 +56775,9 @@
                                 }
                               }
                             ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1enabled!=false"
                           }
                         ]
                       }
@@ -56807,6 +56795,18 @@
               }
             ]
           }
+        },
+        {
+          "$ref": "#/definitions/when~1enabled!=false+serviceAccount.create:t+serviceAccount.name~1then~1serviceAccount.name"
+        },
+        {
+          "$ref": "#/definitions/when~1enabled!=false+serviceAccount.create:t+serviceAccount.name~1then~1serviceAccount.name@2"
+        },
+        {
+          "$ref": "#/definitions/when~1enabled!=false+serviceAccount.create:t~1then~1serviceAccount.name"
+        },
+        {
+          "$ref": "#/definitions/when~1enabled!=false+fullnameOverride+ingress+ingress.enabled+ingress.hosts+8more~1then~1ingress.className"
         },
         {
           "$ref": "#/definitions/when~1enabled!=false+fullnameOverride+ingress+ingress.className+ingress.enabled+9more~1then~1ingress.className"
@@ -57181,7 +57181,7 @@
                 "$ref": "#/definitions/constrains~1httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+httpRoute.rules:t"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.enabled:t+gateway.name+httpRoute.parentRefs+3more"
+                "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.enabled+gateway.name+httpRoute.parentRefs+4more"
               }
             ]
           },
@@ -58177,6 +58177,12 @@
                   {
                     "allOf": [
                       {
+                        "$ref": "#/definitions/constrains~1gateway+gateway.labels+gateway.labels:helm-marker-free"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1gateway.labels:t"
+                      },
+                      {
                         "anyOf": [
                           {
                             "not": {
@@ -58213,12 +58219,6 @@
                             }
                           }
                         ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1gateway+gateway.labels+gateway.labels:helm-marker-free"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1gateway.labels:t"
                       }
                     ]
                   },
@@ -58283,9 +58283,6 @@
           "if": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1enabled!=false+extraObjects+initContainers+3more@2"
-              },
-              {
                 "anyOf": [
                   {
                     "$ref": "#/definitions/constrains~1enabled!=false+knative+ollama+ollama.gpu+ollama.gpu.enabled:t+ollama.gpu.type"
@@ -58321,6 +58318,9 @@
                     ]
                   }
                 ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled!=false+extraObjects+initContainers+3more@2"
               }
             ]
           },
@@ -60213,11 +60213,641 @@
                   {
                     "allOf": [
                       {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1enabled!=false+gateway.enabled+httpRoute+httpRoute.parentRefs:t+nameOverride"
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "anyOf": [
+                                    {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1httpRoute.rules:t@2"
+                                        },
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
+                                                },
+                                                {
+                                                  "anyOf": [
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1nameOverride:t"
+                                                        },
+                                                        {
+                                                          "not": {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.name+httpRoute+8more"
+                                                          }
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                                        },
+                                                        {
+                                                          "not": {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.name+httpRoute+8more@2"
+                                                          }
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "not": {
+                                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
+                                                  }
+                                                },
+                                                {
+                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t"
+                                                },
+                                                {
+                                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.parentRefs+httpRoute.rules+nameOverride:t"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1httpRoute.rules:t"
+                                        },
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                                },
+                                                {
+                                                  "anyOf": [
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "not": {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
+                                                          }
+                                                        },
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1gateway.enabled:t+httpRoute.parentRefs"
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
+                                                        },
+                                                        {
+                                                          "not": {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.name+httpRoute+8more@2"
+                                                          }
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "anyOf": [
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "not": {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
+                                                          }
+                                                        },
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1gateway.enabled:t"
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
+                                                        },
+                                                        {
+                                                          "not": {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.name+httpRoute+8more"
+                                                          }
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1enabled!=false+httpRoute.enabled:t"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
                         "anyOf": [
                           {
                             "allOf": [
                               {
                                 "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1gateway.enabled:t"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1nameOverride:t"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1httpRoute.parentRefs+httpRoute.rules+nameOverride:t"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1nameOverride:t"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.name+httpRoute+8more"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1httpRoute.rules:t@2"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.name+httpRoute+8more@2"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1enabled!=false+httpRoute.enabled:t"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1gateway.enabled:t"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1httpRoute.enabled:t"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "not": {
+                                              "$ref": "#/definitions/constrains~1httpRoute.enabled:t"
+                                            }
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1httpRoute.rules:t"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1httpRoute.rules:t@2"
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "anyOf": [
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1nameOverride:t"
+                                                          },
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "anyOf": [
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1namespaceOverride:t@4"
+                                                                  },
+                                                                  {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1enabled!=false"
+                                                                      },
+                                                                      {
+                                                                        "anyOf": [
+                                                                          {
+                                                                            "not": {
+                                                                              "$ref": "#/definitions/constrains~1enabled!=false"
+                                                                            }
+                                                                          },
+                                                                          {
+                                                                            "allOf": [
+                                                                              {
+                                                                                "anyOf": [
+                                                                                  {
+                                                                                    "not": {
+                                                                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t@3"
+                                                                                    }
+                                                                                  },
+                                                                                  {
+                                                                                    "$ref": "#/definitions/constrains~1namespaceOverride@2"
+                                                                                  }
+                                                                                ]
+                                                                              },
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t@3"
+                                                                              }
+                                                                            ]
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              },
+                                                              {
+                                                                "not": {
+                                                                  "$ref": "#/definitions/constrains~1namespaceOverride:t@4"
+                                                                }
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1nameOverride:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.name+httpRoute+httpRoute.labels+8more@2"
+                              },
+                              {
+                                "not": {
+                                  "anyOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1enabled!=false+gateway.enabled+httpRoute+httpRoute.parentRefs:t+nameOverride"
+                                    },
+                                    {
+                                      "allOf": [
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1httpRoute.rules:t"
+                                                },
+                                                {
+                                                  "anyOf": [
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1nameOverride:t"
+                                                        },
+                                                        {
+                                                          "anyOf": [
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1gateway.enabled:t"
+                                                            },
+                                                            {
+                                                              "allOf": [
+                                                                {
+                                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
+                                                                },
+                                                                {
+                                                                  "not": {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.name+httpRoute+httpRoute.labels+8more@2"
+                                                                      },
+                                                                      false
+                                                                    ]
+                                                                  }
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                                        },
+                                                        {
+                                                          "anyOf": [
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1gateway.enabled:t+httpRoute.parentRefs"
+                                                            },
+                                                            {
+                                                              "allOf": [
+                                                                {
+                                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
+                                                                },
+                                                                {
+                                                                  "not": {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.name+httpRoute+httpRoute.labels+5more"
+                                                                      },
+                                                                      false
+                                                                    ]
+                                                                  }
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "anyOf": [
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1gateway.enabled:t"
+                                                        },
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.parentRefs+httpRoute.rules+nameOverride:t"
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
+                                                        },
+                                                        {
+                                                          "anyOf": [
+                                                            {
+                                                              "allOf": [
+                                                                {
+                                                                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                                                                },
+                                                                {
+                                                                  "not": {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.name+httpRoute+httpRoute.labels+8more@2"
+                                                                      },
+                                                                      false
+                                                                    ]
+                                                                  }
+                                                                }
+                                                              ]
+                                                            },
+                                                            {
+                                                              "allOf": [
+                                                                {
+                                                                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                                                },
+                                                                {
+                                                                  "not": {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.name+httpRoute+httpRoute.labels+5more"
+                                                                      },
+                                                                      false
+                                                                    ]
+                                                                  }
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "$ref": "#/definitions/constrains~1httpRoute.rules:t@2"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1enabled!=false+httpRoute.enabled:t"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              },
+                              false
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+httpRoute.labels:t"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1gateway.enabled:t+nameOverride"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1gateway.enabled+httpRoute.parentRefs+httpRoute.rules+nameOverride+nameOverride:t"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "not": {
+                                          "anyOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1enabled!=false+gateway.enabled+httpRoute+httpRoute.parentRefs:t+nameOverride"
+                                            },
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "anyOf": [
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1httpRoute.rules:t@2"
+                                                        },
+                                                        {
+                                                          "anyOf": [
+                                                            {
+                                                              "allOf": [
+                                                                {
+                                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t"
+                                                                },
+                                                                {
+                                                                  "anyOf": [
+                                                                    {
+                                                                      "allOf": [
+                                                                        {
+                                                                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.parentRefs:t+httpRoute.rules"
+                                                                        },
+                                                                        {
+                                                                          "$ref": "#/definitions/constrains~1fullnameOverride+httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+7more@4"
+                                                                        }
+                                                                      ]
+                                                                    },
+                                                                    {
+                                                                      "$ref": "#/definitions/constrains~1fullnameOverride+httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+7more@3"
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            },
+                                                            {
+                                                              "allOf": [
+                                                                {
+                                                                  "anyOf": [
+                                                                    {
+                                                                      "$ref": "#/definitions/constrains~1fullnameOverride+httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+7more@4"
+                                                                    },
+                                                                    {
+                                                                      "$ref": "#/definitions/constrains~1fullnameOverride+httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+7more@3"
+                                                                    }
+                                                                  ]
+                                                                },
+                                                                {
+                                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "allOf": [
+                                                        {
+                                                          "$ref": "#/definitions/constrains~1httpRoute.rules:t"
+                                                        },
+                                                        {
+                                                          "anyOf": [
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1fullnameOverride+httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+7more@3"
+                                                            },
+                                                            {
+                                                              "allOf": [
+                                                                {
+                                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t+httpRoute.parentRefs@2"
+                                                                },
+                                                                {
+                                                                  "$ref": "#/definitions/constrains~1fullnameOverride+httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+7more@4"
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "$ref": "#/definitions/constrains~1enabled!=false+httpRoute.enabled:t"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
                                   {
                                     "allOf": [
                                       {
@@ -60599,7 +61229,7 @@
                                                 "$ref": "#/definitions/constrains~1service.port"
                                               },
                                               {
-                                                "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.enabled:t+gateway.name+httpRoute.parentRefs+3more"
+                                                "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.enabled+gateway.name+httpRoute.parentRefs+4more"
                                               },
                                               {
                                                 "not": {
@@ -60613,6 +61243,9 @@
                                                           "anyOf": [
                                                             {
                                                               "allOf": [
+                                                                {
+                                                                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                                                },
                                                                 {
                                                                   "anyOf": [
                                                                     {
@@ -60654,9 +61287,6 @@
                                                                       ]
                                                                     }
                                                                   ]
-                                                                },
-                                                                {
-                                                                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
                                                                 }
                                                               ]
                                                             },
@@ -60727,119 +61357,6 @@
                                         ]
                                       }
                                     ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+httpRoute.labels:t"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1gateway.enabled:t+nameOverride"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1gateway.enabled+httpRoute.parentRefs+httpRoute.rules+nameOverride+nameOverride:t"
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "not": {
-                                          "anyOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1enabled!=false+gateway.enabled+httpRoute+httpRoute.parentRefs:t+nameOverride"
-                                            },
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "anyOf": [
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1httpRoute.rules:t@2"
-                                                        },
-                                                        {
-                                                          "anyOf": [
-                                                            {
-                                                              "allOf": [
-                                                                {
-                                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t"
-                                                                },
-                                                                {
-                                                                  "anyOf": [
-                                                                    {
-                                                                      "allOf": [
-                                                                        {
-                                                                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.parentRefs:t+httpRoute.rules"
-                                                                        },
-                                                                        {
-                                                                          "$ref": "#/definitions/constrains~1fullnameOverride+httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+7more@4"
-                                                                        }
-                                                                      ]
-                                                                    },
-                                                                    {
-                                                                      "$ref": "#/definitions/constrains~1fullnameOverride+httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+7more@3"
-                                                                    }
-                                                                  ]
-                                                                }
-                                                              ]
-                                                            },
-                                                            {
-                                                              "allOf": [
-                                                                {
-                                                                  "anyOf": [
-                                                                    {
-                                                                      "$ref": "#/definitions/constrains~1fullnameOverride+httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+7more@4"
-                                                                    },
-                                                                    {
-                                                                      "$ref": "#/definitions/constrains~1fullnameOverride+httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+7more@3"
-                                                                    }
-                                                                  ]
-                                                                },
-                                                                {
-                                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
-                                                                }
-                                                              ]
-                                                            }
-                                                          ]
-                                                        }
-                                                      ]
-                                                    },
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1httpRoute.rules:t"
-                                                        },
-                                                        {
-                                                          "anyOf": [
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1fullnameOverride+httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+7more@3"
-                                                            },
-                                                            {
-                                                              "allOf": [
-                                                                {
-                                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t+httpRoute.parentRefs@2"
-                                                                },
-                                                                {
-                                                                  "$ref": "#/definitions/constrains~1fullnameOverride+httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+7more@4"
-                                                                }
-                                                              ]
-                                                            }
-                                                          ]
-                                                        }
-                                                      ]
-                                                    }
-                                                  ]
-                                                },
-                                                {
-                                                  "$ref": "#/definitions/constrains~1enabled!=false+httpRoute.enabled:t"
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      }
-                                    ]
                                   }
                                 ]
                               },
@@ -60847,528 +61364,11 @@
                                 "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+4more"
                               }
                             ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1nameOverride:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.name+httpRoute+httpRoute.labels+8more@2"
-                              },
-                              {
-                                "not": {
-                                  "anyOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1enabled!=false+gateway.enabled+httpRoute+httpRoute.parentRefs:t+nameOverride"
-                                    },
-                                    {
-                                      "allOf": [
-                                        {
-                                          "anyOf": [
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "anyOf": [
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1gateway.enabled:t"
-                                                        },
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.parentRefs+httpRoute.rules+nameOverride:t"
-                                                        }
-                                                      ]
-                                                    },
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
-                                                        },
-                                                        {
-                                                          "anyOf": [
-                                                            {
-                                                              "allOf": [
-                                                                {
-                                                                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                                                                },
-                                                                {
-                                                                  "not": {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.name+httpRoute+httpRoute.labels+8more@2"
-                                                                      },
-                                                                      false
-                                                                    ]
-                                                                  }
-                                                                }
-                                                              ]
-                                                            },
-                                                            {
-                                                              "allOf": [
-                                                                {
-                                                                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                                                                },
-                                                                {
-                                                                  "not": {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.name+httpRoute+httpRoute.labels+5more"
-                                                                      },
-                                                                      false
-                                                                    ]
-                                                                  }
-                                                                }
-                                                              ]
-                                                            }
-                                                          ]
-                                                        }
-                                                      ]
-                                                    }
-                                                  ]
-                                                },
-                                                {
-                                                  "$ref": "#/definitions/constrains~1httpRoute.rules:t@2"
-                                                }
-                                              ]
-                                            },
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1httpRoute.rules:t"
-                                                },
-                                                {
-                                                  "anyOf": [
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1nameOverride:t"
-                                                        },
-                                                        {
-                                                          "anyOf": [
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1gateway.enabled:t"
-                                                            },
-                                                            {
-                                                              "allOf": [
-                                                                {
-                                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
-                                                                },
-                                                                {
-                                                                  "not": {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.name+httpRoute+httpRoute.labels+8more@2"
-                                                                      },
-                                                                      false
-                                                                    ]
-                                                                  }
-                                                                }
-                                                              ]
-                                                            }
-                                                          ]
-                                                        }
-                                                      ]
-                                                    },
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                                                        },
-                                                        {
-                                                          "anyOf": [
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1gateway.enabled:t+httpRoute.parentRefs"
-                                                            },
-                                                            {
-                                                              "allOf": [
-                                                                {
-                                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
-                                                                },
-                                                                {
-                                                                  "not": {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.name+httpRoute+httpRoute.labels+5more"
-                                                                      },
-                                                                      false
-                                                                    ]
-                                                                  }
-                                                                }
-                                                              ]
-                                                            }
-                                                          ]
-                                                        }
-                                                      ]
-                                                    }
-                                                  ]
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        },
-                                        {
-                                          "$ref": "#/definitions/constrains~1enabled!=false+httpRoute.enabled:t"
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              },
-                              false
-                            ]
                           }
                         ]
                       },
                       {
                         "$ref": "#/definitions/constrains~1enabled!=false+httpRoute.enabled:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1enabled!=false+gateway.enabled+httpRoute+httpRoute.parentRefs:t+nameOverride"
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "anyOf": [
-                                    {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1httpRoute.rules:t"
-                                        },
-                                        {
-                                          "anyOf": [
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                                                },
-                                                {
-                                                  "anyOf": [
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "not": {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
-                                                          }
-                                                        },
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1gateway.enabled:t+httpRoute.parentRefs"
-                                                        }
-                                                      ]
-                                                    },
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
-                                                        },
-                                                        {
-                                                          "not": {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.name+httpRoute+8more@2"
-                                                          }
-                                                        }
-                                                      ]
-                                                    }
-                                                  ]
-                                                }
-                                              ]
-                                            },
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "anyOf": [
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "not": {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
-                                                          }
-                                                        },
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1gateway.enabled:t"
-                                                        }
-                                                      ]
-                                                    },
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
-                                                        },
-                                                        {
-                                                          "not": {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.name+httpRoute+8more"
-                                                          }
-                                                        }
-                                                      ]
-                                                    }
-                                                  ]
-                                                },
-                                                {
-                                                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    },
-                                    {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1httpRoute.rules:t@2"
-                                        },
-                                        {
-                                          "anyOf": [
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
-                                                },
-                                                {
-                                                  "anyOf": [
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1nameOverride:t"
-                                                        },
-                                                        {
-                                                          "not": {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.name+httpRoute+8more"
-                                                          }
-                                                        }
-                                                      ]
-                                                    },
-                                                    {
-                                                      "allOf": [
-                                                        {
-                                                          "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                                                        },
-                                                        {
-                                                          "not": {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.name+httpRoute+8more@2"
-                                                          }
-                                                        }
-                                                      ]
-                                                    }
-                                                  ]
-                                                }
-                                              ]
-                                            },
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "not": {
-                                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
-                                                  }
-                                                },
-                                                {
-                                                  "$ref": "#/definitions/constrains~1gateway.enabled:t"
-                                                },
-                                                {
-                                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.parentRefs+httpRoute.rules+nameOverride:t"
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1enabled!=false+httpRoute.enabled:t"
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1gateway.enabled:t"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1nameOverride:t"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1httpRoute.parentRefs+httpRoute.rules+nameOverride:t"
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1nameOverride:t"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.name+httpRoute+8more"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1httpRoute.rules:t@2"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+gateway+gateway.name+httpRoute+8more@2"
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1enabled!=false+httpRoute.enabled:t"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1gateway.enabled:t@2"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1gateway.enabled:t"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1httpRoute.enabled:t"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "not": {
-                                              "$ref": "#/definitions/constrains~1httpRoute.enabled:t"
-                                            }
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1httpRoute.rules:t"
-                                              },
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1httpRoute.rules:t@2"
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "anyOf": [
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1nameOverride:t"
-                                                          },
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "anyOf": [
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1namespaceOverride:t@4"
-                                                                  },
-                                                                  {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1enabled!=false"
-                                                                      },
-                                                                      {
-                                                                        "anyOf": [
-                                                                          {
-                                                                            "not": {
-                                                                              "$ref": "#/definitions/constrains~1enabled!=false"
-                                                                            }
-                                                                          },
-                                                                          {
-                                                                            "allOf": [
-                                                                              {
-                                                                                "anyOf": [
-                                                                                  {
-                                                                                    "not": {
-                                                                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t@3"
-                                                                                    }
-                                                                                  },
-                                                                                  {
-                                                                                    "$ref": "#/definitions/constrains~1namespaceOverride@2"
-                                                                                  }
-                                                                                ]
-                                                                              },
-                                                                              {
-                                                                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t@3"
-                                                                              }
-                                                                            ]
-                                                                          }
-                                                                        ]
-                                                                      }
-                                                                    ]
-                                                                  }
-                                                                ]
-                                                              },
-                                                              {
-                                                                "not": {
-                                                                  "$ref": "#/definitions/constrains~1namespaceOverride:t@4"
-                                                                }
-                                                              }
-                                                            ]
-                                                          }
-                                                        ]
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
                       }
                     ]
                   }
@@ -61410,6 +61410,12 @@
           "if": {
             "anyOf": [
               {
+                "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+gateway.enabled+httpRoute+httpRoute.labels+9more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+gateway.enabled+httpRoute+httpRoute.labels+8more"
+              },
+              {
                 "allOf": [
                   {
                     "$ref": "#/definitions/constrains~1httpRoute+httpRoute.labels+httpRoute.labels:helm-marker-free+httpRoute.labels:t@2"
@@ -61445,12 +61451,6 @@
                     "$ref": "#/definitions/constrains~1httpRoute+httpRoute.enabled:t+httpRoute.rules"
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+gateway.enabled+httpRoute+httpRoute.labels+9more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+gateway.enabled+httpRoute+httpRoute.labels+8more"
               }
             ]
           },
@@ -71305,9 +71305,6 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1enabled!=false"
-                  },
-                  {
                     "anyOf": [
                       {
                         "allOf": [
@@ -71356,6 +71353,9 @@
                             "anyOf": [
                               {
                                 "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+1more@2"
+                                  },
                                   {
                                     "anyOf": [
                                       {
@@ -71411,9 +71411,6 @@
                                         ]
                                       }
                                     ]
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+1more@2"
                                   }
                                 ]
                               },
@@ -71466,6 +71463,9 @@
                         ]
                       }
                     ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enabled!=false"
                   }
                 ]
               },

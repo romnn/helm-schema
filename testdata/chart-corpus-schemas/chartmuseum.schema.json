@@ -9572,9 +9572,6 @@
       "not": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1env.secret"
-          },
-          {
             "allOf": [
               {
                 "properties": {
@@ -9599,6 +9596,9 @@
                 "$ref": "#/definitions/constrains~1env+env.secret"
               }
             ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1env.secret"
           }
         ]
       }
@@ -9606,9 +9606,6 @@
     "constrains/env+env.secret+env.secret:t@2": {
       "not": {
         "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1env.secret"
-          },
           {
             "allOf": [
               {
@@ -9641,6 +9638,9 @@
                 "$ref": "#/definitions/constrains~1env+env.secret"
               }
             ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1env.secret"
           }
         ]
       }
@@ -9783,12 +9783,12 @@
     "constrains/env.secret/anyOf/integer+string;pattern-1-9-0-9-1-17": {
       "anyOf": [
         {
-          "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-          "type": "string"
-        },
-        {
           "exclusiveMinimum": 0,
           "type": "integer"
+        },
+        {
+          "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+          "type": "string"
         }
       ]
     },

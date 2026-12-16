@@ -2261,7 +2261,7 @@
                       {
                         "anyOf": [
                           {
-                            "$ref": "#/definitions/constrains~1serviceAccount.name@8"
+                            "$ref": "#/definitions/constrains~1serviceAccount.name@9"
                           },
                           {
                             "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
@@ -2546,7 +2546,7 @@
                                     "$ref": "#/definitions/constrains~1serviceAccount.name@2"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1serviceAccount.name@8"
+                                    "$ref": "#/definitions/constrains~1serviceAccount.name@9"
                                   },
                                   {
                                     "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
@@ -2596,10 +2596,10 @@
                               {
                                 "anyOf": [
                                   {
-                                    "$ref": "#/definitions/constrains~1serviceAccount.name@8"
+                                    "$ref": "#/definitions/constrains~1serviceAccount.name@9"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1serviceAccount.name@9"
+                                    "$ref": "#/definitions/constrains~1serviceAccount.name@8"
                                   },
                                   {
                                     "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
@@ -2619,7 +2619,7 @@
                                     "$ref": "#/definitions/constrains~1serviceAccount.name@5"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1serviceAccount.name@8"
+                                    "$ref": "#/definitions/constrains~1serviceAccount.name@9"
                                   },
                                   {
                                     "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
@@ -11304,12 +11304,12 @@
     "constrains/configAwsOrGcp+configAwsOrGcp:t/anyOf/integer+string;pattern-1-9-0-9-1-17": {
       "anyOf": [
         {
-          "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-          "type": "string"
-        },
-        {
           "exclusiveMinimum": 0,
           "type": "integer"
+        },
+        {
+          "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+          "type": "string"
         }
       ]
     },
@@ -11800,17 +11800,6 @@
       "not": {
         "anyOf": [
           {
-            "properties": {
-              "configDebug": {
-                "$ref": "#/definitions/constrains~1configAwsOrGcp+configAwsOrGcp:t~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
-              }
-            },
-            "required": [
-              "configDebug"
-            ],
-            "type": "object"
-          },
-          {
             "allOf": [
               {
                 "properties": {
@@ -11850,6 +11839,17 @@
                 ]
               }
             ]
+          },
+          {
+            "properties": {
+              "configDebug": {
+                "$ref": "#/definitions/constrains~1configAwsOrGcp+configAwsOrGcp:t~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
+              }
+            },
+            "required": [
+              "configDebug"
+            ],
+            "type": "object"
           }
         ]
       }
@@ -21712,7 +21712,7 @@
     "constrains/serviceAccount.name@8": {
       "properties": {
         "serviceAccount": {
-          "$ref": "#/definitions/constrains~1name@12"
+          "$ref": "#/definitions/constrains~1name@5"
         }
       },
       "required": [
@@ -21723,7 +21723,7 @@
     "constrains/serviceAccount.name@9": {
       "properties": {
         "serviceAccount": {
-          "$ref": "#/definitions/constrains~1name@5"
+          "$ref": "#/definitions/constrains~1name@12"
         }
       },
       "required": [

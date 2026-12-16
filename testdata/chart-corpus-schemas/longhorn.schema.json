@@ -12030,6 +12030,12 @@
             ]
           },
           {
+            "$ref": "#/definitions/constrains~1enablePSP:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+          },
+          {
             "allOf": [
               {
                 "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
@@ -12919,7 +12925,7 @@
                                             {
                                               "allOf": [
                                                 {
-                                                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+18more@3"
+                                                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+18more"
                                                 },
                                                 {
                                                   "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+global.imageRegistry+6more"
@@ -12937,7 +12943,7 @@
                                   {
                                     "allOf": [
                                       {
-                                        "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more@2"
+                                        "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+12more@2"
                                       },
                                       {
                                         "not": {
@@ -12945,7 +12951,7 @@
                                             {
                                               "allOf": [
                                                 {
-                                                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more@3"
+                                                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@6"
                                                 },
                                                 {
                                                   "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+global.imageRegistry+6more"
@@ -12962,6 +12968,9 @@
                                   },
                                   {
                                     "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
+                                      },
                                       {
                                         "anyOf": [
                                           {
@@ -12975,7 +12984,7 @@
                                                     {
                                                       "allOf": [
                                                         {
-                                                          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+18more@2"
+                                                          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+17more@2"
                                                         },
                                                         {
                                                           "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+global.imageRegistry+6more"
@@ -13135,9 +13144,6 @@
                                             ]
                                           }
                                         ]
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
                                       }
                                     ]
                                   }
@@ -13155,7 +13161,7 @@
                                   {
                                     "allOf": [
                                       {
-                                        "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more@2"
+                                        "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+12more@2"
                                       },
                                       {
                                         "not": {
@@ -13163,7 +13169,7 @@
                                             {
                                               "allOf": [
                                                 {
-                                                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more@3"
+                                                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@6"
                                                 },
                                                 {
                                                   "$ref": "#/definitions/constrains~1global.imagePullSecrets+global.imagePullSecrets:t+privateRegistry+1more"
@@ -13186,7 +13192,7 @@
                                             {
                                               "allOf": [
                                                 {
-                                                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+18more@3"
+                                                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+18more"
                                                 },
                                                 {
                                                   "$ref": "#/definitions/constrains~1global.imagePullSecrets+global.imagePullSecrets:t+privateRegistry+1more"
@@ -13294,7 +13300,7 @@
                                                     {
                                                       "allOf": [
                                                         {
-                                                          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+18more@2"
+                                                          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+17more@2"
                                                         },
                                                         {
                                                           "$ref": "#/definitions/constrains~1global.imagePullSecrets+global.imagePullSecrets:t+privateRegistry+1more"
@@ -13312,7 +13318,7 @@
                                         ]
                                       },
                                       {
-                                        "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
+                                        "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
                                       }
                                     ]
                                   }
@@ -13391,80 +13397,6 @@
                         ]
                       }
                     ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1enablePSP:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
-          },
-          {
-            "else": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1privateRegistry.createSecret:t+privateRegistry.registrySecret"
-                },
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1privateRegistry.registrySecret@2"
-                  }
-                }
-              ]
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1ingress.enabled:t+networkPolicies"
-            },
-            "then": {
-              "else": {
-                "not": {
-                  "$ref": "#/definitions/constrains~1networkPolicies+networkPolicies.type"
-                }
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1privateRegistry.createSecret:t+privateRegistry.registrySecret"
-              },
-              "then": {
-                "else": {
-                  "not": {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1networkPolicies.type"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1privateRegistry.registrySecret@2"
-                      }
-                    ]
-                  }
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1networkPolicies+networkPolicies.type@2"
-                },
-                "then": {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1privateRegistry.registrySecret@2"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-                    }
                   }
                 ]
               }
@@ -13577,12 +13509,22 @@
                       {
                         "anyOf": [
                           {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1persistence.backingImage.enable:t"
+                            }
+                          },
+                          {
                             "allOf": [
                               {
                                 "$ref": "#/definitions/constrains~1persistence.createStorageClass:t"
                               },
                               {
                                 "anyOf": [
+                                  {
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1persistence.createStorageClass:t"
+                                    }
+                                  },
                                   {
                                     "allOf": [
                                       {
@@ -13598,6 +13540,9 @@
                                           {
                                             "allOf": [
                                               {
+                                                "$ref": "#/definitions/constrains~1persistence.defaultFsType:t"
+                                              },
+                                              {
                                                 "anyOf": [
                                                   {
                                                     "allOf": [
@@ -13608,9 +13553,6 @@
                                                         "anyOf": [
                                                           {
                                                             "allOf": [
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1persistence.defaultNodeSelector.enable:t"
-                                                              },
                                                               {
                                                                 "anyOf": [
                                                                   {
@@ -13627,6 +13569,11 @@
                                                                               },
                                                                               {
                                                                                 "anyOf": [
+                                                                                  {
+                                                                                    "not": {
+                                                                                      "$ref": "#/definitions/constrains~1persistence.nfsOptions:t"
+                                                                                    }
+                                                                                  },
                                                                                   {
                                                                                     "allOf": [
                                                                                       {
@@ -13682,16 +13629,7 @@
                                                                                                               {
                                                                                                                 "anyOf": [
                                                                                                                   {
-                                                                                                                    "$ref": "#/definitions/constrains~1namespaceOverride@7"
-                                                                                                                  },
-                                                                                                                  {
-                                                                                                                    "$ref": "#/definitions/constrains~1namespaceOverride@8"
-                                                                                                                  },
-                                                                                                                  {
                                                                                                                     "allOf": [
-                                                                                                                      {
-                                                                                                                        "$ref": "#/definitions/constrains~1persistence.annotations:t"
-                                                                                                                      },
                                                                                                                       {
                                                                                                                         "anyOf": [
                                                                                                                           {
@@ -13740,8 +13678,17 @@
                                                                                                                             "$ref": "#/definitions/constrains~1namespaceOverride@2"
                                                                                                                           }
                                                                                                                         ]
+                                                                                                                      },
+                                                                                                                      {
+                                                                                                                        "$ref": "#/definitions/constrains~1persistence.annotations:t"
                                                                                                                       }
                                                                                                                     ]
+                                                                                                                  },
+                                                                                                                  {
+                                                                                                                    "$ref": "#/definitions/constrains~1namespaceOverride@7"
+                                                                                                                  },
+                                                                                                                  {
+                                                                                                                    "$ref": "#/definitions/constrains~1namespaceOverride@8"
                                                                                                                   }
                                                                                                                 ]
                                                                                                               },
@@ -13786,11 +13733,6 @@
                                                                                         ]
                                                                                       }
                                                                                     ]
-                                                                                  },
-                                                                                  {
-                                                                                    "not": {
-                                                                                      "$ref": "#/definitions/constrains~1persistence.nfsOptions:t"
-                                                                                    }
                                                                                   }
                                                                                 ]
                                                                               }
@@ -13811,6 +13753,9 @@
                                                                     }
                                                                   }
                                                                 ]
+                                                              },
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1persistence.defaultNodeSelector.enable:t"
                                                               }
                                                             ]
                                                           },
@@ -13829,33 +13774,88 @@
                                                     }
                                                   }
                                                 ]
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1persistence.defaultFsType:t"
                                               }
                                             ]
                                           }
                                         ]
                                       }
                                     ]
-                                  },
-                                  {
-                                    "not": {
-                                      "$ref": "#/definitions/constrains~1persistence.createStorageClass:t"
-                                    }
                                   }
                                 ]
                               }
                             ]
-                          },
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1persistence.backingImage.enable:t"
-                            }
                           }
                         ]
                       }
                     ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "else": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1privateRegistry.createSecret:t+privateRegistry.registrySecret"
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1privateRegistry.registrySecret@2"
+                  }
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1ingress.enabled:t+networkPolicies"
+            },
+            "then": {
+              "else": {
+                "not": {
+                  "$ref": "#/definitions/constrains~1networkPolicies+networkPolicies.type"
+                }
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1privateRegistry.createSecret:t+privateRegistry.registrySecret"
+              },
+              "then": {
+                "else": {
+                  "not": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1networkPolicies.type"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1privateRegistry.registrySecret@2"
+                      }
+                    ]
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1networkPolicies+networkPolicies.type@2"
+                },
+                "then": {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1privateRegistry.registrySecret@2"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+                    }
                   }
                 ]
               }
@@ -14416,7 +14416,7 @@
                             "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.windowsCluster+9more"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+19more"
+                            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imagePullSecrets+18more"
                           }
                         ]
                       },
@@ -14438,7 +14438,7 @@
                               {
                                 "allOf": [
                                   {
-                                    "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
+                                    "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
                                   },
                                   {
                                     "$ref": "#/definitions/constrains~1global+global.cattle.windowsCluster+global.cattle.windowsCluster.enabled+11more"
@@ -14637,7 +14637,7 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+19more"
+                    "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imagePullSecrets+18more"
                   },
                   {
                     "$ref": "#/definitions/constrains~1global+global.cattle.windowsCluster+global.cattle.windowsCluster.enabled+9more"
@@ -14657,7 +14657,7 @@
                       {
                         "allOf": [
                           {
-                            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
+                            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
                           },
                           {
                             "$ref": "#/definitions/constrains~1global+global.cattle.windowsCluster+global.cattle.windowsCluster.enabled+11more@2"
@@ -15258,7 +15258,7 @@
                       {
                         "allOf": [
                           {
-                            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
+                            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
                           },
                           {
                             "anyOf": [
@@ -15472,7 +15472,7 @@
             "$ref": "#/definitions/constrains~1image+image.pullPolicy+nameOverride+nameOverride:t+namespaceOverride"
           },
           {
-            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
+            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
           },
           {
             "$ref": "#/definitions/constrains~1global+global.cattle.windowsCluster+global.cattle.windowsCluster.enabled+10more"
@@ -17110,7 +17110,7 @@
                           {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
+                                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.windowsCluster+13more"
@@ -17142,7 +17142,7 @@
                         "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.windowsCluster+11more"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+19more"
+                        "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imagePullSecrets+18more"
                       }
                     ]
                   }
@@ -17170,7 +17170,7 @@
                           {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
+                                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@3"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1global.imagePullSecrets+global.imagePullSecrets:t+privateRegistry+1more"
@@ -17241,7 +17241,7 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
+                    "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
                   },
                   {
                     "anyOf": [
@@ -17274,10 +17274,10 @@
                             "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+21more@2"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@3"
+                            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@5"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more@2"
+                            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@4"
                           },
                           {
                             "anyOf": [
@@ -17336,7 +17336,7 @@
             "$ref": "#/definitions/constrains~1image+image.pullPolicy+nameOverride+nameOverride:t+namespaceOverride"
           },
           {
-            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
+            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
           },
           {
             "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.windowsCluster+7more@3"
@@ -17466,7 +17466,7 @@
                     "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+21more"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@3"
+                    "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@5"
                   },
                   {
                     "anyOf": [
@@ -17476,7 +17476,7 @@
                       {
                         "allOf": [
                           {
-                            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
+                            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@3"
                           },
                           {
                             "$ref": "#/definitions/constrains~1global.imagePullSecrets+global.imagePullSecrets:t+privateRegistry+1more"
@@ -17486,7 +17486,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+18more"
+                    "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+17more"
                   }
                 ]
               }
@@ -23470,7 +23470,7 @@
             {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
+                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@4"
                 },
                 {
                   "not": {
@@ -23628,7 +23628,7 @@
             {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
+                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@4"
                 },
                 {
                   "not": {
@@ -23786,7 +23786,7 @@
             {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
+                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@4"
                 },
                 {
                   "not": {
@@ -23944,7 +23944,7 @@
             {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
+                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@4"
                 },
                 {
                   "not": {
@@ -24170,7 +24170,7 @@
             {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
+                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@4"
                 },
                 {
                   "not": {
@@ -24460,7 +24460,7 @@
                   }
                 },
                 {
-                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
+                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@4"
                 }
               ]
             },
@@ -36950,7 +36950,7 @@
                   ]
                 },
                 {
-                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+19more"
+                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imagePullSecrets+18more"
                 }
               ]
             },
@@ -37164,7 +37164,7 @@
                                   ]
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
+                                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
                                 }
                               ]
                             }
@@ -37178,7 +37178,7 @@
                           "$ref": "#/definitions/constrains~1global.cattle.windowsCluster.enabled:t+global.tolerations+longhornManager@2"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
+                          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
                         }
                       ]
                     },
@@ -37713,441 +37713,16 @@
         }
       ]
     },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+12more": {
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1image.longhorn.manager.repository@2"
-                  },
-                  {
-                    "properties": {
-                      "image": {
-                        "properties": {
-                          "longhorn": {
-                            "properties": {
-                              "manager": {
-                                "$ref": "#/definitions/constrains~1repository@7"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.longhorn.manager.repository=false+image.longhorn.manager.repository=true"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.longhorn.manager.repository"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.longhorn.manager.repository@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.longhorn+image.longhorn.manager+image.longhorn.manager.repository"
-            }
-          ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+6more"
-        }
-      ]
-    },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+13more": {
-      "allOf": [
-        {
-          "not": {
-            "properties": {
-              "image": {
-                "properties": {
-                  "longhorn": {
-                    "properties": {
-                      "manager": {
-                        "properties": {
-                          "tag": {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1array@2"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+12more"
-        }
-      ]
-    },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+13more/anyOf/anyOf/array+object+string;pattern-x20-x22": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1array"
-        }
-      ]
-    },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+13more/anyOf/array": {
-      "anyOf": [
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22"
-            }
-          ],
-          "minItems": 4,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22"
-            }
-          ],
-          "minItems": 1,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22"
-            }
-          ],
-          "minItems": 3,
-          "type": "array"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22"
-            }
-          ],
-          "minItems": 2,
-          "type": "array"
-        }
-      ]
-    },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+13more/anyOf/array@2": {
-      "anyOf": [
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-            },
-            false,
-            true
-          ],
-          "minItems": 5,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            false
-          ],
-          "minItems": 1,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-            },
-            false
-          ],
-          "minItems": 3,
-          "type": "array"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            false,
-            true
-          ],
-          "minItems": 2,
-          "type": "array"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-            },
-            false,
-            true
-          ],
-          "minItems": 3,
-          "type": "array"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-            },
-            false,
-            true
-          ],
-          "minItems": 4,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-            },
-            false
-          ],
-          "minItems": 2,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-            },
-            false
-          ],
-          "minItems": 4,
-          "type": "array"
-        }
-      ]
-    },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+13more/array": {
-      "items": {
-        "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
-      },
-      "type": "array"
-    },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+13more@2": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+7more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more"
-        }
-      ]
-    },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+15more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1image+image.longhorn+image.longhorn.manager+image.longhorn.manager.tag+2more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+12more"
-        }
-      ]
-    },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+15more@2": {
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1image.longhorn.shareManager.repository=false+1more"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1image.longhorn.shareManager.repository"
-                  },
-                  {
-                    "properties": {
-                      "image": {
-                        "properties": {
-                          "longhorn": {
-                            "properties": {
-                              "shareManager": {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1repository@7"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1repository@5"
-                                  }
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1image.longhorn.shareManager+image.longhorn.shareManager.repository"
-                },
-                {
-                  "not": {
-                    "properties": {
-                      "image": {
-                        "properties": {
-                          "longhorn": {
-                            "properties": {
-                              "shareManager": {
-                                "$ref": "#/definitions/constrains~1repository@6"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1image.longhorn.shareManager+image.longhorn.shareManager.tag"
-                },
-                {
-                  "not": {
-                    "properties": {
-                      "image": {
-                        "properties": {
-                          "longhorn": {
-                            "properties": {
-                              "shareManager": {
-                                "$ref": "#/definitions/constrains~1tag@2"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.longhorn.shareManager.tag+image.longhorn.shareManager.tag=false+1more"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1image.longhorn.shareManager.tag"
-                  },
-                  {
-                    "properties": {
-                      "image": {
-                        "properties": {
-                          "longhorn": {
-                            "properties": {
-                              "shareManager": {
-                                "$ref": "#/definitions/constrains~1tag@4"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+6more"
-        }
-      ]
-    },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+15more@3": {
-      "not": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+namespaceOverride"
-          }
-        ]
-      }
-    },
     "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+16more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1global.imagePullSecrets:t+privateRegistry.registrySecret@3"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@3"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
         }
       ]
     },
@@ -38196,7 +37771,7 @@
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1array"
+            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1array"
           }
         }
       ]
@@ -38422,10 +37997,10 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
               "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22"
@@ -38451,7 +38026,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
               "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22"
@@ -38475,7 +38050,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
               "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22@2"
@@ -38489,13 +38064,13 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
               "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22"
@@ -38508,10 +38083,10 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
               "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22@2"
@@ -38525,13 +38100,13 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
               "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22@2"
@@ -38569,6 +38144,84 @@
         }
       ]
     },
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+16more/anyOf/anyOf/array+object+string;pattern-x20-x22": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1array"
+        }
+      ]
+    },
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+16more/anyOf/array": {
+      "anyOf": [
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22"
+            }
+          ],
+          "minItems": 4,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22"
+            }
+          ],
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22"
+            }
+          ],
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22"
+            }
+          ],
+          "minItems": 2,
+          "type": "array"
+        }
+      ]
+    },
     "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+16more/anyOf/string;pattern-x20-x22": {
       "anyOf": [
         {
@@ -38578,6 +38231,12 @@
           "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1string;pattern-x20-x22@2"
         }
       ]
+    },
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+16more/array": {
+      "items": {
+        "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1string;pattern-x20-x22@2"
+      },
+      "type": "array"
     },
     "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+16more/not/allOf/not/object+object": {
       "not": {
@@ -38793,7 +38452,7 @@
           "$ref": "#/definitions/constrains~1global.imagePullSecrets:t+privateRegistry.registrySecret@3"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@3"
         }
       ]
     },
@@ -38979,10 +38638,10 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+7more"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+6more"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+12more"
         },
         {
           "allOf": [
@@ -39056,7 +38715,7 @@
               ]
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+6more"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
             }
           ]
         },
@@ -39206,7 +38865,7 @@
               ]
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+12more"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+11more"
             }
           ]
         },
@@ -39349,34 +39008,6 @@
       ]
     },
     "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+18more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1image+image.pullPolicy"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+namespaceOverride"
-        }
-      ]
-    },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+18more@2": {
-      "not": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1image+image.pullPolicy@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+namespaceOverride"
-          }
-        ]
-      }
-    },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+18more@3": {
       "not": {
         "allOf": [
           {
@@ -39387,16 +39018,6 @@
           }
         ]
       }
-    },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+19more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global.imagePullSecrets:t+preUpgradeChecker.jobEnabled+2more"
-        }
-      ]
     },
     "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+20more": {
       "anyOf": [
@@ -39786,7 +39407,7 @@
             {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
+                  "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@3"
                 },
                 {
                   "anyOf": [
@@ -39834,7 +39455,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@3"
             },
             {
               "$ref": "#/definitions/constrains~1global.imagePullSecrets+global.imagePullSecrets:t+privateRegistry+1more"
@@ -39893,7 +39514,7 @@
             "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.windowsCluster+4more"
           },
           {
-            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+18more"
+            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+17more"
           }
         ]
       }
@@ -39901,7 +39522,7 @@
     "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+24more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@3"
         },
         {
           "anyOf": [
@@ -39936,7 +39557,7 @@
             "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.windowsCluster+7more"
           },
           {
-            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+18more"
+            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+17more"
           }
         ]
       }
@@ -40064,6 +39685,9 @@
                                   "proxy": {
                                     "allOf": [
                                       {
+                                        "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+29more~1allOf~1not~1null,boolean,number+not~1object"
+                                      },
+                                      {
                                         "anyOf": [
                                           {
                                             "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1allOf~1not~1anyOf~1string;pattern-x20+not~1string;pattern-x20"
@@ -40084,9 +39708,6 @@
                                             ]
                                           }
                                         ]
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+29more~1allOf~1not~1null,boolean,number+not~1object"
                                       }
                                     ]
                                   }
@@ -40243,7 +39864,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+6more"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
         }
       ]
     },
@@ -40288,7 +39909,7 @@
           "$ref": "#/definitions/constrains~1csi+csi.kubeletRootDir+csi.podAntiAffinityPreset+global+global.cattle+26more~1object"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1array"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1array"
         }
       ]
     },
@@ -40299,10 +39920,10 @@
             "additionalItems": false,
             "items": [
               {
-                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
               },
               {
-                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+29more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
@@ -40325,7 +39946,7 @@
             "additionalItems": false,
             "items": [
               {
-                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+29more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
@@ -40335,19 +39956,19 @@
             "type": "array"
           },
           {
-            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1array"
+            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1array"
           },
           {
             "additionalItems": false,
             "items": [
               {
-                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
               },
               {
-                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
               },
               {
-                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+                "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+29more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
@@ -40413,140 +40034,64 @@
         }
       ]
     },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+6more": {
-      "anyOf": [
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imagePullSecrets+18more": {
+      "allOf": [
         {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1global.cattle.systemDefaultRegistry:t"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1global.imageRegistry:t"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1global.imageRegistry:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1global+global.imageRegistry@2"
-                            }
-                          ]
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.imageRegistry+global.imageRegistry:t+global.imageRegistry=false+1more"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1global.cattle.systemDefaultRegistry:t@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@2"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1privateRegistry.registryUrl:t"
-            }
-          ]
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
         },
         {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1global.imageRegistry:t@2"
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1global.imageRegistry@5"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1global.imageRegistry@6"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1global.imageRegistry@9"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1privateRegistry.registryUrl:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1global.imageRegistry:t"
-            },
-            {
-              "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1privateRegistry.registryUrl:t@2"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1privateRegistry.registryUrl@9"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1privateRegistry.registryUrl@4"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1privateRegistry.registryUrl@5"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1global.cattle.systemDefaultRegistry:t+privateRegistry.registryUrl"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1global.cattle.systemDefaultRegistry@5"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global.cattle.systemDefaultRegistry@6"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global.cattle.systemDefaultRegistry@8"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
+          "$ref": "#/definitions/constrains~1global.imagePullSecrets:t+preUpgradeChecker.jobEnabled+2more"
         }
       ]
     },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+7more": {
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+11more": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1image.longhorn.manager.repository@2"
+                  },
+                  {
+                    "properties": {
+                      "image": {
+                        "properties": {
+                          "longhorn": {
+                            "properties": {
+                              "manager": {
+                                "$ref": "#/definitions/constrains~1repository@7"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1image.longhorn.manager.repository=false+image.longhorn.manager.repository=true"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image.longhorn.manager.repository"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image.longhorn.manager.repository@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image.longhorn+image.longhorn.manager+image.longhorn.manager.repository"
+            }
+          ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
+        }
+      ]
+    },
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+12more": {
       "allOf": [
         {
           "not": {
@@ -40557,9 +40102,9 @@
                     "properties": {
                       "manager": {
                         "properties": {
-                          "repository": {
+                          "tag": {
                             "not": {
-                              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+13more~1anyOf~1array@2"
+                              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+12more~1anyOf~1array"
                             }
                           }
                         }
@@ -40572,24 +40117,152 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+6more"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+11more"
+        }
+      ]
+    },
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+12more/anyOf/array": {
+      "anyOf": [
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            false,
+            true
+          ],
+          "minItems": 5,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            false
+          ],
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            false
+          ],
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            false,
+            true
+          ],
+          "minItems": 2,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            false,
+            true
+          ],
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            false,
+            true
+          ],
+          "minItems": 4,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            false
+          ],
+          "minItems": 2,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+16more~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            false
+          ],
+          "minItems": 4,
+          "type": "array"
+        }
+      ]
+    },
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+12more@2": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+6more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+12more"
         }
       ]
     },
     "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@3"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
         }
       ]
     },
     "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
+          "$ref": "#/definitions/constrains~1image+image.longhorn+image.longhorn.manager+image.longhorn.manager.tag+2more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+11more"
+        }
+      ]
+    },
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@3": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@4"
         },
         {
           "not": {
@@ -40725,7 +40398,131 @@
         }
       ]
     },
-    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@3": {
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@4": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1image.longhorn.shareManager.repository=false+1more"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1image.longhorn.shareManager.repository"
+                  },
+                  {
+                    "properties": {
+                      "image": {
+                        "properties": {
+                          "longhorn": {
+                            "properties": {
+                              "shareManager": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1repository@7"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1repository@5"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1image.longhorn.shareManager+image.longhorn.shareManager.repository"
+                },
+                {
+                  "not": {
+                    "properties": {
+                      "image": {
+                        "properties": {
+                          "longhorn": {
+                            "properties": {
+                              "shareManager": {
+                                "$ref": "#/definitions/constrains~1repository@6"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1image.longhorn.shareManager+image.longhorn.shareManager.tag"
+                },
+                {
+                  "not": {
+                    "properties": {
+                      "image": {
+                        "properties": {
+                          "longhorn": {
+                            "properties": {
+                              "shareManager": {
+                                "$ref": "#/definitions/constrains~1tag@2"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1image.longhorn.shareManager.tag+image.longhorn.shareManager.tag=false+1more"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1image.longhorn.shareManager.tag"
+                  },
+                  {
+                    "properties": {
+                      "image": {
+                        "properties": {
+                          "longhorn": {
+                            "properties": {
+                              "shareManager": {
+                                "$ref": "#/definitions/constrains~1tag@4"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
+        }
+      ]
+    },
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@5": {
       "allOf": [
         {
           "anyOf": [
@@ -40783,7 +40580,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@4"
         },
         {
           "anyOf": [
@@ -40845,13 +40642,53 @@
         }
       ]
     },
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@6": {
+      "not": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+12more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+namespaceOverride"
+          }
+        ]
+      }
+    },
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+17more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1image+image.pullPolicy"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+namespaceOverride"
+        }
+      ]
+    },
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+17more@2": {
+      "not": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1image+image.pullPolicy@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+namespaceOverride"
+          }
+        ]
+      }
+    },
     "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+21more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+21more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+15more@2"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@4"
         }
       ]
     },
@@ -40913,7 +40750,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@4"
         },
         {
           "anyOf": [
@@ -41362,7 +41199,7 @@
           "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+21more"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@2"
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+14more@3"
         }
       ]
     },
@@ -42590,6 +42427,139 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1global.imageRegistry:t@2"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1global.imageRegistry@5"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1global.imageRegistry@6"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1global.imageRegistry@9"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1global.cattle.systemDefaultRegistry:t"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1global.imageRegistry:t"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1global.imageRegistry:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1global+global.imageRegistry@2"
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global+global.imageRegistry+global.imageRegistry:t+global.imageRegistry=false+1more"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1global.cattle.systemDefaultRegistry:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@2"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1privateRegistry.registryUrl:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1privateRegistry.registryUrl:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1global.imageRegistry:t"
+            },
+            {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1privateRegistry.registryUrl:t@2"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1privateRegistry.registryUrl@9"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1privateRegistry.registryUrl@4"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1privateRegistry.registryUrl@5"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1global.cattle.systemDefaultRegistry:t+privateRegistry.registryUrl"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1global.cattle.systemDefaultRegistry@5"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global.cattle.systemDefaultRegistry@6"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global.cattle.systemDefaultRegistry@8"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@4": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1privateRegistry.registryUrl:t"
             },
             {
@@ -42709,6 +42679,36 @@
               "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more"
             }
           ]
+        }
+      ]
+    },
+    "constrains/global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+6more": {
+      "allOf": [
+        {
+          "not": {
+            "properties": {
+              "image": {
+                "properties": {
+                  "longhorn": {
+                    "properties": {
+                      "manager": {
+                        "properties": {
+                          "repository": {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+12more~1anyOf~1array"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1global+global.cattle+global.cattle.systemDefaultRegistry+global.imageRegistry+5more@3"
         }
       ]
     },
@@ -46388,12 +46388,12 @@
       "not": {
         "anyOf": [
           {
-            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-            "type": "string"
-          },
-          {
             "exclusiveMinimum": 0,
             "type": "integer"
+          },
+          {
+            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+            "type": "string"
           }
         ]
       }

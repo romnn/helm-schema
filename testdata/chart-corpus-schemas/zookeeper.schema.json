@@ -836,6 +836,54 @@
           {
             "allOf": [
               {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "networkPolicy": {
+                          "not": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "networkPolicy": false
+                    }
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+95more@3"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+95more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+96more@5"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+69more@2"
               },
               {
@@ -1047,7 +1095,7 @@
                     "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+98more@4"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+81more@3"
+                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+81more@2"
                   },
                   {
                     "allOf": [
@@ -1367,54 +1415,6 @@
                 "then": {
                   "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false"
                 }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+75more@2"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir.existingClaim+persistence.enabled:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+74more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+74more@3"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "persistence": {
-                          "not": {
-                            "type": "null"
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "persistence": false
-                    }
-                  }
-                ]
               }
             ]
           },
@@ -3101,54 +3101,6 @@
           {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "networkPolicy": {
-                          "not": {
-                            "type": "null"
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "networkPolicy": false
-                    }
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+95more@3"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+95more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+96more@5"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1pdb"
               },
               {
@@ -3938,6 +3890,121 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false+usePasswordFiles:t@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+61more@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1auth.quorum.enabled:t+auth.quorum.existingSecret"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+61more@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "auth": {
+                          "properties": {
+                            "quorum": {
+                              "not": {
+                                "type": "null"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "auth": {
+                        "properties": {
+                          "quorum": false
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+99more@7"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "else": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.create:t+tags.bitnami-common+tags.bitnami-common=false"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.annotations:t"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1serviceAccount.create:t+tags.bitnami-common+tags.bitnami-common=false"
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+85more@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+82more@2"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1pdb.create:t+tags.bitnami-common+tags.bitnami-common=false"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+89more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+88more@5"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+85more@2"
               },
               {
@@ -4189,121 +4256,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false+usePasswordFiles:t@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+61more@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1auth.quorum.enabled:t+auth.quorum.existingSecret"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+61more@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "auth": {
-                          "properties": {
-                            "quorum": {
-                              "not": {
-                                "type": "null"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "auth": {
-                        "properties": {
-                          "quorum": false
-                        }
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+99more@7"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "else": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.create:t+tags.bitnami-common+tags.bitnami-common=false"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.annotations:t"
-                    }
-                  ]
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1commonAnnotations:t"
-                },
-                "then": {
-                  "$ref": "#/definitions/constrains~1serviceAccount.create:t+tags.bitnami-common+tags.bitnami-common=false"
-                }
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+85more@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+82more@2"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1pdb.create:t+tags.bitnami-common+tags.bitnami-common=false"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+89more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+88more@5"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+72more"
               },
               {
@@ -4388,6 +4340,54 @@
               },
               {
                 "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+43more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+75more@2"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir.existingClaim+persistence.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+74more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+74more@3"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "persistence": {
+                          "not": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "persistence": false
+                    }
+                  }
+                ]
               }
             ]
           },
@@ -5036,7 +5036,7 @@
                                                           {
                                                             "allOf": [
                                                               {
-                                                                "$ref": "#/definitions/constrains~1containerPorts+containerPorts.metrics+containerPorts.metrics:t+metrics+1more"
+                                                                "$ref": "#/definitions/constrains~1containerPorts+containerPorts.metrics+metrics+metrics.containerPort+1more@2"
                                                               },
                                                               {
                                                                 "not": {
@@ -5059,7 +5059,7 @@
                                                                                 "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+7more"
                                                                               },
                                                                               {
-                                                                                "$ref": "#/definitions/constrains~1containerPorts+containerPorts.metrics+containerPorts.metrics:t+metrics+1more"
+                                                                                "$ref": "#/definitions/constrains~1containerPorts+containerPorts.metrics+metrics+metrics.containerPort+1more@2"
                                                                               }
                                                                             ]
                                                                           }
@@ -7037,6 +7037,19 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+47more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+usePasswordFiles:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
@@ -7245,19 +7258,6 @@
                     ]
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+47more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+usePasswordFiles:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret"
               }
             ]
           },
@@ -7906,7 +7906,7 @@
             "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+98more@4"
           },
           {
-            "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+81more@3"
+            "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+81more@2"
           }
         ]
       },
@@ -8137,6 +8137,16 @@
                   {
                     "allOf": [
                       {
+                        "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.clientPassword=''+23more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1auth.quorum.enabled:t+auth.quorum.existingSecret"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
                         "anyOf": [
                           {
                             "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+50more@2"
@@ -8166,16 +8176,6 @@
                         "not": {
                           "$ref": "#/definitions/constrains~1fullnameOverride:t"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.clientPassword=''+23more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1auth.quorum.enabled:t+auth.quorum.existingSecret"
                       }
                     ]
                   },
@@ -9920,10 +9920,10 @@
                   "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+15more"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+7more@3"
+                  "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+97more@5"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+97more@5"
+                  "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+7more@3"
                 },
                 {
                   "allOf": [
@@ -10439,6 +10439,26 @@
     "constrains/affinity+args+auth+auth.client+auth.client.clientPassword+65more@3": {
       "anyOf": [
         {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.clientPassword=''+23more"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1auth.client.enabled+auth.client.existingSecret:t+auth.quorum+5more@2"
+                },
+                {
+                  "$ref": "#/definitions/when~1auth.client.enabled:t~1then~1auth.client.existingSecret+auth.quorum+auth.quorum.existingSecret+tls.client+3more~1else~1any"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1auth.client.enabled+auth.client.existingSecret:t+auth.quorum+5more"
+                }
+              ]
+            }
+          ]
+        },
+        {
           "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+48more"
         },
         {
@@ -10458,26 +10478,6 @@
             },
             {
               "$ref": "#/definitions/constrains~1auth.quorum.enabled:t+auth.quorum.existingSecret"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.clientPassword=''+23more"
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1auth.client.enabled+auth.client.existingSecret:t+auth.quorum+5more@2"
-                },
-                {
-                  "$ref": "#/definitions/when~1auth.client.enabled:t~1then~1auth.client.existingSecret+auth.quorum+auth.quorum.existingSecret+tls.client+3more~1else~1any"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1auth.client.enabled+auth.client.existingSecret:t+auth.quorum+5more"
-                }
-              ]
             }
           ]
         },
@@ -10921,6 +10921,16 @@
         }
       ]
     },
+    "constrains/affinity+args+auth+auth.client+auth.client.clientPassword+76more@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+76more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
+        }
+      ]
+    },
     "constrains/affinity+args+auth+auth.client+auth.client.clientPassword+77more": {
       "allOf": [
         {
@@ -10971,50 +10981,6 @@
         }
       ]
     },
-    "constrains/affinity+args+auth+auth.client+auth.client.clientPassword+80more@2": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+79more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+78more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+80more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+76more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
-            }
-          ]
-        }
-      ]
-    },
     "constrains/affinity+args+auth+auth.client+auth.client.clientPassword+81more": {
       "allOf": [
         {
@@ -11026,16 +10992,6 @@
       ]
     },
     "constrains/affinity+args+auth+auth.client+auth.client.clientPassword+81more@2": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+81more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
-        }
-      ]
-    },
-    "constrains/affinity+args+auth+auth.client+auth.client.clientPassword+81more@3": {
       "allOf": [
         {
           "anyOf": [
@@ -11061,16 +11017,39 @@
         }
       ]
     },
+    "constrains/affinity+args+auth+auth.client+auth.client.clientPassword+81more@3": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+80more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+79more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+78more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+81more"
+            }
+          ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
+        }
+      ]
+    },
     "constrains/affinity+args+auth+auth.client+auth.client.clientPassword+81more@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+81more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+80more@2"
+          "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+76more@2"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+81more@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+81more@2"
         },
         {
           "allOf": [
@@ -11822,7 +11801,7 @@
           "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+97more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+81more@2"
+          "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+76more@2"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+88more@4"
@@ -11831,7 +11810,7 @@
           "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+87more"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+80more@2"
+          "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+81more@3"
         }
       ]
     },
@@ -17005,11 +16984,6 @@
             {
               "allOf": [
                 {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1replicaCount"
-                  }
-                },
-                {
                   "anyOf": [
                     {
                       "not": {
@@ -17019,7 +16993,7 @@
                               "anyOf": [
                                 {
                                   "not": {
-                                    "pattern": "^\\+?([1-9][0-9]{1,17}|[2-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[2-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[2-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0*)?$"
+                                    "pattern": "^\\+?([1-9][0-9]{1,17}|[2-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[2-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[2-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0+\\.*)?$"
                                   },
                                   "type": "string"
                                 },
@@ -17039,6 +17013,11 @@
                       }
                     }
                   ]
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1replicaCount"
+                  }
                 }
               ]
             }
@@ -19940,103 +19919,6 @@
         ]
       }
     },
-    "constrains/containerPorts+containerPorts.metrics+containerPorts.metrics:t+metrics+1more": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "not": {
-                    "properties": {
-                      "containerPorts": {
-                        "properties": {
-                          "metrics": {
-                            "$ref": "#/definitions/constrains~1containerPorts+containerPorts.client~1allOf~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+not~1anyOf~1array+3more"
-                          }
-                        }
-                      }
-                    }
-                  }
-                },
-                {
-                  "allOf": [
-                    {
-                      "not": {
-                        "properties": {
-                          "containerPorts": {
-                            "properties": {
-                              "metrics": {
-                                "$ref": "#/definitions/constrains~1containerPorts+containerPorts.client~1not~1allOf~1not~1object+object"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1containerPorts+containerPorts.metrics"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1containerPorts.metrics:t"
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1metrics.containerPort:t"
-              }
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1metrics.containerPort:t"
-            },
-            {
-              "anyOf": [
-                {
-                  "not": {
-                    "properties": {
-                      "metrics": {
-                        "properties": {
-                          "containerPort": {
-                            "$ref": "#/definitions/constrains~1containerPorts+containerPorts.client~1allOf~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+not~1anyOf~1array+3more"
-                          }
-                        }
-                      }
-                    }
-                  }
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1metrics+metrics.containerPort"
-                    },
-                    {
-                      "not": {
-                        "properties": {
-                          "metrics": {
-                            "properties": {
-                              "containerPort": {
-                                "$ref": "#/definitions/constrains~1containerPorts+containerPorts.client~1not~1allOf~1not~1object+object"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
     "constrains/containerPorts+containerPorts.metrics+metrics+metrics.containerPort+1more": {
       "anyOf": [
         {
@@ -20131,6 +20013,103 @@
                             "properties": {
                               "metrics": {
                                 "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t~1not~1object@2"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1containerPorts+containerPorts.metrics"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/containerPorts+containerPorts.metrics+metrics+metrics.containerPort+1more@2": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1metrics.containerPort:t"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "properties": {
+                      "metrics": {
+                        "properties": {
+                          "containerPort": {
+                            "$ref": "#/definitions/constrains~1containerPorts+containerPorts.client~1allOf~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+not~1anyOf~1array+3more"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1metrics+metrics.containerPort"
+                    },
+                    {
+                      "not": {
+                        "properties": {
+                          "metrics": {
+                            "properties": {
+                              "containerPort": {
+                                "$ref": "#/definitions/constrains~1containerPorts+containerPorts.client~1not~1allOf~1not~1object+object"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1containerPorts.metrics:t"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1metrics.containerPort:t"
+              }
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "properties": {
+                      "containerPorts": {
+                        "properties": {
+                          "metrics": {
+                            "$ref": "#/definitions/constrains~1containerPorts+containerPorts.client~1allOf~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+not~1anyOf~1array+3more"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "properties": {
+                          "containerPorts": {
+                            "properties": {
+                              "metrics": {
+                                "$ref": "#/definitions/constrains~1containerPorts+containerPorts.client~1not~1allOf~1not~1object+object"
                               }
                             }
                           }
@@ -24205,6 +24184,9 @@
       "not": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1networkPolicy.ingressNSMatchLabels:t"
+          },
+          {
             "anyOf": [
               {
                 "allOf": [
@@ -24302,9 +24284,6 @@
                 }
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1networkPolicy.ingressNSMatchLabels:t"
           }
         ]
       }
@@ -24313,12 +24292,12 @@
       "not": {
         "anyOf": [
           {
-            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-            "type": "string"
-          },
-          {
             "exclusiveMinimum": 0,
             "type": "integer"
+          },
+          {
+            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+            "type": "string"
           }
         ]
       }
@@ -25660,7 +25639,7 @@
                   "type": "integer"
                 },
                 {
-                  "pattern": "^\\+?([1-9][0-9]{1,17}|[2-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[2-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[2-7])$",
+                  "pattern": "^\\+?([1-9][0-9]{1,17}|[2-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[2-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[2-7])(\\.0+\\.*)?$",
                   "type": "string"
                 }
               ]

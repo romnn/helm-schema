@@ -662,7 +662,114 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                }
+              }
+            ]
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1service+service.type@6"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1persistentVolumeClaim.enabled:t"
+            },
+            "then": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1persistentVolumeClaim.size"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1service+service.type@6"
+                },
+                {
+                  "not": {
+                    "properties": {
+                      "persistentVolumeClaim": {
+                        "properties": {
+                          "size": {
+                            "not": {
+                              "anyOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "const": ""
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+              },
+              {
                 "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+5more@3"
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "properties": {
+                                "serviceAccount": {
+                                  "properties": {
+                                    "annotations": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "properties": {
+                                "serviceAccount": {
+                                  "$ref": "#/definitions/constrains~1annotations"
+                                }
+                              },
+                              "required": [
+                                "serviceAccount"
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "properties": {
+                          "serviceAccount": {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1annotations:helm-marker-free@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1annotations:t@2"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "serviceAccount"
+                        ]
+                      }
+                    ]
+                  },
                   {
                     "allOf": [
                       {
@@ -670,6 +777,366 @@
                       },
                       {
                         "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1service+service.extraServicePorts+service.extraServicePorts:t"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1service.extraServicePorts:t"
+                                  }
+                                ]
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP:t+service.type!=ClusterIP"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+6more@2"
+                                                      },
+                                                      {
+                                                        "anyOf": [
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1service+service.loadBalancerSourceRanges+1more"
+                                                              },
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges:t+service.type!=LoadBalancer"
+                                                              },
+                                                              {
+                                                                "not": {
+                                                                  "anyOf": [
+                                                                    {
+                                                                      "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges"
+                                                                    },
+                                                                    {
+                                                                      "allOf": [
+                                                                        {
+                                                                          "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges:t+service.type!=LoadBalancer"
+                                                                        },
+                                                                        {
+                                                                          "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges@2"
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              }
+                                                            ]
+                                                          },
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1service+service.loadBalancerSourceRanges+3more"
+                                                              },
+                                                              {
+                                                                "anyOf": [
+                                                                  {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1service+service.loadBalancerSourceRanges+3more"
+                                                                      },
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1service.type!=LoadBalancer"
+                                                                      },
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1service.loadBalancerIP:t"
+                                                                      },
+                                                                      {
+                                                                        "anyOf": [
+                                                                          {
+                                                                            "allOf": [
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1service+service.loadBalancerIP"
+                                                                              },
+                                                                              {
+                                                                                "not": {
+                                                                                  "properties": {
+                                                                                    "service": {
+                                                                                      "properties": {
+                                                                                        "loadBalancerIP": {
+                                                                                          "$ref": "#/definitions/constrains~1service+service.port~1not~1allOf~1not~1object+object"
+                                                                                        }
+                                                                                      }
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            ]
+                                                                          },
+                                                                          {
+                                                                            "not": {
+                                                                              "properties": {
+                                                                                "service": {
+                                                                                  "properties": {
+                                                                                    "loadBalancerIP": {
+                                                                                      "$ref": "#/definitions/constrains~1service+service.port~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  },
+                                                                  {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+1more"
+                                                                      },
+                                                                      {
+                                                                        "anyOf": [
+                                                                          {
+                                                                            "$ref": "#/definitions/constrains~1service+service.port@2"
+                                                                          },
+                                                                          {
+                                                                            "allOf": [
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1service+service.port"
+                                                                              },
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1service.type!=LoadBalancer+service.type!=NodePort"
+                                                                              },
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1service.nodePort:t"
+                                                                              },
+                                                                              {
+                                                                                "anyOf": [
+                                                                                  {
+                                                                                    "allOf": [
+                                                                                      {
+                                                                                        "$ref": "#/definitions/constrains~1service+service.nodePort"
+                                                                                      },
+                                                                                      {
+                                                                                        "not": {
+                                                                                          "properties": {
+                                                                                            "service": {
+                                                                                              "properties": {
+                                                                                                "nodePort": {
+                                                                                                  "$ref": "#/definitions/constrains~1service+service.port~1not~1allOf~1not~1object+object"
+                                                                                                }
+                                                                                              }
+                                                                                            }
+                                                                                          }
+                                                                                        }
+                                                                                      }
+                                                                                    ]
+                                                                                  },
+                                                                                  {
+                                                                                    "not": {
+                                                                                      "properties": {
+                                                                                        "service": {
+                                                                                          "properties": {
+                                                                                            "nodePort": {
+                                                                                              "$ref": "#/definitions/constrains~1service+service.port~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
+                                                                                            }
+                                                                                          }
+                                                                                        }
+                                                                                      }
+                                                                                    }
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ]
+                                                                          }
+                                                                        ]
+                                                                      },
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1service+service.loadBalancerSourceRanges+3more"
+                                                                      },
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+1more"
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1service+service.loadBalancerSourceRanges+3more"
+                                                      },
+                                                      false
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1service.clusterIP:t"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1service.type!=ClusterIP"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1service+service.clusterIP"
+                                                      },
+                                                      {
+                                                        "not": {
+                                                          "properties": {
+                                                            "service": {
+                                                              "properties": {
+                                                                "clusterIP": {
+                                                                  "$ref": "#/definitions/constrains~1service+service.port~1not~1allOf~1not~1object+object"
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "not": {
+                                                      "properties": {
+                                                        "service": {
+                                                          "properties": {
+                                                            "clusterIP": {
+                                                              "$ref": "#/definitions/constrains~1service+service.port~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+nameOverride=false+4more"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1service+service.type@3"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "not": {
+                                          "anyOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1service.annotations:helm-marker-free+service.annotations:t"
+                                            },
+                                            {
+                                              "not": {
+                                                "allOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+2more@2"
+                                                  },
+                                                  {
+                                                    "not": {
+                                                      "$ref": "#/definitions/constrains~1service.annotations:helm-marker-free+service.annotations:t"
+                                                    }
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1service+service.annotations"
+                                                  },
+                                                  {
+                                                    "properties": {
+                                                      "service": {
+                                                        "$ref": "#/definitions/constrains~1annotations@2"
+                                                      }
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1service+service.annotations"
+                                      },
+                                      {
+                                        "properties": {
+                                          "service": {
+                                            "$ref": "#/definitions/constrains~1annotations@2"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+2more@2"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1service+service.type@4"
+                                              },
+                                              {
+                                                "not": {
+                                                  "properties": {
+                                                    "service": {
+                                                      "properties": {
+                                                        "type": {
+                                                          "$ref": "#/definitions/constrains~1service+service.port~1not~1allOf~1not~1object+object"
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "not": {
+                                              "properties": {
+                                                "service": {
+                                                  "properties": {
+                                                    "type": {
+                                                      "$ref": "#/definitions/constrains~1service+service.port~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
                           {
                             "allOf": [
                               {
@@ -974,481 +1441,14 @@
                                 ]
                               }
                             ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1service+service.extraServicePorts+service.extraServicePorts:t"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1service.extraServicePorts:t"
-                                  }
-                                ]
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP:t+service.type!=ClusterIP"
-                                              },
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+6more@2"
-                                                      },
-                                                      {
-                                                        "anyOf": [
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1service+service.loadBalancerSourceRanges+1more"
-                                                              },
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges:t+service.type!=LoadBalancer"
-                                                              },
-                                                              {
-                                                                "not": {
-                                                                  "anyOf": [
-                                                                    {
-                                                                      "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges"
-                                                                    },
-                                                                    {
-                                                                      "allOf": [
-                                                                        {
-                                                                          "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges:t+service.type!=LoadBalancer"
-                                                                        },
-                                                                        {
-                                                                          "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges@2"
-                                                                        }
-                                                                      ]
-                                                                    }
-                                                                  ]
-                                                                }
-                                                              }
-                                                            ]
-                                                          },
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1service+service.loadBalancerSourceRanges+3more"
-                                                              },
-                                                              {
-                                                                "anyOf": [
-                                                                  {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1service+service.loadBalancerSourceRanges+3more"
-                                                                      },
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1service.type!=LoadBalancer"
-                                                                      },
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1service.loadBalancerIP:t"
-                                                                      },
-                                                                      {
-                                                                        "anyOf": [
-                                                                          {
-                                                                            "allOf": [
-                                                                              {
-                                                                                "$ref": "#/definitions/constrains~1service+service.loadBalancerIP"
-                                                                              },
-                                                                              {
-                                                                                "not": {
-                                                                                  "properties": {
-                                                                                    "service": {
-                                                                                      "properties": {
-                                                                                        "loadBalancerIP": {
-                                                                                          "$ref": "#/definitions/constrains~1service+service.port~1not~1allOf~1not~1object+object"
-                                                                                        }
-                                                                                      }
-                                                                                    }
-                                                                                  }
-                                                                                }
-                                                                              }
-                                                                            ]
-                                                                          },
-                                                                          {
-                                                                            "not": {
-                                                                              "properties": {
-                                                                                "service": {
-                                                                                  "properties": {
-                                                                                    "loadBalancerIP": {
-                                                                                      "$ref": "#/definitions/constrains~1service+service.port~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
-                                                                                    }
-                                                                                  }
-                                                                                }
-                                                                              }
-                                                                            }
-                                                                          }
-                                                                        ]
-                                                                      }
-                                                                    ]
-                                                                  },
-                                                                  {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+1more"
-                                                                      },
-                                                                      {
-                                                                        "anyOf": [
-                                                                          {
-                                                                            "$ref": "#/definitions/constrains~1service+service.port@2"
-                                                                          },
-                                                                          {
-                                                                            "allOf": [
-                                                                              {
-                                                                                "$ref": "#/definitions/constrains~1service+service.port"
-                                                                              },
-                                                                              {
-                                                                                "$ref": "#/definitions/constrains~1service.type!=LoadBalancer+service.type!=NodePort"
-                                                                              },
-                                                                              {
-                                                                                "$ref": "#/definitions/constrains~1service.nodePort:t"
-                                                                              },
-                                                                              {
-                                                                                "anyOf": [
-                                                                                  {
-                                                                                    "allOf": [
-                                                                                      {
-                                                                                        "$ref": "#/definitions/constrains~1service+service.nodePort"
-                                                                                      },
-                                                                                      {
-                                                                                        "not": {
-                                                                                          "properties": {
-                                                                                            "service": {
-                                                                                              "properties": {
-                                                                                                "nodePort": {
-                                                                                                  "$ref": "#/definitions/constrains~1service+service.port~1not~1allOf~1not~1object+object"
-                                                                                                }
-                                                                                              }
-                                                                                            }
-                                                                                          }
-                                                                                        }
-                                                                                      }
-                                                                                    ]
-                                                                                  },
-                                                                                  {
-                                                                                    "not": {
-                                                                                      "properties": {
-                                                                                        "service": {
-                                                                                          "properties": {
-                                                                                            "nodePort": {
-                                                                                              "$ref": "#/definitions/constrains~1service+service.port~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
-                                                                                            }
-                                                                                          }
-                                                                                        }
-                                                                                      }
-                                                                                    }
-                                                                                  }
-                                                                                ]
-                                                                              }
-                                                                            ]
-                                                                          }
-                                                                        ]
-                                                                      },
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1service+service.loadBalancerSourceRanges+3more"
-                                                                      },
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+1more"
-                                                                      }
-                                                                    ]
-                                                                  }
-                                                                ]
-                                                              }
-                                                            ]
-                                                          }
-                                                        ]
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1service+service.loadBalancerSourceRanges+3more"
-                                                      },
-                                                      false
-                                                    ]
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1service.clusterIP:t"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1service.type!=ClusterIP"
-                                              },
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1service+service.clusterIP"
-                                                      },
-                                                      {
-                                                        "not": {
-                                                          "properties": {
-                                                            "service": {
-                                                              "properties": {
-                                                                "clusterIP": {
-                                                                  "$ref": "#/definitions/constrains~1service+service.port~1not~1allOf~1not~1object+object"
-                                                                }
-                                                              }
-                                                            }
-                                                          }
-                                                        }
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "not": {
-                                                      "properties": {
-                                                        "service": {
-                                                          "properties": {
-                                                            "clusterIP": {
-                                                              "$ref": "#/definitions/constrains~1service+service.port~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
-                                                            }
-                                                          }
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+nameOverride=false+4more"
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1service+service.type@3"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+2more@2"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1service+service.type@4"
-                                              },
-                                              {
-                                                "not": {
-                                                  "properties": {
-                                                    "service": {
-                                                      "properties": {
-                                                        "type": {
-                                                          "$ref": "#/definitions/constrains~1service+service.port~1not~1allOf~1not~1object+object"
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "not": {
-                                              "properties": {
-                                                "service": {
-                                                  "properties": {
-                                                    "type": {
-                                                      "$ref": "#/definitions/constrains~1service+service.port~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "not": {
-                                          "anyOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1service.annotations:helm-marker-free+service.annotations:t"
-                                            },
-                                            {
-                                              "not": {
-                                                "allOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+2more@2"
-                                                  },
-                                                  {
-                                                    "not": {
-                                                      "$ref": "#/definitions/constrains~1service.annotations:helm-marker-free+service.annotations:t"
-                                                    }
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1service+service.annotations"
-                                                  },
-                                                  {
-                                                    "properties": {
-                                                      "service": {
-                                                        "$ref": "#/definitions/constrains~1annotations@2"
-                                                      }
-                                                    }
-                                                  }
-                                                ]
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1service+service.annotations"
-                                      },
-                                      {
-                                        "properties": {
-                                          "service": {
-                                            "$ref": "#/definitions/constrains~1annotations@2"
-                                          }
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
                           }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+5more@3"
-                      },
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "properties": {
-                                "serviceAccount": {
-                                  "properties": {
-                                    "annotations": false
-                                  }
-                                }
-                              }
-                            },
-                            {
-                              "properties": {
-                                "serviceAccount": {
-                                  "$ref": "#/definitions/constrains~1annotations"
-                                }
-                              },
-                              "required": [
-                                "serviceAccount"
-                              ]
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "properties": {
-                          "serviceAccount": {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1annotations:helm-marker-free@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1annotations:t@2"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "serviceAccount"
                         ]
                       }
                     ]
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
               }
             ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                }
-              }
-            ]
-          },
-          {
-            "else": {
-              "$ref": "#/definitions/constrains~1service+service.type@6"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1persistentVolumeClaim.enabled:t"
-            },
-            "then": {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1persistentVolumeClaim.size"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1service+service.type@6"
-                },
-                {
-                  "not": {
-                    "properties": {
-                      "persistentVolumeClaim": {
-                        "properties": {
-                          "size": {
-                            "not": {
-                              "anyOf": [
-                                {
-                                  "type": "null"
-                                },
-                                {
-                                  "const": ""
-                                }
-                              ]
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              ]
-            }
           },
           {
             "allOf": [
@@ -7888,13 +7888,32 @@
     "constrains/config.clusterInventory+config.clusterInventory.plugins+1more": {
       "anyOf": [
         {
+          "not": {
+            "$ref": "#/definitions/constrains~1config.clusterInventory.plugins:t"
+          }
+        },
+        {
           "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1config.clusterInventory.plugins:t"
-            },
             {
               "not": {
                 "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "config": {
+                          "properties": {
+                            "clusterInventory": {
+                              "properties": {
+                                "plugins": {
+                                  "$ref": "#/definitions/constrains~1config.clusterInventory+config.clusterInventory.plugins+1more~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
                   {
                     "allOf": [
                       {
@@ -7918,33 +7937,14 @@
                         }
                       }
                     ]
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "config": {
-                          "properties": {
-                            "clusterInventory": {
-                              "properties": {
-                                "plugins": {
-                                  "$ref": "#/definitions/constrains~1config.clusterInventory+config.clusterInventory.plugins+1more~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
                   }
                 ]
               }
+            },
+            {
+              "$ref": "#/definitions/constrains~1config.clusterInventory.plugins:t"
             }
           ]
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1config.clusterInventory.plugins:t"
-          }
         }
       ]
     },
@@ -7964,12 +7964,12 @@
       "not": {
         "anyOf": [
           {
-            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-            "type": "string"
-          },
-          {
             "exclusiveMinimum": 0,
             "type": "integer"
+          },
+          {
+            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+            "type": "string"
           }
         ]
       }
@@ -8353,7 +8353,17 @@
       "not": {
         "properties": {
           "config": {
-            "$ref": "#/definitions/constrains~1oidc.meUserInfoURL"
+            "properties": {
+              "oidc": {
+                "properties": {
+                  "meUserInfoURL": {
+                    "not": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -9740,19 +9750,6 @@
         }
       }
     },
-    "constrains/oidc.meUserInfoURL": {
-      "properties": {
-        "oidc": {
-          "properties": {
-            "meUserInfoURL": {
-              "not": {
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
     "constrains/oidc.meUserInfoURL:t": {
       "properties": {
         "oidc": {
@@ -10021,9 +10018,6 @@
             "accessModes": {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1config.clusterInventory+config.clusterInventory.plugins+1more~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
-                },
-                {
                   "anyOf": [
                     {
                       "$ref": "#/definitions/constrains~1annotations:helm-marker-free+annotations:t~1not~1:t"
@@ -10032,6 +10026,9 @@
                       "$ref": "#/definitions/constrains~1config.clusterInventory+config.clusterInventory.plugins+1more~1not~1anyOf~1array+object"
                     }
                   ]
+                },
+                {
+                  "$ref": "#/definitions/constrains~1config.clusterInventory+config.clusterInventory.plugins+1more~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
                 }
               ]
             }
@@ -13155,7 +13152,17 @@
                                 }
                               },
                               {
-                                "$ref": "#/definitions/constrains~1oidc.meUserInfoURL"
+                                "properties": {
+                                  "oidc": {
+                                    "properties": {
+                                      "meUserInfoURL": {
+                                        "not": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
                               }
                             ]
                           }

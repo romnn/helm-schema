@@ -3658,6 +3658,147 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1dualStack.enabled:t+serviceDns.type!=LoadBalancer"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceDns.mixedService:t@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1serviceDns+serviceDns.extraLabels+serviceDns.extraLabels:helm-marker-free+7more"
+                              },
+                              false
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+serviceDns+15more"
+                              },
+                              false
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1serviceDns+serviceDns.extraLabels+serviceDns.extraLabels:helm-marker-free+4more"
+                              },
+                              false
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1serviceDns+serviceDns.port"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1serviceDns+serviceDns.externalTrafficPolicy+6more"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1serviceDns+serviceDns.nodePort+serviceDns.nodePort:t+serviceDns.nodePort=true"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1serviceDns+serviceDns.externalTrafficPolicy+10more"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1monitoring+monitoring.sidecar+monitoring.sidecar.enabled:t+5more"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+6more"
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+14more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+monitoring+monitoring.sidecar+21more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+serviceDns+16more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+serviceDns+17more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+15more"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1serviceDns+serviceDns.extraLabels+serviceDns.extraLabels:helm-marker-free+7more"
+                              },
+                              false
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1serviceDns+serviceDns.extraLabels+serviceDns.extraLabels:helm-marker-free+4more"
+                              },
+                              false
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1monitoring+monitoring.sidecar+monitoring.sidecar.enabled:t+5more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+serviceDns+15more"
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+14more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+monitoring+monitoring.sidecar+21more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+15more"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1serviceDns.mixedService:t"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1admin.enabled:t"
               },
               {
@@ -3801,147 +3942,6 @@
                             "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+serviceDns+16more"
                           }
                         ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1dualStack.enabled:t+serviceDns.type!=LoadBalancer"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1serviceDns+serviceDns.extraLabels+serviceDns.extraLabels:helm-marker-free+7more"
-                              },
-                              false
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1serviceDns+serviceDns.extraLabels+serviceDns.extraLabels:helm-marker-free+4more"
-                              },
-                              false
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1monitoring+monitoring.sidecar+monitoring.sidecar.enabled:t+5more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+serviceDns+15more"
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+14more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+monitoring+monitoring.sidecar+21more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+15more"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceDns.mixedService:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1serviceDns+serviceDns.extraLabels+serviceDns.extraLabels:helm-marker-free+7more"
-                              },
-                              false
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+serviceDns+15more"
-                              },
-                              false
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1serviceDns+serviceDns.extraLabels+serviceDns.extraLabels:helm-marker-free+4more"
-                              },
-                              false
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1serviceDns+serviceDns.port"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1serviceDns+serviceDns.externalTrafficPolicy+6more"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1serviceDns+serviceDns.nodePort+serviceDns.nodePort:t+serviceDns.nodePort=true"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1serviceDns+serviceDns.externalTrafficPolicy+10more"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1monitoring+monitoring.sidecar+monitoring.sidecar.enabled:t+5more"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+6more"
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+14more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+monitoring+monitoring.sidecar+21more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+serviceDns+16more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+serviceDns+17more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+15more"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceDns.mixedService:t@2"
                       }
                     ]
                   }
@@ -4215,6 +4215,9 @@
             "$ref": "#/definitions/constrains~1antiaff+antiaff.avoidRelease+antiaff.namespaces+22more"
           },
           {
+            "$ref": "#/definitions/constrains~1monitoring+monitoring.sidecar+monitoring.sidecar.enabled:t+4more"
+          },
+          {
             "anyOf": [
               {
                 "allOf": [
@@ -4229,12 +4232,22 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1monitoring.sidecar.enabled:t+webHttp"
-                  },
-                  {
                     "anyOf": [
                       {
                         "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1admin+monitoring.sidecar.enabled:t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1admin+admin.passwordKey+admin.passwordKey:t@2"
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1admin+admin.passwordKey+admin.passwordKey:t+monitoring.sidecar.enabled"
+                          },
                           {
                             "anyOf": [
                               {
@@ -4815,30 +4828,17 @@
                                 ]
                               }
                             ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1admin+admin.passwordKey+admin.passwordKey:t+monitoring.sidecar.enabled"
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1admin+monitoring.sidecar.enabled:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1admin+admin.passwordKey+admin.passwordKey:t@2"
                           }
                         ]
                       }
                     ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1monitoring.sidecar.enabled:t+webHttp"
                   }
                 ]
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1monitoring+monitoring.sidecar+monitoring.sidecar.enabled:t+4more"
           }
         ]
       },
@@ -8796,44 +8796,16 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1nameOverride@5"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride@4"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride"
+          },
+          {
             "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1persistentVolumeClaim.enabled:t+persistentVolumeClaim.existingClaim"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1extraObjects:helm-no-template-actions+extraObjects:t"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1replicaCount"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1maxSurge+maxUnavailable+revisionHistoryLimit+revisionHistoryLimit:t+strategyType+1more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1nameOverride:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
               {
                 "allOf": [
                   {
@@ -9055,61 +9027,6 @@
                               {
                                 "allOf": [
                                   {
-                                    "$ref": "#/definitions/constrains~1serviceDns+serviceDns.port+serviceDns.port=false+serviceDns.port=true+1more"
-                                  },
-                                  {
-                                    "anyOf": [
-                                      {
-                                        "allOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1serviceDns+serviceDns.nodePort+serviceDns.nodePort:t+serviceDns.nodePort=true+1more"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1serviceDns+serviceDns.externalTrafficPolicy+10more"
-                                          },
-                                          {
-                                            "anyOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1serviceDns.mixedService:t"
-                                              },
-                                              {
-                                                "allOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1monitoring+monitoring.sidecar+monitoring.sidecar.enabled:t+3more@2"
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1serviceDns+serviceDns.mixedService:t+serviceDns.nodePort+1more"
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "allOf": [
-                                          {
-                                            "anyOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1monitoring+monitoring.sidecar+monitoring.sidecar.enabled:t+3more@2"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1serviceDns.mixedService:t"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1dualStack.enabled+serviceDns+serviceDns.externalTrafficPolicy+7more"
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "allOf": [
-                                  {
                                     "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget.enabled:t+1more"
                                   },
                                   {
@@ -9157,8 +9074,100 @@
                                     ]
                                   }
                                 ]
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceDns+serviceDns.port+serviceDns.port=false+serviceDns.port=true+1more"
+                                  },
+                                  {
+                                    "anyOf": [
+                                      {
+                                        "allOf": [
+                                          {
+                                            "anyOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1monitoring+monitoring.sidecar+monitoring.sidecar.enabled:t+3more@2"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1serviceDns.mixedService:t"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1dualStack.enabled+serviceDns+serviceDns.externalTrafficPolicy+7more"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1serviceDns+serviceDns.nodePort+serviceDns.nodePort:t+serviceDns.nodePort=true+1more"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1serviceDns+serviceDns.externalTrafficPolicy+10more"
+                                          },
+                                          {
+                                            "anyOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1serviceDns.mixedService:t"
+                                              },
+                                              {
+                                                "allOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1monitoring+monitoring.sidecar+monitoring.sidecar.enabled:t+3more@2"
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1serviceDns+serviceDns.mixedService:t+serviceDns.nodePort+1more"
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
                               }
                             ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1persistentVolumeClaim.enabled:t+persistentVolumeClaim.existingClaim"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1extraObjects:helm-no-template-actions+extraObjects:t"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1replicaCount"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1maxSurge+maxUnavailable+revisionHistoryLimit+revisionHistoryLimit:t+strategyType+1more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1nameOverride:t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
                           }
                         ]
                       }
@@ -9284,15 +9293,6 @@
                 ]
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride@5"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride@4"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride"
           }
         ]
       },
@@ -10555,7 +10555,7 @@
             }
           },
           {
-            "$ref": "#/definitions/constrains~1dualStack.enabled+fullnameOverride+nameOverride+nameOverride=false+15more"
+            "$ref": "#/definitions/constrains~1dualStack.enabled+fullnameOverride+fullnameOverride:t+nameOverride+15more"
           }
         ]
       },
@@ -10581,7 +10581,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1dualStack.enabled+fullnameOverride+nameOverride+nameOverride=false+15more"
+        "$ref": "#/definitions/constrains~1dualStack.enabled+fullnameOverride+fullnameOverride:t+nameOverride+15more"
       },
       "then": {
         "properties": {
@@ -10735,7 +10735,7 @@
             }
           },
           {
-            "$ref": "#/definitions/constrains~1dualStack.enabled+fullnameOverride+nameOverride+nameOverride=false+15more"
+            "$ref": "#/definitions/constrains~1dualStack.enabled+fullnameOverride+fullnameOverride:t+nameOverride+15more"
           }
         ]
       },
@@ -15591,64 +15591,6 @@
                 "$ref": "#/definitions/constrains~1doh.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1doh.envVars:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "doh": {
-                          "properties": {
-                            "envVars": {
-                              "$ref": "#/definitions/constrains~1doh+doh.command+doh.enabled:t+doh.envVars+doh.pullPolicy+doh.repository+doh.tag~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1doh.envVars:t"
-                      },
-                      {
-                        "not": {
-                          "properties": {
-                            "doh": {
-                              "properties": {
-                                "envVars": {
-                                  "not": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object"
-                                      },
-                                      {
-                                        "type": "array"
-                                      }
-                                    ]
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1doh.enabled:t"
-              },
-              {
                 "$ref": "#/definitions/constrains~1doh.command:t"
               },
               {
@@ -15757,6 +15699,64 @@
               }
             ]
           }
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1doh.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1doh.envVars:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "doh": {
+                          "properties": {
+                            "envVars": {
+                              "$ref": "#/definitions/constrains~1doh+doh.command+doh.enabled:t+doh.envVars+doh.pullPolicy+doh.repository+doh.tag~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1doh.envVars:t"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "doh": {
+                              "properties": {
+                                "envVars": {
+                                  "not": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object"
+                                      },
+                                      {
+                                        "type": "array"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         }
       ]
     },
@@ -15783,12 +15783,12 @@
       "not": {
         "anyOf": [
           {
-            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-            "type": "string"
-          },
-          {
             "exclusiveMinimum": 0,
             "type": "integer"
+          },
+          {
+            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+            "type": "string"
           }
         ]
       }
@@ -17583,8 +17583,11 @@
         }
       ]
     },
-    "constrains/dualStack.enabled+fullnameOverride+nameOverride+nameOverride=false+15more": {
+    "constrains/dualStack.enabled+fullnameOverride+fullnameOverride:t+nameOverride+15more": {
       "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+3more"
+        },
         {
           "anyOf": [
             {
@@ -17594,9 +17597,6 @@
               "$ref": "#/definitions/constrains~1dualStack.enabled+serviceDns+serviceDns.externalTrafficPolicy+7more"
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+3more"
         }
       ]
     },

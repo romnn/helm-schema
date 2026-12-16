@@ -14,12 +14,803 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.udp.service+graylog.input.udp.service.name+8more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.clusterIP+4more"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "not": {
+                                          "anyOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1graylog.input.udp.service.trafficDistribution:t"
+                                            },
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
+                                                },
+                                                {
+                                                  "not": {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.clusterIP+4more"
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+3more"
+                                                      },
+                                                      {
+                                                        "not": {
+                                                          "$ref": "#/definitions/constrains~1graylog.input.udp.service.trafficDistribution:t"
+                                                        }
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.udp+graylog.input.udp.service+9more"
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+3more"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.type+2more@2"
+                                              },
+                                              {
+                                                "not": {
+                                                  "allOf": [
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
+                                                    },
+                                                    {
+                                                      "not": {
+                                                        "allOf": [
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.type+2more@2"
+                                                          },
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.udp+13more"
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1graylog.input.udp.service.type@items@*=false+1more"
+                                              },
+                                              {
+                                                "not": {
+                                                  "allOf": [
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
+                                                    },
+                                                    {
+                                                      "not": {
+                                                        "allOf": [
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1graylog.input.udp.service.type@items@*=false+1more"
+                                                          },
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.udp+13more"
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1graylog.input+graylog.input.udp+graylog.input.udp.service+5more"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1graylog.input.udp.service.type!=LoadBalancer"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+5more"
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.input.udp.service.loadBalancerIP:t"
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+3more@2"
+                                                      },
+                                                      {
+                                                        "not": {
+                                                          "allOf": [
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
+                                                            },
+                                                            {
+                                                              "not": {
+                                                                "allOf": [
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+5more"
+                                                                  },
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1graylog.input.udp.service.loadBalancerIP:t"
+                                                                  },
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1graylog+graylog.input+graylog.input.udp+graylog.input.udp.service+10more"
+                                                                  },
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+3more@2"
+                                                                  },
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.udp+graylog.input.udp.service+9more"
+                                                                  }
+                                                                ]
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+4more"
+                                                      },
+                                                      {
+                                                        "not": {
+                                                          "allOf": [
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
+                                                            },
+                                                            {
+                                                              "not": {
+                                                                "allOf": [
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1graylog+graylog.input+graylog.input.udp+graylog.input.udp.service+10more"
+                                                                  },
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+4more"
+                                                                  },
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.udp+graylog.input.udp.service+9more"
+                                                                  }
+                                                                ]
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.type+2more"
+                                              },
+                                              {
+                                                "not": {
+                                                  "allOf": [
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
+                                                    },
+                                                    {
+                                                      "not": {
+                                                        "allOf": [
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.type+2more"
+                                                          },
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.udp+13more"
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+4more@2"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1graylog.input.udp.service.clusterIP:t+graylog.input.udp.service.type!=ClusterIP"
+                              },
+                              {
+                                "not": {
+                                  "allOf": [
+                                    {
+                                      "not": {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1graylog.input.udp.service.clusterIP:t+graylog.input.udp.service.type!=ClusterIP"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.clusterIP+2more"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.udp+graylog.input.udp.service+9more"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.clusterIP+2more"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.tcp.service+graylog.input.tcp.service.name+8more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1graylog.input.tcp.service.clusterIP:t+graylog.input.tcp.service.type!=ClusterIP"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.clusterIP+2more"
+                              },
+                              {
+                                "not": {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
+                                    },
+                                    {
+                                      "not": {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1graylog.input.tcp.service.clusterIP:t+graylog.input.tcp.service.type!=ClusterIP"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.tcp+graylog.input.tcp.service+9more"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.clusterIP+2more"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.clusterIP+4more"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+3more@2"
+                                      },
+                                      {
+                                        "not": {
+                                          "anyOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1graylog.input.tcp.service.trafficDistribution:t"
+                                            },
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
+                                                },
+                                                {
+                                                  "not": {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.clusterIP+4more"
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.tcp+graylog.input.tcp.service+9more"
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+3more@2"
+                                                      },
+                                                      {
+                                                        "not": {
+                                                          "$ref": "#/definitions/constrains~1graylog.input.tcp.service.trafficDistribution:t"
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+4more@2"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1graylog.input.tcp.service.type@items@*=false+1more"
+                                              },
+                                              {
+                                                "not": {
+                                                  "allOf": [
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
+                                                    },
+                                                    {
+                                                      "not": {
+                                                        "allOf": [
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1graylog.input.tcp.service.type@items@*=false+1more"
+                                                          },
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.tcp+13more"
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1graylog.input+graylog.input.tcp+graylog.input.tcp.service+5more"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1graylog.input.tcp.service.type!=LoadBalancer"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+4more"
+                                                      },
+                                                      {
+                                                        "not": {
+                                                          "allOf": [
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
+                                                            },
+                                                            {
+                                                              "not": {
+                                                                "allOf": [
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.tcp+17more"
+                                                                  },
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+4more"
+                                                                  }
+                                                                ]
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+5more"
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.input.tcp.service.loadBalancerIP:t"
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+3more"
+                                                      },
+                                                      {
+                                                        "not": {
+                                                          "allOf": [
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
+                                                            },
+                                                            {
+                                                              "not": {
+                                                                "allOf": [
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+5more"
+                                                                  },
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1graylog.input.tcp.service.loadBalancerIP:t"
+                                                                  },
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.tcp+17more"
+                                                                  },
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+3more"
+                                                                  }
+                                                                ]
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.type+2more@2"
+                                              },
+                                              {
+                                                "not": {
+                                                  "allOf": [
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
+                                                    },
+                                                    {
+                                                      "not": {
+                                                        "allOf": [
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.type+2more@2"
+                                                          },
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.tcp+13more"
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.type+2more"
+                                              },
+                                              {
+                                                "not": {
+                                                  "allOf": [
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
+                                                    },
+                                                    {
+                                                      "not": {
+                                                        "allOf": [
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.type+2more"
+                                                          },
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.tcp+13more"
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1graylog+graylog.service+graylog.service.port+graylog.service.port:t+2more"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1graylog+graylog.service+graylog.service.port+graylog.service.port:t+2more@2"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog.service.type!=NodePort"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog.service.nodePort:t"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1graylog.service+graylog.service.nodePort"
+                                              },
+                                              {
+                                                "not": {
+                                                  "properties": {
+                                                    "graylog": {
+                                                      "properties": {
+                                                        "service": {
+                                                          "properties": {
+                                                            "nodePort": {
+                                                              "$ref": "#/definitions/constrains~1@*=false+@*=true@44"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "not": {
+                                              "properties": {
+                                                "graylog": {
+                                                  "properties": {
+                                                    "service": {
+                                                      "properties": {
+                                                        "nodePort": {
+                                                          "$ref": "#/definitions/constrains~1@*=false+@*=true@7"
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog+graylog.service+graylog.service.nodePort+graylog.service.nodePort:t+3more"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog.service.ports:t"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1graylog+graylog.service+graylog.service.clusterIP+graylog.service.clusterIP:t+3more"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "not": {
+                                                      "properties": {
+                                                        "graylog": {
+                                                          "$ref": "#/definitions/constrains~1service.type@items@*=false+service.type@items@*=true@3"
+                                                        }
+                                                      }
+                                                    }
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1graylog+graylog.service+graylog.service.type+graylog.service.type@items@*=false+1more"
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1graylog+graylog.service+graylog.service.type+graylog.service.type@items@*=false+1more@2"
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "not": {
+                                                          "properties": {
+                                                            "graylog": {
+                                                              "$ref": "#/definitions/constrains~1service.loadBalancerIP:t@3"
+                                                            }
+                                                          }
+                                                        }
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.service+graylog.service.type+graylog.service.type!=false+3more"
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.service.type!=LoadBalancer"
+                                                      },
+                                                      {
+                                                        "anyOf": [
+                                                          {
+                                                            "not": {
+                                                              "properties": {
+                                                                "graylog": {
+                                                                  "$ref": "#/definitions/constrains~1service.loadBalancerIP@*=false+service.loadBalancerIP@*=true"
+                                                                }
+                                                              }
+                                                            }
+                                                          },
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "not": {
+                                                                  "properties": {
+                                                                    "graylog": {
+                                                                      "$ref": "#/definitions/constrains~1service.loadBalancerIP@*=false+service.loadBalancerIP@*=true@2"
+                                                                    }
+                                                                  }
+                                                                }
+                                                              },
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1graylog.service+graylog.service.loadBalancerIP"
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "not": {
+                                                  "properties": {
+                                                    "graylog": {
+                                                      "$ref": "#/definitions/constrains~1service.clusterIP:t@3"
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1graylog.service.type!=ClusterIP"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "not": {
+                                                      "properties": {
+                                                        "graylog": {
+                                                          "$ref": "#/definitions/constrains~1service.clusterIP@*=false+service.clusterIP@*=true@2"
+                                                        }
+                                                      }
+                                                    }
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "not": {
+                                                          "properties": {
+                                                            "graylog": {
+                                                              "$ref": "#/definitions/constrains~1service.clusterIP@*=false+service.clusterIP@*=true@3"
+                                                            }
+                                                          }
+                                                        }
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.service+graylog.service.clusterIP"
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1graylog+graylog.affinity+graylog.affinity:t"
               },
               {
                 "anyOf": [
                   {
                     "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
+                      },
                       {
                         "anyOf": [
                           {
@@ -898,160 +1689,6 @@
                                             ]
                                           }
                                         ]
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog+graylog.maxUnavailable+graylog.maxUnavailable:t+2more"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog+graylog.updateStrategy+graylog.updateStrategy@*=false+1more"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog+graylog.replicas+graylog.replicas@*=false+graylog.replicas@*=true"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog+graylog.heapSize:t+graylog.javaOpts+graylog.javaOpts@items@*=false+1more"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.affinity+graylog.podAnnotations+12more"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog+graylog.customLabels+graylog.customLabels:helm-marker-free+6more"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog+graylog.existingRootSecret+graylog.existingRootSecret:t+2more"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "not": {
-                                              "allOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1graylog.podAnnotations:t"
-                                                },
-                                                {
-                                                  "anyOf": [
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1graylog.podAnnotations"
-                                                    },
-                                                    {
-                                                      "properties": {
-                                                        "graylog": {
-                                                          "properties": {
-                                                            "podAnnotations": {
-                                                              "not": {
-                                                                "propertyNames": {
-                                                                  "$ref": "#/definitions/constrains~1@*=false+@*=true~1string;pattern-x20@3"
-                                                                },
-                                                                "type": "object"
-                                                              }
-                                                            }
-                                                          }
-                                                        }
-                                                      }
-                                                    }
-                                                  ]
-                                                },
-                                                {
-                                                  "properties": {
-                                                    "graylog": {
-                                                      "properties": {
-                                                        "podAnnotations": {
-                                                          "not": {
-                                                            "propertyNames": {
-                                                              "$ref": "#/definitions/constrains~1@*=false+@*=true~1string;pattern-x20@2"
-                                                            },
-                                                            "type": "object"
-                                                          }
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1graylog.podAnnotations"
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1graylog+graylog.init+graylog.init.env+graylog.init.env:t"
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "not": {
-                                                      "properties": {
-                                                        "graylog": {
-                                                          "properties": {
-                                                            "init": {
-                                                              "$ref": "#/definitions/constrains~1env@6"
-                                                            }
-                                                          }
-                                                        }
-                                                      }
-                                                    }
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1graylog.init.env@2"
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "not": {
-                                                          "properties": {
-                                                            "graylog": {
-                                                              "properties": {
-                                                                "init": {
-                                                                  "$ref": "#/definitions/constrains~1env@2"
-                                                                }
-                                                              }
-                                                            }
-                                                          }
-                                                        }
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.init.env"
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "not": {
-                                                  "properties": {
-                                                    "graylog": {
-                                                      "properties": {
-                                                        "init": {
-                                                          "allOf": [
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1env@4"
-                                                            },
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1env@5"
-                                                            }
-                                                          ]
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog+graylog.extraInitContainers+graylog.extraInitContainers:helm-marker-free+13more"
                                       }
                                     ]
                                   },
@@ -2543,6 +3180,160 @@
                                   {
                                     "allOf": [
                                       {
+                                        "$ref": "#/definitions/constrains~1graylog+graylog.maxUnavailable+graylog.maxUnavailable:t+2more"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog+graylog.updateStrategy+graylog.updateStrategy@*=false+1more"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog+graylog.replicas+graylog.replicas@*=false+graylog.replicas@*=true"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog+graylog.heapSize:t+graylog.javaOpts+graylog.javaOpts@items@*=false+1more"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.affinity+graylog.podAnnotations+12more"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog+graylog.customLabels+graylog.customLabels:helm-marker-free+6more"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1graylog.podAnnotations"
+                                          },
+                                          {
+                                            "not": {
+                                              "allOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1graylog.podAnnotations:t"
+                                                },
+                                                {
+                                                  "anyOf": [
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1graylog.podAnnotations"
+                                                    },
+                                                    {
+                                                      "properties": {
+                                                        "graylog": {
+                                                          "properties": {
+                                                            "podAnnotations": {
+                                                              "not": {
+                                                                "propertyNames": {
+                                                                  "$ref": "#/definitions/constrains~1@*=false+@*=true~1string;pattern-x20@3"
+                                                                },
+                                                                "type": "object"
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "properties": {
+                                                    "graylog": {
+                                                      "properties": {
+                                                        "podAnnotations": {
+                                                          "not": {
+                                                            "propertyNames": {
+                                                              "$ref": "#/definitions/constrains~1@*=false+@*=true~1string;pattern-x20@2"
+                                                            },
+                                                            "type": "object"
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog+graylog.existingRootSecret+graylog.existingRootSecret:t+2more"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1graylog+graylog.init+graylog.init.env+graylog.init.env:t"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "not": {
+                                                      "properties": {
+                                                        "graylog": {
+                                                          "properties": {
+                                                            "init": {
+                                                              "$ref": "#/definitions/constrains~1env@6"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1graylog.init.env@2"
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "not": {
+                                                          "properties": {
+                                                            "graylog": {
+                                                              "properties": {
+                                                                "init": {
+                                                                  "$ref": "#/definitions/constrains~1env@2"
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1graylog.init.env"
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "not": {
+                                                  "properties": {
+                                                    "graylog": {
+                                                      "properties": {
+                                                        "init": {
+                                                          "allOf": [
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1env@4"
+                                                            },
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1env@5"
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1graylog+graylog.extraInitContainers+graylog.extraInitContainers:helm-marker-free+13more"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
                                         "$ref": "#/definitions/constrains~1graylog.podDisruptionBudget.create:t"
                                       },
                                       {
@@ -3367,9 +4158,6 @@
                             ]
                           }
                         ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
                       }
                     ]
                   },
@@ -3378,6 +4166,77 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1mongodb"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name+serviceAccount.name:t+2more"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "not": {
+                                  "anyOf": [
+                                    {
+                                      "properties": {
+                                        "serviceAccount": {
+                                          "$ref": "#/definitions/constrains~1annotations@2"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "properties": {
+                                        "serviceAccount": {
+                                          "anyOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1annotations@3"
+                                            },
+                                            {
+                                              "$ref": "#/definitions/constrains~1annotations@7"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "serviceAccount"
+                                      ]
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+7more"
+                              },
+                              {
+                                "properties": {
+                                  "serviceAccount": {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1annotations:t@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1annotations:helm-marker-free@2"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "serviceAccount"
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
                   },
                   {
                     "allOf": [
@@ -3431,77 +4290,6 @@
                                 ]
                               }
                             }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+7more"
-                              },
-                              {
-                                "not": {
-                                  "anyOf": [
-                                    {
-                                      "properties": {
-                                        "serviceAccount": {
-                                          "$ref": "#/definitions/constrains~1annotations@2"
-                                        }
-                                      }
-                                    },
-                                    {
-                                      "properties": {
-                                        "serviceAccount": {
-                                          "anyOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1annotations@7"
-                                            },
-                                            {
-                                              "$ref": "#/definitions/constrains~1annotations@3"
-                                            }
-                                          ]
-                                        }
-                                      },
-                                      "required": [
-                                        "serviceAccount"
-                                      ]
-                                    }
-                                  ]
-                                }
-                              },
-                              {
-                                "properties": {
-                                  "serviceAccount": {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1annotations:t@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1annotations:helm-marker-free@2"
-                                      }
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "serviceAccount"
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name+serviceAccount.name:t+2more"
                           }
                         ]
                       }
@@ -3836,794 +4624,6 @@
                 "not": {
                   "$ref": "#/definitions/constrains~1fullnameOverride@2"
                 }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.udp.service+graylog.input.udp.service.name+8more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.clusterIP+4more"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "not": {
-                                          "anyOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1graylog.input.udp.service.trafficDistribution:t"
-                                            },
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
-                                                },
-                                                {
-                                                  "not": {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.clusterIP+4more"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+3more"
-                                                      },
-                                                      {
-                                                        "not": {
-                                                          "$ref": "#/definitions/constrains~1graylog.input.udp.service.trafficDistribution:t"
-                                                        }
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.udp+graylog.input.udp.service+9more"
-                                                      }
-                                                    ]
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+3more"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.type+2more@2"
-                                              },
-                                              {
-                                                "not": {
-                                                  "allOf": [
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
-                                                    },
-                                                    {
-                                                      "not": {
-                                                        "allOf": [
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.type+2more@2"
-                                                          },
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.udp+13more"
-                                                          }
-                                                        ]
-                                                      }
-                                                    }
-                                                  ]
-                                                }
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1graylog.input.udp.service.type@items@*=false+1more"
-                                              },
-                                              {
-                                                "not": {
-                                                  "allOf": [
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
-                                                    },
-                                                    {
-                                                      "not": {
-                                                        "allOf": [
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1graylog.input.udp.service.type@items@*=false+1more"
-                                                          },
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.udp+13more"
-                                                          }
-                                                        ]
-                                                      }
-                                                    }
-                                                  ]
-                                                }
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1graylog.input+graylog.input.udp+graylog.input.udp.service+5more"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1graylog.input.udp.service.type!=LoadBalancer"
-                                              },
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+5more"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.input.udp.service.loadBalancerIP:t"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+3more@2"
-                                                      },
-                                                      {
-                                                        "not": {
-                                                          "allOf": [
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
-                                                            },
-                                                            {
-                                                              "not": {
-                                                                "allOf": [
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+5more"
-                                                                  },
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1graylog.input.udp.service.loadBalancerIP:t"
-                                                                  },
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1graylog+graylog.input+graylog.input.udp+graylog.input.udp.service+10more"
-                                                                  },
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+3more@2"
-                                                                  },
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.udp+graylog.input.udp.service+9more"
-                                                                  }
-                                                                ]
-                                                              }
-                                                            }
-                                                          ]
-                                                        }
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+4more"
-                                                      },
-                                                      {
-                                                        "not": {
-                                                          "allOf": [
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
-                                                            },
-                                                            {
-                                                              "not": {
-                                                                "allOf": [
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1graylog+graylog.input+graylog.input.udp+graylog.input.udp.service+10more"
-                                                                  },
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+4more"
-                                                                  },
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.udp+graylog.input.udp.service+9more"
-                                                                  }
-                                                                ]
-                                                              }
-                                                            }
-                                                          ]
-                                                        }
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.type+2more"
-                                              },
-                                              {
-                                                "not": {
-                                                  "allOf": [
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
-                                                    },
-                                                    {
-                                                      "not": {
-                                                        "allOf": [
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.type+2more"
-                                                          },
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.udp+13more"
-                                                          }
-                                                        ]
-                                                      }
-                                                    }
-                                                  ]
-                                                }
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+4more@2"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1graylog.input.udp.service.clusterIP:t+graylog.input.udp.service.type!=ClusterIP"
-                              },
-                              {
-                                "not": {
-                                  "allOf": [
-                                    {
-                                      "not": {
-                                        "allOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1graylog.input.udp.service.clusterIP:t+graylog.input.udp.service.type!=ClusterIP"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.clusterIP+2more"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.udp+graylog.input.udp.service+9more"
-                                          }
-                                        ]
-                                      }
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1graylog.input.udp.ports+graylog.input.udp:t"
-                                    }
-                                  ]
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1graylog.input.udp+graylog.input.udp.service+graylog.input.udp.service.clusterIP+2more"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+graylog.input.tcp+graylog.input.tcp.service+8more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1graylog.input.tcp.service.clusterIP:t+graylog.input.tcp.service.type!=ClusterIP"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.clusterIP+2more"
-                              },
-                              {
-                                "not": {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
-                                    },
-                                    {
-                                      "not": {
-                                        "allOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1graylog.input.tcp.service.clusterIP:t+graylog.input.tcp.service.type!=ClusterIP"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.tcp+graylog.input.tcp.service+9more"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.clusterIP+2more"
-                                          }
-                                        ]
-                                      }
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.clusterIP+4more"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+3more@2"
-                                      },
-                                      {
-                                        "not": {
-                                          "anyOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1graylog.input.tcp.service.trafficDistribution:t"
-                                            },
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
-                                                },
-                                                {
-                                                  "not": {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.clusterIP+4more"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.tcp+graylog.input.tcp.service+9more"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+3more@2"
-                                                      },
-                                                      {
-                                                        "not": {
-                                                          "$ref": "#/definitions/constrains~1graylog.input.tcp.service.trafficDistribution:t"
-                                                        }
-                                                      }
-                                                    ]
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+4more@2"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1graylog.input.tcp.service.type@items@*=false+1more"
-                                              },
-                                              {
-                                                "not": {
-                                                  "allOf": [
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
-                                                    },
-                                                    {
-                                                      "not": {
-                                                        "allOf": [
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1graylog.input.tcp.service.type@items@*=false+1more"
-                                                          },
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.tcp+13more"
-                                                          }
-                                                        ]
-                                                      }
-                                                    }
-                                                  ]
-                                                }
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1graylog.input+graylog.input.tcp+graylog.input.tcp.service+5more"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1graylog.input.tcp.service.type!=LoadBalancer"
-                                              },
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+4more"
-                                                      },
-                                                      {
-                                                        "not": {
-                                                          "allOf": [
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
-                                                            },
-                                                            {
-                                                              "not": {
-                                                                "allOf": [
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.tcp+17more"
-                                                                  },
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+4more"
-                                                                  }
-                                                                ]
-                                                              }
-                                                            }
-                                                          ]
-                                                        }
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+5more"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.input.tcp.service.loadBalancerIP:t"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+3more"
-                                                      },
-                                                      {
-                                                        "not": {
-                                                          "allOf": [
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
-                                                            },
-                                                            {
-                                                              "not": {
-                                                                "allOf": [
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+5more"
-                                                                  },
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1graylog.input.tcp.service.loadBalancerIP:t"
-                                                                  },
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.tcp+17more"
-                                                                  },
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+3more"
-                                                                  }
-                                                                ]
-                                                              }
-                                                            }
-                                                          ]
-                                                        }
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.type+2more@2"
-                                              },
-                                              {
-                                                "not": {
-                                                  "allOf": [
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
-                                                    },
-                                                    {
-                                                      "not": {
-                                                        "allOf": [
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.type+2more@2"
-                                                          },
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.tcp+13more"
-                                                          }
-                                                        ]
-                                                      }
-                                                    }
-                                                  ]
-                                                }
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.type+2more"
-                                              },
-                                              {
-                                                "not": {
-                                                  "allOf": [
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1graylog.input.tcp.ports+graylog.input.tcp:t"
-                                                    },
-                                                    {
-                                                      "not": {
-                                                        "allOf": [
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1graylog.input.tcp+graylog.input.tcp.service+graylog.input.tcp.service.type+2more"
-                                                          },
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.input+graylog.input.tcp+13more"
-                                                          }
-                                                        ]
-                                                      }
-                                                    }
-                                                  ]
-                                                }
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1graylog+graylog.service+graylog.service.port+graylog.service.port:t+2more"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1graylog+graylog.service+graylog.service.port+graylog.service.port:t+2more@2"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog.service.type!=NodePort"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog.service.nodePort:t"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1graylog.service+graylog.service.nodePort"
-                                              },
-                                              {
-                                                "not": {
-                                                  "properties": {
-                                                    "graylog": {
-                                                      "properties": {
-                                                        "service": {
-                                                          "properties": {
-                                                            "nodePort": {
-                                                              "$ref": "#/definitions/constrains~1@*=false+@*=true@44"
-                                                            }
-                                                          }
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "not": {
-                                              "properties": {
-                                                "graylog": {
-                                                  "properties": {
-                                                    "service": {
-                                                      "properties": {
-                                                        "nodePort": {
-                                                          "$ref": "#/definitions/constrains~1@*=false+@*=true@7"
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog+graylog.service+graylog.service.nodePort+graylog.service.nodePort:t+3more"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1graylog.service.ports:t"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1graylog+graylog.service+graylog.service.clusterIP+graylog.service.clusterIP:t+3more"
-                                              },
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "not": {
-                                                      "properties": {
-                                                        "graylog": {
-                                                          "$ref": "#/definitions/constrains~1service.type@items@*=false+service.type@items@*=true@3"
-                                                        }
-                                                      }
-                                                    }
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1graylog+graylog.service+graylog.service.type+graylog.service.type@items@*=false+1more"
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1graylog+graylog.service+graylog.service.type+graylog.service.type@items@*=false+1more@2"
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "not": {
-                                                          "properties": {
-                                                            "graylog": {
-                                                              "$ref": "#/definitions/constrains~1service.loadBalancerIP:t@3"
-                                                            }
-                                                          }
-                                                        }
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.service+graylog.service.type+graylog.service.type!=false+3more"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.service.type!=LoadBalancer"
-                                                      },
-                                                      {
-                                                        "anyOf": [
-                                                          {
-                                                            "not": {
-                                                              "properties": {
-                                                                "graylog": {
-                                                                  "$ref": "#/definitions/constrains~1service.loadBalancerIP@*=false+service.loadBalancerIP@*=true"
-                                                                }
-                                                              }
-                                                            }
-                                                          },
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "not": {
-                                                                  "properties": {
-                                                                    "graylog": {
-                                                                      "$ref": "#/definitions/constrains~1service.loadBalancerIP@*=false+service.loadBalancerIP@*=true@2"
-                                                                    }
-                                                                  }
-                                                                }
-                                                              },
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1graylog.service+graylog.service.loadBalancerIP"
-                                                              }
-                                                            ]
-                                                          }
-                                                        ]
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "not": {
-                                                  "properties": {
-                                                    "graylog": {
-                                                      "$ref": "#/definitions/constrains~1service.clusterIP:t@3"
-                                                    }
-                                                  }
-                                                }
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1graylog.service.type!=ClusterIP"
-                                              },
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "not": {
-                                                      "properties": {
-                                                        "graylog": {
-                                                          "$ref": "#/definitions/constrains~1service.clusterIP@*=false+service.clusterIP@*=true@2"
-                                                        }
-                                                      }
-                                                    }
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "not": {
-                                                          "properties": {
-                                                            "graylog": {
-                                                              "$ref": "#/definitions/constrains~1service.clusterIP@*=false+service.clusterIP@*=true@3"
-                                                            }
-                                                          }
-                                                        }
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1graylog.service+graylog.service.clusterIP"
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
               }
             ]
           },
@@ -6680,100 +6680,6 @@
               {
                 "anyOf": [
                   {
-                    "else": {
-                      "$ref": "#/definitions/constrains~1opensearch+opensearch.nodeGroup+tags.install-opensearch!=false"
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1opensearch.rbac.create:t"
-                    },
-                    "then": {
-                      "else": {
-                        "allOf": [
-                          {
-                            "else": {
-                              "else": {
-                                "else": {
-                                  "anyOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1opensearch.nodeGroup"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1opensearch.podSecurityPolicy.name+opensearch.rbac.serviceAccountName"
-                                    }
-                                  ]
-                                },
-                                "if": {
-                                  "$ref": "#/definitions/constrains~1opensearch.rbac+opensearch.rbac.serviceAccountName@3"
-                                },
-                                "then": {
-                                  "anyOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1opensearch.nodeGroup"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1opensearch.podSecurityPolicy.name"
-                                    }
-                                  ]
-                                }
-                              },
-                              "if": {
-                                "$ref": "#/definitions/constrains~1opensearch.podSecurityPolicy+opensearch.podSecurityPolicy.name@2"
-                              },
-                              "then": {
-                                "else": {
-                                  "anyOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1opensearch.rbac.serviceAccountName"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1opensearch.nodeGroup"
-                                    }
-                                  ]
-                                },
-                                "if": {
-                                  "$ref": "#/definitions/constrains~1opensearch.rbac+opensearch.rbac.serviceAccountName@3"
-                                },
-                                "then": {
-                                  "$ref": "#/definitions/constrains~1opensearch.nodeGroup"
-                                }
-                              }
-                            },
-                            "if": {
-                              "$ref": "#/definitions/constrains~1opensearch.nodeGroup@2"
-                            },
-                            "then": {
-                              "$ref": "#/definitions/when~1opensearch.podSecurityPolicy+opensearch.podSecurityPolicy.name~1then~1opensearch.rbac+opensearch.rbac.serviceAccountName~1else~1opensearch.podSecurityPolicy.name"
-                            }
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1tags.install-opensearch!=false"
-                          }
-                        ]
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1opensearch+opensearch.nodeGroup@2"
-                      },
-                      "then": {
-                        "else": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1tags.install-opensearch!=false"
-                            },
-                            {
-                              "$ref": "#/definitions/when~1opensearch.podSecurityPolicy+opensearch.podSecurityPolicy.name~1then~1opensearch.rbac+opensearch.rbac.serviceAccountName~1else~1opensearch.podSecurityPolicy.name"
-                            }
-                          ]
-                        },
-                        "if": {
-                          "$ref": "#/definitions/constrains~1opensearch.podSecurityPolicy+opensearch.podSecurityPolicy.name"
-                        },
-                        "then": {
-                          "$ref": "#/definitions/constrains~1opensearch+opensearch.rbac+opensearch.rbac.serviceAccountName+1more"
-                        }
-                      }
-                    }
-                  },
-                  {
                     "allOf": [
                       {
                         "$ref": "#/definitions/constrains~1opensearch.fullnameOverride:t@2"
@@ -7005,6 +6911,100 @@
                         ]
                       }
                     ]
+                  },
+                  {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1opensearch+opensearch.nodeGroup+tags.install-opensearch!=false"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1opensearch.rbac.create:t"
+                    },
+                    "then": {
+                      "else": {
+                        "allOf": [
+                          {
+                            "else": {
+                              "else": {
+                                "else": {
+                                  "anyOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1opensearch.nodeGroup"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1opensearch.podSecurityPolicy.name+opensearch.rbac.serviceAccountName"
+                                    }
+                                  ]
+                                },
+                                "if": {
+                                  "$ref": "#/definitions/constrains~1opensearch.rbac+opensearch.rbac.serviceAccountName@3"
+                                },
+                                "then": {
+                                  "anyOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1opensearch.nodeGroup"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1opensearch.podSecurityPolicy.name"
+                                    }
+                                  ]
+                                }
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1opensearch.podSecurityPolicy+opensearch.podSecurityPolicy.name@2"
+                              },
+                              "then": {
+                                "else": {
+                                  "anyOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1opensearch.rbac.serviceAccountName"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1opensearch.nodeGroup"
+                                    }
+                                  ]
+                                },
+                                "if": {
+                                  "$ref": "#/definitions/constrains~1opensearch.rbac+opensearch.rbac.serviceAccountName@3"
+                                },
+                                "then": {
+                                  "$ref": "#/definitions/constrains~1opensearch.nodeGroup"
+                                }
+                              }
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1opensearch.nodeGroup@2"
+                            },
+                            "then": {
+                              "$ref": "#/definitions/when~1opensearch.podSecurityPolicy+opensearch.podSecurityPolicy.name~1then~1opensearch.rbac+opensearch.rbac.serviceAccountName~1else~1opensearch.podSecurityPolicy.name"
+                            }
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1tags.install-opensearch!=false"
+                          }
+                        ]
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1opensearch+opensearch.nodeGroup@2"
+                      },
+                      "then": {
+                        "else": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1tags.install-opensearch!=false"
+                            },
+                            {
+                              "$ref": "#/definitions/when~1opensearch.podSecurityPolicy+opensearch.podSecurityPolicy.name~1then~1opensearch.rbac+opensearch.rbac.serviceAccountName~1else~1opensearch.podSecurityPolicy.name"
+                            }
+                          ]
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1opensearch.podSecurityPolicy+opensearch.podSecurityPolicy.name"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/constrains~1opensearch+opensearch.rbac+opensearch.rbac.serviceAccountName+1more"
+                        }
+                      }
+                    }
                   }
                 ]
               }
@@ -25554,12 +25554,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1nameOverride"
-          },
-          {
-            "$ref": "#/definitions/constrains~1graylog+graylog.affinity+graylog.affinity:t"
-          },
-          {
             "anyOf": [
               {
                 "allOf": [
@@ -25681,6 +25675,12 @@
             ]
           },
           {
+            "$ref": "#/definitions/constrains~1nameOverride"
+          },
+          {
+            "$ref": "#/definitions/constrains~1graylog+graylog.affinity+graylog.affinity:t"
+          },
+          {
             "not": {
               "$ref": "#/definitions/constrains~1nameOverride@5"
             }
@@ -25711,91 +25711,10 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1graylog.input.tcp:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+graylog.input.tcp+graylog.input.tcp.service+8more"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t@2"
-              },
-              {
-                "allOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1graylog.customLabels:t"
-                                }
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1graylog.customLabels:t"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1graylog.customLabels:helm-marker-free"
-                                  },
-                                  {
-                                    "properties": {
-                                      "graylog": {
-                                        "properties": {
-                                          "customLabels": {
-                                            "$ref": "#/definitions/constrains~1'app.kubernetes.io~1name'?"
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t@2"
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1graylog+graylog.replicas+graylog.replicas@*=false+graylog.replicas@*=true"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.customLabels+8more"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1graylog+graylog.affinity+graylog.affinity:t+opensearch+opensearch.config+11more"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
                     "$ref": "#/definitions/constrains~1graylog+graylog.affinity+graylog.affinity:t"
                   },
                   {
                     "anyOf": [
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+7more"
-                          }
-                        ]
-                      },
                       {
                         "allOf": [
                           {
@@ -25817,9 +25736,6 @@
                               },
                               {
                                 "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1graylog.serverFiles:t"
-                                  },
                                   {
                                     "not": {
                                       "anyOf": [
@@ -25858,6 +25774,9 @@
                                         }
                                       ]
                                     }
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1graylog.serverFiles:t"
                                   }
                                 ]
                               }
@@ -25865,6 +25784,16 @@
                           },
                           {
                             "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t@2"
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nameOverride=true+7more"
                           }
                         ]
                       },
@@ -25968,6 +25897,77 @@
                         ]
                       }
                     ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1graylog.input.tcp:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.tcp.service+graylog.input.tcp.service.name+8more"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t@2"
+              },
+              {
+                "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1graylog.customLabels:t"
+                                }
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1graylog.customLabels:t"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1graylog.customLabels:helm-marker-free"
+                                  },
+                                  {
+                                    "properties": {
+                                      "graylog": {
+                                        "properties": {
+                                          "customLabels": {
+                                            "$ref": "#/definitions/constrains~1'app.kubernetes.io~1name'?"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t@2"
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1graylog+graylog.replicas+graylog.replicas@*=false+graylog.replicas@*=true"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.customLabels+8more"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1graylog+graylog.affinity+graylog.affinity:t+opensearch+opensearch.config+11more"
                   }
                 ]
               },
@@ -26163,32 +26163,19 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1opensearch"
+          },
+          {
             "anyOf": [
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1opensearch+opensearch.config+opensearch.config:t+opensearch.extraContainers+9more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1opensearch+opensearch.clusterName+opensearch.clusterName!=false+9more@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1opensearch+opensearch.labels+opensearch.labels:helm-marker-free+3more"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1opensearch+opensearch.config+opensearch.config:t+opensearch.extraContainers+8more@5"
-                  },
-                  {
                     "anyOf": [
                       {
-                        "$ref": "#/definitions/constrains~1opensearch+opensearch.fullnameOverride+opensearch.fullnameOverride=false+7more"
+                        "$ref": "#/definitions/constrains~1opensearch+opensearch.clusterName+opensearch.clusterName!=false+12more"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1opensearch+opensearch.clusterName+opensearch.clusterName!=false+12more"
+                        "$ref": "#/definitions/constrains~1opensearch+opensearch.fullnameOverride+opensearch.fullnameOverride=false+7more"
                       },
                       {
                         "allOf": [
@@ -26250,13 +26237,26 @@
                         ]
                       }
                     ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1opensearch+opensearch.config+opensearch.config:t+opensearch.extraContainers+8more@5"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1opensearch+opensearch.config+opensearch.config:t+opensearch.extraContainers+9more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1opensearch+opensearch.clusterName+opensearch.clusterName!=false+9more@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1opensearch+opensearch.labels+opensearch.labels:helm-marker-free+3more"
                   }
                 ]
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1opensearch"
           }
         ]
       },
@@ -26748,10 +26748,13 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1opensearch+opensearch.config+opensearch.config:t+opensearch.extraContainers+8more@5"
-                  },
-                  {
                     "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1opensearch.fullnameOverride+opensearch.labels+4more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1opensearch+opensearch.fullnameOverride+opensearch.fullnameOverride@*=false+6more"
+                      },
                       {
                         "allOf": [
                           {
@@ -26844,12 +26847,6 @@
                         ]
                       },
                       {
-                        "$ref": "#/definitions/constrains~1opensearch.fullnameOverride+opensearch.labels+4more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1opensearch+opensearch.fullnameOverride+opensearch.fullnameOverride@*=false+6more"
-                      },
-                      {
                         "allOf": [
                           {
                             "$ref": "#/definitions/constrains~1opensearch.nodeGroup!=master@2"
@@ -26920,6 +26917,9 @@
                         ]
                       }
                     ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1opensearch+opensearch.config+opensearch.config:t+opensearch.extraContainers+8more@5"
                   }
                 ]
               }
@@ -28706,17 +28706,17 @@
       "if": {
         "allOf": [
           {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1opensearch+opensearch.fullnameOverride+opensearch.fullnameOverride=false+7more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1opensearch+opensearch.clusterName+opensearch.clusterName!=false+12more"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1opensearch+opensearch.config+opensearch.config:t+opensearch.extraContainers+8more@4"
           },
           {
-            "$ref": "#/definitions/constrains~1opensearch+opensearch.config+opensearch.config:t+opensearch.extraContainers+8more@4"
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1opensearch+opensearch.clusterName+opensearch.clusterName!=false+12more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1opensearch+opensearch.fullnameOverride+opensearch.fullnameOverride=false+7more"
+              }
+            ]
           }
         ]
       },
@@ -41027,30 +41027,6 @@
             {
               "anyOf": [
                 {
-                  "allOf": [
-                    {
-                      "not": {
-                        "properties": {
-                          "community-operator": {
-                            "properties": {
-                              "operator": {
-                                "properties": {
-                                  "operatorImageName": {
-                                    "$ref": "#/definitions/constrains~1@*=false+@*=true@44"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1community-operator.operator+community-operator.operator.operatorImageName"
-                    }
-                  ]
-                },
-                {
                   "not": {
                     "properties": {
                       "community-operator": {
@@ -41073,6 +41049,30 @@
                       }
                     }
                   }
+                },
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "properties": {
+                          "community-operator": {
+                            "properties": {
+                              "operator": {
+                                "properties": {
+                                  "operatorImageName": {
+                                    "$ref": "#/definitions/constrains~1@*=false+@*=true@44"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1community-operator.operator+community-operator.operator.operatorImageName"
+                    }
+                  ]
                 }
               ]
             }
@@ -47924,92 +47924,6 @@
         }
       ]
     },
-    "constrains/fullnameOverride+fullnameOverride:t+graylog.input.tcp+graylog.input.tcp.service+8more": {
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1graylog.input.tcp.service.name:t"
-            }
-          ]
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1graylog.input.tcp.service.name"
-              },
-              {
-                "$ref": "#/definitions/constrains~1graylog.input.tcp.service.name:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1graylog.input.tcp.service.name"
-                      },
-                      {
-                        "properties": {
-                          "graylog": {
-                            "properties": {
-                              "input": {
-                                "properties": {
-                                  "tcp": {
-                                    "$ref": "#/definitions/constrains~1service.name"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "properties": {
-                      "graylog": {
-                        "properties": {
-                          "input": {
-                            "properties": {
-                              "tcp": {
-                                "properties": {
-                                  "service": {
-                                    "$ref": "#/definitions/constrains~1name@*=false+name@*=true@4"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "properties": {
-                  "graylog": {
-                    "properties": {
-                      "input": {
-                        "properties": {
-                          "tcp": {
-                            "$ref": "#/definitions/constrains~1service.name+service.name!=false+service.name=true+service.name@*=false+1more"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            ]
-          }
-        }
-      ]
-    },
     "constrains/fullnameOverride+fullnameOverride:t+graylog.serverFiles+nameOverride+2more": {
       "anyOf": [
         {
@@ -48594,15 +48508,6 @@
     "constrains/fullnameOverride+graylog+graylog.affinity+graylog.existingRootSecret+16more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.existingRootSecret+graylog.existingRootSecret:t+5more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.affinity+graylog.affinity:t+nameOverride+2more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+graylog.provisioner.enabled+11more"
-        },
-        {
           "not": {
             "anyOf": [
               {
@@ -48686,6 +48591,15 @@
               }
             ]
           }
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.existingRootSecret+graylog.existingRootSecret:t+5more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+graylog+graylog.affinity+graylog.affinity:t+nameOverride+2more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+graylog.provisioner.enabled+11more"
         }
       ]
     },
@@ -48693,12 +48607,12 @@
       "not": {
         "anyOf": [
           {
-            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-            "type": "string"
-          },
-          {
             "exclusiveMinimum": 0,
             "type": "integer"
+          },
+          {
+            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+            "type": "string"
           }
         ]
       }
@@ -49445,11 +49359,6 @@
           ]
         },
         {
-          "not": {
-            "$ref": "#/definitions/constrains~1graylog.mongodb.uri+graylog.mongodb.uriSecretKey:t"
-          }
-        },
-        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
@@ -49460,6 +49369,11 @@
               }
             }
           ]
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1graylog.mongodb.uri+graylog.mongodb.uriSecretKey:t"
+          }
         }
       ]
     },
@@ -49646,11 +49560,6 @@
           ]
         },
         {
-          "not": {
-            "$ref": "#/definitions/constrains~1graylog.opensearch.uriSecretKey:t"
-          }
-        },
-        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
@@ -49661,6 +49570,11 @@
               }
             }
           ]
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1graylog.opensearch.uriSecretKey:t"
+          }
         }
       ]
     },
@@ -49729,7 +49643,93 @@
           "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+graylog.input.tcp+graylog.input.tcp.service+8more"
+          "$ref": "#/definitions/constrains~1fullnameOverride+graylog.input.tcp.service+graylog.input.tcp.service.name+8more"
+        }
+      ]
+    },
+    "constrains/fullnameOverride+graylog.input.tcp.service+graylog.input.tcp.service.name+8more": {
+      "allOf": [
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1graylog.input.tcp.service.name"
+              },
+              {
+                "$ref": "#/definitions/constrains~1graylog.input.tcp.service.name:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1graylog.input.tcp.service.name"
+                      },
+                      {
+                        "properties": {
+                          "graylog": {
+                            "properties": {
+                              "input": {
+                                "properties": {
+                                  "tcp": {
+                                    "$ref": "#/definitions/constrains~1service.name"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "graylog": {
+                        "properties": {
+                          "input": {
+                            "properties": {
+                              "tcp": {
+                                "properties": {
+                                  "service": {
+                                    "$ref": "#/definitions/constrains~1name@*=false+name@*=true@4"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "properties": {
+                  "graylog": {
+                    "properties": {
+                      "input": {
+                        "properties": {
+                          "tcp": {
+                            "$ref": "#/definitions/constrains~1service.name+service.name!=false+service.name=true+service.name@*=false+1more"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1graylog.input.tcp.service.name:t"
+            }
+          ]
         }
       ]
     },
@@ -52805,6 +52805,9 @@
         {
           "anyOf": [
             {
+              "$ref": "#/definitions/constrains~1graylog.gatewayApi.hosts"
+            },
+            {
               "not": {
                 "allOf": [
                   {
@@ -52886,9 +52889,6 @@
                   }
                 ]
               }
-            },
-            {
-              "$ref": "#/definitions/constrains~1graylog.gatewayApi.hosts"
             }
           ]
         },
@@ -67786,6 +67786,9 @@
             {
               "anyOf": [
                 {
+                  "$ref": "#/definitions/constrains~1opensearch.nodeGroup!=master"
+                },
+                {
                   "allOf": [
                     {
                       "$ref": "#/definitions/constrains~1opensearch.nameOverride+opensearch.nameOverride:t+tags.install-opensearch!=false"
@@ -67900,9 +67903,6 @@
                       ]
                     }
                   ]
-                },
-                {
-                  "$ref": "#/definitions/constrains~1opensearch.nodeGroup!=master"
                 },
                 {
                   "$ref": "#/definitions/constrains~1opensearch.masterService:t+opensearch.nodeGroup!=master"
@@ -70359,10 +70359,10 @@
     "constrains/opensearch+opensearch.nodeGroup@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1opensearch+opensearch.nodeGroup@2"
+          "$ref": "#/definitions/constrains~1opensearch.nodeGroup@3"
         },
         {
-          "$ref": "#/definitions/constrains~1opensearch.nodeGroup@3"
+          "$ref": "#/definitions/constrains~1opensearch+opensearch.nodeGroup@2"
         }
       ]
     },
@@ -82442,10 +82442,10 @@
                               "$ref": "#/definitions/constrains~1annotations@2"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1annotations@7"
+                              "$ref": "#/definitions/constrains~1annotations@3"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1annotations@3"
+                              "$ref": "#/definitions/constrains~1annotations@7"
                             }
                           ]
                         }

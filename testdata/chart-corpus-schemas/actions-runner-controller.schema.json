@@ -795,101 +795,39 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1githubWebhookServer.podDisruptionBudget.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1githubWebhookServer+githubWebhookServer.fullnameOverride+4more"
-                      },
-                      {
                         "anyOf": [
                           {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1githubWebhookServer.podDisruptionBudget.minAvailable:t"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "not": {
-                                      "properties": {
-                                        "githubWebhookServer": {
-                                          "$ref": "#/definitions/constrains~1podDisruptionBudget.minAvailable@5"
-                                        }
-                                      }
-                                    }
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1githubWebhookServer.podDisruptionBudget+1more"
-                                      },
-                                      {
-                                        "not": {
-                                          "properties": {
-                                            "githubWebhookServer": {
-                                              "$ref": "#/definitions/constrains~1podDisruptionBudget.minAvailable@2"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
+                            "$ref": "#/definitions/constrains~1metrics+metrics.port@5"
                           },
                           {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1githubWebhookServer+githubWebhookServer.podDisruptionBudget+2more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1githubWebhookServer.podDisruptionBudget.maxUnavailable:t"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "not": {
+                                "not": {
+                                  "properties": {
+                                    "metrics": {
                                       "properties": {
-                                        "githubWebhookServer": {
-                                          "$ref": "#/definitions/constrains~1podDisruptionBudget.maxUnavailable@3"
+                                        "serviceAnnotations": {
+                                          "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+40more~1anyOf~1not~1:helm-marker-free+not~1:t"
                                         }
                                       }
                                     }
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1githubWebhookServer.podDisruptionBudget+1more@2"
-                                      },
-                                      {
+                                  }
+                                }
+                              },
+                              {
+                                "properties": {
+                                  "metrics": {
+                                    "properties": {
+                                      "serviceAnnotations": {
                                         "not": {
-                                          "properties": {
-                                            "githubWebhookServer": {
-                                              "$ref": "#/definitions/constrains~1podDisruptionBudget.maxUnavailable"
-                                            }
-                                          }
+                                          "$ref": "#/definitions/constrains~1serviceMonitorLabels~1anyOf~1null+object,null"
                                         }
                                       }
-                                    ]
+                                    }
                                   }
-                                ]
+                                }
                               }
                             ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+1more"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1metrics+metrics.port@5"
                           },
                           {
                             "allOf": [
@@ -979,34 +917,96 @@
                                 ]
                               }
                             ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+1more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1githubWebhookServer.podDisruptionBudget.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1githubWebhookServer+githubWebhookServer.fullnameOverride+4more"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1githubWebhookServer.podDisruptionBudget.minAvailable:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "not": {
+                                      "properties": {
+                                        "githubWebhookServer": {
+                                          "$ref": "#/definitions/constrains~1podDisruptionBudget.minAvailable@5"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1githubWebhookServer.podDisruptionBudget+1more"
+                                      },
+                                      {
+                                        "not": {
+                                          "properties": {
+                                            "githubWebhookServer": {
+                                              "$ref": "#/definitions/constrains~1podDisruptionBudget.minAvailable@2"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
                           },
                           {
                             "allOf": [
                               {
-                                "not": {
-                                  "properties": {
-                                    "metrics": {
-                                      "properties": {
-                                        "serviceAnnotations": {
-                                          "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+40more~1anyOf~1not~1:helm-marker-free+not~1:t"
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
+                                "$ref": "#/definitions/constrains~1githubWebhookServer+githubWebhookServer.podDisruptionBudget+2more"
                               },
                               {
-                                "properties": {
-                                  "metrics": {
-                                    "properties": {
-                                      "serviceAnnotations": {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1serviceMonitorLabels~1anyOf~1null+object,null"
+                                "$ref": "#/definitions/constrains~1githubWebhookServer.podDisruptionBudget.maxUnavailable:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "not": {
+                                      "properties": {
+                                        "githubWebhookServer": {
+                                          "$ref": "#/definitions/constrains~1podDisruptionBudget.maxUnavailable@3"
                                         }
                                       }
                                     }
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1githubWebhookServer.podDisruptionBudget+1more@2"
+                                      },
+                                      {
+                                        "not": {
+                                          "properties": {
+                                            "githubWebhookServer": {
+                                              "$ref": "#/definitions/constrains~1podDisruptionBudget.maxUnavailable"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
                                   }
-                                }
+                                ]
                               }
                             ]
                           }
@@ -11473,12 +11473,12 @@
       "not": {
         "anyOf": [
           {
-            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-            "type": "string"
-          },
-          {
             "exclusiveMinimum": 0,
             "type": "integer"
+          },
+          {
+            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])(\\.0+\\.*)?$",
+            "type": "string"
           }
         ]
       }
@@ -11980,15 +11980,7 @@
         {
           "anyOf": [
             {
-              "not": {
-                "$ref": "#/definitions/constrains~1actionsMetricsServer.ingress.tls:t"
-              }
-            },
-            {
               "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1actionsMetricsServer.ingress.tls:t"
-                },
                 {
                   "not": {
                     "anyOf": [
@@ -12027,8 +12019,16 @@
                       }
                     ]
                   }
+                },
+                {
+                  "$ref": "#/definitions/constrains~1actionsMetricsServer.ingress.tls:t"
                 }
               ]
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1actionsMetricsServer.ingress.tls:t"
+              }
             }
           ]
         }
@@ -21689,20 +21689,6 @@
           "$ref": "#/definitions/constrains~1labels@4"
         },
         {
-          "not": {
-            "properties": {
-              "labels": {
-                "not": {
-                  "propertyNames": {
-                    "$ref": "#/definitions/constrains~1actionsMetrics+actionsMetrics.port~1string;pattern-x20"
-                  },
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1labels"
@@ -21722,6 +21708,20 @@
               }
             }
           ]
+        },
+        {
+          "not": {
+            "properties": {
+              "labels": {
+                "not": {
+                  "propertyNames": {
+                    "$ref": "#/definitions/constrains~1actionsMetrics+actionsMetrics.port~1string;pattern-x20"
+                  },
+                  "type": "object"
+                }
+              }
+            }
+          }
         }
       ]
     },
