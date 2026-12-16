@@ -86827,7 +86827,7 @@
           },
           "propertyNames": {
             "not": {
-              "pattern": "<no value>"
+              "pattern": "^<<$|<no value>"
             }
           },
           "type": "object"
@@ -86882,21 +86882,21 @@
           "$ref": "#/definitions/constrains~1apisix+apisix.admin+apisix.admin.loadBalancerIP+apisix.admin.loadBalancerIP=true~1null,boolean,number"
         },
         {
+          "items": {
+            "$ref": "#/definitions/helm-template-marker-free"
+          },
+          "type": "array"
+        },
+        {
           "additionalProperties": {
             "$ref": "#/definitions/helm-template-marker-free"
           },
           "propertyNames": {
             "not": {
-              "pattern": "\\{\\{|<no value>"
+              "pattern": "^<<$|\\{\\{|<no value>"
             }
           },
           "type": "object"
-        },
-        {
-          "items": {
-            "$ref": "#/definitions/helm-template-marker-free"
-          },
-          "type": "array"
         },
         {
           "not": {

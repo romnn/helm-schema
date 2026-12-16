@@ -68897,7 +68897,7 @@
           },
           "propertyNames": {
             "not": {
-              "pattern": "<no value>"
+              "pattern": "^<<$|<no value>"
             }
           },
           "type": "object"
@@ -68952,21 +68952,21 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t~1null,boolean,number"
         },
         {
+          "items": {
+            "$ref": "#/definitions/helm-template-marker-free"
+          },
+          "type": "array"
+        },
+        {
           "additionalProperties": {
             "$ref": "#/definitions/helm-template-marker-free"
           },
           "propertyNames": {
             "not": {
-              "pattern": "\\{\\{|<no value>"
+              "pattern": "^<<$|\\{\\{|<no value>"
             }
           },
           "type": "object"
-        },
-        {
-          "items": {
-            "$ref": "#/definitions/helm-template-marker-free"
-          },
-          "type": "array"
         },
         {
           "not": {

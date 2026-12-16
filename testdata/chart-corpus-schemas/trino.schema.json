@@ -36978,7 +36978,7 @@
           },
           "propertyNames": {
             "not": {
-              "pattern": "<no value>"
+              "pattern": "^<<$|<no value>"
             }
           },
           "type": "object"
@@ -37033,21 +37033,21 @@
           "$ref": "#/definitions/constrains~1@*=false+@*=true~1not~1not~1anyOf~1=false+=true+null+number"
         },
         {
+          "items": {
+            "$ref": "#/definitions/helm-template-marker-free"
+          },
+          "type": "array"
+        },
+        {
           "additionalProperties": {
             "$ref": "#/definitions/helm-template-marker-free"
           },
           "propertyNames": {
             "not": {
-              "pattern": "\\{\\{|<no value>"
+              "pattern": "^<<$|\\{\\{|<no value>"
             }
           },
           "type": "object"
-        },
-        {
-          "items": {
-            "$ref": "#/definitions/helm-template-marker-free"
-          },
-          "type": "array"
         },
         {
           "not": {
