@@ -748,6 +748,81 @@ fn dependency_global_range_reach_projects_child_types_without_assuming_depth1_gl
     Ok(())
 }
 
+#[test]
+fn opaque_tpl_reach_preserves_secret_alternatives_across_dependency_globals() -> eyre::Result<()> {
+    use helm_schema_core::{GuardValue, ValidityAtom};
+    use serde_json::json;
+
+    let local = Predicate::truthy_path("postgresql.auth.existingSecret");
+    let absent = |path| {
+        Predicate::from(Guard::Absent {
+            path: ValuesPath::parse(path),
+        })
+    };
+    let nil = |path| {
+        Predicate::from(Guard::Eq {
+            path: ValuesPath::parse(path),
+            value: GuardValue::Null,
+        })
+    };
+    let global_present =
+        Predicate::Or(vec![nil("postgresql.global"), absent("postgresql.global")]).negated();
+    let reach = Predicate::And(vec![
+        Predicate::truthy_path("postgresql.enabled"),
+        Predicate::truthy_path("worker.enabled"),
+        Predicate::from(Guard::TypeIs {
+            path: ValuesPath::parse("postgresql"),
+            schema_type: "object".to_owned(),
+        }),
+        global_present,
+        Predicate::Or(vec![
+            local.clone(),
+            Predicate::And(vec![
+                Predicate::truthy_path("postgresql.global.postgresql.auth.existingSecret"),
+                local.negated(),
+                nil("postgresql.global").negated(),
+                nil("postgresql.global.postgresql").negated(),
+                nil("postgresql.global.postgresql.auth").negated(),
+                absent("postgresql.global").negated(),
+                absent("postgresql.global.postgresql").negated(),
+                absent("postgresql.global.postgresql.auth").negated(),
+            ]),
+        ]),
+    ]);
+    assert!(super::validity_reach_condition(&reach).is_none());
+    let effect = ValidityAtom::new_with_polarity(reach, false, None, &mut |predicate, positive| {
+        assert!(positive);
+        super::validity_reach_condition(predicate)
+    });
+    assert!(!effect.exact_reach());
+    assert!(effect.lowered().ok.is_none());
+    let lowered = effect
+        .lowered()
+        .reach
+        .as_ref()
+        .ok_or_eyre("missing tpl reach")?;
+    let values = |local: &str, dependency: &str, root: &str| {
+        json!({
+            "worker": {"enabled": true},
+            "postgresql": {
+                "enabled": true,
+                "auth": {"existingSecret": local},
+                "global": {"postgresql": {"auth": {"existingSecret": dependency}}}
+            },
+            "global": {"postgresql": {"auth": {"existingSecret": root}}}
+        })
+    };
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &lowered.predicate(),
+        &[
+            (values("", "", ""), false),
+            (values("configured", "", ""), true),
+            (values("", "configured", ""), true),
+            (values("", "", "configured"), true),
+        ],
+    )
+}
+
 /// `splitList` over a branch-selected `include` (`common.utils.getKeyFromList` ->
 /// `common.utils.getValueFromKey` -> `tpl` in Bitnami charts) projects the selected string arms
 /// into exact `Strings` slices so the downstream `range`/`index`/`tpl` retains its action-free `ok`

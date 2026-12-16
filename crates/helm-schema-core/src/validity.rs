@@ -243,34 +243,36 @@ impl ValidityAtom {
 /// Extracts a compact encodable necessary condition implied by `predicate` (`predicate ⇒ result`)
 /// when the whole predicate does not lower directly.
 ///
-/// Only simple atomic guards (single-path truthiness / equality checks) are retained, bounded to a
-/// few shallowest guards, so validity chains stay small and never expand into exponential `$ref`
-/// DAGs during schema validation.
+/// Keeps a few shallow guards and one compact witness that covers every arm of a disjunction.
 fn lower_necessary_reach(
     predicate: &Predicate,
     lower: &mut dyn FnMut(&Predicate) -> Option<ConditionalGuard>,
 ) -> Option<ConditionalGuard> {
     const MAX_NECESSARY_GUARDS: usize = 3;
     let mut remaining = 256;
-    let mut guards = necessary_reach_guards(predicate, lower, &mut remaining)
-        .into_iter()
-        .filter(is_simple_reach_guard)
-        .collect::<Vec<_>>();
-    guards.sort_by_key(|guard| {
-        let paths = guard.value_paths();
-        let depth = paths
-            .iter()
-            .map(|path| path.segments().count())
-            .min()
-            .unwrap_or(usize::MAX);
-        (depth, paths.len(), guard.clone())
-    });
+    let NecessaryReach { guards, witness } =
+        necessary_reach_guards(predicate, lower, &mut remaining);
+    let mut guards = guards.into_iter().collect::<Vec<_>>();
+    guards.sort_by_key(reach_guard_rank);
     guards.truncate(MAX_NECESSARY_GUARDS);
+    if let Some(witness) = witness.filter(|witness| !guards.contains(witness)) {
+        guards.push(witness);
+    }
     match guards.len() {
         0 => None,
         1 => guards.into_iter().next(),
         _ => Some(ConditionalGuard::AllOf(Arc::new(guards))),
     }
+}
+
+fn reach_guard_rank(guard: &ConditionalGuard) -> (usize, usize, ConditionalGuard) {
+    let paths = guard.value_paths();
+    let depth = paths
+        .iter()
+        .map(|path| path.segments().count())
+        .min()
+        .unwrap_or(usize::MAX);
+    (depth, paths.len(), guard.clone())
 }
 
 fn is_simple_reach_guard(guard: &ConditionalGuard) -> bool {
@@ -399,84 +401,42 @@ fn is_compact_reach_guard(guard: &ConditionalGuard) -> bool {
     visit(guard, &mut paths, &mut nodes)
 }
 
+#[derive(Default)]
+struct NecessaryReach {
+    guards: BTreeSet<ConditionalGuard>,
+    witness: Option<ConditionalGuard>,
+}
+
 fn necessary_reach_guards(
     predicate: &Predicate,
     lower: &mut dyn FnMut(&Predicate) -> Option<ConditionalGuard>,
     remaining: &mut usize,
-) -> BTreeSet<ConditionalGuard> {
+) -> NecessaryReach {
     if *remaining == 0 {
-        return BTreeSet::new();
+        return NecessaryReach::default();
     }
     *remaining -= 1;
-    match predicate.kind() {
+    let guards = match predicate.kind() {
         crate::PredicateKind::And(parts) => {
-            let mut guards = BTreeSet::new();
+            let mut combined = NecessaryReach::default();
             for part in parts {
-                guards.extend(necessary_reach_guards(part, lower, remaining));
+                let NecessaryReach { guards, witness } =
+                    necessary_reach_guards(part, lower, remaining);
+                combined.guards.extend(guards);
+                combined.witness = combined.witness.or(witness);
             }
-            guards
+            return combined;
         }
         crate::PredicateKind::Or(arms) => {
             if predicate.node_work(16).is_some()
                 && let Some(guard) = lower(predicate).filter(is_simple_reach_guard)
             {
-                return BTreeSet::from([guard]);
+                return NecessaryReach {
+                    guards: BTreeSet::from([guard]),
+                    witness: None,
+                };
             }
-            let Some((first, rest)) = arms.split_first() else {
-                return BTreeSet::new();
-            };
-            let first_guards = necessary_reach_guards(first, lower, remaining);
-            let mut common = first_guards.clone();
-            let mut per_arm = (arms.len() <= 3).then(|| vec![first_guards]);
-            for arm in rest {
-                if common.is_empty() && per_arm.is_none() {
-                    break;
-                }
-                let arm_guards = necessary_reach_guards(arm, lower, remaining);
-                common.retain(|guard| arm_guards.contains(guard));
-                if let Some(collected) = &mut per_arm {
-                    collected.push(arm_guards);
-                }
-            }
-            if common.is_empty()
-                && let Some(per_arm) = per_arm
-            {
-                let mut disjuncts = BTreeSet::new();
-                let mut all_covered = true;
-                for arm_guards in per_arm {
-                    let best = arm_guards
-                        .into_iter()
-                        .filter(is_simple_reach_guard)
-                        .min_by_key(|guard| {
-                            let paths = guard.value_paths();
-                            let depth = paths
-                                .iter()
-                                .map(|path| path.segments().count())
-                                .min()
-                                .unwrap_or(usize::MAX);
-                            (depth, paths.len(), guard.clone())
-                        });
-                    if let Some(guard) = best {
-                        disjuncts.insert(guard);
-                    } else {
-                        all_covered = false;
-                        break;
-                    }
-                }
-                if all_covered && !disjuncts.is_empty() {
-                    let combined = if disjuncts.len() == 1 {
-                        disjuncts.into_iter().next()
-                    } else {
-                        Some(ConditionalGuard::AnyOf(Arc::new(
-                            disjuncts.into_iter().collect(),
-                        )))
-                    };
-                    if let Some(guard) = combined.filter(is_simple_reach_guard) {
-                        common.insert(guard);
-                    }
-                }
-            }
-            common
+            return necessary_reach_disjunction(arms, lower, remaining);
         }
         crate::PredicateKind::Guard(guard) => {
             if let Some(lowered) = lower(predicate).filter(is_simple_reach_guard) {
@@ -503,6 +463,81 @@ fn necessary_reach_guards(
             role: _,
             sound_subset: _,
         } => BTreeSet::new(),
+    };
+    NecessaryReach {
+        guards,
+        witness: None,
+    }
+}
+
+fn necessary_reach_disjunction(
+    arms: &[Predicate],
+    lower: &mut dyn FnMut(&Predicate) -> Option<ConditionalGuard>,
+    remaining: &mut usize,
+) -> NecessaryReach {
+    let Some((first, rest)) = arms.split_first() else {
+        return NecessaryReach::default();
+    };
+    let first = necessary_reach_guards(first, lower, remaining);
+    let mut common = first.guards.clone();
+    let mut per_arm = (arms.len() <= 3).then(|| vec![first]);
+    for arm in rest {
+        if common.is_empty() && per_arm.is_none() {
+            break;
+        }
+        let reach = necessary_reach_guards(arm, lower, remaining);
+        common.retain(|guard| reach.guards.contains(guard));
+        if let Some(collected) = &mut per_arm {
+            collected.push(reach);
+        }
+    }
+    let Some(per_arm) = per_arm else {
+        return NecessaryReach {
+            guards: common,
+            witness: None,
+        };
+    };
+    // Keep positive value tests through projection even when the arms share shallower checks.
+    let witness = compact_disjunction(per_arm.iter().map(|arm| {
+        arm.witness
+            .iter()
+            .chain(&arm.guards)
+            .find(|guard| !common.contains(*guard) && is_positive_truth_guard(guard))
+    }));
+    if common.is_empty()
+        && let Some(shallow) = compact_disjunction(per_arm.iter().map(|arm| {
+            arm.guards
+                .iter()
+                .min_by_key(|guard| reach_guard_rank(guard))
+        }))
+    {
+        common.insert(shallow);
+    }
+    NecessaryReach {
+        guards: common,
+        witness,
+    }
+}
+
+fn compact_disjunction<'a>(
+    arms: impl Iterator<Item = Option<&'a ConditionalGuard>>,
+) -> Option<ConditionalGuard> {
+    let disjuncts = arms.collect::<Option<BTreeSet<_>>>()?;
+    match disjuncts.len() {
+        0 => None,
+        1 => disjuncts.into_iter().next().cloned(),
+        _ => Some(ConditionalGuard::AnyOf(Arc::new(
+            disjuncts.into_iter().cloned().collect(),
+        )))
+        .filter(is_simple_reach_guard),
+    }
+}
+
+fn is_positive_truth_guard(guard: &ConditionalGuard) -> bool {
+    match guard {
+        ConditionalGuard::Truthy { path: _ } | ConditionalGuard::With { path: _ } => true,
+        ConditionalGuard::AnyOf(arms) => arms.iter().all(is_positive_truth_guard),
+        _ => false,
     }
 }
 
