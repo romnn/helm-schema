@@ -537,22 +537,24 @@ impl Executor<'_> {
             }
             if let ValueNode::Select {
                 decision,
-                yes: _,
+                yes,
                 no: _,
             } = value.node.as_ref()
             {
-                // A join selector no input predicate describes refines no fact on either side:
-                // the operand stands for both arms instead of forking the path. Transfers that
-                // already consume `ValueNode::Select` trees directly keep the selector intact
-                // rather than collapsing its arms to an unknown summary.
-                let unencodable_nil_for_set = function_name == Some("set")
+                if function_name == Some("set")
                     && index == 0
-                    && decision.coverage != super::Coverage::Exact
+                    && decision.coverage != Coverage::Exact
                     && decision.when_true == Predicate::False
                     && decision.when_false == Predicate::False
-                    && super::layers::writable_map_operand(&value).is_some();
-                if unencodable_nil_for_set {
-                    continue;
+                    && let Some(map) = super::layers::writable_map_operand(&value)
+                {
+                    return Self::transfer_writable_receiver(
+                        invocation,
+                        &state,
+                        decision,
+                        Rc::ptr_eq(&map.node, &yes.node),
+                        remaining,
+                    );
                 }
                 if decision.is_opaque_choice() {
                     let preserves_select = match function_name {
@@ -607,6 +609,42 @@ impl Executor<'_> {
         }
         Self::transfer_invocation(&summarized, state, skip_merge_sources, remaining)
     }
+    fn transfer_writable_receiver(
+        invocation: &Invocation,
+        state: &State,
+        decision: &Rc<super::FrozenTest>,
+        writable: bool,
+        remaining: &mut usize,
+    ) -> Vec<Exit> {
+        let mut result = super::ExitBuffer::default();
+        for taken in [true, false] {
+            let mut branch = if taken == writable {
+                state.survive(Rc::clone(decision), taken)
+            } else {
+                state.fork(Rc::clone(decision), taken)
+            };
+            if branch.path_is_infeasible() {
+                continue;
+            }
+            let mut selected = invocation.clone();
+            for operand in &mut selected.operands {
+                operand.value = branch.consumed(&operand.value);
+            }
+            if taken == writable {
+                result.extend(Self::transfer_alternatives(
+                    &selected, branch, false, remaining,
+                ));
+            } else {
+                branch.record_invocation_reads(&selected);
+                result.push(Exit {
+                    state: branch,
+                    flow: Flow::Abort(AbortReason::Type),
+                });
+            }
+        }
+        result.finish()
+    }
+
     #[tracing::instrument(skip_all)]
     fn transfer_invocation(
         invocation: &Invocation,

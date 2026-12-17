@@ -911,7 +911,9 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         frozen: &'a FrozenValue,
         allowance: usize,
     ) -> Vec<Relationship<'a>> {
-        if !matches!(frozen.value.node.as_ref(), ValueNode::Select { .. }) {
+        if !matches!(frozen.value.node.as_ref(), ValueNode::Select { .. })
+            || super::text::shared_capture_serialization(&frozen.value).is_some()
+        {
             let view = self.with_allowance(allowance, |query| query.value(frozen, &[]));
             crate::losses::record_parts(&view.lost, || frozen.inputs());
             return view.known;
@@ -950,7 +952,9 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 break;
             };
             *remaining_slot = remaining;
-            if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+            if let ValueNode::Select { decision, yes, no } = value.node.as_ref()
+                && super::text::shared_capture_serialization(value).is_none()
+            {
                 if Rc::ptr_eq(&yes.node, &no.node) {
                     pending.push((condition, yes));
                     continue;
@@ -1201,11 +1205,16 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 yes,
                 no,
             } if Rc::ptr_eq(&yes.node, &no.node) => self.node(yes, heap, members, depth + 1),
-            ValueNode::Select { decision, yes, no } => self.choice(
-                decision,
-                |query| query.node(yes, heap, members, depth + 1),
-                |query| query.node(no, heap, members, depth + 1),
-            ),
+            ValueNode::Select { decision, yes, no } => {
+                if let Some(text) = super::text::shared_capture_serialization(value) {
+                    return self.text_relationships(text, members, depth);
+                }
+                self.choice(
+                    decision,
+                    |query| query.node(yes, heap, members, depth + 1),
+                    |query| query.node(no, heap, members, depth + 1),
+                )
+            }
             ValueNode::Leaf(Leaf { datum, origin }) => {
                 self.leaf(datum, origin, heap, members, depth)
             }
@@ -1474,22 +1483,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             return Relationships::lost(loss);
         }
         if let Datum::Text(text) = datum {
-            let mut view = self.text(text.term(), members, depth + 1);
-            if !self.charge(Self::copy_work(&view)) {
-                return Relationships::lost(lost!(PlacementBudget, PlacementWork));
-            }
-            for arm in &mut view.known {
-                let repeated_capture = arm.capture.is_none()
-                    && matches!(
-                        (text.term(), arm.preimage.first()),
-                        (super::text::TextTerm::Capture { graph: _, strip_marker: outer }, Some(Preimage::Text(inner)))
-                            if matches!(inner.term(), super::text::TextTerm::Capture { graph: _, strip_marker: inner } if outer == inner)
-                    );
-                if !repeated_capture {
-                    arm.preimage.insert(0, Preimage::Text(text));
-                }
-            }
-            return view;
+            return self.text_relationships(text, members, depth);
         }
         if let Datum::Map {
             target: Some(id),
@@ -2338,6 +2332,30 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     }
                     break;
                 }
+            }
+        }
+        view
+    }
+
+    fn text_relationships(
+        &mut self,
+        text: &'a super::text::FrozenText,
+        members: &[String],
+        depth: usize,
+    ) -> Relationships<'a> {
+        let mut view = self.text(text.term(), members, depth + 1);
+        if !self.charge(Self::copy_work(&view)) {
+            return Relationships::lost(lost!(PlacementBudget, PlacementWork));
+        }
+        for arm in &mut view.known {
+            let repeated_capture = arm.capture.is_none()
+                && matches!(
+                    (text.term(), arm.preimage.first()),
+                    (super::text::TextTerm::Capture { graph: _, strip_marker: outer }, Some(Preimage::Text(inner)))
+                        if matches!(inner.term(), super::text::TextTerm::Capture { graph: _, strip_marker: inner } if outer == inner)
+                );
+            if !repeated_capture {
+                arm.preimage.insert(0, Preimage::Text(text));
             }
         }
         view
@@ -3267,6 +3285,14 @@ impl<'a> RelationshipQuery<'a, '_> {
         }
         let before = self.remaining;
         let result = match value.node.as_ref() {
+            ValueNode::Select {
+                decision: _,
+                yes: _,
+                no: _,
+            } if let Some(text) = super::text::shared_capture_serialization(value) => {
+                self.presence_text(text.term(), members, depth + 1)
+            }
+
             ValueNode::Select { decision, yes, no } => self.presence_choice(
                 decision,
                 |query| query.presence_node(yes, heap, members, marker, text_only, depth + 1),

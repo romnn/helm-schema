@@ -322,12 +322,20 @@ fn append_frozen_probe(
     if let Some(exact) = value.exact_text() {
         return append_literal_bytes(&exact, indentation, at_line_start, probe, min_column);
     }
-    let ValueNode::Leaf(Leaf {
-        datum: Datum::Text(text),
-        origin: _,
-    }) = value.value.node.as_ref()
-    else {
-        return None;
+    let text = match value.value.node.as_ref() {
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Text(text),
+            origin: _,
+        }) => text,
+        ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        } => crate::value::text::shared_capture_serialization(&value.value)?,
+        ValueNode::Leaf(Leaf {
+            datum: _,
+            origin: _,
+        }) => return None,
     };
     append_text_term_probe(
         &text.0,
@@ -468,40 +476,53 @@ fn append_capture_probe(
 }
 
 fn is_balanced_serializer(value: &FrozenValue, budget: &mut usize) -> bool {
-    use crate::value::text::TextTerm;
     let Some(next) = budget.checked_sub(1) else {
         return false;
     };
     *budget = next;
+    if let ValueNode::Select {
+        decision: _,
+        yes: _,
+        no: _,
+    } = value.value.node.as_ref()
+        && let Some(text) = crate::value::text::shared_capture_serialization(&value.value)
+    {
+        return is_balanced_serializer_term(text.term(), budget);
+    }
     match value.value.node.as_ref() {
         ValueNode::Leaf(Leaf {
             datum: Datum::Text(text),
             origin: _,
-        }) => match text.0.as_ref() {
-            TextTerm::Resolved { term, literal: _ } => {
-                matches!(term.as_ref(), TextTerm::Yaml { .. } | TextTerm::Json { .. })
-            }
-            TextTerm::Yaml {
-                value: _,
-                pretty: _,
-            }
-            | TextTerm::Json {
-                value: _,
-                pretty: _,
-                escape_html: _,
-                literal: _,
-            } => true,
-            TextTerm::Indent {
-                value,
-                width: _,
-                newline: _,
-            } => is_balanced_serializer(value, budget),
-            TextTerm::Capture { .. }
-            | TextTerm::Quote { .. }
-            | TextTerm::Tpl { .. }
-            | TextTerm::Encoded { .. } => false,
-        },
+        }) => is_balanced_serializer_term(text.term(), budget),
         ValueNode::Leaf(_) | ValueNode::Select { .. } => false,
+    }
+}
+
+fn is_balanced_serializer_term(term: &crate::value::text::TextTerm, budget: &mut usize) -> bool {
+    use crate::value::text::TextTerm;
+    match term {
+        TextTerm::Resolved { term, literal: _ } => {
+            matches!(term.as_ref(), TextTerm::Yaml { .. } | TextTerm::Json { .. })
+        }
+        TextTerm::Yaml {
+            value: _,
+            pretty: _,
+        }
+        | TextTerm::Json {
+            value: _,
+            pretty: _,
+            escape_html: _,
+            literal: _,
+        } => true,
+        TextTerm::Indent {
+            value,
+            width: _,
+            newline: _,
+        } => is_balanced_serializer(value, budget),
+        TextTerm::Capture { .. }
+        | TextTerm::Quote { .. }
+        | TextTerm::Tpl { .. }
+        | TextTerm::Encoded { .. } => false,
     }
 }
 

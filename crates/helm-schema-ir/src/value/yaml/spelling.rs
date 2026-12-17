@@ -130,6 +130,9 @@ impl SpellingTransfer {
                 if std::rc::Rc::ptr_eq(&yes.node, &no.node) {
                     return self.node(yes, heap);
                 }
+                if let Some(text) = super::super::text::shared_capture_serialization(value) {
+                    return self.text(text.term());
+                }
                 let yes = self.node(yes, heap);
                 let no = self.node(no, heap);
                 self.choice(decision, yes, no)

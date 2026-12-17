@@ -389,6 +389,134 @@ impl FrozenText {
     }
 }
 
+/// Shared serializer provenance for projections of a decoded capture.
+pub(super) fn shared_capture_serialization(value: &Value) -> Option<&FrozenText> {
+    fn underlying(mut term: &TextTerm) -> &TextTerm {
+        while let TextTerm::Resolved {
+            term: inner,
+            literal: _,
+        } = term
+        {
+            term = inner;
+        }
+        term
+    }
+
+    let mut pending = vec![value];
+    let mut seen = std::collections::HashSet::new();
+    let mut common = None;
+    let mut representative = None;
+    let mut unresolved = None;
+    while let Some(value) = pending.pop() {
+        if !seen.insert(Rc::as_ptr(&value.node)) {
+            continue;
+        }
+        if seen.len() > 64 {
+            return None;
+        }
+        match value.node.as_ref() {
+            ValueNode::Select {
+                decision: _,
+                yes,
+                no,
+            } => pending.extend([yes, no]),
+            ValueNode::Leaf(Leaf {
+                datum: Datum::Text(text),
+                origin: _,
+            }) => {
+                let term = underlying(text.term());
+                if !std::ptr::eq(*common.get_or_insert(term), term) {
+                    return None;
+                }
+                representative = Some(text);
+                if std::ptr::eq(term, text.term()) {
+                    unresolved = Some(text);
+                }
+            }
+            ValueNode::Leaf(Leaf {
+                datum: _,
+                origin: _,
+            }) => return None,
+        }
+    }
+    if !serializes_decoded_capture(common?) {
+        return None;
+    }
+    unresolved.or(representative)
+}
+
+pub(super) fn serializes_decoded_capture(term: &TextTerm) -> bool {
+    fn term_has_capture(term: &TextTerm, remaining: &mut usize) -> bool {
+        let Some(next) = remaining.checked_sub(1) else {
+            return false;
+        };
+        *remaining = next;
+        match term {
+            TextTerm::Resolved { term, literal: _ } => term_has_capture(term, remaining),
+            TextTerm::Indent {
+                value,
+                width: _,
+                newline: _,
+            } => value_has_capture(&value.value, false, remaining),
+            TextTerm::Yaml { value, pretty: _ }
+            | TextTerm::Json {
+                value,
+                pretty: _,
+                escape_html: _,
+                literal: _,
+            } => value_has_capture(&value.value, true, remaining),
+            TextTerm::Capture {
+                graph: _,
+                strip_marker: _,
+            }
+            | TextTerm::Quote { value: _ }
+            | TextTerm::Tpl {
+                source: _,
+                result: _,
+            }
+            | TextTerm::Encoded {
+                value: _,
+                alphabet: _,
+            } => false,
+        }
+    }
+
+    fn value_has_capture(value: &Value, serializer_input: bool, remaining: &mut usize) -> bool {
+        let Some(next) = remaining.checked_sub(1) else {
+            return false;
+        };
+        *remaining = next;
+        match value.node.as_ref() {
+            ValueNode::Select {
+                decision: _,
+                yes,
+                no,
+            } => {
+                value_has_capture(yes, serializer_input, remaining)
+                    || value_has_capture(no, serializer_input, remaining)
+            }
+            ValueNode::Leaf(Leaf {
+                datum: Datum::Text(text),
+                origin: _,
+            }) if !serializer_input => term_has_capture(text.term(), remaining),
+            ValueNode::Leaf(Leaf { datum: _, origin }) => {
+                serializer_input
+                    && origin.derivation.as_ref().is_some_and(|derivation| {
+                        matches!(
+                            derivation.operation,
+                            ValueOperation::DecodeCapture {
+                                decoder: _,
+                                sealed: _
+                            }
+                        )
+                    })
+            }
+        }
+    }
+    use super::relationship::ValueOperation;
+    term_has_capture(term, &mut 64)
+}
+
 fn serialized_value(value: &Value, outcome: &Outcome<'_>, remaining: &mut usize) -> bool {
     let Some(next) = remaining.checked_sub(1) else {
         return true;

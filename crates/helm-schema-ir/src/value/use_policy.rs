@@ -418,6 +418,11 @@ impl<'a> Transfer<'a> {
                 self.opaque_text();
                 self.result.digest = true;
             }
+            TextTerm::Resolved { term, literal: _ }
+                if super::text::serializes_decoded_capture(term) =>
+            {
+                self.text(term, capture)?;
+            }
             TextTerm::Resolved {
                 term: _,
                 literal: _,

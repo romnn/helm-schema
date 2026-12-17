@@ -4774,6 +4774,21 @@ fn transfer_regex_replace(input: TransferInput<'_>, state: &State) -> Value {
         .derived(state.heap.freeze(subject), operation)
 }
 
+fn foldable_indent_input(value: &Value) -> Option<&str> {
+    if let ValueNode::Leaf(Leaf {
+        datum: Datum::Text(text),
+        origin: _,
+    }) = value.node.as_ref()
+        && super::text::serializes_decoded_capture(text.term())
+    {
+        return None;
+    }
+    let GuardValue::String(text) = value.constant()? else {
+        return None;
+    };
+    Some(text)
+}
+
 fn transfer_indent(input: TransferInput<'_>, state: &State) -> Value {
     let TransferInput {
         function,
@@ -4791,7 +4806,7 @@ fn transfer_indent(input: TransferInput<'_>, state: &State) -> Value {
     };
     let newline = function == "nindent";
     let apply_leaf = |leaf: &Value| {
-        if let Some(GuardValue::String(text)) = leaf.constant() {
+        if let Some(text) = foldable_indent_input(leaf) {
             return Value::string(&super::text::indent(text, width, newline))
                 .with_influences(leaf.inputs(), lost!(flat Indent));
         }
@@ -4807,9 +4822,15 @@ fn transfer_indent(input: TransferInput<'_>, state: &State) -> Value {
         )
     };
     if let ValueNode::Select { decision, yes, no } = last.node.as_ref() {
-        if let Some(folded) = apply_string_edit_to_constants(
+        if let Some(folded) = map_selected_leaves(
             &last,
-            &|text| Some(super::text::indent(text, width, newline)),
+            &|leaf, _, origin| {
+                let text = foldable_indent_input(leaf)?;
+                (origin.identity.is_none()).then(|| {
+                    Value::string(&super::text::indent(text, width, newline))
+                        .with_influences(origin.influences.clone(), lost!(flat Indent))
+                })
+            },
             &mut 64,
         ) {
             return folded.with_influences(influences, lost!(flat Indent));
@@ -4819,7 +4840,7 @@ fn transfer_indent(input: TransferInput<'_>, state: &State) -> Value {
         // the constant arm directly without splitting nested capture selectors.
         if matches!(yes.node.as_ref(), ValueNode::Leaf(_))
             && matches!(no.node.as_ref(), ValueNode::Leaf(_))
-            && (yes.constant().is_some() || no.constant().is_some())
+            && (foldable_indent_input(yes).is_some() || foldable_indent_input(no).is_some())
         {
             return Value::select(Rc::clone(decision), apply_leaf(yes), apply_leaf(no));
         }

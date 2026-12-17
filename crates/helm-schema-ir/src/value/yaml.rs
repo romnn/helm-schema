@@ -8775,6 +8775,21 @@ fn untemplated_serializer_preservation(
     };
     *remaining = next;
     match value.value.node.as_ref() {
+        ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        } if let Some(text) = super::text::shared_capture_serialization(&value.value) => {
+            untemplated_serializer_term_preservation(
+                text.term(),
+                flow_node,
+                starts_line,
+                required,
+                memo,
+                remaining,
+                depth + 1,
+            )
+        }
         ValueNode::Select { decision, yes, no } => {
             let yes_val = FrozenValue::at(Rc::clone(&value.heap), yes.clone());
             let no_val = FrozenValue::at(Rc::clone(&value.heap), no.clone());
