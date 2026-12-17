@@ -36,6 +36,9 @@ ingest it or intersect it with generated output. Explicit override schemas are c
   current output.
 - Rewrites and producer deletions follow the `rearchitecture` skill. False rejections against main are fixed, never
   rostered.
+- Helm is the target, not main. A rewrite supersedes main when it agrees with Helm at least as well, with zero false
+  rejections against Helm. A main test or fixture that asserts behaviour Helm contradicts is corrected, with a Helm
+  receipt, instead of being matched. Parity with main means no regression against Helm.
 
 ## Verification gates
 
