@@ -886,6 +886,7 @@ impl Executor<'_> {
         boundaries: &[TemplateAction],
         mut state: State,
     ) -> Vec<Exit> {
+        let entry = state.active.clone();
         state.enter_scope(None);
         let node = node_at(
             program.syntax.tree.root_node(),
@@ -960,11 +961,16 @@ impl Executor<'_> {
                 }
             }
         }
-        let mut results = results.finish();
+        // The enclosing continuation sees the heap and outer assignments, but no range
+        // declarations or value from its body. Join after those bindings leave scope.
+        let mut results = results.exits;
         for exit in &mut results {
             exit.state.leave_scope();
+            if let Flow::Normal(normal) = &mut exit.flow {
+                normal.value = Value::nil();
+            }
         }
-        results
+        settled(&entry, reconverge(results))
     }
     fn range_cases(
         &self,

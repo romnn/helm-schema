@@ -844,6 +844,20 @@ impl ConditionalGuard {
             {
                 (path, 0)
             }
+            Self::MatchesValue { path, pattern } => {
+                let ValuePattern::Object { keys, values } = pattern.as_ref() else {
+                    return None;
+                };
+                let (ValuePattern::StringEnum(keys), ValuePattern::Any) =
+                    (keys.as_ref(), values.as_ref())
+                else {
+                    return None;
+                };
+                let size = keys.iter().try_fold(32_usize, |size, key| {
+                    size.checked_add(key.len().checked_add(8)?)
+                })?;
+                return Self::requirement_path_encoding_cost(path, None, size);
+            }
             Self::MatchesPattern { path, pattern }
                 if crate::re2_to_ecma_pattern(pattern).is_some() =>
             {
@@ -902,7 +916,6 @@ impl ConditionalGuard {
             | Self::Decision(_)
             | Self::Requirement(_)
             | Self::MatchesPattern { .. }
-            | Self::MatchesValue { .. }
             | Self::CollectionPattern { .. }
             | Self::IntGt { .. }
             | Self::IntLt { .. }

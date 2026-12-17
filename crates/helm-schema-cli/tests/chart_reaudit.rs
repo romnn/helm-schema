@@ -1794,6 +1794,57 @@ fn unconditional_yaml_fragments_keep_required_source_presence() -> eyre::Result<
     )
 }
 
+/// Helm 4.2.3 rejects a scalar attached to the coordinator's YAML environment list.
+/// See `transfer/helm-receipts/tpl-stack4-reopenings.txt`.
+#[test]
+fn milvus_coordinator_extra_env_preserves_its_yaml_list_position() -> eyre::Result<()> {
+    assert_absolute_chart_cases(
+        "milvus",
+        &[
+            SemanticCase::rejected_by_override(
+                "scalar extraEnv",
+                json!({ "dataCoordinator": { "extraEnv": "not-a-value" } }),
+            ),
+            SemanticCase::accepted(
+                "empty environment list",
+                json!({ "dataCoordinator": { "extraEnv": [] } }),
+            ),
+        ],
+    )
+}
+
+/// Helm 4.2.3 aborts on the `basePath` field read when `api` is a float.
+/// See `transfer/helm-receipts/tpl-stack4-reopenings.txt`.
+#[test]
+fn traefik_pod_api_base_path_requires_an_object() -> eyre::Result<()> {
+    assert_absolute_chart_cases(
+        "traefik",
+        &[
+            SemanticCase::rejected_by_override("scalar API options", json!({ "api": 1.5 })),
+            SemanticCase::accepted("API options", json!({ "api": { "basePath": "" } })),
+        ],
+    )
+}
+
+/// Helm 4.2.3 applies `indent` to added config entries as well as chart-authored ones.
+/// See `transfer/helm-receipts/tpl-stack4-reopenings.txt`.
+#[test]
+fn filebeat_daemonset_added_config_entry_requires_text() -> eyre::Result<()> {
+    assert_absolute_chart_cases(
+        "filebeat",
+        &[
+            SemanticCase::rejected_by_override(
+                "boolean in added config entry",
+                json!({ "daemonset": { "filebeatConfig": { "unknown": true } } }),
+            ),
+            SemanticCase::accepted(
+                "text in added config entry",
+                json!({ "daemonset": { "filebeatConfig": { "extra.yml": "settings: {}" } } }),
+            ),
+        ],
+    )
+}
+
 /// traefik aborts on any `ingressRoute` key containing an uppercase
 /// character (RFC 1123 resource names); the key domain lowers to
 /// `propertyNames`.
