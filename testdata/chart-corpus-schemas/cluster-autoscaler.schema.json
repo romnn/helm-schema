@@ -160,6 +160,83 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnvConfigMaps": {
+                "$ref": "#/definitions/constrains~1@*.key+@*.name@2"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnvSecrets": {
+                "$ref": "#/definitions/constrains~1@items.key!=''+@items.key!=null"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnvConfigMaps": {
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnvConfigMaps": {
+                "$ref": "#/definitions/constrains~1@items.key!=''+@items.key!=null"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnvSecrets": {
+                "$ref": "#/definitions/constrains~1@*.key+@*.name@2"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnv": {
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnvSecrets": {
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.enabled:t+serviceMonitor.metricRelabelings+4more"
@@ -3659,7 +3736,7 @@
                     "else": {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+                          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
                         },
                         {
                           "$ref": "#/definitions/constrains~1autoscalingGroups:t@2"
@@ -3670,21 +3747,21 @@
                       "$ref": "#/definitions/constrains~1autoDiscovery.namespace:t"
                     },
                     "then": {
-                      "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+                      "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
                     }
                   },
                   "if": {
                     "$ref": "#/definitions/constrains~1autoDiscovery.labels:t"
                   },
                   "then": {
-                    "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+                    "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
                   }
                 },
                 "if": {
                   "$ref": "#/definitions/constrains~1autoDiscovery.clusterName:t@2"
                 },
                 "then": {
-                  "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+                  "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
                 }
               },
               {
@@ -5575,7 +5652,7 @@
                         "$ref": "#/definitions/constrains~1group-25"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@6"
+                        "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@7"
                       },
                       {
                         "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels!=null"
@@ -5591,7 +5668,7 @@
                         "$ref": "#/definitions/constrains~1group-25"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@6"
+                        "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@7"
                       },
                       {
                         "$ref": "#/definitions/constrains~1rbac.serviceAccount+rbac.serviceAccount.name"
@@ -5690,7 +5767,7 @@
                         "$ref": "#/definitions/constrains~1rbac.create:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@6"
+                        "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@7"
                       },
                       {
                         "$ref": "#/definitions/constrains~1rbac.serviceAccount+rbac.serviceAccount.name@2"
@@ -5715,7 +5792,7 @@
                         "$ref": "#/definitions/constrains~1rbac.create:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@6"
+                        "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@7"
                       },
                       {
                         "$ref": "#/definitions/constrains~1rbac.serviceAccount+rbac.serviceAccount.name"
@@ -8641,7 +8718,7 @@
                   "else": {
                     "else": {
                       "else": {
-                        "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+                        "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
                       },
                       "if": {
                         "$ref": "#/definitions/constrains~1autoscalingGroups:t@2"
@@ -11411,6 +11488,46 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more@2"
+          },
+          {
+            "$ref": "#/definitions/when~1autoDiscovery.clusterName:t~1then~1cloudProvider!=magnum+clusterAPIKubeconfigSecret+extraVolumeMounts+1more~1else~1autoDiscovery.labels+autoDiscovery.namespace+autoscalingGroups"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "extraVolumeSecrets": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/definitions/constrains~1mountPath!=''+mountPath!=null"
+                },
+                "type": "array"
+              },
+              {
+                "maximum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "additionalProperties": {
+                  "$ref": "#/definitions/constrains~1mountPath!=''+mountPath!=null"
+                },
+                "type": "object"
+              }
+            ]
           }
         }
       }
@@ -14626,38 +14743,7 @@
                 "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more@2"
               },
               {
-                "else": {
-                  "else": {
-                    "else": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1autoscalingGroups:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
-                        }
-                      ]
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1autoDiscovery.namespace:t"
-                    },
-                    "then": {
-                      "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
-                    }
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1autoDiscovery.labels:t"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
-                  }
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1autoDiscovery.clusterName:t@2"
-                },
-                "then": {
-                  "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
-                }
+                "$ref": "#/definitions/when~1autoDiscovery.clusterName:t~1then~1cloudProvider!=magnum+clusterAPIKubeconfigSecret+extraVolumeMounts+1more~1else~1autoDiscovery.labels+autoDiscovery.namespace+autoscalingGroups"
               }
             ]
           }
@@ -14753,67 +14839,6 @@
             }
           }
         }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraEnvConfigMaps": {
-                "$ref": "#/definitions/constrains~1@*.key+@*.name@2"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraEnvConfigMaps": {
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraEnvSecrets": {
-                "$ref": "#/definitions/constrains~1@*.key+@*.name@2"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraEnv": {
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraEnvSecrets": {
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -15173,6 +15198,29 @@
             "$ref": "#/definitions/constrains~1key+name"
           },
           "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "constrains/@items.key!=''+@items.key!=null": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/definitions/constrains~1key!=''+key!=null"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/constrains~1key!=''+key!=null"
+          },
+          "type": "object"
+        },
+        {
+          "maximum": 0,
+          "type": "integer"
         },
         {
           "type": "null"
@@ -17028,7 +17076,7 @@
           "$ref": "#/definitions/constrains~1cloudProvider!=aws@4"
         },
         {
-          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
+          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
         },
         {
           "not": {
@@ -17078,7 +17126,7 @@
               "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@4"
             },
             {
-              "$ref": "#/definitions/constrains~1cloudProvider@12"
+              "$ref": "#/definitions/constrains~1cloudProvider@13"
             }
           ]
         },
@@ -17152,7 +17200,7 @@
               "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@4"
             },
             {
-              "$ref": "#/definitions/constrains~1cloudProvider@13"
+              "$ref": "#/definitions/constrains~1cloudProvider@12"
             }
           ]
         },
@@ -17751,7 +17799,7 @@
           "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@4"
         },
         {
-          "$ref": "#/definitions/constrains~1cloudProvider@13"
+          "$ref": "#/definitions/constrains~1cloudProvider@12"
         }
       ]
     },
@@ -17764,7 +17812,7 @@
           "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@4"
         },
         {
-          "$ref": "#/definitions/constrains~1cloudProvider@12"
+          "$ref": "#/definitions/constrains~1cloudProvider@13"
         }
       ]
     },
@@ -18221,7 +18269,7 @@
               "$ref": "#/definitions/constrains~1group-35"
             },
             {
-              "$ref": "#/definitions/constrains~1cloudProvider@12"
+              "$ref": "#/definitions/constrains~1cloudProvider@13"
             },
             {
               "$ref": "#/definitions/constrains~1cloudProvider@7"
@@ -18234,7 +18282,7 @@
               "$ref": "#/definitions/constrains~1group-7"
             },
             {
-              "$ref": "#/definitions/constrains~1cloudProvider@13"
+              "$ref": "#/definitions/constrains~1cloudProvider@12"
             },
             {
               "$ref": "#/definitions/constrains~1cloudProvider@7"
@@ -18276,7 +18324,7 @@
               "$ref": "#/definitions/constrains~1group-33"
             },
             {
-              "$ref": "#/definitions/constrains~1cloudProvider@12"
+              "$ref": "#/definitions/constrains~1cloudProvider@13"
             },
             {
               "$ref": "#/definitions/constrains~1cloudProvider@9"
@@ -18289,7 +18337,7 @@
               "$ref": "#/definitions/constrains~1group-8"
             },
             {
-              "$ref": "#/definitions/constrains~1cloudProvider@13"
+              "$ref": "#/definitions/constrains~1cloudProvider@12"
             },
             {
               "$ref": "#/definitions/constrains~1cloudProvider@9"
@@ -18369,14 +18417,14 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1cloudProvider@17"
+          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
         }
       ]
     },
     "constrains/cloudProvider+cloudProvider!=null+secretKeyRefNameOverride:t": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
         },
         {
           "$ref": "#/definitions/constrains~1secretKeyRefNameOverride:t@2"
@@ -18391,7 +18439,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
+          "$ref": "#/definitions/constrains~1cloudProvider@17"
         }
       ]
     },
@@ -18491,14 +18539,14 @@
     "constrains/cloudProvider@12": {
       "properties": {
         "cloudProvider": {
-          "$ref": "#/definitions/constrains~1cloudProvider~1not~1string;pattern-x20-x22-x2"
+          "$ref": "#/definitions/constrains~1cloudProvider~1not~1string;pattern-x30-x39-x41"
         }
       }
     },
     "constrains/cloudProvider@13": {
       "properties": {
         "cloudProvider": {
-          "$ref": "#/definitions/constrains~1cloudProvider~1not~1string;pattern-x30-x39-x41"
+          "$ref": "#/definitions/constrains~1cloudProvider~1not~1string;pattern-x20-x22-x2"
         }
       }
     },
@@ -19141,7 +19189,7 @@
           "$ref": "#/definitions/constrains~1cloudProvider@16"
         },
         {
-          "$ref": "#/definitions/constrains~1cloudProvider@12"
+          "$ref": "#/definitions/constrains~1cloudProvider@13"
         },
         {
           "$ref": "#/definitions/constrains~1cloudProvider@3"
@@ -19154,7 +19202,7 @@
           "$ref": "#/definitions/constrains~1cloudProvider@16"
         },
         {
-          "$ref": "#/definitions/constrains~1cloudProvider@13"
+          "$ref": "#/definitions/constrains~1cloudProvider@12"
         },
         {
           "$ref": "#/definitions/constrains~1cloudProvider@3"
@@ -19164,7 +19212,7 @@
     "constrains/group-12": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cloudProvider@12"
+          "$ref": "#/definitions/constrains~1cloudProvider@13"
         },
         {
           "$ref": "#/definitions/constrains~1cloudProvider@2"
@@ -19200,7 +19248,7 @@
     "constrains/group-15": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cloudProvider@13"
+          "$ref": "#/definitions/constrains~1cloudProvider@12"
         },
         {
           "$ref": "#/definitions/constrains~1cloudProvider@2"
@@ -19342,7 +19390,7 @@
     "constrains/group-24": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@6"
+          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@7"
         },
         {
           "$ref": "#/definitions/constrains~1group-37"
@@ -19925,6 +19973,32 @@
         }
       ]
     },
+    "constrains/key!=''+key!=null": {
+      "not": {
+        "properties": {
+          "key": {
+            "not": {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "const": null
+                      }
+                    },
+                    {
+                      "not": {
+                        "const": ""
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
     "constrains/key+name": {
       "allOf": [
         {
@@ -20084,6 +20158,32 @@
       "properties": {
         "kwokConfigMapName": {
           "$ref": "#/definitions/constrains~1additionalLabels:t~1not~1:t"
+        }
+      }
+    },
+    "constrains/mountPath!=''+mountPath!=null": {
+      "not": {
+        "properties": {
+          "mountPath": {
+            "not": {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "const": null
+                      }
+                    },
+                    {
+                      "not": {
+                        "const": ""
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
         }
       }
     },
@@ -22783,7 +22883,7 @@
           "$ref": "#/definitions/constrains~1rbac.serviceAccount.name:t"
         },
         {
-          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@6"
+          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@7"
         },
         {
           "$ref": "#/definitions/constrains~1group-0"
@@ -22792,14 +22892,14 @@
           "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@15"
         },
         {
-          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@7"
+          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@6"
         }
       ]
     },
     "constrains/rbac+rbac.serviceAccount+rbac.serviceAccount.name+rbac.serviceAccount.name:t@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@6"
+          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@7"
         },
         {
           "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@15"
@@ -22808,7 +22908,7 @@
           "$ref": "#/definitions/constrains~1rbac.serviceAccount.name:t"
         },
         {
-          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@7"
+          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@6"
         }
       ]
     },
@@ -22840,7 +22940,7 @@
           "$ref": "#/definitions/constrains~1rbac.serviceAccount.name:t"
         },
         {
-          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@6"
+          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@7"
         },
         {
           "$ref": "#/definitions/constrains~1rbac.serviceAccount+rbac.serviceAccount.name@2"
@@ -22853,7 +22953,7 @@
     "constrains/rbac+rbac.serviceAccount+rbac.serviceAccount.name+rbac.serviceAccount.name:t@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@6"
+          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@7"
         },
         {
           "not": {
@@ -23325,7 +23425,7 @@
           "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@15"
         },
         {
-          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@7"
+          "$ref": "#/definitions/constrains~1rbac.serviceAccount.name@6"
         }
       ]
     },
@@ -23760,7 +23860,7 @@
               "serviceAccount": {
                 "properties": {
                   "name": {
-                    "$ref": "#/definitions/constrains~1podDisruptionBudget.maxUnavailable~1not~1allOf~1not~1object+object"
+                    "$ref": "#/definitions/constrains~1hostNetwork~1not~1keywords~1maxItems+maxProperties"
                   }
                 }
               }
@@ -23777,7 +23877,7 @@
               "serviceAccount": {
                 "properties": {
                   "name": {
-                    "$ref": "#/definitions/constrains~1hostNetwork~1not~1keywords~1maxItems+maxProperties"
+                    "$ref": "#/definitions/constrains~1podDisruptionBudget.maxUnavailable~1not~1allOf~1not~1object+object"
                   }
                 }
               }
@@ -26707,7 +26807,7 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
               },
               {
                 "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x@3"
@@ -26727,7 +26827,7 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
               },
               {
                 "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x@3"
@@ -26747,7 +26847,7 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@9"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
               },
               {
                 "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x@3"
@@ -26764,7 +26864,7 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
               },
               {
                 "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x@3"
@@ -26821,7 +26921,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
               },
               {
                 "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1null,boolean,number+string;pattern-x09-x@2"
@@ -26844,7 +26944,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1string;pattern-x09-x"
+                "$ref": "#/definitions/values~1string;pattern-x09-x@3"
               },
               {
                 "allOf": [
@@ -26896,7 +26996,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1string;pattern-x09-x@3"
+                "$ref": "#/definitions/values~1string;pattern-x09-x@2"
               },
               {
                 "allOf": [
@@ -27010,7 +27110,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/values~1string;pattern-x09-x@2"
+                "$ref": "#/definitions/values~1string;pattern-x09-x"
               },
               {
                 "allOf": [
@@ -27186,7 +27286,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
               },
               {
                 "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1null,boolean,number+string;pattern-x09-x@2"
@@ -27209,7 +27309,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
               },
               {
                 "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1null,boolean,number+string;pattern-x09-x@2"
@@ -27232,7 +27332,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
               },
               {
                 "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1null,boolean,number+string;pattern-x09-x@2"
@@ -27357,7 +27457,7 @@
     "values/anyOf/allOf/array+not/array+allOf/not/object+object+2more@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@3"
         },
         {
           "allOf": [
@@ -27409,7 +27509,7 @@
     "values/anyOf/allOf/array+not/array+allOf/not/object+object+2more@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@3"
         },
         {
           "allOf": [
@@ -27448,7 +27548,7 @@
     "values/anyOf/allOf/array+not/array+allOf/not/object+object+2more@5": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@3"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@2"
         },
         {
           "allOf": [
@@ -27503,7 +27603,7 @@
           "$ref": "#/definitions/values~1allOf~1not~1object+object"
         },
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@2"
+          "$ref": "#/definitions/values~1string;pattern-x09-x"
         },
         {
           "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
@@ -27526,7 +27626,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@3"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@2"
         },
         {
           "$ref": "#/definitions/values~1allOf~1not~1object+object@4"
@@ -27568,7 +27668,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@2"
+          "$ref": "#/definitions/values~1string;pattern-x09-x"
         },
         {
           "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
@@ -27581,7 +27681,7 @@
           "$ref": "#/definitions/values~1allOf~1not~1object+object"
         },
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@2"
+          "$ref": "#/definitions/values~1string;pattern-x09-x"
         },
         {
           "$ref": "#/definitions/values~1allOf~1array+not~1array@5"
@@ -27596,7 +27696,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
             },
             true
           ],
@@ -27613,7 +27713,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
             }
           ],
           "minItems": 3,
@@ -27632,7 +27732,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
             },
             true
           ],
@@ -27652,7 +27752,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
             }
           ],
           "minItems": 4,
@@ -27662,7 +27762,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
             },
             true
           ],
@@ -27673,7 +27773,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
             }
           ],
           "minItems": 1,
@@ -27686,7 +27786,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
             },
             true
           ],
@@ -27700,7 +27800,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
             }
           ],
           "minItems": 2,
@@ -27711,7 +27811,7 @@
     "values/anyOf/allOf/array+not/array+allOf/not/object+object+array+string;pattern-x09-x@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@3"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@2"
         },
         {
           "$ref": "#/definitions/values~1allOf~1not~1object+object@4"
@@ -27723,7 +27823,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             },
             true
           ],
@@ -27740,7 +27840,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             }
           ],
           "minItems": 3,
@@ -27756,7 +27856,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             },
             true
           ],
@@ -27776,7 +27876,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             }
           ],
           "minItems": 4,
@@ -27795,7 +27895,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             },
             true
           ],
@@ -27806,7 +27906,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             }
           ],
           "minItems": 1,
@@ -27822,7 +27922,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             }
           ],
           "minItems": 2,
@@ -27832,7 +27932,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             },
             true
           ],
@@ -27844,7 +27944,7 @@
     "values/anyOf/allOf/array+not/array+allOf/not/object+object+array+string;pattern-x09-x@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@3"
         },
         {
           "$ref": "#/definitions/values~1allOf~1not~1object+object@3"
@@ -27862,7 +27962,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
             },
             true
           ],
@@ -27879,7 +27979,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
             },
             true
           ],
@@ -27899,7 +27999,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
             }
           ],
           "minItems": 4,
@@ -27915,7 +28015,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
             }
           ],
           "minItems": 3,
@@ -27928,7 +28028,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
             },
             true
           ],
@@ -27939,7 +28039,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
             }
           ],
           "minItems": 1,
@@ -27955,7 +28055,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
             }
           ],
           "minItems": 2,
@@ -27965,7 +28065,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
             },
             true
           ],
@@ -27992,7 +28092,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@9"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
             },
             true
           ],
@@ -28012,7 +28112,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
             }
           ],
           "minItems": 4,
@@ -28028,7 +28128,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@9"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
             },
             true
           ],
@@ -28045,7 +28145,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
             }
           ],
           "minItems": 3,
@@ -28058,7 +28158,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@9"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
             },
             true
           ],
@@ -28072,7 +28172,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
             }
           ],
           "minItems": 2,
@@ -28082,7 +28182,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@9"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
             },
             true
           ],
@@ -28093,7 +28193,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
             }
           ],
           "minItems": 1,
@@ -28765,7 +28865,7 @@
     "values/anyOf/anyOf/null,boolean,number+string;pattern-x09-x+anyOf/string;pattern-x09-x": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
         },
         {
           "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1null,boolean,number+string;pattern-x09-x"
@@ -28775,7 +28875,7 @@
     "values/anyOf/anyOf/null,boolean,number+string;pattern-x09-x+anyOf/string;pattern-x09-x@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
         },
         {
           "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1null,boolean,number+string;pattern-x09-x"
@@ -28785,7 +28885,7 @@
     "values/anyOf/anyOf/null,boolean,number+string;pattern-x09-x+anyOf/string;pattern-x09-x@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
         },
         {
           "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1null,boolean,number+string;pattern-x09-x"
@@ -28795,7 +28895,7 @@
     "values/anyOf/anyOf/null,boolean,number+string;pattern-x09-x+anyOf/string;pattern-x09-x@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@9"
+          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
         },
         {
           "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1null,boolean,number+string;pattern-x09-x"
@@ -28935,7 +29035,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@9"
             }
           ],
           "minItems": 3,
@@ -28948,7 +29048,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@9"
             }
           ],
           "minItems": 2,
@@ -28958,7 +29058,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@9"
             }
           ],
           "minItems": 1,
@@ -28980,7 +29080,7 @@
               "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@9"
             }
           ],
           "minItems": 4,
@@ -29182,7 +29282,7 @@
     "values/anyOf/string;pattern-x09-x": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@2"
+          "$ref": "#/definitions/values~1string;pattern-x09-x"
         },
         {
           "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1string;pattern-x09-x@2"
@@ -29211,7 +29311,7 @@
     "values/anyOf/string;pattern-x09-x@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@3"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@2"
         },
         {
           "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP!=false+service.clusterIP!=null+2more~1string;pattern-x09-x@2"
@@ -29231,42 +29331,42 @@
     "values/anyOf/string;pattern-x09-x@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@9"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@10"
         }
       ]
     },
     "values/anyOf/string;pattern-x09-x@5": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@4"
+          "$ref": "#/definitions/values~1string;pattern-x09-x"
         }
       ]
     },
     "values/anyOf/string;pattern-x09-x@6": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@2"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@3"
         }
       ]
     },
     "values/anyOf/string;pattern-x09-x@7": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@2"
         }
       ]
     },
     "values/anyOf/string;pattern-x09-x@8": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@3"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@9"
         }
       ]
     },
     "values/anyOf/string;pattern-x09-x@9": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@10"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@4"
         }
       ]
     },
@@ -29462,17 +29562,17 @@
       "type": "string"
     },
     "values/string;pattern-x09-x": {
-      "$ref": "#/definitions/values~1string;pattern-x09-x@7"
+      "$ref": "#/definitions/values~1string;pattern-x09-x@5"
     },
     "values/string;pattern-x09-x@10": {
       "pattern": "^(?:(?:(?:(?:[\\x09\\x20-\\x21\\x23-\\x3b\\x3d-\\x5b\\x5d-\\x7e]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])|(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*(?:(?:[\\x09\\x20\\x22\\x27\\x30\\x4c\\x4e\\x50\\x5c\\x5f\\x61-\\x62\\x65-\\x66\\x6e\\x72\\x74\\x76]|(?:(?:[\\x78]|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x44\\x64][\\x30-\\x37])|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66][\\x30-\\x39\\x41-\\x46\\x61-\\x66])|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])))*(?:(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:[\\x21\\x23-\\x26\\x28-\\x2f\\x31-\\x3b\\x3d-\\x4b\\x4d\\x4f\\x51-\\x54\\x56-\\x5b\\x5d-\\x5e\\x60\\x63-\\x64\\x67-\\x6d\\x6f-\\x71\\x73\\x77\\x79-\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x55](?:|[\\x09\\x20-\\x2f\\x31-\\x3b\\x3d-\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))|[\\x55][\\x30](?:|[\\x09\\x20-\\x2f\\x31-\\x3b\\x3d-\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))|[\\x55][\\x30][\\x30](?:|[\\x09\\x20-\\x2f\\x32-\\x3b\\x3d-\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))|[\\x55][\\x30][\\x30][\\x31](?:|[\\x09\\x20-\\x2f\\x31-\\x3b\\x3d-\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))|[\\x55][\\x30][\\x30][\\x30](?:|[\\x09\\x20-\\x2f\\x3a-\\x3b\\x3d-\\x40\\x47-\\x60\\x67-\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])(?:(?:|[\\x09\\x20-\\x2f\\x3a-\\x3b\\x3d-\\x40\\x47-\\x60\\x67-\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)|[\\x44\\x64](?:|[\\x09\\x20-\\x2f\\x38-\\x3b\\x3d-\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)))|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])(?:|[\\x09\\x20-\\x2f\\x3a-\\x3b\\x3d-\\x40\\x47-\\x60\\x67-\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])(?:|[\\x09\\x20-\\x2f\\x3a-\\x3b\\x3d-\\x40\\x47-\\x60\\x67-\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))|(?:(?:[\\x78]|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x44\\x64][\\x30-\\x37])|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])(?:|[\\x09\\x20-\\x2f\\x3a-\\x3b\\x3d-\\x40\\x47-\\x60\\x67-\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))|(?:(?:[\\x78]|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x44\\x64][\\x30-\\x37])|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66](?:|[\\x09\\x20-\\x2f\\x3a-\\x3b\\x3d-\\x40\\x47-\\x60\\x67-\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))|(?:(?:[\\x22]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x22])|(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x22])(?:[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5a\\x5c\\x5e-\\x7a\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x09\\x20](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5a\\x5c\\x5e-\\x7a\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)))$",
       "type": "string"
     },
     "values/string;pattern-x09-x@2": {
-      "$ref": "#/definitions/values~1string;pattern-x09-x@5"
+      "$ref": "#/definitions/values~1string;pattern-x09-x@8"
     },
     "values/string;pattern-x09-x@3": {
-      "$ref": "#/definitions/values~1string;pattern-x09-x@8"
+      "$ref": "#/definitions/values~1string;pattern-x09-x@7"
     },
     "values/string;pattern-x09-x@4": {
       "$ref": "#/definitions/values~1string;pattern-x09-x@6"
@@ -29552,6 +29652,40 @@
         "$ref": "#/definitions/constrains~1cloudProvider!=aws@2"
       }
     },
+    "when/autoDiscovery.clusterName:t/then/cloudProvider!=magnum+clusterAPIKubeconfigSecret+extraVolumeMounts+1more/else/autoDiscovery.labels+autoDiscovery.namespace+autoscalingGroups": {
+      "else": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1autoscalingGroups:t@2"
+              },
+              {
+                "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1autoDiscovery.namespace:t"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1autoDiscovery.labels:t"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1autoDiscovery.clusterName:t@2"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
+      }
+    },
     "when/autoDiscovery.clusterName:t/then/clusterAPIKubeconfigSecret/else/autoDiscovery.labels+autoDiscovery.namespace+autoscalingGroups": {
       "else": {
         "else": {
@@ -29598,7 +29732,7 @@
     "when/cloudProvider!=azure/then/cloudProvider+cloudProvider!=null+nameOverride+nameOverride!=null/else/cloudProvider!=civo": {
       "else": {
         "else": {
-          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
         },
         "if": {
           "$ref": "#/definitions/constrains~1cloudProvider!=civo@2"
@@ -29732,7 +29866,7 @@
     },
     "when/cloudProvider!=clusterapi/then/cloudProvider+cloudProvider!=null+clusterAPIMode+clusterAPIMode!=null/else/any": {
       "else": {
-        "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+        "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
       },
       "if": {
         "$ref": "#/definitions/constrains~1cloudProvider!=clusterapi"
@@ -29745,7 +29879,7 @@
           "$ref": "#/definitions/constrains~1clusterAPIMode+clusterAPIMode!=null@2"
         },
         "then": {
-          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
+          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
         }
       }
     },
@@ -29958,7 +30092,7 @@
           "else": {
             "else": {
               "else": {
-                "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+                "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
               },
               "if": {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -29970,13 +30104,13 @@
                       "else": {
                         "else": {
                           "else": {
-                            "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+                            "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
                           },
                           "if": {
                             "$ref": "#/definitions/constrains~1cloudProvider!=magnum@2"
                           },
                           "then": {
-                            "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
+                            "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
                           }
                         },
                         "if": {
@@ -30004,7 +30138,7 @@
                     "$ref": "#/definitions/constrains~1cloudProvider!=aws@3"
                   },
                   "then": {
-                    "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
+                    "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
                   }
                 },
                 "if": {
@@ -30019,7 +30153,7 @@
               "$ref": "#/definitions/constrains~1fullnameOverride:t@3"
             },
             "then": {
-              "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+              "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
             }
           },
           "if": {
@@ -30105,7 +30239,7 @@
         "$ref": "#/definitions/constrains~1extraArgs.leader-elect-resource-lock+extraArgs.leader-elect-resource-lock!=null"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
+        "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
       }
     },
     "when/extraArgs.leader-elect-resource-lock+extraArgs.leader-elect-resource-lock!=null/then/cloudProvider+nameOverride+nameOverride!=null/else/extraArgs.leader-elect-resource-lock": {
@@ -30248,7 +30382,7 @@
     "when/fullnameOverride:t/then/cloudProvider+cloudProvider!=null/else/cloudProvider+cloudProvider!=aws+cloudProvider!=azure+cloudProvider!=civo+4more": {
       "else": {
         "else": {
-          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+          "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
         },
         "if": {
           "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -30259,7 +30393,7 @@
               "else": {
                 "else": {
                   "else": {
-                    "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+                    "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
                   },
                   "if": {
                     "$ref": "#/definitions/constrains~1cloudProvider!=exoscale"
@@ -30286,7 +30420,7 @@
               "$ref": "#/definitions/constrains~1cloudProvider!=aws@3"
             },
             "then": {
-              "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
+              "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
             }
           },
           "if": {
@@ -30301,7 +30435,7 @@
         "$ref": "#/definitions/constrains~1fullnameOverride:t@3"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+        "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
       }
     },
     "when/nameOverride+nameOverride!=null/then/cloudProvider+cloudProvider!=null+clusterAPIMode+clusterAPIMode!=null/else/clusterAPIMode+nameOverride": {
@@ -30355,7 +30489,7 @@
         "$ref": "#/definitions/constrains~1nameOverride+nameOverride!=null@3"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
+        "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
       }
     },
     "when/nameOverride+nameOverride!=null/then/cloudProvider+clusterAPIMode/else/clusterAPIMode+nameOverride": {
@@ -30471,7 +30605,7 @@
       "then": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null@2"
+            "$ref": "#/definitions/constrains~1cloudProvider+cloudProvider!=null"
           },
           {
             "$ref": "#/definitions/constrains~1rbac.create:t@2"
