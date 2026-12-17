@@ -7,6 +7,44 @@ pub(crate) enum Observation<'a> {
     Value(&'a ExecutedSite),
 }
 
+impl Observation<'_> {
+    pub(crate) fn provenance(
+        &self,
+        source_path: Option<&str>,
+        source_offset: usize,
+    ) -> Option<crate::ContractProvenance> {
+        let (path, span, helper) = match self {
+            Self::Text(site) => (site.source_path()?, site.span(), site.helper.as_deref()),
+            Self::Value(site) => (site.source_path()?, site.span(), site.helper.as_deref()),
+        };
+        let offset = helper.map_or_else(
+            || {
+                if Some(path) == source_path {
+                    source_offset
+                } else {
+                    0
+                }
+            },
+            |helper| helper.body_offset,
+        );
+        let mut chain = Vec::new();
+        let mut frame = helper;
+        while let Some(call) = frame {
+            chain.push(call.name.clone());
+            frame = call.caller.as_deref();
+        }
+        chain.reverse();
+        Some(crate::ContractProvenance::new(
+            path,
+            helm_schema_core::SourceSpan::new(
+                span.start.checked_add(offset)?,
+                span.end.checked_add(offset)?,
+            ),
+            chain,
+        ))
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 enum SiteLocation {
     Text { exit: usize, record: usize },
@@ -56,6 +94,7 @@ impl SiteIndex {
                     bytes: _,
                     span,
                     source_path: _,
+                    helper: _,
                     condition: _,
                 } = site;
                 index
@@ -79,6 +118,7 @@ impl SiteIndex {
                     ordinal,
                     span,
                     source_path: _,
+                    helper: _,
                     condition: _,
                     value: _,
                     consumption_binder: _,

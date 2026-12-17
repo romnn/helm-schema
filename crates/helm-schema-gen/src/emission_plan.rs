@@ -550,7 +550,6 @@ impl<'signals> LoweredEmissionPlan<'signals> {
         );
         let (mut document, base_document_abstentions, base_owners) = materialize_base_document(
             self.contract_schema_signals,
-            &self.documents.input_defaults,
             &resolved_paths,
             &self.support,
             self.authoring_policy,
@@ -987,12 +986,6 @@ impl EmissionSupportPlan {
                     .insert(value_path.segments().map(tree_segment_spelling).collect());
             }
         }
-        // A directly ranged path accepts the runtime iterable domain, which
-        // is wider than any declared default; the filler must not re-type it.
-        for value_path in contract_schema_signals.direct_ranged_value_paths() {
-            default_fill_skip_paths
-                .insert(value_path.segments().map(tree_segment_spelling).collect());
-        }
         // A member omitted before every provider sink is governed by its own
         // evidence. Refilling its default would restore the removed parent
         // contract.
@@ -1022,7 +1015,6 @@ impl EmissionSupportPlan {
 
 fn materialize_base_document(
     contract_schema_signals: &ContractSchemaSignals,
-    input_defaults: &YamlValue,
     resolved_paths: &[ResolvedPathSchema],
     support: &EmissionSupportPlan,
     authoring_policy: AuthoringPolicy,
@@ -1071,11 +1063,11 @@ fn materialize_base_document(
             && resolved_path
                 .value_path
                 .item_parent()
-                .is_some_and(|parent| parent_admits_integer_range(contract_schema_signals, &parent))
+                .and_then(|parent| contract_schema_signals.evidence_for(&parent))
+                .is_some_and(helm_schema_core::ContractPathSchemaEvidence::may_admit_integer_range)
         {
             continue;
         }
-        let materialized_member_schema = schema.clone();
         if owner.replaces() {
             insertion_abstentions +=
                 document.replace_values_path_schema(&resolved_path.value_path, schema);
@@ -1083,59 +1075,9 @@ fn materialize_base_document(
             insertion_abstentions +=
                 document.insert_values_path_schema(&resolved_path.value_path, schema);
         }
-        let Some((last, parent_segments)) = resolved_path.path_segments.split_last() else {
-            continue;
-        };
-        if last != "*"
-            || parent_segments.iter().any(|segment| segment == "*")
-            || !contract_schema_signals
-                .evidence_for(&resolved_path.value_path)
-                .is_some_and(|evidence| evidence.facts.is_direct_ranged_source)
-        {
-            continue;
-        }
-        let Some(declared) =
-            crate::values_yaml::yaml_value_at_segments(input_defaults, parent_segments)
-        else {
-            continue;
-        };
-        document.materialize_declared_member_schema(
-            parent_segments,
-            declared,
-            &materialized_member_schema,
-        );
     }
     drop(base_span);
     (document, insertion_abstentions, base_owners)
-}
-
-fn parent_admits_integer_range(
-    signals: &ContractSchemaSignals,
-    parent: &helm_schema_core::ValuesPath,
-) -> bool {
-    let Some(evidence) = signals.evidence_for(parent) else {
-        return false;
-    };
-    let mut admits_integer = false;
-    for implication in &evidence.requirement_implications {
-        if !matches!(
-            implication.target,
-            helm_schema_core::ContractRequirementTarget::Value
-        ) {
-            continue;
-        }
-        for requirement in &implication.requirements {
-            if let helm_schema_core::FailValueRequirement::Iterable { allow_integer } = requirement
-            {
-                if *allow_integer {
-                    admits_integer = true;
-                } else if implication.outer_guards.is_empty() {
-                    return false;
-                }
-            }
-        }
-    }
-    admits_integer
 }
 
 /// Every dependency instance's values root, as tree segments.

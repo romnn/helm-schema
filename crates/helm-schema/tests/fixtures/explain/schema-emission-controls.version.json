@@ -13,8 +13,8 @@
     "base": {
       "effective": {
         "declared_default": {
-          "adjustments": [],
-          "disposition": "applied"
+          "disposition": "dropped",
+          "reason": "control_only_without_contract"
         },
         "fallback_type_hints": {
           "disposition": "absent"
@@ -25,14 +25,13 @@
         "guarded_type_hints": {
           "disposition": "absent"
         },
-        "merge_base": "declared_default",
+        "merge_base": "no_evidence",
         "provider": {
           "disposition": "absent"
         },
         "rules": [],
         "type_hints": {
-          "adjustments": [],
-          "disposition": "applied"
+          "disposition": "absent"
         }
       },
       "independent_contract": {
@@ -83,14 +82,13 @@
         },
         "rules": [],
         "type_hints": {
-          "adjustments": [],
-          "disposition": "applied"
+          "disposition": "absent"
         }
       }
     },
     "base_owner": {
       "owner": "resolved",
-      "qualified_contract": "discarded",
+      "qualified_contract": "not_qualified",
       "rule": "unconditional"
     },
     "containment_checks": [
@@ -104,6 +102,17 @@
           "index": 0,
           "origin": "requirement_implication"
         }
+      },
+      {
+        "base_effect": "none",
+        "check": {
+          "check": "not_evaluated",
+          "short_circuit_reason": "unguarded_requirement"
+        },
+        "implication": {
+          "index": 1,
+          "origin": "requirement_implication"
+        }
       }
     ],
     "overlays": []
@@ -115,6 +124,10 @@
       {
         "guards": [],
         "index": 0
+      },
+      {
+        "guards": [],
+        "index": 1
       }
     ]
   },

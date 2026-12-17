@@ -1064,14 +1064,15 @@ fn analysis_session_explains_helper_origin_provenance() -> eyre::Result<()> {
         "},
     )?;
     test_util::write(&chart_dir.join("values.yaml")?, "message: hello\n")?;
-    test_util::write(
-        &chart_dir.join("templates/_helpers.tpl")?,
-        indoc! {r#"
-            {{- define "root.renderMessage" -}}
-            {{ .Values.message }}
-            {{- end -}}
-        "#},
-    )?;
+    let helpers = indoc! {r#"
+        {{- define "root.renderMessage" -}}
+        {{- include "root.message" . -}}
+        {{- end -}}
+        {{- define "root.message" -}}
+        {{ .Values.message }}
+        {{- end -}}
+    "#};
+    test_util::write(&chart_dir.join("templates/_helpers.tpl")?, helpers)?;
     test_util::write(
         &chart_dir.join("templates/configmap.yaml")?,
         indoc! {r#"
@@ -1109,8 +1110,9 @@ fn analysis_session_explains_helper_origin_provenance() -> eyre::Result<()> {
         explanation.exact_uses.iter().any(|use_site| {
             use_site.provenance.iter().any(|provenance| {
                 provenance.template_path.contains("templates/_helpers.tpl")
-                    && provenance.span.start < provenance.span.end
-                    && provenance.helper_chain == vec!["root.renderMessage".to_string()]
+                    && helpers.get(provenance.span.start..provenance.span.end)
+                        == Some("{{ .Values.message }}")
+                    && provenance.helper_chain == ["root.renderMessage", "root.message"]
             })
         }),
         "expected helper-body provenance for message: {explanation:#?}"

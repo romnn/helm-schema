@@ -426,14 +426,14 @@ fn map_entry_range_over_values_path_keeps_object_map_schema() {
     "};
     let contract = parse_ir(src);
     let signals = schema_signals_for(&contract);
-    let facts = signals
+    let evidence = signals
         .evidence_for(&helm_schema_core::ValuesPath::parse("controller.config"))
-        .map(|evidence| evidence.facts)
         .expect("controller.config fact present");
     assert!(
-        facts.is_ranged_source,
-        "range header should mark controller.config as a ranged source, facts={facts:#?}"
+        evidence.has_unconditional_range(),
+        "range header should mark controller.config as a ranged source, evidence={evidence:#?}"
     );
+    let facts = evidence.facts;
     assert!(
         facts.used_as_fragment,
         "map-entry range should mark controller.config as a rendered fragment, facts={facts:#?}"

@@ -17,7 +17,7 @@ use crate::value::yaml::PayloadShape;
 
 use crate::value::yaml::{NodeIx, PlacedDocument, PlacedSerialization, PlacedTerm};
 use crate::value::{DocumentExecution, Observation, ObservationId, RenderedContainerUse};
-use crate::{ContractProvenance, ContractUse, SourceSpan, ValueKind, YamlPath};
+use crate::{ContractProvenance, ContractUse, ValueKind, YamlPath};
 
 /// A pathless input read observed during execution.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -1005,31 +1005,11 @@ impl<'a> Projection<'a, '_> {
         if row.validity.is_none() {
             row.validity = self.document.validity.cloned();
         }
-        let provenance = term
-            .context()
-            .chain(occurrence)
+        let provenance = occurrence
+            .into_iter()
             .chain(term.occurrences())
             .flat_map(|id| self.execution.observations(id))
-            .find_map(|observation| {
-                let (path, source) = match observation {
-                    Observation::Text(site) => (site.source_path(), site.span()),
-                    Observation::Value(site) => (site.source_path(), site.span()),
-                };
-                let path = path?;
-                let offset = if Some(path) == self.source_path {
-                    self.source_offset
-                } else {
-                    0
-                };
-                Some(ContractProvenance::new(
-                    path,
-                    SourceSpan::new(
-                        source.start.checked_add(offset)?,
-                        source.end.checked_add(offset)?,
-                    ),
-                    Vec::new(),
-                ))
-            });
+            .find_map(|observation| observation.provenance(self.source_path, self.source_offset));
         row.provenance.extend(provenance);
         if row.provenance.len() > 1 {
             row.provenance.sort();

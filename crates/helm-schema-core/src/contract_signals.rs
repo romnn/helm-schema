@@ -2154,6 +2154,52 @@ pub enum FailValueRequirement {
 }
 
 impl ContractPathSchemaEvidence {
+    /// Whether an executed raw consumer requires a string on every execution.
+    #[must_use]
+    pub fn has_unconditional_string_requirement(&self) -> bool {
+        self.requirement_implications.iter().any(|implication| {
+            implication.outer_guards.is_empty()
+                && matches!(implication.target, ContractRequirementTarget::Value)
+                && implication.requirements.iter().any(|requirement| {
+                    matches!(requirement, FailValueRequirement::SchemaTypeEvenNull(kind) if kind == "string")
+                })
+        })
+    }
+
+    /// Whether a runtime collection iteration directly demands this input on every execution.
+    #[must_use]
+    pub fn has_unconditional_range(&self) -> bool {
+        self.requirement_implications.iter().any(|implication| {
+            implication.outer_guards.is_empty()
+                && matches!(implication.target, ContractRequirementTarget::Value)
+                && implication
+                    .requirements
+                    .iter()
+                    .any(|requirement| matches!(requirement, FailValueRequirement::Iterable { .. }))
+        })
+    }
+
+    /// Whether an executed range may accept Helm's integer input channel.
+    #[must_use]
+    pub fn may_admit_integer_range(&self) -> bool {
+        let mut admits_integer = false;
+        for implication in &self.requirement_implications {
+            if !matches!(implication.target, ContractRequirementTarget::Value) {
+                continue;
+            }
+            for requirement in &implication.requirements {
+                if let FailValueRequirement::Iterable { allow_integer } = requirement {
+                    if *allow_integer {
+                        admits_integer = true;
+                    } else if implication.outer_guards.is_empty() {
+                        return false;
+                    }
+                }
+            }
+        }
+        admits_integer
+    }
+
     /// Reports whether positive, unconditional evidence can make the path required.
     #[must_use]
     pub fn is_required_inference_candidate(&self) -> bool {
@@ -2277,7 +2323,7 @@ impl ContractSchemaSignals {
             .collect();
         let direct_ranged_value_paths = schema_evidence_by_value_path
             .iter()
-            .filter(|(_, evidence)| evidence.facts.is_direct_ranged_source)
+            .filter(|(_, evidence)| evidence.has_unconditional_range())
             .map(|(path, _)| path.clone())
             .collect();
         Self {
@@ -2622,16 +2668,6 @@ pub struct ContractValuePathFacts {
     /// The path is rendered through `toYaml`. The input kind is unrestricted,
     /// while the resulting YAML fragment still obeys structural placement.
     pub used_as_yaml_serialized: bool,
-    /// A string-consuming transform (`trunc`, `b64enc`, `fromYaml`, a
-    /// dynamic `printf` format) bound a real runtime string contract on the
-    /// path: rendering fails for non-string values, so this typing survives
-    /// even when another use stringifies the path.
-    pub has_string_contract: bool,
-    /// Whether a runtime string contract can consume the raw value without
-    /// first passing through that value's own truthiness guard. Such a
-    /// contract still rejects Helm-falsy non-strings even when every placed
-    /// render row is self-guarded.
-    pub has_non_self_guarded_string_contract: bool,
     /// Some `path.*` member row carries a runtime string contract (`tpl`
     /// over each ranged member): integer iteration yields int members the
     /// contract rejects, so the integer lane closes.
@@ -2642,18 +2678,6 @@ pub struct ContractValuePathFacts {
     pub accepted_values_root_fragment: bool,
     /// Whether the path may supply a dependency values-root fragment.
     pub accepted_dependency_values_root_fragment: bool,
-    /// Whether this path or one of its projections supplies a range action.
-    pub is_ranged_source: bool,
-    /// The chart ranges this path DIRECTLY (`range .Values.x`), so the
-    /// runtime iterable domain applies to the path's own value.
-    pub is_direct_ranged_source: bool,
-    /// Some direct range over this path uses TWO variables
-    /// (`range $k, $v := …`): integers iterate single-variable ranges only
-    /// ("can't use 2 to iterate over more than one variable").
-    pub has_destructured_range_use: bool,
-    /// Some direct range sees the path after JSON decoding, where numbers are
-    /// `float64` values rather than Helm's integer iteration counts.
-    pub has_json_decoded_range_use: bool,
     /// Whether the path contributes only part of a rendered scalar token.
     pub is_partial_scalar_value_path: bool,
     /// Whether any rendering sink consumes the path.
@@ -2709,16 +2733,10 @@ impl Default for ContractValuePathFacts {
             used_as_fragment: false,
             used_as_serialized: false,
             used_as_yaml_serialized: false,
-            has_string_contract: false,
-            has_non_self_guarded_string_contract: false,
             has_string_contract_items: false,
             used_as_pathless_fragment: false,
             accepted_values_root_fragment: false,
             accepted_dependency_values_root_fragment: false,
-            is_ranged_source: false,
-            is_direct_ranged_source: false,
-            has_destructured_range_use: false,
-            has_json_decoded_range_use: false,
             is_partial_scalar_value_path: false,
             has_render_use: false,
             has_non_control_use: false,
@@ -2768,16 +2786,10 @@ impl ContractValuePathFacts {
             used_as_fragment: _,
             used_as_serialized: _,
             used_as_yaml_serialized: _,
-            has_string_contract: _,
-            has_non_self_guarded_string_contract: _,
             has_string_contract_items: _,
             used_as_pathless_fragment: _,
             accepted_values_root_fragment: _,
             accepted_dependency_values_root_fragment: _,
-            is_ranged_source: _,
-            is_direct_ranged_source: _,
-            has_destructured_range_use: _,
-            has_json_decoded_range_use: _,
             is_partial_scalar_value_path: _,
             has_render_use,
             has_non_control_use: _,

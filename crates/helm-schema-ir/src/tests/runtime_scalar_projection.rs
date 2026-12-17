@@ -107,6 +107,7 @@ fn site(state: &State, value: &Value) -> ExecutedSite {
         ordinal: 0,
         span: helm_schema_syntax::Span::new(0, 1),
         source_path: None,
+        helper: None,
         condition: Predicate::True.into(),
         value: state.heap.freeze(value),
         consumption_binder: Vec::new(),

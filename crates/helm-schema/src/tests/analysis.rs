@@ -27,7 +27,6 @@ macro_rules! contract_schema_signals {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): one variable integer range emits input channel diagnostic; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn one_variable_integer_range_emits_input_channel_diagnostic() {
     let defines = helm_schema_ast::DefineIndex::new();
     let signals = helm_schema_ir::SymbolicIrContext::new(&defines)
@@ -332,7 +331,7 @@ fn bitnami_redis_existing_secret_string_contract_stays_branch_scoped() -> eyre::
         "tpl executes only on the truthy secret-name arm: {evidence:#?}"
     );
     assert!(
-        !evidence.facts.has_non_self_guarded_string_contract,
+        !evidence.has_unconditional_string_requirement(),
         "a self-guarded tpl call must leave the Helm-falsy input set open: {evidence:#?}"
     );
     Ok(())

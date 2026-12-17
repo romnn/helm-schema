@@ -143,12 +143,11 @@ impl BehaviorCase {
                 )
             }
             Self::RangeSubject { json_decoded } => {
-                let types = if json_decoded {
-                    json!(["array", "null", "object"])
-                } else {
-                    json!(["array", "integer", "null", "object"])
-                };
-                let range_schema = json!({ "type": types });
+                if json_decoded {
+                    // Helm's fromJson returns an iterable map even for non-object JSON.
+                    return root_schema(path, json!({}), Vec::new());
+                }
+                let range_schema = json!({ "type": ["array", "integer", "null", "object"] });
                 root_schema(
                     path,
                     range_schema.clone(),
@@ -225,11 +224,7 @@ fn transforms_keep_their_position_specific_facts_and_schemas() -> eyre::Result<(
                 }));
             }
             BehaviorCase::RangeSubject { json_decoded } => {
-                assert!(evidence.facts.is_direct_ranged_source);
-                sim_assert_eq!(
-                    have: evidence.facts.has_json_decoded_range_use,
-                    want: json_decoded
-                );
+                sim_assert_eq!(have: evidence.has_unconditional_range(), want: !json_decoded);
             }
             BehaviorCase::HasKeyHost { parsed_map } => {
                 let has_object_requirement = evidence

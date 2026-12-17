@@ -467,7 +467,6 @@ fn wildcard_declaration_withholds_its_type_beside_an_unknown_item() -> eyre::Res
         &none,
         &none,
         &none,
-        &none,
     );
     let schema = info
         .get(&path)

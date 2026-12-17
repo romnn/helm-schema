@@ -17,7 +17,6 @@ use crate::{DeclaredTypes, RootPolicy};
 #[derive(Clone)]
 pub(crate) struct SchemaDocument {
     root: SchemaNode,
-    parsed_after_declared_materialization: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,10 +39,7 @@ impl SchemaDocument {
             RootPolicy::Closed => SchemaNode::closed_object(),
             RootPolicy::Open => SchemaNode::object().with_empty_properties(),
         };
-        Self {
-            root,
-            parsed_after_declared_materialization: false,
-        }
+        Self { root }
     }
 
     pub(crate) fn visit_embedded_values(&self, visit: &mut impl FnMut(&Value)) {
@@ -150,40 +146,6 @@ impl SchemaDocument {
     /// evidence and keeps it.
     pub(crate) fn relax_host_object_type(&mut self, path_segments: &[String]) {
         relax_host_object_type(&mut self.root, path_segments);
-    }
-
-    /// Applies a wildcard member schema to keys that `values.yaml` already
-    /// materialized as named properties.
-    ///
-    /// JSON Schema excludes named `properties` from
-    /// `additionalProperties`. A direct range over a member identity owns
-    /// both sets, so leaving the declared slots untouched would let their
-    /// example shapes override the runtime member domain.
-    pub(crate) fn materialize_declared_member_schema(
-        &mut self,
-        path_segments: &[String],
-        declared: &YamlValue,
-        member_schema: &SchemaNode,
-    ) {
-        let YamlValue::Mapping(declared) = declared else {
-            return;
-        };
-        let keys = declared
-            .keys()
-            .filter_map(YamlValue::as_str)
-            .collect::<Vec<_>>();
-        if keys.is_empty() {
-            return;
-        }
-
-        visit_schema_nodes_at_path_mut(&mut self.root, path_segments, &mut |schema| {
-            materialize_declared_properties(schema, &keys, member_schema);
-        });
-        if !self.parsed_after_declared_materialization {
-            let root = std::mem::replace(&mut self.root, SchemaNode::Empty);
-            self.root = root.into_parsed_representation();
-            self.parsed_after_declared_materialization = true;
-        }
     }
 
     #[tracing::instrument(skip_all)]
@@ -1218,63 +1180,6 @@ fn visit_schema_nodes_at_path_mut(
                 .and_then(|properties| properties.get_mut(head))
             {
                 visit_schema_nodes_at_path_mut(child, tail, visit);
-            }
-        }
-        SchemaNode::Empty
-        | SchemaNode::Array { .. }
-        | SchemaNode::Typed(TypedSchemaNode::Boolean(_))
-        | SchemaNode::Foreign(_) => {}
-    }
-}
-
-fn materialize_declared_properties(
-    schema: &mut SchemaNode,
-    keys: &[&str],
-    member_schema: &SchemaNode,
-) {
-    match schema {
-        SchemaNode::Object {
-            properties,
-            typed,
-            all_of,
-            include_empty_properties,
-            additional_properties,
-            ..
-        } => {
-            for arm in all_of {
-                materialize_declared_properties(arm, keys, member_schema);
-            }
-            if !*typed
-                && !*include_empty_properties
-                && properties.is_empty()
-                && additional_properties.is_none()
-            {
-                return;
-            }
-            for key in keys {
-                properties.insert((*key).to_string(), member_schema.clone());
-            }
-        }
-        SchemaNode::Typed(TypedSchemaNode::Keywords(keywords)) => {
-            for arms in [
-                &mut keywords.any_of,
-                &mut keywords.all_of,
-                &mut keywords.one_of,
-            ] {
-                for arm in arms.iter_mut().flatten() {
-                    materialize_declared_properties(arm, keys, member_schema);
-                }
-            }
-            let object_lane = keywords.schema_type
-                == Some(SchemaTypeKeyword::Single(JsonSchemaType::Object))
-                || keywords.properties.is_some()
-                || keywords.additional_properties.is_some();
-            if !object_lane {
-                return;
-            }
-            let properties = keywords.properties.get_or_insert_with(BTreeMap::new);
-            for key in keys {
-                properties.insert((*key).to_string(), member_schema.clone());
             }
         }
         SchemaNode::Empty

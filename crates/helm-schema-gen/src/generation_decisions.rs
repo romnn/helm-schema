@@ -173,8 +173,6 @@ pub enum ChannelAdjustment {
     WidenedToScalarUnion,
     /// A fragment default opened for passthrough members.
     OpenedFragment,
-    /// A ranged fixed-object default generalized to an open map.
-    GeneralizedToOpenMap,
 }
 
 /// Why the resolve policy removed an input channel.
@@ -242,15 +240,8 @@ pub enum PolicyRule {
         /// Whether a merge-layered render kept an open-map lane.
         merge_layered_open_map: bool,
     },
-    /// An undeclared map the chart iterates was stamped open.
-    OpenIterableMap,
     /// An unconstrained serialized slot kept open for descendant rows.
     SerializedDescendantHost,
-    /// A direct `range` contributed its runtime iterable domain.
-    RuntimeIterableDomain {
-        /// Whether the range was the path's only evidence.
-        sole_evidence: bool,
-    },
 }
 
 /// Why the Helm-falsy set stayed open.

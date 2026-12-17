@@ -16,10 +16,7 @@ use crate::generation_decisions::{
     NullAdmissionReason, PolicyEvaluation, PolicyRule,
 };
 use crate::merge::{merge_schema_list, merge_two_schemas, union_schema_list};
-use crate::path_schema::{
-    generalize_fixed_object_schema_to_open_map, merge_explicit_empty_placeholder,
-    open_fragment_values_schema,
-};
+use crate::path_schema::{merge_explicit_empty_placeholder, open_fragment_values_schema};
 use crate::schema_model::{
     add_null_schema, empty_schema, empty_string_schema, guard_value_to_json, is_annotation_keyword,
     is_declared_object_schema, is_empty_schema, is_object_or_array_schema,
@@ -157,8 +154,7 @@ impl ValuePathSchemaFacts {
         self.values_yaml.is_empty_map
             && !self.contract.used_as_serialized
             && !self.contract.has_parsed_map_layered_use
-            && (self.contract.is_ranged_source
-                || self.contract.has_self_range_guard_render_use
+            && (self.contract.has_self_range_guard_render_use
                 || self.contract.used_as_yaml_serialized
                 || (schema_allows_type(provider_schema, "object")
                     && (self.contract.used_as_fragment
@@ -526,8 +522,7 @@ impl ResolvePolicy {
         let fallback_hint_only_typing = !is_empty_schema(&fallback_type_hint_schema)
             && is_empty_schema(&type_hint_schema)
             && is_empty_schema(&provider_schema)
-            && is_empty_schema(&guard_predicate_schema)
-            && !facts.contract.has_string_contract;
+            && is_empty_schema(&guard_predicate_schema);
         // Inside the merge pipeline the fallback hint behaves like an
         // ordinary hint; only the falsy escape below distinguishes it.
         let type_hint_schema = merge_two_schemas(type_hint_schema, fallback_type_hint_schema);
@@ -655,10 +650,8 @@ impl ResolvePolicy {
         // survives every falsy-tolerant consumer, or takes a literal
         // fallback before any consumer runs. Keeping only the declared
         // falsy default made schema validity depend on which off-state
-        // the chart happened to ship. A path-wide runtime string
-        // contract disables the escape: that consumer parses the raw
-        // value before any selection runs. A contract carried only by
-        // guarded overlays does not. Falsy-tolerant uses (merge operands,
+        // the chart happened to ship. Executed runtime requirements
+        // independently restrict that escape. Falsy-tolerant uses (merge operands,
         // digest rows) extend the escape only for leaf paths: a falsy
         // parent would still abort its descendants' field reads, so
         // referenced descendants keep the strict base.
@@ -678,8 +671,6 @@ impl ResolvePolicy {
             None
         };
         let merged = if !is_empty_schema(&merged)
-            && !facts.contract.is_direct_ranged_source
-            && !facts.contract.has_non_self_guarded_string_contract
             && let Some(reason) = falsy_escape
         {
             rules.push(PolicyRule::HelmFalsyEscape { reason });
@@ -707,12 +698,10 @@ impl ResolvePolicy {
         let runtime_default_tolerates_null = facts.values_yaml.has_runtime_default
             && !facts.contract.accepted_dependency_values_root_fragment
             && !facts.contract.has_unconditional_render_use;
-        let nullable_scalar_without_strict_raw_consumer = is_scalar_like_schema(&merged)
-            && facts.contract.is_nullable
-            && !facts.contract.has_non_self_guarded_string_contract;
+        let nullable_scalar = is_scalar_like_schema(&merged) && facts.contract.is_nullable;
         let null_admission = if preserve_explicit_null_default {
             Some(NullAdmissionReason::ExplicitNullDefault)
-        } else if nullable_scalar_without_strict_raw_consumer {
+        } else if nullable_scalar {
             Some(NullAdmissionReason::NullableScalar)
         } else if self_guarded_structure_tolerates_null {
             Some(NullAdmissionReason::SelfGuardedStructure)
@@ -755,20 +744,12 @@ impl ResolvePolicy {
                 // so its member rows must keep the declared-`{}` map OPEN
                 // for user-named entries instead of pinning the exact empty
                 // off-state (cluster-autoscaler `extraEnvConfigMaps`).
-                facts.contract.has_structured_item_descendants
-                    && !facts.contract.has_destructured_range_use,
+                facts.contract.has_structured_item_descendants,
                 facts.contract.has_render_use
                     && facts.contract.all_render_uses_self_guarded.holds()
                     && !facts.contract.has_merge_layered_use,
-                facts.contract.used_as_fragment && !facts.contract.is_ranged_source,
+                facts.contract.used_as_fragment,
             )
-        } else if facts.values_yaml.has_no_schema_evidence && facts.contract.is_ranged_source {
-            // An undeclared map the chart itself iterates is user-populated
-            // (istiod's `range $key, $val := .Values.env` has no values.yaml
-            // default at all); its keys are data, so member probes must not
-            // close it. The stamp only applies to object-typed schemas.
-            rules.push(PolicyRule::OpenIterableMap);
-            crate::path_schema::stamp_explicit_map_openness(merged)
         } else if facts.contract.used_as_serialized
             && facts.contract.has_referenced_descendants
             && is_empty_schema(&merged)
@@ -782,35 +763,8 @@ impl ResolvePolicy {
         } else {
             merged
         };
-        // A directly ranged path accepts the whole runtime iterable
-        // domain: `range` renders collections, nil, and (without member
-        // structure in the loop body) integer counts, regardless of the
-        // declared default's shape. Guarded member implications below
-        // still narrow the live states.
-        let schema = if facts.contract.is_direct_ranged_source {
-            // A serialized sibling use renders any input at its own site,
-            // but cannot erase the runtime domain of an independently
-            // executing direct range.
-            let iterable = crate::runtime_iterable_schema(
-                !facts.contract.has_destructured_range_use
-                    && !facts.contract.has_json_decoded_range_use,
-            );
-            let sole_evidence = is_empty_schema(&resolved);
-            rules.push(PolicyRule::RuntimeIterableDomain { sole_evidence });
-            if sole_evidence {
-                // The direct range is the only evidence: its runtime
-                // domain is the path's whole domain (a non-empty base
-                // also keeps the carrier's item rows from re-typing the
-                // slot as a bare array).
-                iterable
-            } else {
-                union_schema_list(vec![resolved, iterable])
-            }
-        } else {
-            resolved
-        };
         PolicyOutcome {
-            schema,
+            schema: resolved,
             evaluation: PolicyEvaluation {
                 provider,
                 declared_default,
@@ -837,22 +791,14 @@ impl ResolvePolicy {
             } else {
                 values_yaml_schema
             };
-        let values_yaml_schema =
-            if facts.contract.accepted_values_root_fragment && facts.values_yaml.is_mapping {
-                values_yaml_schema
-            } else if facts.contract.used_as_fragment
-                && is_empty_schema(provider_schema)
-                && should_open_fragment_values_schema(&values_yaml_schema, facts)
-            {
-                disposition.adjust(ChannelAdjustment::OpenedFragment);
-                open_fragment_values_schema(values_yaml_schema)
-            } else {
-                values_yaml_schema
-            };
-
-        if facts.contract.is_ranged_source && facts.values_yaml.is_mapping {
-            disposition.adjust(ChannelAdjustment::GeneralizedToOpenMap);
-            generalize_fixed_object_schema_to_open_map(values_yaml_schema)
+        if facts.contract.accepted_values_root_fragment && facts.values_yaml.is_mapping {
+            values_yaml_schema
+        } else if facts.contract.used_as_fragment
+            && is_empty_schema(provider_schema)
+            && should_open_fragment_values_schema(&values_yaml_schema, facts)
+        {
+            disposition.adjust(ChannelAdjustment::OpenedFragment);
+            open_fragment_values_schema(values_yaml_schema)
         } else {
             values_yaml_schema
         }
@@ -1123,7 +1069,6 @@ pub(crate) fn conditional_target_schema(
     if facts.has_render_use
         && facts.all_render_uses_self_guarded.holds()
         && !facts.has_unconditional_render_use
-        && !facts.is_direct_ranged_source
         && !crate::schema_model::is_empty_schema(&schema)
     {
         return union_schema_list(vec![schema, helm_falsy_schema()]);

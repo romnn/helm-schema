@@ -548,61 +548,14 @@ pub(super) fn refined_parameter(value: &super::Value, expected: GoType) -> super
 }
 
 pub(super) fn required_subject(
-    state: super::State,
+    mut state: super::State,
     subject: super::Value,
     local_validity: Option<&super::validity::Heads>,
 ) -> Vec<super::Exit> {
-    use super::scalar_value::TruthCondition;
     use super::{AbortReason, Coverage, Exit, Flow, Normal};
-    use helm_schema_core::{Guard, GuardValue};
     use std::rc::Rc;
 
-    let kind = state.heap.freeze(&subject).go_type();
-    match kind {
-        GoType::Bool
-        | GoType::Int
-        | GoType::Int64
-        | GoType::Uint64
-        | GoType::Float64
-        | GoType::Map
-        | GoType::Slice => return super::eval::normal(state, subject),
-        GoType::Nil | GoType::String | GoType::Unknown => {}
-    }
-    let empty = match subject.constant() {
-        Some(GuardValue::Null) => Some(Predicate::True),
-        Some(GuardValue::String(text)) => Some(if text.is_empty() {
-            Predicate::True
-        } else {
-            Predicate::False
-        }),
-        Some(GuardValue::Bool(_) | GuardValue::Int(_) | GuardValue::Float(_)) => {
-            Some(Predicate::False)
-        }
-        None => subject.identity().map(|path| {
-            Predicate::Or(vec![
-                Predicate::from(Guard::Eq {
-                    path: path.clone(),
-                    value: GuardValue::Null,
-                }),
-                Predicate::from(Guard::Absent { path: path.clone() }),
-                Predicate::from(Guard::Eq {
-                    path: path.clone(),
-                    value: GuardValue::String(String::new()),
-                }),
-            ])
-            .normalize_boolean()
-        }),
-    };
-    let condition = empty.map_or_else(
-        || {
-            if kind == GoType::String {
-                super::text_actions::string_emptiness(&subject, &state)
-            } else {
-                TruthCondition::Unknown
-            }
-        },
-        TruthCondition::Exact,
-    );
+    let condition = required_emptiness(&state, &subject);
     let empty = condition.when_true();
     let approximate = empty.contains_approximation();
     if (condition.predicate().is_none() || approximate)
@@ -631,6 +584,17 @@ pub(super) fn required_subject(
         .heap
         .arena
         .decision(empty.clone(), empty.negated(), Coverage::Exact);
+    let member_demand = subject.identity().is_some_and(|path| {
+        path.segments()
+            .any(helm_schema_core::Segment::is_each_member)
+    });
+    if member_demand {
+        state.record_requirement(
+            &subject,
+            &Predicate::True,
+            super::query::RequirementKind::Required,
+        );
+    }
     let mut exits = Vec::new();
     for taken in [true, false] {
         let mut branch = if taken {
@@ -639,7 +603,7 @@ pub(super) fn required_subject(
             state.survive(Rc::clone(&decision), taken)
         };
         if !branch.path_is_infeasible() {
-            if taken {
+            if taken && !member_demand {
                 branch.record_failure_under(&Predicate::True, failure_validity.as_ref());
             }
             exits.push(Exit {
@@ -655,6 +619,61 @@ pub(super) fn required_subject(
         }
     }
     exits
+}
+
+fn required_emptiness(
+    state: &super::State,
+    subject: &super::Value,
+) -> super::scalar_value::TruthCondition {
+    use super::scalar_value::TruthCondition;
+    use helm_schema_core::{Guard, GuardValue};
+
+    let kind = state.heap.freeze(subject).go_type();
+    match kind {
+        GoType::Bool
+        | GoType::Int
+        | GoType::Int64
+        | GoType::Uint64
+        | GoType::Float64
+        | GoType::Map
+        | GoType::Slice => return TruthCondition::Exact(Predicate::False),
+        GoType::Nil | GoType::String | GoType::Unknown => {}
+    }
+    let empty = match subject.constant() {
+        Some(GuardValue::Null) => Some(Predicate::True),
+        Some(GuardValue::String(text)) => Some(if text.is_empty() {
+            Predicate::True
+        } else {
+            Predicate::False
+        }),
+        Some(GuardValue::Bool(_) | GuardValue::Int(_) | GuardValue::Float(_)) => {
+            Some(Predicate::False)
+        }
+        None => subject.identity().map(|path| {
+            Predicate::Or(vec![
+                Predicate::from(Guard::Eq {
+                    path: path.clone(),
+                    value: GuardValue::Null,
+                }),
+                Predicate::from(Guard::Absent { path: path.clone() }),
+                Predicate::from(Guard::Eq {
+                    path: path.clone(),
+                    value: GuardValue::String(String::new()),
+                }),
+            ])
+            .normalize_boolean()
+        }),
+    };
+    empty.map_or_else(
+        || {
+            if kind == GoType::String {
+                super::text_actions::string_emptiness(subject, state)
+            } else {
+                TruthCondition::Unknown
+            }
+        },
+        TruthCondition::Exact,
+    )
 }
 
 /// The descriptor of a values input, selected by its JSON kind. Values decode numbers as

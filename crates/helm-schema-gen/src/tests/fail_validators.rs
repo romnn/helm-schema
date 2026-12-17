@@ -835,16 +835,6 @@ fn json_decoded_range_excludes_integer_without_changing_raw_range() {
         {{- end }}
     "#};
     let decoded_ir = parse_ir_with_helpers(decoded_source, helpers);
-    let decoded_signals = schema_signals_for(&decoded_ir);
-    let decoded_facts = &decoded_signals
-        .schema_evidence_by_value_path()
-        .get(&helm_schema_core::ValuesPath::parse("extraResources"))
-        .expect("decoded range source evidence")
-        .facts;
-    assert!(
-        decoded_facts.has_json_decoded_range_use,
-        "the range source must retain its decoded runtime representation: facts={decoded_facts:#?}; ir={decoded_ir:#?}"
-    );
     let decoded_schema = schema_for_values_yaml(decoded_ir, Some("extraResources: []\n"));
 
     for (value, want, label) in [

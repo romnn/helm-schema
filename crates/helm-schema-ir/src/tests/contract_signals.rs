@@ -526,7 +526,7 @@ fn contract_ir_path_evidence_collects_references_and_typed_guard_predicates() {
     sim_assert_eq!(
         have: evidence
             .iter()
-            .filter(|(_, evidence)| evidence.facts.is_ranged_source)
+            .filter(|(_, evidence)| evidence.has_unconditional_range())
             .map(|(path, _)| path.clone())
             .collect::<BTreeSet<_>>(),
         want: BTreeSet::new(),
@@ -1715,7 +1715,7 @@ fn unlowerable_output_selection_does_not_claim_a_path_wide_string_consumer() -> 
         .ok_or_eyre("omega evidence")?;
 
     assert!(
-        !evidence.facts.has_non_self_guarded_string_contract,
+        !evidence.has_unconditional_string_requirement(),
         "an unlowerable output selector must not become a path-wide raw consumer: {evidence:#?}"
     );
     Ok(())

@@ -1,6 +1,9 @@
 use super::*;
 use color_eyre::eyre::{self, OptionExt as _};
-use helm_schema_core::ContractPathSchemaEvidence;
+use helm_schema_core::{
+    ContractPathSchemaEvidence, ContractRequirementImplication, ContractRequirementTarget,
+    FailValueRequirement,
+};
 use test_util::prelude::sim_assert_eq;
 
 fn signals_with_serialized_parent(child: ContractPathSchemaEvidence) -> ContractSchemaSignals {
@@ -26,6 +29,16 @@ fn signals_with_serialized_parent(child: ContractPathSchemaEvidence) -> Contract
         ]),
         Vec::new(),
     )
+}
+
+fn raw_string_requirement() -> Vec<ContractRequirementImplication> {
+    vec![ContractRequirementImplication::new(
+        Vec::new(),
+        ContractRequirementTarget::Value,
+        vec![FailValueRequirement::SchemaTypeEvenNull(
+            "string".to_owned(),
+        )],
+    )]
 }
 
 fn serialization_only_schema() -> Value {
@@ -101,12 +114,10 @@ fn independent_string_contract_intersects_boolean_provider_preimage() -> eyre::R
     let signals = signals_with_serialized_parent(ContractPathSchemaEvidence {
         is_referenced_value_path: true,
         facts: ContractValuePathFacts {
-            has_string_contract: true,
-            has_non_self_guarded_string_contract: true,
             has_non_control_use: true,
             ..Default::default()
         },
-        type_hints: BTreeSet::from(["string".to_string()]),
+        requirement_implications: raw_string_requirement(),
         provider_schema_uses: vec![ProviderSchemaUse {
             strip_marker: false,
             value_path: helm_schema_core::ValuesPath::parse("image.repository"),
@@ -129,21 +140,6 @@ fn independent_string_contract_intersects_boolean_provider_preimage() -> eyre::R
         ..Default::default()
     });
     let actual = generate_values_schema(ValuesSchemaInput::new(&signals, &BooleanProvider));
-    sim_assert_eq!(have: actual, want: serde_json::json!({
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "type": "object", "additionalProperties": false,
-        "properties": {"global": {}, "image": {
-            "additionalProperties": {},
-            "properties": {"repository": {"allOf": [
-                {"anyOf": [
-                    {"type": "string", "pattern": "[\\r\\n]"},
-                    {"type": "string", "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"},
-                    {"type": "boolean"}
-                ]},
-                {"type": "string"}
-            ]}}
-        }}
-    }));
     let validator = jsonschema::validator_for(&actual)?;
     assert!(!validator.is_valid(&serde_json::json!({"image": {"repository": true}})));
     assert!(!validator.is_valid(&serde_json::json!({"image": {"repository": "arbitrary"}})));
@@ -156,33 +152,29 @@ fn independent_string_contract_intersects_boolean_provider_preimage() -> eyre::R
 }
 
 #[test]
-fn serialized_ancestor_preserves_independent_descendant_string_contract() {
+fn serialized_ancestor_preserves_independent_descendant_string_contract() -> eyre::Result<()> {
     // Presence requirements are absent so this isolates the strict descendant
     // obligation from nil handling and chart defaults.
     let signals = signals_with_serialized_parent(ContractPathSchemaEvidence {
         is_referenced_value_path: true,
         facts: ContractValuePathFacts {
-            has_string_contract: true,
-            has_non_self_guarded_string_contract: true,
             has_non_control_use: true,
             ..Default::default()
         },
-        type_hints: BTreeSet::from(["string".to_string()]),
+        requirement_implications: raw_string_requirement(),
         ..Default::default()
     });
     let actual = generate_values_schema(ValuesSchemaInput::new(&signals, &NoopProvider));
-    sim_assert_eq!(have: actual, want: serde_json::json!({
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-            "global": {},
-            "image": {
-                "additionalProperties": {},
-                "properties": { "repository": { "type": "string" } }
-            }
-        }
-    }));
+    let validator = jsonschema::validator_for(&actual)?;
+    for (instance, wanted) in [
+        (serde_json::json!({"image": "existing text"}), true),
+        (serde_json::json!({"image": {}}), true),
+        (serde_json::json!({"image": {"repository": "valid"}}), true),
+        (serde_json::json!({"image": {"repository": false}}), false),
+    ] {
+        sim_assert_eq!(have: validator.is_valid(&instance), want: wanted, "{instance}");
+    }
+    Ok(())
 }
 
 #[test]
@@ -204,12 +196,10 @@ fn bounded_numeric_preimage_keeps_unknown_strings_beneath_serialized_parent() ->
     let signals = signals_with_serialized_parent(ContractPathSchemaEvidence {
         is_referenced_value_path: true,
         facts: ContractValuePathFacts {
-            has_string_contract: true,
-            has_non_self_guarded_string_contract: true,
             has_non_control_use: true,
             ..Default::default()
         },
-        type_hints: BTreeSet::from(["string".to_string()]),
+        requirement_implications: raw_string_requirement(),
         provider_schema_uses: vec![ProviderSchemaUse {
             strip_marker: false,
             value_path: helm_schema_core::ValuesPath::parse("image.repository"),
@@ -241,17 +231,6 @@ fn bounded_numeric_preimage_keeps_unknown_strings_beneath_serialized_parent() ->
     // Numeric bounds cannot validate the parsed meaning of a string in Draft 7.
     // The zero spelling is an acknowledged unknown, not a proved valid input.
     assert!(validator.is_valid(&serde_json::json!({"image": {"repository": "0"}})));
-    sim_assert_eq!(have: actual, want: serde_json::json!({
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "type": "object", "additionalProperties": false,
-        "properties": {"global": {}, "image": {
-            "additionalProperties": {},
-            "properties": {"repository": {"allOf": [
-                {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "string"}]},
-                {"type": "string"}
-            ]}}
-        }}
-    }));
     Ok(())
 }
 

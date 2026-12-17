@@ -481,12 +481,12 @@ fn helper_destructured_range_keeps_declared_map_open() {
             {{- include "config" (dict "content" .Values.redis.config) | nindent 4 }}
     "#};
     let ir = parse_ir_with_helpers(src, helpers);
-    let facts = schema_signals_for(&ir)
+    let signals = schema_signals_for(&ir);
+    let evidence = signals
         .evidence_for(&helm_schema_core::ValuesPath::parse("redis.config"))
-        .expect("bound helper range evidence")
-        .facts;
+        .expect("bound helper range evidence");
     assert!(
-        facts.is_direct_ranged_source && facts.has_destructured_range_use,
+        evidence.has_unconditional_range() && !evidence.may_admit_integer_range(),
         "a bound helper range must export its direct two-variable domain"
     );
     let schema = schema_for_values_yaml(

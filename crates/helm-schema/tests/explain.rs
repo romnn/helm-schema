@@ -711,6 +711,48 @@ fn reports_are_deterministic_across_sessions_discovery_and_concurrent_queries() 
 }
 
 #[test]
+fn chartmuseum_string_demand_preserves_service_type_redecoding() -> eyre::Result<()> {
+    let source = test_util::workspace_testdata().join("charts/chartmuseum");
+    let values = std::fs::read_to_string(source.join("values.yaml"))?;
+    let defaults: serde_json::Value = serde_yaml::from_str(&values)?;
+    for quoted in [false, true] {
+        let chart = VfsPath::new(vfs::MemoryFS::new());
+        test_util::write(
+            &chart.join("Chart.yaml")?,
+            std::fs::read_to_string(source.join("Chart.yaml"))?,
+        )?;
+        test_util::write(&chart.join("values.yaml")?, &values)?;
+        for entry in std::fs::read_dir(source.join("templates"))? {
+            let entry = entry?;
+            let name = entry.file_name();
+            let name = name.to_str().ok_or_eyre("UTF-8 chart template name")?;
+            let mut template = std::fs::read_to_string(entry.path())?;
+            if quoted && name == "service.yaml" {
+                template = template.replace(
+                    "type: {{ .Values.service.type }}",
+                    r#"type: "{{ .Values.service.type }}""#,
+                );
+            }
+            test_util::write(&chart.join(format!("templates/{name}"))?, template)?;
+        }
+
+        let mut options =
+            generate_options(&ChartRecipe::corpus("chartmuseum", SchemaProfile::Full));
+        options.chart_source = chart.into();
+        let schema = AnalysisSession::new(options).generated_schema()?.schema;
+        let validator = jsonschema::validator_for(&schema)?;
+        for (service_type, want) in [("ClusterIP", true), ("3", quoted)] {
+            let mut values = defaults.clone();
+            *values
+                .pointer_mut("/service/type")
+                .ok_or_eyre("service type default")? = serde_json::json!(service_type);
+            sim_assert_eq!(have: validator.is_valid(&values), want: want, "quoted={quoted}, service.type={service_type}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn explain_values_json_stdout_is_one_report() -> eyre::Result<()> {
     let expected = expected_report("schema-emission-controls.version.json")?;
     for raw_contract in [false, true] {

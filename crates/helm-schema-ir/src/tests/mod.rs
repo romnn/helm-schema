@@ -157,7 +157,7 @@ fn ranged_tpl_executes_matching_values_default_programs() {
             .is_some_and(|evidence| evidence
                 .conditional_overlays
                 .iter()
-                .any(|overlay| overlay.evidence.facts.is_ranged_source)
+                .any(|overlay| overlay.evidence.range_domain.is_some())
                 && evidence.requirement_implications.iter().any(|implication| {
                     implication.requirements.iter().any(|requirement| {
                         matches!(

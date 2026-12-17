@@ -20,6 +20,7 @@ pub(super) enum RequirementKind {
         allow_integer: bool,
     },
     Length,
+    Required,
     StrictArgument {
         kind: super::kinds::GoType,
         allows_nil: bool,
@@ -147,6 +148,7 @@ impl RequirementKind {
             | Self::MapArgument { allows_nil: _ }
             | Self::Range { allow_integer: _ }
             | Self::Length
+            | Self::Required
             | Self::StrictArgument {
                 kind: _,
                 allows_nil: _,
@@ -1505,6 +1507,7 @@ impl State {
             },
             RequirementKind::Range { .. }
             | RequirementKind::Length
+            | RequirementKind::Required
             | RequirementKind::StrictArgument { .. }
             | RequirementKind::KnownAny
             | RequirementKind::OpaqueBlockText
@@ -4369,6 +4372,13 @@ fn requirement_domain(kind: RequirementKind, member: bool) -> Option<super::Cons
                     .map(|kind| vec![FailValueRequirement::SchemaTypeEvenNull(kind.to_owned())])
                     .collect(),
             ),
+            true,
+        ),
+        RequirementKind::Required => (
+            FailValueRequirement::AnyOf(vec![vec![
+                FailValueRequirement::NotEquals(GuardValue::Null),
+                FailValueRequirement::NotEquals(GuardValue::String(String::new())),
+            ]]),
             true,
         ),
         RequirementKind::StrictArgument { kind, allows_nil } => {

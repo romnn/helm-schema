@@ -795,15 +795,7 @@ pub(crate) fn emit_input_channel_diagnostics(
     diagnostics: &DiagnosticSink,
 ) {
     for (value_path, evidence) in signals.schema_evidence_by_value_path() {
-        let base_is_ambiguous = evidence.facts.is_direct_ranged_source
-            && !evidence.facts.has_destructured_range_use
-            && !evidence.facts.has_json_decoded_range_use;
-        let guarded_is_ambiguous = evidence.conditional_overlays.iter().any(|overlay| {
-            overlay.evidence.facts.is_direct_ranged_source
-                && !overlay.evidence.facts.has_destructured_range_use
-                && !overlay.evidence.facts.has_json_decoded_range_use
-        });
-        if base_is_ambiguous || guarded_is_ambiguous {
+        if evidence.may_admit_integer_range() {
             diagnostics.push(Diagnostic::InputChannelNumericRangeAmbiguity {
                 value_path: value_path.encode(),
             });

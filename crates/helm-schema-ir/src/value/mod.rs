@@ -767,6 +767,14 @@ pub(crate) struct State {
 struct CallKey {
     namespace: namespace::NamespaceId,
     program: Option<crate::analysis_db::ParsedProgramId>,
+    provenance: Option<Rc<HelperProvenance>>,
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+struct HelperProvenance {
+    name: String,
+    caller: Option<Rc<Self>>,
+    body_offset: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -970,6 +978,7 @@ pub(crate) struct ExecutedSite {
     ordinal: usize,
     span: helm_schema_syntax::Span,
     source_path: Option<String>,
+    helper: Option<Rc<HelperProvenance>>,
     condition: output::RuntimeCondition,
     value: FrozenValue,
     consumption_binder: Vec<LoopId>,
@@ -985,6 +994,7 @@ pub(crate) struct ExecutedText {
     bytes: String,
     span: helm_schema_syntax::Span,
     source_path: Option<String>,
+    helper: Option<Rc<HelperProvenance>>,
     condition: output::RuntimeCondition,
 }
 

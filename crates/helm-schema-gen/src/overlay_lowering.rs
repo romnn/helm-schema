@@ -593,12 +593,8 @@ pub(crate) fn collect_conditional_schemas(
             );
             let (resolved_overlay, overlay_resolution) =
                 resolve_overlay_target_schema(target_value_path, overlay, provider_resolutions);
-            // The range header supplies the branch's complete runtime
-            // domain. Its declared sample shape cannot remain as an
-            // unconditional base without deleting valid map or integer
-            // lanes while the range is active.
-            let preserve_overlay_base = !overlay.evidence.facts.is_ranged_source
-                && (overlay.preserve_base_schema || has_unconditional_self_presence_contract);
+            let preserve_overlay_base =
+                overlay.preserve_base_schema || has_unconditional_self_presence_contract;
             let overlay_base_effect = if preserve_overlay_base {
                 ConditionalBaseEffect::Preserve
             } else {
@@ -609,46 +605,6 @@ pub(crate) fn collect_conditional_schemas(
                 evaluation: overlay_resolution.effective,
                 base_effect: Some(overlay_base_effect),
             };
-            // A ranged branch's runtime domain is structural evidence, not
-            // a declared-default placeholder. Add it before conditional
-            // policy so a fixed map default cannot reintroduce literal
-            // member typing that the loop body erased (for example through
-            // `quote`).
-            let member_implication_owns_range_domain = overlay.evidence.facts.is_ranged_source
-                && crate::schema_model::is_empty_schema(&resolved_overlay.schema)
-                && member_implication_covers_range_domain(
-                    &evidence.requirement_implications,
-                    &overlay.guards,
-                    true,
-                );
-            if member_implication_owns_range_domain {
-                // The requirement implication already carries the branch's
-                // complete runtime domain. Keep only this empty ownership
-                // marker; passing an evidence-free overlay through
-                // conditional policy would substitute its values.yaml
-                // sample shape and re-type members the range accepts.
-                conditionals.push(LoweredConjunct::schema(
-                    EmissionOrigin::Overlay,
-                    flavor,
-                    target_value_path.clone(),
-                    ancestor_segments.clone(),
-                    target_segments
-                        .get(ancestor_segments.len()..)
-                        .unwrap_or_default()
-                        .to_vec(),
-                    outer_guards.clone(),
-                    nested_guard_scopes.clone(),
-                    SchemaNode::empty(),
-                    None,
-                    overlay_base_effect,
-                    false,
-                ));
-                decisions
-                    .path_mut(target_value_path)
-                    .overlays
-                    .push(overlay_decision);
-                continue;
-            }
             let range_allows_integer = overlay
                 .evidence
                 .range_domain
@@ -684,8 +640,6 @@ pub(crate) fn collect_conditional_schemas(
                 // body, which describes the emitted value but cannot
                 // make the already-running range reject its subject.
                 crate::merge::union_schema_list(vec![resolved_overlay.schema, range_domain])
-            } else if overlay.evidence.facts.is_ranged_source {
-                crate::merge::merge_schema_list(vec![resolved_overlay.schema, range_domain])
             } else {
                 resolved_overlay.schema
             };
@@ -796,8 +750,6 @@ pub(crate) fn collect_conditional_schemas(
 fn is_read_type_permission(target: &ValuesPath, overlay: &ConditionalPathOverlay) -> bool {
     let evidence = &overlay.evidence;
     !evidence.facts.has_render_use
-        && !evidence.facts.has_string_contract
-        && !evidence.facts.is_ranged_source
         && !evidence.facts.used_as_serialized
         && !evidence.facts.used_as_yaml_serialized
         && evidence.range_domain.is_none()

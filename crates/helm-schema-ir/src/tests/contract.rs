@@ -730,7 +730,7 @@ fn contract_ir_activation_guards_scope_runtime_string_contracts() -> eyre::Resul
         .schema_signals()
         .evidence_for(&helm_schema_core::ValuesPath::parse("image.repository"))
         .ok_or_eyre("expected scoped string-contract evidence")?;
-    sim_assert_eq!(have: evidence.facts.has_string_contract, want: false);
+    sim_assert_eq!(have: evidence.has_unconditional_string_requirement(), want: false);
     sim_assert_eq!(have: evidence.type_hints.contains("string"), want: false);
     sim_assert_eq!(
         have: evidence.requirement_implications.clone(),

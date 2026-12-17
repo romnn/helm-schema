@@ -422,7 +422,7 @@ pub(super) fn record_fail_conjunction(
             .as_deref()
             .map_or(ContractRequirementTarget::Value, |path| {
                 let mode = range_modes.mode(&helm_schema_core::ValuesPath::parse(path));
-                let allow_integer = !mode.destructured && !mode.json_decoded;
+                let allow_integer = !mode.destructured;
                 match member_field {
                     Some(target_path) => ContractRequirementTarget::MembersAt {
                         target_path,
@@ -922,7 +922,7 @@ pub(super) fn record_value_requirement_capture(
                 let mode = capture
                     .ranged
                     .mode(&helm_schema_core::ValuesPath::parse(path));
-                !mode.member_identity || (!mode.destructured && !mode.json_decoded)
+                !mode.member_identity || !mode.destructured
             }) {
                 return;
             }
@@ -1055,7 +1055,7 @@ pub(super) fn record_value_requirement_capture(
             let mode = capture
                 .ranged
                 .mode(&helm_schema_core::ValuesPath::parse(collection_path));
-            mode.member_identity && !mode.destructured && !mode.json_decoded
+            mode.member_identity && !mode.destructured
         };
         let target_path = helm_schema_core::split_value_path(member_suffix);
         let implication = ContractRequirementImplication::new(
@@ -1156,7 +1156,7 @@ pub(super) fn record_value_requirement_capture(
             let mode = capture
                 .ranged
                 .mode(&helm_schema_core::ValuesPath::parse(collection_path));
-            mode.member_identity && !mode.destructured && !mode.json_decoded
+            mode.member_identity && !mode.destructured
         };
         let target = match (prefix, member_selector) {
             (Some(prefix), _) => ContractRequirementTarget::MembersMatchingPrefix { prefix },
@@ -1873,10 +1873,7 @@ pub(super) fn record_member_access_capture(
                 allow_integer: {
                     let mode = range_modes.mode(&parent);
                     let capture_mode = capture.ranged.mode(&parent);
-                    !mode.destructured
-                        && !capture_mode.destructured
-                        && !mode.json_decoded
-                        && !capture_mode.json_decoded
+                    !mode.destructured && !capture_mode.destructured
                 },
             },
             vec![if handled_kinds.is_empty() {

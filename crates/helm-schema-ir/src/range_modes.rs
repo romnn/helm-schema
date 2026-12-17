@@ -17,8 +17,6 @@ pub(crate) struct RangeMode {
     /// path itself as the range input, for example a merged map whose
     /// values-backed layer supplies some of the visited members.
     pub(crate) member_identity: bool,
-    /// The iterated values came through JSON decoding.
-    pub(crate) json_decoded: bool,
     /// Iterated with key and value variables (`range $k, $v := …`):
     /// integers iterate single-variable ranges only ("can't use 2 to
     /// iterate over more than one variable").
@@ -48,10 +46,6 @@ impl RangeModes {
         self.entry(path, |mode| mode.member_identity = true);
     }
 
-    pub(crate) fn mark_json_decoded(&mut self, path: &ValuesPath) {
-        self.entry(path, |mode| mode.json_decoded = true);
-    }
-
     pub(crate) fn mark_destructured(&mut self, path: &ValuesPath) {
         self.entry(path, |mode| mode.destructured = true);
     }
@@ -62,7 +56,6 @@ impl RangeModes {
             let merged = self.modes.entry(path.clone()).or_default();
             merged.input_identity |= mode.input_identity;
             merged.member_identity |= mode.member_identity;
-            merged.json_decoded |= mode.json_decoded;
             merged.destructured |= mode.destructured;
         }
     }
@@ -77,7 +70,6 @@ impl RangeModes {
             let merged = self.modes.entry(path).or_default();
             merged.input_identity |= mode.input_identity;
             merged.member_identity |= mode.member_identity;
-            merged.json_decoded |= mode.json_decoded;
             merged.destructured |= mode.destructured;
         }
     }
@@ -94,7 +86,6 @@ impl RangeModes {
         let merged = self.modes.entry(path.clone()).or_default();
         merged.input_identity |= mode.input_identity;
         merged.member_identity |= mode.member_identity;
-        merged.json_decoded |= mode.json_decoded;
         merged.destructured |= mode.destructured;
     }
 
@@ -109,7 +100,6 @@ impl RangeModes {
             let merged = mapped.modes.entry(target).or_default();
             merged.input_identity |= mode.input_identity;
             merged.member_identity |= mode.member_identity;
-            merged.json_decoded |= mode.json_decoded;
             merged.destructured |= mode.destructured;
         }
         *self = mapped;

@@ -179,8 +179,7 @@ pub(super) fn finish_schema_signals(
         .iter()
         .filter_map(|(path, acc)| {
             let parent = path.item_parent()?;
-            (acc.facts.facts.has_string_contract || acc.type_hints.contains("string"))
-                .then_some(parent)
+            acc.type_hints.contains("string").then_some(parent)
         })
         .collect();
     for parent in string_contract_item_parents {

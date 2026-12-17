@@ -84,7 +84,6 @@ impl<'a> PathSchemaResolver<'a> {
             contract_signals.referenced_value_paths(),
             contract_signals.pruned_parent_value_paths(),
             contract_signals.unconditionally_omitted_value_paths(),
-            contract_signals.direct_ranged_value_paths(),
             helm_global_namespaces,
         );
         let evidence_by_path = contract_signals.schema_evidence_by_value_path();
@@ -328,11 +327,9 @@ fn resolve_policy_outcomes(
         && is_empty_schema(&guarded_type_hint_schema)
         && is_empty_schema(&fallback_type_hint_schema);
     let provider_non_empty = !is_empty_schema(&provider_schema);
+    let strict_string = evidence.has_unconditional_string_requirement();
     let needs_separate_independent = !all_hints_and_guards_empty
-        && (structural_facts
-            .contract
-            .has_non_self_guarded_string_contract
-            || provider_non_empty)
+        && (strict_string || provider_non_empty)
         && value_path
             .segments()
             .all(|segment| segment.literal().is_some());
@@ -341,7 +338,10 @@ fn resolve_policy_outcomes(
         independent_base_contract_from_provider_outcome(
             value_path,
             structural_facts,
-            provider_non_empty,
+            IndependentChannels {
+                strict_string,
+                provider: provider_non_empty,
+            },
             None,
             Some(&provider_schema),
         )
@@ -400,7 +400,10 @@ fn resolve_policy_outcomes(
             independent_base_contract_from_provider_outcome(
                 value_path,
                 structural_facts,
-                provider_non_empty,
+                IndependentChannels {
+                    strict_string,
+                    provider: provider_non_empty,
+                },
                 Some(&structural),
                 None,
             )
@@ -428,7 +431,10 @@ pub(crate) fn independent_base_contract(
     independent_base_contract_from_provider_outcome(
         value_path,
         *facts,
-        !is_empty_schema(&provider_value),
+        IndependentChannels {
+            strict_string: false,
+            provider: !is_empty_schema(&provider_value),
+        },
         None,
         Some(&provider_value),
     )
@@ -437,7 +443,7 @@ pub(crate) fn independent_base_contract(
 fn independent_base_contract_from_provider_outcome(
     value_path: &ValuesPath,
     facts: ValuePathSchemaFacts,
-    provider_non_empty: bool,
+    channels: IndependentChannels,
     reusable_outcome: Option<&PolicyOutcome>,
     provider_schema: Option<&Value>,
 ) -> (Option<IndependentBaseContract>, IndependentQualification) {
@@ -448,16 +454,11 @@ fn independent_base_contract_from_provider_outcome(
     else {
         return (None, IndependentQualification::WildcardPath);
     };
-    let channels = IndependentChannels {
-        strict_string: facts.contract.has_non_self_guarded_string_contract,
-        provider: provider_non_empty,
-    };
     if !channels.strict_string && !channels.provider {
         return (None, IndependentQualification::NoIndependentConsumer);
     }
-    // Provider transformations resolve separately from the raw-string
-    // obligation: independent consumers intersect, while hints merge alternatives.
-    // Tested kinds and literal fallback hints do not qualify.
+    // The base can retain a provider preimage. A raw string requirement already
+    // has its own implication, which also supplies the explanation's string channel.
     let provider_contract = if let Some(outcome) = reusable_outcome {
         outcome.clone()
     } else {
@@ -471,13 +472,13 @@ fn independent_base_contract_from_provider_outcome(
             fallback_type_hint_schema: empty_schema(),
         })
     };
-    let evaluation = provider_contract.evaluation;
-    let schema = if channels.strict_string {
-        intersect_schema_list(vec![provider_contract.schema, type_schema("string")])
-    } else {
-        provider_contract.schema
-    };
-    if is_empty_schema(&schema) || schema == Value::Bool(true) {
+    let PolicyOutcome { schema, evaluation } = provider_contract;
+    let contract = (channels.provider && !is_empty_schema(&schema) && schema != Value::Bool(true))
+        .then_some(IndependentBaseContract {
+            literal_path,
+            schema,
+        });
+    if contract.is_none() && !channels.strict_string {
         return (
             None,
             IndependentQualification::RejectedEmpty {
@@ -487,10 +488,7 @@ fn independent_base_contract_from_provider_outcome(
         );
     }
     (
-        Some(IndependentBaseContract {
-            literal_path,
-            schema,
-        }),
+        contract,
         IndependentQualification::Qualified {
             channels,
             evaluation,
@@ -542,7 +540,6 @@ fn build_shared_path_schema_values(
     let provider_schemas = provider_schemas_for_path_evidence(evidence, provider_resolutions);
     let (provider, provider_schema_candidate) =
         provider_schema_for_path(provider_schemas, metadata_schema(evidence));
-
     (
         SharedPathSchemaValues {
             provider,

@@ -979,16 +979,16 @@ fn yaml_serialization_does_not_erase_unconditional_range_domain() {
         {{- end }}
     "};
     let ir = parse_ir(src);
-    let evidence = schema_signals_for(&ir)
+    let signals = schema_signals_for(&ir);
+    let evidence = signals
         .evidence_for(&helm_schema_core::ValuesPath::parse("config"))
-        .expect("serialized and ranged config evidence")
-        .facts;
+        .expect("serialized and ranged config evidence");
     assert!(
-        evidence.used_as_yaml_serialized,
+        evidence.facts.used_as_yaml_serialized,
         "toYaml must retain its total-use semantics at the placed row"
     );
     assert!(
-        evidence.is_direct_ranged_source && evidence.has_destructured_range_use,
+        evidence.has_unconditional_range() && !evidence.may_admit_integer_range(),
         "the independent two-variable range must retain its runtime domain"
     );
     let schema = schema_for_values_yaml(ir, Some("config: {}\n"));

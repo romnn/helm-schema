@@ -201,7 +201,6 @@ pub(crate) fn build_values_yaml_path_info(
     referenced_value_paths: &BTreeSet<ValuesPath>,
     pruned_parent_value_paths: &BTreeSet<ValuesPath>,
     unconditionally_omitted_value_paths: &BTreeSet<ValuesPath>,
-    direct_ranged_value_paths: &BTreeSet<ValuesPath>,
     helm_global_namespaces: &BTreeSet<ValuesPath>,
 ) -> BTreeMap<ValuesPath, ValuesYamlPathInfo> {
     referenced_value_paths
@@ -230,16 +229,6 @@ pub(crate) fn build_values_yaml_path_info(
                             referenced_value_paths,
                         );
                     } else {
-                        // Even under fragment parents (whose subtree
-                        // schemas otherwise stay whole), a directly
-                        // ranged member's declared shape must yield to
-                        // its own resolution: the runtime iterable
-                        // domain is wider than any declared default.
-                        prune_referenced_descendant_schemas(
-                            &mut path_info.schema,
-                            path,
-                            direct_ranged_value_paths,
-                        );
                         // A member removed before every provider sink has no
                         // parent-level input contract. Its own path evidence
                         // decides whether the declared default remains

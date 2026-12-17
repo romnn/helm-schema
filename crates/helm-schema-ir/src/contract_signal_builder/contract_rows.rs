@@ -115,16 +115,10 @@ impl PathSchemaFactsAccumulator {
             used_as_fragment,
             used_as_serialized,
             used_as_yaml_serialized,
-            has_string_contract,
-            has_non_self_guarded_string_contract,
             has_string_contract_items,
             used_as_pathless_fragment,
             accepted_values_root_fragment,
             accepted_dependency_values_root_fragment,
-            is_ranged_source,
-            is_direct_ranged_source,
-            has_destructured_range_use,
-            has_json_decoded_range_use,
             is_partial_scalar_value_path,
             has_render_use: _,
             has_non_control_use,
@@ -142,17 +136,11 @@ impl PathSchemaFactsAccumulator {
         self.facts.used_as_fragment |= used_as_fragment;
         self.facts.used_as_serialized |= used_as_serialized;
         self.facts.used_as_yaml_serialized |= used_as_yaml_serialized;
-        self.facts.has_string_contract |= has_string_contract;
-        self.facts.has_non_self_guarded_string_contract |= has_non_self_guarded_string_contract;
         self.facts.has_string_contract_items |= has_string_contract_items;
         self.facts.used_as_pathless_fragment |= used_as_pathless_fragment;
         self.facts.accepted_values_root_fragment |= accepted_values_root_fragment;
         self.facts.accepted_dependency_values_root_fragment |=
             accepted_dependency_values_root_fragment;
-        self.facts.is_ranged_source |= is_ranged_source;
-        self.facts.is_direct_ranged_source |= is_direct_ranged_source;
-        self.facts.has_destructured_range_use |= has_destructured_range_use;
-        self.facts.has_json_decoded_range_use |= has_json_decoded_range_use;
         self.facts.is_partial_scalar_value_path |= is_partial_scalar_value_path;
         self.facts.has_non_control_use |= has_non_control_use;
         self.facts.has_unlayered_non_control_use |= has_unlayered_non_control_use;
@@ -213,27 +201,12 @@ impl PathSchemaFactsAccumulator {
             global_facts.has_item_descendants,
             global_facts.has_structured_item_descendants,
         );
-        let mut range_domain = self.range_domain.or_else(|| {
-            facts.is_ranged_source.then_some(
-                if global_facts.has_destructured_range_use
-                    || global_facts.has_json_decoded_range_use
-                {
-                    RangeDomain::CollectionOnly
-                } else {
-                    RangeDomain::CollectionOrIntegerCount
-                },
-            )
-        });
-        if facts.has_structured_item_descendants || facts.has_string_contract_items {
-            range_domain = range_domain.map(|_| RangeDomain::CollectionOnly);
-        }
-        // A runtime string contract recorded by this branch's own rows
-        // types the branch; mutually exclusive branches that render the
-        // path without the contract stay unaffected.
-        let mut type_hints = type_hints;
-        if facts.has_string_contract {
-            type_hints.insert("string".to_string());
-        }
+        let range_domain =
+            if facts.has_structured_item_descendants || facts.has_string_contract_items {
+                self.range_domain.map(|_| RangeDomain::CollectionOnly)
+            } else {
+                self.range_domain
+            };
         ConditionalOverlayEvidence {
             facts,
             range_domain,

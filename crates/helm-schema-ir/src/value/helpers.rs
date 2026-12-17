@@ -31,6 +31,34 @@ enum HelperTarget {
     Unknown,
 }
 
+impl HelperTarget {
+    fn call_key(&self, state: &State, function: &str, operand: Option<&Value>) -> CallKey {
+        let caller = state.calls.last().and_then(|call| call.provenance.as_ref());
+        let (program, provenance) = match self {
+            Self::Program(program) => {
+                let provenance = if function == "tpl" {
+                    caller.cloned()
+                } else if let Some(GuardValue::String(name)) = operand.and_then(Value::constant) {
+                    Some(Rc::new(super::HelperProvenance {
+                        name: name.clone(),
+                        caller: caller.cloned(),
+                        body_offset: program.body_offset(),
+                    }))
+                } else {
+                    None
+                };
+                (Some(program.id()), provenance)
+            }
+            Self::Abort(_) | Self::Unknown => (None, None),
+        };
+        CallKey {
+            namespace: state.namespace.id(),
+            program,
+            provenance,
+        }
+    }
+}
+
 impl Executor<'_> {
     #[tracing::instrument(skip_all, fields(function = invocation.callee.name(), helper = ?invocation.operands.first().and_then(|operand| operand.value.constant())))]
     pub(super) fn helper(&self, invocation: Invocation, mut state: State) -> CallOutcome {
@@ -190,15 +218,12 @@ impl Executor<'_> {
             target,
             tpl_source,
         } = branch;
-        let program = match &target {
-            HelperTarget::Program(program) => Some(program.id()),
-            HelperTarget::Abort(_) | HelperTarget::Unknown => None,
-        };
-        let call = CallKey {
-            namespace: state.namespace.id(),
-            program,
-        };
-        let recursive = state.calls.len() >= 16 || program.is_some() && state.calls.contains(&call);
+        let call = target.call_key(&state, function, arguments.first());
+        let recursive = state.calls.len() >= 16
+            || call.program.is_some()
+                && state.calls.iter().any(|parent| {
+                    parent.namespace == call.namespace && parent.program == call.program
+                });
         state.enter_call(argument, target_validity);
         state.calls.push(call);
         match target {

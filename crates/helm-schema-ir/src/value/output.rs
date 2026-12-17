@@ -725,6 +725,7 @@ impl ExecutedSite {
             ordinal,
             span,
             source_path,
+            helper,
             condition,
             value,
             consumption_binder,
@@ -738,6 +739,7 @@ impl ExecutedSite {
             ordinal: other_ordinal,
             span: other_span,
             source_path: other_source,
+            helper: other_helper,
             condition: other_condition,
             value: other_value,
             consumption_binder: other_binder,
@@ -749,6 +751,7 @@ impl ExecutedSite {
             && ordinal == other_ordinal
             && span == other_span
             && source_path == other_source
+            && helper == other_helper
             && plain_scalar_placement == other_plain_scalar_placement
             && same_frozen_value(value, other_value)
             && rendered == other_rendered
@@ -766,6 +769,7 @@ impl ExecutedSite {
             ordinal,
             span,
             source_path,
+            helper,
             condition: _,
             value: FrozenValue { heap, value: _ },
             consumption_binder,
@@ -777,6 +781,7 @@ impl ExecutedSite {
             ordinal,
             span,
             source_path.as_deref(),
+            helper,
             std::rc::Rc::as_ptr(heap),
             consumption_binder,
             plain_scalar_placement,
@@ -2240,6 +2245,7 @@ impl super::State {
                 bytes: bytes.to_owned(),
                 span,
                 source_path: source_path.map(str::to_owned),
+                helper: self.calls.last().and_then(|call| call.provenance.clone()),
                 condition: slot.condition,
             });
         }
@@ -2296,6 +2302,7 @@ impl super::State {
                 ordinal: slot.ordinal,
                 span,
                 source_path: source_path.map(str::to_owned),
+                helper: self.calls.last().and_then(|call| call.provenance.clone()),
                 condition: slot.condition,
                 value: value.clone(),
                 consumption_binder: self.body_loops(),
@@ -3289,6 +3296,7 @@ impl PartialEq for ExecutedText {
             bytes,
             span,
             source_path,
+            helper,
             condition,
         } = self;
         let Self {
@@ -3299,6 +3307,7 @@ impl PartialEq for ExecutedText {
             bytes: other_bytes,
             span: other_span,
             source_path: other_source,
+            helper: other_helper,
             condition: other_condition,
         } = other;
         program == other_program
@@ -3307,6 +3316,7 @@ impl PartialEq for ExecutedText {
             && bytes == other_bytes
             && span == other_span
             && source_path == other_source
+            && helper == other_helper
             && condition == other_condition
             && self.coverage_exact() == other.coverage_exact()
     }
@@ -3322,6 +3332,7 @@ impl super::ExecutedText {
             bytes,
             span,
             source_path,
+            helper,
             condition: _,
         } = self;
         super::history::fingerprint(&(
@@ -3329,6 +3340,7 @@ impl super::ExecutedText {
             ordinal,
             span,
             source_path.as_deref(),
+            helper,
             bytes.len(),
             rendered_unchanged,
         ))

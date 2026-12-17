@@ -42,6 +42,7 @@ fn fixture(prefix: &str, suffix: &str) -> Fixture {
         ordinal: 0,
         span: Span::new(0, 1),
         source_path: None,
+        helper: None,
         condition: Predicate::True.into(),
         value,
         rendered: true,

@@ -1,9 +1,8 @@
 use serde_json::Value;
 
-use crate::merge::{merge_schema_list, union_schema_list};
+use crate::merge::union_schema_list;
 use crate::schema_model::{
-    add_null_schema, empty_schema, exact_empty_object_schema, is_declared_object_schema,
-    schema_allows_type, type_schema,
+    add_null_schema, empty_schema, exact_empty_object_schema, schema_allows_type, type_schema,
 };
 use crate::schema_node::SchemaNode;
 
@@ -81,29 +80,6 @@ fn schema_accepts_empty_object(schema: &Value) -> bool {
         .is_none_or(|min| min == 0);
 
     required_is_empty && min_properties_allows_empty
-}
-
-pub(crate) fn generalize_fixed_object_schema_to_open_map(schema: Value) -> Value {
-    if !is_declared_object_schema(&schema) {
-        return schema;
-    }
-    let Some(object) = schema.as_object() else {
-        return schema;
-    };
-    let Some(properties) = object.get("properties").and_then(Value::as_object) else {
-        return schema;
-    };
-
-    let merged_value_schema = merge_schema_list(properties.values().cloned().collect());
-    properties
-        .iter()
-        .fold(
-            SchemaNode::object()
-                .with_empty_properties()
-                .with_additional_properties(SchemaNode::foreign(merged_value_schema)),
-            |schema, (key, value)| schema.property(key.clone(), SchemaNode::foreign(value.clone())),
-        )
-        .into_value()
 }
 
 pub(crate) fn open_fragment_values_schema(schema: Value) -> Value {

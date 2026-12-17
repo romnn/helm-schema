@@ -1,5 +1,6 @@
 use helm_schema_core::{
-    ConditionalGuard, ContractPathSchemaEvidence, ContractSchemaSignals, ProviderSchemaFragment,
+    ConditionalGuard, ContractPathSchemaEvidence, ContractRequirementImplication,
+    ContractRequirementTarget, ContractSchemaSignals, FailValueRequirement, ProviderSchemaFragment,
     ProviderSchemaUse, ResourceSchemaOracle, ValuesPath,
 };
 use serde_json::json;
@@ -78,20 +79,25 @@ fn permission_fallback_uses_declaration_instead_of_a_runtime_type_hint() {
 }
 
 #[test]
-fn permission_fallback_preserves_an_independent_consumer_after_unlowerable_serialization() {
+fn permission_fallback_leaves_executed_requirements_to_their_own_emission() {
     let target = ValuesPath::parse("subject");
-    let mut evidence = ContractPathSchemaEvidence {
+    let evidence = ContractPathSchemaEvidence {
         has_unlowerable_serialized_use: true,
+        requirement_implications: vec![ContractRequirementImplication::new(
+            Vec::new(),
+            ContractRequirementTarget::Value,
+            vec![FailValueRequirement::SchemaTypeEvenNull(
+                "string".to_owned(),
+            )],
+        )],
         ..ContractPathSchemaEvidence::default()
     };
-    evidence.facts.has_string_contract = true;
-    evidence.facts.has_non_self_guarded_string_contract = true;
     let provider =
         ProviderSchemaResolutions::resolve(&ContractSchemaSignals::default(), &NoProvider);
     let (mut resolved, _) =
         PathSchemaResolver::resolve_single_path_evidence(&target, &evidence, &provider);
     resolved.values_yaml_schema = json!({"type": "integer"});
-    assert!(resolved.independent_base_contract.is_some());
+    assert!(resolved.independent_base_contract.is_none());
     let permission = vec![vec![ConditionalGuard::TypeIs {
         path: target.clone(),
         schema_type: "boolean".to_owned(),
@@ -104,5 +110,5 @@ fn permission_fallback_preserves_an_independent_consumer_after_unlowerable_seria
         permission,
         DeclaredTypes::Assert,
     );
-    sim_assert_eq!(have: conditionals.iter().map(|conditional| conditional.schema.clone().into_value()).collect::<Vec<_>>(), want: vec![json!({}), json!({"type": "string"})]);
+    assert!(conditionals.is_empty());
 }
