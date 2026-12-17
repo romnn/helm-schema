@@ -376,6 +376,21 @@ impl AtomInventory<'_> {
         }
     }
 
+    fn literal(&mut self, literal: &crate::ValueLiteral, depth: usize) -> Option<()> {
+        self.charge(1)?;
+        let depth = depth.checked_sub(1)?;
+        match literal {
+            crate::ValueLiteral::Scalar(value) => self.value(value),
+            crate::ValueLiteral::Array(items) => {
+                items.iter().try_for_each(|item| self.literal(item, depth))
+            }
+            crate::ValueLiteral::Object(fields) => fields.iter().try_for_each(|(key, item)| {
+                self.text(key)?;
+                self.literal(item, depth)
+            }),
+        }
+    }
+
     fn pattern(&mut self, pattern: &crate::ValuePattern, depth: usize) -> Option<()> {
         use crate::ValuePattern;
         self.charge(1)?;
@@ -404,6 +419,7 @@ impl AtomInventory<'_> {
                 self.pattern(keys, depth)?;
                 self.pattern(values, depth)
             }
+            ValuePattern::Literal(literal) => self.literal(literal, depth),
             ValuePattern::Not(pattern) | ValuePattern::Contains(pattern) => {
                 self.pattern(pattern, depth)
             }

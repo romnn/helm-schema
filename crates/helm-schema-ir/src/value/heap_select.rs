@@ -13,6 +13,10 @@ use super::{Arena, Field, FrozenTest, Leaf, Value, ValueNode};
 pub(super) struct MemberJoin<'a> {
     pub(super) arena: &'a Arena,
     pub(super) decision: &'a Rc<FrozenTest>,
+    pub(super) join_id: Option<super::SnapshotId>,
+    pub(super) joined_unknown_writes: Option<u64>,
+    pub(super) yes_heap: Option<&'a Rc<super::HeapVersion>>,
+    pub(super) no_heap: Option<&'a Rc<super::HeapVersion>>,
     scratch: MemberScratch,
 }
 
@@ -21,6 +25,28 @@ impl<'a> MemberJoin<'a> {
         Self {
             arena,
             decision,
+            join_id: None,
+            joined_unknown_writes: None,
+            yes_heap: None,
+            no_heap: None,
+            scratch: arena.member_scratch.take(),
+        }
+    }
+
+    pub(super) fn with_heaps(
+        arena: &'a Arena,
+        decision: &'a Rc<FrozenTest>,
+        join_id: super::SnapshotId,
+        yes: &'a Rc<super::HeapVersion>,
+        no: &'a Rc<super::HeapVersion>,
+    ) -> Self {
+        Self {
+            arena,
+            decision,
+            join_id: Some(join_id),
+            joined_unknown_writes: Some(yes.unknown_writes.max(no.unknown_writes)),
+            yes_heap: Some(yes),
+            no_heap: Some(no),
             scratch: arena.member_scratch.take(),
         }
     }

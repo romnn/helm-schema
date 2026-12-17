@@ -81,3 +81,24 @@ fn explicit_paths_ignore_non_mapping_documents_and_empty_keys() {
     );
     assert!(values_roots_from_yaml(None).explicit_paths.is_empty());
 }
+
+#[test]
+fn runtime_defaults_drop_null_mapping_keys_and_keep_list_contents() {
+    let roots = values_roots_from_yaml(Some(indoc! {"
+        omitted:
+        section:
+          omitted:
+          value: active
+        items:
+          - omitted:
+          - null
+    "}));
+    sim_assert_eq!(
+        have: roots.defaults_document.as_deref(),
+        want: Some(&serde_json::json!({
+            "section": {"value": "active"},
+            "items": [{"omitted": null}, null],
+        })),
+    );
+    assert!(roots.explicit_paths.contains("section.omitted"));
+}

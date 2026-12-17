@@ -22,9 +22,12 @@ struct Window {
     start: usize,
     end: usize,
 }
+const MAX_RANGE_ENTRIES: usize = 32;
+
 struct RangeEntry {
     key: Value,
     value: Value,
+    present: Option<Rc<super::FrozenTest>>,
 }
 enum RangeInput {
     Exact(Vec<RangeEntry>),
@@ -329,6 +332,7 @@ fn input_member_pass(
         Value::unknown()
     };
     let representative = RangeEntry {
+        present: None,
         key,
         value: Value::input(member.clone()),
     };
@@ -383,6 +387,7 @@ fn input_member_pass(
         let first = run(
             entry.clone(),
             &RangeEntry {
+                present: None,
                 key: Value::unknown(),
                 value: index,
             },
@@ -456,6 +461,7 @@ fn single_var_range_pass(
     let mut selected_pass = run(
         selected_first,
         &RangeEntry {
+            present: None,
             key: Value::unknown(),
             value: selected,
         },
@@ -929,44 +935,130 @@ impl Executor<'_> {
                 {
                     bind_range(&mut state, name, ranged_value.clone(), bindings.assignment);
                 }
-                let entries = match range_domain(&mut state, &ranged_value, bindings.key.is_some())
+                for (state, input) in self
+                    .range_cases(state, &ranged_value, bindings.key.is_some())
+                    .into_iter()
+                    .flatten()
                 {
-                    RangeInput::Exact(entries) => entries,
-                    RangeInput::Summary(summary) => {
-                        results.extend(self.unknown_range(
+                    match input {
+                        RangeInput::Exact(entries) => results.extend(
+                            self.exact_range(program, boundaries, &bindings, entries, state),
+                        ),
+                        RangeInput::Summary(summary) => results.extend(self.unknown_range(
                             program,
                             boundaries,
                             &state,
                             &ranged_value,
                             &bindings,
                             summary,
-                        ));
-                        continue;
-                    }
-                    RangeInput::Invalid => {
-                        results.push(Exit {
+                        )),
+                        RangeInput::Invalid => results.push(Exit {
                             state,
                             flow: Flow::Abort(super::AbortReason::Type),
-                        });
-                        continue;
+                        }),
                     }
-                };
-                let id = state.loop_id(bindings.body.start as u64);
-                if entries.is_empty() {
-                    results.extend(self.range_else(program, boundaries, state, id));
-                    continue;
                 }
-                let Some(id) = id else {
-                    results.extend(normal(state, Value::unknown()));
-                    continue;
-                };
-                results.extend(self.range_entries(program, &bindings, entries, id, state));
             }
         }
         let mut results = results.finish();
         for exit in &mut results {
             exit.state.leave_scope();
         }
+        results
+    }
+    fn range_cases(
+        &self,
+        mut state: State,
+        value: &Value,
+        two_variables: bool,
+    ) -> [Option<(State, RangeInput)>; 2] {
+        let domain = range_domain(&mut state, value, two_variables);
+        if !matches!(
+            &domain,
+            RangeInput::Summary(RangeSummary {
+                first: None,
+                key: _,
+                member: _
+            })
+        ) {
+            return [Some((state, domain)), None];
+        }
+        let Some((path, keys, known)) = default_map_keys(&state, value, self.db) else {
+            return [Some((state, domain)), None];
+        };
+        let decision = state
+            .heap
+            .arena
+            .decision(known.clone(), known.negated(), Coverage::Exact);
+        let mut exact = state.fork(Rc::clone(&decision), true);
+        let residual = state.fork(decision, false);
+        let exact = if exact.path_is_infeasible() {
+            None
+        } else {
+            // Go sorts and collects map entries before executing the body.
+            let entries = keys
+                .into_iter()
+                .map(|key| {
+                    let present = Predicate::from(Guard::HasKey {
+                        path: path.clone(),
+                        key: key.clone(),
+                    });
+                    let present = exact.heap.arena.decision(
+                        present.clone(),
+                        present.negated(),
+                        Coverage::Exact,
+                    );
+                    RangeEntry {
+                        value: exact.field(value, &key),
+                        key: Value::string(&key),
+                        present: Some(present),
+                    }
+                })
+                .collect();
+            Some((exact, RangeInput::Exact(entries)))
+        };
+        let residual = (!residual.path_is_infeasible()).then_some((residual, domain));
+        [exact, residual]
+    }
+
+    fn exact_range(
+        &self,
+        program: &Program<'_>,
+        boundaries: &[TemplateAction],
+        bindings: &RangeBindings,
+        entries: Vec<RangeEntry>,
+        mut state: State,
+    ) -> Vec<Exit> {
+        let id = state.loop_id(bindings.body.start as u64);
+        if entries.is_empty() {
+            return self.range_else(program, boundaries, state, id);
+        }
+        let mut results = Vec::new();
+        if let Some(present) = entries
+            .iter()
+            .map(|entry| entry.present.as_ref().map(|test| test.when_true.clone()))
+            .collect::<Option<Vec<_>>>()
+        {
+            let nonempty = Predicate::Or(present);
+            let decision =
+                state
+                    .heap
+                    .arena
+                    .decision(nonempty.clone(), nonempty.negated(), Coverage::Exact);
+            let empty = state.fork(Rc::clone(&decision), false);
+            if !empty.path_is_infeasible() {
+                results.extend(self.range_else(program, boundaries, empty, id));
+            }
+            state = state.fork(decision, true);
+            if state.path_is_infeasible() {
+                return results;
+            }
+        }
+        let Some(id) = id else {
+            results.extend(normal(state, Value::unknown()));
+            return results;
+        };
+        results.extend(self.range_entries(program, bindings, entries, id, state));
         results
     }
     #[tracing::instrument(skip_all, fields(members = entries.len()))]
@@ -986,6 +1078,16 @@ impl Executor<'_> {
                 if !matches!(exit.flow, Flow::Normal(_)) {
                     next.push(exit);
                     continue;
+                }
+                if let Some(present) = &entry.present {
+                    let skipped = exit.state.fork(Rc::clone(present), false);
+                    if !skipped.path_is_infeasible() {
+                        next.extend(normal(skipped, Value::nil()));
+                    }
+                    exit.state = exit.state.fork(Rc::clone(present), true);
+                    if exit.state.path_is_infeasible() {
+                        continue;
+                    }
                 }
                 if let Some(name) = &bindings.key {
                     bind_range(
@@ -1226,26 +1328,31 @@ impl Executor<'_> {
                 })
                 .collect()
         };
-        let (finished, repeating) = self.rest_fixpoint(
+        let (finished, repeating, rest_continuation) = self.rest_fixpoint(
             program,
             bindings.body,
             &|state| iteration(state, None),
             id,
             starts,
             scope,
+            source,
         );
         other.extend(finished);
         leaving.extend(repeating);
         RangeExits {
             completed: other,
             backedge: leaving,
-            continuation: None,
+            continuation: rest_continuation,
         }
     }
 
     /// Runs the Rest passes from the states after the first iteration until one pass stays
     /// inside the states it started from (a post-fixpoint over every carried component).
     /// Earlier proved observations and terminal exits survive the carried-state joins.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "threads range source alongside fixpoint state to summarize repeated output"
+    )]
     fn rest_fixpoint(
         &self,
         program: &Program<'_>,
@@ -1254,7 +1361,8 @@ impl Executor<'_> {
         id: Option<super::LoopId>,
         mut starts: Vec<super::loops::Carried>,
         scope: super::loops::CarriedScope<'_>,
-    ) -> (Vec<Exit>, Vec<Exit>) {
+        source: &Value,
+    ) -> (Vec<Exit>, Vec<Exit>, Option<Rc<super::RepeatedOutput>>) {
         let mut passes = 0;
         let mut leaving = Vec::new();
         loop {
@@ -1268,6 +1376,34 @@ impl Executor<'_> {
                     .iter()
                     .all(|exit| start.covers(&exit.state, scope))
             });
+            let rest_continuation = stable
+                .then(|| {
+                    let mut bodies = Vec::new();
+                    let mut breaks = Vec::new();
+                    for (start, pass) in starts.iter().zip(&results) {
+                        if start.state.output.has_unknown_part() {
+                            return None;
+                        }
+                        for exit in &pass.backedge {
+                            if exit.state.output.has_unknown_part() {
+                                return None;
+                            }
+                            bodies.push(exit.state.output.suffix_after(&start.state.output)?);
+                        }
+                        for exit in &pass.breaks {
+                            if exit.state.output.has_unknown_part() {
+                                return None;
+                            }
+                            breaks.push(exit.state.output.suffix_after(&start.state.output)?);
+                        }
+                    }
+                    Some(Rc::new(super::RepeatedOutput {
+                        bodies,
+                        breaks,
+                        inputs: source.inputs(),
+                    }))
+                })
+                .flatten();
             for pass in &mut results {
                 leaving.append(&mut pass.breaks);
                 leaving.append(&mut pass.other);
@@ -1277,6 +1413,7 @@ impl Executor<'_> {
                 return (
                     leaving,
                     results.into_iter().flat_map(|pass| pass.backedge).collect(),
+                    rest_continuation,
                 );
             }
             // Up to the pass bound a changed field of an exact map widens alone; past it every
@@ -1426,7 +1563,7 @@ fn range_arm_has_exact_entries(state: &State, value: &Value, depth: usize) -> bo
             && range_arm_has_exact_entries(state, no, depth - 1);
     }
     state.heap.freeze(&consumed).go_type() == super::kinds::GoType::Nil
-        || entries(state, &consumed).is_some_and(|items| items.len() <= 32)
+        || entries(state, &consumed).is_some_and(|items| items.len() <= MAX_RANGE_ENTRIES)
 }
 
 fn peel_nil_select_for_range(state: State, value: Value, depth: usize) -> Vec<(State, Value)> {
@@ -1488,6 +1625,57 @@ fn summary_range_enter(state: &State, value: &Value) -> Rc<super::FrozenTest> {
         .decision(Predicate::False, Predicate::False, Coverage::Partial)
 }
 
+fn default_map_keys(
+    state: &State,
+    value: &Value,
+    db: &crate::analysis_db::IrAnalysisDb,
+) -> Option<(ValuesPath, Vec<String>, Predicate)> {
+    use helm_schema_core::ValuePattern;
+
+    let frozen = state.heap.freeze(&state.consumed(value));
+    let ValueNode::Leaf(Leaf { datum, origin }) = frozen.value.node.as_ref() else {
+        return None;
+    };
+    if origin.derivation.is_some() {
+        return None;
+    }
+    let inputs = state.heap.arena.input_objects.borrow();
+    let mut query = super::relationship::RelationshipQuery::new(
+        &inputs,
+        &state.heap.arena.predicate_memo,
+        1024,
+    );
+    let path = query.direct_input_path(datum, origin)?;
+    let defaults = db.chart_default(&path)?;
+    let fields = defaults.as_object()?;
+    if fields.is_empty()
+        || fields.len() > MAX_RANGE_ENTRIES
+        || frozen.heap.unindexed_input_members_may_be_written(&path)
+    {
+        return None;
+    }
+    let unchanged = query.original_unchanged_guard(&path, &frozen.heap)?;
+    let mut keys = fields.keys().cloned().collect::<Vec<_>>();
+    keys.sort_unstable();
+    let known = Predicate::all(vec![
+        unchanged,
+        Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: "object".to_owned(),
+        }),
+        Predicate::from(Guard::MatchesValue {
+            path: path.clone(),
+            pattern: ValuePattern::Object {
+                keys: Box::new(ValuePattern::StringEnum(keys.clone())),
+                values: Box::new(ValuePattern::Any),
+            }
+            .into(),
+        }),
+    ]);
+    known.node_work(1024)?;
+    Some((path, keys, known))
+}
+
 fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeInput {
     use super::kinds::GoType;
 
@@ -1501,12 +1689,14 @@ fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeI
         GoType::Map | GoType::Slice | GoType::Unknown => {}
     }
     match entries(state, &value) {
-        Some(entries) if entries.len() <= 32 => RangeInput::Exact(entries),
+        Some(entries) if entries.len() <= MAX_RANGE_ENTRIES => RangeInput::Exact(entries),
         Some(entries) => {
             tracing::debug!(reason = ?super::BoundReason::LoopMembers, "widen range");
             let mut entries = entries.into_iter();
             let first = entries.next();
-            let member = summarized_member(state, entries.as_slice(), value.inputs());
+            let source = state.heap.freeze(&value);
+            let member = summarized_member(state, entries.as_slice(), value.inputs())
+                .derived(source, super::relationship::ValueOperation::Item(None));
             RangeInput::Summary(RangeSummary {
                 first,
                 key: None,
@@ -1633,6 +1823,7 @@ fn integer_entries(value: &Value, two_variables: bool) -> RangeInput {
             )),
         );
         RangeEntry {
+            present: None,
             key: value.clone(),
             value,
         }
@@ -1660,6 +1851,7 @@ fn entries(state: &State, value: &Value) -> Option<Vec<RangeEntry>> {
         }) => Some(
             (0..slice.length)
                 .map(|index| RangeEntry {
+                    present: None,
                     key: range_index(index),
                     value: Value::leaf(Datum::Slot {
                         backing: slice.backing.clone(),
@@ -1700,6 +1892,7 @@ fn entries(state: &State, value: &Value) -> Option<Vec<RangeEntry>> {
                 .filter_map(|(key, field)| match state.consumed_field(field) {
                     super::Field::Absent => None,
                     super::Field::Present(value) => Some(Some(RangeEntry {
+                        present: None,
                         key: Value::string(key),
                         value: state.consumed(&value),
                     })),
@@ -1748,6 +1941,7 @@ fn sequence_entries(items: impl Iterator<Item = Value>) -> Vec<RangeEntry> {
     items
         .enumerate()
         .map(|(index, value)| RangeEntry {
+            present: None,
             key: range_index(index),
             value,
         })

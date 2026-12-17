@@ -1416,6 +1416,19 @@ impl GuardWorkBudget {
         Self { remaining: limit }
     }
 
+    pub(super) fn remaining(&self) -> usize {
+        self.remaining
+    }
+
+    pub(super) fn guard_nodes(&self, guard: &RuntimeGuard) -> Result<usize, super::BoundReason> {
+        match guard {
+            RuntimeGuard::False | RuntimeGuard::True => Ok(0),
+            RuntimeGuard::Branch(node) => {
+                node.retained_nodes(self.remaining).map(|nodes| nodes.count)
+            }
+        }
+    }
+
     pub(super) fn consume(&mut self, amount: usize) -> Result<(), super::BoundReason> {
         let Some(remaining) = self.remaining.checked_sub(amount) else {
             self.remaining = 0;

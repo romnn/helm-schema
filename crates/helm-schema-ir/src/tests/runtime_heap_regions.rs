@@ -209,6 +209,13 @@ fn full_scan(
                 }
                 ObjectData::Map {
                     fields: _,
+                    remainder: Remainder::Decoded { decoder: _, source },
+                } => {
+                    paths.extend(source.inputs());
+                    true
+                }
+                ObjectData::Map {
+                    fields: _,
                     remainder: Remainder::Closed | Remainder::Input,
                 }
                 | ObjectData::Strings(_)

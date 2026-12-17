@@ -16,6 +16,22 @@ pub const OUTPUT_EVENT_LIMIT: usize = 4096;
 pub(super) struct TextCounter {
     counts: BranchCounts,
     arena: Option<std::rc::Rc<super::Arena>>,
+    /// Deferred ambient path for lazy domain restriction when the buffer is still well below
+    /// `OUTPUT_EVENT_LIMIT`. Materialized into `counts.domain` only if the buffer nears overflow
+    /// or joins with a branch that already has a restricted domain.
+    ambient: Option<super::path::Path>,
+}
+
+impl TextCounter {
+    fn materialized_counts(&self, arena: &super::Arena) -> BranchCounts {
+        if self.counts.domain == super::guard::RuntimeGuard::True
+            && let Some(ambient) = &self.ambient
+        {
+            let runtime = arena.path_guard(ambient);
+            return self.counts.restrict(&runtime, arena);
+        }
+        self.counts.clone()
+    }
 }
 
 impl Default for TextBuffer {
@@ -43,12 +59,24 @@ impl TextBuffer {
     )]
     fn push(&mut self, part: OutputNode) {
         self.parts.push(part);
-        let Some(TextCounter { counts, arena }) = &mut self.counter else {
+        let Some(TextCounter {
+            counts,
+            arena,
+            ambient,
+        }) = &mut self.counter
+        else {
             return;
         };
         counts.increment();
         if counts.is_empty() || counts.definitely_below(OUTPUT_EVENT_LIMIT + 1) {
             return;
+        }
+        if let (Some(arena), Some(ambient_path)) = (arena.as_ref(), ambient.take()) {
+            let runtime = arena.path_guard(&ambient_path);
+            counts.restrict_in_place(&runtime, arena);
+            if counts.is_empty() {
+                return;
+            }
         }
         let overflow = if counts.definitely_at_least(OUTPUT_EVENT_LIMIT + 1) {
             Ok(counts.domain.clone())
@@ -138,6 +166,7 @@ impl TextBuffer {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn restrict_budget(
         &mut self,
         active: &super::guard::RuntimeGuard,
@@ -146,10 +175,37 @@ impl TextBuffer {
         if let Some(TextCounter {
             counts,
             arena: attached,
+            ambient,
         }) = &mut self.counter
         {
             counts.restrict_in_place(active, arena);
             *attached = Some(std::rc::Rc::clone(arena));
+            *ambient = None;
+        }
+    }
+
+    pub(super) fn set_ambient(
+        &mut self,
+        active: &super::path::Path,
+        arena: &std::rc::Rc<super::Arena>,
+    ) {
+        if let Some(TextCounter {
+            counts,
+            arena: attached,
+            ambient,
+        }) = &mut self.counter
+        {
+            if counts.domain == super::guard::RuntimeGuard::True
+                && counts.definitely_below(OUTPUT_EVENT_LIMIT)
+            {
+                *ambient = Some(active.clone());
+                *attached = Some(std::rc::Rc::clone(arena));
+            } else {
+                let runtime = arena.path_guard(active);
+                counts.restrict_in_place(&runtime, arena);
+                *ambient = None;
+                *attached = Some(std::rc::Rc::clone(arena));
+            }
         }
     }
 
@@ -201,6 +257,12 @@ impl TextBuffer {
         TextQuery::default().is_widened_under(self, active, arena)
     }
 
+    /// Whether any reachable output branch holds a widened `TextPart::Unknown` node (ignoring
+    /// exact/partial `Select` decisions whose branches themselves have no `Unknown` part).
+    pub(super) fn has_unknown_part(&self) -> bool {
+        TextQuery::default().has_unknown_part(self)
+    }
+
     pub(super) fn join(
         decision: std::rc::Rc<super::FrozenTest>,
         yes: &Self,
@@ -222,9 +284,21 @@ impl TextBuffer {
             .counter
             .as_ref()
             .zip(no.counter.as_ref())
-            .map(|(yes, no)| TextCounter {
-                counts: BranchCounts::selected(&decision, &yes.counts, &no.counts, arena),
-                arena: Some(std::rc::Rc::clone(arena)),
+            .map(|(yes, no)| {
+                let counts = if yes.counts.domain == super::guard::RuntimeGuard::True
+                    && no.counts.domain == super::guard::RuntimeGuard::True
+                {
+                    BranchCounts::selected(&decision, &yes.counts, &no.counts, arena)
+                } else {
+                    let yes_counts = yes.materialized_counts(arena);
+                    let no_counts = no.materialized_counts(arena);
+                    BranchCounts::selected(&decision, &yes_counts, &no_counts, arena)
+                };
+                TextCounter {
+                    counts,
+                    arena: Some(std::rc::Rc::clone(arena)),
+                    ambient: None,
+                }
             });
         let mut output = Self {
             parts: yes.parts.iter().take(prefix).cloned().collect(),
@@ -458,6 +532,29 @@ impl TextQuery {
         }
         self.widening_domains.insert(key, domain.clone());
         domain
+    }
+
+    fn has_unknown_part(&mut self, buffer: &TextBuffer) -> bool {
+        let key = std::ptr::from_ref(buffer);
+        if let Some(result) = self.uncertainty.get(&key) {
+            return *result;
+        }
+        let result = buffer.parts.iter().any(|part| match part.content() {
+            TextPart::Bytes(_) | TextPart::Frozen(_) => false,
+            TextPart::Unknown(_) => true,
+            TextPart::Repeat(repeat) => repeat
+                .bodies
+                .iter()
+                .chain(&repeat.breaks)
+                .any(|body| self.has_unknown_part(body)),
+            TextPart::Select {
+                decision: _,
+                yes,
+                no,
+            } => self.has_unknown_part(yes) || self.has_unknown_part(no),
+        });
+        self.uncertainty.insert(key, result);
+        result
     }
 
     fn can_be_widened(&mut self, buffer: &TextBuffer) -> bool {
@@ -911,6 +1008,7 @@ struct CountThresholdResult {
 struct RetainedWork {
     count_nodes: usize,
     guard_nodes: usize,
+    exact: bool,
 }
 
 #[derive(Debug)]
@@ -992,6 +1090,7 @@ impl CountExpression {
                 RetainedWork {
                     count_nodes: work.count_nodes.saturating_add(1),
                     guard_nodes: work.guard_nodes,
+                    exact: work.exact,
                 }
             })),
         })
@@ -1069,6 +1168,22 @@ impl CountThreshold {
                     domain,
                 };
             }
+            if let CountState::Exact(expression) = &state
+                && expression
+                    .retained_work
+                    .get()
+                    .is_some_and(|work| !work.exact)
+            {
+                let mut exact_query = Self::default();
+                if exact_query.retain_exact(expression).is_ok()
+                    && exact_query.guards.include([&domain]).is_ok()
+                {
+                    return BranchCounts {
+                        state: std::cell::RefCell::new(state),
+                        domain,
+                    };
+                }
+            }
             // The count graph fits in budget; only the ambient domain exceeded guard nodes.
             // Keep the exact count over the sound superset domain `True`.
             return BranchCounts {
@@ -1085,18 +1200,117 @@ impl CountThreshold {
         }
     }
 
+    fn child_work(expression: &CountExpression) -> Option<(usize, usize, bool)> {
+        if matches!(&expression.kind, CountExpressionKind::Constant(_)) {
+            Some((1, 0, true))
+        } else {
+            expression
+                .retained_work
+                .get()
+                .map(|work| (work.count_nodes, work.guard_nodes, work.exact))
+        }
+    }
+
     fn retain(&mut self, expression: &CountExpression) -> Result<(), super::BoundReason> {
         if matches!(&expression.kind, CountExpressionKind::Constant(_)) {
             return Ok(());
         }
         if let Some(work) = expression.retained_work.get() {
-            let Some(remaining) = self.remaining.checked_sub(work.count_nodes) else {
-                self.remaining = 0;
-                return Err(super::BoundReason::BudgetNodes);
-            };
-            self.remaining = remaining;
-            return self.guards.consume(work.guard_nodes);
+            if work.count_nodes <= self.remaining && work.guard_nodes <= self.guards.remaining() {
+                self.remaining -= work.count_nodes;
+                return self.guards.consume(work.guard_nodes);
+            }
+            if work.exact {
+                let Some(remaining) = self.remaining.checked_sub(work.count_nodes) else {
+                    self.remaining = 0;
+                    return Err(super::BoundReason::BudgetNodes);
+                };
+                self.remaining = remaining;
+                return self.guards.consume(work.guard_nodes);
+            }
+        } else {
+            match &expression.kind {
+                CountExpressionKind::Constant(_) => return Ok(()),
+                CountExpressionKind::Increment { source, delta: _ } => {
+                    if let Some((source_nodes, source_guards, source_exact)) =
+                        Self::child_work(source)
+                    {
+                        let count_nodes = source_nodes.saturating_add(1);
+                        if count_nodes <= self.remaining && source_guards <= self.guards.remaining()
+                        {
+                            self.remaining -= count_nodes;
+                            let _ = self.guards.consume(source_guards);
+                            expression.retained_work.set(Some(RetainedWork {
+                                count_nodes,
+                                guard_nodes: source_guards,
+                                exact: source_exact,
+                            }));
+                            return Ok(());
+                        }
+                    }
+                }
+                CountExpressionKind::Select { condition, yes, no } => {
+                    let upper = match (&yes.kind, &no.kind) {
+                        (
+                            CountExpressionKind::Increment {
+                                source: yes_base,
+                                delta: _,
+                            },
+                            _,
+                        ) if std::rc::Rc::ptr_eq(yes_base, no) => Self::child_work(no)
+                            .map(|(nodes, guards, _)| (nodes.saturating_add(2), guards)),
+                        (
+                            _,
+                            CountExpressionKind::Increment {
+                                source: no_base,
+                                delta: _,
+                            },
+                        ) if std::rc::Rc::ptr_eq(no_base, yes) => Self::child_work(yes)
+                            .map(|(nodes, guards, _)| (nodes.saturating_add(2), guards)),
+                        (
+                            CountExpressionKind::Increment {
+                                source: yes_base,
+                                delta: _,
+                            },
+                            CountExpressionKind::Increment {
+                                source: no_base,
+                                delta: _,
+                            },
+                        ) if std::rc::Rc::ptr_eq(yes_base, no_base) => Self::child_work(yes_base)
+                            .map(|(nodes, guards, _)| (nodes.saturating_add(3), guards)),
+                        _ => Self::child_work(yes).zip(Self::child_work(no)).map(
+                            |((yes_nodes, yes_guards, _), (no_nodes, no_guards, _))| {
+                                (
+                                    1usize.saturating_add(yes_nodes).saturating_add(no_nodes),
+                                    yes_guards.saturating_add(no_guards),
+                                )
+                            },
+                        ),
+                    };
+                    if let Some((upper_nodes, child_guards)) = upper
+                        && upper_nodes <= self.remaining
+                        && child_guards <= self.guards.remaining()
+                        && let Ok(cond_guards) = self.guards.guard_nodes(condition)
+                    {
+                        let upper_guards = cond_guards.saturating_add(child_guards);
+                        if upper_guards <= self.guards.remaining() {
+                            self.remaining -= upper_nodes;
+                            let _ = self.guards.consume(upper_guards);
+                            expression.retained_work.set(Some(RetainedWork {
+                                count_nodes: upper_nodes,
+                                guard_nodes: upper_guards,
+                                exact: false,
+                            }));
+                            return Ok(());
+                        }
+                    }
+                }
+            }
         }
+        self.retain_exact(expression)
+    }
+
+    fn retain_exact(&mut self, expression: &CountExpression) -> Result<(), super::BoundReason> {
         let mut pending = vec![expression];
         let mut visited = AHashSet::new();
         let mut guards = Vec::new();
@@ -1121,6 +1335,7 @@ impl CountThreshold {
         expression.retained_work.set(Some(RetainedWork {
             count_nodes: visited.len(),
             guard_nodes,
+            exact: true,
         }));
         Ok(())
     }
@@ -1239,6 +1454,23 @@ impl Default for BranchCounts {
     }
 }
 
+fn same_count_state(left: &CountState, right: &CountState) -> bool {
+    match (left, right) {
+        (CountState::Empty, CountState::Empty) | (CountState::Exhausted, CountState::Exhausted) => {
+            true
+        }
+        (CountState::Exact(left), CountState::Exact(right)) => {
+            std::rc::Rc::ptr_eq(left, right)
+                || (left.minimum == left.maximum
+                    && right.minimum == right.maximum
+                    && left.minimum == right.minimum)
+        }
+        (CountState::Empty, CountState::Exact(_) | CountState::Exhausted)
+        | (CountState::Exact(_), CountState::Empty | CountState::Exhausted)
+        | (CountState::Exhausted, CountState::Empty | CountState::Exact(_)) => false,
+    }
+}
+
 impl BranchCounts {
     fn empty() -> Self {
         Self::with_state(CountState::Empty, super::guard::RuntimeGuard::False)
@@ -1285,6 +1517,9 @@ impl BranchCounts {
         no: &Self,
         arena: &super::Arena,
     ) -> Self {
+        if yes.domain == no.domain && same_count_state(&yes.state.borrow(), &no.state.borrow()) {
+            return yes.clone();
+        }
         let condition = arena.runtime_path(&[super::DecisionEdge {
             test: std::rc::Rc::clone(decision),
             taken: true,
@@ -1313,7 +1548,10 @@ impl BranchCounts {
             (CountState::Empty, CountState::Empty) => CountState::Empty,
         };
         if matches!(state, CountState::Exhausted) {
-            return CountThreshold::default().finish(state, super::guard::RuntimeGuard::True);
+            return BranchCounts {
+                state: std::cell::RefCell::new(CountState::Exhausted),
+                domain: super::guard::RuntimeGuard::True,
+            };
         }
         let domain = if yes.domain == no.domain {
             yes.domain.clone()
@@ -1646,6 +1884,7 @@ pub(super) struct BudgetSlot {
 }
 
 impl super::State {
+    #[cfg(test)]
     #[tracing::instrument(
         skip_all,
         level = "debug",
@@ -1656,7 +1895,16 @@ impl super::State {
         count: &BranchCounts,
         ordinal: usize,
     ) -> Result<(Vec<BudgetSlot>, bool), super::BoundReason> {
-        if count.is_empty() {
+        self.reserve_count_under(count, &super::guard::RuntimeGuard::True, ordinal)
+    }
+
+    fn reserve_count_under(
+        &self,
+        count: &BranchCounts,
+        active: &super::guard::RuntimeGuard,
+        ordinal: usize,
+    ) -> Result<(Vec<BudgetSlot>, bool), super::BoundReason> {
+        if count.is_empty() || active.is_impossible() || count.domain.is_impossible() {
             return Ok((Vec::new(), false));
         }
         let ambient_slot = || {
@@ -1676,6 +1924,24 @@ impl super::State {
         if count.definitely_below(OUTPUT_EVENT_LIMIT) {
             return Ok((ambient_slot(), false));
         }
+        let effective_domain = if count.domain == super::guard::RuntimeGuard::True {
+            active.clone()
+        } else if *active == super::guard::RuntimeGuard::True || count.domain == *active {
+            count.domain.clone()
+        } else {
+            let domain = CountThreshold::default()
+                .select(
+                    active,
+                    &count.domain,
+                    &super::guard::RuntimeGuard::False,
+                    &self.heap.arena,
+                )
+                .unwrap_or_else(|_| count.domain.clone());
+            if domain.is_impossible() {
+                return Ok((Vec::new(), false));
+            }
+            domain
+        };
         let mut query = CountThreshold::default();
         let expression = match &*count.state.borrow() {
             CountState::Exact(expression) => std::rc::Rc::clone(expression),
@@ -1685,15 +1951,42 @@ impl super::State {
         let admission = query
             .below(&expression, OUTPUT_EVENT_LIMIT, &self.heap.arena)
             .inspect_err(|_| count.exhaust())?;
-        let admitted = query
-            .select(
-                &admission,
-                &count.domain,
-                &super::guard::RuntimeGuard::False,
-                &self.heap.arena,
-            )
-            .inspect_err(|_| count.exhaust())?;
-        let rejected = admitted != count.domain;
+        if admission == super::guard::RuntimeGuard::True {
+            return Ok((ambient_slot(), false));
+        }
+        if admission.is_impossible() {
+            return Ok((Vec::new(), true));
+        }
+        let (admitted, rejected) = match query.select(
+            &admission,
+            &effective_domain,
+            &super::guard::RuntimeGuard::False,
+            &self.heap.arena,
+        ) {
+            Ok(admitted) => {
+                let rejected = admitted != effective_domain;
+                (admitted, rejected)
+            }
+            Err(_) if effective_domain != count.domain => {
+                // Tightening against a huge ambient guard must not exhaust a live count; fall back
+                // to the count's sound superset domain just as `restrict_in_place` did.
+                let mut fallback = CountThreshold::default();
+                let admitted = fallback
+                    .select(
+                        &admission,
+                        &count.domain,
+                        &super::guard::RuntimeGuard::False,
+                        &self.heap.arena,
+                    )
+                    .inspect_err(|_| count.exhaust())?;
+                let rejected = admitted != count.domain;
+                (admitted, rejected)
+            }
+            Err(reason) => {
+                count.exhaust();
+                return Err(reason);
+            }
+        };
         if admitted.is_impossible() {
             return Ok((Vec::new(), rejected));
         }
@@ -1721,10 +2014,10 @@ impl super::State {
             return Vec::new();
         }
         let active = self.heap.arena.path_guard(&self.active);
+        if active.is_impossible() || self.observation_count.is_empty() {
+            return Vec::new();
+        }
         if self.observation_count.definitely_below(OUTPUT_EVENT_LIMIT) {
-            if active.is_impossible() || self.observation_count.is_empty() {
-                return Vec::new();
-            }
             let slot = BudgetSlot {
                 condition: RuntimeCondition {
                     arena: std::rc::Rc::clone(&self.heap.arena),
@@ -1738,10 +2031,17 @@ impl super::State {
             self.observation_count.increment();
             return vec![slot];
         }
-        self.observation_count
-            .restrict_in_place(&active, &self.heap.arena);
-        let Ok((slots, rejected)) = self.reserve_count(
+        if self.observation_count.domain == super::guard::RuntimeGuard::True
+            && self
+                .observation_count
+                .definitely_at_least(OUTPUT_EVENT_LIMIT + 1)
+        {
+            self.output_widened = true;
+            return Vec::new();
+        }
+        let Ok((slots, rejected)) = self.reserve_count_under(
             &self.observation_count,
+            &active,
             self.sites.len() + self.text_sites.len(),
         ) else {
             self.observation_count.exhaust();
@@ -1766,10 +2066,10 @@ impl super::State {
             return Vec::new();
         }
         let active = self.heap.arena.path_guard(&self.active);
+        if active.is_impossible() || self.invocation_count.is_empty() {
+            return Vec::new();
+        }
         if self.invocation_count.definitely_below(OUTPUT_EVENT_LIMIT) {
-            if active.is_impossible() || self.invocation_count.is_empty() {
-                return Vec::new();
-            }
             let slot = BudgetSlot {
                 condition: RuntimeCondition {
                     arena: std::rc::Rc::clone(&self.heap.arena),
@@ -1783,9 +2083,15 @@ impl super::State {
             self.invocation_count.increment();
             return vec![slot];
         }
-        self.invocation_count
-            .restrict_in_place(&active, &self.heap.arena);
-        let Ok((slots, _)) = self.reserve_count(&self.invocation_count, self.invocations.len())
+        if self.invocation_count.domain == super::guard::RuntimeGuard::True
+            && self
+                .invocation_count
+                .definitely_at_least(OUTPUT_EVENT_LIMIT + 1)
+        {
+            return Vec::new();
+        }
+        let Ok((slots, _)) =
+            self.reserve_count_under(&self.invocation_count, &active, self.invocations.len())
         else {
             self.invocation_count.exhaust();
             self.invocation_records_complete = false;
@@ -1849,6 +2155,7 @@ impl super::State {
             &no.output,
             &self.heap.arena,
         );
+        self.output.set_ambient(&self.active, &self.heap.arena);
         self.output_widened = yes.output_widened || no.output_widened;
         self.observation_count = BranchCounts::selected(
             decision,
@@ -2689,11 +2996,19 @@ impl FrozenValue {
         json(&self.value, &self.heap, &mut BTreeSet::new(), 0, query)
     }
 }
+type JsonLeaf<'a> = dyn Fn(
+        &Value,
+        &super::HeapVersion,
+        &mut usize,
+    ) -> Result<serde_json::Value, super::text::Unresolved>
+    + 'a;
+
 pub(super) struct JsonQuery<'a> {
     pub(super) preserve_nil_collections: bool,
     pub(super) remaining: Option<&'a mut usize>,
     pub(super) outcome: &'a dyn Fn(&super::FrozenTest) -> Option<bool>,
     pub(super) choice: Option<std::rc::Rc<super::FrozenTest>>,
+    pub(super) leaf: Option<&'a JsonLeaf<'a>>,
 }
 
 impl JsonQuery<'_> {
@@ -2705,6 +3020,33 @@ impl JsonQuery<'_> {
             self.choice = Some(std::rc::Rc::clone(decision));
         }
         taken
+    }
+
+    fn unchanged_copy<'a>(
+        &mut self,
+        value: &Value,
+        heap: &'a super::HeapVersion,
+    ) -> Option<&'a FrozenValue> {
+        self.leaf?;
+        let remaining = self.remaining.as_mut()?;
+        let ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Map {
+                    target: Some(id),
+                    view: _,
+                },
+            origin: _,
+        }) = value.node.as_ref()
+        else {
+            return None;
+        };
+        heap.unchanged_deep_copy_source(id, || {
+            let Some(next) = remaining.checked_sub(1) else {
+                return false;
+            };
+            **remaining = next;
+            true
+        })
     }
 }
 
@@ -2866,6 +3208,22 @@ pub(super) fn json(
             return None;
         }
         return serde_json::to_value(literal).ok();
+    }
+    if let Some(source) = query.unchanged_copy(value, heap) {
+        return json(&source.value, &source.heap, seen, depth + 1, query);
+    }
+    if let Some(leaf) = query.leaf
+        && let Some(remaining) = query.remaining.as_mut()
+    {
+        match leaf(value, heap, remaining) {
+            Ok(json) => return Some(json),
+            Err(super::text::Unresolved::Choice(decision)) => {
+                query.choice = Some(decision);
+                return None;
+            }
+            Err(super::text::Unresolved::Exhausted) => return None,
+            Err(super::text::Unresolved::Unknown) => {}
+        }
     }
     match value.node.as_ref() {
         ValueNode::Leaf(Leaf {

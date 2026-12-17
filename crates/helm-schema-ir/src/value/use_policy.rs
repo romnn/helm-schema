@@ -280,10 +280,22 @@ impl<'a> Transfer<'a> {
             ValueOperation::IntProgression { nonempty: _ } => {
                 return Err(lost!(pullback Arithmetic));
             }
-            ValueOperation::Merge { overwrite: _ } => return Err(lost!(pullback Merge)),
+            ValueOperation::Join { separator: _ } => return Err(lost!(pullback Concat)),
+            ValueOperation::DecodedMember(_) => return Err(lost!(pullback Decode)),
+            ValueOperation::Merge { overwrite: _ }
+            | ValueOperation::MergedParts { post_heap: _ } => return Err(lost!(pullback Merge)),
+            ValueOperation::JoinedParts {
+                join_id: _,
+                unknown_writes: _,
+                input_path: _,
+                layers: _,
+            } => {
+                return Err(lost!(flat HeapJoin));
+            }
             ValueOperation::SequenceParts => return Err(lost!(pullback Concat)),
             ValueOperation::LoopActionFree {
                 guard: _,
+                yaml_escape_free: _,
                 unknown_writes: _,
                 preserved_collections: _,
             } => return Err(lost!(flat LoopSummary)),
@@ -638,6 +650,8 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
             | ValueOperation::IntProgression { nonempty: _ }
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::SplitSegment(_)
+            | ValueOperation::Join { separator: _ }
+            | ValueOperation::DecodedMember(_)
             | ValueOperation::Trim
             | ValueOperation::Numeric(_)
             | ValueOperation::DecodedNumber
@@ -647,8 +661,16 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
             | ValueOperation::Pick(_)
             | ValueOperation::Merge { overwrite: _ }
             | ValueOperation::SequenceParts
+            | ValueOperation::MergedParts { post_heap: _ }
+            | ValueOperation::JoinedParts {
+                join_id: _,
+                unknown_writes: _,
+                input_path: _,
+                layers: _,
+            }
             | ValueOperation::LoopActionFree {
                 guard: _,
+                yaml_escape_free: _,
                 unknown_writes: _,
                 preserved_collections: _,
             } => false,

@@ -87,6 +87,6 @@ pub use value_path::{
     Segment, ValuesPath, append_each_member_value_path, append_value_path, join_encoded_value_path,
     join_value_path, split_value_path,
 };
-pub use value_pattern::ValuePattern;
+pub use value_pattern::{ValueLiteral, ValuePattern};
 
 pub use predicate_bdd::RequirementBdd;

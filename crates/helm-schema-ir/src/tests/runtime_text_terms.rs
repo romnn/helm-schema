@@ -49,7 +49,7 @@ fn frozen_yaml_shared_collection_expansion_charges_the_query_budget() -> eyre::R
         .last()
         .ok_or_eyre("missing collection")?;
     let mut remaining = 64;
-    sim_assert_eq!(have: site.value().json_with(&mut crate::value::output::JsonQuery { preserve_nil_collections: false, remaining: Some(&mut remaining), outcome: &|_| None, choice: None }).is_none(), want: true);
+    sim_assert_eq!(have: site.value().json_with(&mut crate::value::output::JsonQuery { preserve_nil_collections: false, remaining: Some(&mut remaining), outcome: &|_| None, choice: None, leaf: None }).is_none(), want: true);
     sim_assert_eq!(have: remaining, want: 0);
     let value = Value::frozen_text(
         TextTerm::Yaml {
@@ -458,7 +458,7 @@ fn shared_capture_debug_is_bounded_and_independent_of_allocation_addresses() -> 
 #[test]
 fn serialization_and_indentation_keep_the_frozen_operand_and_operation_order() -> eyre::Result<()> {
     for (function, expected_pretty) in [("toYaml", false), ("toYamlPretty", true)] {
-        for before in ["before", "before-value"] {
+        for before in ["before", "before-value", "before: value"] {
             let source = indoc::formatdoc! {r#"
             {{{{- $object := dict "t" "{before}" -}}}}
             {{{{- $text := {function} $object -}}}}
@@ -472,11 +472,13 @@ fn serialization_and_indentation_keep_the_frozen_operand_and_operation_order() -
                 .filter(|site| site.rendered())
                 .last()
                 .ok_or_eyre("missing emission")?;
-            let expected_text = (before == "before").then(|| super::indent("t: before", 5, true));
-            sim_assert_eq!(have: site.value().exact_text(), want: expected_text.clone());
-            if expected_text.is_some() {
+            // Helm 4.2.3 renders these bytes in transfer/helm-receipts/tpl-serialization-unit.txt.
+            if before != "before: value" {
+                sim_assert_eq!(have: site.value().exact_text(), want: Some(format!("\n     t: {before}")));
                 continue;
             }
+            // The retained operation graph covers a spelling outside the byte query's domain.
+            sim_assert_eq!(have: site.value().exact_text(), want: None);
             let TextTerm::Indent {
                 value,
                 width,
@@ -503,4 +505,194 @@ fn serialization_and_indentation_keep_the_frozen_operand_and_operation_order() -
         }
     }
     Ok(())
+}
+
+#[test]
+fn guarded_tpl_yaml_emitter_matches_helm_bytes() {
+    let source = json!({
+        "a": "{{ 'a' }}",
+        "httpGet": {
+            "path": "{{ printf `%s/ready` .Values.httpPathPrefix }}",
+            "port": "http-metrics",
+        },
+        "list": [{"key": ["/foo", "::", "127.0.0.1/8", ""]}],
+        "n": 5,
+    });
+    let expected = indoc::indoc! {r#"
+        a: '{{ ''a'' }}'
+        httpGet:
+          path: '{{ printf `%s/ready` .Values.httpPathPrefix }}'
+          port: http-metrics
+        list:
+        - key:
+          - /foo
+          - '::'
+          - 127.0.0.1/8
+          - ""
+        "n": 5
+    "#}
+    .trim_end();
+    sim_assert_eq!(have: super::yaml_bytes(&source, false, 0, &mut 128).ok().as_deref(), want: Some(expected));
+}
+
+#[test]
+fn guarded_tpl_probe_keeps_the_unchanged_copy_arm() {
+    use helm_schema_core::Predicate;
+
+    for probe in ["startupProbe", "livenessProbe", "readinessProbe"] {
+        let defaults = json!({"controller": {"probes": {(probe): {
+            "httpGet": {"path": r#"{{ fail "configured" }}"#, "port": "http"},
+        }}}});
+        let db = IrAnalysisDb::with_policy(
+            &DefineIndex::new(),
+            crate::SymbolicPolicy {
+                chart_defaults: Some(std::sync::Arc::new(defaults)),
+                ..crate::SymbolicPolicy::default()
+            },
+        );
+        for mutate in [false, true] {
+            let edit = if mutate {
+                format!(
+                    r#"{{{{ $_ := set $saved.Values.controller.probes.{probe}.httpGet "path" "/live" }}}}"#
+                )
+            } else {
+                String::new()
+            };
+            let source = indoc::formatdoc! {r#"
+                {{{{ define "restore.root" }}}}
+                {{{{ if .Values.restore }}}}
+                {{{{ $saved := deepCopy $ }}}}
+                {edit}
+                {{{{ $_ := set $ "Values" $saved.Values }}}}
+                {{{{ end }}}}
+                {{{{ end }}}}
+                {{{{ $_ := include "restore.root" . }}}}
+                {{{{ tpl (toYaml .Values.controller.probes.{probe} | indent 12) . }}}}
+            "#};
+            let execution = execute_document(&source, Some("templates/probe.yaml"), &db);
+            let failure = Predicate::Or(
+                execution
+                    .exits
+                    .iter()
+                    .filter(|exit| {
+                        matches!(
+                            exit.flow,
+                            crate::value::Flow::Abort(crate::value::AbortReason::Fail)
+                        )
+                    })
+                    .map(|exit| exit.state.path_predicate())
+                    .collect(),
+            );
+            let restore = Predicate::truthy_path("restore");
+            let memo = helm_schema_core::PredicateMemo::default();
+            assert!(
+                memo.may_be_true(Predicate::all(vec![failure.clone(), restore.negated()])),
+                "{probe}: {failure:?}"
+            );
+            sim_assert_eq!(
+                have: memo.may_be_true(Predicate::all(vec![failure.clone(), restore])),
+                want: !mutate,
+                "{probe}: {failure:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn guarded_tpl_keeps_one_serialized_spelling_across_the_call() {
+    use crate::value::yaml::{PayloadShape, SpellingTransfer};
+    use helm_schema_core::Predicate;
+
+    let db = IrAnalysisDb::with_policy(
+        &DefineIndex::new(),
+        crate::SymbolicPolicy {
+            chart_defaults: Some(std::sync::Arc::new(json!({
+                "probe": {"httpGet": {"path": "{{ .Values.path }}", "port": "http"}},
+            }))),
+            ..crate::SymbolicPolicy::default()
+        },
+    );
+    let execution = execute_document(
+        "{{ with .Values.probe }}{{ tpl (toYaml .) $ | nindent 8 }}{{ end }}",
+        Some("templates/probe.yaml"),
+        &db,
+    );
+    let mut rendered = 0;
+    for site in execution.sites().filter(|site| site.rendered()) {
+        rendered += 1;
+        let spellings = SpellingTransfer::new(PayloadShape::Mapping, 1024).value(site.value());
+        sim_assert_eq!(have: spellings.unknown, want: Predicate::False);
+        sim_assert_eq!(
+            have: spellings.known.into_iter().map(|arm| (arm.bytes, arm.flow_node)).collect::<std::collections::BTreeSet<_>>(),
+            want: std::collections::BTreeSet::from([("\n        00000000: 00000000".to_owned(), false)]),
+        );
+    }
+    assert!(rendered > 0);
+}
+
+#[test]
+fn guarded_tpl_does_not_invent_decimal_bytes_for_pretty_yaml_numbers() {
+    // Helm's numeric input forms render differently in transfer/helm-receipts/tpl-scalar-spelling.txt.
+    let defines = DefineIndex::new();
+    for (serializer, number, expect_fail) in [
+        ("toYamlPretty", 0, false),
+        ("toYamlPretty", 999_999, true),
+        ("toYamlPretty", 1_000_000, false),
+        ("toYaml", 1_000_000, true),
+    ] {
+        let db = IrAnalysisDb::with_policy(
+            &defines,
+            crate::SymbolicPolicy {
+                chart_defaults: Some(std::sync::Arc::new(json!({"amount": number}))),
+                ..crate::SymbolicPolicy::default()
+            },
+        );
+        let source = format!(
+            r#"{{{{ $_ := tpl (replace "{number}" `{{{{ fail "decimal" }}}}` ({serializer} .Values.amount)) . }}}}"#
+        );
+        let execution = execute_document(&source, Some("templates/number.yaml"), &db);
+        sim_assert_eq!(have: has_fail(&execution), want: expect_fail, "{number}");
+    }
+}
+
+#[test]
+fn guarded_tpl_uses_sprig_spelling_for_selected_nil() {
+    // Helm's nil spelling is recorded in transfer/helm-receipts/tpl-scalar-spelling.txt.
+    for (spelling, expect_fail) in [("<no value>", false), ("<nil>", true)] {
+        let source = format!(
+            r#"{{{{ $s := toString (ternary nil "ok" .Values.stop) }}}}{{{{ $_ := tpl (replace "{spelling}" `{{{{ fail "formatted" }}}}` $s) . }}}}"#
+        );
+        let db = IrAnalysisDb::new(&DefineIndex::new());
+        let execution = execute_document(&source, Some("templates/format.yaml"), &db);
+        sim_assert_eq!(have: has_fail(&execution), want: expect_fail, "{spelling}");
+    }
+}
+
+fn has_fail(execution: &crate::value::DocumentExecution) -> bool {
+    execution.exits.iter().any(|exit| {
+        matches!(
+            exit.flow,
+            crate::value::Flow::Abort(crate::value::AbortReason::Fail)
+        )
+    })
+}
+
+#[test]
+fn guarded_tpl_yaml_quotes_trailing_colons() {
+    for pretty in [false, true] {
+        for text in [":", "::", ":::", "abc:", "fe80:"] {
+            sim_assert_eq!(
+                have: super::yaml_bytes(&json!(text), pretty, 0, &mut 32).ok(),
+                want: Some(format!("'{text}'")),
+                "{text}, pretty={pretty}"
+            );
+        }
+    }
+}
+
+#[test]
+fn guarded_tpl_yaml_checks_the_iterated_key_order() {
+    assert!(super::yaml_keys_in_order(["a", "z"].into_iter()));
+    assert!(!super::yaml_keys_in_order(["z", "a"].into_iter()));
+    assert!(!super::yaml_keys_in_order(["a10", "a2"].into_iter()));
 }

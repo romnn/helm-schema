@@ -5704,6 +5704,8 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::Length { nonempty: _ }
             | super::relationship::ValueOperation::IntProgression { nonempty: _ }
             | super::relationship::ValueOperation::SplitLiteral { separator: _ }
+            | super::relationship::ValueOperation::Join { separator: _ }
+            | super::relationship::ValueOperation::DecodedMember(_)
             | super::relationship::ValueOperation::SplitSegment(_)
             | super::relationship::ValueOperation::Numeric(_)
             | super::relationship::ValueOperation::Descriptor { kind_only: _ }
@@ -5713,10 +5715,18 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::Pick(_)
             | super::relationship::ValueOperation::Merge { overwrite: _ }
             | super::relationship::ValueOperation::SequenceParts
+            | super::relationship::ValueOperation::MergedParts { post_heap: _ }
+            | super::relationship::ValueOperation::JoinedParts {
+                join_id: _,
+                unknown_writes: _,
+                input_path: _,
+                layers: _,
+            }
             | super::relationship::ValueOperation::LoopActionFree {
                 guard: _,
                 unknown_writes: _,
                 preserved_collections: _,
+                yaml_escape_free: _,
             } => States::new(),
         }
     }
@@ -5975,6 +5985,10 @@ impl<'a> LexicalTransfers<'a> {
         match remainder {
             super::Remainder::Closed => Some(Predicate::True),
             super::Remainder::Open
+            | super::Remainder::Decoded {
+                decoder: _,
+                source: _,
+            }
             | super::Remainder::Unknown { inputs: _ }
             | super::Remainder::Layered(_) => None,
             super::Remainder::Input => {

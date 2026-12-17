@@ -76,6 +76,16 @@ impl From<&ObjectData> for ObjectRegions {
             },
             ObjectData::Map {
                 fields: _,
+                remainder: Remainder::Decoded { decoder: _, source },
+            } => {
+                let inputs = source.inputs();
+                Self {
+                    original: true,
+                    inputs: (!inputs.is_empty()).then(|| Rc::new(inputs)),
+                }
+            }
+            ObjectData::Map {
+                fields: _,
                 remainder: Remainder::Open,
             } => Self {
                 original: true,

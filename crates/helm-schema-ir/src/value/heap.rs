@@ -54,6 +54,7 @@ impl Heap {
                 arena: Rc::downgrade(&arena),
                 input_paths,
                 unknown_writes: 0,
+                unbounded_writes: 0,
             }),
             arena,
         }
@@ -194,6 +195,39 @@ impl Heap {
             | HeapUpdate::Write { .. }
             | HeapUpdate::WriteSlot { .. } => self.version.unknown_writes,
         };
+        let unbounded_writes = match node {
+            HeapUpdate::UnknownWrite { inputs: _ } => id.ordinal,
+            HeapUpdate::Join {
+                decision: _,
+                yes,
+                no,
+            } => {
+                if yes.unbounded_writes == no.unbounded_writes {
+                    yes.unbounded_writes
+                } else {
+                    id.ordinal
+                }
+            }
+            HeapUpdate::Widen {
+                objects: _,
+                reachable: _,
+                inputs: _,
+            }
+            | HeapUpdate::Install {
+                object: _,
+                storage: _,
+            }
+            | HeapUpdate::Write {
+                object: _,
+                key: _,
+                field: _,
+            }
+            | HeapUpdate::WriteSlot {
+                object: _,
+                index: _,
+                value: _,
+            } => self.version.unbounded_writes,
+        };
         self.version = Rc::new(HeapVersion {
             live_versions: super::heap_snapshot::track_version(&self.arena.live_versions),
             id,
@@ -201,6 +235,7 @@ impl Heap {
             arena: Rc::downgrade(&self.arena),
             input_paths: Rc::clone(&self.arena.input_paths.borrow()),
             unknown_writes,
+            unbounded_writes,
         });
     }
 
@@ -213,6 +248,20 @@ impl Heap {
             arena: Rc::downgrade(&self.arena),
             input_paths: Rc::clone(&self.arena.input_paths.borrow()),
             unknown_writes: self.version.unknown_writes.saturating_add(1),
+            unbounded_writes: self.version.unbounded_writes,
+        });
+    }
+
+    pub(super) fn note_unbounded_write(&mut self) {
+        let id = self.arena.snapshot();
+        self.version = Rc::new(HeapVersion {
+            live_versions: super::heap_snapshot::track_version(&self.arena.live_versions),
+            id,
+            store: self.version.store.clone(),
+            arena: Rc::downgrade(&self.arena),
+            input_paths: Rc::clone(&self.arena.input_paths.borrow()),
+            unknown_writes: self.version.unknown_writes.saturating_add(1),
+            unbounded_writes: id.ordinal,
         });
     }
 
@@ -226,6 +275,7 @@ impl Heap {
                 arena: Rc::downgrade(&self.arena),
                 input_paths: Rc::clone(&self.arena.input_paths.borrow()),
                 unknown_writes: 0,
+                unbounded_writes: 0,
             })
         }))
     }
@@ -256,6 +306,7 @@ impl Heap {
             arena: Rc::downgrade(&self.arena),
             input_paths: paths,
             unknown_writes: self.version.unknown_writes,
+            unbounded_writes: self.version.unbounded_writes,
         })
     }
 
@@ -275,7 +326,14 @@ impl Heap {
             } => layers.unknown_inputs().is_some(),
             ObjectData::Map {
                 fields: _,
-                remainder: Remainder::Closed | Remainder::Input | Remainder::Open,
+                remainder:
+                    Remainder::Closed
+                    | Remainder::Input
+                    | Remainder::Open
+                    | Remainder::Decoded {
+                        decoder: _,
+                        source: _,
+                    },
             }
             | ObjectData::Strings(_)
             | ObjectData::Opaque { reachable: _ } => false,
@@ -469,6 +527,8 @@ impl Value {
                         Some(
                             super::relationship::ValueOperation::LoopActionFree { .. }
                                 | super::relationship::ValueOperation::SequenceParts
+                                | super::relationship::ValueOperation::MergedParts { .. }
+                                | super::relationship::ValueOperation::JoinedParts { .. }
                         )
                     ) {
                         return true;
@@ -549,9 +609,14 @@ impl Remainder {
     pub(super) fn missing(&self) -> Field {
         match self {
             Self::Closed => Field::Absent,
-            Self::Open | Self::Input | Self::Unknown { inputs: _ } | Self::Layered(_) => {
-                Field::Unknown
+            Self::Open
+            | Self::Decoded {
+                decoder: _,
+                source: _,
             }
+            | Self::Input
+            | Self::Unknown { inputs: _ }
+            | Self::Layered(_) => Field::Unknown,
         }
     }
 }
@@ -671,6 +736,7 @@ impl InputUnions {
 
 pub(super) fn join_data(
     join: &mut super::heap_select::MemberJoin<'_>,
+    object: &ObjectId,
     input_path: Option<&ValuesPath>,
     yes: &ObjectData,
     no: &ObjectData,
@@ -689,6 +755,7 @@ pub(super) fn join_data(
             },
         ) => Ok(join_map_data(
             join,
+            object,
             input_path,
             yes,
             yes_remainder.clone(),
@@ -713,35 +780,30 @@ pub(super) fn join_data(
             reachable: yes_reachable.union(no_reachable),
         }),
         (ObjectData::Widened { inputs, reachable }, ObjectData::Map { fields, remainder })
-        | (ObjectData::Map { fields, remainder }, ObjectData::Widened { inputs, reachable })
-            if decision.certified_guards().is_none() =>
-        {
-            Ok(ObjectData::Widened {
-                inputs: Rc::clone(inputs),
-                reachable: reachable.union(&map_reach(fields, remainder)),
-            })
-        }
-        (ObjectData::Widened { inputs, reachable }, ObjectData::Map { fields, remainder }) => {
-            Ok(join_map_data(
-                join,
-                input_path,
-                &Rc::default(),
-                super::layers::unknown_members(inputs, reachable),
-                fields,
-                remainder.clone(),
-                budget,
-            ))
-        }
-        (ObjectData::Map { fields, remainder }, ObjectData::Widened { inputs, reachable }) => {
-            Ok(join_map_data(
-                join,
-                input_path,
-                fields,
-                remainder.clone(),
-                &Rc::default(),
-                super::layers::unknown_members(inputs, reachable),
-                budget,
-            ))
+        | (ObjectData::Map { fields, remainder }, ObjectData::Widened { inputs, reachable }) => {
+            if decision.certified_guards().is_none() {
+                Ok(ObjectData::Widened {
+                    inputs: Rc::clone(inputs),
+                    reachable: reachable.union(&map_reach(fields, remainder)),
+                })
+            } else {
+                let empty = Rc::default();
+                let unknown = super::layers::unknown_members(inputs, reachable);
+                let (yes_fields, yes_rem, no_fields, no_rem) = if matches!(
+                    yes,
+                    ObjectData::Widened {
+                        inputs: _,
+                        reachable: _
+                    }
+                ) {
+                    (&empty, unknown, fields, remainder.clone())
+                } else {
+                    (fields, remainder.clone(), &empty, unknown)
+                };
+                Ok(join_map_data(
+                    join, object, input_path, yes_fields, yes_rem, no_fields, no_rem, budget,
+                ))
+            }
         }
         // Other storage widened on one arm stays widened: its unknown contents may still
         // reference what either arm references.
@@ -858,8 +920,13 @@ fn union_inputs(
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "joining two map storages carries join context, object id, input path, both sides, and budget"
+)]
 fn join_map_data(
     join: &mut super::heap_select::MemberJoin<'_>,
+    object: &ObjectId,
     input_path: Option<&ValuesPath>,
     yes: &Rc<super::ObjectFields>,
     yes_remainder: Remainder,
@@ -884,11 +951,16 @@ fn join_map_data(
         (None, None) => None,
     });
     for (key, existing, alternate) in members {
-        let yes_field = existing.cloned().unwrap_or_else(|| yes_remainder.missing());
-        let no_field = alternate.cloned().unwrap_or_else(|| no_remainder.missing());
+        let yes_field = existing.cloned().unwrap_or_else(|| {
+            missing_join_field(join, object, &yes_remainder, join.yes_heap, input_path, key)
+        });
+        let no_field = alternate.cloned().unwrap_or_else(|| {
+            missing_join_field(join, object, &no_remainder, join.no_heap, input_path, key)
+        });
         let field = join.member(&yes_field, &no_field).unwrap_or_else(|| {
             widened_join_member(
-                join.arena,
+                join,
+                object,
                 [&yes_field, &no_field],
                 [&yes_remainder, &no_remainder],
                 input_path,
@@ -910,11 +982,40 @@ fn join_map_data(
             }
             Remainder::Unknown { inputs }
         }
-        (yes @ (Remainder::Layered(_) | Remainder::Unknown { inputs: _ }), no)
-        | (yes, no @ (Remainder::Layered(_) | Remainder::Unknown { inputs: _ })) => {
-            super::layers::join_remainders(decision, &yes, &no, budget)
-                .unwrap_or_else(|| super::layers::covering_remainder(&yes, &no))
+        (
+            Remainder::Decoded {
+                decoder: yes_decoder,
+                source: yes_source,
+            },
+            Remainder::Decoded {
+                decoder: no_decoder,
+                source: no_source,
+            },
+        ) if yes_decoder == no_decoder && Rc::ptr_eq(&yes_source, &no_source) => {
+            Remainder::Decoded {
+                decoder: yes_decoder,
+                source: yes_source,
+            }
         }
+        (
+            yes @ (Remainder::Layered(_)
+            | Remainder::Unknown { inputs: _ }
+            | Remainder::Decoded {
+                decoder: _,
+                source: _,
+            }),
+            no,
+        )
+        | (
+            yes,
+            no @ (Remainder::Layered(_)
+            | Remainder::Unknown { inputs: _ }
+            | Remainder::Decoded {
+                decoder: _,
+                source: _,
+            }),
+        ) => super::layers::join_remainders(decision, &yes, &no, budget)
+            .unwrap_or_else(|| super::layers::covering_remainder(&yes, &no)),
         (Remainder::Closed, Remainder::Closed) => Remainder::Closed,
         (Remainder::Input, Remainder::Input) => Remainder::Input,
         (Remainder::Open, Remainder::Open | Remainder::Closed | Remainder::Input)
@@ -931,8 +1032,349 @@ impl Heap {
     }
 }
 
-fn widened_join_member(
+pub(super) fn decoded_member_value(
+    aliases: super::Reach,
+    decoder: super::relationship::Decoder,
+    source: &super::FrozenValue,
+) -> Value {
+    Value::with_influences(
+        Value::leaf(Datum::Unknown(super::UnknownValue {
+            types: super::TypeCoverage::Unresolved,
+            aliases,
+        })),
+        source.inputs(),
+        lost!(flat Decode),
+    )
+    .derived(
+        source.clone(),
+        super::relationship::ValueOperation::DecodedMember(decoder),
+    )
+}
+
+pub(super) fn decoded_missing_field(
+    owner: &ObjectId,
+    decoder: super::relationship::Decoder,
+    source: &Rc<super::FrozenValue>,
     arena: &Arena,
+) -> Field {
+    let aliases = super::Reach::objects(BTreeSet::from([owner.clone()]));
+    decoded_missing_field_with_aliases(aliases, decoder, source, arena)
+}
+
+pub(super) fn decoded_missing_field_with_aliases(
+    aliases: super::Reach,
+    decoder: super::relationship::Decoder,
+    source: &Rc<super::FrozenValue>,
+    arena: &Arena,
+) -> Field {
+    let member = decoded_member_value(aliases, decoder, source);
+    let decision = arena.decision(
+        helm_schema_core::Predicate::False,
+        helm_schema_core::Predicate::False,
+        super::Coverage::Partial,
+    );
+    Field::select(decision, Field::Absent, Field::Present(member))
+}
+
+fn collect_field_leaves<'a>(
+    field: &'a Field,
+    seen_value_ptrs: &mut AHashSet<*const ValueNode>,
+    values: &mut Vec<&'a Value>,
+    may_be_absent: &mut bool,
+) -> bool {
+    let mut pending = vec![field];
+    let mut seen = AHashSet::new();
+    let mut unknown = false;
+    while let Some(field) = pending.pop() {
+        if !seen.insert(std::ptr::from_ref(field)) {
+            continue;
+        }
+        match field {
+            Field::Absent => *may_be_absent = true,
+            Field::Unknown => unknown = true,
+            Field::Present(value) => {
+                let mut pending_values = vec![value];
+                while let Some(node_value) = pending_values.pop() {
+                    if !seen_value_ptrs.insert(Rc::as_ptr(&node_value.node)) {
+                        continue;
+                    }
+                    match node_value.node.as_ref() {
+                        ValueNode::Select {
+                            decision: _,
+                            yes,
+                            no,
+                        } => pending_values.extend([yes, no]),
+                        ValueNode::Leaf(_) => values.push(node_value),
+                    }
+                }
+            }
+            Field::Select {
+                decision: _,
+                yes,
+                no,
+            } => pending.extend([yes.as_ref(), no.as_ref()]),
+        }
+    }
+    unknown
+}
+
+fn dedup_joined_values(
+    values: &[&Value],
+    decoded_values: &[Value],
+    any_unknown: bool,
+) -> (Vec<Value>, bool) {
+    let mut unique_ptrs = AHashSet::new();
+    let mut unique_decoded = AHashSet::new();
+    let mut unique_inputs = AHashSet::new();
+    let mut unique_literals = AHashSet::new();
+    let mut unique_values = Vec::new();
+    let mut parts_bounded = !any_unknown;
+    for value in values.iter().copied().chain(decoded_values.iter()) {
+        if !unique_ptrs.insert(Rc::as_ptr(&value.node)) {
+            continue;
+        }
+        match value.node.as_ref() {
+            ValueNode::Leaf(Leaf {
+                datum:
+                    Datum::Unknown(super::UnknownValue {
+                        types,
+                        aliases: super::Reach::Bounded(reach),
+                    }),
+                origin,
+            }) if origin.identity.is_none()
+                && reach.inputs.is_empty()
+                && let Some(derivation) = &origin.derivation
+                && let super::relationship::ValueOperation::DecodedMember(decoder) =
+                    derivation.operation =>
+            {
+                if !unique_decoded.insert((
+                    types.clone(),
+                    decoder,
+                    Rc::as_ptr(&derivation.source.heap),
+                    Rc::as_ptr(&derivation.source.value.node),
+                    reach.objects.clone(),
+                )) {
+                    continue;
+                }
+            }
+            ValueNode::Leaf(Leaf {
+                datum:
+                    Datum::Unknown(super::UnknownValue {
+                        types,
+                        aliases: super::Reach::Bounded(reach),
+                    }),
+                origin,
+            }) if origin.derivation.is_none()
+                && let Some(path) = &origin.identity =>
+            {
+                if !unique_inputs.insert((
+                    types.clone(),
+                    path.clone(),
+                    reach.objects.clone(),
+                    reach.inputs.clone(),
+                )) {
+                    continue;
+                }
+            }
+            ValueNode::Leaf(Leaf {
+                datum:
+                    Datum::Scalar {
+                        go_type,
+                        content: Some(super::scalar_value::ScalarContent::Literal(lit)),
+                    },
+                origin,
+            }) if origin.identity.is_none() && origin.derivation.is_none() => {
+                let key = match lit {
+                    helm_schema_core::GuardValue::Null => Some((*go_type, 0_u8, 0_i64, None)),
+                    helm_schema_core::GuardValue::Bool(flag) => {
+                        Some((*go_type, 1, i64::from(*flag), None))
+                    }
+                    helm_schema_core::GuardValue::Int(num) => Some((*go_type, 2, *num, None)),
+                    helm_schema_core::GuardValue::String(text) => {
+                        Some((*go_type, 3, 0, Some(text.clone())))
+                    }
+                    helm_schema_core::GuardValue::Float(_) => None,
+                };
+                if let Some(key) = key
+                    && !unique_literals.insert(key)
+                {
+                    continue;
+                }
+            }
+            _ => {}
+        }
+        if unique_values.len() >= 64 {
+            parts_bounded = false;
+            break;
+        }
+        unique_values.push(value.clone());
+    }
+    (unique_values, parts_bounded)
+}
+
+fn missing_join_field(
+    join: &super::heap_select::MemberJoin<'_>,
+    object: &ObjectId,
+    remainder: &Remainder,
+    branch_heap: Option<&Rc<super::HeapVersion>>,
+    input_path: Option<&ValuesPath>,
+    key: &str,
+) -> Field {
+    match remainder {
+        Remainder::Decoded { decoder, source } => {
+            decoded_missing_field(object, *decoder, source, join.arena)
+        }
+        Remainder::Layered(layers) if branch_heap.is_some() => {
+            layered_missing_field(join, object, layers, branch_heap, input_path, key)
+                .unwrap_or_else(|| remainder.missing())
+        }
+        _ => remainder.missing(),
+    }
+}
+
+fn layered_missing_field(
+    join: &super::heap_select::MemberJoin<'_>,
+    object: &ObjectId,
+    layers: &Rc<super::layers::Layers>,
+    branch_heap: Option<&Rc<super::HeapVersion>>,
+    input_path: Option<&ValuesPath>,
+    key: &str,
+) -> Option<Field> {
+    let join_id = join.join_id?;
+    let unknown_writes = join.joined_unknown_writes?;
+    let heap = branch_heap?;
+    let mut acc = JoinedMemberAcc {
+        inputs: BTreeSet::new(),
+        aliases: super::Reach::empty(),
+        any_unknown: false,
+        decoded_values: Vec::new(),
+        joined_layers: Vec::new(),
+    };
+    collect_unknown_remainder(
+        object,
+        &Remainder::Layered(Rc::clone(layers)),
+        Some(heap),
+        input_path,
+        key,
+        &mut acc,
+    );
+    if acc.any_unknown || acc.joined_layers.is_empty() || acc.aliases == super::Reach::Top {
+        return None;
+    }
+    let present = Value::with_influences(
+        Value::leaf(Datum::Unknown(super::UnknownValue {
+            types: super::TypeCoverage::Unresolved,
+            aliases: acc.aliases,
+        })),
+        acc.inputs,
+        lost!(flat HeapJoin),
+    )
+    .derived_with_inputs(
+        super::FrozenValue::at(Rc::clone(heap), Value::sequence(Vec::new())),
+        super::relationship::ValueOperation::JoinedParts {
+            join_id,
+            unknown_writes,
+            input_path: input_path.cloned(),
+            layers: acc.joined_layers,
+        },
+        BTreeSet::new(),
+    );
+    Some(Field::Select {
+        decision: join.arena.decision(
+            helm_schema_core::Predicate::False,
+            helm_schema_core::Predicate::False,
+            super::Coverage::Partial,
+        ),
+        yes: Rc::new(Field::Absent),
+        no: Rc::new(Field::Present(present)),
+    })
+}
+
+struct JoinedMemberAcc {
+    inputs: BTreeSet<ValuesPath>,
+    aliases: super::Reach,
+    any_unknown: bool,
+    decoded_values: Vec<Value>,
+    joined_layers: Vec<(
+        super::relationship::HeapHandle,
+        super::relationship::LayersHandle,
+    )>,
+}
+
+fn collect_unknown_remainder(
+    object: &ObjectId,
+    remainder: &Remainder,
+    branch_heap: Option<&Rc<super::HeapVersion>>,
+    input_path: Option<&ValuesPath>,
+    key: &str,
+    acc: &mut JoinedMemberAcc,
+) {
+    match remainder {
+        Remainder::Layered(layers) => {
+            layers.collect_source_inputs(None, &mut acc.inputs);
+            acc.aliases = acc.aliases.union(&layers.references());
+            if layers.has_decoded_or_deep_copy_base() {
+                acc.aliases = acc
+                    .aliases
+                    .union(&super::Reach::objects(BTreeSet::from([object.clone()])));
+            }
+            if layers.reaches_input_base() {
+                let mut path = input_path.cloned().unwrap_or_default();
+                if input_path.is_some() {
+                    path.push(key);
+                }
+                acc.aliases = acc.aliases.union(&super::Reach::bounded(
+                    BTreeSet::new(),
+                    BTreeSet::from([path.clone()]),
+                ));
+                acc.inputs.insert(path);
+            }
+            if let Some(heap) = branch_heap {
+                let entry = (
+                    super::relationship::HeapHandle(Rc::clone(heap)),
+                    super::relationship::LayersHandle(Rc::clone(layers)),
+                );
+                if !acc.joined_layers.contains(&entry) {
+                    acc.joined_layers.push(entry);
+                }
+            } else {
+                acc.any_unknown = true;
+            }
+        }
+        Remainder::Unknown { inputs: known } => {
+            acc.any_unknown = true;
+            acc.inputs.extend(known.iter().cloned());
+            acc.aliases = super::Reach::Top;
+        }
+        Remainder::Input => {
+            acc.any_unknown = true;
+            let mut path = input_path.cloned().unwrap_or_default();
+            if input_path.is_some() {
+                path.push(key);
+            }
+            acc.aliases = acc.aliases.union(&super::Reach::bounded(
+                BTreeSet::new(),
+                BTreeSet::from([path.clone()]),
+            ));
+            acc.inputs.insert(path);
+        }
+        Remainder::Decoded { decoder, source } => {
+            acc.inputs.extend(source.inputs());
+            let owner_reach = super::Reach::objects(BTreeSet::from([object.clone()]));
+            acc.aliases = acc.aliases.union(&owner_reach);
+            let member = decoded_member_value(owner_reach, *decoder, source);
+            acc.decoded_values.push(member);
+        }
+        Remainder::Closed => {}
+        Remainder::Open => {
+            acc.any_unknown = true;
+        }
+    }
+}
+
+fn widened_join_member(
+    join: &super::heap_select::MemberJoin<'_>,
+    object: &ObjectId,
     fields: [&Field; 2],
     remainders: [&Remainder; 2],
     input_path: Option<&ValuesPath>,
@@ -940,70 +1382,55 @@ fn widened_join_member(
 ) -> Field {
     use helm_schema_core::Predicate;
 
-    let mut inputs = BTreeSet::new();
-    let mut aliases = super::Reach::empty();
+    let arena = join.arena;
+    let mut acc = JoinedMemberAcc {
+        inputs: BTreeSet::new(),
+        aliases: super::Reach::empty(),
+        any_unknown: false,
+        decoded_values: Vec::new(),
+        joined_layers: Vec::new(),
+    };
     let mut may_be_absent = false;
     let mut values = Vec::new();
-    for (field, remainder) in fields.into_iter().zip(remainders) {
-        let mut pending = vec![field];
-        let mut seen = AHashSet::new();
-        let mut unknown = false;
-        while let Some(field) = pending.pop() {
-            if !seen.insert(std::ptr::from_ref(field)) {
-                continue;
-            }
-            match field {
-                Field::Absent => may_be_absent = true,
-                Field::Unknown => unknown = true,
-                Field::Present(value) => values.push(value),
-                Field::Select {
-                    decision: _,
-                    yes,
-                    no,
-                } => pending.extend([yes.as_ref(), no.as_ref()]),
-            }
-        }
+    let mut seen_value_ptrs = AHashSet::new();
+    let branch_heaps = [join.yes_heap, join.no_heap];
+    for ((field, remainder), branch_heap) in fields.into_iter().zip(remainders).zip(branch_heaps) {
+        let unknown =
+            collect_field_leaves(field, &mut seen_value_ptrs, &mut values, &mut may_be_absent);
         if unknown {
             may_be_absent = true;
-            match remainder {
-                Remainder::Layered(layers) => {
-                    inputs.extend(
-                        layers
-                            .unknown_inputs()
-                            .into_iter()
-                            .flat_map(|known| known.iter().cloned()),
-                    );
-                    aliases = aliases.union(&layers.references());
-                }
-                Remainder::Unknown { inputs: known } => {
-                    inputs.extend(known.iter().cloned());
-                    aliases = super::Reach::Top;
-                }
-                Remainder::Input => {
-                    let mut path = input_path.cloned().unwrap_or_default();
-                    if input_path.is_some() {
-                        path.push(key);
-                    }
-                    aliases = aliases.union(&super::Reach::bounded(
-                        BTreeSet::new(),
-                        BTreeSet::from([path.clone()]),
-                    ));
-                    inputs.insert(path);
-                }
-                Remainder::Closed | Remainder::Open => {}
-            }
+            collect_unknown_remainder(object, remainder, branch_heap, input_path, key, &mut acc);
         }
     }
-    aliases = aliases.union(&values_reach(values.iter().copied()));
-    inputs.extend(values.into_iter().flat_map(Value::inputs));
-    let present = Value::with_influences(
+    acc.aliases = acc.aliases.union(&values_reach(values.iter().copied()));
+    let (unique_values, parts_bounded) =
+        dedup_joined_values(&values, &acc.decoded_values, acc.any_unknown);
+    acc.inputs
+        .extend(values.into_iter().flat_map(Value::inputs));
+    let mut present = Value::with_influences(
         Value::leaf(Datum::Unknown(super::UnknownValue {
             types: super::TypeCoverage::Unresolved,
-            aliases,
+            aliases: acc.aliases,
         })),
-        inputs,
+        acc.inputs,
         lost!(flat HeapJoin),
     );
+    if parts_bounded
+        && (!unique_values.is_empty() || !acc.joined_layers.is_empty())
+        && let (Some(join_id), Some(unknown_writes), Some(heap)) =
+            (join.join_id, join.joined_unknown_writes, join.yes_heap)
+    {
+        present = present.derived_with_inputs(
+            super::FrozenValue::at(Rc::clone(heap), Value::sequence(unique_values)),
+            super::relationship::ValueOperation::JoinedParts {
+                join_id,
+                unknown_writes,
+                input_path: input_path.cloned(),
+                layers: acc.joined_layers,
+            },
+            BTreeSet::new(),
+        );
+    }
     if !may_be_absent {
         return Field::Present(present);
     }
@@ -1439,7 +1866,13 @@ fn slots_reach(slots: &[Value]) -> super::Reach {
 fn map_reach(fields: &super::ObjectFields, remainder: &Remainder) -> super::Reach {
     let unwritten = match remainder {
         // Unwritten keys hold the input map's own members, reached through it.
-        Remainder::Closed | Remainder::Open | Remainder::Input => super::Reach::empty(),
+        Remainder::Closed
+        | Remainder::Open
+        | Remainder::Decoded {
+            decoder: _,
+            source: _,
+        }
+        | Remainder::Input => super::Reach::empty(),
         Remainder::Layered(layers) => layers.references(),
         Remainder::Unknown { inputs: _ } => return super::Reach::Top,
     };

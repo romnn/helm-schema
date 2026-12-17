@@ -16,7 +16,7 @@ use helm_schema_syntax::{
 
 use super::operations::{
     MapFields, decode, decode_literal, decoded_error_map, decoded_error_sequence, decoded_null_map,
-    deserialize_yaml_node, fresh_map, unknown_decoded,
+    deserialize_fallback, deserialize_yaml_node, fresh_map,
 };
 use super::relationship::{Decoder, ValueOperation};
 use super::scalar_value::ScalarContent;
@@ -55,10 +55,8 @@ pub(super) fn decode_yaml_capture(
     state: &mut State,
     depth: usize,
 ) -> Value {
-    let fallback = |state: &mut State| {
-        unknown_decoded(function, influences.clone(), state)
-            .derived(frozen.clone(), ValueOperation::Decode(decoder))
-    };
+    let fallback =
+        |state: &mut State| deserialize_fallback(decoder, function, frozen, influences, state);
     if !matches!(decoder, Decoder::YamlMap | Decoder::YamlSequence)
         || depth > 8
         || graph.parts.len() > MAX_DECODE_PARTS
@@ -102,6 +100,7 @@ pub(super) fn decode_yaml_capture(
     let runner = LayoutDecoder {
         decoder,
         function,
+        source: frozen,
         effective_guards: &effective_guards,
         layout_conditions: &layout_conditions,
         unknown: &unknown,
@@ -171,6 +170,7 @@ fn attach_capture_derivation(
 struct LayoutDecoder<'a> {
     decoder: Decoder,
     function: &'a str,
+    source: &'a FrozenValue,
     effective_guards: &'a [Option<Predicate>],
     layout_conditions: &'a [&'a Predicate],
     unknown: &'a Predicate,
@@ -210,6 +210,10 @@ impl<'a> LayoutDecoder<'a> {
         }
         let mut ctx = DecodeCtx {
             document,
+            origin: DecodedOrigin {
+                decoder: self.decoder,
+                source: self.source,
+            },
             influences: self.influences,
             extra_guards: Vec::new(),
             budget: WorkBudget::new(MAX_DECODE_NODES),
@@ -237,8 +241,53 @@ impl<'a> LayoutDecoder<'a> {
     }
 }
 
+#[derive(Clone, Copy)]
+struct DecodedOrigin<'a> {
+    decoder: Decoder,
+    source: &'a FrozenValue,
+}
+
+impl DecodedOrigin<'_> {
+    fn tag(&self, value: Value) -> Value {
+        value.derived_with_inputs(
+            self.source.clone(),
+            ValueOperation::DecodedMember(self.decoder),
+            BTreeSet::new(),
+        )
+    }
+
+    /// An unknown YAML scalar decoded from a `ScalarStyle::Plain` AST node (`nil`, `bool`,
+    /// `float64`, or `string` in `sigs.k8s.io/yaml`, never a mutable map or slice).
+    fn unknown_scalar(&self, state: &mut State, inputs: BTreeSet<ValuesPath>) -> Value {
+        let opaque = || {
+            state
+                .heap
+                .arena
+                .decision(Predicate::False, Predicate::False, Coverage::Partial)
+        };
+        let nil_val = Value::nil().with_influences(inputs.clone(), lost!(flat Decode));
+        let bool_val = Value::scalar(ScalarType::Bool, None)
+            .with_influences(inputs.clone(), lost!(flat Decode));
+        let num_val = Value::scalar(ScalarType::Float64, None)
+            .with_influences(inputs.clone(), lost!(flat Decode));
+        let str_val = self.generic_string(inputs);
+        Value::select(
+            opaque(),
+            Value::select(opaque(), nil_val, bool_val),
+            Value::select(opaque(), num_val, str_val),
+        )
+    }
+
+    fn generic_string(&self, inputs: BTreeSet<ValuesPath>) -> Value {
+        self.tag(
+            Value::scalar(ScalarType::String, None).with_influences(inputs, lost!(flat Decode)),
+        )
+    }
+}
+
 struct DecodeCtx<'a> {
     document: &'a PlacedDocument<'a>,
+    origin: DecodedOrigin<'a>,
     influences: &'a BTreeSet<ValuesPath>,
     extra_guards: Vec<Predicate>,
     budget: WorkBudget,
@@ -856,7 +905,7 @@ impl<'a> DecodeCtx<'a> {
                     );
                 }
                 let inputs = self.node_hole_inputs(node);
-                Some(decoded_unknown(inputs))
+                Some(self.origin.unknown_scalar(state, inputs))
             }
             ScalarStyle::DoubleQuoted | ScalarStyle::SingleQuoted => {
                 let quote = if style == ScalarStyle::DoubleQuoted {
@@ -883,10 +932,7 @@ impl<'a> DecodeCtx<'a> {
                     return Some(decoded);
                 }
                 let inputs = self.node_hole_inputs(node);
-                Some(
-                    Value::scalar(ScalarType::String, None)
-                        .with_influences(inputs, lost!(flat Decode)),
-                )
+                Some(self.origin.generic_string(inputs))
             }
         }
     }
@@ -905,7 +951,7 @@ impl<'a> DecodeCtx<'a> {
             return Some(decode(inner, state));
         }
         let inputs = self.node_hole_inputs(node);
-        Some(Value::scalar(ScalarType::String, None).with_influences(inputs, lost!(flat Decode)))
+        Some(self.origin.generic_string(inputs))
     }
 
     fn node_hole_inputs(&self, node: NodeIx) -> BTreeSet<ValuesPath> {
@@ -943,9 +989,11 @@ impl<'a> DecodeCtx<'a> {
                 OutputDecodeMode::SerializedValue { yaml_depth } => {
                     deserialize_yaml_node(frozen, state, yaml_depth + 1)
                 }
-                OutputDecodeMode::PlainScalar => Some(decode_plain_hole(&frozen.value, state, 0)),
+                OutputDecodeMode::PlainScalar => {
+                    Some(decode_plain_hole(&frozen.value, self.origin, state, 0))
+                }
                 OutputDecodeMode::QuotedScalar(_) => {
-                    Some(decode_quoted_hole(&frozen.value, state, 0))
+                    Some(decode_quoted_hole(&frozen.value, self.origin, state, 0))
                 }
             },
             TextPart::Bytes(bytes) => match mode {
@@ -1036,11 +1084,6 @@ fn is_map_or_select_to_map(value: &Value, depth: usize) -> bool {
     }
 }
 
-/// An unknown value freshly produced by YAML decoding cannot alias any existing heap object.
-fn decoded_unknown(inputs: BTreeSet<ValuesPath>) -> Value {
-    super::heap::unknown_member(&[], inputs, lost!(flat Decode))
-}
-
 fn decode_yaml_literal_value(text: &str) -> Option<serde_json::Value> {
     match helm_yaml_document(text) {
         HelmYamlDocument::Decoded { value, unknown } if unknown.is_empty() => Some(value),
@@ -1060,15 +1103,20 @@ fn decode_scalar_literal(text: &str, style: ScalarStyle) -> Option<serde_json::V
 
 /// Decodes a single-hole YAML plain scalar (`a: {{ expr }}`) matching real Helm 4.2.3 YAML 1.1 and
 /// Go `<no value>` semantics.
-fn decode_plain_hole(value: &Value, state: &mut State, depth: usize) -> Value {
+fn decode_plain_hole(
+    value: &Value,
+    origin: DecodedOrigin<'_>,
+    state: &mut State,
+    depth: usize,
+) -> Value {
     if depth >= 16 {
-        return decoded_unknown(value.inputs());
+        return origin.unknown_scalar(state, value.inputs());
     }
     match value.node.as_ref() {
         ValueNode::Select { decision, yes, no } => Value::select(
             Rc::clone(decision),
-            decode_plain_hole(yes, state, depth + 1),
-            decode_plain_hole(no, state, depth + 1),
+            decode_plain_hole(yes, origin, state, depth + 1),
+            decode_plain_hole(no, origin, state, depth + 1),
         ),
         ValueNode::Leaf(Leaf { datum, origin: _ }) => {
             if let Some(constant) = value.constant() {
@@ -1080,17 +1128,18 @@ fn decode_plain_hole(value: &Value, state: &mut State, depth: usize) -> Value {
                         Value::scalar(ScalarType::Float64, None)
                             .with_influences(value.inputs(), lost!(flat Decode))
                     }
-                    GuardValue::String(text) => decode_scalar_literal(text, ScalarStyle::Plain)
-                        .map_or_else(
-                            || decoded_unknown(value.inputs()),
-                            |parsed| decode(&parsed, state),
-                        ),
+                    GuardValue::String(text) => {
+                        match decode_scalar_literal(text, ScalarStyle::Plain) {
+                            Some(parsed) => decode(&parsed, state),
+                            None => origin.unknown_scalar(state, value.inputs()),
+                        }
+                    }
                 };
             }
             match datum {
                 Datum::Text(text) => match text.term() {
-                    TextTerm::Quote { value: quoted } => decode_quote_term(quoted, state),
-                    _ => decoded_unknown(value.inputs()),
+                    TextTerm::Quote { value: quoted } => decode_quote_term(quoted, origin, state),
+                    _ => origin.unknown_scalar(state, value.inputs()),
                 },
                 Datum::Scalar {
                     go_type,
@@ -1105,14 +1154,16 @@ fn decode_plain_hole(value: &Value, state: &mut State, depth: usize) -> Value {
                     | ScalarType::Uint64
                     | ScalarType::Float64 => Value::scalar(ScalarType::Float64, None)
                         .with_influences(value.inputs(), lost!(flat Decode)),
-                    ScalarType::String | ScalarType::Complex128 => decoded_unknown(value.inputs()),
+                    ScalarType::String | ScalarType::Complex128 => {
+                        origin.unknown_scalar(state, value.inputs())
+                    }
                 },
                 Datum::Unknown(UnknownValue {
                     types: TypeCoverage::Unresolved | TypeCoverage::InputNonMap,
                     aliases: _,
                 }) => {
                     let Some(path) = value.identity() else {
-                        return decoded_unknown(value.inputs());
+                        return origin.unknown_scalar(state, value.inputs());
                     };
                     let influences = BTreeSet::from([path.clone()]);
                     let is_bool = state.input_decision(Guard::TypeIs {
@@ -1143,14 +1194,14 @@ fn decode_plain_hole(value: &Value, state: &mut State, depth: usize) -> Value {
                     );
                     let no_value = Value::string("<no value>")
                         .with_influences(influences.clone(), lost!(flat Decode));
-                    let other = decoded_unknown(influences);
+                    let other = origin.unknown_scalar(state, influences);
                     Value::select(
                         is_bool,
                         bool_val,
                         Value::select(is_nil, no_value, Value::select(is_number, num_val, other)),
                     )
                 }
-                _ => decoded_unknown(value.inputs()),
+                _ => origin.unknown_scalar(state, value.inputs()),
             }
         }
     }
@@ -1158,11 +1209,9 @@ fn decode_plain_hole(value: &Value, state: &mut State, depth: usize) -> Value {
 
 /// Decodes `a: {{ expr | quote }}` in YAML: Sprig `quote` emits empty bytes on `nil` (YAML `null`)
 /// and escapes every Go string losslessly into a YAML double-quoted string.
-fn decode_quote_term(quoted: &FrozenValue, state: &mut State) -> Value {
+fn decode_quote_term(quoted: &FrozenValue, origin: DecodedOrigin<'_>, state: &mut State) -> Value {
     let inputs = quoted.inputs();
-    let generic_string = || {
-        Value::scalar(ScalarType::String, None).with_influences(inputs.clone(), lost!(flat Decode))
-    };
+    let generic_string = || origin.generic_string(inputs.clone());
     let non_nil = match quoted.value.node.as_ref() {
         ValueNode::Leaf(Leaf {
             datum:
@@ -1213,7 +1262,18 @@ fn decode_quote_term(quoted: &FrozenValue, state: &mut State) -> Value {
                 non_nil,
             )
         }
-        _ => decoded_unknown(inputs),
+        _ => {
+            let decision =
+                state
+                    .heap
+                    .arena
+                    .decision(Predicate::False, Predicate::False, Coverage::Partial);
+            Value::select(
+                decision,
+                Value::nil().with_influences(inputs, lost!(flat Decode)),
+                non_nil,
+            )
+        }
     }
 }
 
@@ -1397,19 +1457,22 @@ fn flow_stable_guard(paths: &BTreeSet<ValuesPath>) -> Predicate {
 ///
 /// Preserves string identity under `YamlFlowStable` (forbidding escapes and folded newlines),
 /// and renders `nil` as `"<no value>"` per Go `text/template`.
-fn decode_quoted_hole(value: &Value, state: &mut State, depth: usize) -> Value {
+fn decode_quoted_hole(
+    value: &Value,
+    origin: DecodedOrigin<'_>,
+    state: &mut State,
+    depth: usize,
+) -> Value {
     let inputs = value.inputs();
-    let generic_string = || {
-        Value::scalar(ScalarType::String, None).with_influences(inputs.clone(), lost!(flat Decode))
-    };
+    let generic_string = || origin.generic_string(inputs.clone());
     if depth >= 16 {
         return generic_string();
     }
     match value.node.as_ref() {
         ValueNode::Select { decision, yes, no } => Value::select(
             Rc::clone(decision),
-            decode_quoted_hole(yes, state, depth + 1),
-            decode_quoted_hole(no, state, depth + 1),
+            decode_quoted_hole(yes, origin, state, depth + 1),
+            decode_quoted_hole(no, origin, state, depth + 1),
         ),
         ValueNode::Leaf(Leaf { datum, origin: _ }) => match datum {
             Datum::Scalar {

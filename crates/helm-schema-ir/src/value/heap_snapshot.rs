@@ -67,7 +67,9 @@ enum PathOverlap<'a> {
         literal_prefix: bool,
         child: Option<&'a str>,
     },
-    Ancestor,
+    Ancestor {
+        literal_prefix: bool,
+    },
 }
 
 fn classify_path_overlap<'a>(original: &'a ValuesPath, path: &ValuesPath) -> PathOverlap<'a> {
@@ -91,7 +93,7 @@ fn classify_path_overlap<'a>(original: &'a ValuesPath, path: &ValuesPath) -> Pat
                     child: next_seg.literal(),
                 };
             }
-            (None, Some(_)) => return PathOverlap::Ancestor,
+            (None, Some(_)) => return PathOverlap::Ancestor { literal_prefix },
         }
     }
 }
@@ -141,13 +143,24 @@ fn original_path_writes_members(
                 } if fields.is_empty()
             )
         }
-        PathOverlap::Ancestor => !matches!(
-            data,
-            ObjectData::Map {
-                fields: _,
-                remainder: Remainder::Input,
+        PathOverlap::Ancestor { literal_prefix } => {
+            if !literal_prefix {
+                return !matches!(
+                    data,
+                    ObjectData::Map {
+                        fields,
+                        remainder: Remainder::Input,
+                    } if fields.is_empty()
+                );
             }
-        ),
+            !matches!(
+                data,
+                ObjectData::Map {
+                    fields: _,
+                    remainder: Remainder::Input,
+                }
+            )
+        }
     }
 }
 
@@ -226,6 +239,30 @@ impl HeapVersion {
         path: &ValuesPath,
         excluded: &BTreeSet<String>,
     ) -> bool {
+        self.input_writes_overlap(path, excluded, |_, _| true)
+    }
+
+    /// The input relationship query already checks canonical backing objects.
+    /// Check other backings that may alias that input, including wildcard members.
+    pub(super) fn unindexed_input_members_may_be_written(&self, path: &ValuesPath) -> bool {
+        let Some(arena) = self.arena.upgrade() else {
+            return true;
+        };
+        let inputs = arena.input_objects.borrow();
+        self.input_writes_overlap(path, &BTreeSet::new(), |original, object| {
+            original.segments().any(Segment::is_each_member)
+                || inputs
+                    .get(original)
+                    .is_none_or(|backing| &backing.object != object)
+        })
+    }
+
+    fn input_writes_overlap(
+        &self,
+        path: &ValuesPath,
+        excluded: &BTreeSet<String>,
+        check_backing: impl Fn(&ValuesPath, &ObjectId) -> bool,
+    ) -> bool {
         if self.store.has_unknown_write() {
             return true;
         }
@@ -246,9 +283,52 @@ impl HeapVersion {
                 .input_paths
                 .original_paths(object)
                 .iter()
-                .any(|original| original_path_writes_members(original, path, excluded, data));
+                .any(|original| {
+                    check_backing(original, object)
+                        && original_path_writes_members(original, path, excluded, data)
+                });
         });
         written
+    }
+
+    /// Whether any input object overlapping `path` (same path, ancestor, or descendant) gained a
+    /// write between `since` and `self`.
+    pub(super) fn input_members_changed_since(&self, path: &ValuesPath, since: &Self) -> bool {
+        if self.unbounded_writes != since.unbounded_writes {
+            return true;
+        }
+        let mut changed = false;
+        self.input_paths.visit(|object, _| {
+            if changed {
+                return;
+            }
+            let Some(new_obj) = self.borrowed_object(object) else {
+                return;
+            };
+            if since
+                .borrowed_object(object)
+                .is_some_and(|old_obj| old_obj.revision == new_obj.revision)
+            {
+                return;
+            }
+            if matches!(
+                &new_obj.data,
+                ObjectData::Map {
+                    fields,
+                    remainder: Remainder::Input,
+                } if fields.is_empty()
+            ) {
+                return;
+            }
+            changed = self
+                .input_paths
+                .original_paths(object)
+                .iter()
+                .any(|original| {
+                    !matches!(classify_path_overlap(original, path), PathOverlap::Disjoint)
+                });
+        });
+        changed
     }
 
     pub(super) fn has_allocated_object(&self, object: &ObjectId) -> bool {
@@ -293,6 +373,9 @@ fn data_inputs_with_budget(
                     if let Some(known) = layers.unknown_inputs() {
                         inputs.extend(known.iter().cloned());
                     }
+                }
+                Remainder::Decoded { decoder: _, source } => {
+                    inputs.extend(source.inputs());
                 }
                 Remainder::Closed | Remainder::Open | Remainder::Input => {}
             }

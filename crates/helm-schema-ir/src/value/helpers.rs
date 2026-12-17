@@ -4,8 +4,8 @@ use std::rc::Rc;
 use super::eval::{Executor, normal};
 use super::namespace::{Namespace, TemplateLookup, TemplateResolution};
 use super::{
-    AbortReason, CallKey, CallOutcome, Execution, Exit, Flow, Invocation, Leaf, LoopFrame, Origin,
-    ScalarType, State, TextBuffer, Value, ValueNode,
+    AbortReason, CallKey, CallOutcome, Execution, Exit, Flow, FrozenValue, Invocation, Leaf,
+    LoopFrame, Origin, ScalarType, State, TextBuffer, Value, ValueNode,
 };
 use crate::analysis_db::{ParsedProgram, ParsedTemplateSource};
 use crate::losses::lost;
@@ -14,9 +14,8 @@ use helm_schema_core::{Guard, GuardValue, Predicate, Segment, ValuesPath};
 struct HelperBranch {
     state: State,
     target: HelperTarget,
-    /// Effective `tpl` source value on this branch, set to the literal default string on the
-    /// chart-authored default arm so downstream consumers treat it like a literal `tpl`.
-    tpl_source: Option<Value>,
+    /// The program as read before the body runs, specialized to exact bytes when available.
+    tpl_source: Option<FrozenValue>,
 }
 
 struct CallerFrame {
@@ -60,12 +59,15 @@ impl Executor<'_> {
         };
         let argument = arguments.get(1).cloned().unwrap_or_else(Value::nil);
         let target_validity = state.selected_target_validity(invocation.operands.first());
-        let branches = self.helper_branches(
-            &function,
-            arguments.first(),
-            state,
-            target_validity.as_ref(),
-        );
+        let tpl_operand = arguments
+            .first()
+            .filter(|_| function == "tpl")
+            .map(|value| state.heap.freeze(value));
+        let branches = if let Some(operand) = tpl_operand.as_ref() {
+            self.tpl_branches(operand, state)
+        } else {
+            Self::named_branches(arguments.first(), state, target_validity.as_ref())
+        };
         let mut exits = super::ExitBuffer::default();
         for branch in branches {
             let tpl_source = branch.tpl_source.clone();
@@ -76,31 +78,18 @@ impl Executor<'_> {
                 &arguments,
                 target_validity.clone(),
             );
-            restore_caller(
-                &function,
-                &caller,
-                tpl_source
-                    .as_ref()
-                    .or_else(|| invocation.operands.first().map(|operand| &operand.value)),
-                &mut branch_exits,
-            );
+            restore_caller(&function, &caller, tpl_source.as_ref(), &mut branch_exits);
             exits.extend(branch_exits);
         }
         Self::complete_executed(invocation, Execution { exits: exits.exits }, true)
     }
 
-    fn helper_branches(
-        &self,
-        function: &str,
+    fn named_branches(
         program: Option<&Value>,
         state: State,
         target_validity: Option<&super::validity::Heads>,
     ) -> Vec<HelperBranch> {
         match program.and_then(Value::constant) {
-            Some(GuardValue::String(name)) if function == "tpl" => {
-                let source = self.db.parsed_source(name, None, "gotpl");
-                Self::tpl_program_branches(&source, state, None)
-            }
             Some(GuardValue::String(name)) => {
                 let namespace = Rc::clone(&state.namespace);
                 namespace
@@ -124,47 +113,6 @@ impl Executor<'_> {
                     })
                     .collect()
             }
-            None if function == "tpl" => {
-                if let Some((path, default_source, parsed)) =
-                    program.and_then(|value| default_tpl_program(value, self.db))
-                {
-                    // Branch on whether the runtime input equals its chart-authored default
-                    // (ADR 0049): the default arm runs the parsed default program, while the
-                    // overridden arm keeps the analysis-validity atom.
-                    let equal = Predicate::from(Guard::Eq {
-                        path: path.clone(),
-                        value: GuardValue::String(default_source.to_owned()),
-                    });
-                    let decision = state.heap.arena.decision(
-                        equal.clone(),
-                        equal.negated(),
-                        super::Coverage::Exact,
-                    );
-                    let mut branches = Vec::new();
-                    let then_state = state.fork(Rc::clone(&decision), true);
-                    if !then_state.path_is_infeasible() {
-                        branches.extend(Self::tpl_program_branches(
-                            &parsed,
-                            then_state,
-                            Some(&Value::string(default_source)),
-                        ));
-                    }
-                    let else_state = state.fork(decision, false);
-                    if !else_state.path_is_infeasible() {
-                        branches.push(HelperBranch {
-                            state: else_state,
-                            target: HelperTarget::Unknown,
-                            tpl_source: None,
-                        });
-                    }
-                    return branches;
-                }
-                vec![HelperBranch {
-                    state,
-                    target: HelperTarget::Unknown,
-                    tpl_source: None,
-                }]
-            }
             Some(
                 GuardValue::Null | GuardValue::Bool(_) | GuardValue::Int(_) | GuardValue::Float(_),
             )
@@ -176,10 +124,41 @@ impl Executor<'_> {
         }
     }
 
+    fn tpl_branches(&self, operand: &FrozenValue, state: State) -> Vec<HelperBranch> {
+        let programs = super::text::programs(operand, &state, self.db);
+        let mut pending = vec![(state, programs)];
+        let mut branches = Vec::new();
+        while let Some((state, value)) = pending.pop() {
+            match value.node.as_ref() {
+                ValueNode::Select { decision, yes, no } => {
+                    for (taken, arm) in [(false, no), (true, yes)] {
+                        let branch = state.fork(Rc::clone(decision), taken);
+                        if !branch.path_is_infeasible() {
+                            pending.push((branch, arm.clone()));
+                        }
+                    }
+                }
+                ValueNode::Leaf(_) => {
+                    if let Some(GuardValue::String(bytes)) = value.constant() {
+                        let source = self.db.parsed_source(bytes, None, "gotpl");
+                        branches.extend(Self::tpl_program_branches(&source, state, operand));
+                    } else {
+                        branches.push(HelperBranch {
+                            state,
+                            target: HelperTarget::Unknown,
+                            tpl_source: Some(operand.clone()),
+                        });
+                    }
+                }
+            }
+        }
+        branches
+    }
+
     fn tpl_program_branches(
         source: &ParsedTemplateSource,
         state: State,
-        tpl_source: Option<&Value>,
+        tpl_source: &FrozenValue,
     ) -> Vec<HelperBranch> {
         let program = Rc::clone(&source.root);
         let build = state.namespace.overlay(source, &state.heap.arena);
@@ -193,7 +172,7 @@ impl Executor<'_> {
                     Flow::Abort(reason) => HelperTarget::Abort(reason),
                     Flow::Break(_) | Flow::Continue(_) => HelperTarget::Unknown,
                 },
-                tpl_source: tpl_source.cloned(),
+                tpl_source: Some(tpl_source.clone()),
             })
             .collect()
     }
@@ -209,7 +188,7 @@ impl Executor<'_> {
         let HelperBranch {
             mut state,
             target,
-            tpl_source: _,
+            tpl_source,
         } = branch;
         let program = match &target {
             HelperTarget::Program(program) => Some(program.id()),
@@ -253,9 +232,8 @@ impl Executor<'_> {
                     HelperTarget::Abort(_) | HelperTarget::Unknown => false,
                 };
                 let program = matches!(target, HelperTarget::Unknown)
-                    .then(|| arguments.first())
-                    .flatten()
-                    .filter(|_| function == "tpl");
+                    .then_some(tpl_source.as_ref())
+                    .flatten();
                 let lost = match &target {
                     HelperTarget::Unknown if program.is_some() => {
                         lost!(OpaqueTpl, Opaque)
@@ -606,7 +584,7 @@ fn encode_yaml_scalar_candidates(source: &str) -> Option<Vec<String>> {
     let mut candidates = Vec::new();
     if has_control {
         // Go `yaml.Marshal` switches to double-quoted escapes for control characters (`\t`, `\r`, ...).
-        candidates.push(encode_go_quote(source)?);
+        candidates.push(super::text::go_quote(source)?);
     } else if source.contains('\n') {
         let mut block = String::from("|-\n");
         for line in source.split('\n') {
@@ -622,7 +600,7 @@ fn encode_yaml_scalar_candidates(source: &str) -> Option<Vec<String>> {
                 .split('\n')
                 .any(|line| line.ends_with(' ') || line.starts_with(' '))
         {
-            candidates.push(encode_go_quote(source)?);
+            candidates.push(super::text::go_quote(source)?);
         }
     } else {
         // Go `sigs.k8s.io/yaml` (`gopkg.in/yaml.v2` / `v3`) encodes single-line template strings
@@ -633,17 +611,6 @@ fn encode_yaml_scalar_candidates(source: &str) -> Option<Vec<String>> {
     candidates.sort();
     candidates.dedup();
     Some(candidates)
-}
-
-fn encode_go_quote(source: &str) -> Option<String> {
-    if !source.is_ascii()
-        || source
-            .bytes()
-            .any(|byte| byte.is_ascii_control() && !matches!(byte, b'\n' | b'\r' | b'\t'))
-    {
-        return None;
-    }
-    serde_json::to_string(source).ok()
 }
 
 fn wrapped_default_source_is_read_only(
@@ -664,7 +631,7 @@ fn wrapped_default_source_is_read_only(
                     next.extend(encoded);
                 }
                 ScalarTplWrapper::Quote => {
-                    let Some(encoded) = encode_go_quote(text) else {
+                    let Some(encoded) = super::text::go_quote(text) else {
                         return false;
                     };
                     next.push(encoded);
@@ -1046,113 +1013,10 @@ fn ranged_tpl_text_member(
     }
 }
 
-fn default_tpl_program<'a>(
-    program: &'a Value,
-    db: &'a crate::analysis_db::IrAnalysisDb,
-) -> Option<(ValuesPath, &'a str, Rc<ParsedTemplateSource>)> {
-    let mut budget = 32_usize;
-    default_tpl_program_within(program, db, &mut budget)
-}
-
-fn default_tpl_program_within<'a>(
-    program: &'a Value,
-    db: &'a crate::analysis_db::IrAnalysisDb,
-    budget: &mut usize,
-) -> Option<(ValuesPath, &'a str, Rc<ParsedTemplateSource>)> {
-    let next = budget.checked_sub(1)?;
-    *budget = next;
-    match program.node.as_ref() {
-        ValueNode::Select { decision, yes, no } => {
-            if let Some((path, default_source, parsed)) =
-                default_tpl_program_within(yes, db, budget)
-            {
-                let equal = Predicate::from(Guard::Eq {
-                    path: path.clone(),
-                    value: GuardValue::String(default_source.to_owned()),
-                });
-                if equal.exactly_implies(&decision.when_true) {
-                    return Some((path, default_source, parsed));
-                }
-            }
-            if let Some((path, default_source, parsed)) = default_tpl_program_within(no, db, budget)
-            {
-                let equal = Predicate::from(Guard::Eq {
-                    path: path.clone(),
-                    value: GuardValue::String(default_source.to_owned()),
-                });
-                if equal.exactly_implies(&decision.when_false) {
-                    return Some((path, default_source, parsed));
-                }
-            }
-            None
-        }
-        ValueNode::Leaf(Leaf { datum, origin }) => {
-            if origin.derivation.is_none()
-                && let Some(path) = &origin.identity
-            {
-                if path.segments().any(Segment::is_each_member) {
-                    return None;
-                }
-                let (default_source, parsed) = db.chart_default_tpl_source(path)?;
-                return Some((path.clone(), default_source, parsed));
-            }
-            if let Some(derivation) = &origin.derivation
-                && matches!(
-                    derivation.operation,
-                    super::relationship::ValueOperation::Format(
-                        super::relationship::TextFormat::String
-                            | super::relationship::TextFormat::Value
-                    ) | super::relationship::ValueOperation::Copy
-                )
-            {
-                return default_tpl_program_within(&derivation.source.value, db, budget);
-            }
-            if let super::Datum::Text(text) = datum {
-                return default_tpl_text_program(text.term(), db, budget);
-            }
-            None
-        }
-    }
-}
-
-fn default_tpl_text_program<'a>(
-    term: &'a super::text::TextTerm,
-    db: &'a crate::analysis_db::IrAnalysisDb,
-    budget: &mut usize,
-) -> Option<(ValuesPath, &'a str, Rc<ParsedTemplateSource>)> {
-    let next = budget.checked_sub(1)?;
-    *budget = next;
-    match term {
-        super::text::TextTerm::Resolved { term, literal: _ } => {
-            default_tpl_text_program(term, db, budget)
-        }
-        super::text::TextTerm::Capture {
-            graph,
-            strip_marker,
-        } => {
-            let mut inner = None;
-            for part in &graph.parts {
-                match part.content() {
-                    super::TextPart::Frozen(value) if inner.is_none() => inner = Some(&value.value),
-                    super::TextPart::Bytes(bytes) if bytes.is_empty() => {}
-                    _ => return None,
-                }
-            }
-            let (path, default_source, parsed) = default_tpl_program_within(inner?, db, budget)?;
-            (!*strip_marker || !default_source.contains("<no value>")).then_some((
-                path,
-                default_source,
-                parsed,
-            ))
-        }
-        _ => None,
-    }
-}
-
 fn restore_caller(
     function: &str,
     caller: &CallerFrame,
-    tpl_source: Option<&Value>,
+    tpl_source: Option<&FrozenValue>,
     exits: &mut [Exit],
 ) {
     for exit in exits {
@@ -1168,7 +1032,7 @@ fn restore_caller(
                 |source| {
                     Value::frozen_text(
                         super::text::TextTerm::Tpl {
-                            source: exit.state.heap.freeze(source),
+                            source: source.clone(),
                             result: exit.state.heap.freeze(&result),
                         },
                         result.inputs(),

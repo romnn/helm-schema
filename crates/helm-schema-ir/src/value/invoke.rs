@@ -372,9 +372,22 @@ impl Executor<'_> {
             invocation.callee.function_name(),
             Some("eq" | "ne" | "list" | "tuple" | "splitList")
         ) {
-            Self::transfer_invocation(&invocation, state, &mut remaining)
+            Self::transfer_invocation(&invocation, state, false, &mut remaining)
         } else {
-            Self::transfer_alternatives(&invocation, state, &mut remaining)
+            // A full binary split over `L` leaf combinations visits `2 * L - 1` states; keep
+            // merges up to a quarter of `MAX_SCALAR_DISPATCH_STATES` split (leaving headroom
+            // for `transfer_invocation` forks) and defer larger Cartesian products to
+            // `merge_select_into`.
+            let merge_split_limit = super::MAX_SCALAR_DISPATCH_STATES / 4;
+            let skip_merge_sources = matches!(
+                invocation.callee.function_name(),
+                Some("merge" | "mustMerge" | "mergeOverwrite" | "mustMergeOverwrite")
+            ) && merge_operands_leaf_product(
+                &invocation.operands,
+                &state,
+                merge_split_limit + 1,
+            ) > merge_split_limit;
+            Self::transfer_alternatives(&invocation, state, skip_merge_sources, &mut remaining)
         };
         CompletedExecution {
             invocation,
@@ -505,20 +518,23 @@ impl Executor<'_> {
     fn transfer_alternatives(
         invocation: &Invocation,
         state: State,
+        skip_merge_sources: bool,
         remaining: &mut usize,
     ) -> Vec<Exit> {
         if *remaining == 0 {
             return Self::widen_exhausted_transfer_alternatives(invocation, state);
         }
         *remaining -= 1;
-        let stride = if invocation.callee.function_name() == Some("dict") {
-            2
-        } else {
-            1
-        };
+        let function_name = invocation.callee.function_name();
         let mut opaque = Vec::new();
-        for (index, operand) in invocation.operands.iter().enumerate().step_by(stride) {
+        for (index, operand) in invocation.operands.iter().enumerate() {
+            if operand_stored_verbatim(function_name, index) {
+                continue;
+            }
             let value = state.consumed(&operand.value);
+            if index >= 1 && skip_merge_sources && select_within_budget(&value, 64) {
+                continue;
+            }
             if let ValueNode::Select {
                 decision,
                 yes: _,
@@ -529,10 +545,31 @@ impl Executor<'_> {
                 // the operand stands for both arms instead of forking the path. Transfers that
                 // already consume `ValueNode::Select` trees directly keep the selector intact
                 // rather than collapsing its arms to an unknown summary.
+                let unencodable_nil_for_set = function_name == Some("set")
+                    && index == 0
+                    && decision.coverage != super::Coverage::Exact
+                    && decision.when_true == Predicate::False
+                    && decision.when_false == Predicate::False
+                    && super::layers::writable_map_operand(&value).is_some();
+                if unencodable_nil_for_set {
+                    continue;
+                }
                 if decision.is_opaque_choice() {
-                    let preserves_select = match invocation.callee.function_name() {
+                    let preserves_select = match function_name {
                         Some("printf") => index >= 1,
-                        Some("toString" | "print" | "println" | "splitList") => true,
+                        Some("set") => index == 0 || index == 2,
+                        Some("append" | "mustAppend" | "push" | "prepend" | "mustPrepend") => {
+                            index == 0
+                        }
+                        Some(
+                            "toString" | "print" | "println" | "splitList" | "join" | "toJson"
+                            | "mustToJson" | "toPrettyJson" | "toRawJson" | "mustToRawJson"
+                            | "toYaml" | "toYamlPretty" | "fromJson" | "mustFromJson" | "fromYaml"
+                            | "fromJsonArray" | "fromYamlArray",
+                        ) => true,
+                        Some("merge" | "mustMerge" | "mergeOverwrite" | "mustMergeOverwrite") => {
+                            select_within_budget(&value, 64)
+                        }
                         _ => false,
                     };
                     if !preserves_select {
@@ -548,14 +585,19 @@ impl Executor<'_> {
                         for operand in &mut selected.operands {
                             operand.value = branch.consumed(&operand.value);
                         }
-                        result.extend(Self::transfer_alternatives(&selected, branch, remaining));
+                        result.extend(Self::transfer_alternatives(
+                            &selected,
+                            branch,
+                            skip_merge_sources,
+                            remaining,
+                        ));
                     }
                 }
                 return result.finish();
             }
         }
         if opaque.is_empty() {
-            return Self::transfer_invocation(invocation, state, remaining);
+            return Self::transfer_invocation(invocation, state, skip_merge_sources, remaining);
         }
         let mut summarized = invocation.clone();
         for (index, value) in opaque {
@@ -563,12 +605,13 @@ impl Executor<'_> {
                 operand.value = summarize_opaque_operand(&value, &state);
             }
         }
-        Self::transfer_invocation(&summarized, state, remaining)
+        Self::transfer_invocation(&summarized, state, skip_merge_sources, remaining)
     }
     #[tracing::instrument(skip_all)]
     fn transfer_invocation(
         invocation: &Invocation,
         mut state: State,
+        skip_merge_sources: bool,
         remaining: &mut usize,
     ) -> Vec<Exit> {
         state.record_invocation_reads(invocation);
@@ -647,8 +690,12 @@ impl Executor<'_> {
                     for taken in [true, false] {
                         let branch = state.fork(Rc::clone(&decision), taken);
                         if !branch.path_is_infeasible() {
-                            exits
-                                .extend(Self::transfer_alternatives(invocation, branch, remaining));
+                            exits.extend(Self::transfer_alternatives(
+                                invocation,
+                                branch,
+                                skip_merge_sources,
+                                remaining,
+                            ));
                         }
                     }
                     exits.finish()
@@ -722,6 +769,67 @@ fn value_leaf(
     })
 }
 
+fn operand_stored_verbatim(function: Option<&str>, index: usize) -> bool {
+    match function {
+        Some("dict") => index % 2 == 1,
+        Some("append" | "mustAppend" | "push" | "prepend" | "mustPrepend") => index == 1,
+        _ => false,
+    }
+}
+
+fn merge_operands_leaf_product(operands: &[super::Operand], state: &State, limit: usize) -> usize {
+    let mut product = 1_usize;
+    for operand in operands {
+        let value = state.consumed(&operand.value);
+        let mut leaves = 0_usize;
+        let mut stack = vec![&value];
+        while let Some(current) = stack.pop() {
+            match current.node.as_ref() {
+                ValueNode::Select { decision, yes, no } if !decision.is_opaque_choice() => {
+                    stack.push(yes);
+                    stack.push(no);
+                }
+                ValueNode::Select {
+                    decision: _,
+                    yes: _,
+                    no: _,
+                }
+                | ValueNode::Leaf(_) => {
+                    leaves += 1;
+                    if product.saturating_mul(leaves) >= limit {
+                        return limit;
+                    }
+                }
+            }
+        }
+        product = product.saturating_mul(leaves.max(1));
+        if product >= limit {
+            return limit;
+        }
+    }
+    product
+}
+
+fn select_within_budget(value: &Value, mut budget: usize) -> bool {
+    let mut stack = vec![value];
+    while let Some(current) = stack.pop() {
+        let Some(next) = budget.checked_sub(1) else {
+            return false;
+        };
+        budget = next;
+        if let ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } = current.node.as_ref()
+        {
+            stack.push(yes);
+            stack.push(no);
+        }
+    }
+    true
+}
+
 fn summarize_opaque_operand(value: &Value, state: &State) -> Value {
     let summary = super::heap::unknown_member(
         std::slice::from_ref(value),
@@ -750,10 +858,13 @@ fn summarize_opaque_operand(value: &Value, state: &State) -> Value {
                 preserved.insert(collection, rest);
             }
         }
+        let yaml_escape_free = super::text_actions::yaml_escape_free_contents(value, state)
+            .filter(|guard| *guard != Predicate::False && guard.node_work(512).is_some());
         return summary.derived(
             super::FrozenValue::at(state.heap.empty_snapshot(), Value::nil()),
             super::relationship::ValueOperation::LoopActionFree {
                 guard,
+                yaml_escape_free,
                 unknown_writes: state.heap.version.unknown_writes,
                 preserved_collections: Rc::new(preserved),
             },

@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hash, Hasher};
+use std::rc::Rc;
 
 use ahash::{AHashMap, AHashSet};
 
@@ -14,6 +15,7 @@ const MAX_RESIDUAL_INPUT_DEPTH: usize = 512;
 const MAX_NORMAL_FORM_PATHS: usize = 256;
 const MAX_NORMAL_FORM_LITERALS: usize = 8_192;
 const MAX_PREDICATE_MEMO_ENTRIES: usize = 1 << 19;
+const MAX_COMPONENT_KEY_ENTRIES: usize = 1 << 16;
 
 fn bounded_insert<K: Eq + Hash, V>(map: &mut AHashMap<K, V>, key: K, value: V) {
     if map.len() >= MAX_PREDICATE_MEMO_ENTRIES {
@@ -60,6 +62,15 @@ pub struct PredicateMemo {
     implications: RefCell<AHashMap<(Predicate, Predicate), bool>>,
     feasibility: RefCell<AHashMap<Predicate, bool>>,
     fallback_feasibility: RefCell<AHashMap<Predicate, FeasibilityEntry>>,
+    path_ids: RefCell<AHashMap<crate::ValuesPath, u32>>,
+    part_keys: RefCell<FastUsizeMap<ComponentKeys>>,
+}
+
+#[derive(Debug)]
+struct ComponentKeys {
+    _owner: Predicate,
+    ids: Rc<[u32]>,
+    has_pathless: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -109,6 +120,15 @@ impl PredicateMemo {
         predicate: Predicate,
         remaining: &mut usize,
     ) -> Option<Predicate> {
+        self.normalize_bounded_inner(predicate, remaining, true)
+    }
+
+    fn normalize_bounded_inner(
+        &self,
+        predicate: Predicate,
+        remaining: &mut usize,
+        allow_split: bool,
+    ) -> Option<Predicate> {
         let Some(size) = predicate.node_work(*remaining) else {
             *remaining = 0;
             tracing::debug!("widen exhausted predicate traversal");
@@ -132,6 +152,23 @@ impl PredicateMemo {
             return Some(cached);
         }
         let result = normalize_literal_conjunction(&predicate).or_else(|| {
+            if allow_split
+                && matches!(predicate.kind(), PredicateKind::And(parts) if parts.len() >= 2)
+                && predicate.node_work(32).is_none()
+                && let Some(components) = self.split_disjoint_conjunction(&predicate)
+            {
+                let mut normalized = Vec::with_capacity(components.len());
+                for component in components {
+                    let part = self.normalize_bounded_inner(component, remaining, false)?;
+                    if part == Predicate::False {
+                        return Some(Predicate::False);
+                    }
+                    if part != Predicate::True {
+                        normalized.push(part);
+                    }
+                }
+                return Some(Predicate::all(normalized));
+            }
             normalize_simplified_with_work(predicate.clone(), remaining)
                 .map(|(normalized, _)| normalized)
         });
@@ -164,12 +201,12 @@ impl PredicateMemo {
         }
         let key = predicate.clone();
         let simplified = simplify_structure(predicate, self);
-        let feasible = self.may_be_true_simplified(simplified);
+        let feasible = self.may_be_true_simplified(simplified, true);
         bounded_insert(&mut self.feasibility.borrow_mut(), key, feasible);
         feasible
     }
 
-    fn may_be_true_simplified(&self, simplified: Predicate) -> bool {
+    fn may_be_true_simplified(&self, simplified: Predicate, allow_split: bool) -> bool {
         if normalization_leaf(&simplified) {
             return simplified != Predicate::False;
         }
@@ -184,9 +221,110 @@ impl PredicateMemo {
             let feasible = normalized != Predicate::False;
             bounded_insert(&mut self.normal_forms.borrow_mut(), simplified, normalized);
             feasible
+        } else if allow_split
+            && matches!(simplified.kind(), PredicateKind::And(parts) if parts.len() >= 2)
+            && simplified.node_work(32).is_none()
+            && let Some(components) = self.split_disjoint_conjunction(&simplified)
+        {
+            for component in components {
+                if !self.may_be_true_simplified(component, false) {
+                    return false;
+                }
+            }
+            true
         } else {
             self.fallback_may_be_true(simplified)
         }
+    }
+
+    fn component_keys_for(&self, part: &Predicate) -> (Rc<[u32]>, bool) {
+        let node_id = part.node_id();
+        if let Some(entry) = self.part_keys.borrow().get(&node_id) {
+            return (Rc::clone(&entry.ids), entry.has_pathless);
+        }
+        let mut raw_paths = Vec::new();
+        let mut visited = AHashSet::new();
+        let mut has_pathless = false;
+        collect_predicate_component_keys(part, &mut raw_paths, &mut has_pathless, &mut visited);
+        let mut ids = Vec::with_capacity(raw_paths.len());
+        {
+            let mut path_ids = self.path_ids.borrow_mut();
+            if path_ids.len() >= MAX_PREDICATE_MEMO_ENTRIES {
+                path_ids.clear();
+                self.part_keys.borrow_mut().clear();
+            }
+            for path in raw_paths {
+                let next_id = u32::try_from(path_ids.len()).unwrap_or(u32::MAX);
+                let id = *path_ids.entry(path.clone()).or_insert(next_id);
+                ids.push(id);
+            }
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        let ids: Rc<[u32]> = Rc::from(ids);
+        let mut part_keys = self.part_keys.borrow_mut();
+        if part_keys.len() >= MAX_COMPONENT_KEY_ENTRIES {
+            part_keys.clear();
+        }
+        part_keys.insert(
+            node_id,
+            ComponentKeys {
+                _owner: part.clone(),
+                ids: Rc::clone(&ids),
+                has_pathless,
+            },
+        );
+        (ids, has_pathless)
+    }
+
+    /// Splits a simplified conjunction into path-disjoint connected components when at least two
+    /// independent components exist. Because every atom interaction in [`PredicateBdd`] and
+    /// [`GuardDnf`] is restricted to guards sharing a `ValuesPath` (or pathless atoms, which are
+    /// grouped together), a conjunction is satisfiable iff every component is satisfiable.
+    fn split_disjoint_conjunction(&self, predicate: &Predicate) -> Option<Vec<Predicate>> {
+        let PredicateKind::And(parts) = predicate.kind() else {
+            return None;
+        };
+        if parts.len() < 2 {
+            return None;
+        }
+        let mut parent: Vec<usize> = (0..parts.len()).collect();
+        let mut path_owner: FastUsizeMap<usize> = FastUsizeMap::default();
+        let mut pathless_owner: Option<usize> = None;
+        for (index, part) in parts.iter().enumerate() {
+            let (ids, has_pathless) = self.component_keys_for(part);
+            if has_pathless || ids.is_empty() {
+                if let Some(owner) = pathless_owner {
+                    union_roots(&mut parent, owner, index);
+                } else {
+                    pathless_owner = Some(index);
+                }
+            }
+            for &path_id in ids.iter() {
+                let key = usize::try_from(path_id).unwrap_or(usize::MAX);
+                if let Some(&owner) = path_owner.get(&key) {
+                    union_roots(&mut parent, owner, index);
+                } else {
+                    path_owner.insert(key, index);
+                }
+            }
+        }
+        let mut groups: Vec<Vec<Predicate>> = vec![Vec::new(); parts.len()];
+        for (index, part) in parts.iter().enumerate() {
+            let root = find_root(&mut parent, index);
+            if let Some(group) = groups.get_mut(root) {
+                group.push(part.clone());
+            }
+        }
+        let mut components: Vec<Vec<Predicate>> = groups
+            .into_iter()
+            .filter(|group| !group.is_empty())
+            .collect();
+        if components.len() < 2 {
+            return None;
+        }
+        components.sort_by_key(Vec::len);
+        Some(components.into_iter().map(Predicate::all).collect())
     }
 
     fn fallback_may_be_true(&self, simplified: Predicate) -> bool {
@@ -351,6 +489,139 @@ impl Drop for SameSharingScratch {
                 };
             }
         });
+    }
+}
+
+fn collect_guard_component_keys<'a>(
+    guard: &'a Guard,
+    paths: &mut Vec<&'a crate::ValuesPath>,
+    has_pathless: &mut bool,
+) {
+    match guard {
+        Guard::Validity(_) => *has_pathless = true,
+        Guard::Or { paths: or_paths } => {
+            if or_paths.is_empty() {
+                *has_pathless = true;
+            } else {
+                paths.extend(or_paths.iter());
+            }
+        }
+        Guard::AnyOf { alternatives } => {
+            if alternatives.is_empty() {
+                *has_pathless = true;
+            } else {
+                for alternative in alternatives {
+                    if alternative.is_empty() {
+                        *has_pathless = true;
+                    }
+                    for inner in alternative {
+                        collect_guard_component_keys(inner, paths, has_pathless);
+                    }
+                }
+            }
+        }
+        Guard::Truthy { path }
+        | Guard::Not { path }
+        | Guard::Eq { path, value: _ }
+        | Guard::NotEq { path, value: _ }
+        | Guard::Absent { path }
+        | Guard::MatchesPattern {
+            path,
+            pattern: _,
+            templated: _,
+        }
+        | Guard::CollectionPattern {
+            path,
+            domain: _,
+            quantifier: _,
+            pattern: _,
+        }
+        | Guard::MatchesValue { path, pattern: _ }
+        | Guard::NotMatchesPattern { path, pattern: _ }
+        | Guard::RangeKeyPrefix { path, prefix: _ }
+        | Guard::RangeKeyEquals { path, key: _ }
+        | Guard::RangeKeyMatches { path, pattern: _ }
+        | Guard::Range { path }
+        | Guard::With { path }
+        | Guard::Default { path }
+        | Guard::TypeIs {
+            path,
+            schema_type: _,
+        }
+        | Guard::NotTypeIs {
+            path,
+            schema_type: _,
+        }
+        | Guard::IntGt { path, bound: _ }
+        | Guard::IntLt { path, bound: _ }
+        | Guard::AtMostOneMember { path }
+        | Guard::MinMembers { path, bound: _ }
+        | Guard::HasKey { path, key: _ }
+        | Guard::NotHasKey { path, key: _ }
+        | Guard::ContainsEquals { path, value: _ }
+        | Guard::ContainsMemberEquals {
+            path,
+            member: _,
+            value: _,
+        }
+        | Guard::ContainsTruthyMember { path, member: _ } => {
+            paths.push(path);
+        }
+    }
+}
+
+fn collect_predicate_component_keys<'a>(
+    predicate: &'a Predicate,
+    paths: &mut Vec<&'a crate::ValuesPath>,
+    has_pathless: &mut bool,
+    visited: &mut AHashSet<usize>,
+) {
+    if predicate.syntax_size() > 4 && !visited.insert(predicate.node_id()) {
+        return;
+    }
+    match predicate.kind() {
+        PredicateKind::True | PredicateKind::False => {}
+        PredicateKind::Approximate {
+            marker: _,
+            paths: _,
+            role: _,
+            sound_subset: _,
+        } => {
+            *has_pathless = true;
+        }
+        PredicateKind::Guard(guard) => collect_guard_component_keys(guard, paths, has_pathless),
+        PredicateKind::Not(inner) => {
+            collect_predicate_component_keys(inner, paths, has_pathless, visited);
+        }
+        PredicateKind::And(items) | PredicateKind::Or(items) => {
+            for item in items {
+                collect_predicate_component_keys(item, paths, has_pathless, visited);
+            }
+        }
+    }
+}
+
+fn find_root(parent: &mut [usize], mut node: usize) -> usize {
+    while let Some(&next) = parent.get(node)
+        && next != node
+    {
+        if let Some(&grandparent) = parent.get(next)
+            && let Some(slot) = parent.get_mut(node)
+        {
+            *slot = grandparent;
+        }
+        node = next;
+    }
+    node
+}
+
+fn union_roots(parent: &mut [usize], left: usize, right: usize) {
+    let left_root = find_root(parent, left);
+    let right_root = find_root(parent, right);
+    if left_root != right_root
+        && let Some(slot) = parent.get_mut(right_root)
+    {
+        *slot = left_root;
     }
 }
 
@@ -1668,11 +1939,15 @@ fn normalize_uncached(predicate: Predicate) -> Predicate {
 }
 
 fn normalize_with_memo(predicate: Predicate, memo: &PredicateMemo) -> Predicate {
-    let (normalized, _) = normalize_with_memo_checked(predicate, memo);
+    let (normalized, _) = normalize_with_memo_checked(predicate, memo, true);
     normalized
 }
 
-fn normalize_with_memo_checked(predicate: Predicate, memo: &PredicateMemo) -> (Predicate, bool) {
+fn normalize_with_memo_checked(
+    predicate: Predicate,
+    memo: &PredicateMemo,
+    allow_split: bool,
+) -> (Predicate, bool) {
     let predicate = simplify_structure(predicate, memo);
     if normalization_leaf(&predicate) {
         return (predicate, true);
@@ -1689,6 +1964,30 @@ fn normalize_with_memo_checked(predicate: Predicate, memo: &PredicateMemo) -> (P
         if let Some(normalized) = normalize_literal_conjunction(&predicate) {
             let idempotent = normalized != Predicate::False;
             (normalized, idempotent)
+        } else if allow_split
+            && !predicate.contains_approximation()
+            && predicate.node_work(32).is_none()
+            && let Some(components) = memo.split_disjoint_conjunction(&predicate)
+        {
+            let mut normalized_parts = Vec::with_capacity(components.len());
+            let mut all_idempotent = true;
+            let mut falsified = false;
+            for component in components {
+                let (part, part_idempotent) = normalize_with_memo_checked(component, memo, false);
+                all_idempotent &= part_idempotent;
+                if part == Predicate::False {
+                    falsified = true;
+                    break;
+                }
+                if part != Predicate::True {
+                    normalized_parts.push(part);
+                }
+            }
+            if falsified {
+                (Predicate::False, true)
+            } else {
+                (Predicate::all(normalized_parts), all_idempotent)
+            }
         } else {
             normalize_simplified_checked(predicate)
         };

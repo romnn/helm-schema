@@ -138,6 +138,8 @@ fn member_join_bound_keeps_its_sibling_and_possible_aliases() -> eyre::Result<()
     use crate::value::{ObjectFields, Reach};
 
     let mut state = State::new(Value::nil());
+    let owner = state.heap.map(Remainder::Closed);
+    let owner_id = state.map_target(&owner).ok_or_eyre("owner missing")?;
     let alias = state.heap.map(Remainder::Closed);
     let alias_id = state.map_target(&alias).ok_or_eyre("alias missing")?;
     let sibling = Field::Present(Value::input(ValuesPath::parse("sibling")));
@@ -171,6 +173,7 @@ fn member_join_bound_keeps_its_sibling_and_possible_aliases() -> eyre::Result<()
     )));
     let joined = crate::value::heap::join_data(
         &mut MemberJoin::new(&state.heap.arena, &test("outer")),
+        &owner_id,
         None,
         &yes,
         &no,
@@ -219,6 +222,107 @@ fn member_join_keeps_three_stored_literals_within_the_work_budget() -> eyre::Res
     assert!(
         third.is_some(),
         "three small literal arms fit the work budget"
+    );
+    Ok(())
+}
+
+/// Joining a layered map branch against a branch that wrote key `k` keeps the layered remainder's
+/// base and merge-layer inputs on the synthesized `JoinedParts` member.
+#[test]
+fn layered_missing_field_preserves_layer_source_and_decoded_inputs() -> eyre::Result<()> {
+    let mut state = State::new(Value::nil());
+    let raw_source = state.heap.freeze(&Value::input(ValuesPath::parse("raw")));
+    let map = state.heap.map(Remainder::Decoded {
+        decoder: crate::value::relationship::Decoder::YamlMap,
+        source: Rc::new(raw_source),
+    });
+    let owner_id = state.map_target(&map).ok_or_eyre("owner missing")?;
+
+    // Branch `yes` merges an open dict holding `.Values.extra` onto the decoded map, turning its
+    // remainder into `Remainder::Layered` (`Base::DecodedText` plus a `MergeLayer`).
+    let mut yes_state = state.clone();
+    let extra_dict = yes_state.heap.map(Remainder::Open);
+    let extra_id = yes_state.map_target(&extra_dict).ok_or_eyre("extra dict")?;
+    yes_state.heap.write(
+        &extra_id,
+        "a",
+        Field::Present(Value::input(ValuesPath::parse("extra"))),
+    );
+    assert!(yes_state.merge_into(&owner_id, &extra_dict, true, 0, &Rc::default()));
+    let yes_data = yes_state
+        .heap
+        .version
+        .object(&owner_id)
+        .ok_or_eyre("yes object missing")?
+        .data
+        .clone();
+
+    // Branch `no` writes explicit key `k`.
+    let mut no_state = state.clone();
+    no_state
+        .heap
+        .write(&owner_id, "k", Field::Present(Value::string("clean")));
+    let no_data = no_state
+        .heap
+        .version
+        .object(&owner_id)
+        .ok_or_eyre("no object missing")?
+        .data
+        .clone();
+
+    let predicate = Predicate::truthy_path("choose");
+    let decision =
+        state
+            .heap
+            .arena
+            .decision(predicate.clone(), predicate.negated(), Coverage::Exact);
+    let mut member_join = MemberJoin::with_heaps(
+        &state.heap.arena,
+        &decision,
+        state.heap.arena.snapshot(),
+        &yes_state.heap.version,
+        &no_state.heap.version,
+    );
+    let joined = crate::value::heap::join_data(
+        &mut member_join,
+        &owner_id,
+        None,
+        &yes_data,
+        &no_data,
+        &mut WorkBudget::new(crate::value::work::OBJECT_WORK),
+    )?;
+    let ObjectData::Map {
+        fields,
+        remainder: _,
+    } = joined
+    else {
+        eyre::bail!("join widened layered map");
+    };
+    let Field::Select {
+        decision: _,
+        yes: yes_field,
+        no: _,
+    } = fields.get("k").ok_or_eyre("joined field k missing")?
+    else {
+        eyre::bail!("expected select on joined field k");
+    };
+    let Field::Select {
+        decision: _,
+        yes: _,
+        no: present_field,
+    } = yes_field.as_ref()
+    else {
+        eyre::bail!("expected layered missing field select on yes arm");
+    };
+    let Field::Present(present_value) = present_field.as_ref() else {
+        eyre::bail!("expected present value on layered missing field");
+    };
+
+    // Both the decoded text source (`raw`) and the merged source (`extra`) must survive on
+    // `present_value.inputs()` so downstream read/validity tracking observes them.
+    sim_assert_eq!(
+        have: present_value.inputs(),
+        want: BTreeSet::from([ValuesPath::parse("extra"), ValuesPath::parse("raw")]),
     );
     Ok(())
 }

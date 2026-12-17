@@ -24,7 +24,7 @@ pub(super) enum DecodeFormat {
     Json,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Decoder {
     YamlMap,
     YamlSequence,
@@ -148,6 +148,30 @@ pub(super) enum TextFormat {
 }
 
 /// One executed operation, retained on its result's canonical origin.
+/// An `Rc<HeapVersion>` wrapper compared by pointer identity for `ValueOperation`.
+#[derive(Clone, Debug)]
+pub(super) struct HeapHandle(pub(super) Rc<super::HeapVersion>);
+
+impl PartialEq for HeapHandle {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for HeapHandle {}
+
+/// An `Rc<Layers>` wrapper compared by pointer identity for `ValueOperation`.
+#[derive(Clone, Debug)]
+pub(super) struct LayersHandle(pub(super) Rc<super::layers::Layers>);
+
+impl PartialEq for LayersHandle {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for LayersHandle {}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum ValueOperation {
     Capability {
@@ -160,6 +184,7 @@ pub(super) enum ValueOperation {
         nonempty: Rc<super::FrozenTest>,
     },
     Decode(Decoder),
+    DecodedMember(Decoder),
     DecodeCapture {
         decoder: Decoder,
         sealed: super::SnapshotId,
@@ -167,6 +192,9 @@ pub(super) enum ValueOperation {
     Format(TextFormat),
     Text(TextTransform),
     SplitLiteral {
+        separator: String,
+    },
+    Join {
         separator: String,
     },
     SplitSegment(helm_schema_core::SplitSegmentUse),
@@ -184,10 +212,27 @@ pub(super) enum ValueOperation {
         overwrite: bool,
     },
     SequenceParts,
+    /// Contents of an anonymous value produced by merging `derivation.source` (frozen before
+    /// the merge); sound as long as the merged value's reachable subtree is unchanged since
+    /// `post_heap`.
+    MergedParts {
+        post_heap: HeapHandle,
+    },
+    /// Contents of a widened map-field join whose branches contained explicit values in
+    /// `derivation.source.value` and/or layered remainders in `layers`; sound as long as no
+    /// unknown write has occurred and every layer's reachable subtree is unchanged since its
+    /// branch heap.
+    JoinedParts {
+        join_id: super::SnapshotId,
+        unknown_writes: u64,
+        input_path: Option<ValuesPath>,
+        layers: Vec<(HeapHandle, LayersHandle)>,
+    },
     LoopActionFree {
         guard: Predicate,
         unknown_writes: u64,
         preserved_collections: Rc<BTreeMap<ValuesPath, Predicate>>,
+        yaml_escape_free: Option<Predicate>,
     },
 }
 
@@ -199,6 +244,7 @@ impl ValueOperation {
             Self::Length { nonempty: _ } => lost!(flat Length),
             Self::IntProgression { nonempty: _ } => lost!(flat Arithmetic),
             Self::Decode(_)
+            | Self::DecodedMember(_)
             | Self::DecodeCapture {
                 decoder: _,
                 sealed: _,
@@ -208,18 +254,28 @@ impl ValueOperation {
             Self::SplitLiteral { separator: _ } | Self::SplitSegment(_) => {
                 lost!(flat Split)
             }
+            Self::Join { separator: _ } => lost!(flat Join),
             Self::Numeric(_) | Self::DecodedNumber => lost!(flat NumericCast),
             Self::Descriptor { kind_only: _ } => lost!(flat Descriptor),
             Self::Member(_) => lost!(flat FieldAccess),
             Self::Item(_) => lost!(flat Index),
             Self::Copy => lost!(flat DeepCopy),
             Self::Pick(_) => lost!(flat PickOmit),
-            Self::Merge { overwrite: _ } => lost!(flat Merge),
+            Self::Merge { overwrite: _ } | Self::MergedParts { post_heap: _ } => {
+                lost!(flat Merge)
+            }
+            Self::JoinedParts {
+                join_id: _,
+                unknown_writes: _,
+                input_path: _,
+                layers: _,
+            } => lost!(flat HeapJoin),
             Self::SequenceParts => lost!(flat Concat),
             Self::LoopActionFree {
                 guard: _,
                 unknown_writes: _,
                 preserved_collections: _,
+                yaml_escape_free: _,
             } => lost!(flat LoopSummary),
         }
     }
@@ -1179,80 +1235,22 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             match heap.borrowed_object(id).map(|object| &object.data) {
                 Some(ObjectData::Map {
                     fields: _,
-                    remainder: Remainder::Closed | Remainder::Open | Remainder::Input,
+                    remainder:
+                        Remainder::Closed
+                        | Remainder::Open
+                        | Remainder::Decoded {
+                            decoder: _,
+                            source: _,
+                        }
+                        | Remainder::Input,
                 }) => {}
                 Some(ObjectData::Map {
                     fields,
                     remainder: Remainder::Layered(layers),
                 }) => {
-                    if let Some(source) = layers.shallow_source() {
-                        return self.shallow_map(source, fields, heap, members, depth);
-                    }
-                    if let Some(source) = layers.deep_source() {
-                        return self.deep_map(id, source, fields, heap, members, depth);
-                    }
-                    if let Some(guard) = layers.plain_input_guard() {
-                        if guard != Predicate::True {
-                            if !layers.has_merges()
-                                && let super::layers::Base::Select {
-                                    decision,
-                                    yes,
-                                    no: _,
-                                    unknown_inputs: _,
-                                } = &layers.base
-                            {
-                                let yes_input = yes.is_plain_input();
-                                return self.choice(
-                                    decision,
-                                    |query| {
-                                        if yes_input {
-                                            query.leaf_body(datum, origin, heap, members, depth)
-                                        } else {
-                                            Relationships::lost(lost!(LayeredMap))
-                                        }
-                                    },
-                                    |query| {
-                                        if yes_input {
-                                            Relationships::lost(lost!(LayeredMap))
-                                        } else {
-                                            query.leaf_body(datum, origin, heap, members, depth)
-                                        }
-                                    },
-                                );
-                            }
-                            if layers.has_merges() {
-                                let mut view = self.leaf_body(datum, origin, heap, members, depth);
-                                if members.is_empty() && fields.is_empty() {
-                                    self.selected_members(heap, id, &mut view);
-                                }
-                                return view;
-                            }
-                            return Relationships::lost(lost!(LayeredMap));
-                        }
-                    } else if let Some(path) = layers.decoded_input()
-                        && !layers.has_merges()
-                        && heap.decoded_copy_unchanged(id, || self.charge(1))
+                    if let Some(view) = self
+                        .leaf_layered_map(id, datum, origin, fields, layers, heap, members, depth)
                     {
-                        if origin.derivation.is_none()
-                            || matches!(
-                                origin.derivation.as_deref().map(|d| &d.operation),
-                                Some(ValueOperation::DecodeCapture { .. })
-                            )
-                        {
-                            return self.decoded_input(path, fields, heap, members, depth);
-                        }
-                    } else {
-                        let mut view = Relationships::lost(lost!(LayeredMap));
-                        if let Some((key, rest)) = members.split_first() {
-                            if let Some(field) = fields.get(key) {
-                                return self.field(field, heap, rest, depth + 1);
-                            }
-                        } else {
-                            if layers.has_merges() && fields.is_empty() {
-                                self.selected_members(heap, id, &mut view);
-                            }
-                            self.overlay(&mut view, fields, heap, depth + 1);
-                        }
                         return view;
                     }
                 }
@@ -1260,6 +1258,95 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             }
         }
         self.leaf_body(datum, origin, heap, members, depth)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "helper split out of RelationshipQuery::leaf carries the leaf call frame"
+    )]
+    fn leaf_layered_map(
+        &mut self,
+        id: &'a super::ObjectId,
+        datum: &'a Datum,
+        origin: &'a super::Origin,
+        fields: &'a super::ObjectFields,
+        layers: &'a super::layers::Layers,
+        heap: &'a Rc<HeapVersion>,
+        members: &[String],
+        depth: usize,
+    ) -> Option<Relationships<'a>> {
+        if let Some(source) = layers.shallow_source() {
+            return Some(self.shallow_map(source, fields, heap, members, depth));
+        }
+        if let Some(source) = layers.deep_source() {
+            return Some(self.deep_map(id, source, fields, heap, members, depth));
+        }
+        if let Some(guard) = layers.plain_input_guard() {
+            if guard != Predicate::True {
+                if !layers.has_merges()
+                    && let super::layers::Base::Select {
+                        decision,
+                        yes,
+                        no: _,
+                        unknown_inputs: _,
+                    } = &layers.base
+                {
+                    let yes_input = yes.is_plain_input();
+                    return Some(self.choice(
+                        decision,
+                        |query| {
+                            if yes_input {
+                                query.leaf_body(datum, origin, heap, members, depth)
+                            } else {
+                                Relationships::lost(lost!(LayeredMap))
+                            }
+                        },
+                        |query| {
+                            if yes_input {
+                                Relationships::lost(lost!(LayeredMap))
+                            } else {
+                                query.leaf_body(datum, origin, heap, members, depth)
+                            }
+                        },
+                    ));
+                }
+                if layers.has_merges() {
+                    let mut view = self.leaf_body(datum, origin, heap, members, depth);
+                    if members.is_empty() && fields.is_empty() {
+                        self.selected_members(heap, id, &mut view);
+                    }
+                    return Some(view);
+                }
+                return Some(Relationships::lost(lost!(LayeredMap)));
+            }
+            return None;
+        }
+        if let Some(path) = layers.decoded_input()
+            && !layers.has_merges()
+            && heap.decoded_copy_unchanged(id, || self.charge(1))
+        {
+            if origin.derivation.is_none()
+                || matches!(
+                    origin.derivation.as_deref().map(|d| &d.operation),
+                    Some(ValueOperation::DecodeCapture { .. })
+                )
+            {
+                return Some(self.decoded_input(path, fields, heap, members, depth));
+            }
+            return None;
+        }
+        let mut view = Relationships::lost(lost!(LayeredMap));
+        if let Some((key, rest)) = members.split_first() {
+            if let Some(field) = fields.get(key) {
+                return Some(self.field(field, heap, rest, depth + 1));
+            }
+        } else {
+            if layers.has_merges() && fields.is_empty() {
+                self.selected_members(heap, id, &mut view);
+            }
+            self.overlay(&mut view, fields, heap, depth + 1);
+        }
+        Some(view)
     }
 
     fn decoded_input(
@@ -1487,7 +1574,12 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             match data {
                 ObjectData::Map { fields, remainder } => {
                     match remainder {
-                        Remainder::Closed | Remainder::Open => {}
+                        Remainder::Closed
+                        | Remainder::Open
+                        | Remainder::Decoded {
+                            decoder: _,
+                            source: _,
+                        } => {}
                         Remainder::Layered(layers) if !layers.has_merges() => {}
                         Remainder::Input
                         | Remainder::Unknown { inputs: _ }
@@ -1752,6 +1844,15 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             derivation.operation,
             ValueOperation::SequenceParts
                 | ValueOperation::IntProgression { nonempty: _ }
+                | ValueOperation::MergedParts { post_heap: _ }
+                | ValueOperation::JoinedParts {
+                    join_id: _,
+                    unknown_writes: _,
+                    input_path: _,
+                    layers: _,
+                }
+                | ValueOperation::Join { separator: _ }
+                | ValueOperation::DecodedMember(_)
                 | ValueOperation::LoopActionFree { .. }
                 | ValueOperation::Item(_)
         ) {
@@ -2689,7 +2790,13 @@ impl super::json_query::Fact for Serializable<'_, '_, '_> {
     fn remembered(&self, _heap: &HeapVersion, _object: &super::ObjectId) -> Option<bool> {
         None
     }
-    fn remember(&mut self, _heap: &HeapVersion, _object: &super::ObjectId, _output: &bool) {}
+    fn remember(
+        &mut self,
+        _heap: &super::json_query::HeapRef<'_>,
+        _object: &super::ObjectId,
+        _output: &bool,
+    ) {
+    }
     fn charge(&mut self, _depth: usize) -> bool {
         self.query.charge(1)
     }
@@ -2714,6 +2821,7 @@ impl super::json_query::Fact for Serializable<'_, '_, '_> {
         heap: &super::json_query::HeapRef<'_>,
         _depth: usize,
         _excluded: &BTreeSet<String>,
+        _active: &mut BTreeSet<super::ObjectId>,
     ) -> Option<bool> {
         let heap = heap.as_ref();
         let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
@@ -2768,6 +2876,7 @@ impl super::json_query::Fact for Serializable<'_, '_, '_> {
                     remaining: Some(&mut self.query.remaining),
                     outcome: &|_| None,
                     choice: None,
+                    leaf: None,
                 };
                 Some(
                     super::output::json(value, heap, &mut BTreeSet::new(), 0, &mut query).is_some(),
@@ -2833,7 +2942,13 @@ fn remainder_input_guard(remainder: &Remainder) -> Option<Predicate> {
     match remainder {
         Remainder::Input => Some(Predicate::True),
         Remainder::Layered(layers) => layers.plain_input_guard(),
-        Remainder::Closed | Remainder::Open | Remainder::Unknown { inputs: _ } => None,
+        Remainder::Closed
+        | Remainder::Open
+        | Remainder::Decoded {
+            decoder: _,
+            source: _,
+        }
+        | Remainder::Unknown { inputs: _ } => None,
     }
 }
 
@@ -2851,7 +2966,13 @@ fn remainder_key_input_guard(
                 layers.key_untouched_guard(key)
             }
         }
-        Remainder::Closed | Remainder::Open | Remainder::Unknown { inputs: _ } => None,
+        Remainder::Closed
+        | Remainder::Open
+        | Remainder::Decoded {
+            decoder: _,
+            source: _,
+        }
+        | Remainder::Unknown { inputs: _ } => None,
     }
 }
 
@@ -2929,14 +3050,24 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
                 | ValueOperation::Text(_)
                 | ValueOperation::IntProgression { nonempty: _ }
                 | ValueOperation::SplitLiteral { separator: _ }
+                | ValueOperation::Join { separator: _ }
+                | ValueOperation::DecodedMember(_)
                 | ValueOperation::SplitSegment(_)
                 | ValueOperation::Pick(_)
                 | ValueOperation::Merge { overwrite: _ }
                 | ValueOperation::SequenceParts
+                | ValueOperation::MergedParts { post_heap: _ }
+                | ValueOperation::JoinedParts {
+                    join_id: _,
+                    unknown_writes: _,
+                    input_path: _,
+                    layers: _,
+                }
                 | ValueOperation::LoopActionFree {
                     guard: _,
                     unknown_writes: _,
                     preserved_collections: _,
+                    yaml_escape_free: _,
                 }
                 | ValueOperation::Format(TextFormat::Value | TextFormat::String)
                 | ValueOperation::Numeric(_)
@@ -3478,12 +3609,22 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
         }
         | ValueOperation::IntProgression { nonempty: _ }
         | ValueOperation::SplitLiteral { separator: _ }
+        | ValueOperation::Join { separator: _ }
+        | ValueOperation::DecodedMember(_)
         | ValueOperation::Merge { overwrite: _ }
         | ValueOperation::SequenceParts
+        | ValueOperation::MergedParts { post_heap: _ }
+        | ValueOperation::JoinedParts {
+            join_id: _,
+            unknown_writes: _,
+            input_path: _,
+            layers: _,
+        }
         | ValueOperation::LoopActionFree {
             guard: _,
             unknown_writes: _,
             preserved_collections: _,
+            yaml_escape_free: _,
         } => MemberPresence::unknown(),
     }
 }
@@ -3643,6 +3784,16 @@ impl<'a> RelationshipQuery<'a, '_> {
         let Some(derivation) = origin.derivation.as_deref() else {
             return LexicalPreimage::undecided();
         };
+        self.lexical_derived_value(derivation, query, ambient, depth)
+    }
+
+    fn lexical_derived_value(
+        &mut self,
+        derivation: &'a Derivation,
+        query: &LexicalQuery,
+        ambient: &RuntimeGuard,
+        depth: usize,
+    ) -> LexicalPreimage {
         let (matched, unmatched) = match &derivation.operation {
             ValueOperation::Text(transform) => (
                 super::lexical::text_preimage(transform, &query.matched),
@@ -3672,6 +3823,8 @@ impl<'a> RelationshipQuery<'a, '_> {
             | ValueOperation::Trim
             | ValueOperation::IntProgression { nonempty: _ }
             | ValueOperation::SplitLiteral { separator: _ }
+            | ValueOperation::Join { separator: _ }
+            | ValueOperation::DecodedMember(_)
             | ValueOperation::SplitSegment(_)
             | ValueOperation::Numeric(_)
             | ValueOperation::DecodedNumber
@@ -3682,10 +3835,18 @@ impl<'a> RelationshipQuery<'a, '_> {
             | ValueOperation::Pick(_)
             | ValueOperation::Merge { overwrite: _ }
             | ValueOperation::SequenceParts
+            | ValueOperation::MergedParts { post_heap: _ }
+            | ValueOperation::JoinedParts {
+                join_id: _,
+                unknown_writes: _,
+                input_path: _,
+                layers: _,
+            }
             | ValueOperation::LoopActionFree {
                 guard: _,
                 unknown_writes: _,
                 preserved_collections: _,
+                yaml_escape_free: _,
             } => return LexicalPreimage::undecided(),
         };
         // A text transform's operand is a string: no other kind reaches its output.

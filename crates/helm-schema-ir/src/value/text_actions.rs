@@ -11,6 +11,9 @@ use super::text::TextTerm;
 use super::text_prefix::Prefix;
 use super::{Coverage, Datum, FrozenValue, Leaf, State, TextBuffer, TextPart, Value, ValueNode};
 
+const MAX_QUERY_DEPTH: usize = 96;
+const MAX_MEMO_DEPTH: usize = 64;
+
 #[derive(Clone)]
 struct TextShape {
     opener: TruthCondition,
@@ -81,14 +84,7 @@ pub(super) fn contains_with(
     undecided: bool,
 ) -> Option<Value> {
     let inputs = state.heap.arena.input_objects.borrow();
-    let mut query = Query {
-        inputs: &inputs,
-        memo: &state.heap.arena.predicate_memo,
-        remaining: 512,
-        prefix_only: false,
-        objects: ahash::AHashMap::new(),
-        strings: ahash::AHashMap::new(),
-    };
+    let mut query = Query::new(&inputs, &state.heap.arena.predicate_memo, 2048, false);
     let frozen = state.heap.freeze(value);
     let condition = if needle == "{{" {
         query.string_input(&frozen, 0).opener
@@ -119,14 +115,7 @@ pub(super) fn truth_test(value: &Value, state: &State) -> Option<Rc<super::Froze
 
 pub(super) fn string_emptiness(value: &Value, state: &State) -> TruthCondition {
     let inputs = state.heap.arena.input_objects.borrow();
-    let mut query = Query {
-        inputs: &inputs,
-        memo: &state.heap.arena.predicate_memo,
-        remaining: 512,
-        prefix_only: false,
-        objects: ahash::AHashMap::new(),
-        strings: ahash::AHashMap::new(),
-    };
+    let mut query = Query::new(&inputs, &state.heap.arena.predicate_memo, 2048, false);
     let frozen = FrozenValue::at(Rc::clone(&state.heap.version), value.clone());
     query.string(&frozen, 0).empty
 }
@@ -135,18 +124,26 @@ pub(super) fn string_emptiness(value: &Value, state: &State) -> TruthCondition {
 /// contain a Go template opener `{{`, or `None` when none can be proved within budget.
 pub(super) fn action_free_contents(value: &Value, state: &State) -> Option<Predicate> {
     let inputs = state.heap.arena.input_objects.borrow();
-    let mut query = Query {
-        inputs: &inputs,
-        memo: &state.heap.arena.predicate_memo,
-        remaining: 2048,
-        prefix_only: false,
-        objects: ahash::AHashMap::new(),
-        strings: ahash::AHashMap::new(),
-    };
+    let mut query = Query::new(&inputs, &state.heap.arena.predicate_memo, 2048, false);
     let frozen = FrozenValue::at(Rc::clone(&state.heap.version), value.clone());
     let clean = state.heap.arena.predicate_memo.normalize(
         query
-            .json(&frozen, 0, &mut BTreeSet::new())
+            .json_with_mode(&frozen, 0, &mut BTreeSet::new(), true)
+            .when_false_with_memo(&state.heap.arena.predicate_memo),
+    );
+    (clean != Predicate::False && clean.node_work(512).is_some()).then_some(clean)
+}
+
+/// A sufficient input predicate proving that no string serialized from `value` in `state` can
+/// contain a YAML escape or tag trigger (`\` or `!`), or `None` when none can be proved within
+/// budget.
+pub(super) fn yaml_escape_free_contents(value: &Value, state: &State) -> Option<Predicate> {
+    let inputs = state.heap.arena.input_objects.borrow();
+    let mut query = Query::new(&inputs, &state.heap.arena.predicate_memo, 2048, false);
+    let frozen = FrozenValue::at(Rc::clone(&state.heap.version), value.clone());
+    let clean = state.heap.arena.predicate_memo.normalize(
+        query
+            .yaml_escape_contents_with_mode(&frozen, 0, &mut BTreeSet::new(), true)
             .when_false_with_memo(&state.heap.arena.predicate_memo),
     );
     (clean != Predicate::False && clean.node_work(512).is_some()).then_some(clean)
@@ -173,7 +170,12 @@ pub(super) fn template_action_free_paths(
                     collect(item, paths);
                 }
             }
-            helm_schema_core::PredicateKind::Approximate { sound_subset, .. } => {
+            helm_schema_core::PredicateKind::Approximate {
+                marker: _,
+                paths: _,
+                role: _,
+                sound_subset,
+            } => {
                 if let Some(subset) = sound_subset {
                     collect(subset, paths);
                 }
@@ -204,14 +206,7 @@ pub(super) fn action_free_modulo_collection(
     collection: &helm_schema_core::ValuesPath,
 ) -> Option<Predicate> {
     let inputs = state.heap.arena.input_objects.borrow();
-    let mut query = Query {
-        inputs: &inputs,
-        memo: &state.heap.arena.predicate_memo,
-        remaining: 2048,
-        prefix_only: false,
-        objects: ahash::AHashMap::new(),
-        strings: ahash::AHashMap::new(),
-    };
+    let mut query = Query::new(&inputs, &state.heap.arena.predicate_memo, 2048, false);
     let mut seen = ahash::AHashMap::new();
     let target = ModuloTarget {
         heap: &state.heap.version,
@@ -250,14 +245,7 @@ pub(super) fn action_free(
     memo: &helm_schema_core::PredicateMemo,
     remaining: &mut usize,
 ) -> Predicate {
-    let mut query = Query {
-        inputs,
-        memo,
-        remaining: (*remaining).min(2048),
-        prefix_only: false,
-        objects: ahash::AHashMap::new(),
-        strings: ahash::AHashMap::new(),
-    };
+    let mut query = Query::new(inputs, memo, (*remaining).min(16_384), false);
     let initial = query.remaining;
     let condition = query.string(value, 0).opener;
     *remaining = remaining.saturating_sub(initial - query.remaining);
@@ -271,14 +259,9 @@ pub(super) fn leading_prefix(
     transforms: &[TextTransform],
     remaining: &mut usize,
 ) -> String {
-    let mut query = Query {
-        inputs: &BTreeMap::default(),
-        memo: &PredicateMemo::default(),
-        remaining: *remaining,
-        prefix_only: true,
-        objects: ahash::AHashMap::new(),
-        strings: ahash::AHashMap::new(),
-    };
+    let inputs = BTreeMap::default();
+    let memo = PredicateMemo::default();
+    let mut query = Query::new(&inputs, &memo, *remaining, true);
     let prefix = query.string(value, 0).prefix;
     *remaining = query.remaining;
     edited_leading(prefix, transforms)
@@ -302,14 +285,9 @@ pub(super) fn prefix(
     transforms: &[TextTransform],
     remaining: &mut usize,
 ) -> String {
-    let mut query = Query {
-        inputs: &BTreeMap::default(),
-        memo: &PredicateMemo::default(),
-        remaining: *remaining,
-        prefix_only: true,
-        objects: ahash::AHashMap::new(),
-        strings: ahash::AHashMap::new(),
-    };
+    let inputs = BTreeMap::default();
+    let memo = PredicateMemo::default();
+    let mut query = Query::new(&inputs, &memo, *remaining, true);
     let mut prefix = query.string(value, 0).prefix;
     for transform in transforms {
         prefix = prefix.map(|prefix| prefix.edited(transform));
@@ -334,21 +312,154 @@ struct ModuloTarget<'a> {
     collection: &'a helm_schema_core::ValuesPath,
 }
 
+type YamlEscapeMemo = ahash::AHashMap<
+    (*const ValueNode, *const super::HeapVersion),
+    (Rc<ValueNode>, Rc<super::HeapVersion>, TruthCondition),
+>;
+
+type DecodedOpenerMemo = ahash::AHashMap<
+    (
+        super::relationship::Decoder,
+        *const ValueNode,
+        *const super::HeapVersion,
+    ),
+    (Rc<ValueNode>, Rc<super::HeapVersion>, TruthCondition),
+>;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum ContentsMode {
+    Action {
+        bytes_as_text: bool,
+    },
+    YamlEscape {
+        strict_flow_stable: bool,
+        bytes_as_text: bool,
+    },
+    Marker,
+}
+
+type ContentObjectMemo = ahash::AHashMap<
+    (
+        *const super::HeapVersion,
+        *const super::HeapVersion,
+        ContentsMode,
+        super::ObjectId,
+    ),
+    (
+        Rc<super::HeapVersion>,
+        Rc<super::HeapVersion>,
+        TruthCondition,
+    ),
+>;
+
+type CoveredContentKey = (
+    *const ValueNode,
+    *const super::HeapVersion,
+    *const super::HeapVersion,
+    bool,
+    ContentsMode,
+    Box<[String]>,
+);
+
+type CoveredContentEntry = (
+    Rc<ValueNode>,
+    Rc<super::HeapVersion>,
+    Rc<super::HeapVersion>,
+    TruthCondition,
+);
+
+type UnchangedPathMemo = ahash::AHashMap<
+    (*const super::HeapVersion, helm_schema_core::ValuesPath),
+    (Rc<super::HeapVersion>, bool),
+>;
+
+type BufferShapeMemo = ahash::AHashMap<(*const TextBuffer, bool), (Rc<TextBuffer>, TextShape)>;
+type RepeatShapeMemo =
+    ahash::AHashMap<(*const super::RepeatedOutput, bool), (Rc<super::RepeatedOutput>, TextShape)>;
+type YamlBufferMemo = ahash::AHashMap<*const TextBuffer, (Rc<TextBuffer>, TruthCondition)>;
+type YamlRepeatMemo =
+    ahash::AHashMap<*const super::RepeatedOutput, (Rc<super::RepeatedOutput>, TruthCondition)>;
+type MarkerMemo = ahash::AHashMap<
+    (*const ValueNode, *const super::HeapVersion, bool),
+    (Rc<ValueNode>, Rc<super::HeapVersion>, TruthCondition),
+>;
+type ContentValueMemo = ahash::AHashMap<
+    (
+        *const ValueNode,
+        *const super::HeapVersion,
+        *const super::HeapVersion,
+        ContentsMode,
+    ),
+    CoveredContentEntry,
+>;
+
 struct Query<'a> {
     inputs: &'a std::collections::BTreeMap<helm_schema_core::ValuesPath, super::InputBacking>,
     memo: &'a helm_schema_core::PredicateMemo,
     remaining: usize,
     prefix_only: bool,
-    /// Whether each object's serialized contents hold an opener, by heap version and object:
-    /// merge layers and choices reach one object along many paths.
-    objects: ahash::AHashMap<(*const super::HeapVersion, super::ObjectId), TruthCondition>,
+    /// Per-object content-walk memo keyed by `(read heap, live heap, mode, object)` with owned
+    /// `Rc` handles so heap addresses cannot be reused while memoized.
+    content_objects: ContentObjectMemo,
     /// Memoized text shapes by `(value node, heap version, formatted)` with owned `Rc` handles
     /// so shared DAG branches (e.g. repeated `tpl`/`Select`/`Capture` subtrees) are evaluated once
     /// without pointer reuse.
     strings: StringShapeMemo,
+    /// Memoized YAML escape/tag trigger conditions by `(value node, heap version)`.
+    yaml_escapes: YamlEscapeMemo,
+    /// Memoized decoded-text opener checks by `(decoder, source node, source heap)`.
+    decoded_openers: DecodedOpenerMemo,
+    /// Memoized `ContentsFact::covered` results across shared merge layers with excluded keys.
+    covered_contents: ahash::AHashMap<CoveredContentKey, CoveredContentEntry>,
+    /// Memoized `original_unchanged` checks by `(heap version, path)` with owned `Rc` handles.
+    unchanged_paths: UnchangedPathMemo,
+    /// Memoized `TextBuffer` shapes across shared `Select`/`Capture` DAG nodes.
+    buffers: BufferShapeMemo,
+    /// Memoized `RepeatedOutput` shapes across shared `Repeat` DAG nodes.
+    repeats: RepeatShapeMemo,
+    /// Memoized YAML escape checks over shared `TextBuffer` DAG nodes.
+    yaml_buffers: YamlBufferMemo,
+    /// Memoized YAML escape checks over shared `RepeatedOutput` DAG nodes.
+    yaml_repeats: YamlRepeatMemo,
+    /// Memoized `<no value>` marker checks by `(value node, heap version, strict_string)`.
+    markers: MarkerMemo,
+    /// Memoized `ContentsFact` value walks when `active` and `excluded` are empty.
+    content_values: ContentValueMemo,
+    /// Memoized `<no value>` marker checks over shared `TextBuffer` DAG nodes.
+    marker_buffers: YamlBufferMemo,
+    /// Cycle hits encountered during `json_query` walks; gates `remember_value` when `active` is
+    /// non-empty.
+    cycle_hits: usize,
 }
 
-impl Query<'_> {
+impl<'a> Query<'a> {
+    fn new(
+        inputs: &'a std::collections::BTreeMap<helm_schema_core::ValuesPath, super::InputBacking>,
+        memo: &'a helm_schema_core::PredicateMemo,
+        remaining: usize,
+        prefix_only: bool,
+    ) -> Self {
+        Self {
+            inputs,
+            memo,
+            remaining,
+            prefix_only,
+            content_objects: ahash::AHashMap::new(),
+            strings: ahash::AHashMap::new(),
+            yaml_escapes: ahash::AHashMap::new(),
+            decoded_openers: ahash::AHashMap::new(),
+            covered_contents: ahash::AHashMap::new(),
+            unchanged_paths: ahash::AHashMap::new(),
+            buffers: ahash::AHashMap::new(),
+            repeats: ahash::AHashMap::new(),
+            yaml_buffers: ahash::AHashMap::new(),
+            yaml_repeats: ahash::AHashMap::new(),
+            markers: ahash::AHashMap::new(),
+            content_values: ahash::AHashMap::new(),
+            marker_buffers: ahash::AHashMap::new(),
+            cycle_hits: 0,
+        }
+    }
     fn literal(&self, text: &str) -> TextShape {
         let mut shape = TextShape::literal(text);
         if self.prefix_only {
@@ -424,7 +535,7 @@ impl Query<'_> {
     }
 
     fn charge(&mut self, depth: usize) -> bool {
-        if !self.prefix_only && depth >= 64 || self.remaining == 0 {
+        if !self.prefix_only && depth >= MAX_QUERY_DEPTH || self.remaining == 0 {
             return false;
         }
         self.remaining -= 1;
@@ -439,16 +550,8 @@ impl Query<'_> {
         TruthCondition::any_with_memo(conditions, self.memo)
     }
 
-    fn choose(
-        &self,
-        decision: &super::FrozenTest,
-        yes: TruthCondition,
-        no: TruthCondition,
-    ) -> TruthCondition {
-        if yes == no {
-            return yes;
-        }
-        let selected = match decision.coverage {
+    fn decision_condition(&self, decision: &super::FrozenTest) -> TruthCondition {
+        match decision.coverage {
             // Opaque raw choices do not certify their fields; runtime projections do.
             Coverage::Partial if decision.runtime.is_none() => TruthCondition::Unknown,
             Coverage::Exact | Coverage::Partial | Coverage::CertifiedPartial => {
@@ -459,10 +562,55 @@ impl Query<'_> {
                     self.memo,
                 )
             }
-        };
+        }
+    }
+
+    fn choose(
+        &self,
+        decision: &super::FrozenTest,
+        yes: TruthCondition,
+        no: TruthCondition,
+    ) -> TruthCondition {
+        if yes == no {
+            return yes;
+        }
+        let selected = self.decision_condition(decision);
+        let selected_neg = selected.negated_with_memo(self.memo);
+        self.choose_selected(&selected, &selected_neg, yes, no)
+    }
+
+    fn choose_selected(
+        &self,
+        selected: &TruthCondition,
+        selected_neg: &TruthCondition,
+        yes: TruthCondition,
+        no: TruthCondition,
+    ) -> TruthCondition {
+        if yes == no {
+            return yes;
+        }
+        if yes.when_true() == Predicate::False && no.when_true() == Predicate::False {
+            let y_false = yes.when_false_with_memo(self.memo);
+            let n_false = no.when_false_with_memo(self.memo);
+            if y_false == Predicate::False && n_false == Predicate::False {
+                return TruthCondition::Unknown;
+            }
+            let s_true = selected.when_true();
+            let s_false = selected.when_false_with_memo(self.memo);
+            let when_false = Predicate::all(vec![
+                Predicate::Or(vec![s_false, y_false]),
+                Predicate::Or(vec![s_true, n_false]),
+            ]);
+            return TruthCondition::from_subsets_with_memo(
+                Predicate::False,
+                when_false,
+                false,
+                self.memo,
+            );
+        }
         self.any([
             self.all([selected.clone(), yes]),
-            self.all([selected.negated_with_memo(self.memo), no]),
+            self.all([selected_neg.clone(), no]),
         ])
     }
 
@@ -483,12 +631,29 @@ impl Query<'_> {
             empty: no_empty,
             prefix: _,
         } = no;
+        if yes_opener == no_opener
+            && yes_brace == no_brace
+            && yes_starts == no_starts
+            && yes_ends == no_ends
+            && yes_empty == no_empty
+        {
+            return TextShape {
+                opener: yes_opener,
+                brace: yes_brace,
+                starts: yes_starts,
+                ends: yes_ends,
+                empty: yes_empty,
+                prefix: None,
+            };
+        }
+        let selected = self.decision_condition(decision);
+        let selected_neg = selected.negated_with_memo(self.memo);
         TextShape {
-            opener: self.choose(decision, yes_opener, no_opener),
-            brace: self.choose(decision, yes_brace, no_brace),
-            starts: self.choose(decision, yes_starts, no_starts),
-            ends: self.choose(decision, yes_ends, no_ends),
-            empty: self.choose(decision, yes_empty, no_empty),
+            opener: self.choose_selected(&selected, &selected_neg, yes_opener, no_opener),
+            brace: self.choose_selected(&selected, &selected_neg, yes_brace, no_brace),
+            starts: self.choose_selected(&selected, &selected_neg, yes_starts, no_starts),
+            ends: self.choose_selected(&selected, &selected_neg, yes_ends, no_ends),
+            empty: self.choose_selected(&selected, &selected_neg, yes_empty, no_empty),
             prefix: None,
         }
     }
@@ -537,7 +702,14 @@ impl Query<'_> {
             if !self.charge(depth) {
                 return TextShape::unknown();
             }
-            let shape = if let Some(contents) = self.selected_contents(frozen, depth) {
+            let shape = if let Some(contents) = self.selected_member_contents(
+                frozen,
+                ContentsMode::Action {
+                    bytes_as_text: true,
+                },
+                depth,
+                &mut BTreeSet::new(),
+            ) {
                 TextShape {
                     opener: contents,
                     ..TextShape::unknown()
@@ -545,7 +717,7 @@ impl Query<'_> {
             } else {
                 self.string_node(frozen, depth)
             };
-            if self.remaining > 0 && depth < 48 {
+            if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
                 self.strings.insert(
                     key,
                     (
@@ -560,7 +732,14 @@ impl Query<'_> {
         if !self.charge(depth) {
             return TextShape::unknown();
         }
-        if let Some(contents) = self.selected_contents(frozen, depth) {
+        if let Some(contents) = self.selected_member_contents(
+            frozen,
+            ContentsMode::Action {
+                bytes_as_text: true,
+            },
+            depth,
+            &mut BTreeSet::new(),
+        ) {
             return TextShape {
                 opener: contents,
                 ..TextShape::unknown()
@@ -582,8 +761,11 @@ impl Query<'_> {
             let no = self.string(&FrozenValue::at(Rc::clone(heap), no.clone()), depth + 1);
             return self.select(decision, yes, no);
         }
-        if let Some(derivation) = value.operation_preimage()
-            && let Some(shape) = self.derived_string(derivation, depth)
+        let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
+            return TextShape::unknown();
+        };
+        if let Some(derivation) = &origin.derivation
+            && let Some(shape) = self.derived_string(derivation, datum, heap, depth)
         {
             return if self.prefix_only {
                 shape
@@ -591,9 +773,6 @@ impl Query<'_> {
                 refine_with_leaf_domain(value, shape)
             };
         }
-        let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
-            return TextShape::unknown();
-        };
         if let Some(shape) = self.loop_action_free_shape(datum, origin, heap, depth) {
             return shape;
         }
@@ -645,15 +824,7 @@ impl Query<'_> {
                 content: _,
             }
             | Datum::Unknown(_)
-            | Datum::Map { view: _, target: _ } => {
-                if frozen.go_type() == super::kinds::GoType::String {
-                    value
-                        .identity()
-                        .map_or_else(TextShape::unknown, input_shape)
-                } else {
-                    TextShape::unknown()
-                }
-            }
+            | Datum::Map { view: _, target: _ } => self.string_leaf_with_member(frozen, depth),
 
             Datum::Sequence(_)
             | Datum::Strings(_)
@@ -664,9 +835,38 @@ impl Query<'_> {
         }
     }
 
+    fn string_leaf_with_member(&mut self, frozen: &FrozenValue, depth: usize) -> TextShape {
+        let mut shape = if frozen.go_type() == super::kinds::GoType::String {
+            frozen
+                .value
+                .identity()
+                .map_or_else(TextShape::unknown, input_shape)
+        } else {
+            TextShape::unknown()
+        };
+        if !self.prefix_only
+            && let Some(contents) = self.selected_member_contents(
+                frozen,
+                ContentsMode::Action {
+                    bytes_as_text: true,
+                },
+                depth,
+                &mut BTreeSet::new(),
+            )
+        {
+            let clean = contents.when_false_with_memo(self.memo);
+            if clean != Predicate::False {
+                shape.opener = add_false_subset(shape.opener, clean, self.memo);
+            }
+        }
+        shape
+    }
+
     fn derived_string(
         &mut self,
         derivation: &super::relationship::Derivation,
+        datum: &Datum,
+        live_heap: &Rc<super::HeapVersion>,
         depth: usize,
     ) -> Option<TextShape> {
         match &derivation.operation {
@@ -698,6 +898,36 @@ impl Query<'_> {
             | ValueOperation::Descriptor { kind_only: _ } => {
                 return Some(TextShape::literal("number"));
             }
+            ValueOperation::Join { separator } => {
+                if self.prefix_only || separator.contains('{') || separator.is_empty() {
+                    return Some(TextShape::unknown());
+                }
+                let contents =
+                    self.json_with_mode(&derivation.source, depth + 1, &mut BTreeSet::new(), true);
+                return Some(TextShape {
+                    opener: self.only_false(&contents),
+                    ..TextShape::unknown()
+                });
+            }
+            ValueOperation::DecodedMember(decoder) => {
+                if self.prefix_only {
+                    return Some(TextShape::unknown());
+                }
+                let opener = self.decoded_member_opener(
+                    (*decoder, &derivation.source),
+                    (datum, live_heap),
+                    true,
+                    depth + 1,
+                    &mut BTreeSet::new(),
+                );
+                return Some(TextShape {
+                    opener,
+                    ..TextShape::unknown()
+                });
+            }
+            ValueOperation::Member(key) if key.is_empty() => {
+                return Some(self.empty_key_member_shape(&derivation.source));
+            }
             ValueOperation::Copy
             | ValueOperation::Capability { decision: _ }
             | ValueOperation::Length { nonempty: _ }
@@ -714,13 +944,46 @@ impl Query<'_> {
             | ValueOperation::Pick(_)
             | ValueOperation::Merge { overwrite: _ }
             | ValueOperation::SequenceParts
+            | ValueOperation::MergedParts { post_heap: _ }
+            | ValueOperation::JoinedParts {
+                join_id: _,
+                unknown_writes: _,
+                input_path: _,
+                layers: _,
+            }
             | ValueOperation::LoopActionFree {
                 guard: _,
+                yaml_escape_free: _,
                 unknown_writes: _,
                 preserved_collections: _,
             } => {}
         }
         None
+    }
+
+    fn empty_key_member_shape(&mut self, source: &FrozenValue) -> TextShape {
+        if self.prefix_only {
+            return TextShape::unknown();
+        }
+        if self.original_input(source)
+            && let Some(path) = source.value.identity()
+        {
+            let missing = Predicate::from(Guard::NotHasKey {
+                path: path.clone(),
+                key: String::new(),
+            });
+            let no_brace =
+                TruthCondition::from_subsets_with_memo(Predicate::False, missing, false, self.memo);
+            return TextShape {
+                opener: no_brace.clone(),
+                brace: no_brace.clone(),
+                starts: no_brace.clone(),
+                ends: no_brace,
+                empty: TruthCondition::Unknown,
+                prefix: None,
+            };
+        }
+        TextShape::unknown()
     }
 
     fn truncated_opener(
@@ -789,7 +1052,7 @@ impl Query<'_> {
             return cached.clone();
         }
         let shape = self.formatted_uncached(source, depth);
-        if self.remaining > 0 && depth < 48 {
+        if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
             self.strings.insert(
                 key,
                 (
@@ -827,9 +1090,10 @@ impl Query<'_> {
                 })
             )
         {
-            shape.opener = self.json(source, depth, &mut BTreeSet::new());
+            shape.opener = self.json_with_mode(source, depth, &mut BTreeSet::new(), true);
         }
         match source.go_type() {
+            super::kinds::GoType::Slice if !is_known_non_byte_slice(&source.value) => {}
             super::kinds::GoType::Map
             | super::kinds::GoType::Slice
             | super::kinds::GoType::Bool
@@ -838,7 +1102,7 @@ impl Query<'_> {
             | super::kinds::GoType::Int64
             | super::kinds::GoType::Uint64
             | super::kinds::GoType::Float64 => {
-                // Go `fmt.Sprint` formats maps as `map[...]`, slices as `[...]`, nil as
+                // Go `fmt.Sprint` formats maps as `map[...]`, non-byte slices as `[...]`, nil as
                 // `<no value>`, and booleans/numbers as literals: none starts or ends with `{`.
                 shape.starts = truth(false);
                 shape.ends = truth(false);
@@ -1043,7 +1307,7 @@ impl Query<'_> {
                         text
                     });
                 }
-                let mut shape = self.buffer(graph, depth + 1, *strip_marker);
+                let mut shape = self.buffer_rc(graph, depth + 1, *strip_marker);
                 if self.prefix_only {
                     if *strip_marker {
                         shape.prefix = shape.prefix.map(Prefix::strip_marker);
@@ -1097,11 +1361,19 @@ impl Query<'_> {
                     );
                 }
             }
-            // A template program with no `{{` action opener renders verbatim, so its
-            // output cannot contain `{{` (and cannot contain `{` when the source has none).
+            // Helm's `tpl` strips literal `<no value>` from its rendered output
+            // (`pkg/engine/engine.go:191-192`), so an action-free source renders verbatim only
+            // when it is also marker-free (or has no `{` at all, so deletion cannot form `{{`).
             let source_no_opener = source_shape.opener.when_false_with_memo(self.memo);
-            shape.opener = add_false_subset(shape.opener, source_no_opener, self.memo);
+            let source_no_marker = self
+                .has_marker(source, depth + 1, true)
+                .when_false_with_memo(self.memo);
             let source_no_brace = source_shape.brace.when_false_with_memo(self.memo);
+            let source_verbatim_no_opener = self.memo.normalize(Predicate::Or(vec![
+                source_no_brace.clone(),
+                Predicate::all(vec![source_no_opener, source_no_marker]),
+            ]));
+            shape.opener = add_false_subset(shape.opener, source_verbatim_no_opener, self.memo);
             if source_no_brace != Predicate::False {
                 shape.brace = add_false_subset(shape.brace, source_no_brace.clone(), self.memo);
                 shape.starts = add_false_subset(shape.starts, source_no_brace.clone(), self.memo);
@@ -1129,7 +1401,33 @@ impl Query<'_> {
         shape
     }
 
-    fn selected_contents(&mut self, value: &FrozenValue, depth: usize) -> Option<TruthCondition> {
+    fn contents_with_mode(
+        &mut self,
+        frozen: &FrozenValue,
+        mode: ContentsMode,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> TruthCondition {
+        super::json_query::value(
+            &frozen.value,
+            &super::json_query::HeapRef::Shared(&frozen.heap),
+            depth,
+            active,
+            &mut ContentsFact {
+                query: self,
+                live_heap: &frozen.heap,
+                mode,
+            },
+        )
+    }
+
+    fn selected_member_contents(
+        &mut self,
+        value: &FrozenValue,
+        mode: ContentsMode,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> Option<TruthCondition> {
         let mut current = value;
         let mut depth = depth;
         while let Some(derivation) = current.value.operation_preimage() {
@@ -1152,11 +1450,16 @@ impl Query<'_> {
                                 super::heap_snapshot::MemberRead::Contents,
                             )
                         {
+                            let pattern = match mode {
+                                ContentsMode::Action { .. } => ValuePattern::TemplateActionFree,
+                                ContentsMode::YamlEscape { .. } => ValuePattern::YamlFlowStable,
+                                ContentsMode::Marker => ValuePattern::MarkerFree,
+                            };
                             let clean = Predicate::Or(vec![
                                 Predicate::from(Guard::Absent { path: path.clone() }),
                                 Predicate::from(Guard::MatchesValue {
                                     path: path.clone(),
-                                    pattern: ValuePattern::TemplateActionFree.into(),
+                                    pattern: pattern.into(),
                                 }),
                             ]);
                             return Some(TruthCondition::from_subsets_with_memo(
@@ -1167,8 +1470,10 @@ impl Query<'_> {
                             ));
                         }
                     }
-                    let present = FrozenValue::at(Rc::clone(&value.heap), source.value.clone());
-                    let contents = self.json(&present, depth + 1, &mut BTreeSet::new());
+                    if !self.frozen_subtree_unchanged(source, &value.heap) {
+                        return None;
+                    }
+                    let contents = self.contents_with_mode(source, mode, depth + 1, active);
                     let clean = contents.when_false_with_memo(self.memo);
                     if clean != Predicate::False {
                         return Some(TruthCondition::from_subsets_with_memo(
@@ -1186,17 +1491,181 @@ impl Query<'_> {
         None
     }
 
+    fn frozen_subtree_unchanged(
+        &mut self,
+        source: &FrozenValue,
+        live_heap: &Rc<super::HeapVersion>,
+    ) -> bool {
+        let initial = super::heap::values_reach(std::iter::once(&source.value));
+        self.reach_unchanged(initial, &source.heap, live_heap, None)
+    }
+
+    fn reach_unchanged(
+        &mut self,
+        initial: super::Reach,
+        old_heap: &Rc<super::HeapVersion>,
+        live_heap: &Rc<super::HeapVersion>,
+        join_id: Option<super::SnapshotId>,
+    ) -> bool {
+        if Rc::ptr_eq(old_heap, live_heap) {
+            return true;
+        }
+        if old_heap.unbounded_writes != live_heap.unbounded_writes {
+            return false;
+        }
+        let super::Reach::Bounded(initial) = initial else {
+            return false;
+        };
+        let mut pending: Vec<super::ObjectId> = initial.objects.iter().cloned().collect();
+        let mut seen: BTreeSet<super::ObjectId> = initial.objects.iter().cloned().collect();
+        let mut inputs: BTreeSet<helm_schema_core::ValuesPath> =
+            initial.inputs.iter().cloned().collect();
+        while let Some(id) = pending.pop() {
+            if !self.charge(0) {
+                return false;
+            }
+            match (old_heap.object(&id), live_heap.object(&id)) {
+                (None, None) => {
+                    let Some(path) = old_heap.input_paths.get(&id) else {
+                        return false;
+                    };
+                    inputs.insert(path.clone());
+                }
+                (Some(old_obj), Some(new_obj)) => {
+                    if old_obj.revision != new_obj.revision && Some(new_obj.revision) != join_id {
+                        return false;
+                    }
+                    if let Some(path) = old_heap.input_paths.get(&id) {
+                        inputs.insert(path.clone());
+                    }
+                    let has_lazy_children = super::layers::has_lazy_copy_children(&old_obj.data)
+                        || super::layers::has_lazy_copy_children(&new_obj.data);
+                    if !super::layers::compare_copy_children(
+                        &id,
+                        has_lazy_children,
+                        (old_heap, live_heap),
+                        (&mut seen, &mut pending),
+                        || self.charge(0),
+                    ) {
+                        return false;
+                    }
+                    let super::Reach::Bounded(child_reach) = super::heap::data_reach(&old_obj.data)
+                    else {
+                        return false;
+                    };
+                    inputs.extend(child_reach.inputs.iter().cloned());
+                    for next in &child_reach.objects {
+                        if seen.insert(next.clone()) {
+                            pending.push(next.clone());
+                        }
+                    }
+                }
+                (Some(_), None) | (None, Some(_)) => return false,
+            }
+        }
+        for path in &inputs {
+            if live_heap.input_members_changed_since(path, old_heap) {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn transitive_reach_at(
+        &mut self,
+        initial: super::Reach,
+        heap: &Rc<super::HeapVersion>,
+    ) -> Option<(
+        BTreeSet<super::ObjectId>,
+        BTreeSet<helm_schema_core::ValuesPath>,
+    )> {
+        let super::Reach::Bounded(initial) = initial else {
+            return None;
+        };
+        let mut pending: Vec<super::ObjectId> = initial.objects.iter().cloned().collect();
+        let mut seen: BTreeSet<super::ObjectId> = initial.objects.iter().cloned().collect();
+        let mut inputs: BTreeSet<helm_schema_core::ValuesPath> =
+            initial.inputs.iter().cloned().collect();
+        while let Some(id) = pending.pop() {
+            if !self.charge(0) {
+                return None;
+            }
+            if let Some(path) = heap.input_paths.get(&id) {
+                inputs.insert(path.clone());
+            }
+            let Some(obj) = heap.object(&id) else {
+                heap.input_paths.get(&id)?;
+                continue;
+            };
+            if !super::layers::push_allocated_copy_children(
+                &id,
+                &obj.data,
+                heap,
+                (&mut seen, &mut pending),
+                || self.charge(0),
+            ) {
+                return None;
+            }
+            let super::Reach::Bounded(child_reach) = super::heap::data_reach(&obj.data) else {
+                return None;
+            };
+            inputs.extend(child_reach.inputs.iter().cloned());
+            for next in &child_reach.objects {
+                if seen.insert(next.clone()) {
+                    pending.push(next.clone());
+                }
+            }
+        }
+        Some((seen, inputs))
+    }
+
     fn original_path_unchanged(
         &mut self,
         path: &helm_schema_core::ValuesPath,
-        heap: &super::HeapVersion,
+        heap: &Rc<super::HeapVersion>,
     ) -> bool {
+        let key = (Rc::as_ptr(heap), path.clone());
+        if let Some((_, cached)) = self.unchanged_paths.get(&key) {
+            return *cached;
+        }
         let inputs = self.inputs;
         let mut query =
             super::relationship::RelationshipQuery::new(inputs, self.memo, self.remaining);
         let unchanged = query.original_unchanged(path, heap);
         self.remaining = self.remaining.saturating_sub(query.work());
+        if self.remaining > 0 {
+            self.unchanged_paths
+                .insert(key, (Rc::clone(heap), unchanged));
+        }
         unchanged
+    }
+
+    fn original_path_or_member_unchanged(
+        &mut self,
+        path: &helm_schema_core::ValuesPath,
+        heap: &Rc<super::HeapVersion>,
+    ) -> bool {
+        if !path
+            .segments()
+            .any(helm_schema_core::Segment::is_each_member)
+        {
+            let mut member = path.clone();
+            member.push_each_member();
+            return self.original_path_unchanged(path, heap)
+                && !heap.member_input_may_be_written(
+                    &member,
+                    super::heap_snapshot::MemberRead::Contents,
+                );
+        }
+        let prefix = super::heap::literal_prefix(path);
+        if prefix.segments().next().is_none() {
+            return false;
+        }
+        let mut member = prefix.clone();
+        member.push_each_member();
+        self.original_path_unchanged(&prefix, heap)
+            && !heap
+                .member_input_may_be_written(&member, super::heap_snapshot::MemberRead::Contents)
     }
 
     fn loop_action_free_shape(
@@ -1212,6 +1681,7 @@ impl Query<'_> {
         let derivation = origin.derivation.as_ref()?;
         let ValueOperation::LoopActionFree {
             guard,
+            yaml_escape_free: _,
             unknown_writes,
             preserved_collections: _,
         } = &derivation.operation
@@ -1221,7 +1691,16 @@ impl Query<'_> {
         if heap.unknown_writes != *unknown_writes {
             return None;
         }
-        let clean = self.loop_action_free_guard(guard, datum, heap, depth)?;
+        let clean = self.loop_contents_free_guard(
+            guard,
+            datum,
+            heap,
+            ContentsMode::Action {
+                bytes_as_text: true,
+            },
+            depth,
+            &mut BTreeSet::new(),
+        )?;
         Some(TextShape {
             opener: TruthCondition::from_subsets_with_memo(
                 Predicate::False,
@@ -1233,12 +1712,14 @@ impl Query<'_> {
         })
     }
 
-    fn loop_action_free_guard(
+    fn loop_contents_free_guard(
         &mut self,
         guard: &Predicate,
         datum: &Datum,
         heap: &Rc<super::HeapVersion>,
+        mode: ContentsMode,
         depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
     ) -> Option<Predicate> {
         let Datum::Unknown(super::UnknownValue { types: _, aliases }) = datum else {
             return None;
@@ -1251,33 +1732,37 @@ impl Query<'_> {
         }
         let paths = guard.value_paths();
         for path in reach.inputs.iter().chain(paths.iter()) {
-            let mut member = path.clone();
-            member.push_each_member();
-            if !self.original_path_unchanged(path, heap)
-                || heap.member_input_may_be_written(
-                    &member,
-                    super::heap_snapshot::MemberRead::Contents,
-                )
-            {
+            if !self.original_path_or_member_unchanged(path, heap) {
                 return None;
             }
         }
         let mut guards = vec![guard.clone()];
         for object in &reach.objects {
+            if active.contains(object) {
+                self.cycle_hits += 1;
+                continue;
+            }
             let storage = heap.object(object)?;
             let live = match &storage.data {
-                super::ObjectData::Map { .. } => Value::leaf(Datum::Map {
+                super::ObjectData::Map {
+                    fields: _,
+                    remainder: _,
+                } => Value::leaf(Datum::Map {
                     view: super::MapType::Interface,
                     target: Some(object.clone()),
                 }),
                 super::ObjectData::Strings(slots) => Value::sequence(slots.clone()),
-                super::ObjectData::Widened { .. } | super::ObjectData::Opaque { .. } => {
+                super::ObjectData::Widened {
+                    inputs: _,
+                    reachable: _,
+                }
+                | super::ObjectData::Opaque { reachable: _ } => {
                     return None;
                 }
             };
             let frozen = FrozenValue::at(Rc::clone(heap), live);
             let clean = self
-                .json(&frozen, depth + 1, &mut BTreeSet::new())
+                .contents_with_mode(&frozen, mode, depth + 1, active)
                 .when_false_with_memo(self.memo);
             if clean == Predicate::False {
                 return None;
@@ -1300,7 +1785,7 @@ impl Query<'_> {
             return cached.clone();
         }
         let result = self.modulo_collection_uncached(value, target, depth, seen);
-        if self.remaining > 0 && depth < 48 {
+        if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
             seen.insert(
                 key,
                 (
@@ -1386,7 +1871,7 @@ impl Query<'_> {
     ) -> Option<Predicate> {
         let frozen = FrozenValue::at(Rc::clone(target.heap), value.clone());
         let clean = self
-            .json(&frozen, depth + 1, &mut BTreeSet::new())
+            .json_with_mode(&frozen, depth + 1, &mut BTreeSet::new(), true)
             .when_false_with_memo(self.memo);
         let normalized = self.memo.normalize(clean);
         (normalized != Predicate::False
@@ -1414,24 +1899,41 @@ impl Query<'_> {
                 depth + 1,
                 seen,
             )),
-            ValueOperation::Copy => std::ops::ControlFlow::Break(self.modulo_collection(
-                &derivation.source.value,
-                ModuloTarget {
-                    heap: &derivation.source.heap,
-                    collection,
-                },
-                depth + 1,
-                seen,
-            )),
+            ValueOperation::Copy => {
+                let mut copy_budget = 64_usize;
+                let value = Value::leaf(datum.clone());
+                if !copy_value_unchanged(&value, &derivation.source.heap, heap, &mut copy_budget) {
+                    return std::ops::ControlFlow::Continue(());
+                }
+                std::ops::ControlFlow::Break(self.modulo_collection(
+                    &derivation.source.value,
+                    ModuloTarget {
+                        heap: &derivation.source.heap,
+                        collection,
+                    },
+                    depth + 1,
+                    seen,
+                ))
+            }
             ValueOperation::LoopActionFree {
                 guard: _,
+                yaml_escape_free: _,
                 unknown_writes,
                 preserved_collections,
             } if heap.unknown_writes == *unknown_writes
                 && let Some(rest) = preserved_collections.get(collection) =>
             {
                 let combined = self
-                    .loop_action_free_guard(rest, datum, heap, depth)
+                    .loop_contents_free_guard(
+                        rest,
+                        datum,
+                        heap,
+                        ContentsMode::Action {
+                            bytes_as_text: true,
+                        },
+                        depth,
+                        &mut BTreeSet::new(),
+                    )
                     .filter(|predicate| {
                         !predicate
                             .value_paths()
@@ -1486,7 +1988,10 @@ impl Query<'_> {
                         super::SequenceStorage::Bytes {
                             content: _,
                             values: _,
-                        } => Some(Predicate::True),
+                        } => sequence
+                            .byte_slice()
+                            .is_some_and(|bytes| !bytes.windows(2).any(|window| window == b"{{"))
+                            .then_some(Predicate::True),
                         super::SequenceStorage::Interfaces { values: items } => {
                             let end = sequence
                                 .start
@@ -1595,6 +2100,21 @@ impl Query<'_> {
         shape
     }
 
+    fn buffer_rc(&mut self, graph: &Rc<TextBuffer>, depth: usize, strip_marker: bool) -> TextShape {
+        if !self.prefix_only {
+            let key = (Rc::as_ptr(graph), strip_marker);
+            if let Some((_, cached)) = self.buffers.get(&key) {
+                return cached.clone();
+            }
+            let shape = self.buffer(graph, depth, strip_marker);
+            if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
+                self.buffers.insert(key, (Rc::clone(graph), shape.clone()));
+            }
+            return shape;
+        }
+        self.buffer(graph, depth, strip_marker)
+    }
+
     fn buffer(&mut self, graph: &TextBuffer, depth: usize, strip_marker: bool) -> TextShape {
         if !self.prefix_only && !self.charge(depth) {
             return TextShape::unknown();
@@ -1619,11 +2139,12 @@ impl Query<'_> {
                     if self.prefix_only {
                         return self.concatenate(shape, TextShape::unknown());
                     }
-                    let yes = self.buffer(yes, depth + 1, strip_marker);
-                    let no = self.buffer(no, depth + 1, strip_marker);
+                    let yes = self.buffer_rc(yes, depth + 1, strip_marker);
+                    let no = self.buffer_rc(no, depth + 1, strip_marker);
                     self.select(decision, yes, no)
                 }
-                TextPart::Unknown(_) | TextPart::Repeat(_) => TextShape::unknown(),
+                TextPart::Repeat(repeat) => self.repeat_shape(repeat, depth + 1, strip_marker),
+                TextPart::Unknown(_) => TextShape::unknown(),
             };
             shape = self.concatenate(shape, next);
             if self.prefix_only && shape.prefix.as_ref().is_none_or(|prefix| !prefix.complete) {
@@ -1633,22 +2154,1588 @@ impl Query<'_> {
         shape
     }
 
+    fn repeat_shape(
+        &mut self,
+        repeat: &Rc<super::RepeatedOutput>,
+        depth: usize,
+        strip_marker: bool,
+    ) -> TextShape {
+        if self.prefix_only {
+            return TextShape::unknown();
+        }
+        let key = (Rc::as_ptr(repeat), strip_marker);
+        if let Some((_, cached)) = self.repeats.get(&key) {
+            return cached.clone();
+        }
+        let shape = self.repeat_shape_uncached(repeat, depth, strip_marker);
+        if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
+            self.repeats.insert(key, (Rc::clone(repeat), shape.clone()));
+        }
+        shape
+    }
+
+    fn repeat_shape_uncached(
+        &mut self,
+        repeat: &super::RepeatedOutput,
+        depth: usize,
+        strip_marker: bool,
+    ) -> TextShape {
+        if repeat.bodies.is_empty() && repeat.breaks.is_empty() {
+            return self.literal("");
+        }
+        let mut body_shapes = Vec::with_capacity(repeat.bodies.len());
+        for body in &repeat.bodies {
+            if !self.charge(depth) {
+                return TextShape::unknown();
+            }
+            body_shapes.push(self.buffer(body, depth + 1, strip_marker));
+        }
+        let mut break_shapes = Vec::with_capacity(repeat.breaks.len());
+        for br in &repeat.breaks {
+            if !self.charge(depth) {
+                return TextShape::unknown();
+            }
+            break_shapes.push(self.buffer(br, depth + 1, strip_marker));
+        }
+        let body_ends = self.any(body_shapes.iter().map(|s| s.ends.clone()));
+        let any_starts = self.any(
+            body_shapes
+                .iter()
+                .chain(break_shapes.iter())
+                .map(|s| s.starts.clone()),
+        );
+        // Distinct iterations can read distinct wildcard members, so only form a disjunctive
+        // `!(ends) || !(starts)` boundary check when neither side holds a wildcard; otherwise
+        // require `!(ends) && !(starts)` (unless either side is identically false).
+        let boundary = if body_ends == truth(false) || any_starts == truth(false) {
+            truth(false)
+        } else {
+            let has_wildcard = |cond: &TruthCondition| {
+                cond.when_false_with_memo(self.memo)
+                    .value_paths()
+                    .iter()
+                    .any(|p| p.segments().any(helm_schema_core::Segment::is_each_member))
+            };
+            if has_wildcard(&body_ends) || has_wildcard(&any_starts) {
+                self.any([body_ends.clone(), any_starts.clone()])
+            } else {
+                self.all([body_ends.clone(), any_starts.clone()])
+            }
+        };
+        let mut openers: Vec<TruthCondition> = body_shapes
+            .iter()
+            .chain(break_shapes.iter())
+            .map(|s| s.opener.clone())
+            .collect();
+        openers.push(boundary);
+        let may_open = self.any(openers);
+        let may_brace = self.any(
+            body_shapes
+                .iter()
+                .chain(break_shapes.iter())
+                .map(|s| s.brace.clone()),
+        );
+        let may_end = self.any(
+            body_shapes
+                .iter()
+                .chain(break_shapes.iter())
+                .map(|s| s.ends.clone()),
+        );
+        let all_empty = body_shapes
+            .iter()
+            .chain(break_shapes.iter())
+            .all(|s| s.empty == truth(true));
+        TextShape {
+            opener: self.only_false(&may_open),
+            brace: self.only_false(&may_brace),
+            starts: self.only_false(&any_starts),
+            ends: self.only_false(&may_end),
+            empty: if all_empty {
+                truth(true)
+            } else {
+                TruthCondition::Unknown
+            },
+            prefix: None,
+        }
+    }
+
+    fn json_decode_unsafe(
+        &mut self,
+        frozen: &FrozenValue,
+        depth: usize,
+        strict_string: bool,
+    ) -> TruthCondition {
+        if !self.charge(depth) {
+            return TruthCondition::Unknown;
+        }
+        let FrozenValue { value, heap } = frozen;
+        if let Some(helm_schema_core::GuardValue::String(text)) = value.constant() {
+            return truth(
+                text.contains("{{") || text.contains("\\u007b") || text.contains("\\u007B"),
+            );
+        }
+        if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+            let yes = self.json_decode_unsafe(
+                &FrozenValue::at(Rc::clone(heap), yes.clone()),
+                depth + 1,
+                strict_string,
+            );
+            let no = self.json_decode_unsafe(
+                &FrozenValue::at(Rc::clone(heap), no.clone()),
+                depth + 1,
+                strict_string,
+            );
+            return self.choose(decision, yes, no);
+        }
+        if let Some(derivation) = value.operation_preimage() {
+            match &derivation.operation {
+                ValueOperation::Copy => {
+                    let mut copy_budget = 64_usize;
+                    if copy_value_unchanged(value, &derivation.source.heap, heap, &mut copy_budget)
+                    {
+                        return self.json_decode_unsafe(
+                            &derivation.source,
+                            depth + 1,
+                            strict_string,
+                        );
+                    }
+                }
+                ValueOperation::Trim => {
+                    let inner = self.json_decode_unsafe(&derivation.source, depth + 1, true);
+                    return self.only_false(&inner);
+                }
+                ValueOperation::Text(TextTransform::Upper) => {
+                    // Uppercasing converts `\u007b` to invalid `\U007B` and can never create
+                    // `\u007b`, `\u007B`, or `{{`; `Lower` is excluded because `\U007B` lowers to `\u007b`.
+                    let inner = self.json_decode_unsafe(&derivation.source, depth + 1, true);
+                    return self.only_false(&inner);
+                }
+                ValueOperation::Text(TextTransform::CodecRoundTrip) => {
+                    return self.json_decode_unsafe(&derivation.source, depth + 1, true);
+                }
+                ValueOperation::Numeric(_)
+                | ValueOperation::DecodedNumber
+                | ValueOperation::Descriptor { kind_only: _ } => return truth(false),
+                _ => {}
+            }
+        }
+        let ValueNode::Leaf(Leaf { datum, origin: _ }) = value.node.as_ref() else {
+            return TruthCondition::Unknown;
+        };
+        match datum {
+            Datum::Text(text) => self.json_decode_unsafe_term(text.term(), depth, strict_string),
+            Datum::Scalar {
+                go_type,
+                content: _,
+            }
+            | Datum::Unknown(super::UnknownValue {
+                types: super::TypeCoverage::Scalar(go_type),
+                aliases: _,
+            }) if *go_type != super::ScalarType::String => truth(false),
+            Datum::Scalar {
+                go_type: _,
+                content: _,
+            }
+            | Datum::Unknown(_)
+            | Datum::Map { view: _, target: _ } => {
+                self.json_decode_unsafe_identity(frozen, strict_string)
+            }
+            Datum::Sequence(_)
+            | Datum::Strings(_)
+            | Datum::Slot {
+                backing: _,
+                index: _,
+            } => TruthCondition::Unknown,
+        }
+    }
+
+    fn json_decode_unsafe_term(
+        &mut self,
+        term: &TextTerm,
+        depth: usize,
+        strict_string: bool,
+    ) -> TruthCondition {
+        match term {
+            TextTerm::Resolved {
+                term: _,
+                literal: helm_schema_core::GuardValue::String(s),
+            } => truth(s.contains("{{") || s.contains("\\u007b") || s.contains("\\u007B")),
+            TextTerm::Encoded {
+                value: _,
+                alphabet: _,
+            } => truth(false),
+            TextTerm::Indent {
+                value,
+                width: _,
+                newline: _,
+            } => self.json_decode_unsafe(value, depth + 1, true),
+            TextTerm::Json {
+                value,
+                pretty: _,
+                escape_html: _,
+                literal: _,
+            } => self.json(value, depth + 1, &mut BTreeSet::new()),
+            TextTerm::Tpl { source, result } => {
+                let result_unsafe = self.json_decode_unsafe(result, depth + 1, strict_string);
+                let source_unsafe = self.json_decode_unsafe(source, depth + 1, true);
+                let source_marker = self.has_marker(source, depth + 1, true);
+                let source_clean = self
+                    .any([source_unsafe, source_marker])
+                    .when_false_with_memo(self.memo);
+                add_false_subset(result_unsafe, source_clean, self.memo)
+            }
+            TextTerm::Capture {
+                graph,
+                strip_marker: false,
+            } => {
+                let opener = self.buffer(graph, depth + 1, false).opener;
+                let escape = self.yaml_escape_buffer(graph, depth + 1);
+                self.only_false(&self.any([opener, escape]))
+            }
+            _ => TruthCondition::Unknown,
+        }
+    }
+
+    fn json_decode_unsafe_identity(
+        &mut self,
+        frozen: &FrozenValue,
+        strict_string: bool,
+    ) -> TruthCondition {
+        let Some(path) = frozen.value.identity() else {
+            return TruthCondition::Unknown;
+        };
+        if frozen.value.operation_preimage().is_some() {
+            return TruthCondition::Unknown;
+        }
+        if strict_string || frozen.go_type() == super::kinds::GoType::String {
+            if !path
+                .segments()
+                .any(helm_schema_core::Segment::is_each_member)
+                || self.original_input(frozen)
+                || self.original_path_or_member_unchanged(path, &frozen.heap)
+            {
+                TruthCondition::Exact(Predicate::from(Guard::MatchesPattern {
+                    path: path.clone(),
+                    pattern: JSON_DECODE_UNSAFE_PATTERN.to_owned(),
+                    templated: false,
+                }))
+            } else {
+                TruthCondition::Unknown
+            }
+        } else if self.original_input(frozen)
+            || self.original_path_or_member_unchanged(path, &frozen.heap)
+        {
+            let clean = Predicate::Or(vec![
+                Predicate::from(Guard::Absent { path: path.clone() }),
+                Predicate::from(Guard::MatchesValue {
+                    path: path.clone(),
+                    pattern: ValuePattern::YamlFlowStable.into(),
+                }),
+                Predicate::all(vec![
+                    Predicate::from(Guard::TypeIs {
+                        path: path.clone(),
+                        schema_type: "string".to_owned(),
+                    }),
+                    Predicate::from(Guard::MatchesPattern {
+                        path: path.clone(),
+                        pattern: JSON_DECODE_UNSAFE_PATTERN.to_owned(),
+                        templated: false,
+                    })
+                    .negated(),
+                ]),
+            ]);
+            TruthCondition::from_subsets_with_memo(Predicate::False, clean, false, self.memo)
+        } else {
+            TruthCondition::Unknown
+        }
+    }
+
+    fn has_marker(
+        &mut self,
+        frozen: &FrozenValue,
+        depth: usize,
+        strict_string: bool,
+    ) -> TruthCondition {
+        let key = (
+            Rc::as_ptr(&frozen.value.node),
+            Rc::as_ptr(&frozen.heap),
+            strict_string,
+        );
+        if let Some((_, _, cached)) = self.markers.get(&key) {
+            return cached.clone();
+        }
+        let cond = self.has_marker_uncached(frozen, depth, strict_string);
+        if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
+            self.markers.insert(
+                key,
+                (
+                    Rc::clone(&frozen.value.node),
+                    Rc::clone(&frozen.heap),
+                    cond.clone(),
+                ),
+            );
+        }
+        cond
+    }
+
+    fn has_marker_uncached(
+        &mut self,
+        frozen: &FrozenValue,
+        depth: usize,
+        strict_string: bool,
+    ) -> TruthCondition {
+        if !self.charge(depth) {
+            return TruthCondition::Unknown;
+        }
+        let FrozenValue { value, heap } = frozen;
+        if let Some(helm_schema_core::GuardValue::String(text)) = value.constant() {
+            return truth(text.contains(HELM_MARKER_PATTERN));
+        }
+        if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+            let yes = self.has_marker(
+                &FrozenValue::at(Rc::clone(heap), yes.clone()),
+                depth + 1,
+                strict_string,
+            );
+            let no = self.has_marker(
+                &FrozenValue::at(Rc::clone(heap), no.clone()),
+                depth + 1,
+                strict_string,
+            );
+            return self.choose(decision, yes, no);
+        }
+        if let Some(derivation) = value.operation_preimage() {
+            match &derivation.operation {
+                ValueOperation::Copy => {
+                    let mut copy_budget = 64_usize;
+                    if copy_value_unchanged(value, &derivation.source.heap, heap, &mut copy_budget)
+                    {
+                        return self.has_marker(&derivation.source, depth + 1, strict_string);
+                    }
+                }
+                ValueOperation::Text(TextTransform::CodecRoundTrip) => {
+                    return self.has_marker(&derivation.source, depth + 1, strict_string);
+                }
+                ValueOperation::Format(TextFormat::Value | TextFormat::String) => {
+                    return self.has_marker_formatted(&derivation.source, depth + 1);
+                }
+                ValueOperation::Text(TextTransform::Upper)
+                | ValueOperation::Numeric(_)
+                | ValueOperation::DecodedNumber
+                | ValueOperation::Descriptor { kind_only: _ } => return truth(false),
+                ValueOperation::Trim
+                | ValueOperation::Text(
+                    TextTransform::Truncate(_)
+                    | TextTransform::TrimPrefix(_)
+                    | TextTransform::TrimSuffix(_)
+                    | TextTransform::Cut(_),
+                ) => {
+                    let inner = self.has_marker(&derivation.source, depth + 1, true);
+                    return self.only_false(&inner);
+                }
+                _ => {}
+            }
+        }
+        let ValueNode::Leaf(Leaf { datum, origin: _ }) = value.node.as_ref() else {
+            return TruthCondition::Unknown;
+        };
+        match datum {
+            Datum::Text(text) => self.has_marker_term(text.term(), depth, strict_string),
+            Datum::Scalar {
+                go_type: super::ScalarType::String,
+                content:
+                    Some(super::scalar_value::ScalarContent::StringDomain {
+                        pattern,
+                        min_bytes: _,
+                        max_bytes: _,
+                    }),
+            } if excludes_marker(pattern) => truth(false),
+            Datum::Scalar {
+                go_type: super::ScalarType::Nil,
+                content: _,
+            }
+            | Datum::Unknown(super::UnknownValue {
+                types: super::TypeCoverage::Scalar(super::ScalarType::Nil),
+                aliases: _,
+            }) => truth(true),
+            Datum::Scalar {
+                go_type,
+                content: _,
+            }
+            | Datum::Unknown(super::UnknownValue {
+                types: super::TypeCoverage::Scalar(go_type),
+                aliases: _,
+            }) if *go_type != super::ScalarType::String => truth(false),
+            Datum::Scalar {
+                go_type: _,
+                content: _,
+            }
+            | Datum::Unknown(_)
+            | Datum::Map { view: _, target: _ } => self.has_marker_identity(frozen, strict_string),
+            Datum::Sequence(_)
+            | Datum::Strings(_)
+            | Datum::Slot {
+                backing: _,
+                index: _,
+            } => TruthCondition::Unknown,
+        }
+    }
+
+    /// Checks whether formatting `frozen` via Go `fmt.Sprint` / `fmt.Sprintf` / `toString` /
+    /// `quote` can produce `<no value>`. Unlike raw template emission (`{{ . }}`), `fmt` formats
+    /// `nil` as `<nil>` (never `<no value>`), while slices/maps can join elements with spaces
+    /// (e.g. `["<no", "value>"]` -> `[<no value>]`), so only scalars and marker-free strings are
+    /// guaranteed marker-free.
+    fn has_marker_formatted(&mut self, frozen: &FrozenValue, depth: usize) -> TruthCondition {
+        if !self.charge(depth) {
+            return TruthCondition::Unknown;
+        }
+        let FrozenValue { value, heap } = frozen;
+        if let Some(constant) = value.constant() {
+            return match constant {
+                helm_schema_core::GuardValue::String(text) => {
+                    truth(text.contains(HELM_MARKER_PATTERN))
+                }
+                helm_schema_core::GuardValue::Null
+                | helm_schema_core::GuardValue::Bool(_)
+                | helm_schema_core::GuardValue::Int(_)
+                | helm_schema_core::GuardValue::Float(_) => truth(false),
+            };
+        }
+        if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+            let yes = self
+                .has_marker_formatted(&FrozenValue::at(Rc::clone(heap), yes.clone()), depth + 1);
+            let no =
+                self.has_marker_formatted(&FrozenValue::at(Rc::clone(heap), no.clone()), depth + 1);
+            return self.choose(decision, yes, no);
+        }
+        if let Some(derivation) = value.operation_preimage() {
+            match &derivation.operation {
+                ValueOperation::Copy => {
+                    let mut copy_budget = 64_usize;
+                    if copy_value_unchanged(value, &derivation.source.heap, heap, &mut copy_budget)
+                    {
+                        return self.has_marker_formatted(&derivation.source, depth + 1);
+                    }
+                }
+                ValueOperation::Format(TextFormat::Value | TextFormat::String)
+                | ValueOperation::Text(TextTransform::CodecRoundTrip) => {
+                    return self.has_marker_formatted(&derivation.source, depth + 1);
+                }
+                ValueOperation::Member(key) if key.is_empty() => {
+                    if self.original_input(&derivation.source)
+                        && let Some(path) = derivation.source.value.identity()
+                    {
+                        let missing = Predicate::from(Guard::NotHasKey {
+                            path: path.clone(),
+                            key: String::new(),
+                        });
+                        return TruthCondition::from_subsets_with_memo(
+                            Predicate::False,
+                            missing,
+                            false,
+                            self.memo,
+                        );
+                    }
+                    return TruthCondition::Unknown;
+                }
+                ValueOperation::Text(TextTransform::Upper)
+                | ValueOperation::Numeric(_)
+                | ValueOperation::DecodedNumber
+                | ValueOperation::Descriptor { kind_only: _ } => return truth(false),
+                ValueOperation::Trim
+                | ValueOperation::Text(
+                    TextTransform::Truncate(_)
+                    | TextTransform::TrimPrefix(_)
+                    | TextTransform::TrimSuffix(_)
+                    | TextTransform::Cut(_),
+                ) => {
+                    let inner = self.has_marker(&derivation.source, depth + 1, true);
+                    return self.only_false(&inner);
+                }
+                _ => {}
+            }
+        }
+        match frozen.go_type() {
+            super::kinds::GoType::Nil
+            | super::kinds::GoType::Bool
+            | super::kinds::GoType::Int
+            | super::kinds::GoType::Int64
+            | super::kinds::GoType::Uint64
+            | super::kinds::GoType::Float64 => truth(false),
+            super::kinds::GoType::String => self.has_marker(frozen, depth + 1, true),
+            super::kinds::GoType::Map | super::kinds::GoType::Slice => TruthCondition::Unknown,
+            super::kinds::GoType::Unknown => self.has_marker_formatted_unknown(frozen, depth),
+        }
+    }
+
+    fn has_marker_formatted_unknown(
+        &mut self,
+        frozen: &FrozenValue,
+        depth: usize,
+    ) -> TruthCondition {
+        let FrozenValue { value, heap } = frozen;
+        if let ValueNode::Leaf(Leaf {
+            datum: Datum::Text(text),
+            origin: _,
+        }) = value.node.as_ref()
+        {
+            return self.has_marker_term(text.term(), depth, true);
+        }
+        let Some(path) = value.identity() else {
+            return TruthCondition::Unknown;
+        };
+        if value.operation_preimage().is_some() {
+            return TruthCondition::Unknown;
+        }
+        if self.original_input(frozen) || self.original_path_or_member_unchanged(path, heap) {
+            let clean = Predicate::Or(vec![
+                Predicate::from(Guard::Absent { path: path.clone() }),
+                Predicate::from(Guard::TypeIs {
+                    path: path.clone(),
+                    schema_type: "null".to_owned(),
+                }),
+                Predicate::from(Guard::TypeIs {
+                    path: path.clone(),
+                    schema_type: "boolean".to_owned(),
+                }),
+                Predicate::from(Guard::TypeIs {
+                    path: path.clone(),
+                    schema_type: "number".to_owned(),
+                }),
+                Predicate::all(vec![
+                    Predicate::from(Guard::TypeIs {
+                        path: path.clone(),
+                        schema_type: "string".to_owned(),
+                    }),
+                    Predicate::from(Guard::MatchesPattern {
+                        path: path.clone(),
+                        pattern: HELM_MARKER_PATTERN.to_owned(),
+                        templated: false,
+                    })
+                    .negated(),
+                ]),
+            ]);
+            TruthCondition::from_subsets_with_memo(Predicate::False, clean, false, self.memo)
+        } else {
+            TruthCondition::Unknown
+        }
+    }
+
+    fn has_marker_term(
+        &mut self,
+        term: &TextTerm,
+        depth: usize,
+        strict_string: bool,
+    ) -> TruthCondition {
+        match term {
+            TextTerm::Resolved {
+                term: _,
+                literal: helm_schema_core::GuardValue::String(text),
+            } => truth(text.contains(HELM_MARKER_PATTERN)),
+            TextTerm::Encoded {
+                value: _,
+                alphabet: _,
+            }
+            | TextTerm::Json {
+                value: _,
+                pretty: _,
+                escape_html: true,
+                literal: _,
+            } => truth(false),
+            TextTerm::Yaml { value, pretty: _ }
+            | TextTerm::Json {
+                value,
+                pretty: _,
+                escape_html: false,
+                literal: _,
+            } => {
+                let has = self.marker_contents(value, depth + 1, &mut BTreeSet::new());
+                self.only_false(&has)
+            }
+            TextTerm::Quote { value } => self.has_marker_formatted(value, depth + 1),
+            TextTerm::Indent {
+                value,
+                width: _,
+                newline: _,
+            } => {
+                let inner = self.has_marker(value, depth + 1, true);
+                self.only_false(&inner)
+            }
+            TextTerm::Tpl { source, result } => {
+                let result_marker = self.has_marker(result, depth + 1, strict_string);
+                let source_no_opener = self.string(source, depth + 1).opener;
+                let source_marker = self.has_marker(source, depth + 1, true);
+                let source_clean = self
+                    .any([source_no_opener, source_marker])
+                    .when_false_with_memo(self.memo);
+                add_false_subset(result_marker, source_clean, self.memo)
+            }
+            TextTerm::Capture {
+                graph,
+                strip_marker,
+            } => self.has_marker_capture(graph, *strip_marker, depth),
+            _ => TruthCondition::Unknown,
+        }
+    }
+
+    fn has_marker_capture_rc(&mut self, graph: &Rc<TextBuffer>, depth: usize) -> TruthCondition {
+        let key = Rc::as_ptr(graph);
+        if let Some((_, cached)) = self.marker_buffers.get(&key) {
+            return cached.clone();
+        }
+        let cond = self.has_marker_capture(graph, false, depth);
+        if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
+            self.marker_buffers
+                .insert(key, (Rc::clone(graph), cond.clone()));
+        }
+        cond
+    }
+
+    fn has_marker_capture(
+        &mut self,
+        graph: &TextBuffer,
+        strip_marker: bool,
+        depth: usize,
+    ) -> TruthCondition {
+        if !self.charge(depth) {
+            return TruthCondition::Unknown;
+        }
+        if let Some(text) = graph.exact_text() {
+            let rendered = if strip_marker {
+                text.replace(HELM_MARKER_PATTERN, "")
+            } else {
+                text
+            };
+            return truth(rendered.contains(HELM_MARKER_PATTERN));
+        }
+        let mut conds = Vec::new();
+        let mut saw_dynamic = false;
+        let mut prev_was_dynamic = false;
+        let mut bytes_since_dynamic_has_non_marker_byte = false;
+        let mut bytes_ends_with_prefix = false;
+        for node in &graph.parts {
+            match node.content() {
+                TextPart::Bytes(text) if text.is_empty() => {}
+                TextPart::Bytes(text) => {
+                    if text.contains(HELM_MARKER_PATTERN) {
+                        return if strip_marker {
+                            TruthCondition::Unknown
+                        } else {
+                            truth(true)
+                        };
+                    }
+                    if bytes_ends_with_prefix
+                        || (saw_dynamic
+                            && !bytes_since_dynamic_has_non_marker_byte
+                            && starts_with_marker_suffix(text))
+                    {
+                        return TruthCondition::Unknown;
+                    }
+                    bytes_since_dynamic_has_non_marker_byte |= text
+                        .bytes()
+                        .any(|byte| !HELM_MARKER_PATTERN.as_bytes().contains(&byte));
+                    bytes_ends_with_prefix = ends_with_marker_prefix(text);
+                    prev_was_dynamic = false;
+                }
+                TextPart::Frozen(inner) => {
+                    if prev_was_dynamic
+                        || bytes_ends_with_prefix
+                        || (saw_dynamic && !bytes_since_dynamic_has_non_marker_byte)
+                    {
+                        return TruthCondition::Unknown;
+                    }
+                    conds.push(self.has_marker(inner, depth + 1, false));
+                    saw_dynamic = true;
+                    prev_was_dynamic = true;
+                    bytes_since_dynamic_has_non_marker_byte = false;
+                    bytes_ends_with_prefix = false;
+                }
+                TextPart::Select { decision, yes, no } => {
+                    if prev_was_dynamic
+                        || bytes_ends_with_prefix
+                        || (saw_dynamic && !bytes_since_dynamic_has_non_marker_byte)
+                    {
+                        return TruthCondition::Unknown;
+                    }
+                    let yes_cond = self.has_marker_capture_rc(yes, depth + 1);
+                    let no_cond = self.has_marker_capture_rc(no, depth + 1);
+                    conds.push(self.choose(decision, yes_cond, no_cond));
+                    saw_dynamic = true;
+                    prev_was_dynamic = true;
+                    bytes_since_dynamic_has_non_marker_byte = false;
+                    bytes_ends_with_prefix = false;
+                }
+                _ => return TruthCondition::Unknown,
+            }
+        }
+        if conds.is_empty() {
+            truth(false)
+        } else {
+            let any = self.any(conds);
+            self.only_false(&any)
+        }
+    }
+
+    fn has_marker_identity(&mut self, frozen: &FrozenValue, strict_string: bool) -> TruthCondition {
+        let Some(path) = frozen.value.identity() else {
+            return TruthCondition::Unknown;
+        };
+        if frozen.value.operation_preimage().is_some() {
+            return TruthCondition::Unknown;
+        }
+        if strict_string || frozen.go_type() == super::kinds::GoType::String {
+            if !path
+                .segments()
+                .any(helm_schema_core::Segment::is_each_member)
+                || self.original_input(frozen)
+                || self.original_path_or_member_unchanged(path, &frozen.heap)
+            {
+                TruthCondition::Exact(Predicate::from(Guard::MatchesPattern {
+                    path: path.clone(),
+                    pattern: HELM_MARKER_PATTERN.to_owned(),
+                    templated: false,
+                }))
+            } else {
+                TruthCondition::Unknown
+            }
+        } else if self.original_input(frozen)
+            || self.original_path_or_member_unchanged(path, &frozen.heap)
+        {
+            // Go `text/template` prints absent and `null` values as `<no value>`, and prints
+            // slices/maps with space separators (so `["<no", "value>"]` renders `[<no value>]`).
+            // Only booleans, numbers, and marker-free strings are guaranteed marker-free.
+            let clean = Predicate::Or(vec![
+                Predicate::from(Guard::TypeIs {
+                    path: path.clone(),
+                    schema_type: "boolean".to_owned(),
+                }),
+                Predicate::from(Guard::TypeIs {
+                    path: path.clone(),
+                    schema_type: "number".to_owned(),
+                }),
+                Predicate::all(vec![
+                    Predicate::from(Guard::TypeIs {
+                        path: path.clone(),
+                        schema_type: "string".to_owned(),
+                    }),
+                    Predicate::from(Guard::MatchesPattern {
+                        path: path.clone(),
+                        pattern: HELM_MARKER_PATTERN.to_owned(),
+                        templated: false,
+                    })
+                    .negated(),
+                ]),
+            ]);
+            TruthCondition::from_subsets_with_memo(Predicate::False, clean, false, self.memo)
+        } else {
+            TruthCondition::Unknown
+        }
+    }
+
+    fn yaml_escape(&mut self, frozen: &FrozenValue, depth: usize) -> TruthCondition {
+        let key = (Rc::as_ptr(&frozen.value.node), Rc::as_ptr(&frozen.heap));
+        if let Some((_, _, cached)) = self.yaml_escapes.get(&key) {
+            return cached.clone();
+        }
+        if !self.charge(depth) {
+            return TruthCondition::Unknown;
+        }
+        let cond = self.yaml_escape_node(frozen, depth);
+        if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
+            self.yaml_escapes.insert(
+                key,
+                (
+                    Rc::clone(&frozen.value.node),
+                    Rc::clone(&frozen.heap),
+                    cond.clone(),
+                ),
+            );
+        }
+        cond
+    }
+
+    fn yaml_escape_node(&mut self, frozen: &FrozenValue, depth: usize) -> TruthCondition {
+        let FrozenValue { value, heap } = frozen;
+        if let Some(helm_schema_core::GuardValue::String(text)) = value.constant() {
+            return truth(text.contains('\\') || text.contains('!'));
+        }
+        if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+            let yes = self.yaml_escape(&FrozenValue::at(Rc::clone(heap), yes.clone()), depth + 1);
+            let no = self.yaml_escape(&FrozenValue::at(Rc::clone(heap), no.clone()), depth + 1);
+            return self.choose(decision, yes, no);
+        }
+        if let Some(contents) = self.selected_member_contents(
+            frozen,
+            ContentsMode::YamlEscape {
+                strict_flow_stable: false,
+                bytes_as_text: true,
+            },
+            depth,
+            &mut BTreeSet::new(),
+        ) {
+            return contents;
+        }
+        if let Some(derivation) = value.operation_preimage()
+            && let Some(cond) = self.derived_yaml_escape(frozen, derivation, depth)
+        {
+            return cond;
+        }
+        let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
+            return TruthCondition::Unknown;
+        };
+        if let Some(cond) = self.loop_yaml_escape_free_cond(datum, origin, heap, depth) {
+            return cond;
+        }
+        match datum {
+            Datum::Text(text) => self.yaml_escape_term(text.term(), depth + 1),
+            Datum::Scalar {
+                go_type: super::ScalarType::String,
+                content: Some(ScalarContent::RangeKey(path)),
+            } => {
+                let any_esc = Predicate::from(Guard::CollectionPattern {
+                    path: path.clone(),
+                    domain: helm_schema_core::CollectionDomain::ObjectKeys,
+                    quantifier: helm_schema_core::CollectionQuantifier::Any,
+                    pattern: YAML_ESCAPE_PATTERN.to_owned(),
+                });
+                self.only_false(&TruthCondition::Exact(any_esc))
+            }
+            Datum::Scalar {
+                go_type: _,
+                content:
+                    Some(ScalarContent::StringDomain {
+                        pattern,
+                        min_bytes: _,
+                        max_bytes: _,
+                    }),
+            } => {
+                if excludes_yaml_escape(pattern) {
+                    truth(false)
+                } else {
+                    TruthCondition::Unknown
+                }
+            }
+            Datum::Scalar {
+                go_type,
+                content: _,
+            }
+            | Datum::Unknown(super::UnknownValue {
+                types: super::TypeCoverage::Scalar(go_type),
+                aliases: _,
+            }) if *go_type != super::ScalarType::String => truth(false),
+            Datum::Scalar {
+                go_type: _,
+                content: _,
+            }
+            | Datum::Unknown(_)
+            | Datum::Map { view: _, target: _ } => self.yaml_escape_identity(frozen, depth),
+            Datum::Sequence(_)
+            | Datum::Strings(_)
+            | Datum::Slot {
+                backing: _,
+                index: _,
+            } => self.yaml_escape_contents_with_mode(frozen, depth + 1, &mut BTreeSet::new(), true),
+        }
+    }
+
+    fn yaml_escape_identity(&mut self, frozen: &FrozenValue, depth: usize) -> TruthCondition {
+        if frozen.go_type() == super::kinds::GoType::String {
+            if let Some(path) = frozen.value.identity()
+                && frozen.value.operation_preimage().is_none()
+                && (!path
+                    .segments()
+                    .any(helm_schema_core::Segment::is_each_member)
+                    || self.original_input(frozen)
+                    || self.original_path_or_member_unchanged(path, &frozen.heap))
+            {
+                TruthCondition::Exact(Predicate::from(Guard::MatchesPattern {
+                    path: path.clone(),
+                    pattern: YAML_ESCAPE_PATTERN.to_owned(),
+                    templated: false,
+                }))
+            } else {
+                TruthCondition::Unknown
+            }
+        } else if let Some(path) = frozen.value.identity()
+            && frozen.value.operation_preimage().is_none()
+            && (self.original_input(frozen)
+                || self.original_path_or_member_unchanged(path, &frozen.heap))
+        {
+            let clean = yaml_escape_free_unknown_input(path);
+            TruthCondition::from_subsets_with_memo(Predicate::False, clean, false, self.memo)
+        } else {
+            self.yaml_escape_contents_with_mode(frozen, depth + 1, &mut BTreeSet::new(), true)
+        }
+    }
+
+    fn derived_yaml_escape(
+        &mut self,
+        frozen: &FrozenValue,
+        derivation: &super::relationship::Derivation,
+        depth: usize,
+    ) -> Option<TruthCondition> {
+        match &derivation.operation {
+            ValueOperation::Copy => {
+                let mut copy_budget = 64_usize;
+                copy_value_unchanged(
+                    &frozen.value,
+                    &derivation.source.heap,
+                    &frozen.heap,
+                    &mut copy_budget,
+                )
+                .then(|| self.yaml_escape(&derivation.source, depth + 1))
+            }
+            ValueOperation::Format(TextFormat::Value) => {
+                Some(self.yaml_escape(&derivation.source, depth + 1))
+            }
+            ValueOperation::Format(TextFormat::String) => {
+                // Go `fmt.Sprintf("%s", v)` produces `%!s(...)` containing `!` on non-string
+                // scalars (`nil`, `bool`, numbers), which later edits can turn into a YAML tag.
+                // Require the source (or every iterated member) to be a clean string.
+                Some(self.yaml_escape_printf_string(&derivation.source, depth + 1))
+            }
+            ValueOperation::Trim | ValueOperation::SplitLiteral { separator: _ } => {
+                let inner = self.yaml_escape_string_input(&derivation.source, depth + 1);
+                Some(self.only_false(&inner))
+            }
+            ValueOperation::Join { separator } => {
+                if separator.contains('\\') || separator.contains('!') {
+                    return Some(TruthCondition::Unknown);
+                }
+                let inner = self.yaml_escape_contents_with_mode(
+                    &derivation.source,
+                    depth + 1,
+                    &mut BTreeSet::new(),
+                    true,
+                );
+                Some(self.only_false(&inner))
+            }
+            ValueOperation::Numeric(_)
+            | ValueOperation::DecodedNumber
+            | ValueOperation::Descriptor { kind_only: _ } => Some(truth(false)),
+            ValueOperation::Text(transform) => {
+                let source = self.yaml_escape_string_input(&derivation.source, depth + 1);
+                Some(match transform {
+                    TextTransform::Upper | TextTransform::Lower | TextTransform::CodecRoundTrip => {
+                        source
+                    }
+                    TextTransform::Truncate(_)
+                    | TextTransform::TrimPrefix(_)
+                    | TextTransform::TrimSuffix(_)
+                    | TextTransform::Cut(_) => self.only_false(&source),
+                    TextTransform::Replace { from: _, to }
+                    | TextTransform::RegexReplace {
+                        pattern: _,
+                        replacement: to,
+                    } if !to.contains('\\') && !to.contains('!') => self.only_false(&source),
+                    TextTransform::Replace { from: _, to: _ }
+                    | TextTransform::RegexReplace {
+                        pattern: _,
+                        replacement: _,
+                    } => TruthCondition::Unknown,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    fn yaml_escape_printf_string(&mut self, frozen: &FrozenValue, depth: usize) -> TruthCondition {
+        if !self.charge(depth) {
+            return TruthCondition::Unknown;
+        }
+        if frozen.go_type() == super::kinds::GoType::String {
+            return self.yaml_escape(frozen, depth + 1);
+        }
+        if let ValueNode::Select { decision, yes, no } = frozen.value.node.as_ref() {
+            let yes = self.yaml_escape_printf_string(
+                &FrozenValue::at(Rc::clone(&frozen.heap), yes.clone()),
+                depth + 1,
+            );
+            let no = self.yaml_escape_printf_string(
+                &FrozenValue::at(Rc::clone(&frozen.heap), no.clone()),
+                depth + 1,
+            );
+            return self.choose(decision, yes, no);
+        }
+        if let Some(derivation) = frozen.value.operation_preimage()
+            && let ValueOperation::Item(_) = derivation.operation
+            && let Some(path) = derivation.source.identity()
+        {
+            let present = FrozenValue::at(Rc::clone(&frozen.heap), derivation.source.value.clone());
+            let mut member = path.clone();
+            member.push_each_member();
+            if self.original_input(&derivation.source)
+                && self.original_input(&present)
+                && !frozen.heap.member_input_may_be_written(
+                    &member,
+                    super::heap_snapshot::MemberRead::Contents,
+                )
+            {
+                let clean_string = ValuePattern::AllOf(vec![
+                    ValuePattern::String {
+                        pattern: String::new(),
+                    },
+                    ValuePattern::Not(Box::new(ValuePattern::String {
+                        pattern: YAML_ESCAPE_PATTERN.to_owned(),
+                    })),
+                ]);
+                let clean = Predicate::Or(vec![
+                    Predicate::from(Guard::Absent { path: path.clone() }),
+                    Predicate::from(Guard::MatchesValue {
+                        path: path.clone(),
+                        pattern: ValuePattern::AnyOf(vec![
+                            ValuePattern::Array {
+                                prefix: Vec::new(),
+                                items: Some(Box::new(clean_string.clone())),
+                            },
+                            ValuePattern::Object {
+                                keys: Box::new(ValuePattern::Any),
+                                values: Box::new(clean_string),
+                            },
+                        ])
+                        .into(),
+                    }),
+                ]);
+                return TruthCondition::from_subsets_with_memo(
+                    Predicate::False,
+                    clean,
+                    false,
+                    self.memo,
+                );
+            }
+        }
+        if let Some(path) = frozen.value.identity()
+            && (self.original_input(frozen)
+                || self.original_path_or_member_unchanged(path, &frozen.heap))
+        {
+            let clean = Predicate::all(vec![
+                Predicate::from(Guard::TypeIs {
+                    path: path.clone(),
+                    schema_type: "string".to_owned(),
+                }),
+                Predicate::from(Guard::MatchesPattern {
+                    path: path.clone(),
+                    pattern: YAML_ESCAPE_PATTERN.to_owned(),
+                    templated: false,
+                })
+                .negated(),
+            ]);
+            return TruthCondition::from_subsets_with_memo(
+                Predicate::False,
+                clean,
+                false,
+                self.memo,
+            );
+        }
+        TruthCondition::Unknown
+    }
+
+    fn yaml_escape_string_input(&mut self, frozen: &FrozenValue, depth: usize) -> TruthCondition {
+        if let Some(path) = frozen.value.identity()
+            && frozen.value.operation_preimage().is_none()
+            && (!path
+                .segments()
+                .any(helm_schema_core::Segment::is_each_member)
+                || self.original_input(frozen)
+                || self.original_path_or_member_unchanged(path, &frozen.heap))
+        {
+            if !self.charge(depth) {
+                return TruthCondition::Unknown;
+            }
+            return TruthCondition::Exact(Predicate::from(Guard::MatchesPattern {
+                path: path.clone(),
+                pattern: YAML_ESCAPE_PATTERN.to_owned(),
+                templated: false,
+            }));
+        }
+        self.yaml_escape(frozen, depth)
+    }
+
+    fn yaml_escape_term(&mut self, term: &TextTerm, depth: usize) -> TruthCondition {
+        if !self.charge(depth) {
+            return TruthCondition::Unknown;
+        }
+        match term {
+            TextTerm::Resolved {
+                term: _,
+                literal: helm_schema_core::GuardValue::String(text),
+            } => truth(text.contains('\\') || text.contains('!')),
+            TextTerm::Encoded {
+                value: _,
+                alphabet: _,
+            } => truth(false),
+            TextTerm::Indent {
+                value,
+                width: _,
+                newline: _,
+            } => self.yaml_escape(value, depth + 1),
+            TextTerm::Capture {
+                graph,
+                strip_marker: _,
+            } => self.yaml_escape_buffer_rc(graph, depth + 1),
+            TextTerm::Tpl { source, result } => {
+                let result_esc = self.yaml_escape(result, depth + 1);
+                let source_opener = self.string(source, depth + 1).opener;
+                let source_marker = self.has_marker(source, depth + 1, true);
+                let source_esc = self.yaml_escape(source, depth + 1);
+                let source_clean = self
+                    .any([source_opener, source_marker, source_esc])
+                    .when_false_with_memo(self.memo);
+                add_false_subset(result_esc, source_clean, self.memo)
+            }
+            TextTerm::Yaml { value, pretty: _ } => {
+                let unstable =
+                    self.yaml_flow_stable_contents(value, depth + 1, &mut BTreeSet::new());
+                self.only_false(&unstable)
+            }
+            // Quote / JSON serializers can emit `\` escapes for quotes or control chars.
+            TextTerm::Quote { value: _ }
+            | TextTerm::Json {
+                value: _,
+                pretty: _,
+                escape_html: _,
+                literal: _,
+            }
+            | TextTerm::Resolved {
+                term: _,
+                literal: _,
+            } => TruthCondition::Unknown,
+        }
+    }
+
+    fn yaml_escape_buffer_rc(&mut self, graph: &Rc<TextBuffer>, depth: usize) -> TruthCondition {
+        let key = Rc::as_ptr(graph);
+        if let Some((_, cached)) = self.yaml_buffers.get(&key) {
+            return cached.clone();
+        }
+        let cond = self.yaml_escape_buffer(graph, depth);
+        if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
+            self.yaml_buffers
+                .insert(key, (Rc::clone(graph), cond.clone()));
+        }
+        cond
+    }
+
+    fn yaml_escape_repeat(
+        &mut self,
+        repeat: &Rc<super::RepeatedOutput>,
+        depth: usize,
+    ) -> TruthCondition {
+        let key = Rc::as_ptr(repeat);
+        if let Some((_, cached)) = self.yaml_repeats.get(&key) {
+            return cached.clone();
+        }
+        let mut arms = Vec::with_capacity(repeat.bodies.len() + repeat.breaks.len());
+        for buf in repeat.bodies.iter().chain(repeat.breaks.iter()) {
+            arms.push(self.yaml_escape_buffer(buf, depth + 1));
+        }
+        let may_esc = self.any(arms);
+        let cond = self.only_false(&may_esc);
+        if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
+            self.yaml_repeats
+                .insert(key, (Rc::clone(repeat), cond.clone()));
+        }
+        cond
+    }
+
+    fn yaml_escape_buffer(&mut self, graph: &TextBuffer, depth: usize) -> TruthCondition {
+        if !self.charge(depth) {
+            return TruthCondition::Unknown;
+        }
+        let mut parts = Vec::with_capacity(graph.parts.len());
+        for node in &graph.parts {
+            if !self.charge(depth) {
+                return TruthCondition::Unknown;
+            }
+            let part = match node.content() {
+                TextPart::Bytes(text) => truth(text.contains('\\') || text.contains('!')),
+                TextPart::Frozen(value) => self.yaml_escape(value, depth + 1),
+                TextPart::Select { decision, yes, no } => {
+                    let yes = self.yaml_escape_buffer_rc(yes, depth + 1);
+                    let no = self.yaml_escape_buffer_rc(no, depth + 1);
+                    self.choose(decision, yes, no)
+                }
+                TextPart::Repeat(repeat) => self.yaml_escape_repeat(repeat, depth + 1),
+                TextPart::Unknown(_) => TruthCondition::Unknown,
+            };
+            if part == truth(true) {
+                return truth(true);
+            }
+            parts.push(part);
+        }
+        self.any(parts)
+    }
+
+    fn loop_yaml_escape_free_cond(
+        &mut self,
+        datum: &Datum,
+        origin: &super::Origin,
+        heap: &Rc<super::HeapVersion>,
+        depth: usize,
+    ) -> Option<TruthCondition> {
+        let derivation = origin.derivation.as_ref()?;
+        let ValueOperation::LoopActionFree {
+            guard: _,
+            yaml_escape_free: Some(yaml_guard),
+            unknown_writes,
+            preserved_collections: _,
+        } = &derivation.operation
+        else {
+            return None;
+        };
+        if heap.unknown_writes != *unknown_writes {
+            return None;
+        }
+        let clean = self.loop_contents_free_guard(
+            yaml_guard,
+            datum,
+            heap,
+            ContentsMode::YamlEscape {
+                strict_flow_stable: false,
+                bytes_as_text: true,
+            },
+            depth,
+            &mut BTreeSet::new(),
+        )?;
+        Some(TruthCondition::from_subsets_with_memo(
+            Predicate::False,
+            clean,
+            false,
+            self.memo,
+        ))
+    }
+
+    fn yaml_escape_contents_with_mode(
+        &mut self,
+        frozen: &FrozenValue,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+        bytes_as_text: bool,
+    ) -> TruthCondition {
+        self.contents_with_mode(
+            frozen,
+            ContentsMode::YamlEscape {
+                strict_flow_stable: false,
+                bytes_as_text,
+            },
+            depth,
+            active,
+        )
+    }
+
+    fn yaml_flow_stable_contents(
+        &mut self,
+        frozen: &FrozenValue,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> TruthCondition {
+        self.contents_with_mode(
+            frozen,
+            ContentsMode::YamlEscape {
+                strict_flow_stable: true,
+                bytes_as_text: false,
+            },
+            depth,
+            active,
+        )
+    }
+
     fn json(
         &mut self,
         frozen: &FrozenValue,
         depth: usize,
         active: &mut BTreeSet<super::ObjectId>,
     ) -> TruthCondition {
-        super::json_query::value(
-            &frozen.value,
-            &super::json_query::HeapRef::Shared(&frozen.heap),
+        self.json_with_mode(frozen, depth, active, false)
+    }
+
+    fn json_with_mode(
+        &mut self,
+        frozen: &FrozenValue,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+        bytes_as_text: bool,
+    ) -> TruthCondition {
+        self.contents_with_mode(
+            frozen,
+            ContentsMode::Action { bytes_as_text },
             depth,
             active,
-            &mut ActionContents {
-                query: self,
-                live_heap: &frozen.heap,
-            },
         )
+    }
+
+    fn marker_contents(
+        &mut self,
+        frozen: &FrozenValue,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> TruthCondition {
+        self.contents_with_mode(frozen, ContentsMode::Marker, depth, active)
+    }
+
+    fn decoded_text_opener(
+        &mut self,
+        decoder: super::relationship::Decoder,
+        source: &FrozenValue,
+        depth: usize,
+    ) -> TruthCondition {
+        let key = (
+            decoder,
+            Rc::as_ptr(&source.value.node),
+            Rc::as_ptr(&source.heap),
+        );
+        if let Some((_, _, cached)) = self.decoded_openers.get(&key) {
+            return cached.clone();
+        }
+        let unsafe_cond = match decoder {
+            super::relationship::Decoder::JsonMap
+            | super::relationship::Decoder::JsonSequence
+            | super::relationship::Decoder::JsonValue => {
+                self.json_decode_unsafe(source, depth, true)
+            }
+            super::relationship::Decoder::YamlMap | super::relationship::Decoder::YamlSequence => {
+                let opener = self.formatted(source, depth).opener;
+                let escape = self.yaml_escape(source, depth);
+                self.any([opener, escape])
+            }
+        };
+        let cond = self.only_false(&unsafe_cond);
+        if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
+            self.decoded_openers.insert(
+                key,
+                (
+                    Rc::clone(&source.value.node),
+                    Rc::clone(&source.heap),
+                    cond.clone(),
+                ),
+            );
+        }
+        cond
+    }
+
+    fn decoded_member_opener(
+        &mut self,
+        origin: (super::relationship::Decoder, &FrozenValue),
+        target: (&Datum, &Rc<super::HeapVersion>),
+        bytes_as_text: bool,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> TruthCondition {
+        let (decoder, source) = origin;
+        let (datum, live_heap) = target;
+        if matches!(
+            datum,
+            Datum::Scalar {
+                go_type: _,
+                content: _,
+            } | Datum::Unknown(super::UnknownValue {
+                types: super::TypeCoverage::Scalar(_),
+                aliases: _,
+            })
+        ) {
+            return self.decoded_text_opener(decoder, source, depth + 1);
+        }
+        let Datum::Unknown(super::UnknownValue {
+            types: _,
+            aliases: super::Reach::Bounded(reach),
+        }) = datum
+        else {
+            return TruthCondition::Unknown;
+        };
+        if reach.objects.is_empty() || !reach.inputs.is_empty() {
+            return TruthCondition::Unknown;
+        }
+        let mut results = Vec::with_capacity(reach.objects.len() + 1);
+        results.push(self.decoded_text_opener(decoder, source, depth + 1));
+        for owner in &reach.objects {
+            let Some(storage) = live_heap.object(owner) else {
+                return TruthCondition::Unknown;
+            };
+            match &storage.data {
+                super::ObjectData::Opaque { reachable: _ }
+                | super::ObjectData::Widened {
+                    inputs: _,
+                    reachable: _,
+                }
+                | super::ObjectData::Strings(_) => {
+                    return TruthCondition::Unknown;
+                }
+                super::ObjectData::Map { fields, remainder } => {
+                    if fields.is_empty()
+                        && let super::Remainder::Decoded {
+                            decoder: owner_decoder,
+                            source: owner_source,
+                        } = remainder
+                        && *owner_decoder == decoder
+                        && Rc::ptr_eq(&owner_source.value.node, &source.value.node)
+                        && Rc::ptr_eq(&owner_source.heap, &source.heap)
+                    {
+                        continue;
+                    }
+                    if active.contains(owner) {
+                        self.cycle_hits += 1;
+                        continue;
+                    }
+                    let empty = BTreeSet::new();
+                    results.push(super::json_query::object(
+                        owner,
+                        &super::json_query::HeapRef::Shared(live_heap),
+                        depth + 1,
+                        active,
+                        &empty,
+                        &mut ContentsFact {
+                            query: self,
+                            live_heap,
+                            mode: ContentsMode::Action { bytes_as_text },
+                        },
+                    ));
+                }
+            }
+        }
+        let combined = self.any(results);
+        self.only_false(&combined)
+    }
+
+    fn covered_input_contents(
+        &self,
+        path: &helm_schema_core::ValuesPath,
+        decoded: bool,
+        heaps: (&super::HeapVersion, &super::HeapVersion),
+        excluded: &BTreeSet<String>,
+        own_fields: &BTreeSet<String>,
+        pattern: ValuePattern,
+    ) -> TruthCondition {
+        let (heap, live_heap) = heaps;
+        if !decoded {
+            let written = if std::ptr::eq(heap, live_heap) {
+                let mut combined = excluded.clone();
+                combined.extend(own_fields.iter().cloned());
+                live_heap.input_members_may_be_written(path, &combined)
+            } else {
+                live_heap.input_members_may_be_written(path, excluded)
+            };
+            if written {
+                return TruthCondition::Unknown;
+            }
+        }
+        let contents = TruthCondition::Exact(
+            Predicate::Or(vec![
+                Predicate::from(Guard::Absent { path: path.clone() }),
+                Predicate::from(Guard::MatchesValue {
+                    path: path.clone(),
+                    pattern: pattern.into(),
+                }),
+            ])
+            .negated(),
+        );
+        self.only_false(&contents)
+    }
+
+    fn sequence_parts_contents(
+        &mut self,
+        source: &Value,
+        frozen: &FrozenValue,
+        live_heap: &Rc<super::HeapVersion>,
+        mode: ContentsMode,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> TruthCondition {
+        let present = FrozenValue::at(Rc::clone(live_heap), source.clone());
+        let mut contents = self.contents_with_mode(&present, mode, depth + 1, active);
+        if !Rc::ptr_eq(&frozen.heap, live_heap) {
+            let at_frozen = FrozenValue::at(Rc::clone(&frozen.heap), source.clone());
+            let other = self.contents_with_mode(&at_frozen, mode, depth + 1, active);
+            contents = self.any([contents, other]);
+        }
+        self.only_false(&contents)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "carries merge derivation, post-merge heap, live query context, mode, depth, and active cycle set"
+    )]
+    fn merged_parts_contents(
+        &mut self,
+        derivation: &super::relationship::Derivation,
+        post_heap: &Rc<super::HeapVersion>,
+        frozen: &FrozenValue,
+        live_heap: &Rc<super::HeapVersion>,
+        mode: ContentsMode,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> TruthCondition {
+        if !self.charge(depth) {
+            return TruthCondition::Unknown;
+        }
+        let post = FrozenValue::at(Rc::clone(post_heap), frozen.value.clone());
+        if self.frozen_subtree_unchanged(&post, &frozen.heap)
+            && self.frozen_subtree_unchanged(&post, live_heap)
+        {
+            let contents = self.contents_with_mode(&derivation.source, mode, depth + 1, active);
+            return self.only_false(&contents);
+        }
+        let initial = super::heap::values_reach([&frozen.value, &derivation.source.value]);
+        let Some((objects, inputs)) = self.transitive_reach_at(initial, post_heap) else {
+            return TruthCondition::Unknown;
+        };
+        let empty = BTreeSet::new();
+        if inputs.iter().any(|path| {
+            live_heap.input_members_may_be_written(path, &empty)
+                || frozen.heap.input_members_may_be_written(path, &empty)
+        }) {
+            return TruthCondition::Unknown;
+        }
+        let mut results =
+            vec![self.contents_with_mode(&derivation.source, mode, depth + 1, active)];
+        let heaps: [&Rc<super::HeapVersion>; 2] = [live_heap, &frozen.heap];
+        for (index, heap) in heaps.into_iter().enumerate() {
+            if index == 1 && Rc::ptr_eq(&frozen.heap, live_heap) {
+                continue;
+            }
+            for owner in &objects {
+                let Some(storage) = heap.object(owner) else {
+                    if heap.input_paths.get(owner).is_some() {
+                        continue;
+                    }
+                    return TruthCondition::Unknown;
+                };
+                match &storage.data {
+                    super::ObjectData::Map {
+                        fields: _,
+                        remainder: _,
+                    } => {
+                        if active.contains(owner) {
+                            self.cycle_hits += 1;
+                            continue;
+                        }
+                        let empty = BTreeSet::new();
+                        results.push(super::json_query::object(
+                            owner,
+                            &super::json_query::HeapRef::Shared(heap),
+                            depth + 1,
+                            active,
+                            &empty,
+                            &mut ContentsFact {
+                                query: self,
+                                live_heap: heap,
+                                mode,
+                            },
+                        ));
+                    }
+                    super::ObjectData::Opaque { reachable: _ }
+                    | super::ObjectData::Widened {
+                        inputs: _,
+                        reachable: _,
+                    }
+                    | super::ObjectData::Strings(_) => {
+                        return TruthCondition::Unknown;
+                    }
+                }
+            }
+        }
+        let combined = self.any(results);
+        self.only_false(&combined)
     }
 
     fn structural_json(&mut self, frozen: &FrozenValue) -> TruthCondition {
@@ -1686,13 +3773,18 @@ impl Query<'_> {
     }
 }
 
-struct ActionContents<'query, 'inputs, 'heap> {
+/// Unified `json_query::Fact` walk for template openers, YAML escape/tag/flow-stability checks,
+/// and Helm `<no value>` marker checks, sharing reach, snapshot, live-heap, and memoization
+/// machinery while keeping per-mode conversion semantics distinct.
+struct ContentsFact<'query, 'inputs, 'heap> {
     query: &'query mut Query<'inputs>,
     live_heap: &'heap Rc<super::HeapVersion>,
+    mode: ContentsMode,
 }
 
-impl super::json_query::Fact for ActionContents<'_, '_, '_> {
+impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
     type Output = TruthCondition;
+
     fn covered(
         &mut self,
         source: &FrozenValue,
@@ -1701,6 +3793,18 @@ impl super::json_query::Fact for ActionContents<'_, '_, '_> {
         depth: usize,
         active: &mut BTreeSet<super::ObjectId>,
     ) -> TruthCondition {
+        let key = (
+            Rc::as_ptr(&source.value.node),
+            Rc::as_ptr(&source.heap),
+            Rc::as_ptr(self.live_heap),
+            shallow,
+            self.mode,
+            excluded.iter().cloned().collect::<Box<[String]>>(),
+        );
+        if let Some((_, _, _, cached)) = self.query.covered_contents.get(&key) {
+            return cached.clone();
+        }
+        let start_cycles = self.query.cycle_hits;
         let contents = if shallow {
             super::json_query::value_excluding(
                 &source.value,
@@ -1717,40 +3821,119 @@ impl super::json_query::Fact for ActionContents<'_, '_, '_> {
                 depth + 1,
                 active,
                 excluded,
-                &mut ActionContents {
+                &mut ContentsFact {
                     query: self.query,
                     live_heap: &source.heap,
+                    mode: self.mode,
                 },
             )
         };
-        self.query.only_false(&contents)
+        let result = self.query.only_false(&contents);
+        if self.query.remaining > 0
+            && depth < MAX_MEMO_DEPTH
+            && (self.query.cycle_hits == start_cycles || active.is_empty())
+        {
+            self.query.covered_contents.insert(
+                key,
+                (
+                    Rc::clone(&source.value.node),
+                    Rc::clone(&source.heap),
+                    Rc::clone(self.live_heap),
+                    result.clone(),
+                ),
+            );
+        }
+        result
     }
+
     fn remembered(
         &self,
         heap: &super::HeapVersion,
         object: &super::ObjectId,
     ) -> Option<TruthCondition> {
-        if !std::ptr::eq(heap, self.live_heap.as_ref()) {
-            return None;
-        }
         self.query
-            .objects
-            .get(&(std::ptr::from_ref(heap), object.clone()))
-            .cloned()
+            .content_objects
+            .get(&(
+                std::ptr::from_ref(heap),
+                std::ptr::from_ref(self.live_heap.as_ref()),
+                self.mode,
+                object.clone(),
+            ))
+            .map(|(_, _, cached)| cached.clone())
     }
+
     fn remember(
         &mut self,
-        heap: &super::HeapVersion,
+        heap: &super::json_query::HeapRef<'_>,
         object: &super::ObjectId,
         output: &TruthCondition,
     ) {
-        if !std::ptr::eq(heap, self.live_heap.as_ref()) {
+        if self.query.remaining == 0 {
             return;
         }
-        self.query
-            .objects
-            .insert((std::ptr::from_ref(heap), object.clone()), output.clone());
+        let Some(shared) = heap.shared() else {
+            return;
+        };
+        self.query.content_objects.insert(
+            (
+                std::ptr::from_ref(shared.as_ref()),
+                std::ptr::from_ref(self.live_heap.as_ref()),
+                self.mode,
+                object.clone(),
+            ),
+            (Rc::clone(shared), Rc::clone(self.live_heap), output.clone()),
+        );
     }
+
+    fn note_cycle(&mut self) {
+        self.query.cycle_hits += 1;
+    }
+
+    fn cycles(&self) -> usize {
+        self.query.cycle_hits
+    }
+
+    fn remembered_value(&self, value: &Value, heap: &super::HeapVersion) -> Option<TruthCondition> {
+        self.query
+            .content_values
+            .get(&(
+                Rc::as_ptr(&value.node),
+                std::ptr::from_ref(heap),
+                std::ptr::from_ref(self.live_heap.as_ref()),
+                self.mode,
+            ))
+            .map(|(_, _, _, cached)| cached.clone())
+    }
+
+    fn remember_value(
+        &mut self,
+        value: &Value,
+        heap: &super::json_query::HeapRef<'_>,
+        depth: usize,
+        output: &TruthCondition,
+    ) {
+        if self.query.remaining == 0 || depth >= MAX_MEMO_DEPTH {
+            return;
+        }
+        let Some(shared) = heap.shared() else {
+            return;
+        };
+        self.query.content_values.insert(
+            (
+                Rc::as_ptr(&value.node),
+                std::ptr::from_ref(shared.as_ref()),
+                std::ptr::from_ref(self.live_heap.as_ref()),
+                self.mode,
+            ),
+            (
+                Rc::clone(&value.node),
+                Rc::clone(shared),
+                Rc::clone(self.live_heap),
+                output.clone(),
+            ),
+        );
+    }
+
     fn covered_input(
         &mut self,
         path: &helm_schema_core::ValuesPath,
@@ -1759,42 +3942,162 @@ impl super::json_query::Fact for ActionContents<'_, '_, '_> {
         excluded: &BTreeSet<String>,
         own_fields: &BTreeSet<String>,
     ) -> TruthCondition {
-        if !decoded {
-            let written = if std::ptr::eq(heap, self.live_heap.as_ref()) {
-                let mut combined = excluded.clone();
-                combined.extend(own_fields.iter().cloned());
-                self.live_heap.input_members_may_be_written(path, &combined)
-            } else {
-                self.live_heap.input_members_may_be_written(path, excluded)
-            };
-            if written {
-                return TruthCondition::Unknown;
+        let pattern = match self.mode {
+            ContentsMode::Action { .. } => ValuePattern::TemplateActionFree,
+            ContentsMode::YamlEscape { .. } => ValuePattern::YamlFlowStable,
+            ContentsMode::Marker => ValuePattern::MarkerFree,
+        };
+        self.query.covered_input_contents(
+            path,
+            decoded,
+            (heap, self.live_heap),
+            excluded,
+            own_fields,
+            pattern,
+        )
+    }
+
+    fn decoded_text(
+        &mut self,
+        decoder: super::relationship::Decoder,
+        source: &FrozenValue,
+        depth: usize,
+    ) -> TruthCondition {
+        match self.mode {
+            ContentsMode::Action { .. } => {
+                self.query.decoded_text_opener(decoder, source, depth + 1)
+            }
+            ContentsMode::YamlEscape { .. } | ContentsMode::Marker => TruthCondition::Unknown,
+        }
+    }
+
+    fn shallow_live_delta(
+        &mut self,
+        target: &super::ObjectId,
+        source: &super::json_query::HeapRef<'_>,
+        source_object: &super::ObjectVersion,
+        excluded: &BTreeSet<String>,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> Option<TruthCondition> {
+        let source_heap = source.shared()?;
+        let live_heap = Rc::clone(self.live_heap);
+        if Rc::ptr_eq(source_heap, &live_heap) {
+            return None;
+        }
+        let super::ObjectData::Map {
+            fields: source_fields,
+            remainder: source_remainder,
+        } = &source_object.data
+        else {
+            return Some(TruthCondition::Unknown);
+        };
+        let Some(live_object) = live_heap.object(target) else {
+            return Some(TruthCondition::Unknown);
+        };
+        let super::ObjectData::Map {
+            fields: live_fields,
+            remainder: live_remainder,
+        } = &live_object.data
+        else {
+            return Some(TruthCondition::Unknown);
+        };
+        let mut extras = Vec::new();
+        if let Some(decisive) = self.shallow_live_copy_children(
+            target,
+            (source_heap, &live_heap),
+            source_fields,
+            (live_remainder, excluded),
+            (depth, active),
+            &mut extras,
+        ) {
+            return Some(decisive);
+        }
+        let empty = BTreeSet::new();
+        let live_ref = super::json_query::HeapRef::Shared(&live_heap);
+        if live_object.revision != source_object.revision {
+            if live_remainder != source_remainder {
+                let extra_rem = match live_remainder {
+                    super::Remainder::Closed => None,
+                    super::Remainder::Input => Some(match live_heap.input_paths.get(target) {
+                        Some(path) => self.covered_input(path, false, &live_heap, excluded, &empty),
+                        None => TruthCondition::Unknown,
+                    }),
+                    super::Remainder::Decoded { decoder, source } => {
+                        Some(self.decoded_text(*decoder, source, depth + 1))
+                    }
+                    super::Remainder::Layered(layers) => Some(layers.contents(
+                        &super::layers::MapContentsContext {
+                            path: live_heap.input_paths.get(target),
+                            heap: &live_heap,
+                            excluded,
+                            own_fields: &empty,
+                        },
+                        depth + 1,
+                        active,
+                        self,
+                    )),
+                    super::Remainder::Open | super::Remainder::Unknown { inputs: _ } => {
+                        Some(TruthCondition::Unknown)
+                    }
+                };
+                if let Some(extra_rem) = extra_rem {
+                    if self.decisive(&extra_rem) {
+                        return Some(extra_rem);
+                    }
+                    extras.push(extra_rem);
+                }
+            }
+            for (key, live_field) in live_fields.iter() {
+                if excluded.contains(key) {
+                    continue;
+                }
+                if source_fields.get(key) != Some(live_field) {
+                    let extra_field = super::json_query::field(
+                        live_field,
+                        key,
+                        &live_ref,
+                        depth + 1,
+                        active,
+                        self,
+                    );
+                    if self.decisive(&extra_field) {
+                        return Some(extra_field);
+                    }
+                    extras.push(extra_field);
+                }
             }
         }
-        let contents = TruthCondition::Exact(
-            Predicate::Or(vec![
-                Predicate::from(Guard::Absent { path: path.clone() }),
-                Predicate::from(Guard::MatchesValue {
-                    path: path.clone(),
-                    pattern: ValuePattern::TemplateActionFree.into(),
-                }),
-            ])
-            .negated(),
-        );
-        self.query.only_false(&contents)
+        (!extras.is_empty()).then(|| self.query.any(extras))
     }
+
     fn charge(&mut self, depth: usize) -> bool {
         self.query.charge(depth)
     }
+
     fn unknown(&self) -> TruthCondition {
         TruthCondition::Unknown
     }
+
     fn key(&self, key: &str) -> TruthCondition {
-        truth(key.contains("{{"))
+        match self.mode {
+            ContentsMode::Action { .. } => truth(key.contains("{{")),
+            ContentsMode::YamlEscape {
+                strict_flow_stable: true,
+                ..
+            } => truth(!is_yaml_flow_stable_text(key)),
+            ContentsMode::YamlEscape {
+                strict_flow_stable: false,
+                ..
+            } => truth(key.contains('\\') || key.contains('!')),
+            ContentsMode::Marker => truth(key.contains(HELM_MARKER_PATTERN)),
+        }
     }
+
     fn join(&self, values: Vec<TruthCondition>) -> TruthCondition {
         self.query.any(values)
     }
+
     fn select(
         &self,
         decision: &super::FrozenTest,
@@ -1803,44 +4106,42 @@ impl super::json_query::Fact for ActionContents<'_, '_, '_> {
     ) -> TruthCondition {
         self.query.choose(decision, yes, no)
     }
+
     fn decisive(&self, value: &TruthCondition) -> bool {
         *value == truth(true)
     }
+
     fn examine(
         &mut self,
         value: &Value,
         heap: &super::json_query::HeapRef<'_>,
         depth: usize,
         excluded: &BTreeSet<String>,
+        active: &mut BTreeSet<super::ObjectId>,
     ) -> Option<TruthCondition> {
         let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
             return None;
         };
         let heap = heap.shared()?;
-        let live_frozen = FrozenValue::at(Rc::clone(self.live_heap), value.clone());
-        if let Some(contents) = self.query.selected_contents(&live_frozen, depth) {
-            return Some(contents);
+        if !matches!(self.mode, ContentsMode::Marker) {
+            let live_frozen = FrozenValue::at(Rc::clone(self.live_heap), value.clone());
+            if let Some(contents) =
+                self.query
+                    .selected_member_contents(&live_frozen, self.mode, depth, active)
+            {
+                return Some(contents);
+            }
         }
         let frozen = FrozenValue::at(Rc::clone(heap), value.clone());
-        if let Some(path) = value.identity()
-            && !self.live_heap.input_members_may_be_written(path, excluded)
-            && self.query.original_input(&frozen)
+        if let Some(cond) = self.examine_identity(&frozen, excluded) {
+            return Some(cond);
+        }
+        if let ContentsMode::YamlEscape {
+            strict_flow_stable: true,
+            bytes_as_text,
+        } = self.mode
         {
-            let exact = TruthCondition::Exact(
-                Predicate::Or(vec![
-                    Predicate::from(Guard::Absent { path: path.clone() }),
-                    Predicate::from(Guard::MatchesValue {
-                        path: path.clone(),
-                        pattern: ValuePattern::TemplateActionFree.into(),
-                    }),
-                ])
-                .negated(),
-            );
-            return Some(if excluded.is_empty() {
-                exact
-            } else {
-                self.query.only_false(&exact)
-            });
+            return Self::examine_strict_flow_stable(value, datum, bytes_as_text);
         }
         match datum {
             Datum::Text(_)
@@ -1851,7 +4152,11 @@ impl super::json_query::Fact for ActionContents<'_, '_, '_> {
             | Datum::Unknown(super::UnknownValue {
                 types: super::TypeCoverage::Scalar(_),
                 aliases: _,
-            }) => Some(self.query.string(&frozen, depth + 1).opener),
+            }) => Some(match self.mode {
+                ContentsMode::Action { .. } => self.query.string(&frozen, depth + 1).opener,
+                ContentsMode::YamlEscape { .. } => self.query.yaml_escape(&frozen, depth + 1),
+                ContentsMode::Marker => self.query.has_marker(&frozen, depth + 1, true),
+            }),
             Datum::Map {
                 view: _,
                 target: None,
@@ -1862,13 +4167,15 @@ impl super::json_query::Fact for ActionContents<'_, '_, '_> {
                     .as_ref()
                     .is_some_and(|storage| storage.is_bytes()) =>
             {
-                Some(truth(false))
+                Some(Self::examine_bytes(sequence, self.mode))
             }
             Datum::Slot {
                 backing: _,
                 index: _,
             }
-            | Datum::Unknown(_) => Some(self.examine_unknown(datum, origin, &frozen, depth)),
+            | Datum::Unknown(_) => {
+                Some(self.examine_unknown(datum, origin, &frozen, depth, active))
+            }
             Datum::Map {
                 view: _,
                 target: Some(_),
@@ -1879,44 +4186,357 @@ impl super::json_query::Fact for ActionContents<'_, '_, '_> {
     }
 }
 
-impl ActionContents<'_, '_, '_> {
+impl ContentsFact<'_, '_, '_> {
+    fn shallow_live_copy_children(
+        &mut self,
+        target: &super::ObjectId,
+        heaps: (&super::HeapVersion, &Rc<super::HeapVersion>),
+        source_fields: &super::ObjectFields,
+        scope: (&super::Remainder, &BTreeSet<String>),
+        walk: (usize, &mut BTreeSet<super::ObjectId>),
+        extras: &mut Vec<TruthCondition>,
+    ) -> Option<TruthCondition> {
+        let (source_heap, live_heap) = heaps;
+        let (live_remainder, excluded) = scope;
+        let (depth, active) = walk;
+        let arena = live_heap.arena.upgrade()?;
+        if arena.aggregate_summary.get().is_some()
+            && matches!(
+                live_remainder,
+                super::Remainder::Layered(layers) if layers.has_decoded_or_deep_copy_base()
+            )
+        {
+            return Some(TruthCondition::Unknown);
+        }
+        // Inspect copy children lazily allocated in the live heap after `source_heap` was
+        // frozen, even if the parent key was later overwritten in `live_heap`.
+        let new_copy_children: Vec<super::ObjectId> = {
+            let children = arena.copy_children.borrow();
+            super::layers::copy_child_entries(&children, target)
+                .filter(|(key, child)| {
+                    !excluded.contains(*key)
+                        && !source_fields.contains_key(*key)
+                        && live_heap.has_allocated_object(child)
+                        && !source_heap.has_allocated_object(child)
+                })
+                .map(|(_, child)| child.clone())
+                .collect()
+        };
+        let empty = BTreeSet::new();
+        let live_ref = super::json_query::HeapRef::Shared(live_heap);
+        for child in new_copy_children {
+            let child_result =
+                super::json_query::object(&child, &live_ref, depth + 1, active, &empty, self);
+            if super::json_query::Fact::decisive(self, &child_result) {
+                return Some(child_result);
+            }
+            extras.push(child_result);
+        }
+        None
+    }
+
+    fn examine_bytes(sequence: &super::InterfaceSequence, mode: ContentsMode) -> TruthCondition {
+        match mode {
+            ContentsMode::Action {
+                bytes_as_text: false,
+            }
+            | ContentsMode::YamlEscape {
+                bytes_as_text: false,
+                ..
+            }
+            | ContentsMode::Marker => truth(false),
+            ContentsMode::Action {
+                bytes_as_text: true,
+            } => sequence
+                .byte_slice()
+                .map_or(TruthCondition::Unknown, |bytes| {
+                    truth(bytes.windows(2).any(|window| window == b"{{"))
+                }),
+            ContentsMode::YamlEscape {
+                strict_flow_stable: false,
+                bytes_as_text: true,
+            } => sequence
+                .byte_slice()
+                .map_or(TruthCondition::Unknown, |bytes| {
+                    truth(bytes.iter().any(|byte| matches!(byte, b'\\' | b'!')))
+                }),
+            ContentsMode::YamlEscape {
+                strict_flow_stable: true,
+                bytes_as_text: true,
+            } => sequence
+                .byte_slice()
+                .and_then(|bytes| std::str::from_utf8(bytes).ok())
+                .map_or(TruthCondition::Unknown, |text| {
+                    truth(!is_yaml_flow_stable_text(text))
+                }),
+        }
+    }
+
+    fn examine_identity(
+        &mut self,
+        frozen: &FrozenValue,
+        excluded: &BTreeSet<String>,
+    ) -> Option<TruthCondition> {
+        let path = frozen.value.identity()?;
+        if self.live_heap.input_members_may_be_written(path, excluded) {
+            return None;
+        }
+        let unchanged = self.query.original_input(frozen)
+            || (excluded.is_empty()
+                && self
+                    .query
+                    .original_path_or_member_unchanged(path, &frozen.heap)
+                && self
+                    .query
+                    .original_path_or_member_unchanged(path, self.live_heap));
+        if !unchanged {
+            return None;
+        }
+        match self.mode {
+            ContentsMode::Action { .. } | ContentsMode::Marker => {
+                let pattern = if matches!(self.mode, ContentsMode::Marker) {
+                    ValuePattern::MarkerFree
+                } else {
+                    ValuePattern::TemplateActionFree
+                };
+                let exact = TruthCondition::Exact(
+                    Predicate::Or(vec![
+                        Predicate::from(Guard::Absent { path: path.clone() }),
+                        Predicate::from(Guard::MatchesValue {
+                            path: path.clone(),
+                            pattern: pattern.into(),
+                        }),
+                    ])
+                    .negated(),
+                );
+                Some(if excluded.is_empty() {
+                    exact
+                } else {
+                    self.query.only_false(&exact)
+                })
+            }
+            ContentsMode::YamlEscape {
+                strict_flow_stable: true,
+                ..
+            } => {
+                let clean = Predicate::Or(vec![
+                    Predicate::from(Guard::Absent { path: path.clone() }),
+                    Predicate::from(Guard::MatchesValue {
+                        path: path.clone(),
+                        pattern: ValuePattern::YamlFlowStable.into(),
+                    }),
+                ]);
+                Some(TruthCondition::from_subsets_with_memo(
+                    Predicate::False,
+                    clean,
+                    false,
+                    self.query.memo,
+                ))
+            }
+            ContentsMode::YamlEscape {
+                strict_flow_stable: false,
+                ..
+            } => {
+                if frozen.go_type() == super::kinds::GoType::String {
+                    let exact = TruthCondition::Exact(Predicate::from(Guard::MatchesPattern {
+                        path: path.clone(),
+                        pattern: YAML_ESCAPE_PATTERN.to_owned(),
+                        templated: false,
+                    }));
+                    return Some(if excluded.is_empty() {
+                        exact
+                    } else {
+                        self.query.only_false(&exact)
+                    });
+                }
+                let clean = yaml_escape_free_unknown_input(path);
+                Some(TruthCondition::from_subsets_with_memo(
+                    Predicate::False,
+                    clean,
+                    false,
+                    self.query.memo,
+                ))
+            }
+        }
+    }
+
+    fn examine_strict_flow_stable(
+        value: &Value,
+        datum: &Datum,
+        bytes_as_text: bool,
+    ) -> Option<TruthCondition> {
+        if let Some(helm_schema_core::GuardValue::String(text)) = value.constant() {
+            return Some(truth(!is_yaml_flow_stable_text(text)));
+        }
+        match datum {
+            Datum::Scalar {
+                go_type,
+                content: _,
+            }
+            | Datum::Unknown(super::UnknownValue {
+                types: super::TypeCoverage::Scalar(go_type),
+                aliases: _,
+            }) if *go_type != super::ScalarType::String => Some(truth(false)),
+            Datum::Map {
+                view: _,
+                target: None,
+            } => Some(truth(false)),
+            Datum::Sequence(sequence)
+                if sequence
+                    .storage
+                    .as_ref()
+                    .is_some_and(|storage| storage.is_bytes()) =>
+            {
+                Some(Self::examine_bytes(
+                    sequence,
+                    ContentsMode::YamlEscape {
+                        strict_flow_stable: true,
+                        bytes_as_text,
+                    },
+                ))
+            }
+            Datum::Map {
+                view: _,
+                target: Some(_),
+            }
+            | Datum::Sequence(_)
+            | Datum::Strings(_) => None,
+            Datum::Text(_)
+            | Datum::Scalar {
+                go_type: _,
+                content: _,
+            }
+            | Datum::Slot {
+                backing: _,
+                index: _,
+            }
+            | Datum::Unknown(_) => Some(TruthCondition::Unknown),
+        }
+    }
+
+    fn examine_joined_parts(
+        &mut self,
+        datum: &Datum,
+        derivation: &super::relationship::Derivation,
+        frozen: &FrozenValue,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> TruthCondition {
+        let ValueOperation::JoinedParts {
+            join_id,
+            unknown_writes,
+            input_path,
+            layers,
+        } = &derivation.operation
+        else {
+            return TruthCondition::Unknown;
+        };
+        let live_heap = Rc::clone(self.live_heap);
+        if live_heap.unknown_writes != *unknown_writes
+            || frozen.heap.unknown_writes != *unknown_writes
+        {
+            return TruthCondition::Unknown;
+        }
+        let mut results = Vec::new();
+        let present = FrozenValue::at(Rc::clone(&live_heap), derivation.source.value.clone());
+        results.push(
+            self.query
+                .contents_with_mode(&present, self.mode, depth + 1, active),
+        );
+        if !Rc::ptr_eq(&frozen.heap, &live_heap) {
+            let at_frozen =
+                FrozenValue::at(Rc::clone(&frozen.heap), derivation.source.value.clone());
+            results.push(
+                self.query
+                    .contents_with_mode(&at_frozen, self.mode, depth + 1, active),
+            );
+        }
+        let empty = BTreeSet::new();
+        let mut has_owned_decoded_layer = false;
+        for (branch_heap, layer) in layers {
+            has_owned_decoded_layer |= layer.0.has_decoded_or_deep_copy_base();
+            let mut layer_reach = layer.0.references();
+            if layer.0.reaches_input_base() {
+                let path = input_path.clone().unwrap_or_default();
+                layer_reach = layer_reach.union(&super::Reach::bounded(
+                    BTreeSet::new(),
+                    BTreeSet::from([path]),
+                ));
+            }
+            let unchanged = self.query.reach_unchanged(
+                layer_reach.clone(),
+                &branch_heap.0,
+                &live_heap,
+                Some(*join_id),
+            ) && (Rc::ptr_eq(&frozen.heap, &live_heap)
+                || self.query.reach_unchanged(
+                    layer_reach,
+                    &branch_heap.0,
+                    &frozen.heap,
+                    Some(*join_id),
+                ));
+            if !unchanged {
+                return TruthCondition::Unknown;
+            }
+            results.push(layer.0.contents(
+                &super::layers::MapContentsContext {
+                    path: input_path.as_ref(),
+                    heap: &branch_heap.0,
+                    excluded: &empty,
+                    own_fields: &empty,
+                },
+                depth + 1,
+                active,
+                self,
+            ));
+        }
+        if has_owned_decoded_layer {
+            let Datum::Unknown(super::UnknownValue {
+                types: _,
+                aliases: super::Reach::Bounded(reach),
+            }) = datum
+            else {
+                return TruthCondition::Unknown;
+            };
+            for owner in &reach.objects {
+                if active.contains(owner) {
+                    self.query.cycle_hits += 1;
+                } else {
+                    results.push(super::json_query::object(
+                        owner,
+                        &super::json_query::HeapRef::Shared(&live_heap),
+                        depth + 1,
+                        active,
+                        &empty,
+                        self,
+                    ));
+                }
+            }
+        }
+        let joined = self.query.any(results);
+        self.query.only_false(&joined)
+    }
+
     fn examine_unknown(
         &mut self,
         datum: &Datum,
         origin: &super::Origin,
         frozen: &FrozenValue,
         depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
     ) -> TruthCondition {
-        if let Some(derivation) = &origin.derivation
-            && derivation.operation == ValueOperation::SequenceParts
-        {
-            let present =
-                FrozenValue::at(Rc::clone(self.live_heap), derivation.source.value.clone());
-            let contents = self.query.json(&present, depth + 1, &mut BTreeSet::new());
-            return self.query.only_false(&contents);
-        }
-        if let Some(derivation) = &origin.derivation
-            && let ValueOperation::LoopActionFree {
-                guard,
-                unknown_writes,
-                preserved_collections: _,
-            } = &derivation.operation
-        {
-            if self.live_heap.unknown_writes == *unknown_writes
-                && let Some(clean) =
-                    self.query
-                        .loop_action_free_guard(guard, datum, self.live_heap, depth)
-            {
-                return TruthCondition::from_subsets_with_memo(
-                    Predicate::False,
-                    clean,
-                    false,
-                    self.query.memo,
-                );
-            }
+        if matches!(self.mode, ContentsMode::Marker) {
             return TruthCondition::Unknown;
         }
-        if std::ptr::eq(frozen.heap.as_ref(), self.live_heap.as_ref()) {
+        if let Some(derivation) = &origin.derivation
+            && let Some(cond) =
+                self.examine_unknown_derivation(datum, derivation, frozen, depth, active)
+        {
+            return cond;
+        }
+        if matches!(self.mode, ContentsMode::Action { .. })
+            && std::ptr::eq(frozen.heap.as_ref(), self.live_heap.as_ref())
+        {
             let structural = self.query.structural_json(frozen);
             if structural != TruthCondition::Unknown {
                 return structural;
@@ -1924,19 +4544,170 @@ impl ActionContents<'_, '_, '_> {
         }
         if let Some(derivation) = &origin.derivation
             && let ValueOperation::Pick(keys) = &derivation.operation
-            && !keys.iter().any(|key| key.contains("{{"))
         {
-            return super::json_query::Fact::covered(
-                self,
-                &derivation.source,
-                true,
-                &BTreeSet::new(),
-                depth,
-                &mut BTreeSet::new(),
-            );
+            let keys_clean = match self.mode {
+                ContentsMode::Action { .. } => !keys.iter().any(|key| key.contains("{{")),
+                ContentsMode::YamlEscape { .. } => !keys
+                    .iter()
+                    .any(|key| key.contains('\\') || key.contains('!')),
+                ContentsMode::Marker => false,
+            };
+            if keys_clean {
+                return super::json_query::Fact::covered(
+                    self,
+                    &derivation.source,
+                    true,
+                    &BTreeSet::new(),
+                    depth,
+                    active,
+                );
+            }
         }
         TruthCondition::Unknown
     }
+
+    fn examine_unknown_derivation(
+        &mut self,
+        datum: &Datum,
+        derivation: &super::relationship::Derivation,
+        frozen: &FrozenValue,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> Option<TruthCondition> {
+        match &derivation.operation {
+            ValueOperation::SequenceParts => Some(self.query.sequence_parts_contents(
+                &derivation.source.value,
+                frozen,
+                self.live_heap,
+                self.mode,
+                depth,
+                active,
+            )),
+            ValueOperation::MergedParts { post_heap } => Some(self.query.merged_parts_contents(
+                derivation,
+                &post_heap.0,
+                frozen,
+                self.live_heap,
+                self.mode,
+                depth,
+                active,
+            )),
+            ValueOperation::JoinedParts {
+                join_id: _,
+                unknown_writes: _,
+                input_path: _,
+                layers: _,
+            } => Some(self.examine_joined_parts(datum, derivation, frozen, depth, active)),
+            ValueOperation::DecodedMember(decoder) => Some(match self.mode {
+                ContentsMode::Action { bytes_as_text } => self.query.decoded_member_opener(
+                    (*decoder, &derivation.source),
+                    (datum, self.live_heap),
+                    bytes_as_text,
+                    depth,
+                    active,
+                ),
+                ContentsMode::YamlEscape { .. } | ContentsMode::Marker => TruthCondition::Unknown,
+            }),
+            ValueOperation::SplitLiteral { separator: _ } => {
+                let inner = match self.mode {
+                    ContentsMode::Action { .. } => {
+                        self.query
+                            .string_input(&derivation.source, depth + 1)
+                            .opener
+                    }
+                    ContentsMode::YamlEscape { .. } => self
+                        .query
+                        .yaml_escape_string_input(&derivation.source, depth + 1),
+                    ContentsMode::Marker => TruthCondition::Unknown,
+                };
+                Some(self.query.only_false(&inner))
+            }
+            ValueOperation::LoopActionFree {
+                guard,
+                yaml_escape_free,
+                unknown_writes,
+                preserved_collections: _,
+            } => {
+                let selected_guard = match self.mode {
+                    ContentsMode::Action { .. } => Some(guard),
+                    ContentsMode::YamlEscape { .. } => yaml_escape_free.as_ref(),
+                    ContentsMode::Marker => None,
+                };
+                if self.live_heap.unknown_writes == *unknown_writes
+                    && let Some(loop_guard) = selected_guard
+                    && let Some(clean) = self.query.loop_contents_free_guard(
+                        loop_guard,
+                        datum,
+                        self.live_heap,
+                        self.mode,
+                        depth,
+                        active,
+                    )
+                {
+                    return Some(TruthCondition::from_subsets_with_memo(
+                        Predicate::False,
+                        clean,
+                        false,
+                        self.query.memo,
+                    ));
+                }
+                Some(TruthCondition::Unknown)
+            }
+            _ => None,
+        }
+    }
+}
+
+fn is_yaml_flow_stable_text(text: &str) -> bool {
+    text.bytes().all(|byte| {
+        byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b' ' | b'.' | b'/' | b'-')
+    })
+}
+
+fn yaml_escape_free_unknown_input(path: &helm_schema_core::ValuesPath) -> Predicate {
+    Predicate::Or(vec![
+        Predicate::from(Guard::Absent { path: path.clone() }),
+        Predicate::from(Guard::MatchesValue {
+            path: path.clone(),
+            pattern: ValuePattern::YamlFlowStable.into(),
+        }),
+        Predicate::all(vec![
+            Predicate::from(Guard::TypeIs {
+                path: path.clone(),
+                schema_type: "string".to_owned(),
+            }),
+            Predicate::from(Guard::MatchesPattern {
+                path: path.clone(),
+                pattern: YAML_ESCAPE_PATTERN.to_owned(),
+                templated: false,
+            })
+            .negated(),
+        ]),
+    ])
+}
+
+fn excludes_yaml_escape(pattern: &str) -> bool {
+    use regex_syntax::hir::{Class, Hir, HirKind};
+    fn contains(hir: &Hir) -> bool {
+        match hir.kind() {
+            HirKind::Empty | HirKind::Look(_) => false,
+            HirKind::Literal(literal) => literal.0.contains(&b'\\') || literal.0.contains(&b'!'),
+            HirKind::Class(Class::Unicode(class)) => class.iter().any(|range| {
+                (range.start() <= '\\' && range.end() >= '\\')
+                    || (range.start() <= '!' && range.end() >= '!')
+            }),
+            HirKind::Class(Class::Bytes(class)) => class.iter().any(|range| {
+                (range.start() <= b'\\' && range.end() >= b'\\')
+                    || (range.start() <= b'!' && range.end() >= b'!')
+            }),
+            HirKind::Repetition(repetition) => contains(&repetition.sub),
+            HirKind::Capture(capture) => contains(&capture.sub),
+            HirKind::Concat(parts) | HirKind::Alternation(parts) => parts.iter().any(contains),
+        }
+    }
+    regex_syntax::Parser::new()
+        .parse(pattern)
+        .is_ok_and(|hir| !contains(&hir))
 }
 
 fn refine_with_leaf_domain(value: &Value, shape: TextShape) -> TextShape {
@@ -2013,7 +4784,156 @@ fn excludes_brace(pattern: &str) -> bool {
         .is_ok_and(|hir| !contains(&hir))
 }
 
+fn excludes_marker(pattern: &str) -> bool {
+    use regex_syntax::hir::{Class, Hir, HirKind};
+    fn contains_angle(hir: &Hir, target: char, byte: u8) -> bool {
+        match hir.kind() {
+            HirKind::Empty | HirKind::Look(_) => false,
+            HirKind::Literal(literal) => literal.0.contains(&byte),
+            HirKind::Class(Class::Unicode(class)) => class
+                .iter()
+                .any(|range| range.start() <= target && range.end() >= target),
+            HirKind::Class(Class::Bytes(class)) => class
+                .iter()
+                .any(|range| range.start() <= byte && range.end() >= byte),
+            HirKind::Repetition(repetition) => contains_angle(&repetition.sub, target, byte),
+            HirKind::Capture(capture) => contains_angle(&capture.sub, target, byte),
+            HirKind::Concat(parts) | HirKind::Alternation(parts) => {
+                parts.iter().any(|part| contains_angle(part, target, byte))
+            }
+        }
+    }
+    regex_syntax::Parser::new()
+        .parse(pattern)
+        .is_ok_and(|hir| !contains_angle(&hir, '<', b'<') || !contains_angle(&hir, '>', b'>'))
+}
+
+fn is_known_non_byte_slice(value: &Value) -> bool {
+    match value.node.as_ref() {
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Strings(_),
+            origin: _,
+        }) => true,
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Sequence(sequence),
+            origin: _,
+        }) => !sequence
+            .storage
+            .as_ref()
+            .is_some_and(|storage| storage.is_bytes()),
+        ValueNode::Leaf(_)
+        | ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        } => false,
+    }
+}
+
+/// Whether a `ValueOperation::Copy` result still matches its pre-copy source at `at_heap`.
+pub(super) fn copy_value_unchanged(
+    value: &Value,
+    copy_source_heap: &super::HeapVersion,
+    at_heap: &super::HeapVersion,
+    budget: &mut usize,
+) -> bool {
+    let Some(next) = budget.checked_sub(1) else {
+        return false;
+    };
+    *budget = next;
+    match value.node.as_ref() {
+        ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } => {
+            copy_value_unchanged(yes, copy_source_heap, at_heap, budget)
+                && copy_value_unchanged(no, copy_source_heap, at_heap, budget)
+        }
+        ValueNode::Leaf(Leaf { datum, origin: _ }) => match datum {
+            Datum::Text(_)
+            | Datum::Scalar {
+                go_type: _,
+                content: _,
+            }
+            | Datum::Map {
+                view: _,
+                target: None,
+            } => true,
+            Datum::Map {
+                view: _,
+                target: Some(id),
+            } => at_heap.deep_copy_object_unchanged(id, || {
+                let Some(rem) = budget.checked_sub(1) else {
+                    return false;
+                };
+                *budget = rem;
+                true
+            }),
+            Datum::Unknown(unknown) => {
+                if matches!(unknown.types, super::TypeCoverage::Scalar(_))
+                    && unknown.aliases == super::Reach::empty()
+                {
+                    return true;
+                }
+                let super::Reach::Bounded(reach) = &unknown.aliases else {
+                    return false;
+                };
+                if !reach.inputs.is_empty() || reach.objects.len() != 1 {
+                    return false;
+                }
+                let Some(region) = reach.objects.iter().next() else {
+                    return false;
+                };
+                !at_heap.store.has_unknown_write()
+                    && at_heap.unknown_writes == copy_source_heap.unknown_writes
+                    && matches!(
+                        at_heap.borrowed_object(region),
+                        Some(super::ObjectVersion {
+                            data: super::ObjectData::Opaque { reachable },
+                            multiplicity: super::Multiplicity::Singleton,
+                            revision: _,
+                        }) if *reachable == super::Reach::empty()
+                    )
+            }
+            Datum::Sequence(sequence) => match &sequence.storage {
+                None => true,
+                Some(storage) if storage.is_bytes() => true,
+                Some(_) => sequence.items().is_some_and(|items| {
+                    items
+                        .iter()
+                        .all(|item| copy_value_unchanged(item, copy_source_heap, at_heap, budget))
+                }),
+            },
+            Datum::Strings(_)
+            | Datum::Slot {
+                backing: _,
+                index: _,
+            } => false,
+        },
+    }
+}
+
 const ACTION_OPENER_PATTERN: &str = r"\{\{";
+const HELM_MARKER_PATTERN: &str = "<no value>";
+const JSON_DECODE_UNSAFE_PATTERN: &str = r"\{\{|\\u007[bB]";
+const YAML_ESCAPE_PATTERN: &str = r"\\|!";
+
+fn ends_with_marker_prefix(text: &str) -> bool {
+    (1..HELM_MARKER_PATTERN.len()).any(|len| {
+        HELM_MARKER_PATTERN
+            .get(..len)
+            .is_some_and(|prefix| text.ends_with(prefix))
+    })
+}
+
+fn starts_with_marker_suffix(text: &str) -> bool {
+    (1..HELM_MARKER_PATTERN.len()).any(|start| {
+        HELM_MARKER_PATTERN
+            .get(start..)
+            .is_some_and(|suffix| text.starts_with(suffix))
+    })
+}
 
 pub(super) fn is_action_free_member_input(
     predicate: &Predicate,

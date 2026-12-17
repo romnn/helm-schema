@@ -56,6 +56,8 @@ struct NestedMergeWork {
     widened_anon: ahash::AHashSet<usize>,
     noop_fields: ahash::AHashSet<(usize, GuardKey)>,
     noop_values: ahash::AHashSet<(usize, GuardKey)>,
+    layered_owners: ahash::AHashSet<(ObjectId, usize, GuardKey)>,
+    layered_influences: BTreeSet<ValuesPath>,
     remaining: usize,
 }
 
@@ -66,6 +68,8 @@ impl Default for NestedMergeWork {
             widened_anon: ahash::AHashSet::new(),
             noop_fields: ahash::AHashSet::new(),
             noop_values: ahash::AHashSet::new(),
+            layered_owners: ahash::AHashSet::new(),
+            layered_influences: BTreeSet::new(),
             remaining: MAX_NESTED_MERGE_WORK,
         }
     }
@@ -139,7 +143,11 @@ impl Layers {
                 source: _,
                 depth: _,
             }
-            | Base::DecodedInput(_) => false,
+            | Base::DecodedInput(_)
+            | Base::DecodedText {
+                decoder: _,
+                source: _,
+            } => false,
         }
     }
 }
@@ -152,7 +160,13 @@ pub(super) fn remainder_is_widened(
     match remainder {
         Remainder::Unknown { inputs: _ } => true,
         Remainder::Layered(layers) => layers.is_widened_under(guard, 32),
-        Remainder::Closed | Remainder::Input | Remainder::Open => false,
+        Remainder::Closed
+        | Remainder::Input
+        | Remainder::Open
+        | Remainder::Decoded {
+            decoder: _,
+            source: _,
+        } => false,
     }
 }
 
@@ -221,6 +235,9 @@ pub(super) fn covering_remainder(yes: &Remainder, no: &Remainder) -> Remainder {
         match remainder {
             // Unknown keys of an open map reference no object.
             Remainder::Closed | Remainder::Input | Remainder::Open => {}
+            Remainder::Decoded { decoder: _, source } => {
+                inputs.extend(source.inputs());
+            }
             Remainder::Unknown { inputs: known } => {
                 inputs.extend(known.iter().cloned());
                 aliases = super::Reach::Top;
@@ -252,6 +269,11 @@ pub(super) enum Base {
     },
     /// The decoded copy of an unmodified input map.
     DecodedInput(ValuesPath),
+    /// The decoded copy of a frozen text value (`fromJson` / `fromYaml`).
+    DecodedText {
+        decoder: super::relationship::Decoder,
+        source: Rc<FrozenValue>,
+    },
     /// The key set and members are unknown (a decoded map of unknown text, a widened map):
     /// they depend on these inputs and may alias these objects.
     Unknown(Rc<BTreeSet<ValuesPath>>, super::Reach),
@@ -415,6 +437,9 @@ impl State {
         match base {
             Base::Closed => Field::Absent,
             Base::Unknown(_, _) => Field::Unknown,
+            Base::DecodedText { decoder, source } => {
+                super::heap::decoded_missing_field(object, *decoder, source, &self.heap.arena)
+            }
             Base::Input => path.map_or(Field::Unknown, |path| self.input_slot(heap, path, query)),
             Base::Copy {
                 source,
@@ -536,6 +561,9 @@ impl State {
                     continue;
                 }
                 let member = self.member_of(&source.heap, &source.value, query, depth + 1);
+                if matches!(member, Field::Absent) {
+                    continue;
+                }
                 let mut layer_budget = MAX_MERGE_WORK;
                 let applied = self.apply_merge_layer(
                     field,
@@ -584,7 +612,7 @@ impl State {
                     .version
                     .deep_copy_children_unchanged(copy, || query.work.charge(1)) =>
                 {
-                    member
+                    rebind_unknown_aliases_field(copy, member)
                 }
                 None => Field::Unknown,
             },
@@ -659,7 +687,25 @@ impl State {
                     view: _,
                     target: Some(id),
                 } => self.object_member_at(heap, id, query, depth),
-                Datum::Unknown(UnknownValue { types, aliases: _ }) => {
+                Datum::Unknown(UnknownValue { types, aliases }) => {
+                    if let Some(derivation) = &origin.derivation
+                        && let super::relationship::ValueOperation::DecodedMember(decoder) =
+                            derivation.operation
+                    {
+                        return match types {
+                            TypeCoverage::InputNonMap
+                            | TypeCoverage::Scalar(_)
+                            | TypeCoverage::Sequence => Field::Absent,
+                            TypeCoverage::Unresolved | TypeCoverage::Map(_) => {
+                                super::heap::decoded_missing_field_with_aliases(
+                                    aliases.clone(),
+                                    decoder,
+                                    &Rc::new(derivation.source.clone()),
+                                    &self.heap.arena,
+                                )
+                            }
+                        };
+                    }
                     let Some(path) = &origin.identity else {
                         return Field::Unknown;
                     };
@@ -754,6 +800,9 @@ impl State {
                 .input_paths
                 .get(id)
                 .map_or(Field::Unknown, |path| self.input_slot(heap, path, query)),
+            Remainder::Decoded { decoder, source } => {
+                super::heap::decoded_missing_field(id, *decoder, source, &self.heap.arena)
+            }
             Remainder::Open | Remainder::Unknown { inputs: _ } => Field::Unknown,
             Remainder::Layered(layers) => {
                 self.resolve_layers_at(id, heap, heap.input_paths.get(id), layers, query, depth)
@@ -769,13 +818,21 @@ impl State {
     /// a nil one is written, two maps merge in place and anything else is replaced.
     fn merge_field(
         &self,
-        destination: Field,
-        source: Field,
+        destination: &Field,
+        source: &Field,
         overwrite: bool,
         payload: bool,
     ) -> Field {
         let mut budget = MAX_MERGE_WORK;
-        let field = self.merge_within(destination, source, overwrite, payload, &mut budget);
+        let mut memo = AHashMap::new();
+        let field = self.merge_within(
+            destination,
+            source,
+            overwrite,
+            payload,
+            &mut budget,
+            &mut memo,
+        );
         if budget == 0 {
             let _bound =
                 tracing::debug_span!(target: "helm_schema_ir::counters", "merge_field_bound")
@@ -786,90 +843,167 @@ impl State {
 
     fn merge_within(
         &self,
-        destination: Field,
-        source: Field,
+        destination: &Field,
+        source: &Field,
         overwrite: bool,
         payload: bool,
         budget: &mut usize,
+        memo: &mut AHashMap<MergeMemoKey, Field>,
     ) -> Field {
+        let key = MergeMemoKey {
+            destination: field_memo_key(destination),
+            source: field_memo_key(source),
+        };
+        if let Some(cached) = memo.get(&key) {
+            return cached.clone();
+        }
         let Some(remaining) = budget.checked_sub(1) else {
             return Field::Unknown;
         };
         *budget = remaining;
-        match (destination, source) {
-            (destination, Field::Absent) => destination,
-            (destination, Field::Select { decision, yes, no }) => Field::select(
-                decision,
-                self.merge_within(
-                    destination.clone(),
-                    yes.as_ref().clone(),
-                    overwrite,
-                    payload,
-                    budget,
-                ),
-                self.merge_within(destination, no.as_ref().clone(), overwrite, payload, budget),
-            ),
-            (Field::Select { decision, yes, no }, source) => Field::select(
-                decision,
-                self.merge_within(
-                    yes.as_ref().clone(),
-                    source.clone(),
-                    overwrite,
-                    payload,
-                    budget,
-                ),
-                self.merge_within(no.as_ref().clone(), source, overwrite, payload, budget),
-            ),
-            (Field::Present(value), Field::Unknown)
-                if !overwrite && known_nonempty_nonmap(&value) =>
+        let result = match (destination, source) {
+            (destination, Field::Absent) => destination.clone(),
+            (destination, Field::Select { decision, yes, no })
+                if payload || opaque_optional_select_value(decision, yes, no).is_none() =>
             {
-                Field::Present(value)
+                Field::select(
+                    Rc::clone(decision),
+                    self.merge_within(destination, yes, overwrite, payload, budget, memo),
+                    self.merge_within(destination, no, overwrite, payload, budget, memo),
+                )
+            }
+            (Field::Select { decision, yes, no }, source)
+                if payload || opaque_optional_select_value(decision, yes, no).is_none() =>
+            {
+                Field::select(
+                    Rc::clone(decision),
+                    self.merge_within(yes, source, overwrite, payload, budget, memo),
+                    self.merge_within(no, source, overwrite, payload, budget, memo),
+                )
+            }
+            (destination, source)
+                if !payload
+                    && (opaque_optional_unresolved(destination).is_some()
+                        || opaque_optional_unresolved(source).is_some()) =>
+            {
+                self.merge_opaque_optional(destination, source, overwrite)
+            }
+            (Field::Present(value), Field::Unknown)
+                if !overwrite && known_nonempty_nonmap(value) =>
+            {
+                Field::Present(value.clone())
             }
             (Field::Unknown, Field::Unknown | Field::Present(_))
-            | (Field::Absent | Field::Present(_), Field::Unknown) => Field::Unknown,
+            | (Field::Absent | Field::Present(_), Field::Unknown)
+            | (Field::Select { .. }, _)
+            | (_, Field::Select { .. }) => Field::Unknown,
             (destination, Field::Present(source)) => {
                 if let ValueNode::Select { decision, yes, no } = source.node.as_ref() {
-                    return Field::select(
+                    let yes_field = Field::Present(yes.clone());
+                    let no_field = Field::Present(no.clone());
+                    Field::select(
                         Rc::clone(decision),
-                        self.merge_within(
-                            destination.clone(),
-                            Field::Present(yes.clone()),
-                            overwrite,
-                            payload,
-                            budget,
-                        ),
                         self.merge_within(
                             destination,
-                            Field::Present(no.clone()),
+                            &yes_field,
                             overwrite,
                             payload,
                             budget,
+                            memo,
                         ),
-                    );
-                }
-                if let Field::Present(value) = &destination
+                        self.merge_within(destination, &no_field, overwrite, payload, budget, memo),
+                    )
+                } else if let Field::Present(value) = destination
                     && let ValueNode::Select { decision, yes, no } = value.node.as_ref()
                 {
-                    return Field::select(
+                    let yes_field = Field::Present(yes.clone());
+                    let no_field = Field::Present(no.clone());
+                    let source_field = Field::Present(source.clone());
+                    Field::select(
                         Rc::clone(decision),
                         self.merge_within(
-                            Field::Present(yes.clone()),
-                            Field::Present(source.clone()),
+                            &yes_field,
+                            &source_field,
                             overwrite,
                             payload,
                             budget,
+                            memo,
                         ),
                         self.merge_within(
-                            Field::Present(no.clone()),
-                            Field::Present(source),
+                            &no_field,
+                            &source_field,
                             overwrite,
                             payload,
                             budget,
+                            memo,
                         ),
-                    );
+                    )
+                } else {
+                    self.merge_leaf(destination.clone(), source, overwrite, payload)
                 }
-                self.merge_leaf(destination, &source, overwrite, payload)
             }
+        };
+        if *budget > 0 {
+            memo.insert(key, result.clone());
+        }
+        result
+    }
+
+    /// Collapses a non-payload merge involving an opaque-optional unresolved field (`Select(opaque,
+    /// Absent, Present(val))`) directly to its exact value set without multiplying `merge_leaf`'s
+    /// map/non-map branches across opaque unknowns.
+    fn merge_opaque_optional(&self, destination: &Field, source: &Field, overwrite: bool) -> Field {
+        let dst_opt = opaque_optional_unresolved(destination);
+        let src_opt = opaque_optional_unresolved(source);
+        match (dst_opt, src_opt) {
+            (Some(dst_val), Some(src_val)) => Field::select(
+                self.unknown_test(),
+                Field::Absent,
+                Field::Present(Value::select(
+                    self.unknown_test(),
+                    dst_val.clone(),
+                    src_val.clone(),
+                )),
+            ),
+            (None, Some(src_val)) => match destination {
+                Field::Absent => source.clone(),
+                Field::Unknown | Field::Select { .. } => Field::Unknown,
+                Field::Present(dst_val) => {
+                    if !overwrite
+                        && self.map_test(dst_val).constant_outcome() == Some(false)
+                        && known_nonempty_nonmap(dst_val)
+                    {
+                        Field::Present(dst_val.clone())
+                    } else {
+                        Field::Present(Value::select(
+                            self.unknown_test(),
+                            dst_val.clone(),
+                            src_val.clone(),
+                        ))
+                    }
+                }
+            },
+            (Some(dst_val), None) => match source {
+                Field::Absent => destination.clone(),
+                Field::Unknown | Field::Select { .. } => Field::Unknown,
+                Field::Present(src_val) => {
+                    let skipped = if overwrite {
+                        self.absent_test(src_val)
+                    } else {
+                        self.nil_test(src_val)
+                    };
+                    Field::select(
+                        skipped,
+                        destination.clone(),
+                        Field::Present(Value::select(
+                            self.unknown_test(),
+                            dst_val.clone(),
+                            src_val.clone(),
+                        )),
+                    )
+                }
+            },
+            (None, None) => Field::Unknown,
         }
     }
 
@@ -993,7 +1127,7 @@ impl State {
         };
         *budget = remaining;
         if guard.is_empty() {
-            return self.merge_field(field, member.clone(), overwrite, payload);
+            return self.merge_field(&field, member, overwrite, payload);
         }
         let split_root = match &field {
             Field::Select { decision, yes, no } => Some((
@@ -1035,7 +1169,7 @@ impl State {
             return Field::select(decision, new_yes, new_no);
         }
         let Some(((decision, taken), tail)) = guard.split_first() else {
-            return self.merge_field(field, member.clone(), overwrite, payload);
+            return self.merge_field(&field, member, overwrite, payload);
         };
         if let Some(constant) = decision.constant_outcome() {
             if constant != *taken {
@@ -1141,15 +1275,23 @@ impl State {
             Datum::Unknown(UnknownValue {
                 types: _,
                 aliases: _,
-            }) => origin.identity.as_ref().map_or_else(
-                || self.unknown_test(),
-                |path| {
-                    let absent = Predicate::from(Guard::Absent { path: path.clone() });
-                    self.heap
-                        .arena
-                        .decision(absent.clone(), absent.negated(), Coverage::Exact)
-                },
-            ),
+            }) => {
+                if matches!(
+                    origin.derivation.as_ref().map(|d| &d.operation),
+                    Some(super::relationship::ValueOperation::DecodedMember(_))
+                ) {
+                    return self.constant_test(false);
+                }
+                origin.identity.as_ref().map_or_else(
+                    || self.unknown_test(),
+                    |path| {
+                        let absent = Predicate::from(Guard::Absent { path: path.clone() });
+                        self.heap
+                            .arena
+                            .decision(absent.clone(), absent.negated(), Coverage::Exact)
+                    },
+                )
+            }
             Datum::Text(_)
             | Datum::Scalar {
                 go_type: _,
@@ -1284,7 +1426,7 @@ impl State {
         Some(Value::select(test, map, scalar))
     }
 
-    fn constant_test(&self, value: bool) -> Rc<FrozenTest> {
+    pub(super) fn constant_test(&self, value: bool) -> Rc<FrozenTest> {
         let (when_true, when_false) = if value {
             (Predicate::True, Predicate::False)
         } else {
@@ -1295,7 +1437,7 @@ impl State {
             .decision(when_true, when_false, Coverage::Exact)
     }
 
-    fn unknown_test(&self) -> Rc<FrozenTest> {
+    pub(super) fn unknown_test(&self) -> Rc<FrozenTest> {
         self.heap
             .arena
             .decision(Predicate::False, Predicate::False, Coverage::Partial)
@@ -1323,10 +1465,10 @@ impl State {
                     if yes_nonmap && no_nonmap {
                         return true;
                     }
-                    if depth >= MAX_MERGE_DEPTH || guard.len() >= 6 {
+                    if depth >= MAX_MERGE_DEPTH || guard.len() >= 24 {
                         return false;
                     }
-                    let mut branch = |arm: &Value, taken: bool| -> bool {
+                    let mut branch = |arm: &Value, taken: bool, next_depth: usize| -> bool {
                         let arm_guard = extended(guard, decision, taken);
                         let arm_active = self.heap.arena.conjoin_edge(
                             active,
@@ -1340,17 +1482,20 @@ impl State {
                             arm,
                             &arm_active,
                             overwrite,
-                            depth + 1,
+                            next_depth,
                             &arm_guard,
                         )
                     };
                     if yes_nonmap {
-                        return branch(no, false);
+                        return branch(no, false, depth);
                     }
                     if no_nonmap {
-                        return branch(yes, true);
+                        return branch(yes, true, depth);
                     }
-                    return branch(yes, true) && branch(no, false);
+                    if guard.len() >= 12 {
+                        return false;
+                    }
+                    return branch(yes, true, depth + 1) && branch(no, false, depth + 1);
                 }
             }
         }
@@ -1449,11 +1594,16 @@ impl State {
             if matches!(member, Field::Absent) {
                 continue;
             }
+            let effective_destination = if guard.is_empty() {
+                destination.clone()
+            } else {
+                restrict_field_by_guard(&destination, guard, 0)
+            };
             let Some(merged) = self.merge_explicit_key(
                 target,
                 path.as_ref(),
                 key,
-                &destination,
+                &effective_destination,
                 &member,
                 overwrite,
                 depth,
@@ -1511,6 +1661,9 @@ impl State {
                 let layers = Rc::clone(layers);
                 self.resolve_layers(target, path, &layers, key)
             }
+            Remainder::Decoded { decoder, source } => {
+                super::heap::decoded_missing_field(target, *decoder, source, &self.heap.arena)
+            }
             Remainder::Open | Remainder::Unknown { inputs: _ } => Field::Unknown,
         }
     }
@@ -1531,6 +1684,7 @@ impl State {
         guard: &Outcomes,
         nested: &mut BTreeSet<ObjectId>,
     ) -> Option<Field> {
+        let pre_heap = Rc::clone(&self.heap.version);
         let mut nested_unknown: Option<(super::ReachSet, bool)> = None;
         let mut key_nested = BTreeSet::new();
         let mut nested_work = NestedMergeWork::default();
@@ -1541,17 +1695,25 @@ impl State {
             member,
             overwrite,
             depth,
-            guard,
+            (guard, guard),
             (nested, &mut key_nested),
             &mut nested_unknown,
             &mut nested_work,
         )
         .ok()?;
         nested.extend(key_nested);
-        let merged = self.merge_field(destination.clone(), member.clone(), overwrite, false);
+        let merged = self.merge_field(destination, member, overwrite, false);
         Some(if let Some((aliases, replace_anon)) = nested_unknown {
-            let unknown_value = self.unknown_nested_value(&aliases, member, path, key);
-            replace_unknown_fields(&merged, &unknown_value, replace_anon)
+            let unknown_value =
+                self.unknown_nested_value(&aliases, &pre_heap, destination, member, path, key);
+            replace_unknown_fields(
+                &merged,
+                Some(&unknown_value),
+                replace_anon,
+                &nested_work.layered_influences,
+            )
+        } else if !nested_work.layered_influences.is_empty() {
+            replace_unknown_fields(&merged, None, false, &nested_work.layered_influences)
         } else {
             merged
         })
@@ -1576,14 +1738,33 @@ impl State {
         source: &Field,
         overwrite: bool,
         depth: usize,
-        guard: &Outcomes,
+        guards: (&Outcomes, &Outcomes),
         nested: (&BTreeSet<ObjectId>, &mut BTreeSet<ObjectId>),
         unknown: &mut Option<(super::ReachSet, bool)>,
         work: &mut NestedMergeWork,
     ) -> Result<bool, ()> {
+        let (guard, source_guard) = guards;
         let (earlier_nested, key_nested) = nested;
-        let Field::Present(source) = source else {
+        if matches!(destination, Field::Absent) {
             return Ok(false);
+        }
+        let source = match source {
+            Field::Absent | Field::Unknown => return Ok(false),
+            Field::Select { decision, yes, no } => {
+                return self.merge_nested_select_source(
+                    parent,
+                    key,
+                    destination,
+                    (decision, yes, no),
+                    overwrite,
+                    depth,
+                    (guard, source_guard),
+                    (earlier_nested, key_nested),
+                    unknown,
+                    work,
+                );
+            }
+            Field::Present(source) => source,
         };
         if self.map_test(source).constant_outcome() == Some(false) {
             return Ok(false);
@@ -1594,21 +1775,7 @@ impl State {
         work.remaining = remaining;
         match destination {
             Field::Absent => Ok(false),
-            Field::Unknown => {
-                if work.widened_unknown {
-                    return Ok(false);
-                }
-                let Some(reach) = self.key_aliases_of_map(&self.heap.version, parent, key, 0)
-                else {
-                    return Err(());
-                };
-                if !super::operations::widen_key_aliases(&reach, source, self, lost!(flat Merge)) {
-                    return Err(());
-                }
-                record_nested_unknown(unknown, &reach, false);
-                work.widened_unknown = true;
-                Ok(false)
-            }
+            Field::Unknown => self.merge_nested_unknown_dest(parent, key, source, unknown, work),
             Field::Select { decision, yes, no } => {
                 if let Some((_, taken)) = guard.iter().find(|(test, _)| Rc::ptr_eq(test, decision))
                 {
@@ -1624,7 +1791,7 @@ impl State {
                         &Field::Present(source.clone()),
                         overwrite,
                         depth,
-                        guard,
+                        (guard, source_guard),
                         (earlier_nested, key_nested),
                         unknown,
                         work,
@@ -1644,7 +1811,7 @@ impl State {
                         &Field::Present(source.clone()),
                         overwrite,
                         depth,
-                        &arm_guard,
+                        (&arm_guard, source_guard),
                         (earlier_nested, key_nested),
                         unknown,
                         work,
@@ -1662,12 +1829,101 @@ impl State {
                 source,
                 overwrite,
                 depth,
-                guard,
+                (guard, source_guard),
                 (earlier_nested, key_nested),
                 unknown,
                 work,
             ),
         }
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "mirrors merge_nested for Field::Select source splitting without allocating a wrapper"
+    )]
+    fn merge_nested_select_source(
+        &mut self,
+        parent: &ObjectId,
+        key: &str,
+        destination: &Field,
+        choice: (&Rc<FrozenTest>, &Field, &Field),
+        overwrite: bool,
+        depth: usize,
+        guards: (&Outcomes, &Outcomes),
+        nested: (&BTreeSet<ObjectId>, &mut BTreeSet<ObjectId>),
+        unknown: &mut Option<(super::ReachSet, bool)>,
+        work: &mut NestedMergeWork,
+    ) -> Result<bool, ()> {
+        let (decision, yes, no) = choice;
+        let (guard, source_guard) = guards;
+        let (earlier_nested, key_nested) = nested;
+        let Some(remaining) = work.remaining.checked_sub(1) else {
+            return Err(());
+        };
+        work.remaining = remaining;
+        if let Some((_, taken)) = guard.iter().find(|(test, _)| Rc::ptr_eq(test, decision)) {
+            let arm = if *taken { yes } else { no };
+            let arm_source_guard = if source_guard
+                .iter()
+                .any(|(test, _)| Rc::ptr_eq(test, decision))
+            {
+                Rc::clone(source_guard)
+            } else {
+                extended(source_guard, decision, *taken)
+            };
+            return self.merge_nested(
+                parent,
+                key,
+                destination,
+                arm,
+                overwrite,
+                depth,
+                (guard, &arm_source_guard),
+                (earlier_nested, key_nested),
+                unknown,
+                work,
+            );
+        }
+        let mut mutated = false;
+        for (arm, taken) in [(yes, true), (no, false)] {
+            let arm_guard = extended(guard, decision, taken);
+            let arm_source_guard = extended(source_guard, decision, taken);
+            mutated |= self.merge_nested(
+                parent,
+                key,
+                destination,
+                arm,
+                overwrite,
+                depth,
+                (&arm_guard, &arm_source_guard),
+                (earlier_nested, key_nested),
+                unknown,
+                work,
+            )?;
+        }
+        Ok(mutated)
+    }
+
+    fn merge_nested_unknown_dest(
+        &mut self,
+        parent: &ObjectId,
+        key: &str,
+        source: &Value,
+        unknown: &mut Option<(super::ReachSet, bool)>,
+        work: &mut NestedMergeWork,
+    ) -> Result<bool, ()> {
+        if work.widened_unknown {
+            return Ok(false);
+        }
+        let Some(reach) = self.key_aliases_of_map(&self.heap.version, parent, key, 0) else {
+            return Err(());
+        };
+        if !super::operations::widen_key_aliases(&reach, source, self, lost!(flat Merge)) {
+            return Err(());
+        }
+        record_nested_unknown(unknown, &reach, false);
+        work.widened_unknown = true;
+        Ok(false)
     }
 
     #[expect(
@@ -1681,11 +1937,12 @@ impl State {
         source: &Value,
         overwrite: bool,
         depth: usize,
-        guard: &Outcomes,
+        guards: (&Outcomes, &Outcomes),
         nested: (&BTreeSet<ObjectId>, &mut BTreeSet<ObjectId>),
         unknown: &mut Option<(super::ReachSet, bool)>,
         work: &mut NestedMergeWork,
     ) -> Result<bool, ()> {
+        let (guard, source_guard) = guards;
         let (earlier_nested, key_nested) = nested;
         let node_addr = Rc::as_ptr(&destination.node).addr();
         let value_key = (node_addr, guard_key(guard));
@@ -1705,7 +1962,7 @@ impl State {
                     source,
                     overwrite,
                     depth,
-                    guard,
+                    (guard, source_guard),
                     (earlier_nested, key_nested),
                     unknown,
                     work,
@@ -1720,7 +1977,7 @@ impl State {
                     source,
                     overwrite,
                     depth,
-                    &arm_guard,
+                    (&arm_guard, source_guard),
                     (earlier_nested, key_nested),
                     unknown,
                     work,
@@ -1748,9 +2005,8 @@ impl State {
         }
         let Some(target) = self.nested_target(destination) else {
             return self.widen_anonymous_nested_value(
-                destination,
-                node_addr,
-                value_key,
+                (overwrite, depth, source_guard),
+                (destination, node_addr, value_key),
                 source,
                 unknown,
                 work,
@@ -1788,13 +2044,14 @@ impl State {
 
     fn widen_anonymous_nested_value(
         &mut self,
-        destination: &Value,
-        node_addr: usize,
-        value_key: (usize, GuardKey),
+        context: (bool, usize, &Outcomes),
+        target: (&Value, usize, (usize, GuardKey)),
         source: &Value,
         unknown: &mut Option<(super::ReachSet, bool)>,
         work: &mut NestedMergeWork,
     ) -> Result<bool, ()> {
+        let (overwrite, depth, source_guard) = context;
+        let (destination, node_addr, value_key) = target;
         let ValueNode::Leaf(Leaf {
             datum:
                 Datum::Unknown(UnknownValue {
@@ -1809,6 +2066,72 @@ impl State {
         if origin.identity.is_some() {
             return Err(());
         }
+        let source_reach = super::heap::values_reach(std::iter::once(source));
+        if reach.inputs.is_empty()
+            && !reach.objects.is_empty()
+            && reach.objects.len() <= 4
+            && depth < MAX_MERGE_DEPTH
+            && let super::Reach::Bounded(src_reach) = &source_reach
+        {
+            let source_addr = Rc::as_ptr(&source.node).addr();
+            let src_guard_key = guard_key(source_guard);
+            let pending_owners: Vec<ObjectId> = reach
+                .objects
+                .iter()
+                .filter(|owner| {
+                    !work.layered_owners.contains(&(
+                        (*owner).clone(),
+                        source_addr,
+                        src_guard_key.clone(),
+                    ))
+                })
+                .cloned()
+                .collect();
+            if pending_owners.is_empty() {
+                return Ok(true);
+            }
+            if pending_owners.iter().all(|owner| {
+                !src_reach.objects.contains(owner)
+                    && self.heap.version.object(owner).is_some_and(|storage| {
+                        storage.multiplicity == Multiplicity::Singleton
+                            && matches!(
+                                &storage.data,
+                                ObjectData::Map {
+                                    fields: _,
+                                    remainder,
+                                } if remainder_accepts_nested_layer(remainder)
+                            )
+                    })
+            }) {
+                // A decoded descendant aliases its owning decoded region at an unknown nested key.
+                // Recording the merged source once per `(owner, source, source_guard)` as a
+                // sequence layer preserves its contents and aliases on the region without
+                // polluting top-level keys, letting later top-level writes hide the nested
+                // mutation, or multiplying layers across destination choice branches.
+                let nested_layer = MergeLayer {
+                    source: self.heap.freeze(&Value::sequence(vec![source.clone()])),
+                    overwrite,
+                    explicit: Rc::default(),
+                    guard: Rc::clone(source_guard),
+                };
+                let mut all_pushed = true;
+                for owner in &pending_owners {
+                    if !self.push_layer(owner, &nested_layer, depth + 1) {
+                        all_pushed = false;
+                        break;
+                    }
+                }
+                if all_pushed {
+                    for owner in pending_owners {
+                        work.layered_owners
+                            .insert((owner, source_addr, src_guard_key.clone()));
+                    }
+                    work.layered_influences
+                        .extend(self.heap.freeze(source).inputs());
+                    return Ok(true);
+                }
+            }
+        }
         if work.widened_anon.insert(node_addr) {
             if !super::operations::widen_key_aliases(reach, source, self, lost!(flat Merge)) {
                 return Err(());
@@ -1822,6 +2145,8 @@ impl State {
     fn unknown_nested_value(
         &self,
         key_aliases: &super::ReachSet,
+        pre_heap: &Rc<super::HeapVersion>,
+        destination: &Field,
         member: &Field,
         parent_path: Option<&ValuesPath>,
         key: &str,
@@ -1837,14 +2162,42 @@ impl State {
         }
         let aliases = super::Reach::Bounded(Rc::new(key_aliases.clone()))
             .union(&super::operations::field_reach(member));
-        Value::with_influences(
+        let value = Value::with_influences(
             Value::leaf(Datum::Unknown(UnknownValue {
                 types: TypeCoverage::Unresolved,
                 aliases,
             })),
             influences,
             lost!(flat Merge),
-        )
+        );
+        let mut parts = Vec::new();
+        let mut seen_fields = ahash::AHashSet::new();
+        let mut seen_values = ahash::AHashSet::new();
+        let mut budget = 64_usize;
+        if collect_field_values(
+            destination,
+            &mut parts,
+            &mut seen_fields,
+            &mut seen_values,
+            &mut budget,
+        ) && collect_field_values(
+            member,
+            &mut parts,
+            &mut seen_fields,
+            &mut seen_values,
+            &mut budget,
+        ) && !parts.is_empty()
+            && parts.len() <= 16
+        {
+            return value.derived_with_inputs(
+                FrozenValue::at(Rc::clone(pre_heap), Value::sequence(parts)),
+                super::relationship::ValueOperation::MergedParts {
+                    post_heap: super::relationship::HeapHandle(Rc::clone(&self.heap.version)),
+                },
+                BTreeSet::new(),
+            );
+        }
+        value
     }
 
     fn key_aliases_of_map(
@@ -1874,6 +2227,12 @@ impl State {
                 if check_remainder {
                     match remainder {
                         Remainder::Closed | Remainder::Open => {}
+                        Remainder::Decoded {
+                            decoder: _,
+                            source: _,
+                        } => {
+                            out.objects.insert(id.clone());
+                        }
                         Remainder::Unknown { inputs: _ } => return None,
                         Remainder::Input => {
                             let mut child = heap.input_paths.get(id)?.clone();
@@ -1926,12 +2285,21 @@ impl State {
             }
         }
         match &layers.base {
-            Base::Closed
-            | Base::DecodedInput(_)
-            | Base::Copy {
+            Base::Closed | Base::DecodedInput(_) => {}
+            Base::DecodedText {
+                decoder: _,
                 source: _,
+            } => {
+                out.objects.insert(id.clone());
+            }
+            Base::Copy {
+                source,
                 depth: CopyDepth::Deep,
-            } => {}
+            } => {
+                if frozen_has_decoded_descendants(source, depth + 1) {
+                    out.objects.insert(id.clone());
+                }
+            }
             Base::Copy {
                 source,
                 depth: CopyDepth::Shallow,
@@ -2012,6 +2380,10 @@ impl State {
                             }
                         }
                     }
+                    Datum::Sequence(sequence) => {
+                        let items = sequence.items()?;
+                        pending.extend(items);
+                    }
                     Datum::Map {
                         view: _,
                         target: None,
@@ -2021,7 +2393,6 @@ impl State {
                         go_type: _,
                         content: _,
                     }
-                    | Datum::Sequence(_)
                     | Datum::Strings(_)
                     | Datum::Slot {
                         backing: _,
@@ -2128,6 +2499,13 @@ impl State {
             Remainder::Closed => Layers::new(Base::Closed, vec![layer.clone()]),
             Remainder::Input => Layers::new(Base::Input, vec![layer.clone()]),
             Remainder::Layered(layers) => {
+                if layers
+                    .merges
+                    .iter()
+                    .any(|existing| nested_sequence_layer_covered(existing, layer))
+                {
+                    return true;
+                }
                 let mut merges = layers.merges.clone();
                 merges.push(layer.clone());
                 let layers = Layers::new(layers.base.clone(), merges);
@@ -2142,6 +2520,13 @@ impl State {
             }
             Remainder::Open => Layers::new(
                 Base::Unknown(Rc::default(), super::Reach::empty()),
+                vec![layer.clone()],
+            ),
+            Remainder::Decoded { decoder, source } => Layers::new(
+                Base::DecodedText {
+                    decoder: *decoder,
+                    source: Rc::clone(source),
+                },
                 vec![layer.clone()],
             ),
             Remainder::Unknown { inputs } => Layers::new(
@@ -2261,7 +2646,13 @@ impl State {
                 let child = self.child_layers(layers, path, &key)?;
                 Some(Remainder::Layered(Rc::new(child)))
             }
-            Remainder::Closed | Remainder::Input | Remainder::Open => None,
+            Remainder::Closed
+            | Remainder::Input
+            | Remainder::Open
+            | Remainder::Decoded {
+                decoder: _,
+                source: _,
+            } => None,
         }
     }
 
@@ -2314,7 +2705,11 @@ impl State {
                                     source: _,
                                     depth: _,
                                 }
-                                | Base::DecodedInput(_) => None,
+                                | Base::DecodedInput(_)
+                                | Base::DecodedText {
+                                    decoder: _,
+                                    source: _,
+                                } => None,
                             };
                         }
                         let mut step_path = path.clone();
@@ -2331,7 +2726,13 @@ impl State {
                         }
                         Some(Remainder::Layered(Rc::new(current)))
                     }
-                    Remainder::Closed | Remainder::Input | Remainder::Open => None,
+                    Remainder::Closed
+                    | Remainder::Input
+                    | Remainder::Open
+                    | Remainder::Decoded {
+                        decoder: _,
+                        source: _,
+                    } => None,
                 }
             }
             ObjectData::Strings(_) | ObjectData::Opaque { reachable: _ } => None,
@@ -2370,6 +2771,10 @@ impl State {
                 child.push(key);
                 Base::DecodedInput(child)
             }
+            Base::DecodedText { decoder, source } => Base::DecodedText {
+                decoder: *decoder,
+                source: Rc::clone(source),
+            },
             Base::Copy {
                 source,
                 depth: CopyDepth::Deep,
@@ -2759,7 +3164,7 @@ impl State {
             }
         };
         if !map_like {
-            return value.clone();
+            return rebind_unknown_aliases_value(copy, value.clone());
         }
         let frozen = FrozenValue::at(Rc::clone(&source.heap), value.clone());
         let child = self.copy_child(
@@ -2885,11 +3290,65 @@ pub(super) fn map_operand(value: &Value) -> Option<Value> {
     }
 }
 
+/// The non-nil map arm of a `set` operand: Sprig's `set` aborts on a non-map or nil map, so only
+/// a non-nil map arm survives the write.
+pub(super) fn writable_map_operand(value: &Value) -> Option<Value> {
+    match value.node.as_ref() {
+        ValueNode::Leaf(Leaf {
+            datum: _,
+            origin: _,
+        }) => Some(value.clone()),
+        ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } => {
+            let writable_map = |value: &Value| {
+                matches!(
+                    value.node.as_ref(),
+                    ValueNode::Leaf(Leaf {
+                        datum: Datum::Map {
+                            view: _,
+                            target: Some(_),
+                        },
+                        origin: _,
+                    })
+                )
+            };
+            let aborts_set = |value: &Value| {
+                is_known_nonmap(value)
+                    || matches!(
+                        value.node.as_ref(),
+                        ValueNode::Leaf(Leaf {
+                            datum: Datum::Map {
+                                view: _,
+                                target: None,
+                            },
+                            origin: _,
+                        })
+                    )
+            };
+            if writable_map(yes) && aborts_set(no) {
+                Some(yes.clone())
+            } else if writable_map(no) && aborts_set(yes) {
+                Some(no.clone())
+            } else {
+                None
+            }
+        }
+    }
+}
+
 impl State {
     /// The remainder of a `deepCopy` of a map whose own remainder reads more than its fields.
     pub(super) fn copy_remainder(&self, source: &FrozenValue, remainder: &Remainder) -> Remainder {
         match remainder {
-            Remainder::Closed | Remainder::Open => remainder.clone(),
+            Remainder::Closed
+            | Remainder::Open
+            | Remainder::Decoded {
+                decoder: _,
+                source: _,
+            } => remainder.clone(),
             Remainder::Unknown { inputs } => Remainder::Layered(Rc::new(Layers::new(
                 Base::Unknown(Rc::clone(inputs), super::Reach::empty()),
                 Vec::new(),
@@ -2908,7 +3367,7 @@ impl State {
     }
 }
 
-fn copy_child_entries<'a>(
+pub(super) fn copy_child_entries<'a>(
     children: &'a BTreeMap<(ObjectId, String, u32), ObjectId>,
     target: &'a ObjectId,
 ) -> impl Iterator<Item = (&'a str, &'a ObjectId)> {
@@ -2960,6 +3419,55 @@ impl super::HeapVersion {
         }
         true
     }
+    /// Returns the original frozen source of `root` when `root` itself and every allocated nested
+    /// copy child under it are untouched deep copies with no explicit writes or merges.
+    pub(super) fn unchanged_deep_copy_source(
+        &self,
+        root: &ObjectId,
+        mut charge: impl FnMut() -> bool,
+    ) -> Option<&FrozenValue> {
+        if self.store.has_unknown_write() || !charge() {
+            return None;
+        }
+        let ObjectVersion {
+            data:
+                ObjectData::Map {
+                    fields,
+                    remainder: Remainder::Layered(layers),
+                },
+            multiplicity: Multiplicity::Singleton,
+            revision: _,
+        } = self.borrowed_object(root)?
+        else {
+            return None;
+        };
+        let source = (fields.is_empty() && layers.merges.is_empty())
+            .then(|| layers.deep_source())
+            .flatten()?;
+        self.deep_copy_children_unchanged(root, charge)
+            .then_some(source)
+    }
+
+    /// Whether `root` itself and every allocated nested copy child under it are untouched deep
+    /// copies with no explicit writes or merges.
+    pub(super) fn deep_copy_object_unchanged(
+        &self,
+        root: &ObjectId,
+        charge: impl FnMut() -> bool,
+    ) -> bool {
+        self.unchanged_deep_copy_source(root, charge).is_some()
+    }
+
+    /// Whether `child` is still an untouched deep-copy or decoded-input copy child.
+    pub(super) fn copy_child_unchanged(
+        &self,
+        child: &ObjectId,
+        mut charge: impl FnMut() -> bool,
+    ) -> bool {
+        self.deep_copy_object_unchanged(child, &mut charge)
+            || self.decoded_copy_unchanged(child, &mut charge)
+    }
+
     /// Whether every allocated nested copy child under `root` is still an untouched deep copy.
     pub(super) fn deep_copy_children_unchanged(
         &self,
@@ -3087,6 +3595,10 @@ impl Layers {
                 depth: _,
             }
             | Base::DecodedInput(_)
+            | Base::DecodedText {
+                decoder: _,
+                source: _,
+            }
             | Base::Unknown(_, _) => return None,
         };
         if self.merges.is_empty() {
@@ -3132,6 +3644,10 @@ impl Layers {
                 source: _,
                 depth: _,
             }
+            | Base::DecodedText {
+                decoder: _,
+                source: _,
+            }
             | Base::Unknown(_, _)
             | Base::Select {
                 decision: _,
@@ -3142,8 +3658,37 @@ impl Layers {
         }
     }
 
+    /// Whether any branch of `self`'s base reads directly from an owned decoded or deep-copy
+    /// region whose unwritten descendants alias the enclosing heap object.
+    pub(super) fn has_decoded_or_deep_copy_base(&self) -> bool {
+        match &self.base {
+            Base::DecodedText {
+                decoder: _,
+                source: _,
+            }
+            | Base::DecodedInput(_)
+            | Base::Copy {
+                source: _,
+                depth: CopyDepth::Deep,
+            } => true,
+            Base::Select {
+                decision: _,
+                yes,
+                no,
+                unknown_inputs: _,
+            } => yes.has_decoded_or_deep_copy_base() || no.has_decoded_or_deep_copy_base(),
+            Base::Closed
+            | Base::Input
+            | Base::Unknown(_, _)
+            | Base::Copy {
+                source: _,
+                depth: CopyDepth::Shallow,
+            } => false,
+        }
+    }
+
     /// Whether any branch of `self`'s base reads directly from the object's input subtree.
-    fn reaches_input_base(&self) -> bool {
+    pub(super) fn reaches_input_base(&self) -> bool {
         match &self.base {
             Base::Input => true,
             Base::Select {
@@ -3158,7 +3703,11 @@ impl Layers {
                 source: _,
                 depth: _,
             }
-            | Base::DecodedInput(_) => false,
+            | Base::DecodedInput(_)
+            | Base::DecodedText {
+                decoder: _,
+                source: _,
+            } => false,
         }
     }
 
@@ -3191,10 +3740,13 @@ impl Layers {
         self.widened(path, self.child_aliases(path, ""))
     }
 
-    /// These layers collapsed to an unknown base that keeps every input they read: the base's
-    /// own region (`path` for an input base) and each merge source's.
-    fn widened(&self, path: Option<&ValuesPath>, aliases: super::Reach) -> Self {
-        let mut inputs = BTreeSet::new();
+    /// Collects every input path read by these layers: the base's own region (`path` for an input
+    /// base) and each merge source's.
+    pub(super) fn collect_source_inputs(
+        &self,
+        path: Option<&ValuesPath>,
+        inputs: &mut BTreeSet<ValuesPath>,
+    ) {
         match &self.base {
             Base::Closed => {}
             Base::Unknown(known, _) => inputs.extend(known.iter().cloned()),
@@ -3204,21 +3756,26 @@ impl Layers {
                 no,
                 unknown_inputs: _,
             } => {
-                for arm in [yes, no] {
-                    if let Base::Unknown(known, _) = arm.widened(path, super::Reach::empty()).base {
-                        inputs.extend(known.iter().cloned());
-                    }
-                }
+                yes.collect_source_inputs(path, inputs);
+                no.collect_source_inputs(path, inputs);
             }
             Base::Input => inputs.extend(path.cloned()),
             Base::Copy { source, depth: _ } => inputs.extend(source.inputs()),
-            Base::DecodedInput(path) => {
-                inputs.insert(path.clone());
+            Base::DecodedInput(decoded) => {
+                inputs.insert(decoded.clone());
             }
+            Base::DecodedText { decoder: _, source } => inputs.extend(source.inputs()),
         }
         for layer in &self.merges {
             inputs.extend(layer.source.inputs());
         }
+    }
+
+    /// These layers collapsed to an unknown base that keeps every input they read: the base's
+    /// own region (`path` for an input base) and each merge source's.
+    fn widened(&self, path: Option<&ValuesPath>, aliases: super::Reach) -> Self {
+        let mut inputs = BTreeSet::new();
+        self.collect_source_inputs(path, &mut inputs);
         Self::new(Base::Unknown(Rc::new(inputs), aliases), Vec::new())
     }
 
@@ -3250,6 +3807,7 @@ impl Layers {
                 None => fact.unknown(),
             },
             Base::DecodedInput(path) => fact.covered_input(path, true, heap, excluded, own_fields),
+            Base::DecodedText { decoder, source } => fact.decoded_text(*decoder, source, depth),
             Base::Copy {
                 source,
                 depth: copy_depth,
@@ -3312,7 +3870,11 @@ impl Layers {
                 source: _,
                 depth: _,
             }
-            | Base::DecodedInput(_) => None,
+            | Base::DecodedInput(_)
+            | Base::DecodedText {
+                decoder: _,
+                source: _,
+            } => None,
         }
     }
 
@@ -3493,7 +4055,11 @@ impl Layers {
                 source: _,
                 depth: _,
             }
-            | Base::DecodedInput(_) => Self::project_widened_ancestors_inner(
+            | Base::DecodedInput(_)
+            | Base::DecodedText {
+                decoder: _,
+                source: _,
+            } => Self::project_widened_ancestors_inner(
                 tail,
                 value,
                 guard,
@@ -3511,6 +4077,10 @@ impl Layers {
             Base::Closed
             | Base::Input
             | Base::DecodedInput(_)
+            | Base::DecodedText {
+                decoder: _,
+                source: _,
+            }
             | Base::Copy {
                 source: _,
                 depth: CopyDepth::Deep,
@@ -3548,6 +4118,7 @@ impl Layers {
             match base {
                 Base::Closed | Base::Input | Base::Unknown(_, _) | Base::DecodedInput(_) => {}
                 Base::Copy { source, depth: _ } => values.push(&source.value),
+                Base::DecodedText { decoder: _, source } => values.push(&source.value),
                 Base::Select {
                     decision: _,
                     yes,
@@ -3629,7 +4200,11 @@ fn layers_depend_on_key(layers: &Layers) -> bool {
                 source: _,
                 depth: _,
             }
-            | Base::DecodedInput(_) => true,
+            | Base::DecodedInput(_)
+            | Base::DecodedText {
+                decoder: _,
+                source: _,
+            } => true,
             Base::Select {
                 decision: _,
                 yes,
@@ -3698,11 +4273,20 @@ pub(super) fn input_remainder_without_merges(
                         source: _,
                         depth: _,
                     }
-                    | Base::DecodedInput(_) => None,
+                    | Base::DecodedInput(_)
+                    | Base::DecodedText {
+                        decoder: _,
+                        source: _,
+                    } => None,
                 },
-                Remainder::Layered(_) | Remainder::Closed | Remainder::Input | Remainder::Open => {
-                    None
-                }
+                Remainder::Layered(_)
+                | Remainder::Closed
+                | Remainder::Input
+                | Remainder::Open
+                | Remainder::Decoded {
+                    decoder: _,
+                    source: _,
+                } => None,
             }
         }
         ObjectData::Strings(_) | ObjectData::Opaque { reachable: _ } => None,
@@ -3773,7 +4357,12 @@ fn object_lacks_key(heap: &super::HeapVersion, id: &ObjectId, key: &str) -> Opti
             let lacks = input_lacks_key_predicate(path, key)?;
             Some(Predicate::all(vec![plain, lacks]))
         }
-        Remainder::Open | Remainder::Unknown { inputs: _ } => None,
+        Remainder::Open
+        | Remainder::Decoded {
+            decoder: _,
+            source: _,
+        }
+        | Remainder::Unknown { inputs: _ } => None,
     }
 }
 
@@ -3873,13 +4462,71 @@ fn field_under(field: &Field, selected: &FrozenTest, taken: bool, budget: &mut u
     }
 }
 
+/// Projects `field` onto the branch where every `(decision, taken)` in `guard` holds.
+fn restrict_field_by_guard(field: &Field, guard: &[(Rc<FrozenTest>, bool)], depth: usize) -> Field {
+    if depth >= 16 {
+        return field.clone();
+    }
+    let Field::Select { decision, yes, no } = field else {
+        return field.clone();
+    };
+    if let Some((_, taken)) = guard.iter().find(|(test, _)| Rc::ptr_eq(test, decision)) {
+        return restrict_field_by_guard(if *taken { yes } else { no }, guard, depth + 1);
+    }
+    let next_yes = restrict_field_by_guard(yes, guard, depth + 1);
+    let next_no = restrict_field_by_guard(no, guard, depth + 1);
+    Field::Select {
+        decision: Rc::clone(decision),
+        yes: Rc::new(next_yes),
+        no: Rc::new(next_no),
+    }
+}
+
 /// `merged` where every guard outcome holds, `unmerged` elsewhere.
+///
+/// Updates matching guard prefixes in place and shares one `Rc<Field>` tail across remaining
+/// guard levels so sequential guarded merges stay linear instead of multiplying `Field::Select`
+/// nodes.
 fn guarded(guard: &[(Rc<FrozenTest>, bool)], merged: Field, unmerged: &Field) -> Field {
-    guard.iter().rev().fold(merged, |inner, (decision, taken)| {
-        if *taken {
-            Field::select(Rc::clone(decision), inner, unmerged.clone())
+    let Some(((decision, taken), rest)) = guard.split_first() else {
+        return merged;
+    };
+    if let Field::Select {
+        decision: existing,
+        yes,
+        no,
+    } = unmerged
+        && Rc::ptr_eq(existing, decision)
+    {
+        return if *taken {
+            Field::Select {
+                decision: Rc::clone(decision),
+                yes: Rc::new(guarded(rest, merged, yes)),
+                no: Rc::clone(no),
+            }
         } else {
-            Field::select(Rc::clone(decision), unmerged.clone(), inner)
+            Field::Select {
+                decision: Rc::clone(decision),
+                yes: Rc::clone(yes),
+                no: Rc::new(guarded(rest, merged, no)),
+            }
+        };
+    }
+    let shared = Rc::new(unmerged.clone());
+    guard.iter().rev().fold(merged, |inner, (decision, taken)| {
+        let inner = Rc::new(inner);
+        if *taken {
+            Field::Select {
+                decision: Rc::clone(decision),
+                yes: inner,
+                no: Rc::clone(&shared),
+            }
+        } else {
+            Field::Select {
+                decision: Rc::clone(decision),
+                yes: Rc::clone(&shared),
+                no: inner,
+            }
         }
     })
 }
@@ -3936,6 +4583,10 @@ fn as_layers(remainder: &Remainder) -> Rc<Layers> {
         Remainder::Input => Base::Input,
         Remainder::Layered(layers) => return Rc::clone(layers),
         Remainder::Open => Base::Unknown(Rc::default(), super::Reach::empty()),
+        Remainder::Decoded { decoder, source } => Base::DecodedText {
+            decoder: *decoder,
+            source: Rc::clone(source),
+        },
         Remainder::Unknown { inputs } => Base::Unknown(Rc::clone(inputs), super::Reach::Top),
     };
     Rc::new(Layers::new(base, Vec::new()))
@@ -4013,7 +4664,11 @@ fn select_layers(
                 source: _,
                 depth: _,
             }
-            | Base::DecodedInput(_) => return None,
+            | Base::DecodedInput(_)
+            | Base::DecodedText {
+                decoder: _,
+                source: _,
+            } => return None,
         }
     }
     let unknown_inputs = match (yes.unknown_inputs(), no.unknown_inputs()) {
@@ -4173,6 +4828,10 @@ impl State {
         let base = match base {
             Base::Closed => Predicate::False,
             Base::Unknown(_, _)
+            | Base::DecodedText {
+                decoder: _,
+                source: _,
+            }
             | Base::Select {
                 decision: _,
                 yes: _,
@@ -4395,14 +5054,11 @@ impl Layers {
         })
     }
 
-    fn collect_aliases(&self) -> Option<super::ReachSet> {
-        let mut objects = BTreeSet::new();
-        let mut prefixes = BTreeSet::new();
-        let Layers {
-            base,
-            merges,
-            alias_reach: _,
-        } = self;
+    fn collect_base_aliases(
+        base: &Base,
+        objects: &mut BTreeSet<ObjectId>,
+        prefixes: &mut BTreeSet<ValuesPath>,
+    ) -> Option<()> {
         match base {
             Base::Closed
             | Base::Input
@@ -4410,7 +5066,11 @@ impl Layers {
                 source: _,
                 depth: _,
             }
-            | Base::DecodedInput(_) => {}
+            | Base::DecodedInput(_)
+            | Base::DecodedText {
+                decoder: _,
+                source: _,
+            } => {}
             Base::Select {
                 decision: _,
                 yes,
@@ -4433,6 +5093,18 @@ impl Layers {
                 }
             },
         }
+        Some(())
+    }
+
+    fn collect_aliases(&self) -> Option<super::ReachSet> {
+        let mut objects = BTreeSet::new();
+        let mut prefixes = BTreeSet::new();
+        let Layers {
+            base,
+            merges,
+            alias_reach: _,
+        } = self;
+        Self::collect_base_aliases(base, &mut objects, &mut prefixes)?;
         let mut pending: Vec<&Value> = merges.iter().map(|layer| &layer.source.value).collect();
         if let Base::Copy {
             source,
@@ -4473,6 +5145,10 @@ impl Layers {
                             }
                         }
                     }
+                    Datum::Sequence(sequence) => {
+                        let items = sequence.items()?;
+                        pending.extend(items);
+                    }
                     Datum::Map {
                         view: _,
                         target: None,
@@ -4482,7 +5158,6 @@ impl Layers {
                         go_type: _,
                         content: _,
                     }
-                    | Datum::Sequence(_)
                     | Datum::Strings(_)
                     | Datum::Slot {
                         backing: _,
@@ -4510,6 +5185,18 @@ pub(super) fn equal_remainders(
         Remainder::Closed => matches!(no, Remainder::Closed),
         Remainder::Input => matches!(no, Remainder::Input),
         Remainder::Open => matches!(no, Remainder::Open),
+        Remainder::Decoded { decoder, source } => {
+            let Remainder::Decoded {
+                decoder: other_decoder,
+                source: other_source,
+            } = no
+            else {
+                return Some(false);
+            };
+            decoder == other_decoder
+                && (Rc::ptr_eq(source, other_source)
+                    || super::heap_equality::frozen(source, other_source, budget)?)
+        }
         Remainder::Unknown { inputs: yes } => {
             let Remainder::Unknown { inputs: no } = no else {
                 return Some(false);
@@ -4567,6 +5254,18 @@ fn equal_bases(yes: &Base, no: &Base, budget: &mut super::work::WorkBudget) -> O
             depth == other_depth && super::heap_equality::frozen(yes, no, budget)?
         }
         Base::DecodedInput(path) => matches!(no, Base::DecodedInput(other) if path == other),
+        Base::DecodedText { decoder, source } => {
+            let Base::DecodedText {
+                decoder: other_decoder,
+                source: other_source,
+            } = no
+            else {
+                return Some(false);
+            };
+            decoder == other_decoder
+                && (Rc::ptr_eq(source, other_source)
+                    || super::heap_equality::frozen(source, other_source, budget)?)
+        }
         Base::Select {
             decision,
             yes,
@@ -4653,6 +5352,49 @@ fn minimize_reach_set(mut reach: super::ReachSet) -> Option<super::ReachSet> {
     Some(reach)
 }
 
+fn rebind_unknown_aliases_field(copy: &ObjectId, field: Field) -> Field {
+    match field {
+        Field::Absent | Field::Unknown => field,
+        Field::Present(value) => Field::Present(rebind_unknown_aliases_value(copy, value)),
+        Field::Select { decision, yes, no } => Field::select(
+            decision,
+            rebind_unknown_aliases_field(copy, yes.as_ref().clone()),
+            rebind_unknown_aliases_field(copy, no.as_ref().clone()),
+        ),
+    }
+}
+
+fn rebind_unknown_aliases_value(copy: &ObjectId, value: Value) -> Value {
+    match value.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => Value::select(
+            Rc::clone(decision),
+            rebind_unknown_aliases_value(copy, yes.clone()),
+            rebind_unknown_aliases_value(copy, no.clone()),
+        ),
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Unknown(UnknownValue { types, aliases }),
+            origin,
+        }) if origin.identity.is_none()
+            && !aliases.is_empty()
+            && !matches!(types, TypeCoverage::Scalar(_) | TypeCoverage::InputNonMap) =>
+        {
+            Value {
+                node: Rc::new(ValueNode::Leaf(Leaf {
+                    datum: Datum::Unknown(UnknownValue {
+                        types: types.clone(),
+                        aliases: super::Reach::objects(BTreeSet::from([copy.clone()])),
+                    }),
+                    origin: origin.clone(),
+                })),
+            }
+        }
+        ValueNode::Leaf(Leaf {
+            datum: _,
+            origin: _,
+        }) => value,
+    }
+}
+
 fn field_contains_unknown(field: &Field) -> bool {
     match field {
         Field::Unknown => true,
@@ -4665,24 +5407,316 @@ fn field_contains_unknown(field: &Field) -> bool {
     }
 }
 
-fn replace_unknown_fields(field: &Field, replacement: &Value, replace_anon: bool) -> Field {
+fn frozen_has_decoded_descendants(frozen: &FrozenValue, depth: usize) -> bool {
+    if depth > MAX_MERGE_DEPTH {
+        return true;
+    }
+    let mut pending = vec![&frozen.value];
+    let mut steps = 0_usize;
+    while let Some(value) = pending.pop() {
+        steps += 1;
+        if steps > 64 {
+            return true;
+        }
+        match value.node.as_ref() {
+            ValueNode::Select {
+                decision: _,
+                yes,
+                no,
+            } => pending.extend([yes, no]),
+            ValueNode::Leaf(Leaf { datum, origin }) => match datum {
+                Datum::Map {
+                    view: _,
+                    target: Some(src_id),
+                } => {
+                    let Some(storage) = frozen.heap.object(src_id) else {
+                        return true;
+                    };
+                    match &storage.data {
+                        ObjectData::Widened {
+                            inputs: _,
+                            reachable: _,
+                        }
+                        | ObjectData::Opaque { reachable: _ } => return true,
+                        ObjectData::Strings(_) => {}
+                        ObjectData::Map { fields, remainder } => {
+                            if remainder_has_decoded_descendants(remainder, depth + 1) {
+                                return true;
+                            }
+                            for field in fields.values() {
+                                if field_has_decoded_descendants(&frozen.heap, field, depth + 1) {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                }
+                Datum::Unknown(UnknownValue { types, aliases }) => {
+                    if matches!(types, TypeCoverage::Scalar(_) | TypeCoverage::InputNonMap) {
+                        continue;
+                    }
+                    if origin.identity.is_none() && !aliases.is_empty() {
+                        return true;
+                    }
+                }
+                Datum::Sequence(sequence) => {
+                    let Some(items) = sequence.items() else {
+                        return true;
+                    };
+                    pending.extend(items);
+                }
+                Datum::Map {
+                    view: _,
+                    target: None,
+                }
+                | Datum::Text(_)
+                | Datum::Scalar {
+                    go_type: _,
+                    content: _,
+                }
+                | Datum::Strings(_)
+                | Datum::Slot {
+                    backing: _,
+                    index: _,
+                } => {}
+            },
+        }
+    }
+    false
+}
+
+fn field_has_decoded_descendants(
+    heap: &Rc<super::HeapVersion>,
+    field: &Field,
+    depth: usize,
+) -> bool {
+    if depth > MAX_MERGE_DEPTH {
+        return true;
+    }
+    match field {
+        Field::Absent => false,
+        Field::Unknown => true,
+        Field::Present(value) => {
+            frozen_has_decoded_descendants(&FrozenValue::at(Rc::clone(heap), value.clone()), depth)
+        }
+        Field::Select {
+            decision: _,
+            yes,
+            no,
+        } => {
+            field_has_decoded_descendants(heap, yes, depth + 1)
+                || field_has_decoded_descendants(heap, no, depth + 1)
+        }
+    }
+}
+
+fn remainder_has_decoded_descendants(remainder: &Remainder, depth: usize) -> bool {
+    if depth > MAX_MERGE_DEPTH {
+        return true;
+    }
+    match remainder {
+        Remainder::Closed | Remainder::Input => false,
+        Remainder::Decoded {
+            decoder: _,
+            source: _,
+        }
+        | Remainder::Open
+        | Remainder::Unknown { inputs: _ } => true,
+        Remainder::Layered(layers) => layers_has_decoded_descendants(layers, depth + 1),
+    }
+}
+
+fn layers_has_decoded_descendants(layers: &Layers, depth: usize) -> bool {
+    if depth > MAX_MERGE_DEPTH {
+        return true;
+    }
+    let base_has = match &layers.base {
+        Base::Closed | Base::Input | Base::DecodedInput(_) => false,
+        Base::DecodedText {
+            decoder: _,
+            source: _,
+        }
+        | Base::Unknown(_, _) => true,
+        Base::Copy { source, depth: _ } => frozen_has_decoded_descendants(source, depth + 1),
+        Base::Select {
+            decision: _,
+            yes,
+            no,
+            unknown_inputs: _,
+        } => {
+            layers_has_decoded_descendants(yes, depth + 1)
+                || layers_has_decoded_descendants(no, depth + 1)
+        }
+    };
+    base_has
+        || layers
+            .merges
+            .iter()
+            .any(|layer| frozen_has_decoded_descendants(&layer.source, depth + 1))
+}
+
+fn remainder_accepts_nested_layer(remainder: &Remainder) -> bool {
+    match remainder {
+        Remainder::Decoded {
+            decoder: _,
+            source: _,
+        } => true,
+        Remainder::Layered(layers) => {
+            layers.has_decoded_or_deep_copy_base() && layers_accepts_nested_layer(layers)
+        }
+        Remainder::Closed
+        | Remainder::Input
+        | Remainder::Open
+        | Remainder::Unknown { inputs: _ } => false,
+    }
+}
+
+fn layers_accepts_nested_layer(layers: &Layers) -> bool {
+    match &layers.base {
+        Base::DecodedText {
+            decoder: _,
+            source: _,
+        }
+        | Base::Closed
+        | Base::Unknown(_, _) => true,
+        Base::Select {
+            decision: _,
+            yes,
+            no,
+            unknown_inputs: _,
+        } => layers_accepts_nested_layer(yes) && layers_accepts_nested_layer(no),
+        Base::Input
+        | Base::DecodedInput(_)
+        | Base::Copy {
+            source: _,
+            depth: _,
+        } => false,
+    }
+}
+
+fn is_opaque_decision(decision: &super::FrozenTest) -> bool {
+    decision.runtime.is_none()
+        && decision.coverage != super::Coverage::Exact
+        && decision.when_true == Predicate::False
+        && decision.when_false == Predicate::False
+}
+
+fn is_opaque_unresolved(value: &Value, budget: &mut usize) -> bool {
+    let Some(next) = budget.checked_sub(1) else {
+        return false;
+    };
+    *budget = next;
+    match value.node.as_ref() {
+        ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Unknown(UnknownValue {
+                    types: TypeCoverage::Unresolved,
+                    aliases: _,
+                }),
+            origin,
+        }) => origin.identity.is_none(),
+        ValueNode::Select { decision, yes, no } => {
+            is_opaque_decision(decision)
+                && is_opaque_unresolved(yes, budget)
+                && is_opaque_unresolved(no, budget)
+        }
+        ValueNode::Leaf(_) => false,
+    }
+}
+
+fn opaque_optional_select_value<'a>(
+    decision: &super::FrozenTest,
+    yes: &'a Field,
+    no: &'a Field,
+) -> Option<&'a Value> {
+    if !is_opaque_decision(decision) {
+        return None;
+    }
+    let ((Field::Absent, Field::Present(value)) | (Field::Present(value), Field::Absent)) =
+        (yes, no)
+    else {
+        return None;
+    };
+    is_opaque_unresolved(value, &mut 16).then_some(value)
+}
+
+fn opaque_optional_unresolved(field: &Field) -> Option<&Value> {
+    let Field::Select { decision, yes, no } = field else {
+        return None;
+    };
+    opaque_optional_select_value(decision, yes, no)
+}
+
+fn collect_field_values(
+    field: &Field,
+    out: &mut Vec<Value>,
+    seen_fields: &mut ahash::AHashSet<*const Field>,
+    seen_values: &mut ahash::AHashSet<*const ValueNode>,
+    budget: &mut usize,
+) -> bool {
+    if !seen_fields.insert(std::ptr::from_ref(field)) {
+        return true;
+    }
+    let Some(next) = budget.checked_sub(1) else {
+        return false;
+    };
+    *budget = next;
+    match field {
+        Field::Absent => true,
+        Field::Unknown => false,
+        Field::Present(value) => {
+            if seen_values.insert(Rc::as_ptr(&value.node)) {
+                out.push(value.clone());
+            }
+            true
+        }
+        Field::Select {
+            decision: _,
+            yes,
+            no,
+        } => {
+            collect_field_values(yes, out, seen_fields, seen_values, budget)
+                && collect_field_values(no, out, seen_fields, seen_values, budget)
+        }
+    }
+}
+
+fn replace_unknown_fields(
+    field: &Field,
+    replacement: Option<&Value>,
+    replace_anon: bool,
+    extra_influences: &BTreeSet<ValuesPath>,
+) -> Field {
     let mut fields = ahash::AHashMap::new();
     let mut values = ahash::AHashMap::new();
-    replace_unknown_fields_memo(field, replacement, replace_anon, &mut fields, &mut values)
+    replace_unknown_fields_memo(
+        field,
+        replacement,
+        replace_anon,
+        extra_influences,
+        &mut fields,
+        &mut values,
+    )
 }
 
 fn replace_unknown_fields_memo(
     field: &Field,
-    replacement: &Value,
+    replacement: Option<&Value>,
     replace_anon: bool,
+    extra_influences: &BTreeSet<ValuesPath>,
     fields: &mut ahash::AHashMap<usize, Field>,
     values: &mut ahash::AHashMap<usize, Value>,
 ) -> Field {
     match field {
-        Field::Unknown => Field::Present(replacement.clone()),
+        Field::Unknown => replacement.map_or(Field::Unknown, |value| Field::Present(value.clone())),
         Field::Absent => Field::Absent,
-        Field::Present(value) if replace_anon => {
-            Field::Present(replace_anon_unknown_values_memo(value, replacement, values))
+        Field::Present(value) if replace_anon || !extra_influences.is_empty() => {
+            Field::Present(replace_anon_unknown_values_memo(
+                value,
+                replace_anon.then_some(replacement).flatten(),
+                extra_influences,
+                values,
+            ))
         }
         Field::Present(value) => Field::Present(value.clone()),
         Field::Select { decision, yes, no } => {
@@ -4690,8 +5724,14 @@ fn replace_unknown_fields_memo(
             let yes = if let Some(cached) = fields.get(&yes_addr) {
                 cached.clone()
             } else {
-                let mapped =
-                    replace_unknown_fields_memo(yes, replacement, replace_anon, fields, values);
+                let mapped = replace_unknown_fields_memo(
+                    yes,
+                    replacement,
+                    replace_anon,
+                    extra_influences,
+                    fields,
+                    values,
+                );
                 fields.insert(yes_addr, mapped.clone());
                 mapped
             };
@@ -4699,8 +5739,14 @@ fn replace_unknown_fields_memo(
             let no = if let Some(cached) = fields.get(&no_addr) {
                 cached.clone()
             } else {
-                let mapped =
-                    replace_unknown_fields_memo(no, replacement, replace_anon, fields, values);
+                let mapped = replace_unknown_fields_memo(
+                    no,
+                    replacement,
+                    replace_anon,
+                    extra_influences,
+                    fields,
+                    values,
+                );
                 fields.insert(no_addr, mapped.clone());
                 mapped
             };
@@ -4711,7 +5757,8 @@ fn replace_unknown_fields_memo(
 
 fn replace_anon_unknown_values_memo(
     value: &Value,
-    replacement: &Value,
+    replacement: Option<&Value>,
+    extra_influences: &BTreeSet<ValuesPath>,
     memo: &mut ahash::AHashMap<usize, Value>,
 ) -> Value {
     let addr = Rc::as_ptr(&value.node).addr();
@@ -4721,8 +5768,8 @@ fn replace_anon_unknown_values_memo(
     let mapped = match value.node.as_ref() {
         ValueNode::Select { decision, yes, no } => Value::select(
             Rc::clone(decision),
-            replace_anon_unknown_values_memo(yes, replacement, memo),
-            replace_anon_unknown_values_memo(no, replacement, memo),
+            replace_anon_unknown_values_memo(yes, replacement, extra_influences, memo),
+            replace_anon_unknown_values_memo(no, replacement, extra_influences, memo),
         ),
         ValueNode::Leaf(Leaf {
             datum:
@@ -4731,7 +5778,12 @@ fn replace_anon_unknown_values_memo(
                     aliases: _,
                 }),
             origin,
-        }) if origin.identity.is_none() => replacement.clone(),
+        }) if origin.identity.is_none() => match replacement {
+            Some(replacement) => replacement.clone(),
+            None => value
+                .clone()
+                .with_influences(extra_influences.clone(), lost!(flat Merge)),
+        },
         ValueNode::Leaf(_) => value.clone(),
     };
     memo.insert(addr, mapped.clone());
@@ -4777,4 +5829,274 @@ fn known_nonempty_nonmap(value: &Value) -> bool {
         },
         ValueNode::Select { .. } => false,
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct FieldMemoKey {
+    tag: u8,
+    addr: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct MergeMemoKey {
+    destination: FieldMemoKey,
+    source: FieldMemoKey,
+}
+
+fn field_memo_key(field: &Field) -> FieldMemoKey {
+    let (tag, addr) = match field {
+        Field::Absent => (0, 0),
+        Field::Unknown => (1, 0),
+        Field::Present(value) => (2, Rc::as_ptr(&value.node).addr()),
+        Field::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        } => (3, std::ptr::from_ref(field).addr()),
+    };
+    FieldMemoKey { tag, addr }
+}
+
+/// Whether `data` can lazily allocate `copy_children` entries in the arena.
+pub(super) fn has_lazy_copy_children(data: &ObjectData) -> bool {
+    matches!(
+        data,
+        ObjectData::Map {
+            fields: _,
+            remainder: Remainder::Layered(layers),
+        } if layers.has_decoded_or_deep_copy_base()
+    )
+}
+
+/// Compares `copy_children` of `parent` across `left` and `right`.
+///
+/// Returns `false` if `aggregate_summary` may have collapsed a lazy child or if a child allocated
+/// in only one heap was modified; otherwise queues children allocated in both heaps onto
+/// `pending`.
+pub(super) fn compare_copy_children(
+    parent: &ObjectId,
+    has_lazy_children: bool,
+    heaps: (&super::HeapVersion, &super::HeapVersion),
+    walk: (&mut BTreeSet<ObjectId>, &mut Vec<ObjectId>),
+    mut charge: impl FnMut() -> bool,
+) -> bool {
+    let (left, right) = heaps;
+    let (seen, pending) = walk;
+    let Some(arena) = left.arena.upgrade() else {
+        return false;
+    };
+    if has_lazy_children && arena.aggregate_summary.get().is_some() {
+        return false;
+    }
+    let mut both = Vec::new();
+    let mut only_left = Vec::new();
+    let mut only_right = Vec::new();
+    {
+        let children = arena.copy_children.borrow();
+        for (_, child) in copy_child_entries(&children, parent) {
+            if !charge() {
+                return false;
+            }
+            match (
+                left.has_allocated_object(child),
+                right.has_allocated_object(child),
+            ) {
+                (true, true) => both.push(child.clone()),
+                (true, false) => only_left.push(child.clone()),
+                (false, true) => only_right.push(child.clone()),
+                (false, false) => {}
+            }
+        }
+    }
+    for child in only_left {
+        if !left.copy_child_unchanged(&child, &mut charge) {
+            return false;
+        }
+    }
+    for child in only_right {
+        if !right.copy_child_unchanged(&child, &mut charge) {
+            return false;
+        }
+    }
+    for child in both {
+        if seen.insert(child.clone()) {
+            pending.push(child);
+        }
+    }
+    true
+}
+
+/// Queues every copy child of `parent` allocated in `heap` onto `pending`.
+pub(super) fn push_allocated_copy_children(
+    parent: &ObjectId,
+    parent_data: &ObjectData,
+    heap: &super::HeapVersion,
+    walk: (&mut BTreeSet<ObjectId>, &mut Vec<ObjectId>),
+    mut charge: impl FnMut() -> bool,
+) -> bool {
+    let (seen, pending) = walk;
+    let Some(arena) = heap.arena.upgrade() else {
+        return false;
+    };
+    if has_lazy_copy_children(parent_data) && arena.aggregate_summary.get().is_some() {
+        return false;
+    }
+    let children = arena.copy_children.borrow();
+    for (_, child) in copy_child_entries(&children, parent) {
+        if !charge() {
+            return false;
+        }
+        if heap.has_allocated_object(child) && seen.insert(child.clone()) {
+            pending.push(child.clone());
+        }
+    }
+    true
+}
+
+fn reach_revisions_match(
+    initial: &super::Reach,
+    left: &super::HeapVersion,
+    right: &super::HeapVersion,
+) -> bool {
+    if std::ptr::eq(left, right) {
+        return true;
+    }
+    if left.unknown_writes != right.unknown_writes
+        || left.unbounded_writes != right.unbounded_writes
+    {
+        return false;
+    }
+    let super::Reach::Bounded(initial) = initial else {
+        return false;
+    };
+    if !initial.inputs.is_empty() {
+        return false;
+    }
+    let mut seen: BTreeSet<ObjectId> = initial.objects.iter().cloned().collect();
+    let mut pending: Vec<ObjectId> = initial.objects.iter().cloned().collect();
+    let mut budget = 16_usize;
+    while let Some(id) = pending.pop() {
+        let Some(next) = budget.checked_sub(1) else {
+            return false;
+        };
+        budget = next;
+        let (Some(left_obj), Some(right_obj)) =
+            (left.borrowed_object(&id), right.borrowed_object(&id))
+        else {
+            return false;
+        };
+        if left_obj.revision != right_obj.revision {
+            return false;
+        }
+        if !compare_copy_children(
+            &id,
+            has_lazy_copy_children(&left_obj.data),
+            (left, right),
+            (&mut seen, &mut pending),
+            || {
+                let Some(next_budget) = budget.checked_sub(1) else {
+                    return false;
+                };
+                budget = next_budget;
+                true
+            },
+        ) {
+            return false;
+        }
+        let super::Reach::Bounded(child_reach) = super::heap::data_reach(&left_obj.data) else {
+            return false;
+        };
+        if !child_reach.inputs.is_empty() {
+            return false;
+        }
+        for next_id in &child_reach.objects {
+            if seen.insert(next_id.clone()) {
+                pending.push(next_id.clone());
+            }
+        }
+    }
+    true
+}
+
+/// Whether `existing` already covers a nested-sequence `MergeLayer` (pushed by
+/// `widen_anonymous_nested_value`) under at least as general a branch guard and with identical
+/// frozen reach revisions.
+fn nested_sequence_layer_covered(existing: &MergeLayer, incoming: &MergeLayer) -> bool {
+    fn single_item(layer: &MergeLayer) -> Option<&Value> {
+        let ValueNode::Leaf(Leaf {
+            datum: Datum::Sequence(sequence),
+            origin: _,
+        }) = layer.source.value.node.as_ref()
+        else {
+            return None;
+        };
+        match sequence.items()? {
+            [item] => Some(item),
+            _ => None,
+        }
+    }
+    if existing.overwrite != incoming.overwrite
+        || !existing.explicit.is_empty()
+        || !incoming.explicit.is_empty()
+    {
+        return false;
+    }
+    let guard_subsumes = existing.guard.iter().all(|(decision, taken)| {
+        incoming
+            .guard
+            .iter()
+            .any(|(other, other_taken)| Rc::ptr_eq(decision, other) && taken == other_taken)
+    });
+    if !guard_subsumes {
+        return false;
+    }
+    let (Some(left), Some(right)) = (single_item(existing), single_item(incoming)) else {
+        return false;
+    };
+    let same_value = Rc::ptr_eq(&left.node, &right.node)
+        || matches!(
+            (left.node.as_ref(), right.node.as_ref()),
+            (
+                ValueNode::Leaf(Leaf {
+                    datum: Datum::Unknown(UnknownValue {
+                        types: left_types,
+                        aliases: left_aliases,
+                    }),
+                    origin: left_origin,
+                }),
+                ValueNode::Leaf(Leaf {
+                    datum: Datum::Unknown(UnknownValue {
+                        types: right_types,
+                        aliases: right_aliases,
+                    }),
+                    origin: right_origin,
+                }),
+            ) if left_types == right_types
+                && left_aliases == right_aliases
+                && left_origin.identity == right_origin.identity
+                && left_origin.influences == right_origin.influences
+                && matches!(
+                    (
+                        left_origin.derivation.as_deref(),
+                        right_origin.derivation.as_deref()
+                    ),
+                    (
+                        Some(super::relationship::Derivation {
+                            operation: super::relationship::ValueOperation::DecodedMember(left_dec),
+                            source: left_source,
+                        }),
+                        Some(super::relationship::Derivation {
+                            operation: super::relationship::ValueOperation::DecodedMember(right_dec),
+                            source: right_source,
+                        }),
+                    ) if left_dec == right_dec
+                        && Rc::ptr_eq(&left_source.value.node, &right_source.value.node)
+                        && Rc::ptr_eq(&left_source.heap, &right_source.heap)
+                )
+        );
+    if !same_value {
+        return false;
+    }
+    let reach = super::heap::values_reach(std::iter::once(left));
+    reach_revisions_match(&reach, &existing.source.heap, &incoming.source.heap)
 }

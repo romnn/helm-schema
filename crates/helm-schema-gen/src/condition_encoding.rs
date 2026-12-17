@@ -1797,6 +1797,12 @@ fn hash_value_pattern_tree(pattern: &ValuePattern, hashes: &mut AHashMap<usize, 
             let state = mix_pattern_u64(11, hash_value_pattern_tree(keys, hashes));
             mix_pattern_u64(state, hash_value_pattern_tree(values, hashes))
         }
+        ValuePattern::Literal(literal) => {
+            use std::hash::{Hash as _, Hasher as _};
+            let mut digest = std::hash::DefaultHasher::new();
+            literal.hash(&mut digest);
+            mix_pattern_u64(17, digest.finish())
+        }
         ValuePattern::Not(inner) => mix_pattern_u64(12, hash_value_pattern_tree(inner, hashes)),
         ValuePattern::AllOf(parts) => {
             let mut state = mix_pattern_u64(13, parts.len() as u64);
@@ -3078,7 +3084,8 @@ fn value_pattern_encodes_fully(pattern: &ValuePattern) -> bool {
         | ValuePattern::MarkerFree
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap
-        | ValuePattern::StringEnum(_) => true,
+        | ValuePattern::StringEnum(_)
+        | ValuePattern::Literal(_) => true,
         ValuePattern::String { pattern } => {
             helm_schema_core::re2_to_ecma_pattern(pattern).is_some()
         }
@@ -3213,22 +3220,39 @@ pub(crate) fn input_path_present_condition(
     )
 }
 
+/// Reusable per-document evaluation cache for shared compound guards and validity nodes.
+///
+/// Retains `Arc`-backed clones of cached compound guards and validity nodes so pointer keys stay
+/// live and unique across repeated queries on the same immutable values document.
+#[derive(Default)]
+pub(crate) struct GuardValueEvalCache {
+    evaluated_compound: AHashMap<CompoundGuardId, (ConditionalGuard, Option<bool>)>,
+    checked_unknown_compound: AHashMap<CompoundGuardId, (ConditionalGuard, bool)>,
+    evaluated_validities: AHashMap<u64, Vec<(helm_schema_core::Validity, Option<bool>)>>,
+    evaluated_atoms: AHashMap<u64, Vec<(helm_schema_core::ValidityAtom, Option<bool>)>>,
+}
+
 /// Checks a guard conjunction on a values document, abstaining on unknown conditions.
 #[tracing::instrument(skip_all, level = "debug")]
 pub fn evaluate_guard_set_on_values<'guard>(
     guards: impl IntoIterator<Item = &'guard ConditionalGuard>,
     values_yaml_doc: &YamlValue,
 ) -> Option<bool> {
-    let mut evaluated = AHashMap::new();
-    let mut checked_unknown = AHashMap::new();
+    let mut cache = GuardValueEvalCache::default();
+    evaluate_guard_set_on_values_with_cache(guards, values_yaml_doc, &mut cache)
+}
+
+/// Checks a guard conjunction on an immutable values document, reusing cached compound-guard and
+/// validity evaluations across overlays.
+#[tracing::instrument(skip_all, level = "debug")]
+pub(crate) fn evaluate_guard_set_on_values_with_cache<'guard>(
+    guards: impl IntoIterator<Item = &'guard ConditionalGuard>,
+    values_yaml_doc: &YamlValue,
+    cache: &mut GuardValueEvalCache,
+) -> Option<bool> {
     let mut all = true;
     for guard in guards {
-        let holds = evaluate_guard_on_values_cached(
-            guard,
-            values_yaml_doc,
-            &mut evaluated,
-            Some(&mut checked_unknown),
-        )?;
+        let holds = evaluate_guard_on_values_cached(guard, values_yaml_doc, cache, true)?;
         all &= holds;
     }
     Some(all)
@@ -3239,7 +3263,8 @@ pub(crate) fn evaluate_guard_on_known_values(
     guard: &ConditionalGuard,
     values_yaml_doc: &YamlValue,
 ) -> Option<bool> {
-    evaluate_known_guard_on_values(guard, values_yaml_doc, &mut AHashMap::new(), None)
+    let mut cache = GuardValueEvalCache::default();
+    evaluate_known_guard_on_values(guard, values_yaml_doc, &mut cache, false)
 }
 
 fn value_pattern_schema(
@@ -3294,6 +3319,9 @@ fn value_pattern_schema(
             "type": "object", "propertyNames": child_schema(keys)?,
             "additionalProperties": child_schema(values)?,
         }),
+        ValuePattern::Literal(literal) => {
+            serde_json::json!({"const": serde_json::to_value(literal).ok()?})
+        }
         ValuePattern::Not(pattern) => serde_json::json!({"not": child_schema(pattern)?}),
         ValuePattern::AllOf(patterns) if patterns.is_empty() => Value::Bool(true),
         ValuePattern::AllOf(patterns) => {
@@ -3350,8 +3378,8 @@ fn quantify_members(
 fn evaluate_requirement_guard(
     graph: &helm_schema_core::RequirementGuard,
     values_yaml_doc: &YamlValue,
-    evaluated: &mut AHashMap<GuardVisitKey, Option<bool>>,
-    mut checked_unknown: Option<&mut AHashMap<GuardVisitKey, bool>>,
+    cache: &mut GuardValueEvalCache,
+    check_unknown: bool,
 ) -> Option<bool> {
     let mut current = graph.root();
     while current > 1 {
@@ -3359,8 +3387,8 @@ fn evaluate_requirement_guard(
         current = if evaluate_guard_on_values_cached(
             &node.test,
             values_yaml_doc,
-            evaluated,
-            checked_unknown.as_deref_mut(),
+            cache,
+            check_unknown,
         )? {
             node.when_true
         } else {
@@ -3373,20 +3401,17 @@ fn evaluate_requirement_guard(
 fn evaluate_requirement_condition(
     graph: &RequirementCondition,
     values: &YamlValue,
-    evaluated: &mut AHashMap<GuardVisitKey, Option<bool>>,
-    mut checked_unknown: Option<&mut AHashMap<GuardVisitKey, bool>>,
+    cache: &mut GuardValueEvalCache,
+    check_unknown: bool,
 ) -> Option<bool> {
     let mut nodes = AHashMap::<usize, Option<bool>>::new();
     for id in graph.reachable_ids() {
         let value = match graph.node(id)? {
             RequirementConditionNode::False => Some(false),
             RequirementConditionNode::True => Some(true),
-            RequirementConditionNode::Guard(guard) => evaluate_guard_on_values_cached(
-                guard,
-                values,
-                evaluated,
-                checked_unknown.as_deref_mut(),
-            ),
+            RequirementConditionNode::Guard(guard) => {
+                evaluate_guard_on_values_cached(guard, values, cache, check_unknown)
+            }
             RequirementConditionNode::And(ids) | RequirementConditionNode::Or(ids) => {
                 let decisive = matches!(graph.node(id)?, RequirementConditionNode::Or(_));
                 let mut outcome = Some(!decisive);
@@ -3414,12 +3439,7 @@ fn evaluate_requirement_condition(
             }) => {
                 let yes = nodes.get(when_true).copied().flatten();
                 let no = nodes.get(when_false).copied().flatten();
-                match evaluate_guard_on_values_cached(
-                    test,
-                    values,
-                    evaluated,
-                    checked_unknown.as_deref_mut(),
-                ) {
+                match evaluate_guard_on_values_cached(test, values, cache, check_unknown) {
                     Some(true) => yes,
                     Some(false) => no,
                     None if yes == no => yes,
@@ -3433,32 +3453,26 @@ fn evaluate_requirement_condition(
 }
 
 fn evaluate_guard_on_values(guard: &ConditionalGuard, values_yaml_doc: &YamlValue) -> Option<bool> {
-    evaluate_guard_on_values_cached(
-        guard,
-        values_yaml_doc,
-        &mut AHashMap::new(),
-        Some(&mut AHashMap::new()),
-    )
+    let mut cache = GuardValueEvalCache::default();
+    evaluate_guard_on_values_cached(guard, values_yaml_doc, &mut cache, true)
 }
 
 fn evaluate_guard_on_values_cached(
     guard: &ConditionalGuard,
     values_yaml_doc: &YamlValue,
-    evaluated: &mut AHashMap<GuardVisitKey, Option<bool>>,
-    mut checked_unknown: Option<&mut AHashMap<GuardVisitKey, bool>>,
+    cache: &mut GuardValueEvalCache,
+    check_unknown: bool,
 ) -> Option<bool> {
-    if let Some(checked) = checked_unknown.as_deref_mut()
-        && guard_has_unknown_path(guard, values_yaml_doc, checked)
-    {
+    if check_unknown && guard_has_unknown_path(guard, values_yaml_doc, cache) {
         return None;
     }
-    evaluate_known_guard_on_values(guard, values_yaml_doc, evaluated, checked_unknown)
+    evaluate_known_guard_on_values(guard, values_yaml_doc, cache, check_unknown)
 }
 
 fn guard_has_unknown_path(
     guard: &ConditionalGuard,
     values_yaml_doc: &YamlValue,
-    checked: &mut AHashMap<GuardVisitKey, bool>,
+    cache: &mut GuardValueEvalCache,
 ) -> bool {
     if matches!(
         values_yaml_doc,
@@ -3504,27 +3518,33 @@ fn guard_has_unknown_path(
         | ConditionalGuard::AnyOf(_)
         | ConditionalGuard::Decision(_)
         | ConditionalGuard::Requirement(_) => {
-            let key = GuardVisitKey::of(guard);
-            if let Some(&has_unknown) = checked.get(&key) {
+            let compound = CompoundGuardId::of(guard);
+            if let Some(id) = compound
+                && let Some(&(_, has_unknown)) = cache.checked_unknown_compound.get(&id)
+            {
                 return has_unknown;
             }
             let has_unknown = match guard {
                 ConditionalGuard::Not(inner) => {
-                    guard_has_unknown_path(inner, values_yaml_doc, checked)
+                    guard_has_unknown_path(inner, values_yaml_doc, cache)
                 }
                 ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => guards
                     .iter()
-                    .any(|child| guard_has_unknown_path(child, values_yaml_doc, checked)),
+                    .any(|child| guard_has_unknown_path(child, values_yaml_doc, cache)),
                 ConditionalGuard::Decision(graph) => graph
                     .decisions()
                     .iter()
-                    .any(|node| guard_has_unknown_path(&node.test, values_yaml_doc, checked)),
+                    .any(|node| guard_has_unknown_path(&node.test, values_yaml_doc, cache)),
                 ConditionalGuard::Requirement(graph) => graph
                     .guards()
-                    .any(|child| guard_has_unknown_path(child, values_yaml_doc, checked)),
+                    .any(|child| guard_has_unknown_path(child, values_yaml_doc, cache)),
                 _ => false,
             };
-            checked.insert(key, has_unknown);
+            if let Some(id) = compound {
+                cache
+                    .checked_unknown_compound
+                    .insert(id, (guard.clone(), has_unknown));
+            }
             has_unknown
         }
     }
@@ -3954,23 +3974,27 @@ fn specialize_mixed_guard<'a>(
 fn evaluate_known_guard_on_values(
     guard: &ConditionalGuard,
     values_yaml_doc: &YamlValue,
-    evaluated: &mut AHashMap<GuardVisitKey, Option<bool>>,
-    checked_unknown: Option<&mut AHashMap<GuardVisitKey, bool>>,
+    cache: &mut GuardValueEvalCache,
+    check_unknown: bool,
 ) -> Option<bool> {
-    let key = GuardVisitKey::of(guard);
-    if let Some(result) = evaluated.get(&key) {
-        return *result;
+    let compound = CompoundGuardId::of(guard);
+    if let Some(id) = compound
+        && let Some(&(_, result)) = cache.evaluated_compound.get(&id)
+    {
+        return result;
     }
-    let result = evaluate_known_guard_node(guard, values_yaml_doc, evaluated, checked_unknown);
-    evaluated.insert(key, result);
+    let result = evaluate_known_guard_node(guard, values_yaml_doc, cache, check_unknown);
+    if let Some(id) = compound {
+        cache.evaluated_compound.insert(id, (guard.clone(), result));
+    }
     result
 }
 
 fn evaluate_known_guard_node(
     guard: &ConditionalGuard,
     values_yaml_doc: &YamlValue,
-    evaluated: &mut AHashMap<GuardVisitKey, Option<bool>>,
-    checked_unknown: Option<&mut AHashMap<GuardVisitKey, bool>>,
+    cache: &mut GuardValueEvalCache,
+    check_unknown: bool,
 ) -> Option<bool> {
     match guard {
         ConditionalGuard::Truthy { path } | ConditionalGuard::With { path } => {
@@ -4013,25 +4037,24 @@ fn evaluate_known_guard_node(
             value_pattern_on_yaml(pattern, yaml_value_at_path(values_yaml_doc, path))
         }
         ConditionalGuard::Not(inner) => {
-            evaluate_known_guard_on_values(inner, values_yaml_doc, evaluated, checked_unknown)
-                .map(|v| !v)
+            evaluate_known_guard_on_values(inner, values_yaml_doc, cache, check_unknown).map(|v| !v)
         }
         ConditionalGuard::Decision(graph) => {
-            evaluate_requirement_guard(graph, values_yaml_doc, evaluated, checked_unknown)
+            evaluate_requirement_guard(graph, values_yaml_doc, cache, check_unknown)
         }
         ConditionalGuard::Requirement(graph) => {
-            evaluate_requirement_condition(graph, values_yaml_doc, evaluated, checked_unknown)
+            evaluate_requirement_condition(graph, values_yaml_doc, cache, check_unknown)
         }
         ConditionalGuard::Validity(validity) => {
-            evaluate_validity(validity, values_yaml_doc, evaluated, checked_unknown)
+            evaluate_validity(validity, values_yaml_doc, cache, check_unknown)
         }
         ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
             evaluate_known_guard_junction(
                 guards,
                 matches!(guard, ConditionalGuard::AllOf(_)),
                 values_yaml_doc,
-                evaluated,
-                checked_unknown,
+                cache,
+                check_unknown,
             )
         }
         _ => evaluate_known_collection_guard(guard, values_yaml_doc),
@@ -4095,17 +4118,12 @@ fn evaluate_known_guard_junction(
     guards: &[ConditionalGuard],
     conjunction: bool,
     values: &YamlValue,
-    evaluated: &mut AHashMap<GuardVisitKey, Option<bool>>,
-    mut checked_unknown: Option<&mut AHashMap<GuardVisitKey, bool>>,
+    cache: &mut GuardValueEvalCache,
+    check_unknown: bool,
 ) -> Option<bool> {
     let mut outcome = conjunction;
     for child in guards {
-        let result = evaluate_known_guard_on_values(
-            child,
-            values,
-            evaluated,
-            checked_unknown.as_deref_mut(),
-        )?;
+        let result = evaluate_known_guard_on_values(child, values, cache, check_unknown)?;
         outcome = if conjunction {
             outcome && result
         } else {
@@ -4119,14 +4137,53 @@ fn evaluate_known_guard_junction(
 fn evaluate_validity(
     validity: &helm_schema_core::Validity,
     values_yaml_doc: &YamlValue,
-    evaluated: &mut AHashMap<GuardVisitKey, Option<bool>>,
-    mut checked_unknown: Option<&mut AHashMap<GuardVisitKey, bool>>,
+    cache: &mut GuardValueEvalCache,
+    check_unknown: bool,
 ) -> Option<bool> {
-    let mut holds = true;
-    for atom in validity
-        .ancestry()
-        .flat_map(helm_schema_core::Validity::atoms)
+    let mut chain = Vec::new();
+    let mut current = Some(validity);
+    let mut base = Some(true);
+    while let Some(node) = current {
+        let key = node.key();
+        if let Some(bucket) = cache.evaluated_validities.get(&key)
+            && let Some((_, result)) = bucket.iter().find(|(cached, _)| cached.ptr_eq(node))
+        {
+            base = *result;
+            break;
+        }
+        chain.push(node);
+        current = node.anchor();
+    }
+    let mut result = base;
+    for node in chain.into_iter().rev() {
+        result = result.and_then(|mut holds| {
+            for atom in node.atoms() {
+                holds &= evaluate_validity_atom(atom, values_yaml_doc, cache, check_unknown)?;
+            }
+            Some(holds)
+        });
+        cache
+            .evaluated_validities
+            .entry(node.key())
+            .or_default()
+            .push((node.clone(), result));
+    }
+    result
+}
+
+fn evaluate_validity_atom(
+    atom: &helm_schema_core::ValidityAtom,
+    values_yaml_doc: &YamlValue,
+    cache: &mut GuardValueEvalCache,
+    check_unknown: bool,
+) -> Option<bool> {
+    let key = atom.key();
+    if let Some(bucket) = cache.evaluated_atoms.get(&key)
+        && let Some((_, result)) = bucket.iter().find(|(cached, _)| cached == atom)
     {
+        return *result;
+    }
+    let result = (|| {
         let lowered = atom.lowered();
         let not_reach = if *atom.reach() == helm_schema_core::Predicate::True {
             Some(false)
@@ -4135,8 +4192,8 @@ fn evaluate_validity(
                 Some(guard) => Some(!evaluate_guard_on_values_cached(
                     guard,
                     values_yaml_doc,
-                    evaluated,
-                    checked_unknown.as_deref_mut(),
+                    cache,
+                    check_unknown,
                 )?),
                 None => None,
             }
@@ -4145,14 +4202,19 @@ fn evaluate_validity(
             Some(guard) => Some(evaluate_guard_on_values_cached(
                 guard,
                 values_yaml_doc,
-                evaluated,
-                checked_unknown.as_deref_mut(),
+                cache,
+                check_unknown,
             )?),
             None => None,
         };
-        holds &= not_reach.unwrap_or(false) || ok.unwrap_or(false);
-    }
-    Some(holds)
+        Some(not_reach.unwrap_or(false) || ok.unwrap_or(false))
+    })();
+    cache
+        .evaluated_atoms
+        .entry(key)
+        .or_default()
+        .push((atom.clone(), result));
+    result
 }
 
 /// Whether the declared list carries an item equal to the scalar literal

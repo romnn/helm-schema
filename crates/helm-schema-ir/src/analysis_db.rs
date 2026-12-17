@@ -605,6 +605,22 @@ impl IrAnalysisDb {
     /// finite matching defaults recovers the exact programs Helm executes
     /// through ranged configuration maps while retaining each concrete
     /// source path for selection guards.
+    pub(crate) fn chart_default(
+        &self,
+        path: &helm_schema_core::ValuesPath,
+    ) -> Option<std::borrow::Cow<'_, serde_json::Value>> {
+        if let Some(defaults) = self.chart_defaults() {
+            let mut value = defaults;
+            for segment in path.segments() {
+                value = value.as_object()?.get(segment.literal()?)?;
+            }
+            return Some(std::borrow::Cow::Borrowed(value));
+        }
+        self.chart_default_strings
+            .get(&path.encode())
+            .map(|text| std::borrow::Cow::Owned(serde_json::Value::String(text.clone())))
+    }
+
     pub(crate) fn chart_default_programs_matching<'a>(
         &'a self,
         path_pattern: &str,

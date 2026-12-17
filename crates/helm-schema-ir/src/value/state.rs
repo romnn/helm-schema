@@ -378,12 +378,12 @@ impl State {
 
     fn opaque_tpl_action_free(
         &self,
-        program: &Value,
+        program: &super::FrozenValue,
         db: &crate::analysis_db::IrAnalysisDb,
     ) -> Option<helm_schema_core::Predicate> {
-        let mut remaining = 2048;
+        let mut remaining = 16_384;
         let mut action_free = super::text_actions::action_free(
-            &self.heap.freeze(program),
+            program,
             &self.heap.arena.input_objects.borrow(),
             &self.heap.arena.predicate_memo,
             &mut remaining,
@@ -399,9 +399,15 @@ impl State {
             return None;
         }
         if let Some(extended) =
-            super::helpers::ranged_default_readonly_tpl_ok(program, &action_free, self, db).or_else(
-                || super::helpers::scalar_default_readonly_tpl_ok(program, &action_free, self, db),
-            )
+            super::helpers::ranged_default_readonly_tpl_ok(&program.value, &action_free, self, db)
+                .or_else(|| {
+                    super::helpers::scalar_default_readonly_tpl_ok(
+                        &program.value,
+                        &action_free,
+                        self,
+                        db,
+                    )
+                })
         {
             action_free = extended;
             if action_free == helm_schema_core::Predicate::True
@@ -468,7 +474,7 @@ impl State {
     /// caller to widen only the subchart's own `.Values` subtree or `argument`'s full reach.
     pub(super) fn write_opaque_tpl(
         &mut self,
-        program: &Value,
+        program: &super::FrozenValue,
         argument: &Value,
         db: &crate::analysis_db::IrAnalysisDb,
     ) -> OpaqueTplWrite {
@@ -628,14 +634,13 @@ impl State {
             active.push_with_validity(DecisionEdge { test, taken }, kind, self.validity.clone());
         }
         let mut output = self.output.clone();
-        let output_widened = if output.counter.is_some() || self.output_widened {
+        output.set_ambient(&active, &self.heap.arena);
+        let output_widened = if self.output_widened {
             let runtime = self.heap.arena.path_guard(&active);
-            output.restrict_budget(&runtime, &self.heap.arena);
-            self.output_widened
-                && (output.is_widened_under(&runtime, &self.heap.arena)
-                    || self
-                        .observation_count
-                        .overflow_under(&runtime, &self.heap.arena))
+            output.is_widened_under(&runtime, &self.heap.arena)
+                || self
+                    .observation_count
+                    .overflow_under(&runtime, &self.heap.arena)
         } else {
             false
         };

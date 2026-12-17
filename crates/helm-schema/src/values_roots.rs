@@ -33,7 +33,9 @@ impl ValuesRoots {
         let mut roots = Self::default();
 
         if let YamlValue::Mapping(mapping) = doc {
-            roots.defaults_document = Some(std::sync::Arc::new(yaml_to_json(doc)));
+            let mut defaults = yaml_to_json(doc);
+            clean_default_nils(&mut defaults);
+            roots.defaults_document = Some(std::sync::Arc::new(defaults));
             for key in mapping.keys() {
                 let Some(key) = key.as_str() else {
                     continue;
@@ -122,6 +124,16 @@ fn yaml_to_json(value: &YamlValue) -> serde_json::Value {
             serde_json::Value::Object(object)
         }
         YamlValue::Tagged(tagged) => yaml_to_json(&tagged.value),
+    }
+}
+
+fn clean_default_nils(value: &mut serde_json::Value) {
+    // Helm's cleanNilValues descends through mapping members and leaves sequences intact.
+    if let serde_json::Value::Object(fields) = value {
+        fields.retain(|_, member| {
+            clean_default_nils(member);
+            !member.is_null()
+        });
     }
 }
 

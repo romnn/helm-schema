@@ -314,6 +314,7 @@ fn unmatched_covers_container(pattern: &ValuePattern, kind: ContainerKind) -> bo
         }
         | ValuePattern::Object { keys: _, values: _ }
         | ValuePattern::StringEnum(_)
+        | ValuePattern::Literal(_)
         | ValuePattern::Contains(_) => false,
     }
 }
@@ -345,7 +346,8 @@ fn pattern_disjoint_container(pattern: &ValuePattern, kind: ContainerKind) -> bo
         | ValuePattern::TemplateFree
         | ValuePattern::TemplateActionFree
         | ValuePattern::MarkerFree
-        | ValuePattern::YamlFlowStable => false,
+        | ValuePattern::YamlFlowStable
+        | ValuePattern::Literal(_) => false,
     }
 }
 
@@ -376,7 +378,8 @@ fn unmatched_covers_number(pattern: &ValuePattern) -> NumberDisjoint {
         }
         | ValuePattern::Object { keys: _, values: _ }
         | ValuePattern::StringEnum(_)
-        | ValuePattern::Contains(_) => NumberDisjoint::None,
+        | ValuePattern::Contains(_)
+        | ValuePattern::Literal(_) => NumberDisjoint::None,
     }
 }
 
@@ -423,7 +426,8 @@ fn pattern_disjoint_number(pattern: &ValuePattern) -> NumberDisjoint {
         | ValuePattern::TemplateFree
         | ValuePattern::TemplateActionFree
         | ValuePattern::MarkerFree
-        | ValuePattern::YamlFlowStable => NumberDisjoint::None,
+        | ValuePattern::YamlFlowStable
+        | ValuePattern::Literal(_) => NumberDisjoint::None,
     }
 }
 
@@ -1034,7 +1038,8 @@ fn shifted(output: &ValuePattern, shift: &Shift<'_>) -> Option<ValuePattern> {
             items: _,
         }
         | ValuePattern::Object { keys: _, values: _ }
-        | ValuePattern::Contains(_) => return None,
+        | ValuePattern::Contains(_)
+        | ValuePattern::Literal(_) => return None,
     })
 }
 
@@ -1063,7 +1068,8 @@ fn on_text(pattern: &ValuePattern) -> Option<ValuePattern> {
         | ValuePattern::TemplateActionFree
         | ValuePattern::MarkerFree
         | ValuePattern::YamlFlowStable
-        | ValuePattern::StringEnum(_) => return None,
+        | ValuePattern::StringEnum(_)
+        | ValuePattern::Literal(_) => return None,
     })
 }
 

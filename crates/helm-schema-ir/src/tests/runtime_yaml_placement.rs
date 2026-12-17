@@ -78,6 +78,9 @@ fn matches(predicate: &Predicate, values: &Value) -> eyre::Result<bool> {
                 .and_then(Value::as_str)
                 .is_some_and(|text| pattern.find(text).is_none())
         }
+        PredicateKind::Guard(Guard::HasKey { path, key }) => has_key(values, path, key),
+        PredicateKind::Guard(Guard::NotHasKey { path, key }) => !has_key(values, path, key),
+        PredicateKind::Guard(Guard::Validity(validity)) => matches_validity(validity, values)?,
         PredicateKind::Guard(Guard::Absent { path }) => at(values, path).is_none(),
         PredicateKind::Guard(Guard::Eq { path, value }) => {
             at(values, path) == Some(&serde_json::to_value(value)?)
@@ -115,6 +118,28 @@ fn matches(predicate: &Predicate, values: &Value) -> eyre::Result<bool> {
         }
         other => eyre::bail!("unsupported test predicate {other:?}"),
     })
+}
+
+fn has_key(values: &Value, path: &ValuesPath, key: &str) -> bool {
+    at(values, path)
+        .and_then(Value::as_object)
+        .is_some_and(|fields| fields.contains_key(key))
+}
+
+fn matches_validity(validity: &helm_schema_core::Validity, values: &Value) -> eyre::Result<bool> {
+    for node in validity.ancestry() {
+        for atom in node.atoms() {
+            if matches(atom.reach(), values)? {
+                let Some(ok) = atom.ok() else {
+                    return Ok(false);
+                };
+                if !matches(ok, values)? {
+                    return Ok(false);
+                }
+            }
+        }
+    }
+    Ok(true)
 }
 
 fn rejection(source: &str, values: &Value) -> eyre::Result<bool> {
@@ -1918,5 +1943,45 @@ fn earlier_file_survival_links_do_not_leak_into_later_file_yaml_failure_proofs()
     }
     sim_assert_eq!(have: rejected_bad, want: true);
     sim_assert_eq!(have: mentions_earlier, want: false);
+    Ok(())
+}
+
+#[test]
+fn guarded_default_range_executes_the_selected_program_in_key_order() -> eyre::Result<()> {
+    // Helm 4.2.3 checks selection, order, and deletion in transfer/helm-receipts/tpl-range-order.txt.
+    let mark = r#"{{ $_ := set .Values "seen" true }}"#;
+    let fail = r#"{{ if .Values.seen }}{{ fail "selected after a" }}{{ end }}"#;
+    let defaults = json!({"steps": {"z": fail, "a": mark, "b": "ignored"}});
+    let defines = DefineIndex::new();
+    let db = IrAnalysisDb::with_policy(
+        &defines,
+        crate::SymbolicPolicy {
+            chart_defaults: Some(std::sync::Arc::new(defaults.clone())),
+            ..crate::SymbolicPolicy::default()
+        },
+    );
+    let source = indoc::indoc! {r#"
+        {{- range $key, $program := .Values.steps -}}
+          {{- if or (eq $key "a") (eq $key "z") -}}
+            {{- $_ := tpl $program $ -}}
+          {{- end -}}
+        {{- end -}}
+    "#};
+    let execution = execute_document(source, Some("templates/order.yaml"), &db);
+    let failure = execution.abort_predicate();
+    for (values, rejected) in [
+        (defaults, true),
+        (json!({"steps": {"z": fail, "b": "ignored"}}), false),
+        (
+            json!({"steps": {"z": "ordinary", "a": mark, "b": "ignored"}}),
+            false,
+        ),
+        (
+            json!({"steps": {"z": "ordinary", "a": mark, "b": fail}}),
+            false,
+        ),
+    ] {
+        sim_assert_eq!(have: matches(&failure, &values)?, want: rejected, "{values}");
+    }
     Ok(())
 }

@@ -32,7 +32,7 @@ impl HeapRef<'_> {
 }
 
 pub(super) trait Fact {
-    type Output;
+    type Output: Clone;
     fn charge(&mut self, depth: usize) -> bool;
     fn unknown(&self) -> Self::Output;
     fn examine(
@@ -41,6 +41,7 @@ pub(super) trait Fact {
         heap: &HeapRef<'_>,
         depth: usize,
         excluded: &BTreeSet<String>,
+        active: &mut BTreeSet<ObjectId>,
     ) -> Option<Self::Output>;
     fn key(&self, key: &str) -> Self::Output;
     fn join(&self, values: Vec<Self::Output>) -> Self::Output;
@@ -66,10 +67,53 @@ pub(super) trait Fact {
         excluded: &BTreeSet<String>,
         own_fields: &BTreeSet<String>,
     ) -> Self::Output;
+    /// [`Fact::covered`] for members decoded from frozen source text (`fromJson` / `fromYaml`).
+    fn decoded_text(
+        &mut self,
+        _decoder: super::relationship::Decoder,
+        _source: &FrozenValue,
+        _depth: usize,
+    ) -> Self::Output {
+        self.unknown()
+    }
+    /// Additional contents or widening acquired by a shallowly-aliased `target` in the live heap
+    /// after `heap` was frozen (`None` when `heap` is already the live heap or `target` is
+    /// unchanged).
+    fn shallow_live_delta(
+        &mut self,
+        _target: &ObjectId,
+        _heap: &HeapRef<'_>,
+        _source_object: &super::ObjectVersion,
+        _excluded: &BTreeSet<String>,
+        _depth: usize,
+        _active: &mut BTreeSet<ObjectId>,
+    ) -> Option<Self::Output> {
+        None
+    }
     /// The answer an earlier step of this walk computed for `object` at `heap`, if kept.
     fn remembered(&self, heap: &HeapVersion, object: &ObjectId) -> Option<Self::Output>;
     /// Keeps a complete answer for `object` at `heap` for later steps of this walk.
-    fn remember(&mut self, heap: &HeapVersion, object: &ObjectId, output: &Self::Output);
+    fn remember(&mut self, heap: &HeapRef<'_>, object: &ObjectId, output: &Self::Output);
+    /// Records that a cycle in `active` was encountered during the current walk.
+    fn note_cycle(&mut self) {}
+    /// Number of cycle hits observed so far in the current walk.
+    fn cycles(&self) -> usize {
+        0
+    }
+    /// The answer an earlier step of this walk computed for `value` at `heap` with no excluded
+    /// keys and no reachable cycle, if kept.
+    fn remembered_value(&self, _value: &Value, _heap: &HeapVersion) -> Option<Self::Output> {
+        None
+    }
+    /// Keeps a complete cycle-free answer for `value` at `heap` (with no excluded keys).
+    fn remember_value(
+        &mut self,
+        _value: &Value,
+        _heap: &HeapRef<'_>,
+        _depth: usize,
+        _output: &Self::Output,
+    ) {
+    }
 }
 
 pub(super) fn value<F: Fact>(
@@ -90,10 +134,31 @@ pub(super) fn value_excluding<F: Fact>(
     excluded: &BTreeSet<String>,
     fact: &mut F,
 ) -> F::Output {
+    if excluded.is_empty()
+        && let Some(known) = fact.remembered_value(source, heap.as_ref())
+    {
+        return known;
+    }
+    let start_cycles = fact.cycles();
+    let output = value_excluding_uncached(source, heap, depth, active, excluded, fact);
+    if excluded.is_empty() && (fact.cycles() == start_cycles || active.is_empty()) {
+        fact.remember_value(source, heap, depth, &output);
+    }
+    output
+}
+
+fn value_excluding_uncached<F: Fact>(
+    source: &Value,
+    heap: &HeapRef<'_>,
+    depth: usize,
+    active: &mut BTreeSet<ObjectId>,
+    excluded: &BTreeSet<String>,
+    fact: &mut F,
+) -> F::Output {
     if !fact.charge(depth) {
         return fact.unknown();
     }
-    if let Some(result) = fact.examine(source, heap, depth, excluded) {
+    if let Some(result) = fact.examine(source, heap, depth, excluded, active) {
         return result;
     }
     let datum = match source.node.as_ref() {
@@ -132,6 +197,7 @@ pub(super) fn value_excluding<F: Fact>(
             match children {
                 Some(children) => {
                     if !active.insert(slice.backing.clone()) {
+                        fact.note_cycle();
                         return fact.unknown();
                     }
                     let results = children
@@ -163,7 +229,7 @@ pub(super) fn value_excluding<F: Fact>(
 
 /// The fact over the serialized contents of the map `target`: its written fields, and the
 /// members its unwritten keys read.
-fn object<F: Fact>(
+pub(super) fn object<F: Fact>(
     target: &ObjectId,
     source: &HeapRef<'_>,
     depth: usize,
@@ -177,16 +243,28 @@ fn object<F: Fact>(
     {
         return known;
     }
-    let object = heap.object(target);
-    let Some(ObjectData::Map { fields, remainder }) = object.as_deref().map(|object| &object.data)
-    else {
+    let Some(source_object) = heap.object(target) else {
+        return fact.unknown();
+    };
+    let ObjectData::Map { fields, remainder } = &source_object.data else {
         return fact.unknown();
     };
     if !active.insert(target.clone()) {
+        fact.note_cycle();
         return fact.unknown();
     }
+    let start_cycles = fact.cycles();
     let own_fields: BTreeSet<String> = fields.keys().cloned().collect();
     let mut results = Vec::new();
+    if let Some(live_delta) =
+        fact.shallow_live_delta(target, source, &source_object, excluded, depth, active)
+    {
+        if fact.decisive(&live_delta) {
+            active.remove(target);
+            return live_delta;
+        }
+        results.push(live_delta);
+    }
     let unwritten = match remainder {
         Remainder::Closed => None,
         Remainder::Input => Some(match heap.input_paths.get(target) {
@@ -204,6 +282,9 @@ fn object<F: Fact>(
             active,
             fact,
         )),
+        Remainder::Decoded { decoder, source } => {
+            Some(fact.decoded_text(*decoder, source, depth + 1))
+        }
         Remainder::Open | Remainder::Unknown { inputs: _ } => Some(fact.unknown()),
     };
     if let Some(unwritten) = unwritten {
@@ -219,12 +300,70 @@ fn object<F: Fact>(
         }
         results.push(field(child, key, source, depth + 1, active, fact));
     }
+    if let Some(decisive) = copy_children_contents(
+        target,
+        source,
+        remainder,
+        excluded,
+        &own_fields,
+        depth,
+        active,
+        &mut results,
+        fact,
+    ) {
+        active.remove(target);
+        return decisive;
+    }
     active.remove(target);
     let result = fact.join(results);
-    if excluded.is_empty() {
-        fact.remember(heap, target, &result);
+    if excluded.is_empty() && (fact.cycles() == start_cycles || active.is_empty()) {
+        fact.remember(source, target, &result);
     }
     result
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "helper split out of object walks allocated copy_children with the caller's accumulator"
+)]
+fn copy_children_contents<F: Fact>(
+    target: &ObjectId,
+    source: &HeapRef<'_>,
+    remainder: &Remainder,
+    excluded: &BTreeSet<String>,
+    own_fields: &BTreeSet<String>,
+    depth: usize,
+    active: &mut BTreeSet<ObjectId>,
+    results: &mut Vec<F::Output>,
+    fact: &mut F,
+) -> Option<F::Output> {
+    let heap = source.as_ref();
+    let arena = heap.arena.upgrade()?;
+    if arena.aggregate_summary.get().is_some()
+        && matches!(remainder, Remainder::Layered(layers) if layers.has_decoded_or_deep_copy_base())
+    {
+        return Some(fact.unknown());
+    }
+    let copy_children: Vec<ObjectId> = {
+        let children = arena.copy_children.borrow();
+        super::layers::copy_child_entries(&children, target)
+            .filter(|(key, child)| {
+                !excluded.contains(*key)
+                    && !own_fields.contains(*key)
+                    && heap.has_allocated_object(child)
+            })
+            .map(|(_, child)| child.clone())
+            .collect()
+    };
+    let empty = BTreeSet::new();
+    for child in copy_children {
+        let child_result = object(&child, source, depth + 1, active, &empty, fact);
+        if fact.decisive(&child_result) {
+            return Some(child_result);
+        }
+        results.push(child_result);
+    }
+    None
 }
 
 pub(super) fn field<F: Fact>(
@@ -235,6 +374,24 @@ pub(super) fn field<F: Fact>(
     active: &mut BTreeSet<ObjectId>,
     fact: &mut F,
 ) -> F::Output {
+    let mut memo = ahash::AHashMap::new();
+    field_memoized(source, key, heap, depth, active, fact, &mut memo)
+}
+
+fn field_memoized<F: Fact>(
+    source: &Field,
+    key: &str,
+    heap: &HeapRef<'_>,
+    depth: usize,
+    active: &mut BTreeSet<ObjectId>,
+    fact: &mut F,
+    memo: &mut ahash::AHashMap<*const Field, F::Output>,
+) -> F::Output {
+    if matches!(source, Field::Select { .. })
+        && let Some(cached) = memo.get(&std::ptr::from_ref(source))
+    {
+        return cached.clone();
+    }
     if !fact.charge(depth) {
         return fact.unknown();
     }
@@ -250,9 +407,14 @@ pub(super) fn field<F: Fact>(
             fact.join(vec![key, child])
         }
         Field::Select { decision, yes, no } => {
-            let yes = field(yes, key, heap, depth + 1, active, fact);
-            let no = field(no, key, heap, depth + 1, active, fact);
-            fact.select(decision, yes, no)
+            let start_cycles = fact.cycles();
+            let yes = field_memoized(yes, key, heap, depth + 1, active, fact, memo);
+            let no = field_memoized(no, key, heap, depth + 1, active, fact, memo);
+            let out = fact.select(decision, yes, no);
+            if fact.cycles() == start_cycles {
+                memo.insert(std::ptr::from_ref(source), out.clone());
+            }
+            out
         }
     }
 }

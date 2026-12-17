@@ -1,0 +1,31 @@
+v4.2.3+43e8b7feece8beb0fcba47059ec9b522fd929a64
+default toYaml "1000000"
+default toYamlPretty "1e+06"
+set-json toYaml "1000000"
+set-json toYamlPretty "1e+06"
+set toYaml "1000000"
+set toYamlPretty "1000000"
+negative zero toYaml "0"
+negative zero toYamlPretty "-0"
+positive zero toYaml "0"
+positive zero toYamlPretty "0"
+decimal boundary float toYaml "-999999"
+decimal boundary float toYamlPretty "-999999"
+decimal boundary int toYaml "-999999"
+decimal boundary int toYamlPretty "-999999"
+default numeric tpl exit 0
+set-json numeric tpl exit 0
+set numeric tpl exit 1
+selected nil replaced <no value> tpl exit 0
+selected nil replaced <nil> tpl exit 1
+toYaml ':' "':'"
+toYaml '::' "'::'"
+toYaml ':::' "':::'"
+toYaml 'abc:' "'abc:'"
+toYaml 'fe80:' "'fe80:'"
+toYamlPretty ':' "':'"
+toYamlPretty '::' "'::'"
+toYamlPretty ':::' "':::'"
+toYamlPretty 'abc:' "'abc:'"
+toYamlPretty 'fe80:' "'fe80:'"
+ordered map "a: first\nz: last"

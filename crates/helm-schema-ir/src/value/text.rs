@@ -2,9 +2,14 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::rc::Rc;
 
-use helm_schema_core::ValuesPath;
+use helm_schema_core::{Guard, GuardValue, Predicate, ValueLiteral, ValuePattern, ValuesPath};
+use serde_json::Value as Json;
 
-use super::{Datum, FrozenValue, Leaf, TextBuffer, Value, ValueNode};
+use super::relationship::{Derivation, RelationshipQuery, TextFormat, ValueOperation};
+use super::{
+    Coverage, Datum, FrozenTest, FrozenValue, HeapVersion, Leaf, State, TextBuffer, Value,
+    ValueNode,
+};
 use crate::losses::lost;
 
 #[derive(Clone, Debug)]
@@ -211,7 +216,13 @@ fn opaque(graph: &TextBuffer) -> bool {
                             types: super::TypeCoverage::Unresolved,
                             aliases: _,
                         }),
-                        origin: _,
+                        origin: super::Origin {
+                            derivation: None,
+                            identity: _,
+                            influences: _,
+                            lost: _,
+                            read: _,
+                        },
                     })
                 )
         }
@@ -256,7 +267,7 @@ impl FrozenText {
         let Self(term, _) = self;
         resolve(
             term,
-            &|_| None,
+            &Resolution::plain(&|_| None),
             &mut (4 * super::output::OUTPUT_EVENT_LIMIT),
         )
         .ok()
@@ -311,7 +322,7 @@ impl FrozenText {
     ) -> Option<Value> {
         let Self(term, extra) = self;
         let before = *remaining;
-        let resolved = resolve(term, outcome, remaining);
+        let resolved = resolve(term, &Resolution::plain(outcome), remaining);
         if !budget.charge(before - *remaining + 1) {
             return None;
         }
@@ -468,9 +479,302 @@ fn serialized_term(term: &TextTerm, outcome: &Outcome<'_>, remaining: &mut usize
     }
 }
 
+struct Resolution<'a> {
+    outcome: &'a Outcome<'a>,
+    input: Option<&'a DefaultInputs<'a>>,
+}
+
+impl<'a> Resolution<'a> {
+    fn plain(outcome: &'a Outcome<'a>) -> Self {
+        Self {
+            outcome,
+            input: None,
+        }
+    }
+
+    fn default(
+        &self,
+        value: &Value,
+        heap: &HeapVersion,
+        remaining: &mut usize,
+        accepts_integer: fn(i64) -> bool,
+    ) -> Result<Json, Unresolved> {
+        let (json, test) = self
+            .input
+            .and_then(|input| input.candidate(value, heap, remaining, accepts_integer))
+            .ok_or(Unresolved::Unknown)?;
+        match (self.outcome)(&test) {
+            Some(true) => Ok(json),
+            Some(false) => Err(Unresolved::Unknown),
+            None => Err(Unresolved::Choice(test)),
+        }
+    }
+
+    fn yaml_leaf(
+        &self,
+        value: &Value,
+        heap: &HeapVersion,
+        remaining: &mut usize,
+        accepts_integer: fn(i64) -> bool,
+    ) -> Result<Json, Unresolved> {
+        if let ValueNode::Leaf(Leaf {
+            datum: Datum::Text(text),
+            origin: _,
+        }) = value.node.as_ref()
+        {
+            return resolve(text.term(), self, remaining).map(Json::String);
+        }
+        self.default(value, heap, remaining, accepts_integer)
+    }
+
+    fn yaml_value(
+        &self,
+        value: &FrozenValue,
+        pretty: bool,
+        remaining: &mut usize,
+    ) -> Result<Json, Unresolved> {
+        let accepts_integer: fn(i64) -> bool = if pretty {
+            pretty_yaml_integer_is_invariant
+        } else {
+            |_| true
+        };
+        let mut query = super::output::JsonQuery {
+            preserve_nil_collections: pretty,
+            remaining: Some(remaining),
+            outcome: self.outcome,
+            leaf: Some(&|value, heap, remaining| {
+                self.yaml_leaf(value, heap, remaining, accepts_integer)
+            }),
+            choice: None,
+        };
+        let json = value.json_with(&mut query);
+        let choice = query.choice;
+        json.ok_or_else(|| match choice {
+            Some(decision) => Unresolved::Choice(decision),
+            None if *remaining == 0 => Unresolved::Exhausted,
+            None => Unresolved::Unknown,
+        })
+    }
+}
+
+struct DefaultInputs<'a> {
+    arena: &'a super::Arena,
+    db: &'a crate::analysis_db::IrAnalysisDb,
+}
+
+impl DefaultInputs<'_> {
+    fn candidate(
+        &self,
+        value: &Value,
+        heap: &HeapVersion,
+        remaining: &mut usize,
+        accepts_integer: fn(i64) -> bool,
+    ) -> Option<(Json, Rc<FrozenTest>)> {
+        let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
+            return None;
+        };
+        if origin.derivation.is_some() {
+            return None;
+        }
+        let path = if let Datum::Map {
+            view: super::MapType::Interface,
+            target: Some(id),
+        } = datum
+        {
+            let [path] = heap.input_paths.original_paths(id) else {
+                return None;
+            };
+            path
+        } else {
+            origin.identity.as_ref()?
+        };
+        if path.segments().next().is_none()
+            || path
+                .segments()
+                .any(helm_schema_core::Segment::is_each_member)
+        {
+            return None;
+        }
+        let json = self.db.chart_default(path)?;
+        if json.is_null()
+            || matches!(datum, Datum::Map { .. }) && !json.is_object()
+            || matches!(
+                datum,
+                Datum::Unknown(super::UnknownValue {
+                    types: super::TypeCoverage::InputNonMap,
+                    ..
+                })
+            ) && json.is_object()
+        {
+            return None;
+        }
+        let literal = value_literal(&json, remaining, 20, accepts_integer)?;
+        let equal = default_equality(path, literal);
+        let equal = if json.is_object() || json.is_array() {
+            if heap.unindexed_input_members_may_be_written(path) {
+                return None;
+            }
+            let inputs = self.arena.input_objects.borrow();
+            let mut query = RelationshipQuery::new(&inputs, &self.arena.predicate_memo, *remaining);
+            let unchanged = query.original_unchanged_guard(path, heap);
+            *remaining -= query.work();
+            Predicate::all(vec![equal, unchanged?])
+        } else {
+            equal
+        };
+        let test = self
+            .arena
+            .decision(equal.clone(), equal.negated(), Coverage::Exact);
+        Some((json.into_owned(), test))
+    }
+}
+
+fn default_equality(path: &ValuesPath, literal: ValueLiteral) -> Predicate {
+    let (schema_type, nonempty) = match &literal {
+        ValueLiteral::Scalar(value) => {
+            return Predicate::from(Guard::Eq {
+                path: path.clone(),
+                value: value.clone(),
+            });
+        }
+        ValueLiteral::Array(items) => ("array", !items.is_empty()),
+        ValueLiteral::Object(fields) => ("object", !fields.is_empty()),
+    };
+    let truthy = Predicate::from(Guard::Truthy { path: path.clone() });
+    Predicate::all(vec![
+        Predicate::from(Guard::MatchesValue {
+            path: path.clone(),
+            pattern: ValuePattern::Literal(literal).into(),
+        }),
+        Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: schema_type.to_owned(),
+        }),
+        if nonempty { truthy } else { truthy.negated() },
+    ])
+}
+
+fn pretty_yaml_integer_is_invariant(integer: i64) -> bool {
+    // Go's shortest float format uses an exponent at 1e6 and preserves the sign of zero.
+    integer != 0 && integer.unsigned_abs() < 1_000_000
+}
+
+fn value_literal(
+    json: &Json,
+    remaining: &mut usize,
+    depth: usize,
+    accepts_integer: fn(i64) -> bool,
+) -> Option<ValueLiteral> {
+    *remaining = remaining.checked_sub(1)?;
+    let depth = depth.checked_sub(1)?;
+    Some(match json {
+        Json::Null => ValueLiteral::Scalar(GuardValue::Null),
+        Json::Bool(value) => ValueLiteral::Scalar(GuardValue::Bool(*value)),
+        Json::Number(value) => {
+            let integer = value.as_i64()?;
+            if integer.unsigned_abs() > 9_007_199_254_740_991 || !accepts_integer(integer) {
+                return None;
+            }
+            ValueLiteral::Scalar(GuardValue::Int(integer))
+        }
+        Json::String(text) => {
+            *remaining = remaining.checked_sub(text.len().div_ceil(16))?;
+            ValueLiteral::Scalar(GuardValue::String(text.clone()))
+        }
+        Json::Array(items) => ValueLiteral::Array(
+            items
+                .iter()
+                .map(|item| value_literal(item, remaining, depth, accepts_integer))
+                .collect::<Option<_>>()?,
+        ),
+        Json::Object(fields) => ValueLiteral::Object(
+            fields
+                .iter()
+                .map(|(key, item)| {
+                    *remaining = remaining.checked_sub(key.len().div_ceil(16))?;
+                    Some((
+                        key.clone(),
+                        value_literal(item, remaining, depth, accepts_integer)?,
+                    ))
+                })
+                .collect::<Option<_>>()?,
+        ),
+    })
+}
+
+pub(super) fn programs(
+    program: &FrozenValue,
+    state: &State,
+    db: &crate::analysis_db::IrAnalysisDb,
+) -> Value {
+    if matches!(program.literal(), Some(GuardValue::String(_))) {
+        return program.value.clone();
+    }
+    let runtime = state.heap.arena.path_guard(&state.active);
+    let known = |test: &FrozenTest| {
+        test.constant_outcome()
+            .or_else(|| runtime.implies_test(test))
+    };
+    let input = DefaultInputs {
+        arena: &state.heap.arena,
+        db,
+    };
+    let mut branches = super::MAX_SCALAR_DISPATCH_STATES;
+    resolve_program(
+        program,
+        &Resolution {
+            outcome: &known,
+            input: Some(&input),
+        },
+        &mut (4 * super::output::OUTPUT_EVENT_LIMIT),
+        &mut branches,
+    )
+}
+
+fn resolve_program(
+    program: &FrozenValue,
+    query: &Resolution<'_>,
+    remaining: &mut usize,
+    branches: &mut usize,
+) -> Value {
+    match value_string(program, query, remaining) {
+        Ok(source) if source.contains("{{") || source.contains("<no value>") => {
+            Value::string(&source)
+        }
+        // An identity render needs no execution split. Its source stays in the text term.
+        Ok(_) => Value::unknown(),
+        Err(Unresolved::Choice(decision)) if *branches > 0 => {
+            *branches -= 1;
+            let mut branch = |taken| {
+                resolve_program(
+                    program,
+                    &Resolution {
+                        outcome: &|test| {
+                            if test.id == decision.id {
+                                Some(taken)
+                            } else {
+                                (query.outcome)(test)
+                            }
+                        },
+                        input: query.input,
+                    },
+                    remaining,
+                    branches,
+                )
+            };
+            let yes = branch(true);
+            let no = branch(false);
+            Value::select(decision, yes, no)
+        }
+        Err(Unresolved::Unknown | Unresolved::Exhausted | Unresolved::Choice(_)) => {
+            Value::unknown()
+        }
+    }
+}
+
 fn resolve(
     term: &TextTerm,
-    outcome: &Outcome<'_>,
+    query: &Resolution<'_>,
     remaining: &mut usize,
 ) -> Result<String, Unresolved> {
     *remaining = remaining.checked_sub(1).ok_or(Unresolved::Exhausted)?;
@@ -483,7 +787,7 @@ fn resolve(
             graph,
             strip_marker,
         } => {
-            let text = buffer_text(graph, outcome, remaining)?;
+            let text = resolve_buffer(graph, query, remaining)?;
             Ok(if *strip_marker {
                 text.replace("<no value>", "")
             } else {
@@ -495,7 +799,7 @@ fn resolve(
             width,
             newline,
         } => {
-            let text = value_text(value, outcome, remaining)?;
+            let text = value_text(value, query, remaining)?;
             let lines = text.bytes().filter(|byte| *byte == b'\n').count() + 1;
             width
                 .checked_mul(lines)
@@ -505,7 +809,7 @@ fn resolve(
                 .ok_or(Unresolved::Exhausted)?;
             Ok(indent(&text, *width, *newline))
         }
-        TextTerm::Yaml { value, pretty } => yaml_text(value, *pretty, outcome, remaining),
+        TextTerm::Yaml { value, pretty } => yaml_text(value, *pretty, query, remaining),
         TextTerm::Json {
             value: _,
             pretty: _,
@@ -515,7 +819,21 @@ fn resolve(
             Some(helm_schema_core::GuardValue::String(text)) => Ok(text.clone()),
             _ => Err(Unresolved::Unknown),
         },
-        TextTerm::Tpl { source: _, result } => value_text(result, outcome, remaining),
+        TextTerm::Tpl { source, result } => match value_text(result, query, remaining) {
+            Err(Unresolved::Unknown) if query.input.is_some() => {
+                let text = value_string(source, query, remaining)?;
+                if text.contains("{{") {
+                    Err(Unresolved::Unknown)
+                } else {
+                    Ok(text.replace("<no value>", ""))
+                }
+            }
+            resolved => resolved,
+        },
+        TextTerm::Quote { value } if query.input.is_some() => {
+            let source = value_string(value, query, remaining)?;
+            go_quote(&source).ok_or(Unresolved::Unknown)
+        }
         TextTerm::Quote { value: _ }
         | TextTerm::Encoded {
             value: _,
@@ -527,7 +845,7 @@ fn resolve(
 fn yaml_text(
     value: &FrozenValue,
     pretty: bool,
-    outcome: &Outcome<'_>,
+    query: &Resolution<'_>,
     remaining: &mut usize,
 ) -> Result<String, Unresolved> {
     *remaining = remaining.checked_sub(1).ok_or(Unresolved::Exhausted)?;
@@ -535,18 +853,19 @@ fn yaml_text(
         ValueNode::Select { decision, yes, no } => yaml_text(
             &FrozenValue {
                 heap: Rc::clone(&value.heap),
-                value: selected(decision, yes, no, outcome)?.clone(),
+                value: selected(decision, yes, no, query)?.clone(),
             },
             pretty,
-            outcome,
+            query,
             remaining,
         ),
         ValueNode::Leaf(Leaf {
             datum: Datum::Text(text),
             origin: _,
         }) => yaml_bytes(
-            &serde_json::Value::String(resolve(&text.0, outcome, remaining)?),
+            &serde_json::Value::String(resolve(&text.0, query, remaining)?),
             pretty,
+            0,
             remaining,
         ),
         ValueNode::Leaf(Leaf {
@@ -565,39 +884,85 @@ fn yaml_text(
                 | Datum::Unknown(_),
             origin: _,
         }) => {
-            let mut query = super::output::JsonQuery {
-                preserve_nil_collections: pretty,
-                remaining: Some(remaining),
-                outcome,
-                choice: None,
-            };
-            let json = value.json_with(&mut query);
-            let choice = query.choice;
-            let json = json.ok_or_else(|| match choice {
-                Some(decision) => Unresolved::Choice(decision),
-                None if *remaining == 0 => Unresolved::Exhausted,
-                None => Unresolved::Unknown,
-            })?;
-            yaml_bytes(&json, pretty, remaining)
+            let json = query.yaml_value(value, pretty, remaining)?;
+            yaml_bytes(&json, pretty, 0, remaining)
         }
     }
 }
 
-fn yaml_string(text: &str) -> Result<String, Unresolved> {
-    // Both pinned emitters agree on this subset; other spelling stays frozen.
-    if !text.bytes().all(|byte| byte.is_ascii_alphabetic()) {
+pub(super) fn go_quote(source: &str) -> Option<String> {
+    if !source.is_ascii()
+        || source
+            .bytes()
+            .any(|byte| byte.is_ascii_control() && !matches!(byte, b'\n' | b'\r' | b'\t'))
+    {
+        return None;
+    }
+    serde_json::to_string(source).ok()
+}
+
+fn yaml_string(text: &str, column: usize) -> Result<String, Unresolved> {
+    if text.is_empty() {
+        return Ok(r#""""#.to_owned());
+    }
+    if helm_schema_syntax::plain_scalar_divergence(text, true).is_some()
+        && text.bytes().all(|byte| byte.is_ascii_alphabetic())
+    {
+        return Ok(format!("\"{text}\""));
+    }
+    // The pinned emitters single-quote block strings with flow indicators at the start
+    // or a colon at the end. Long strings with spaces may wrap at the emitter's width.
+    if text.starts_with('{') || text.ends_with(':') {
+        let width = text.len() + text.matches('\'').count() + 2;
+        if column + width <= 80 && text.bytes().all(|byte| (b' '..=b'~').contains(&byte)) {
+            return Ok(format!("'{}'", text.replace('\'', "''")));
+        }
         return Err(Unresolved::Unknown);
     }
-    if helm_schema_syntax::plain_scalar_divergence(text, true).is_some() {
-        Ok(format!("\"{text}\""))
-    } else {
-        Ok(text.to_owned())
+    // A dotted address has too many decimal points to resolve as a number.
+    let starts_plain = text
+        .starts_with(|c: char| c.is_ascii_alphabetic() || matches!(c, '_' | '/'))
+        || text.contains('/')
+        || text.bytes().filter(|byte| *byte == b'.').count() >= 2;
+    if starts_plain
+        && !text.starts_with(['-', '.'])
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"_./:-".contains(&byte))
+    {
+        return Ok(text.to_owned());
     }
+    Err(Unresolved::Unknown)
+}
+
+fn yaml_keys_in_order<'a>(keys: impl Iterator<Item = &'a str> + Clone) -> bool {
+    for (left, right) in keys.clone().zip(keys.skip(1)) {
+        if left >= right {
+            return false;
+        }
+        let mut previous_is_digit = false;
+        for (left, right) in left.bytes().zip(right.bytes()) {
+            if left == right {
+                previous_is_digit = left.is_ascii_digit();
+                continue;
+            }
+            if left.is_ascii_digit()
+                || right.is_ascii_digit()
+                || left.is_ascii_alphabetic() && !right.is_ascii_alphabetic()
+                || previous_is_digit && left.is_ascii_alphabetic() != right.is_ascii_alphabetic()
+            {
+                return false;
+            }
+            break;
+        }
+    }
+    true
 }
 
 fn yaml_bytes(
     value: &serde_json::Value,
     pretty: bool,
+    column: usize,
     remaining: &mut usize,
 ) -> Result<String, Unresolved> {
     *remaining = remaining.checked_sub(1).ok_or(Unresolved::Exhausted)?;
@@ -608,12 +973,12 @@ fn yaml_bytes(
         serde_json::Value::Number(number) => {
             output = number.as_i64().ok_or(Unresolved::Unknown)?.to_string();
         }
-        serde_json::Value::String(text) => output = yaml_string(text)?,
+        serde_json::Value::String(text) => output = yaml_string(text, column)?,
         serde_json::Value::Array(items) if items.is_empty() => output.push_str("[]"),
         serde_json::Value::Object(fields) if fields.is_empty() => output.push_str("{}"),
         serde_json::Value::Array(items) => {
             for item in items {
-                let child = yaml_bytes(item, pretty, remaining)?;
+                let child = yaml_bytes(item, pretty, column + 2, remaining)?;
                 output.push_str("- ");
                 let mut lines = child.split('\n');
                 output.push_str(lines.next().unwrap_or_default());
@@ -630,14 +995,16 @@ fn yaml_bytes(
             output.pop();
         }
         serde_json::Value::Object(fields) => {
-            // Alphabetic keys have the same order in BTreeMap and Go's natural comparator.
+            if !yaml_keys_in_order(fields.keys().map(String::as_str)) {
+                return Err(Unresolved::Unknown);
+            }
             for (key, value) in fields {
                 if key.len() > 128 {
                     return Err(Unresolved::Unknown);
                 }
-                output.push_str(&yaml_string(key)?);
+                let key = yaml_string(key, column)?;
+                output.push_str(&key);
                 output.push(':');
-                let child = yaml_bytes(value, pretty, remaining)?;
                 let collection = match value {
                     serde_json::Value::Array(items) => !items.is_empty(),
                     serde_json::Value::Object(fields) => !fields.is_empty(),
@@ -649,10 +1016,16 @@ fn yaml_bytes(
                 if collection {
                     output.push('\n');
                     let width = if !pretty && value.is_array() { 0 } else { 2 };
+                    let child = yaml_bytes(value, pretty, column + width, remaining)?;
                     output.push_str(&indent(&child, width, false));
                 } else {
                     output.push(' ');
-                    output.push_str(&child);
+                    output.push_str(&yaml_bytes(
+                        value,
+                        pretty,
+                        column + key.len() + 2,
+                        remaining,
+                    )?);
                 }
                 output.push('\n');
                 if output.len() > 64 * 1024 {
@@ -671,37 +1044,65 @@ fn selected<'a, T>(
     decision: &Rc<super::FrozenTest>,
     yes: &'a T,
     no: &'a T,
-    outcome: &Outcome<'_>,
+    query: &Resolution<'_>,
 ) -> Result<&'a T, Unresolved> {
-    outcome(decision)
+    (query.outcome)(decision)
         .map(|taken| if taken { yes } else { no })
         .ok_or_else(|| Unresolved::Choice(Rc::clone(decision)))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TextSpelling {
+    Emission,
+    Scalar,
+    String,
+}
+
+fn value_string(
+    value: &FrozenValue,
+    query: &Resolution<'_>,
+    remaining: &mut usize,
+) -> Result<String, Unresolved> {
+    value_text_with_format(value, query, remaining, TextSpelling::String)
+}
+
 fn value_text(
     value: &FrozenValue,
-    outcome: &Outcome<'_>,
+    query: &Resolution<'_>,
     remaining: &mut usize,
+) -> Result<String, Unresolved> {
+    value_text_with_format(value, query, remaining, TextSpelling::Emission)
+}
+
+fn value_text_with_format(
+    value: &FrozenValue,
+    query: &Resolution<'_>,
+    remaining: &mut usize,
+    spelling: TextSpelling,
 ) -> Result<String, Unresolved> {
     *remaining = remaining.checked_sub(1).ok_or(Unresolved::Exhausted)?;
     match value.value.node.as_ref() {
         ValueNode::Select { decision, yes, no } => {
-            if value.identity().is_some() && outcome(decision).is_none() {
+            if query.input.is_none()
+                && value.identity().is_some()
+                && (query.outcome)(decision).is_none()
+            {
                 return Err(Unresolved::Unknown);
             }
-            value_text(
+            value_text_with_format(
                 &FrozenValue {
                     heap: Rc::clone(&value.heap),
-                    value: selected(decision, yes, no, outcome)?.clone(),
+                    value: selected(decision, yes, no, query)?.clone(),
                 },
-                outcome,
+                query,
                 remaining,
+                spelling,
             )
         }
         ValueNode::Leaf(Leaf {
             datum: Datum::Text(text),
             origin: _,
-        }) => resolve(&text.0, outcome, remaining),
+        }) => resolve(&text.0, query, remaining),
         ValueNode::Leaf(Leaf {
             datum:
                 Datum::Scalar {
@@ -718,65 +1119,106 @@ fn value_text(
                 | Datum::Unknown(_),
             origin,
         }) => {
-            if let Some(text) = value.exact_text() {
+            let exact = match spelling {
+                TextSpelling::Emission => value.exact_text(),
+                TextSpelling::Scalar => super::operations::scalar_text(&value.value),
+                TextSpelling::String if value.go_type() == super::kinds::GoType::String => {
+                    value.exact_text()
+                }
+                TextSpelling::String => None,
+            };
+            if let Some(text) = exact {
                 return Ok(text);
             }
             let Some(derivation) = origin.derivation.as_deref() else {
-                return Err(Unresolved::Unknown);
+                return match query.default(&value.value, &value.heap, remaining, |_| false)? {
+                    Json::String(text) => Ok(text),
+                    Json::Bool(flag) if spelling != TextSpelling::String => Ok(flag.to_string()),
+                    _ => Err(Unresolved::Unknown),
+                };
             };
-            match &derivation.operation {
-                super::relationship::ValueOperation::Text(transform) => {
-                    let source = value_text(&derivation.source, outcome, remaining)?;
-                    transform
-                        .apply(&source, 64 * 1024)
-                        .ok_or(Unresolved::Unknown)
-                }
-                super::relationship::ValueOperation::Trim => {
-                    Ok(value_text(&derivation.source, outcome, remaining)?
-                        .trim()
-                        .to_owned())
-                }
-                super::relationship::ValueOperation::Format(
-                    super::relationship::TextFormat::Value,
-                ) => value_text(&derivation.source, outcome, remaining),
-                super::relationship::ValueOperation::Format(
-                    super::relationship::TextFormat::String,
-                ) if derivation.source.go_type() == super::kinds::GoType::String => {
-                    value_text(&derivation.source, outcome, remaining)
-                }
-                super::relationship::ValueOperation::Format(_)
-                | super::relationship::ValueOperation::Capability { decision: _ }
-                | super::relationship::ValueOperation::Length { nonempty: _ }
-                | super::relationship::ValueOperation::Decode(_)
-                | super::relationship::ValueOperation::DecodeCapture {
-                    decoder: _,
-                    sealed: _,
-                }
-                | super::relationship::ValueOperation::IntProgression { nonempty: _ }
-                | super::relationship::ValueOperation::SplitLiteral { separator: _ }
-                | super::relationship::ValueOperation::SplitSegment(_)
-                | super::relationship::ValueOperation::Numeric(_)
-                | super::relationship::ValueOperation::DecodedNumber
-                | super::relationship::ValueOperation::Descriptor { kind_only: _ }
-                | super::relationship::ValueOperation::Item(_)
-                | super::relationship::ValueOperation::Member(_)
-                | super::relationship::ValueOperation::Copy
-                | super::relationship::ValueOperation::Pick(_)
-                | super::relationship::ValueOperation::Merge { overwrite: _ }
-                | super::relationship::ValueOperation::SequenceParts
-                | super::relationship::ValueOperation::LoopActionFree {
-                    guard: _,
-                    unknown_writes: _,
-                    preserved_collections: _,
-                } => Err(Unresolved::Unknown),
-            }
+            derivation_text(derivation, query, remaining, spelling)
         }
     }
 }
 
+fn derivation_text(
+    derivation: &Derivation,
+    query: &Resolution<'_>,
+    remaining: &mut usize,
+    spelling: TextSpelling,
+) -> Result<String, Unresolved> {
+    match &derivation.operation {
+        ValueOperation::Text(transform) => {
+            let source = value_text(&derivation.source, query, remaining)?;
+            transform
+                .apply(&source, 64 * 1024)
+                .ok_or(Unresolved::Unknown)
+        }
+        ValueOperation::Trim => Ok(value_text(&derivation.source, query, remaining)?
+            .trim()
+            .to_owned()),
+        ValueOperation::Format(TextFormat::Value) => {
+            value_text_with_format(&derivation.source, query, remaining, TextSpelling::Scalar)
+        }
+        ValueOperation::Format(TextFormat::String)
+            if query.input.is_some()
+                || derivation.source.go_type() == super::kinds::GoType::String =>
+        {
+            value_string(&derivation.source, query, remaining)
+        }
+        ValueOperation::Copy => {
+            value_text_with_format(&derivation.source, query, remaining, spelling)
+        }
+        ValueOperation::Format(_)
+        | ValueOperation::Capability { decision: _ }
+        | ValueOperation::Length { nonempty: _ }
+        | ValueOperation::Decode(_)
+        | ValueOperation::DecodeCapture {
+            decoder: _,
+            sealed: _,
+        }
+        | ValueOperation::SplitLiteral { separator: _ }
+        | ValueOperation::Join { separator: _ }
+        | ValueOperation::DecodedMember(_)
+        | ValueOperation::SplitSegment(_)
+        | ValueOperation::Numeric(_)
+        | ValueOperation::DecodedNumber
+        | ValueOperation::Descriptor { kind_only: _ }
+        | ValueOperation::Item(_)
+        | ValueOperation::Member(_)
+        | ValueOperation::Pick(_)
+        | ValueOperation::Merge { overwrite: _ }
+        | ValueOperation::IntProgression { nonempty: _ }
+        | ValueOperation::SequenceParts
+        | ValueOperation::MergedParts { post_heap: _ }
+        | ValueOperation::JoinedParts {
+            join_id: _,
+            unknown_writes: _,
+            input_path: _,
+            layers: _,
+        }
+        | ValueOperation::LoopActionFree {
+            guard: _,
+            unknown_writes: _,
+            preserved_collections: _,
+            yaml_escape_free: _,
+        } => Err(Unresolved::Unknown),
+    }
+}
+
+#[cfg(test)]
 pub(super) fn buffer_text(
     buffer: &TextBuffer,
     outcome: &Outcome<'_>,
+    remaining: &mut usize,
+) -> Result<String, Unresolved> {
+    resolve_buffer(buffer, &Resolution::plain(outcome), remaining)
+}
+
+fn resolve_buffer(
+    buffer: &TextBuffer,
+    query: &Resolution<'_>,
     remaining: &mut usize,
 ) -> Result<String, Unresolved> {
     if buffer.parts.iter().any(|node| {
@@ -792,12 +1234,12 @@ pub(super) fn buffer_text(
         *remaining = remaining.checked_sub(1).ok_or(Unresolved::Exhausted)?;
         let part = match node.content() {
             super::TextPart::Bytes(bytes) => bytes.clone(),
-            super::TextPart::Frozen(value) => value_text(value, outcome, remaining)?,
+            super::TextPart::Frozen(value) => value_text(value, query, remaining)?,
             super::TextPart::Unknown(_) | super::TextPart::Repeat(_) => {
                 return Err(Unresolved::Unknown);
             }
             super::TextPart::Select { decision, yes, no } => {
-                buffer_text(selected(decision, yes, no, outcome)?, outcome, remaining)?
+                resolve_buffer(selected(decision, yes, no, query)?, query, remaining)?
             }
         };
         text.push_str(&part);

@@ -480,13 +480,14 @@ fn summary(
         && start.heap.version.unknown_writes == end.heap.version.unknown_writes
         && let Reach::Bounded(reach) = &aliases
         && reach.objects.len() <= 8
-        && let Some((guard, preserved_collections)) =
+        && let Some((guard, yaml_escape_free, preserved_collections)) =
             combined_loop_action_free(start, before, end, after)
     {
         return value.derived(
             FrozenValue::at(start.heap.empty_snapshot(), Value::nil()),
             super::relationship::ValueOperation::LoopActionFree {
                 guard,
+                yaml_escape_free,
                 unknown_writes: end.heap.version.unknown_writes,
                 preserved_collections,
             },
@@ -495,12 +496,18 @@ fn summary(
     value
 }
 
+type CombinedLoopActionFree = (
+    Predicate,
+    Option<Predicate>,
+    Rc<BTreeMap<ValuesPath, Predicate>>,
+);
+
 fn combined_loop_action_free(
     start: &State,
     before: Option<&Value>,
     end: &State,
     after: Option<&Value>,
-) -> Option<(Predicate, Rc<BTreeMap<ValuesPath, Predicate>>)> {
+) -> Option<CombinedLoopActionFree> {
     let before_guard = match before {
         Some(value) => super::text_actions::action_free_contents(value, start)?,
         None => Predicate::True,
@@ -515,6 +522,23 @@ fn combined_loop_action_free(
         .predicate_memo
         .normalize(Predicate::all(vec![before_guard, after_guard]));
     combined.node_work(512)?;
+    let before_yaml = match before {
+        Some(value) => super::text_actions::yaml_escape_free_contents(value, start),
+        None => Some(Predicate::True),
+    };
+    let after_yaml = match after {
+        Some(value) => super::text_actions::yaml_escape_free_contents(value, end),
+        None => Some(Predicate::True),
+    };
+    let mut yaml_escape_free = before_yaml.zip(after_yaml).and_then(|(before, after)| {
+        let combined_yaml = start
+            .heap
+            .arena
+            .predicate_memo
+            .normalize(Predicate::all(vec![before, after]));
+        (combined_yaml != Predicate::False && combined_yaml.node_work(512).is_some())
+            .then_some(combined_yaml)
+    });
     let mut preserved = BTreeMap::new();
     for collection in super::text_actions::template_action_free_paths(&combined)
         .into_iter()
@@ -557,25 +581,44 @@ fn combined_loop_action_free(
             preserved.insert(collection, rest);
         }
     }
-    if let Some((previous, _, previous_preserved)) = before.and_then(loop_action_free) {
+    if let Some((previous, previous_yaml, _, previous_preserved)) =
+        before.and_then(loop_action_free)
+    {
         if *previous != combined {
             return None;
+        }
+        // Keep `yaml_escape_free` monotone across fixpoint passes by dropping it if it changes.
+        if *previous_yaml != yaml_escape_free {
+            yaml_escape_free = None;
         }
         // Keep only entries already stable in `previous_preserved` so the map is strictly
         // monotone and terminates immediately on the next pass.
         preserved.retain(|path, rest| previous_preserved.get(path) == Some(rest));
     }
-    Some((combined, Rc::new(preserved)))
+    Some((combined, yaml_escape_free, Rc::new(preserved)))
 }
 
-fn loop_action_free(value: &Value) -> Option<(&Predicate, u64, &BTreeMap<ValuesPath, Predicate>)> {
+type LoopActionSummary<'a> = (
+    &'a Predicate,
+    &'a Option<Predicate>,
+    u64,
+    &'a BTreeMap<ValuesPath, Predicate>,
+);
+
+fn loop_action_free(value: &Value) -> Option<LoopActionSummary<'_>> {
     let derivation = value.operation_preimage()?;
     match &derivation.operation {
         super::relationship::ValueOperation::LoopActionFree {
             guard,
+            yaml_escape_free,
             unknown_writes,
             preserved_collections,
-        } => Some((guard, *unknown_writes, preserved_collections.as_ref())),
+        } => Some((
+            guard,
+            yaml_escape_free,
+            *unknown_writes,
+            preserved_collections.as_ref(),
+        )),
         _ => None,
     }
 }
@@ -628,10 +671,14 @@ fn value_covers(start: &State, before: Option<&Value>, end: &State, after: Optio
             );
             let action_free_covered = match loop_action_free(before) {
                 None => true,
-                Some((guard, unknown_writes, preserved_collections)) => {
+                Some((guard, yaml_escape_free, unknown_writes, preserved_collections)) => {
                     end.heap.version.unknown_writes == unknown_writes
                         && super::text_actions::action_free_contents(after, end)
                             .is_some_and(|after_guard| after_guard == *guard)
+                        && yaml_escape_free.as_ref().is_none_or(|yaml_guard| {
+                            super::text_actions::yaml_escape_free_contents(after, end)
+                                .is_some_and(|after_yaml| after_yaml == *yaml_guard)
+                        })
                         && preserved_collections.iter().all(|(path, rest)| {
                             super::text_actions::action_free_modulo_collection(after, end, path)
                                 .is_some_and(|after_rest| after_rest == *rest)

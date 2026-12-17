@@ -21,6 +21,7 @@ alias:value/layers.rs:Outcomes	R	branch outcomes under which a merge or its laye
 alias:value/mod.rs:LocalSlots	R	name for the slot-map type; owns no instance	plain slot map; privacy deferred to R2	R3b		R1a rework: removed LocalSlots.entries owner; existing slots fields retain ownership	
 alias:value/mod.rs:ObjectFields	R	persistent field-map type alias; owns no instance	canonical ObjectVersion.data map fields	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
 alias:value/mod.rs:ObjectPage	R	representation of ObjectPage	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
+alias:value/output.rs:JsonLeaf	R	borrowed frozen JSON leaf query signature	canonical frozen values and guards	keep		tpl execution query ownership audit	""
 alias:value/read_set.rs:IntoIter	R	representation of IntoIter	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 alias:value/read_set.rs:Item	R	representation of Item	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 alias:value/read_set.rs:RegionGroupKey	R	coverage guard, frozen input registration and arena	region projection groups	keep		validity-s1r9	
@@ -457,6 +458,7 @@ field:value/control.rs:LoopPass.backedge	V	one range body pass: exits that conti
 field:value/control.rs:LoopPass.breaks	V	one range body pass: exits that leave the loop by break	private canonical Value/Flow/frame/invocation data	keep		R3b step 6a1 loop transfer audit, 2026-11-17	""
 field:value/control.rs:LoopPass.other	V	one range body pass: aborts and outer-loop exits	private canonical Value/Flow/frame/invocation data	keep		R3b step 6a1 loop transfer audit, 2026-11-17	""
 field:value/control.rs:RangeEntry.key	V	canonical runtime value/control owner RangeEntry.key	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
+field:value/control.rs:RangeEntry.present	V	range entry presence at the collection read	private canonical range state	keep		bounded map range transfer, 2026-12-16	""
 field:value/control.rs:RangeEntry.value	V	canonical runtime value/control owner RangeEntry.value	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/control.rs:RangeExits.backedge	V	runtime exits that may enter another iteration	frozen guard over range exits	keep		range-output continuation landing, 2026-11-24	
 field:value/control.rs:RangeExits.completed	V	runtime exits that leave the range and take its suffix	frozen guard over range exits	keep		range-output continuation landing, 2026-11-24	
@@ -780,6 +782,7 @@ field:value/output.rs:CountThreshold.results	K	bounded count threshold query cac
 field:value/output.rs:CountThresholdResult.guard	K	bounded count threshold query cache CountThresholdResult.guard	derived count-query memo, no independent semantic producer	keep		R3b construction root audit, 2026-10-26	
 field:value/output.rs:FailureProof.condition	G	sufficient condition of abort	document failure captures	keep		validity-s1	
 field:value/output.rs:JsonQuery.choice	R	first unselected frozen decision in bounded serialization	existing runtime decision returned to the value lifter	keep		R3b operand-lifting ownership audit, 2026-10-28	
+field:value/output.rs:JsonQuery.leaf	R	borrowed frozen JSON leaf query	canonical frozen values and guards	keep		tpl execution query ownership audit	""
 field:value/output.rs:JsonQuery.outcome	R	borrowed active-path decision query	canonical runtime guard specialization	keep		R3b operand-lifting ownership audit, 2026-10-28	
 field:value/output.rs:PayloadQuery.inputs	K	borrowed input-object index	canonical arena provenance indexed for frozen snapshot queries	keep		C06b frozen serialization query ownership, 2026-10-29	
 field:value/output.rs:PayloadQuery.shape	K	requested bounded syntax probe	derived output placement query	keep		C06b guarded placement and serialization transfer audit, 2026-10-29	
@@ -795,6 +798,7 @@ field:value/output.rs:SerializedPayload.omitted_members	D	derived surviving inpu
 field:value/output.rs:SerializedPayload.path	D	borrowed canonical payload origin	frozen input identity is never copied into runtime metadata	keep		C06b frozen serialization query ownership, 2026-10-29	
 field:value/output.rs:SpanTextAlternative.condition	G	guard context SpanTextAlternative.condition	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
 field:value/output.rs:SpanTextPiece.condition	G	guard context SpanTextPiece.condition	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
+field:value/output.rs:TextCounter.ambient	G	deferred ambient branch path for lazy TextCounter domain restriction	canonical correlated runtime guard DAG	keep		rec5-1 lazy text counter domain	
 field:value/output.rs:TextQuery.text	V	canonical runtime value/control owner TextQuery.text	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/output.rs:TextQuery.uncertainty	V	canonical runtime value/control owner TextQuery.uncertainty	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/output.rs:TextQuery.values	V	canonical runtime value/control owner TextQuery.values	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
@@ -883,6 +887,10 @@ field:value/state.rs:State.observed	S	State facade: transposed Interpreter.root_
 field:value/state.rs:State.roots	F	State facade: transposed Interpreter.root_slots	slot owner	R3b		R3a: replaces nonbaseline slot plumbing; locals and roots retain their distinct snapshot boundaries	field:fragment_eval/eval.rs:Interpreter.root_bindings,field:fragment_eval/eval.rs:Interpreter.root_truthy_predicates,field:fragment_eval/eval.rs:Interpreter.root_value_dispatches
 field:value/state.rs:State.scopes	S	State facade: transposed SymbolicLocalState.scopes	slot owner	R3b		R3a: replaces nonbaseline slot plumbing; locals and roots retain their distinct snapshot boundaries	field:symbolic_local_state/mod.rs:LocalScopeFrame.previous_values,field:symbolic_local_state/mod.rs:SymbolicLocalState.local_scopes
 field:value/state.rs:State.slots	F	State facade: transposed SymbolicLocalState.slots	slot owner	R3b		R3a: replaces nonbaseline slot plumbing; locals and roots retain their distinct snapshot boundaries	field:symbolic_local_state/mod.rs:SymbolicLocalState.default_paths,field:symbolic_local_state/mod.rs:SymbolicLocalState.definite_range_member_values,field:symbolic_local_state/mod.rs:SymbolicLocalState.fragment_values,field:symbolic_local_state/mod.rs:SymbolicLocalState.get_bindings,field:symbolic_local_state/mod.rs:SymbolicLocalState.int_cast_sources,field:symbolic_local_state/mod.rs:SymbolicLocalState.output_meta,field:symbolic_local_state/mod.rs:SymbolicLocalState.range_domains,field:symbolic_local_state/mod.rs:SymbolicLocalState.range_member_values,field:symbolic_local_state/mod.rs:SymbolicLocalState.scalar_dispatches,field:symbolic_local_state/mod.rs:SymbolicLocalState.truthiness_abstentions,field:symbolic_local_state/mod.rs:SymbolicLocalState.truthiness_clears,field:symbolic_local_state/mod.rs:SymbolicLocalState.truthy_reductions,field:symbolic_local_state/mod.rs:SymbolicLocalState.typeof_sources,field:bound_value_analysis.rs:BoundValueContext.get_bindings,field:bound_value_analysis.rs:BoundValueContext.range_domains
+field:value/text.rs:DefaultInputs.arena	R	borrowed arena for default equality decisions	canonical decision arena	keep		tpl execution query ownership audit	""
+field:value/text.rs:DefaultInputs.db	R	borrowed chart defaults for text resolution	chart values in the analysis database	keep		tpl execution query ownership audit	""
+field:value/text.rs:Resolution.input	R	borrowed default input resolution query	canonical frozen values and chart defaults	keep		tpl execution query ownership audit	""
+field:value/text.rs:Resolution.outcome	R	borrowed frozen decision query	canonical runtime guard specialization	keep		tpl execution query ownership audit	""
 field:value/text_actions.rs:ActionContents.heap	K	borrowed frozen JSON-content snapshot	one immutable heap is shared by the entire content fold	keep		shared JSON fold audit, 2026-11-02	""
 field:value/text_actions.rs:ActionContents.query	K	borrowed bounded text query	template-opener fold shares one query and budget	keep		shared JSON fold audit, 2026-11-02	""
 field:value/text_actions.rs:ActionContents.live_heap	K	live heap version for shallow-copy write checks	shared JSON fold checks mutations against the live heap when traversing shallow copies	keep		reclose-batch-2 shallow-copy soundness, 2026-12-07	""
@@ -1435,3 +1443,47 @@ field:value/yaml.rs:DecodeLayout.documents	D	placed YAML documents belonging to 
 field:value/yaml.rs:DecodeLayout.invalid	D	borrowed layout invalidation predicate for fromYaml decode	derived read-only view over sealed OutputPlacement layout	keep		textcap-3	""
 field:value/yaml.rs:DecodeLayout.local_unknown	D	borrowed layout local-unknown predicate for fromYaml decode	derived read-only view over sealed OutputPlacement layout	keep		textcap-3	""
 field:value/guard.rs:DecisionStore.choice_local	D	reusable per-query scratch memo map cleared on choice_with_work return	transient scratch backing allocation; holds no handles across calls	keep		P10 CPU lane	""
+alias:value/loops.rs:CombinedLoopActionFree	D	converged loop action-free and YAML-escape summary tuple	derived view over canonical ValueOperation::LoopActionFree	keep		rec5-1	""
+alias:value/loops.rs:LoopActionSummary	D	borrowed converged loop action-free summary tuple	derived view over canonical ValueOperation::LoopActionFree	keep		rec5-1	""
+alias:value/text_actions.rs:BufferShapeMemo	K	per-buffer text shape memo	bounded text query	keep		rec5-1	""
+alias:value/text_actions.rs:ContentObjectMemo	K	unified per-object content-walk memo keyed by mode	bounded text query	keep		rec5-1	""
+alias:value/text_actions.rs:ContentValueMemo	K	unified per-node content-walk memo keyed by mode	bounded text query	keep		rec5-1	""
+alias:value/text_actions.rs:CoveredContentEntry	K	per-node covered content-walk memo entry	bounded text query	keep		rec5-1	""
+alias:value/text_actions.rs:CoveredContentKey	K	unified per-node covered content-walk memo key	bounded text query	keep		rec5-1	""
+alias:value/text_actions.rs:DecodedOpenerMemo	K	per-decoder action-free memo	bounded text query	keep		rec5-1	""
+alias:value/text_actions.rs:MarkerMemo	K	per-node no-value marker memo	bounded text query	keep		rec5-1	""
+alias:value/text_actions.rs:RepeatShapeMemo	K	per-repeat text shape memo	bounded text query	keep		rec5-1	""
+alias:value/text_actions.rs:UnchangedPathMemo	K	per-heap unchanged input path memo	bounded text query	keep		rec5-1	""
+alias:value/text_actions.rs:YamlBufferMemo	K	per-buffer YAML-escape memo	bounded text query	keep		rec5-1	""
+alias:value/text_actions.rs:YamlEscapeMemo	K	per-node YAML-escape memo	bounded text query	keep		rec5-1	""
+alias:value/text_actions.rs:YamlRepeatMemo	K	per-repeat YAML-escape memo	bounded text query	keep		rec5-1	""
+field:value/decode_yaml.rs:DecodeCtx.origin	D	borrowed decoder kind and frozen source text during fromYaml decode	operation-local decode context over frozen source text	keep		rec5-1	""
+field:value/decode_yaml.rs:DecodedOrigin.source	D	borrowed frozen source text during fromYaml decode	operation-local decode context over frozen source text	keep		rec5-1	""
+field:value/decode_yaml.rs:LayoutDecoder.source	D	borrowed frozen source text during layout decode	operation-local decode context over frozen source text	keep		rec5-1	""
+field:value/heap.rs:JoinedMemberAcc.aliases	D	transient alias accumulator during widened member join	operation-local accumulator inside widened_join_member	keep		rec5-1	""
+field:value/heap.rs:JoinedMemberAcc.decoded_values	D	transient decoded-member accumulator during widened member join	operation-local accumulator inside widened_join_member	keep		rec5-1	""
+field:value/heap.rs:JoinedMemberAcc.inputs	D	transient input-path accumulator during widened member join	operation-local accumulator inside widened_join_member	keep		rec5-1	""
+field:value/heap.rs:JoinedMemberAcc.joined_layers	D	transient branch-layer accumulator during widened member join	operation-local accumulator inside widened_join_member	keep		rec5-1	""
+field:value/heap_select.rs:MemberJoin.no_heap	D	borrowed false-branch heap version during fork member join	ephemeral member join context	keep		rec5-1	""
+field:value/heap_select.rs:MemberJoin.yes_heap	D	borrowed true-branch heap version during fork member join	ephemeral member join context	keep		rec5-1	""
+field:value/text_actions.rs:ContentsFact.live_heap	K	borrowed live heap version during unified content fold	ephemeral query context over canonical heap version	keep		rec5-1	""
+field:value/text_actions.rs:ContentsFact.query	K	borrowed bounded text query during unified content fold	ephemeral query context over canonical heap version	keep		rec5-1	""
+field:value/text_actions.rs:Query.buffers	K	per-buffer text shape memo	bounded text query	keep		rec5-1	""
+field:value/text_actions.rs:Query.content_objects	K	unified per-object content-walk memo keyed by mode	bounded text query	keep		rec5-1	""
+field:value/text_actions.rs:Query.content_values	K	unified per-node content-walk memo keyed by mode	bounded text query	keep		rec5-1	""
+field:value/text_actions.rs:Query.covered_contents	K	unified per-node covered content-walk memo keyed by mode	bounded text query	keep		rec5-1	""
+field:value/text_actions.rs:Query.decoded_openers	K	per-decoder action-free memo	bounded text query	keep		rec5-1	""
+field:value/layers.rs:NestedMergeWork.layered_influences	K	ephemeral merge-pass accumulator of source inputs for layered decoded-region writes	ephemeral nested merge work state	keep		rec5-1	""
+field:value/text_actions.rs:Query.marker_buffers	K	per-buffer no-value marker memo	bounded text query	keep		rec5-1	""
+field:value/text_actions.rs:Query.markers	K	per-node no-value marker memo	bounded text query	keep		rec5-1	""
+field:value/text_actions.rs:Query.repeats	K	per-repeat text shape memo	bounded text query	keep		rec5-1	""
+field:value/text_actions.rs:Query.unchanged_paths	K	per-heap unchanged input path memo	bounded text query	keep		rec5-1	""
+field:value/text_actions.rs:Query.yaml_buffers	K	per-buffer YAML-escape memo	bounded text query	keep		rec5-1	""
+field:value/text_actions.rs:Query.yaml_escapes	K	per-node YAML-escape memo	bounded text query	keep		rec5-1	""
+field:value/text_actions.rs:Query.yaml_repeats	K	per-repeat YAML-escape memo	bounded text query	keep		rec5-1	""
+variant:value/layers.rs:Base::DecodedText	R	detached decoded map backed by a frozen encoded source text	private canonical heap map representation	keep		rec5-1	""
+variant:value/mod.rs:Remainder::Decoded	R	detached decoded map remainder carrying decoder kind and frozen source text	private canonical heap map representation	keep		rec5-1	""
+variant:value/relationship.rs:ValueOperation::JoinedParts	V	rejoined heap-object provenance preserving input path and per-branch layers across fork joins	canonical result origin retains fork-joined map provenance	keep		rec5-1	""
+variant:value/relationship.rs:ValueOperation::MergedParts	V	post-merge heap snapshot attached to merge/mergeOverwrite results for action-free queries	canonical result origin retains merged map heap version	keep		rec5-1	""
+variant:value/operations.rs:AllNilStatus::Conditional	D	operation-local decision selecting when every merge source is a typed Go nil map	transient return of sources_all_nil_map inside merge_destination	keep		rec5-1	""
+variant:value/operations.rs:SourceNilStatus::Conditional	D	operation-local decision selecting when a merge source operand is a typed Go nil map	transient return of value_nil_map_status inside merge_destination	keep		rec5-1	""

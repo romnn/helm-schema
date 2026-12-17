@@ -8,7 +8,10 @@ use serde_json::Value;
 use serde_yaml::Value as YamlValue;
 
 use crate::common_prefix_len;
-use crate::condition_encoding::{evaluate_guard_set_on_values, guard_encodes_fully};
+use crate::condition_encoding::{
+    GuardValueEvalCache, evaluate_guard_set_on_values, evaluate_guard_set_on_values_with_cache,
+    guard_encodes_fully,
+};
 use crate::emission_plan::RootValuesDocuments;
 use crate::emission_policy::{
     ConditionalFlavor, EmissionClass, EmissionOrigin, GuardScopes, NestedGuardScope,
@@ -247,6 +250,7 @@ pub(crate) fn collect_conditional_schemas(
     }
     let mut conditionals = Vec::new();
     let mut acceptance_memo = ConditionalSchemaAcceptanceMemo::default();
+    let mut guard_eval_cache = GuardValueEvalCache::default();
 
     let root_path = ValuesPath::default();
     if let Some(root_implications) = synthesized_implications.get(&root_path) {
@@ -582,7 +586,11 @@ pub(crate) fn collect_conditional_schemas(
                     parent
                 })
                 .unwrap_or_else(|| conditional_ancestor_segments(&target_segments, &outer_guards));
-            let active_by_defaults = evaluate_guard_set_on_values(&overlay.guards, values_yaml_doc);
+            let active_by_defaults = evaluate_guard_set_on_values_with_cache(
+                &overlay.guards,
+                values_yaml_doc,
+                &mut guard_eval_cache,
+            );
             let (resolved_overlay, overlay_resolution) =
                 resolve_overlay_target_schema(target_value_path, overlay, provider_resolutions);
             // The range header supplies the branch's complete runtime

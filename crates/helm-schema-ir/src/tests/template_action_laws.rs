@@ -711,3 +711,98 @@ fn guard_holds_on_defaults_treats_missing_keys_as_nil() {
         want: Some(true),
     );
 }
+
+#[test]
+fn guarded_tpl_executes_complete_yaml_program() {
+    guarded_tpl_aborts_on_default(
+        indoc! {r#"
+            {{ $_ := set .Values "flag" false }}
+            {{ define "repair" }}original{{ end }}
+            {{ $_ := tpl (toYaml .Values.program) . }}
+            {{ if .Values.flag }}{{ fail "program ran" }}{{ end }}
+        "#},
+        serde_json::json!({"program": {
+            "a": r#"{{ include "repair" . }}"#,
+            "b": r#"{{ define "repair" }}{{ $_ := set .Values "flag" true }}{{ end }}"#,
+        }}),
+    );
+}
+
+#[test]
+fn guarded_tpl_reads_frozen_source_and_live_context() {
+    guarded_tpl_aborts_on_default(
+        indoc! {r#"
+            {{ $_ := set .Values "flag" false }}
+            {{ $source := toYaml .Values.program }}
+            {{ $_ := set .Values "program" (dict) }}
+            {{ $_ := set .Values "live" true }}
+            {{ $_ := tpl $source . }}
+            {{ if .Values.flag }}{{ fail "program ran" }}{{ end }}
+        "#},
+        serde_json::json!({"program": {
+            "a": r#"{{ if .Values.live }}{{ $_ := set .Values "flag" true }}{{ end }}"#,
+        }}),
+    );
+}
+
+#[test]
+fn guarded_tpl_composes_printf_program() {
+    guarded_tpl_aborts_on_default(
+        indoc! {r#"
+            {{ $_ := set .Values "flag" false }}
+            {{ $_ := tpl (printf "%s%s" .Values.left .Values.right) . }}
+            {{ if .Values.flag }}{{ fail "program ran" }}{{ end }}
+        "#},
+        serde_json::json!({
+            "left": "{",
+            "right": r#"{ $_ := set .Values "flag" true }}"#,
+        }),
+    );
+}
+
+#[test]
+fn guarded_tpl_composes_include_program() {
+    guarded_tpl_aborts_on_default(
+        indoc! {r#"
+            {{ $_ := set .Values "flag" false }}
+            {{ define "source" }}{{ .Values.left }}{{ .Values.right }}{{ end }}
+            {{ $_ := tpl (include "source" .) . }}
+            {{ if .Values.flag }}{{ fail "program ran" }}{{ end }}
+        "#},
+        serde_json::json!({
+            "left": "{",
+            "right": r#"{ $_ := set .Values "flag" true }}"#,
+        }),
+    );
+}
+
+#[test]
+fn guarded_tpl_returns_marker_stripped_program() {
+    guarded_tpl_aborts_on_default(
+        indoc! {r#"
+            {{ $_ := set .Values "flag" false }}
+            {{ $_ := tpl (tpl .Values.program .) . }}
+            {{ if .Values.flag }}{{ fail "program ran" }}{{ end }}
+        "#},
+        serde_json::json!({
+            "program": r#"{<no value>{ $_ := set .Values "flag" true }}"#,
+        }),
+    );
+}
+
+fn guarded_tpl_aborts_on_default(source: &str, defaults: serde_json::Value) {
+    let db = IrAnalysisDb::with_policy(
+        &DefineIndex::new(),
+        crate::SymbolicPolicy {
+            chart_defaults: Some(std::sync::Arc::new(defaults)),
+            ..crate::SymbolicPolicy::default()
+        },
+    );
+    let execution = execute_document(source, Some("templates/cm.yaml"), &db);
+    assert!(execution.exits.iter().any(|exit| {
+        matches!(
+            exit.flow,
+            super::super::Flow::Abort(super::super::AbortReason::Fail)
+        ) && exit.state.active.exported_coverage_exact()
+    }));
+}

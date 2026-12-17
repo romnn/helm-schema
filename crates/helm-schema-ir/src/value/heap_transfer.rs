@@ -79,7 +79,8 @@ impl Store {
             HeapUpdate::Join { decision, yes, no } => {
                 let paths = arena.input_paths.borrow();
                 let input_objects = arena.input_objects.borrow();
-                let mut members = super::heap_select::MemberJoin::new(arena, decision);
+                let mut members =
+                    super::heap_select::MemberJoin::with_heaps(arena, decision, id, yes, no);
                 let mut widened = AHashMap::new();
                 Store::join(&yes.store, &no.store, |object, left, right| {
                     let mut budget = WorkBudget::new(super::work::OBJECT_WORK);
@@ -246,6 +247,7 @@ fn join_object(
                 .in_scope(|| {});
             let mut data = super::heap::join_data(
                 members,
+                object,
                 paths.get(object),
                 &yes_object.data,
                 &no_object.data,
@@ -327,7 +329,14 @@ fn record_joined_flags(
         } => layers.unknown_inputs().is_some(),
         ObjectData::Map {
             fields: _,
-            remainder: Remainder::Closed | Remainder::Input | Remainder::Open,
+            remainder:
+                Remainder::Closed
+                | Remainder::Input
+                | Remainder::Open
+                | Remainder::Decoded {
+                    decoder: _,
+                    source: _,
+                },
         }
         | ObjectData::Strings(_)
         | ObjectData::Opaque { reachable: _ } => false,

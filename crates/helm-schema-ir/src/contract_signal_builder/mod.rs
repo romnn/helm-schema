@@ -122,6 +122,18 @@ fn literal_prefix_before_each_member(path: &ValuesPath) -> Option<ValuesPath> {
     ))
 }
 
+fn single_trailing_each_member_prefix(path: &ValuesPath) -> Option<ValuesPath> {
+    let each_idx = path
+        .segments()
+        .position(helm_schema_core::Segment::is_each_member)?;
+    if each_idx == 0 || path.segments().count() != each_idx + 1 {
+        return None;
+    }
+    Some(ValuesPath::from_segments(
+        path.segments().take(each_idx).cloned(),
+    ))
+}
+
 fn predicate_has_each_member(predicate: &Predicate) -> bool {
     predicate.value_paths().iter().any(|path| {
         path.segments()
@@ -137,7 +149,38 @@ fn under_approx_wildcard_ok(predicate: &Predicate) -> Option<(Predicate, bool)> 
     }
     match predicate.kind() {
         PredicateKind::True | PredicateKind::False => Some((predicate.clone(), true)),
-        PredicateKind::Approximate { .. } | PredicateKind::Guard(_) => None,
+        PredicateKind::Guard(Guard::TypeIs { path, schema_type })
+            if schema_type == "string"
+                && let Some(prefix) = single_trailing_each_member_prefix(path) =>
+        {
+            let string_pattern = helm_schema_core::ValuePattern::String {
+                pattern: String::new(),
+            };
+            Some((
+                Predicate::from(Guard::MatchesValue {
+                    path: prefix,
+                    pattern: helm_schema_core::ValuePattern::AnyOf(vec![
+                        helm_schema_core::ValuePattern::Array {
+                            prefix: Vec::new(),
+                            items: Some(Box::new(string_pattern.clone())),
+                        },
+                        helm_schema_core::ValuePattern::Object {
+                            keys: Box::new(helm_schema_core::ValuePattern::Any),
+                            values: Box::new(string_pattern),
+                        },
+                    ])
+                    .into(),
+                }),
+                false,
+            ))
+        }
+        PredicateKind::Approximate {
+            marker: _,
+            paths: _,
+            role: _,
+            sound_subset: _,
+        }
+        | PredicateKind::Guard(_) => None,
         PredicateKind::And(items) => {
             let mut projected = Vec::with_capacity(items.len());
             let mut all_exact = true;
@@ -155,21 +198,30 @@ fn under_approx_wildcard_ok(predicate: &Predicate) -> Option<(Predicate, bool)> 
                 pattern,
                 templated: false,
             }) = inner.kind()
-                && pattern == r"\{\{"
                 && let Some(prefix) = literal_prefix_before_each_member(path)
             {
-                return Some((
-                    Predicate::Or(vec![
-                        Predicate::from(Guard::Absent {
-                            path: prefix.clone(),
-                        }),
-                        Predicate::from(Guard::MatchesValue {
-                            path: prefix,
-                            pattern: helm_schema_core::ValuePattern::TemplateActionFree.into(),
-                        }),
-                    ]),
-                    false,
-                ));
+                let value_pattern = match pattern.as_str() {
+                    r"\{\{" => Some(helm_schema_core::ValuePattern::TemplateActionFree),
+                    "<no value>" => Some(helm_schema_core::ValuePattern::MarkerFree),
+                    r"\\|!" | r"\{\{|\\u007[bB]" => {
+                        Some(helm_schema_core::ValuePattern::YamlFlowStable)
+                    }
+                    _ => None,
+                };
+                if let Some(value_pattern) = value_pattern {
+                    return Some((
+                        Predicate::Or(vec![
+                            Predicate::from(Guard::Absent {
+                                path: prefix.clone(),
+                            }),
+                            Predicate::from(Guard::MatchesValue {
+                                path: prefix,
+                                pattern: value_pattern.into(),
+                            }),
+                        ]),
+                        false,
+                    ));
+                }
             }
             None
         }
@@ -284,6 +336,7 @@ fn is_coalesce_preserved_free_pattern(pattern: &helm_schema_core::ValuePattern) 
         helm_schema_core::ValuePattern::TemplateActionFree
             | helm_schema_core::ValuePattern::TemplateFree
             | helm_schema_core::ValuePattern::MarkerFree
+            | helm_schema_core::ValuePattern::YamlFlowStable
     )
 }
 

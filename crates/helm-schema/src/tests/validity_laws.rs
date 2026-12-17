@@ -3978,3 +3978,1969 @@ fn template_dict_stored_in_subchart_values_widens_after_second_tpl() -> eyre::Re
     );
     Ok(())
 }
+
+/// Law (`rec5-1`): `tpl $config . | fromJson` mutated via `set` and re-encoded via `mustToJson`
+/// into `tpl` proves write-freeness when `$config` contains neither `{{`, `\u007b`/`\u007B`, nor
+/// `<no value>`, while keeping JSON unicode-escaped and `<no value>`-split template actions
+/// accepted (verified against Helm 4.2.3).
+#[test]
+fn from_json_set_must_to_json_tpl_preserves_action_free_and_forbids_unicode_escape()
+-> eyre::Result<()> {
+    let defaults = json!({
+        "config": "{}",
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {r#"
+        {{- $json := tpl .Values.config . | fromJson -}}
+        {{- if not (hasKey $json "disable_mlock") -}}
+        {{- $_ := set $json "disable_mlock" true -}}
+        {{- end -}}
+        {{- $out := $json | mustToJson -}}
+        {{- $_ := tpl $out . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let unicode_lower =
+        r#"{"a": "\u007b\u007b $_ := set .Values `x` (dict `enabled` true) \u007d\u007d"}"#;
+    let unicode_upper =
+        r#"{"a": "\u007B\u007B $_ := set .Values `x` (dict `enabled` true) \u007D\u007D"}"#;
+    let marker_split_action =
+        r#"{"a": "{<no value>{ $_ := set .Values `x` (dict `enabled` true) }}"}"#;
+    let marker_split_unicode = r#"{"a": "\<no value>u007b\<no value>u007b $_ := set .Values `x` (dict `enabled` true) }}"}"#;
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "clean_json_rejects_bad_x",
+                json!({"config": r#"{"a": "b"}"#, "x": false}),
+                false,
+            ),
+            (
+                "unicode_lower_escape_repairs_x",
+                json!({"config": unicode_lower, "x": false}),
+                true,
+            ),
+            (
+                "unicode_upper_escape_repairs_x",
+                json!({"config": unicode_upper, "x": false}),
+                true,
+            ),
+            (
+                "marker_split_action_repairs_x",
+                json!({"config": marker_split_action, "x": false}),
+                true,
+            ),
+            (
+                "marker_split_unicode_repairs_x",
+                json!({"config": marker_split_unicode, "x": false}),
+                true,
+            ),
+            (
+                "direct_action_repairs_x",
+                json!({"config": REPLACEMENT, "x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`rec5-1`): `set` adding a template-bearing field onto a `fromJson` map must still leave
+/// `mustToJson | tpl` able to mutate `.Values` when that written field contains `{{`.
+#[test]
+fn from_json_with_set_action_field_remains_accepted() -> eyre::Result<()> {
+    let defaults = json!({
+        "config": "{}",
+        "extra": "plain",
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {r#"
+        {{- $json := tpl .Values.config . | fromJson -}}
+        {{- $_ := set $json "hook" .Values.extra -}}
+        {{- $_ := tpl ($json | mustToJson) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "clean_config_and_extra_rejects_bad_x",
+                json!({"config": r#"{"a": 1}"#, "extra": "ok", "x": false}),
+                false,
+            ),
+            (
+                "malicious_set_field_repairs_x",
+                json!({
+                    "config": r#"{"a": 1}"#,
+                    "extra": "{{ $_ := set .Values `x` (dict `enabled` true) }}",
+                    "x": false,
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`rec5-1`): `fromYaml` over a multi-part captured template containing `range`/`join` and
+/// `splitList`/`Repeat` proves `range | tpl` write-free when no input can introduce `{{`, `\`, or
+/// `!`, while accepting `!!binary` and double-quoted `\<newline>` YAML payloads (Helm 4.2.3).
+#[test]
+fn from_yaml_capture_with_join_and_repeat_forbids_binary_and_escapes() -> eyre::Result<()> {
+    let schema = super::r3b_laws::law_schema(&[
+        (
+            "Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: root
+                version: 0.1.0
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc::indoc! {r#"
+                mechanisms: "PLAIN,SCRAM"
+                users:
+                  - user1
+                mountPath: /data
+                raw: ""
+                x:
+                  enabled: false
+            "#},
+        ),
+        (
+            "templates/_helpers.tpl",
+            indoc::indoc! {r#"
+                {{- define "cfg.doc" -}}
+                {{- if .Values.raw -}}
+                {{ .Values.raw }}
+                {{- else -}}
+                {{- $items := list -}}
+                {{- range $u := .Values.users -}}
+                {{- $items = append $items (printf "u_%s" $u) -}}
+                {{- end }}
+                users: {{ join "," $items }}
+                mount: {{ .Values.mountPath }}
+                {{- range $m := splitList "," .Values.mechanisms }}
+                mech.{{ lower $m }}: enabled
+                {{- end }}
+                {{- end -}}
+                {{- end -}}
+            "#},
+        ),
+        (
+            "templates/cm.yaml",
+            indoc::indoc! {r#"
+                {{- $cfg := include "cfg.doc" . | fromYaml -}}
+                {{- range $k, $v := $cfg -}}
+                {{- $_ := tpl ($v | toString) $ -}}
+                {{- end -}}
+                {{- $_ := .Values.x.enabled -}}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: ok
+            "#},
+        ),
+    ])?;
+    let defaults = json!({
+        "mechanisms": "PLAIN,SCRAM",
+        "users": ["user1"],
+        "mountPath": "/data",
+        "raw": "",
+        "x": {"enabled": false},
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    // Base64 of `{{ $_ := set .Values "x" (dict "enabled" true) }}`.
+    let binary_repair =
+        "k: !!binary e3sgJF8gOj0gc2V0IC5WYWx1ZXMgIngiIChkaWN0ICJlbmFibGVkIiB0cnVlKSB9fQ==";
+    let dq_cont_repair = "k: \"{\\\n  { $_ := set .Values `x` (dict `enabled` true) }}\"";
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        ("defaults_reject_bad_x", json!({"x": false}), false),
+        (
+            "binary_tag_in_mount_repairs_x",
+            json!({"mountPath": "!!binary e3sgJF8gOj0gc2V0IC5WYWx1ZXMgIngiIChkaWN0ICJlbmFibGVkIiB0cnVlKSB9fQ==", "x": false}),
+            true,
+        ),
+        (
+            "binary_tag_in_raw_repairs_x",
+            json!({"raw": binary_repair, "x": false}),
+            true,
+        ),
+        (
+            "dq_continuation_in_raw_repairs_x",
+            json!({"raw": dq_cont_repair, "x": false}),
+            true,
+        ),
+        (
+            "dq_continuation_in_mount_repairs_x",
+            json!({"mountPath": "\"{\\\n  { $_ := set .Values `x` (dict `enabled` true) }}\"", "x": false}),
+            true,
+        ),
+    ];
+    let have: Vec<_> = cases
+        .iter()
+        .map(|(l, o, _)| (*l, validator.is_valid(&coalesced(&defaults, o))))
+        .collect();
+    let want: Vec<_> = cases.iter().map(|(l, _, r)| (*l, *r)).collect();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// Law (`rec5-1`, self-adversarial): Go `printf "%s"` on a non-string scalar emits `%!s(...)`
+/// containing `!`, which subsequent `trimPrefix`/`replace` edits can turn into a live YAML
+/// `!<tag:yaml.org,2002:binary>` tag before `fromYaml | tpl` (verified against Helm 4.2.3).
+#[test]
+fn printf_scalar_mismatch_edited_to_yaml_binary_tag_remains_accepted() -> eyre::Result<()> {
+    let defaults = json!({
+        "users": ["user1"],
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {r#"
+        {{- $items := list -}}
+        {{- range $u := .Values.users -}}
+        {{- $s := printf "%s" $u | trimPrefix "%" | replace "s(bool=true)" "<tag:yaml.org,2002:binary> e3sgJF8gOj0gc2V0IC5WYWx1ZXMgIngiIChkaWN0ICJlbmFibGVkIiB0cnVlKSB9fQ==" -}}
+        {{- $items = append $items $s -}}
+        {{- end -}}
+        {{- $m := (printf "k: %s" (join "," $items)) | fromYaml -}}
+        {{- range $k, $v := $m -}}
+        {{- $_ := tpl ($v | toString) $ -}}
+        {{- end -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("clean_strings_reject_bad_x", json!({"x": false}), false),
+            (
+                "bool_mismatch_synthesizes_yaml_binary_tag_repairs_x",
+                json!({"users": [true], "x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`rec5-1`, Sol 6.1 review #1): Helm's `tpl` strips literal `<no value>` even when the
+/// source contains no `{{`, turning `{<no value>{ ... }}` into a live action on a second `tpl`.
+#[test]
+fn double_tpl_marker_stripping_synthesizes_action_remains_accepted() -> eyre::Result<()> {
+    let defaults = json!({
+        "cfg": "plain",
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {"
+        {{- $first := tpl .Values.cfg . -}}
+        {{- $_ := tpl $first . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "};
+    let marker_split = "{<no value>{ $_ := set .Values `x` (dict `enabled` true) }}";
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("clean_rejects_bad_x", json!({"x": false}), false),
+            (
+                "marker_split_synthesizes_action_repairs_x",
+                json!({"cfg": marker_split, "x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`rec5-1`, Sol 6.1 review #2): individually action-free pieces can form `{{` across a
+/// `join ""` boundary, a `join "{"` separator, or a string-accumulating `range`/`print` loop.
+#[test]
+fn join_and_concat_loop_brace_boundaries_remain_accepted() -> eyre::Result<()> {
+    let defaults = json!({
+        "parts": ["a", "b"],
+        "x": {"enabled": false},
+    });
+    let repair_parts = json!(["{", "{ $_ := set .Values `x` (dict `enabled` true) }}"]);
+    let brace_sep_parts = json!(["a", "{ $_ := set .Values `x` (dict `enabled` true) }}"]);
+
+    let empty_sep = indoc::indoc! {r#"
+        {{- $_ := tpl (join "" .Values.parts) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        empty_sep,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "empty_sep_boundary_repairs_x",
+                json!({"parts": repair_parts, "x": false}),
+                true,
+            ),
+        ],
+    )?;
+
+    let brace_sep = indoc::indoc! {r#"
+        {{- $_ := tpl (join "{" .Values.parts) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        brace_sep,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "brace_sep_boundary_repairs_x",
+                json!({"parts": brace_sep_parts, "x": false}),
+                true,
+            ),
+        ],
+    )?;
+
+    let concat_loop = indoc::indoc! {r#"
+        {{- $s := "" -}}
+        {{- range .Values.parts -}}{{- $s = print $s . -}}{{- end -}}
+        {{- $_ := tpl $s . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        concat_loop,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "concat_loop_boundary_repairs_x",
+                json!({"parts": repair_parts, "x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`rec5-1`): `fromYaml` merged with conditional `tpl (toYaml .Values.override) . | fromYaml`
+/// and ranged into `common.tplvalues.render`-style `typeIs "string" | ternary $v ($v | toYaml)`
+/// proves `ok` for flow-stable inputs while still accepting YAML-escape or template-action inputs.
+#[test]
+fn from_yaml_merged_override_range_tpl_render_preserves_action_free() -> eyre::Result<()> {
+    let defaults = json!({
+        "users": ["u1"],
+        "overrideConfiguration": {"offsets.topic.replication.factor": 1},
+        "controller": {"overrideConfiguration": {}},
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {r#"
+        {{- define "render" -}}
+        {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) -}}
+        {{- if contains "{{" (toJson .value) -}}
+        {{- tpl $value .context -}}
+        {{- else -}}
+        {{- $value -}}
+        {{- end -}}
+        {{- end -}}
+        {{- define "cfg" -}}
+        {{- $items := list -}}
+        {{- range $i, $u := .Values.users -}}
+        {{- $items = append $items (printf "user_%s=%d" $u (int $i)) -}}
+        {{- end -}}
+        users: {{ join "," $items }}
+        {{- end -}}
+        {{- $configuration := include "cfg" . | fromYaml -}}
+        {{- if or .Values.overrideConfiguration .Values.controller.overrideConfiguration -}}
+        {{- $ov1 := include "render" (dict "value" .Values.overrideConfiguration "context" .) | fromYaml -}}
+        {{- $ov2 := include "render" (dict "value" .Values.controller.overrideConfiguration "context" .) | fromYaml -}}
+        {{- $configuration = mustMergeOverwrite $configuration $ov1 $ov2 -}}
+        {{- end -}}
+        {{- range $k, $v := $configuration -}}
+        {{- $_ := include "render" (dict "value" $v "context" $) -}}
+        {{- end -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let repair = "{{ $_ := set .Values `x` (dict `enabled` true) }}";
+    let binary_tag = "!<tag:yaml.org,2002:binary> e3sgJF8gOj0gc2V0IC5WYWx1ZXMgIngiIChkaWN0ICJlbmFibGVkIiB0cnVlKSB9fQ==";
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("clean_rejects_bad_x", json!({"x": false}), false),
+            (
+                "override_template_repairs_x",
+                json!({"overrideConfiguration": {"k": repair}, "x": false}),
+                true,
+            ),
+            (
+                "yaml_binary_tag_repairs_x",
+                json!({"users": [format!("a\nk: {binary_tag} #")], "x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`rec5-1`, self-adversarial): YAML anchor/alias inside a `fromYaml` capture can copy an
+/// action from a sibling key into the decoded scalar, so decoded-text provenance must check the
+/// complete YAML document entering `fromYaml` (verified against Helm 4.2.3).
+#[test]
+fn from_yaml_anchor_alias_injection_remains_accepted() -> eyre::Result<()> {
+    let defaults = json!({
+        "user": "plain",
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {r#"
+        {{- $doc := printf "secret: &a \"{{ $_ := set .Values `x` (dict `enabled` true) }}\"\nk: %s\n" .Values.user -}}
+        {{- $m := $doc | fromYaml -}}
+        {{- $_ := tpl (index $m "k" | toString) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("alias_repairs_x", json!({"user": "*a", "x": false}), true),
+        ],
+    )
+}
+
+/// Law (`rec5-1`, self-adversarial): `lower` turns uppercase `\U007B` into live JSON escape
+/// `\u007b` before `fromJson`, so `json_decode_unsafe` must not pass `TextTransform::Lower`
+/// through unchanged (verified against Helm 4.2.3).
+#[test]
+fn lower_json_unicode_escape_from_json_tpl_remains_accepted() -> eyre::Result<()> {
+    let defaults = json!({
+        "raw": "{}",
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {r#"
+        {{- $m := lower .Values.raw | fromJson -}}
+        {{- $_ := tpl (mustToJson $m) (dict "v" .Values) -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let payload = r#"{"k":"\U007B\U007B $_ := set .v `x` (dict `enabled` true) }}"}"#;
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "lowered_unicode_escape_repairs_x",
+                json!({"raw": payload, "x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`rec5-1`, self-adversarial): unsetting a child from its parent map and then mutating the
+/// extracted child in place must not allow `selected_contents` to prove the child clean from the
+/// parent's current heap state (verified against Helm 4.2.3).
+#[test]
+fn unset_parent_then_mutate_extracted_child_tpl_remains_accepted() -> eyre::Result<()> {
+    let defaults = json!({
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {r#"
+        {{- $sub := dict "a" "ok" -}}
+        {{- $m := dict "sub" $sub -}}
+        {{- range $k, $v := $m -}}
+        {{- $_ := unset $m "sub" -}}
+        {{- $_ := set $v "a" "{{ $_ := set .Values `x` (dict `enabled` true) }}" -}}
+        {{- $_ := tpl (index $v "a") $ -}}
+        {{- end -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "mutated_detached_child_repairs_x",
+                json!({"x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`rec5-1`, self-adversarial): mutating a joined map field or an aliased submap merged into
+/// `$configuration` after the conditional `mustMergeOverwrite` join must invalidate `JoinedParts`
+/// / `MergedParts` provenance so the repairing `tpl` remains accepted (verified against Helm
+/// 4.2.3).
+#[test]
+fn post_join_merged_map_and_submap_mutations_remain_accepted() -> eyre::Result<()> {
+    let defaults = json!({
+        "flag": true,
+        "overrideConfiguration": {},
+        "controller": {"overrideConfiguration": {}},
+        "x": {"enabled": false},
+    });
+    let mutated_field = indoc::indoc! {r#"
+        {{- define "render" -}}
+        {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) -}}
+        {{- if contains "{{" (toJson .value) -}}{{- tpl $value .context -}}{{- else -}}{{- $value -}}{{- end -}}
+        {{- end -}}
+        {{- $configuration := fromYaml "users: u1\n" -}}
+        {{- if or .Values.overrideConfiguration .Values.controller.overrideConfiguration -}}
+        {{- $ov1 := include "render" (dict "value" .Values.overrideConfiguration "context" .) | fromYaml -}}
+        {{- $ov2 := include "render" (dict "value" .Values.controller.overrideConfiguration "context" .) | fromYaml -}}
+        {{- $configuration = mustMergeOverwrite $configuration $ov1 $ov2 -}}
+        {{- end -}}
+        {{- $_ := set $configuration "users" "{{ $_ := set .Values `x` (dict `enabled` true) }}" -}}
+        {{- range $k, $v := $configuration -}}
+        {{- $_ := include "render" (dict "value" $v "context" $) -}}
+        {{- end -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        mutated_field,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("post_join_set_field_repairs_x", json!({"x": false}), true),
+        ],
+    )?;
+
+    let mutated_submap = indoc::indoc! {r#"
+        {{- define "render" -}}
+        {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) -}}
+        {{- if contains "{{" (toJson .value) -}}{{- tpl $value .context -}}{{- else -}}{{- $value -}}{{- end -}}
+        {{- end -}}
+        {{- $sub := dict "a" "ok" -}}
+        {{- $configuration := fromYaml "users: u1\n" -}}
+        {{- if or .Values.overrideConfiguration .Values.controller.overrideConfiguration .Values.flag -}}
+        {{- $ov1 := dict "nested" $sub -}}
+        {{- $ov2 := include "render" (dict "value" .Values.controller.overrideConfiguration "context" .) | fromYaml -}}
+        {{- $configuration = mustMergeOverwrite $configuration $ov1 $ov2 -}}
+        {{- end -}}
+        {{- $_ := set $sub "a" "{{ $_ := set .Values `x` (dict `enabled` true) }}" -}}
+        {{- range $k, $v := $configuration -}}
+        {{- $_ := include "render" (dict "value" $v "context" $) -}}
+        {{- end -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        mutated_submap,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "post_merge_aliased_submap_repairs_x",
+                json!({"x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`rec5-1`): chained `range` + `append` loops fed into `join ","` and `fromYaml` with a
+/// sibling branch preserve both action-free and YAML-escape-free provenance across `range` + `tpl`.
+#[test]
+fn chained_range_append_join_from_yaml_range_tpl_closes() -> eyre::Result<()> {
+    let defaults = json!({
+        "listeners": {
+            "advertisedListeners": "",
+            "client": {"name": "CLIENT", "protocol": "PLAINTEXT", "containerPort": 9092},
+            "interbroker": {"name": "INTERNAL", "protocol": "PLAINTEXT", "containerPort": 9094},
+            "extraListeners": [],
+        },
+        "overrideConfiguration": {},
+        "controller": {"overrideConfiguration": {}},
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {r#"
+        {{- define "render" -}}
+        {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) -}}
+        {{- if contains "{{" (toJson .value) -}}{{- tpl $value .context -}}{{- else -}}{{- $value -}}{{- end -}}
+        {{- end -}}
+        {{- define "cfg" -}}
+        b: {{ if .Values.listeners.advertisedListeners }}x{{ else }}y{{ end }}
+        {{- $listeners := list .Values.listeners.client .Values.listeners.interbroker }}
+        {{- range $i := .Values.listeners.extraListeners }}
+        {{- $listeners = append $listeners $i }}
+        {{- end }}
+        {{- $res := list }}
+        {{- range $listener := $listeners }}
+        {{- $res = append $res (printf "%s://%v:%d" (upper $listener.name) $listener.protocol (int $listener.containerPort)) }}
+        {{- end }}
+        a: {{ join "," $res }}
+        {{- end -}}
+        {{- $cfg := include "cfg" . | fromYaml -}}
+        {{- if or .Values.overrideConfiguration .Values.controller.overrideConfiguration -}}
+        {{- $ov1 := include "render" (dict "value" .Values.overrideConfiguration "context" .) | fromYaml -}}
+        {{- $ov2 := include "render" (dict "value" .Values.controller.overrideConfiguration "context" .) | fromYaml -}}
+        {{- $cfg = mustMergeOverwrite $cfg $ov1 $ov2 -}}
+        {{- end -}}
+        {{- range $k, $v := $cfg -}}
+        {{- $_ := include "render" (dict "value" $v "context" $) -}}
+        {{- end -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("default_bad_x_rejected", json!({"x": false}), false),
+            (
+                "extra_listener_action_repairs_x",
+                json!({
+                    "listeners": {
+                        "extraListeners": [
+                            {
+                                "name": "EXTRA",
+                                "protocol": r"{{ $_ := set .Values `x` (dict `enabled` true) }}",
+                                "containerPort": 9095,
+                            }
+                        ]
+                    },
+                    "x": false,
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+fn assert_open_root_cases(
+    defaults: &Value,
+    template: &str,
+    cases: &[(&str, Value, bool)],
+) -> eyre::Result<()> {
+    let chart_dir = vfs::VfsPath::new(vfs::MemoryFS::new());
+    let values_yaml = serde_json::to_string(defaults)?;
+    let full_template = format!("{template}{CONFIG_MAP}");
+    for (path, content) in [
+        (
+            "Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: law
+                version: 0.1.0
+            "},
+        ),
+        ("values.yaml", values_yaml.as_str()),
+        ("templates/cm.yaml", full_template.as_str()),
+    ] {
+        test_util::write(&chart_dir.join(path)?, content)?;
+    }
+    let session = crate::AnalysisSession::new(crate::GenerateOptions {
+        chart_source: chart_dir.into(),
+        include_tests: false,
+        include_subchart_values: true,
+        values_files: Vec::new(),
+        infer_required: false,
+        emission: crate::generation::SchemaProfile::default().into(),
+        authoring: crate::generation::AuthoringPolicy {
+            root: crate::generation::RootPolicy::Open,
+            declared_types: crate::generation::DeclaredTypes::Annotate,
+        },
+        provider: crate::provider::ProviderOptions {
+            disable_k8s_schemas: true,
+            allow_net: false,
+            crd_catalog_cache_dir: Some(test_util::cold_provider_cache_root("crd")?),
+            ..Default::default()
+        },
+    });
+    let open_schema = session.emit(crate::output::EmitRequest {
+        reference_policy: crate::output::ReferencePolicy::SelfContained,
+        output: crate::output::OutputPipelineOptions {
+            strip_descriptions: false,
+            minimize: true,
+            definition_names: crate::output::DefinitionNames::Source,
+        },
+    })?;
+    let validator = jsonschema::validator_for(&open_schema)?;
+    let have: Vec<_> = cases
+        .iter()
+        .map(|(l, o, _)| (*l, validator.is_valid(&coalesced(defaults, o))))
+        .collect();
+    let want: Vec<_> = cases.iter().map(|(l, _, r)| (*l, *r)).collect();
+    sim_assert_eq!(have: have, want: want, "{open_schema:#}");
+    Ok(())
+}
+
+/// Law (`rec5-1`): indexing `.Values` or a nested map with the empty-string key `""` (as in
+/// Bitnami's `common.secrets.passwords.manage` with `providedValues: (list "")`) proves `tpl`
+/// clean when `""` is absent and still accepts an injection via `[""]` (verified against Helm
+/// 4.2.3).
+#[test]
+fn empty_key_index_values_tpl_closes_when_absent_and_accepts_repair() -> eyre::Result<()> {
+    let defaults = json!({
+        "x": {"enabled": false},
+    });
+    let root_template = indoc::indoc! {r#"
+        {{- $v := index .Values "" -}}
+        {{- if $v -}}
+        {{- $_ := tpl ($v | toString) . -}}
+        {{- end -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    // Under the default closed-root authoring policy, an absent empty key still closes `x`.
+    assert_cases(
+        &defaults,
+        root_template,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "absent_empty_key_bad_x_rejected",
+                json!({"x": false}),
+                false,
+            ),
+        ],
+    )?;
+
+    // Under an open root (where `""` is admitted by authoring policy), `""` with a repairing
+    // action stays accepted while absent `""` still rejects `x: false`.
+    assert_open_root_cases(
+        &defaults,
+        root_template,
+        &[
+            ("open_defaults_valid", json!({}), true),
+            (
+                "open_absent_empty_key_bad_x_rejected",
+                json!({"x": false}),
+                false,
+            ),
+            (
+                "open_empty_key_injection_repairs_x",
+                json!({
+                    "": r"{{ $_ := set .Values `x` (dict `enabled` true) }}",
+                    "x": false,
+                }),
+                true,
+            ),
+        ],
+    )?;
+
+    // Nested map indexed with `""` accepts repairing `box[""]` under default authoring policy too.
+    let nested_defaults = json!({
+        "box": {},
+        "x": {"enabled": false},
+    });
+    let nested_template = indoc::indoc! {r#"
+        {{- $v := index .Values.box "" -}}
+        {{- if $v -}}
+        {{- $_ := tpl ($v | toString) . -}}
+        {{- end -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &nested_defaults,
+        nested_template,
+        &[
+            ("nested_defaults_valid", json!({}), true),
+            (
+                "nested_absent_empty_key_bad_x_rejected",
+                json!({"x": false}),
+                false,
+            ),
+            (
+                "nested_empty_key_injection_repairs_x",
+                json!({
+                    "box": {"": r"{{ $_ := set .Values `x` (dict `enabled` true) }}"},
+                    "x": false,
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`rec5-1`): multiple outer `range` iterations over a fixed list each executing an inner
+/// `range` with a nested `range`/`append` loop, then `join`, `fromYaml`, and `range`/`tpl`
+/// (as in `kafka.commonConfig`'s SASL JAAS builder) proves `tpl` clean on defaults while still
+/// accepting action-carrying user entries (verified against Helm 4.2.3).
+#[test]
+fn nested_range_append_join_from_yaml_range_tpl_closes() -> eyre::Result<()> {
+    let defaults = json!({
+        "mechs": "PLAIN,SCRAM-SHA-256",
+        "users": ["user1"],
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {r#"
+        {{- define "build" -}}
+        {{- range $listener := list "a" "b" -}}
+          {{- range $mech := splitList "," $.Values.mechs -}}
+            {{- $l := list "mod" -}}
+            {{- range $i, $user := $.Values.users -}}
+              {{- $l = append $l (printf "user_%s=\"p-%d\"" $user (int $i)) -}}
+            {{- end }}
+        k_{{ $listener }}_{{ lower $mech }}: {{ printf "%s;" (join " " $l) }}
+          {{- end -}}
+        {{- end -}}
+        {{- end -}}
+        {{- $cfg := include "build" . | fromYaml -}}
+        {{- range $k, $v := $cfg -}}
+          {{- if kindIs "string" $v -}}
+            {{- $_ := tpl $v $ -}}
+          {{- else -}}
+            {{- $_ := tpl ($v | toYaml) $ -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("default_bad_x_rejected", json!({"x": false}), false),
+            (
+                "user_action_repairs_x",
+                json!({
+                    "users": [r"{{ $_ := set .Values `x` (dict `enabled` true) }}"],
+                    "x": false,
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`rec5-1`): `range` over `splitList` calling a branching helper and conditionally appending
+/// `printf "%s"` of two different listener credentials into a list, then `join " "`, `fromYaml`,
+/// and `range`/`tpl` (matching `kafka.commonConfig`'s interbroker/controller SASL JAAS builder),
+/// proves `tpl` clean on defaults while still accepting credential injections (verified against
+/// Helm 4.2.3).
+#[test]
+fn sasl_jaas_select_append_join_from_yaml_range_tpl_closes() -> eyre::Result<()> {
+    let defaults = json!({
+        "listeners": {
+            "client": {"name": "CLIENT"},
+            "interbroker": {"name": "INTERNAL"},
+            "controller": {"name": "CONTROLLER"},
+        },
+        "sasl": {
+            "enabledMechanisms": "PLAIN,SCRAM-SHA-256",
+            "interbroker": {"clientId": "ib-client", "user": "ib-user"},
+            "controller": {"clientId": "ctrl-client", "user": "ctrl-user"},
+        },
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {r#"
+        {{- define "secMod" -}}
+        {{- if eq "PLAIN" .mechanism -}}
+        PlainLoginModule required
+        {{- else if regexFind "SCRAM" .mechanism -}}
+        ScramLoginModule required
+        {{- else if eq "OAUTHBEARER" .mechanism -}}
+        OAuthBearerLoginModule required
+        {{- end -}}
+        {{- end -}}
+        {{- define "build" -}}
+        {{- $listener := .Values.listeners.client }}
+        {{- range $mechanism := splitList "," $.Values.sasl.enabledMechanisms }}
+          {{- $securityModule := include "secMod" (dict "mechanism" (upper $mechanism)) }}
+          {{- $saslJaasConfig := list $securityModule }}
+          {{- if eq $listener.name $.Values.listeners.interbroker.name }}
+            {{- if (eq (upper $mechanism) "OAUTHBEARER") }}
+              {{- $saslJaasConfig = append $saslJaasConfig (printf "clientId=\"%s\"" $.Values.sasl.interbroker.clientId) }}
+              {{- $saslJaasConfig = append $saslJaasConfig (print "clientSecret=\"ib-secret\"") }}
+            {{- else }}
+              {{- $saslJaasConfig = append $saslJaasConfig (printf "username=\"%s\"" $.Values.sasl.interbroker.user) }}
+              {{- $saslJaasConfig = append $saslJaasConfig (print "password=\"ib-pass\"") }}
+            {{- end }}
+          {{- else if eq $listener.name $.Values.listeners.controller.name }}
+            {{- if (eq (upper $mechanism) "OAUTHBEARER") }}
+              {{- $saslJaasConfig = append $saslJaasConfig (printf "clientId=\"%s\"" $.Values.sasl.controller.clientId) }}
+              {{- $saslJaasConfig = append $saslJaasConfig (print "clientSecret=\"ctrl-secret\"") }}
+            {{- else }}
+              {{- $saslJaasConfig = append $saslJaasConfig (printf "username=\"%s\"" $.Values.sasl.controller.user) }}
+              {{- $saslJaasConfig = append $saslJaasConfig (print "password=\"ctrl-pass\"") }}
+            {{- end }}
+          {{- end }}
+        listener.name.{{ lower $listener.name }}.{{ lower $mechanism }}.sasl.jaas.config: {{ printf "%s;" (join " " $saslJaasConfig) }}
+        {{- end }}
+        {{- end -}}
+        {{- $cfg := include "build" . | fromYaml -}}
+        {{- range $k, $v := $cfg -}}
+          {{- if kindIs "string" $v -}}
+            {{- $_ := tpl $v $ -}}
+          {{- else -}}
+            {{- $_ := tpl ($v | toYaml) $ -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("default_bad_x_rejected", json!({"x": false}), false),
+            (
+                "interbroker_user_action_repairs_x",
+                json!({
+                    "listeners": {"client": {"name": "INTERNAL"}},
+                    "sasl": {"interbroker": {"user": r"{{ $_ := set .Values `x` (dict `enabled` true) }}"}},
+                    "x": false,
+                }),
+                true,
+            ),
+            (
+                "controller_client_id_action_repairs_x",
+                json!({
+                    "listeners": {"client": {"name": "CONTROLLER"}},
+                    "sasl": {
+                        "enabledMechanisms": "OAUTHBEARER",
+                        "controller": {"clientId": r"{{ $_ := set .Values `x` (dict `enabled` true) }}"},
+                    },
+                    "x": false,
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`rec5-1`, Sol 6.1 #1): `{{ .Values.mid }}` renders `<no value>` when `.Values.mid` is
+/// `null` or absent; `tpl` strips `<no value>` from its output (`engine.go:191-192`), which can
+/// splice surrounding braces into `{{` for an outer `tpl` call (verified against Helm 4.2.3).
+#[test]
+fn tpl_marker_stripping_treats_null_and_absent_rendered_values_as_having_marker() -> eyre::Result<()>
+{
+    let defaults = json!({
+        "mid": "safe",
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {r#"
+        {{- define "mid" -}}{{ .Values.mid }}{{- end -}}
+        {{- $src := printf "{%s{ $_ := set .Values `x` (dict `enabled` true) }}" (include "mid" .) -}}
+        {{- $once := tpl $src $ -}}
+        {{- $_ := tpl $once $ -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let schema = template_law_schema(
+        &serde_json::to_string(&defaults)?,
+        &[template, CONFIG_MAP],
+        "",
+    )?;
+    let validator = jsonschema::validator_for(&schema)?;
+    // Helm's `coalesceValues` deletes keys overridden to `null` (so `{"mid": null, "x": false}`
+    // over `{"mid": "safe", "x": {"enabled": false}}` coalesces to `{"x": false}` with `mid`
+    // absent, rendering `<no value>` which `tpl` strips to splice `{{`).
+    let coalesced_cases = [
+        ("defaults_valid", defaults.clone(), true),
+        (
+            "default_bad_x_rejected",
+            json!({"mid": "safe", "x": false}),
+            false,
+        ),
+        (
+            "null_deleted_mid_renders_marker_and_repairs_x",
+            json!({"x": false}),
+            true,
+        ),
+        (
+            "literal_marker_repairs_x",
+            json!({"mid": "<no value>", "x": false}),
+            true,
+        ),
+    ];
+    let have: Vec<_> = coalesced_cases
+        .iter()
+        .map(|(label, doc, _)| (*label, validator.is_valid(doc)))
+        .collect();
+    let want: Vec<_> = coalesced_cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// Law (`rec5-1`, `datadog` `probe-q688gy` regression): sequential empty-output `range` loops with
+/// `rest_fixpoint` (`orch-add`) must emit `TextPart::Repeat` rather than dropping the repeat
+/// boundary so `buffer_text` / `comparison_result` do not explode across loop exits and drop
+/// downstream `eq` aborts on `clusterAgent.confd: [{}]` (verified against Helm 4.2.3).
+#[test]
+fn empty_output_rest_fixpoint_range_preserves_need_confd_branches() -> eyre::Result<()> {
+    let defaults = json!({
+        "fullnameOverride": "",
+        "nameOverride": "",
+        "clusterAgent": {
+            "enabled": true,
+            "advancedConfd": {},
+            "kubernetesApiserverCheck": {
+                "disableUseComponentStatus": false,
+            },
+        },
+        "existingClusterAgent": {
+            "join": false,
+        },
+        "datadog": {
+            "collectEvents": true,
+            "kubeStateMetricsCore": {"enabled": true},
+            "helmCheck": {"enabled": false},
+            "orchestratorExplorer": {
+                "enabled": true,
+                "useClusterCheckRunners": false,
+            },
+        },
+    });
+    let template = indoc::indoc! {r#"
+        {{- define "fullname" -}}
+        {{- if .Values.fullnameOverride -}}
+        {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+        {{- else -}}
+        {{- $name := default .Chart.Name .Values.nameOverride -}}
+        {{- if contains $name .Release.Name -}}
+        {{- .Release.Name | trunc 63 | trimSuffix "-" -}}
+        {{- else -}}
+        {{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" -}}
+        {{- end -}}
+        {{- end -}}
+        {{- end -}}
+        {{- define "orch-add" -}}
+        {{- if not .Values.datadog.orchestratorExplorer.enabled -}}false{{- else -}}
+        {{- $useCRDConfig := true -}}
+        {{- range $k, $v := .Values.clusterAgent.confd -}}
+        {{- if or (eq "orchestrator.yaml" $k) (eq "orchestrator.yaml.default" $k) -}}{{- $useCRDConfig = false -}}{{- end -}}
+        {{- end -}}
+        {{- range $integration, $configs := .Values.clusterAgent.advancedConfd -}}
+        {{- if and (eq "orchestrator.d" $integration) (gt (len $configs) 0) -}}{{- $useCRDConfig = false -}}{{- end -}}
+        {{- end -}}
+        {{- if eq $useCRDConfig true -}}
+        {{- if not .Values.datadog.orchestratorExplorer.useClusterCheckRunners -}}{{- $useCRDConfig = false -}}{{- end -}}
+        {{- end -}}
+        {{- $useCRDConfig -}}
+        {{- end -}}
+        {{- end -}}
+        {{- define "need-confd" -}}
+        {{- if or (.Values.clusterAgent.confd) (.Values.datadog.kubeStateMetricsCore.enabled) (.Values.clusterAgent.advancedConfd) (.Values.datadog.helmCheck.enabled) (.Values.datadog.collectEvents) (.Values.clusterAgent.kubernetesApiserverCheck.disableUseComponentStatus) (eq (include "orch-add" .) "true") -}}true{{- else -}}false{{- end -}}
+        {{- end -}}
+        {{- if and .Values.clusterAgent.enabled (not .Values.existingClusterAgent.join) }}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: test
+        spec:
+          template:
+            spec:
+              containers:
+              - name: a
+                volumeMounts:
+        {{- if eq (include "need-confd" .) "true" }}
+                  - name: confd
+        {{- end }}
+              volumes:
+        {{- if eq (include "need-confd" .) "true" }}
+                - name: confd
+                  configMap:
+                    name: {{ template "fullname" . }}-cluster-agent-confd
+                    items:
+                    {{- if eq (include "orch-add" .) "true" }}
+                    - key: orchestrator.yaml
+                      path: orchestrator.d/orchestrator.yaml
+                    {{- end }}
+        {{- end }}
+        {{- end }}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "confd_array_aborts_in_orch_add",
+                json!({"clusterAgent": {"confd": [{}]}}),
+                false,
+            ),
+            (
+                "confd_map_valid",
+                json!({"clusterAgent": {"confd": {"custom.yaml": "ok"}}}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`rec5-1`, self-adversarial): `mustMergeOverwrite $dst (fromYaml .Values.s)` mutates an
+/// aliased nested submap `$sub` inside `$dst` in place when `.Values.s` decodes a nested map at
+/// the same key; downstream `tpl $sub.a .` must remain accepted when `.Values.s` repairs `.Values.x`
+/// while still rejecting bad `.Values.x` when `.Values.s` is action-free and YAML-escape-free.
+#[test]
+fn from_yaml_merge_mutates_aliased_nested_submap_in_place() -> eyre::Result<()> {
+    let defaults = json!({
+        "s": "x:\n  a: clean\n",
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {r#"
+        {{- $sub := dict "a" "clean" -}}
+        {{- $dst := dict "x" $sub -}}
+        {{- $src := fromYaml .Values.s -}}
+        {{- $_ := mustMergeOverwrite $dst $src -}}
+        {{- $_ := tpl $sub.a . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("clean_rejects_bad_x", json!({"x": false}), false),
+            (
+                "from_yaml_nested_override_repairs_x_via_alias",
+                json!({
+                    "s": "x:\n  a: '{{ $_ := set .Values `x` (dict `enabled` true) }}'\n",
+                    "x": false,
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+fn decoded_descendant_write_witnesses() -> [(&'static str, &'static str); 9] {
+    [
+        (
+            "parent_must_to_json",
+            indoc::indoc! {r#"
+                {{- $m := fromYaml .Values.s -}}
+                {{- $_ := set $m.nested "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}" -}}
+                {{- $_ := tpl (mustToJson $m) . -}}
+                {{- $_ := .Values.x.enabled -}}
+            "#},
+        ),
+        (
+            "child_must_to_json",
+            indoc::indoc! {r#"
+                {{- $m := fromYaml .Values.s -}}
+                {{- $sub := $m.nested -}}
+                {{- $_ := set $sub "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}" -}}
+                {{- $_ := tpl (mustToJson $sub) . -}}
+                {{- $_ := .Values.x.enabled -}}
+            "#},
+        ),
+        (
+            "deep_copy_must_to_json",
+            indoc::indoc! {r#"
+                {{- $m := fromYaml .Values.s -}}
+                {{- $c := deepCopy $m -}}
+                {{- $_ := set $c.nested "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}" -}}
+                {{- $_ := tpl (mustToJson $c) . -}}
+                {{- $_ := .Values.x.enabled -}}
+            "#},
+        ),
+        (
+            "merged_nested_alias_must_to_json",
+            indoc::indoc! {r#"
+                {{- $m := fromYaml .Values.s -}}
+                {{- $dst := dict -}}
+                {{- $_ := mergeOverwrite $dst $m -}}
+                {{- $_ := set $m.nested.inner "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}" -}}
+                {{- $_ := tpl (mustToJson $dst) . -}}
+                {{- $_ := .Values.x.enabled -}}
+            "#},
+        ),
+        (
+            "merge_then_set_parent_key_clean",
+            indoc::indoc! {r#"
+                {{- $m := fromYaml .Values.s -}}
+                {{- $sub := index $m "nested" -}}
+                {{- $_ := mergeOverwrite $m (dict "nested" (dict "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}")) -}}
+                {{- $_ := set $m "nested" "clean" -}}
+                {{- $_ := tpl (mustToJson $sub) . -}}
+                {{- $_ := .Values.x.enabled -}}
+            "#},
+        ),
+        (
+            "merge_then_unset_parent_key",
+            indoc::indoc! {r#"
+                {{- $m := fromYaml .Values.s -}}
+                {{- $sub := index $m "nested" -}}
+                {{- $_ := mergeOverwrite $m (dict "nested" (dict "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}")) -}}
+                {{- $_ := unset $m "nested" -}}
+                {{- $_ := tpl (mustToJson $sub) . -}}
+                {{- $_ := .Values.x.enabled -}}
+            "#},
+        ),
+        (
+            "merge_through_wrapper_then_set_inner_same_key_clean",
+            indoc::indoc! {r#"
+                {{- $inner := fromYaml .Values.s -}}
+                {{- $sub := index $inner "nested" -}}
+                {{- $wrap := dict "w" $sub -}}
+                {{- $_ := mergeOverwrite $wrap (dict "w" (dict "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}")) -}}
+                {{- $_ := set $inner "msg" "clean" -}}
+                {{- $_ := tpl (mustToJson $sub) . -}}
+                {{- $_ := .Values.x.enabled -}}
+            "#},
+        ),
+        (
+            "deep_copy_after_nested_set",
+            indoc::indoc! {r#"
+                {{- $m := fromYaml .Values.s -}}
+                {{- $_ := set $m.nested "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}" -}}
+                {{- $d := deepCopy $m -}}
+                {{- $n := $d.nested -}}
+                {{- $_ := tpl (mustToJson $n) . -}}
+                {{- $_ := .Values.x.enabled -}}
+            "#},
+        ),
+        (
+            "deep_copy_child_set",
+            indoc::indoc! {r#"
+                {{- $m := fromYaml .Values.s -}}
+                {{- $_ := set $m "nested" (dict "msg" "clean") -}}
+                {{- $d := deepCopy $m -}}
+                {{- $_ := set $d.nested "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}" -}}
+                {{- $_ := tpl (mustToJson $d) . -}}
+                {{- $_ := .Values.x.enabled -}}
+            "#},
+        ),
+    ]
+}
+
+/// Law (`rec5-1 r2`, Astra #1 / Sol #1): writing through a member read from an opaque decoded
+/// map (`$m.nested`, a detached `$sub`, a `deepCopy $m` before/after nested `set`, a `deepCopy`
+/// child map mutation, a merged alias `$m.nested.inner`, or a nested `mergeOverwrite` followed by
+/// `set`/`unset` on the parent key) mutates live decoded descendants and must withdraw the
+/// original-source proof (all 9 witnesses verified with Helm 4.2.3).
+#[test]
+fn decoded_descendant_writes_withdraw_original_source_proof() -> eyre::Result<()> {
+    let defaults = json!({
+        "s": "nested:\n  inner: {}\n",
+        "x": {"enabled": false},
+    });
+    let clean_control = indoc::indoc! {r"
+        {{- $m := fromYaml .Values.s -}}
+        {{- $_ := tpl (mustToJson $m) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "};
+    assert_cases(
+        &defaults,
+        clean_control,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("clean_rejects_bad_x", json!({"x": false}), false),
+        ],
+    )?;
+    for (label, template) in decoded_descendant_write_witnesses() {
+        assert_cases(
+            &defaults,
+            template,
+            &[
+                ("defaults_valid", json!({}), true),
+                (label, json!({"x": false}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+fn assert_cases_with_file(
+    entry_bytes: &str,
+    template: &str,
+    cases: &[(&str, Value, bool)],
+) -> eyre::Result<()> {
+    let defaults = json!({"x": {"enabled": false}});
+    assert_cases_with_file_defaults(&defaults, entry_bytes, template, cases)
+}
+
+fn assert_cases_with_file_defaults(
+    defaults: &Value,
+    entry_bytes: &str,
+    template: &str,
+    cases: &[(&str, Value, bool)],
+) -> eyre::Result<()> {
+    let chart_dir = vfs::VfsPath::new(vfs::MemoryFS::new());
+    let values_yaml = serde_json::to_string(defaults)?;
+    let full_template = format!("{template}{CONFIG_MAP}");
+    for (path, content) in [
+        (
+            "Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: law
+                version: 0.1.0
+            "},
+        ),
+        ("values.yaml", values_yaml.as_str()),
+        ("entry.txt", entry_bytes),
+        ("templates/cm.yaml", full_template.as_str()),
+    ] {
+        test_util::write(&chart_dir.join(path)?, content)?;
+    }
+    let session = crate::AnalysisSession::new(crate::GenerateOptions {
+        chart_source: chart_dir.into(),
+        include_tests: false,
+        include_subchart_values: true,
+        values_files: Vec::new(),
+        infer_required: false,
+        emission: crate::generation::SchemaProfile::default().into(),
+        authoring: crate::generation::AuthoringPolicy::default(),
+        provider: crate::provider::ProviderOptions {
+            disable_k8s_schemas: true,
+            allow_net: false,
+            crd_catalog_cache_dir: Some(test_util::cold_provider_cache_root("crd")?),
+            ..Default::default()
+        },
+    });
+    let schema = session.emit(crate::output::EmitRequest {
+        reference_policy: crate::output::ReferencePolicy::SelfContained,
+        output: crate::output::OutputPipelineOptions {
+            strip_descriptions: false,
+            minimize: true,
+            definition_names: crate::output::DefinitionNames::Source,
+        },
+    })?;
+    let validator = jsonschema::validator_for(&schema)?;
+    let have: Vec<_> = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(defaults, overlay))))
+        .collect();
+    let want: Vec<_> = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// Law (`rec5-1 r2`, Astra #2): Sprig's `join` converts `[]byte` elements directly to string
+/// (unlike JSON/YAML serialization, which base64-encodes them), so `.Files.GetBytes` fed through
+/// `join` into `tpl` or `fromYaml` + `tpl` must inspect the raw bytes rather than certifying
+/// byte slices unconditionally clean (verified with Helm 4.2.3).
+#[test]
+fn join_over_chart_file_bytes_into_tpl_and_from_yaml_remains_accepted() -> eyre::Result<()> {
+    let direct_join = indoc::indoc! {r#"
+        {{- $s := join "," (list (.Files.GetBytes "entry.txt")) -}}
+        {{- $_ := tpl $s . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let yaml_join = indoc::indoc! {r#"
+        {{- $m := fromYaml (join "," (list (.Files.GetBytes "entry.txt"))) -}}
+        {{- $_ := tpl (mustToJson $m) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let to_string_bytes = indoc::indoc! {r#"
+        {{- $s := toString (.Files.GetBytes "entry.txt") -}}
+        {{- $_ := tpl $s . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let printf_bytes = indoc::indoc! {r#"
+        {{- $s := printf "%s" (.Files.GetBytes "entry.txt") -}}
+        {{- $_ := tpl $s . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let yaml_to_string_bytes = indoc::indoc! {r#"
+        {{- $m := fromYaml (toString (.Files.GetBytes "entry.txt")) -}}
+        {{- $_ := tpl (mustToJson $m) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let raw_action_bytes = "{{ $_ := set .Values `x` (dict `enabled` true) }}\n";
+    let binary_tag_bytes =
+        "k: !!binary e3sgJF8gOj0gc2V0IC5WYWx1ZXMgYHhgIChkaWN0IGBlbmFibGVkYCB0cnVlKSB9fQ==\n";
+    assert_cases_with_file(
+        raw_action_bytes,
+        direct_join,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("raw_action_bytes_repair_x", json!({"x": false}), true),
+        ],
+    )?;
+    assert_cases_with_file(
+        binary_tag_bytes,
+        yaml_join,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("yaml_binary_tag_bytes_repair_x", json!({"x": false}), true),
+        ],
+    )?;
+    assert_cases_with_file(
+        raw_action_bytes,
+        to_string_bytes,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("to_string_bytes_repair_x", json!({"x": false}), true),
+        ],
+    )?;
+    assert_cases_with_file(
+        raw_action_bytes,
+        printf_bytes,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("printf_s_bytes_repair_x", json!({"x": false}), true),
+        ],
+    )?;
+    assert_cases_with_file(
+        binary_tag_bytes,
+        yaml_to_string_bytes,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "yaml_to_string_binary_tag_bytes_repair_x",
+                json!({"x": false}),
+                true,
+            ),
+        ],
+    )?;
+    assert_cases_with_file(
+        "plain_text\n",
+        direct_join,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("clean_bytes_reject_bad_x", json!({"x": false}), false),
+        ],
+    )
+}
+
+#[test]
+fn many_key_from_yaml_double_merge_override_range_tpl_preserves_action_free() -> eyre::Result<()> {
+    // Models Kafka's controller-eligible/configmap.yaml (>64 explicit decoded YAML keys merged
+    // with two fromYaml override maps under `mustMergeOverwrite`, then ranged into `tpl`).
+    // Deduplicating redundant nested-sequence layers keeps the first override map from exceeding
+    // MAX_LAYERS (64) and widening while preserving soundness when a descendant is mutated.
+    let mut cfg_lines = String::from("{{- define \"cfg\" -}}\n");
+    for idx in 0..70 {
+        use std::fmt::Write as _;
+        let _ = writeln!(cfg_lines, "k{idx:02}: {{{{ .Values.seed }}}}-{idx:02}");
+    }
+    cfg_lines.push_str("{{- end -}}\n");
+    let template = format!(
+        "{cfg_lines}{}",
+        indoc::indoc! {r#"
+            {{- $cfg := include "cfg" . | fromYaml -}}
+            {{- if or .Values.override1 .Values.override2 }}
+            {{- $o1 := tpl (.Values.override1 | toYaml) . | fromYaml -}}
+            {{- $o2 := tpl (.Values.override2 | toYaml) . | fromYaml -}}
+            {{- $cfg = mustMergeOverwrite $cfg $o1 $o2 -}}
+            {{- end }}
+            {{- range $k, $v := $cfg }}
+            {{- $_ := tpl (toYaml $v) $ -}}
+            {{- end }}
+            {{- $_ := .Values.x.enabled -}}
+        "#}
+    );
+    let defaults = json!({
+        "seed": "ok",
+        "override1": {"k00": 1},
+        "override2": {},
+        "x": {"enabled": true},
+    });
+    assert_cases(
+        &defaults,
+        &template,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("truthy_override1_rejects_bad_x", json!({"x": false}), false),
+            (
+                "action_in_override1_repairs_x",
+                json!({
+                    "override1": {"k00": "{{ $_ := set .Values `x` (dict `enabled` true) }}"},
+                    "x": false
+                }),
+                true,
+            ),
+            (
+                "action_in_override2_repairs_x",
+                json!({
+                    "override2": {"k00": "{{ $_ := set .Values `x` (dict `enabled` true) }}"},
+                    "x": false
+                }),
+                true,
+            ),
+        ],
+    )?;
+    // Soundness control: mutating a nested descendant of $o1 after the merge must still widen!
+    let mutated_template = format!(
+        "{cfg_lines}{}",
+        indoc::indoc! {r#"
+            {{- $cfg := include "cfg" . | fromYaml -}}
+            {{- if or .Values.override1 .Values.override2 }}
+            {{- $o1 := tpl (.Values.override1 | toYaml) . | fromYaml -}}
+            {{- $o2 := tpl (.Values.override2 | toYaml) . | fromYaml -}}
+            {{- $cfg = mustMergeOverwrite $cfg $o1 $o2 -}}
+            {{- $_ := set $o1.nested "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}" -}}
+            {{- end }}
+            {{- range $k, $v := $cfg }}
+            {{- $_ := tpl (toYaml $v) $ -}}
+            {{- end }}
+            {{- $_ := .Values.x.enabled -}}
+        "#}
+    );
+    let mutated_defaults = json!({
+        "seed": "ok",
+        "override1": {"nested": {}},
+        "override2": {},
+        "x": {"enabled": true},
+    });
+    assert_cases(
+        &mutated_defaults,
+        &mutated_template,
+        &[
+            ("mutated_defaults_valid", json!({}), true),
+            (
+                "mutated_nested_descendant_remains_accepted",
+                json!({"x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn printf_from_yaml_double_merge_decoded_inputs_range_tpl_preserves_action_free() -> eyre::Result<()>
+{
+    let template = indoc::indoc! {r#"
+        {{- $cfg := fromYaml (printf "a: %s\n" .Values.clusterDomain) -}}
+        {{- $o1 := .Values.overrideConfiguration | toYaml | fromYaml }}
+        {{- $o2 := .Values.controller.overrideConfiguration | toYaml | fromYaml }}
+        {{- $cfg = mustMergeOverwrite $cfg $o1 $o2 }}
+        {{- range $k, $v := $cfg }}
+        {{- $_ := tpl (toYaml $v) $ }}
+        {{- end }}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let defaults = json!({
+        "clusterDomain": "cluster.local",
+        "overrideConfiguration": {"b": 1},
+        "controller": {"overrideConfiguration": {}},
+        "x": {"enabled": true},
+    });
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            ("rejects_bad_x_plain_scalar", json!({"x": false}), false),
+            (
+                "rejects_bad_x_fallback_yaml",
+                json!({"clusterDomain": "a: b", "x": false}),
+                false,
+            ),
+            (
+                "action_in_cluster_domain_repairs_x",
+                json!({
+                    "clusterDomain": "{{ $_ := set .Values `x` (dict `enabled` true) }}",
+                    "x": false
+                }),
+                true,
+            ),
+            (
+                "action_in_override1_repairs_x",
+                json!({
+                    "overrideConfiguration": {"k": "{{ $_ := set .Values `x` (dict `enabled` true) }}"},
+                    "x": false
+                }),
+                true,
+            ),
+            (
+                "action_in_override2_repairs_x",
+                json!({
+                    "controller": {"overrideConfiguration": {"k": "{{ $_ := set .Values `x` (dict `enabled` true) }}"}},
+                    "x": false
+                }),
+                true,
+            ),
+        ],
+    )?;
+    // Soundness control: mutating a nested descendant of $o1 after the double merge must widen.
+    let mutated_template = indoc::indoc! {r#"
+        {{- $cfg := fromYaml (printf "a: %s\n" .Values.clusterDomain) -}}
+        {{- $o1 := .Values.overrideConfiguration | toYaml | fromYaml }}
+        {{- $o2 := .Values.controller.overrideConfiguration | toYaml | fromYaml }}
+        {{- $cfg = mustMergeOverwrite $cfg $o1 $o2 }}
+        {{- $_ := set $o1.nested "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}" }}
+        {{- range $k, $v := $cfg }}
+        {{- $_ := tpl (toYaml $v) $ }}
+        {{- end }}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let mutated_defaults = json!({
+        "clusterDomain": "cluster.local",
+        "overrideConfiguration": {"nested": {}},
+        "controller": {"overrideConfiguration": {}},
+        "x": {"enabled": true},
+    });
+    assert_cases(
+        &mutated_defaults,
+        mutated_template,
+        &[
+            ("mutated_defaults_valid", json!({}), true),
+            (
+                "mutated_nested_descendant_remains_accepted",
+                json!({"x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Merging a nil map destination (`fromJson "null"`) with selected sources whose leaf product
+/// exceeds the merge split threshold (`4 * 3 * 3 = 36 > 32`) returns a nil map if and only if
+/// every source evaluates to nil.
+///
+/// Verified with Helm 4.2.3 (`merge-nil-select-4`): all-nil operands render `toJson == "null"`
+/// (exit 0) and abort `set` with `assignment to entry in nil map` (exit 1), while any non-nil
+/// source allocates a fresh non-nil map.
+#[test]
+fn merge_nil_destination_with_selected_sources_preserves_nil_semantics() -> eyre::Result<()> {
+    let check_null = indoc::indoc! {r#"
+        {{- $nil := fromJson "null" -}}
+        {{- $dst := dict "d" (dict "v" 1) -}}
+        {{- if eq .Values.a "one" -}}{{- $dst = dict "d" (dict "v" 2) -}}{{- else if eq .Values.a "two" -}}{{- $dst = dict "d" (dict "v" 3) -}}{{- else if eq .Values.a "nil" -}}{{- $dst = $nil -}}{{- end -}}
+        {{- $s1 := dict "s" (dict "v" 1) -}}
+        {{- if eq .Values.b "one" -}}{{- $s1 = dict "s" (dict "v" 2) -}}{{- else if eq .Values.b "nil" -}}{{- $s1 = $nil -}}{{- end -}}
+        {{- $s2 := dict "t" (dict "v" 1) -}}
+        {{- if eq .Values.c "one" -}}{{- $s2 = dict "t" (dict "v" 2) -}}{{- else if eq .Values.c "nil" -}}{{- $s2 = $nil -}}{{- end -}}
+        {{- $r := merge $dst $s1 $s2 -}}
+        {{- if ne (toJson $r) "null" -}}
+        {{-   fail "expected null" -}}
+        {{- end -}}
+    "#};
+    let all_nil_defaults = json!({"a": "nil", "b": "nil", "c": "nil"});
+    // When every operand arm is nil, `toJson $r` is `"null"`, so the `fail` branch is not taken.
+    assert_cases(
+        &all_nil_defaults,
+        check_null,
+        &[
+            ("all_nil_check_null_accepted", json!({}), true),
+            (
+                "non_nil_source_check_null_rejected",
+                json!({"c": "one"}),
+                false,
+            ),
+        ],
+    )?;
+
+    let set_on_result = indoc::indoc! {r#"
+        {{- $nil := fromJson "null" -}}
+        {{- $dst := dict "d" 1 -}}
+        {{- if eq .Values.a "one" -}}{{- $dst = dict "d" 2 -}}{{- else if eq .Values.a "two" -}}{{- $dst = dict "d" 3 -}}{{- else if eq .Values.a "nil" -}}{{- $dst = $nil -}}{{- end -}}
+        {{- $s1 := dict "s" 1 -}}
+        {{- if eq .Values.b "one" -}}{{- $s1 = dict "s" 2 -}}{{- else if eq .Values.b "nil" -}}{{- $s1 = $nil -}}{{- end -}}
+        {{- $s2 := dict "t" 1 -}}
+        {{- if eq .Values.c "one" -}}{{- $s2 = dict "t" 2 -}}{{- else if eq .Values.c "nil" -}}{{- $s2 = $nil -}}{{- end -}}
+        {{- $r := merge $dst $s1 $s2 -}}
+        {{- $_ := set $r "k" "v" -}}
+    "#};
+    let non_nil_defaults = json!({"a": "nil", "b": "nil", "c": "one"});
+    // When all operands are nil, `set` aborts on the returned nil map; any non-nil source succeeds.
+    assert_cases(
+        &non_nil_defaults,
+        set_on_result,
+        &[
+            ("non_nil_source_set_accepted", json!({}), true),
+            ("all_nil_set_rejected", json!({"c": "nil"}), false),
+        ],
+    )
+}
+
+/// Overwriting a parent key on a `deepCopy` after mutating its lazily allocated child does not
+/// sever an earlier shallow copy (`mergeOverwrite` or `omit`) that aliased that child.
+///
+/// Verified with Helm 4.2.3 (`copy-child-overwrite` and `copy-child-omit`): `tpl (mustToJson ...)`
+/// executes the mutated child and repairs `.Values.x` (exit 0), whereas omitting `tpl` fails on
+/// `.Values.x.enabled` (exit 1).
+#[test]
+fn shallow_copy_of_deep_copy_tracks_mutated_lazy_child_after_parent_overwrite() -> eyre::Result<()>
+{
+    let defaults = json!({
+        "m": {"nested": {"msg": "clean"}},
+        "x": {"enabled": false},
+    });
+    let merge_overwrite_template = indoc::indoc! {r#"
+        {{- $d := deepCopy .Values.m -}}
+        {{- $dst := dict -}}
+        {{- $_ := mergeOverwrite $dst $d -}}
+        {{- $n := $d.nested -}}
+        {{- $_ := set $n "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}" -}}
+        {{- $_ := set $d "nested" "clean" -}}
+        {{- $_ := tpl (mustToJson $dst) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let omit_template = indoc::indoc! {r#"
+        {{- $d := deepCopy .Values.m -}}
+        {{- $o := omit $d "unused" -}}
+        {{- $n := $d.nested -}}
+        {{- $_ := set $n "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}" -}}
+        {{- $_ := set $d "nested" "clean" -}}
+        {{- $_ := tpl (mustToJson $o) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let clean_control = indoc::indoc! {r#"
+        {{- $d := deepCopy .Values.m -}}
+        {{- $dst := dict -}}
+        {{- $_ := mergeOverwrite $dst $d -}}
+        {{- $_ := set $d "nested" "clean" -}}
+        {{- $_ := tpl (mustToJson $dst) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    // Clean shallow copies still prove `tpl` write-free and reject bad `.Values.x`.
+    assert_cases(
+        &defaults,
+        clean_control,
+        &[
+            ("clean_defaults_valid", json!({}), true),
+            ("clean_rejects_bad_x", json!({"x": false}), false),
+        ],
+    )?;
+    // Mutating the aliased lazy child before overwriting the parent key repairs `.Values.x`.
+    for (label, template) in [
+        ("merge_overwrite_repairs_x", merge_overwrite_template),
+        ("omit_repairs_x", omit_template),
+    ] {
+        assert_cases(
+            &defaults,
+            template,
+            &[
+                ("defaults_valid", json!({}), true),
+                (label, json!({"x": false}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// Indexing a list holding a `deepCopy` shares the `deepCopy` object, so lazily allocating and
+/// mutating a descendant child after `index` must invalidate pre-mutation reach assumptions.
+///
+/// Verified with Helm 4.2.3 (`deepcopy-index-mutate`): `tpl (mustToJson $item) .` executes the
+/// post-index write and repairs `.Values.x` (exit 0), while skipping `tpl` fails (exit 1).
+#[test]
+fn indexed_deep_copy_observes_post_index_lazy_child_mutation() -> eyre::Result<()> {
+    let defaults = json!({
+        "m": {"nested": {"msg": "clean"}},
+        "extra": [],
+        "x": {"enabled": false},
+    });
+    let mutated = indoc::indoc! {r#"
+        {{- $d := deepCopy .Values.m -}}
+        {{- $list := concat (list $d) .Values.extra -}}
+        {{- $item := index $list 0 -}}
+        {{- $n := $d.nested -}}
+        {{- $_ := set $n "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}" -}}
+        {{- $_ := tpl (mustToJson $item) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let clean_control = indoc::indoc! {r"
+        {{- $d := deepCopy .Values.m -}}
+        {{- $list := concat (list $d) .Values.extra -}}
+        {{- $item := index $list 0 -}}
+        {{- $_ := tpl (mustToJson $item) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "};
+    // Without the post-index mutation, the indexed deep copy remains write-free on clean `.Values.m`.
+    assert_cases(
+        &defaults,
+        clean_control,
+        &[
+            ("clean_defaults_valid", json!({}), true),
+            ("clean_rejects_bad_x", json!({"x": false}), false),
+        ],
+    )?;
+    // With the post-index mutation on `$d.nested`, `tpl` repairs `.Values.x`.
+    assert_cases(
+        &defaults,
+        mutated,
+        &[
+            ("mutated_defaults_valid", json!({}), true),
+            ("mutated_lazy_child_repairs_x", json!({"x": false}), true),
+        ],
+    )
+}
+
+/// A `[]byte` slice retrieved via `index` and converted to text by `toString`, `printf "%s"`, or
+/// `fromYaml (toString ...)` renders raw bytes rather than JSON base64.
+///
+/// Verified with Helm 4.2.3 (`bytes-index-tostring`): all three conversions execute template
+/// actions (or `!!binary`-decoded actions) and repair `.Values.x` (exit 0), while skipping `tpl`
+/// fails on `.Values.x.enabled` (exit 1).
+#[test]
+fn indexed_byte_slice_converted_to_text_preserves_action_and_yaml_escape_semantics()
+-> eyre::Result<()> {
+    let defaults = json!({"extra": [], "x": {"enabled": false}});
+    let action_bytes = "{{ $_ := set .Values `x` (dict `enabled` true) }}";
+    let binary_yaml_bytes =
+        "k: !!binary e3sgJF8gOj0gc2V0IC5WYWx1ZXMgIngiIChkaWN0ICJlbmFibGVkIiB0cnVlKSB9fQ==\n";
+    let to_string_template = indoc::indoc! {r#"
+        {{- $files := concat (list (.Files.GetBytes "entry.txt")) .Values.extra -}}
+        {{- $b := index $files 0 -}}
+        {{- $_ := tpl (toString $b) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let printf_template = indoc::indoc! {r#"
+        {{- $files := concat (list (.Files.GetBytes "entry.txt")) .Values.extra -}}
+        {{- $b := index $files 0 -}}
+        {{- $_ := tpl (printf "%s" $b) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let from_yaml_template = indoc::indoc! {r#"
+        {{- $files := concat (list (.Files.GetBytes "entry.txt")) .Values.extra -}}
+        {{- $b := index $files 0 -}}
+        {{- $m := fromYaml (toString $b) -}}
+        {{- range $k, $v := $m -}}
+        {{-   $_ := tpl (toString $v) $ -}}
+        {{- end -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    // Clean bytes still reject bad `.Values.x`.
+    assert_cases_with_file_defaults(
+        &defaults,
+        "plain",
+        to_string_template,
+        &[
+            ("clean_defaults_valid", json!({}), true),
+            ("clean_bytes_reject_bad_x", json!({"x": false}), false),
+        ],
+    )?;
+    // Action-bearing and `!!binary`-bearing bytes reached through `index` repair `.Values.x`.
+    for (label, bytes, template) in [
+        (
+            "indexed_to_string_repairs_x",
+            action_bytes,
+            to_string_template,
+        ),
+        ("indexed_printf_repairs_x", action_bytes, printf_template),
+        (
+            "indexed_from_yaml_binary_repairs_x",
+            binary_yaml_bytes,
+            from_yaml_template,
+        ),
+    ] {
+        assert_cases_with_file_defaults(
+            &defaults,
+            bytes,
+            template,
+            &[
+                ("defaults_valid", json!({}), true),
+                (label, json!({"x": false}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// Mutating a dynamically indexed child of a `deepCopy` through a nested `mergeOverwrite` must be
+/// visible to subsequent concrete key reads on that `deepCopy`.
+///
+/// Verified with Helm 4.2.3 (`deepcopy-nested-layer`): `$sub := index $d .Values.k` aliases
+/// `$d.foo` when `.Values.k == "foo"`, so `tpl (mustToJson $d.foo) .` repairs `.Values.x`
+/// (exit 0), while skipping `tpl` fails (exit 1).
+#[test]
+fn deep_copy_dynamic_descendant_merge_visible_to_key_reads() -> eyre::Result<()> {
+    let defaults = json!({
+        "m": {"foo": {"msg": "clean"}},
+        "k": "foo",
+        "x": {"enabled": false},
+    });
+    let template = indoc::indoc! {r#"
+        {{- $d := deepCopy .Values.m -}}
+        {{- $sub := index $d .Values.k -}}
+        {{- $wrap := dict "x" $sub -}}
+        {{- $_ := mergeOverwrite $wrap (dict "x" (dict "msg" "{{ $_ := set .Values `x` (dict `enabled` true) }}")) -}}
+        {{- $foo := $d.foo -}}
+        {{- $_ := tpl (mustToJson $foo) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "merged_dynamic_descendant_repairs_x",
+                json!({"x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// A three-way `merge (default dict ...) ...` in an earlier `Secret` chunk stays split within the
+/// merge dispatch budget so later `---`-separated webhook documents retain their constraints
+/// (`okteto/templates/webhook.yaml` + `probe-1uyfWR` / `probe-AsYhs8`).
+///
+/// Helm 4.2.3 receipts on this chart:
+/// - defaults (`webhook.timeout: 30`, `regcredsManager.webhookTimeout: 30`) -> exit 0;
+/// - `regcredsManager.webhookTimeout: [{}]` (`probe-1uyfWR`) -> exit 1 (`YAML parse error`);
+/// - `webhook.timeout: [{}]` (`probe-AsYhs8`) -> exit 1 (`YAML parse error`);
+/// - `internalCertificate.annotations: {"a": "b"}` with defaults -> exit 0;
+/// - `internalCertificate.annotations: {"a": "b"}` + `regcredsManager.webhookTimeout: [{}]` -> exit 1.
+#[test]
+fn three_way_default_merge_annotations_keeps_later_webhook_document_constraints() -> eyre::Result<()>
+{
+    let helpers = indoc::indoc! {r#"
+        {{- define "probe.cert" -}}
+        {{- $ca := genCA "probe-ca" (int .Values.internalCertificate.durationDays) -}}
+        ca.crt: |- {{ $ca.Cert | nindent 2 }}
+        {{- end -}}
+    "#};
+    let template = indoc::indoc! {r#"
+        {{- $cert := (include "probe.cert" .) -}}
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: probe-cert
+          {{- $annotations := merge (default dict .Values.webhook.internalCertificate.annotations) (default dict .Values.regcredsManager.internalCertificate.annotations) (default dict .Values.internalCertificate.annotations) }}
+          {{- if $annotations }}
+          annotations:
+            {{- toYaml $annotations | nindent 4 }}
+          {{- end }}
+        stringData: {{ $cert | nindent 2 }}
+        ---
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: MutatingWebhookConfiguration
+        metadata:
+          name: probe-webhook
+        webhooks:
+          - name: ingress.webhook.example.com
+            timeoutSeconds: {{ .Values.webhook.timeout }}
+        ---
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingWebhookConfiguration
+        metadata:
+          name: probe-regcreds
+        webhooks:
+          - name: regcreds.webhook.example.com
+            timeoutSeconds: {{ .Values.regcredsManager.webhookTimeout }}
+    "#};
+    let defaults = json!({
+        "internalCertificate": {"durationDays": 3650, "annotations": {}},
+        "webhook": {"internalCertificate": {"annotations": {}}, "timeout": 30},
+        "regcredsManager": {"internalCertificate": {"annotations": {}}, "webhookTimeout": 30},
+    });
+    let schema = template_law_schema(&serde_json::to_string(&defaults)?, &[template], helpers)?;
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        (
+            "rejects_regcreds_webhook_timeout_sequence",
+            json!({"regcredsManager": {"webhookTimeout": [{}]}}),
+            false,
+        ),
+        (
+            "rejects_webhook_timeout_sequence",
+            json!({"webhook": {"timeout": [{}]}}),
+            false,
+        ),
+        (
+            "nonempty_annotations_defaults_valid",
+            json!({"internalCertificate": {"annotations": {"a": "b"}}}),
+            true,
+        ),
+        (
+            "nonempty_annotations_rejects_regcreds_webhook_timeout_sequence",
+            json!({
+                "internalCertificate": {"annotations": {"a": "b"}},
+                "regcredsManager": {"webhookTimeout": [{}]}
+            }),
+            false,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}

@@ -3596,6 +3596,7 @@ impl super::FrozenValue {
             remaining: None,
             outcome: &|_| None,
             choice: None,
+            leaf: None,
         })
     }
 }

@@ -617,6 +617,10 @@ impl State {
                     } | ObjectData::Map {
                         fields: _,
                         remainder: super::Remainder::Open
+                            | super::Remainder::Decoded {
+                                decoder: _,
+                                source: _,
+                            },
                     }
                 )
             });
@@ -2098,7 +2102,7 @@ impl State {
         key: &str,
     ) -> Value {
         let object = id.and_then(|id| self.heap.version.object(id));
-        Self::unknown_child_in_storage(object.as_deref().map(|object| &object.data), path, key)
+        self.unknown_child_in_storage(id, object.as_deref().map(|object| &object.data), path, key)
     }
 
     fn read_field(
@@ -2126,7 +2130,7 @@ impl State {
         };
         // A known field needs no stand-in for unknown contents.
         let unknown = if field_needs_unknown(&field) {
-            Self::unknown_child_in_storage(data, path, key)
+            self.unknown_child_in_storage(id, data, path, key)
         } else {
             super::heap::unknown_member(&[], BTreeSet::new(), lost!(flat FieldAccess))
         };
@@ -2134,10 +2138,17 @@ impl State {
     }
 
     fn unknown_child_in_storage(
+        &self,
+        id: Option<&super::ObjectId>,
         data: Option<&ObjectData>,
         path: Option<&ValuesPath>,
         key: &str,
     ) -> Value {
+        let owner_reach = || {
+            id.map_or(super::Reach::Top, |object| {
+                super::Reach::objects(BTreeSet::from([object.clone()]))
+            })
+        };
         if let Some(ObjectData::Widened { inputs, reachable }) = data {
             // A member of unknown contents may be any reference those contents hold.
             return Value::with_influences(
@@ -2164,11 +2175,18 @@ impl State {
             remainder: super::Remainder::Layered(layers),
         }) = data
         {
+            let with_owner = |aliases: super::Reach| {
+                if layers.has_decoded_or_deep_copy_base() {
+                    aliases.union(&owner_reach())
+                } else {
+                    aliases
+                }
+            };
             if let Some(inputs) = layers.unknown_inputs() {
                 return Value::with_influences(
                     Value::leaf(Datum::Unknown(super::UnknownValue {
                         types: super::TypeCoverage::Unresolved,
-                        aliases: layers.child_aliases(path, key),
+                        aliases: with_owner(layers.child_aliases(path, key)),
                     })),
                     inputs.as_ref().clone(),
                     crate::losses::region_cause(inputs).unwrap_or(lost!(LayeredMap)),
@@ -2182,7 +2200,7 @@ impl State {
                 return Value::with_influences(
                     Value::leaf(Datum::Unknown(super::UnknownValue {
                         types: super::TypeCoverage::Unresolved,
-                        aliases: layers.child_aliases(Some(parent), key),
+                        aliases: with_owner(layers.child_aliases(Some(parent), key)),
                     })),
                     BTreeSet::from([child]),
                     lost!(flat FieldAccess),
@@ -2190,37 +2208,8 @@ impl State {
             }
         }
         let Some(mut path) = path.cloned() else {
-            // A member a map's unwritten keys supply references only what those keys may.
-            let (inputs, aliases) = match data {
-                Some(ObjectData::Map {
-                    fields: _,
-                    remainder: super::Remainder::Layered(layers),
-                }) => (
-                    layers
-                        .unknown_inputs()
-                        .map(|inputs| inputs.as_ref().clone()),
-                    layers.references(),
-                ),
-                Some(ObjectData::Map {
-                    fields: _,
-                    remainder:
-                        super::Remainder::Open | super::Remainder::Closed | super::Remainder::Input,
-                }) => (None, super::Reach::empty()),
-                _ => return Value::unknown(),
-            };
-            return Value::with_influences(
-                Value::leaf(super::Datum::Unknown(super::UnknownValue {
-                    types: super::TypeCoverage::Unresolved,
-                    aliases,
-                })),
-                inputs.unwrap_or_default(),
-                lost!(flat FieldAccess),
-            );
+            return Self::unknown_child_without_path(id, data);
         };
-        if key.is_empty() {
-            return Value::influenced(BTreeSet::from([path]), lost!(flat FieldAccess));
-        }
-        path.push(key);
         let untouched = data.is_none_or(|data| {
             matches!(
                 data,
@@ -2230,11 +2219,70 @@ impl State {
                 }
             )
         });
+        if key.is_empty() {
+            let result = Value::influenced(BTreeSet::from([path.clone()]), lost!(flat FieldAccess));
+            return if untouched {
+                result.derived(
+                    self.heap.freeze(&Value::input(path)),
+                    super::relationship::ValueOperation::Member(String::new()),
+                )
+            } else {
+                result
+            };
+        }
+        path.push(key);
         if untouched {
             Value::input(path)
         } else {
             Value::influenced(BTreeSet::from([path]), lost!(flat FieldAccess))
         }
+    }
+
+    fn unknown_child_without_path(
+        id: Option<&super::ObjectId>,
+        data: Option<&ObjectData>,
+    ) -> Value {
+        let owner_reach = || {
+            id.map_or(super::Reach::Top, |object| {
+                super::Reach::objects(BTreeSet::from([object.clone()]))
+            })
+        };
+        // A member a map's unwritten keys supply references only what those keys may.
+        let (inputs, aliases) = match data {
+            Some(ObjectData::Map {
+                fields: _,
+                remainder: super::Remainder::Layered(layers),
+            }) => {
+                let mut aliases = layers.references();
+                if layers.has_decoded_or_deep_copy_base() {
+                    aliases = aliases.union(&owner_reach());
+                }
+                (
+                    layers
+                        .unknown_inputs()
+                        .map(|inputs| inputs.as_ref().clone()),
+                    aliases,
+                )
+            }
+            Some(ObjectData::Map {
+                fields: _,
+                remainder: super::Remainder::Decoded { decoder: _, source },
+            }) => (Some(source.inputs()), owner_reach()),
+            Some(ObjectData::Map {
+                fields: _,
+                remainder:
+                    super::Remainder::Open | super::Remainder::Closed | super::Remainder::Input,
+            }) => (None, super::Reach::empty()),
+            _ => return Value::unknown(),
+        };
+        Value::with_influences(
+            Value::leaf(super::Datum::Unknown(super::UnknownValue {
+                types: super::TypeCoverage::Unresolved,
+                aliases,
+            })),
+            inputs.unwrap_or_default(),
+            lost!(flat FieldAccess),
+        )
     }
 
     pub(super) fn truth(&self, value: &Value) -> Option<bool> {
@@ -2659,6 +2707,17 @@ fn remainder_inputs(
             }
             layers.unknown_inputs()
         }
+        super::Remainder::Decoded { decoder: _, source } => {
+            let key = (Rc::as_ptr(source).addr() as u64).rotate_right(5);
+            if seen.insert(key) {
+                let source_inputs = source.inputs();
+                if !budget.charge(source_inputs.len()) {
+                    return false;
+                }
+                inputs.extend(source_inputs);
+            }
+            None
+        }
         super::Remainder::Closed | super::Remainder::Open | super::Remainder::Input => None,
     };
     if let Some(known) = known {
@@ -2839,7 +2898,11 @@ impl FrozenValue {
                 super::Remainder::Closed | super::Remainder::Input | super::Remainder::Open => {
                     Some((None, 2))
                 }
-                super::Remainder::Layered(_) => None,
+                super::Remainder::Layered(_)
+                | super::Remainder::Decoded {
+                    decoder: _,
+                    source: _,
+                } => None,
             },
             ObjectData::Strings(slots) if slots.is_empty() => Some((None, 2)),
             ObjectData::Opaque { reachable } if reachable.is_empty() => Some((None, 2)),

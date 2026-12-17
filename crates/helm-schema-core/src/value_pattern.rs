@@ -3,7 +3,57 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::CollectionQuantifier;
+use std::collections::BTreeMap;
+
+use crate::{CollectionQuantifier, GuardValue};
+
+/// An exact JSON value in a form that can be ordered and interned in predicates.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ValueLiteral {
+    /// A scalar value.
+    Scalar(GuardValue),
+    /// An ordered array.
+    Array(Vec<Self>),
+    /// An object with an exact set of keys.
+    Object(BTreeMap<String, Self>),
+}
+
+impl ValueLiteral {
+    fn matches(&self, value: &Value) -> bool {
+        match (self, value) {
+            (Self::Scalar(GuardValue::Null), Value::Null) => true,
+            (Self::Scalar(GuardValue::Bool(expected)), Value::Bool(actual)) => expected == actual,
+            (Self::Scalar(GuardValue::String(expected)), Value::String(actual)) => {
+                expected == actual
+            }
+            (Self::Scalar(GuardValue::Int(expected)), Value::Number(actual)) => {
+                actual.as_i64() == Some(*expected)
+                    || actual.as_f64().is_some_and(|number| {
+                        (number == 0.0 && *expected == 0)
+                            || number.to_string() == expected.to_string()
+                    })
+            }
+            (Self::Scalar(GuardValue::Float(expected)), Value::Number(actual)) => {
+                expected.parse::<f64>().ok() == actual.as_f64()
+            }
+            (Self::Array(expected), Value::Array(actual)) => {
+                expected.len() == actual.len()
+                    && expected
+                        .iter()
+                        .zip(actual)
+                        .all(|(item, value)| item.matches(value))
+            }
+            (Self::Object(expected), Value::Object(actual)) => {
+                expected.len() == actual.len()
+                    && expected
+                        .iter()
+                        .all(|(key, item)| actual.get(key).is_some_and(|value| item.matches(value)))
+            }
+            _ => false,
+        }
+    }
+}
 
 /// A bounded structural pattern over one JSON value.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -50,6 +100,8 @@ pub enum ValuePattern {
         /// Pattern applied to every property value.
         values: Box<Self>,
     },
+    /// A value equal to this literal, including the key set and array order.
+    Literal(ValueLiteral),
     /// The enclosed pattern does not match.
     Not(Box<Self>),
     /// Every alternative matches; an empty list matches every JSON value.
@@ -116,6 +168,7 @@ impl ValuePattern {
             }),
             Self::Array { prefix, items } => matches_array(prefix, items.as_deref(), value),
             Self::Object { keys, values } => matches_object(keys, values, value),
+            Self::Literal(literal) => Some(literal.matches(value)),
             Self::Not(pattern) => pattern.matches(value).map(|matched| !matched),
             Self::AllOf(patterns) => quantify(
                 CollectionQuantifier::All,

@@ -157,16 +157,19 @@ impl TruthCondition {
 
         let when_true = normalized_factored(when_true, memo);
         let when_false = normalized_factored(when_false, memo);
-        let disjoint = memo.exactly_implies(
-            &Predicate::all(vec![when_true.clone(), when_false.clone()]),
-            &Predicate::False,
-        );
-        let exhaustive = memo.exactly_implies(
-            &Predicate::True,
-            &Predicate::Or(vec![when_true.clone(), when_false.clone()]),
-        );
-        if complete && disjoint && exhaustive {
-            return Self::Exact(when_true);
+        if complete {
+            let disjoint = memo.exactly_implies(
+                &Predicate::all(vec![when_true.clone(), when_false.clone()]),
+                &Predicate::False,
+            );
+            let exhaustive = disjoint
+                && memo.exactly_implies(
+                    &Predicate::True,
+                    &Predicate::Or(vec![when_true.clone(), when_false.clone()]),
+                );
+            if exhaustive {
+                return Self::Exact(when_true);
+            }
         }
         if when_true == Predicate::True {
             return Self::Exact(Predicate::True);
@@ -215,7 +218,10 @@ impl TruthCondition {
             Self::Partial {
                 when_true,
                 when_false,
-            } => Self::from_subsets_with_memo(when_false.clone(), when_true.clone(), false, memo),
+            } => Self::Partial {
+                when_true: when_false.clone(),
+                when_false: when_true.clone(),
+            },
             Self::Exact(predicate) => Self::Exact(factored_negated(predicate.clone(), memo)),
         }
     }
@@ -240,6 +246,9 @@ impl TruthCondition {
             .iter()
             .all(|condition| condition.predicate().is_some());
         let when_true = conjoin_many(conditions.iter().map(Self::when_true), memo);
+        if complete {
+            return Self::Exact(when_true);
+        }
         let when_false = any_predicates_with_memo(
             conditions
                 .iter()
@@ -247,7 +256,7 @@ impl TruthCondition {
                 .collect(),
             memo,
         );
-        Self::from_subsets_with_memo(when_true, when_false, complete, memo)
+        Self::from_subsets_with_memo(when_true, when_false, false, memo)
     }
 
     pub(crate) fn any_with_memo(
@@ -271,13 +280,16 @@ impl TruthCondition {
             .all(|condition| condition.predicate().is_some());
         let when_true =
             any_predicates_with_memo(conditions.iter().map(Self::when_true).collect(), memo);
+        if complete {
+            return Self::Exact(when_true);
+        }
         let when_false = conjoin_many(
             conditions
                 .iter()
                 .map(|condition| condition.when_false_with_memo(memo)),
             memo,
         );
-        Self::from_subsets_with_memo(when_true, when_false, complete, memo)
+        Self::from_subsets_with_memo(when_true, when_false, false, memo)
     }
 }
 

@@ -322,6 +322,11 @@ impl InterfaceSequence {
         };
         storage.get(self.start..self.start.checked_add(self.length)?)
     }
+
+    fn byte_slice(&self) -> Option<&[u8]> {
+        let bytes = self.storage.as_ref()?.bytes()?;
+        bytes.get(self.start..self.start.checked_add(self.length)?)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -387,7 +392,7 @@ impl Value {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum ScalarType {
     /// A skipped selector entry; nilable parameters convert it to their zero value.
     Invalid,
@@ -402,7 +407,7 @@ enum ScalarType {
     Complex128,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum MapType {
     Files,
     ApiVersions,
@@ -548,6 +553,7 @@ struct HeapVersion {
     arena: std::rc::Weak<Arena>,
     input_paths: Rc<input_paths::InputPaths>,
     unknown_writes: u64,
+    unbounded_writes: u64,
 }
 
 #[derive(Debug)]
@@ -703,6 +709,11 @@ fn fields_dag_eq(left_yes: &Field, right_yes: &Field, left_no: &Field, right_no:
 enum Remainder {
     Closed,
     Open,
+    /// Unwritten keys come from decoding frozen source text (`fromJson` / `fromYaml`).
+    Decoded {
+        decoder: relationship::Decoder,
+        source: Rc<FrozenValue>,
+    },
     Input,
     Unknown {
         inputs: Rc<BTreeSet<ValuesPath>>,
@@ -1038,7 +1049,7 @@ struct UnknownValue {
     types: TypeCoverage,
     aliases: Reach,
 }
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 enum TypeCoverage {
     Unresolved,
     InputNonMap,

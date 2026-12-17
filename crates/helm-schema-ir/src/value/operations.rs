@@ -743,8 +743,14 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
         last: _,
     } = input;
 
-    // `set` and `unset` abort on a non-map receiver, so only a receiver's map arm writes.
-    let first = super::layers::map_operand(&first).unwrap_or(first);
+    // `set` and `unset` abort on a non-map receiver, and `set` also aborts on a nil map, so only
+    // a surviving map arm writes.
+    let first = if function == "set" {
+        super::layers::writable_map_operand(&first)
+    } else {
+        super::layers::map_operand(&first)
+    }
+    .unwrap_or(first);
     if super::layers::known_non_map(&first) {
         return Err(AbortReason::Type);
     }
@@ -1412,22 +1418,35 @@ fn split_list_value(
                 ))
             }
         },
-        ValueNode::Leaf(_) => {
-            let GuardValue::String(text) = value.constant()? else {
-                return None;
-            };
-            let next = remaining_leaves.checked_sub(1)?;
-            *remaining_leaves = next;
-            let slots: Vec<Value> = split_parts(text, separator, None)
-                .into_iter()
-                .map(|part| Value::string(&part))
-                .collect();
-            let length = slots.len();
-            let backing = state
-                .heap
-                .allocate(ObjectData::Strings(slots), super::Multiplicity::Singleton);
-            Some(Value::strings(backing, length))
-        }
+        ValueNode::Leaf(_) => match value.constant() {
+            Some(GuardValue::String(text)) => {
+                let next = remaining_leaves.checked_sub(1)?;
+                *remaining_leaves = next;
+                let slots: Vec<Value> = split_parts(text, separator, None)
+                    .into_iter()
+                    .map(|part| Value::string(&part))
+                    .collect();
+                let length = slots.len();
+                let backing = state
+                    .heap
+                    .allocate(ObjectData::Strings(slots), super::Multiplicity::Singleton);
+                Some(Value::strings(backing, length))
+            }
+            None if !separator.is_empty() => Some(
+                Value::leaf(Datum::Unknown(super::UnknownValue {
+                    types: super::TypeCoverage::Sequence,
+                    aliases: super::Reach::empty(),
+                }))
+                .with_influences(influences.clone(), lost!(flat Split))
+                .derived(
+                    state.heap.freeze(value),
+                    super::relationship::ValueOperation::SplitLiteral {
+                        separator: separator.to_owned(),
+                    },
+                ),
+            ),
+            Some(_) | None => None,
+        },
     }
 }
 
@@ -1491,13 +1510,137 @@ fn transfer_join(input: TransferInput<'_>, state: &mut State) -> Result<Value, T
     let Some(GuardValue::String(separator)) = first.constant() else {
         return Ok(text());
     };
-    let Some(items) = sequence_items(&last, state) else {
-        return Ok(text());
+    if matches!(
+        last.node.as_ref(),
+        ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        }
+    ) {
+        let guard = state.heap.arena.path_guard(&state.active);
+        let mut memo = ahash::AHashMap::new();
+        let mut budget = 256_usize;
+        let mut any_const = false;
+        if let Some(joined) = join_selected_value(
+            separator,
+            &last,
+            &guard,
+            &influences,
+            state,
+            &mut memo,
+            &mut budget,
+            &mut any_const,
+        ) && any_const
+        {
+            return Ok(joined);
+        }
+        return Ok(unknown_join(separator, &last, influences, state));
+    }
+    if let Some(items) = sequence_items(&last, state)
+        && let Some(strings) = string_members(&items, state)?
+    {
+        return Ok(Value::string(&strings.join(separator)));
+    }
+    Ok(unknown_join(separator, &last, influences, state))
+}
+
+fn unknown_join(
+    separator: &str,
+    source: &Value,
+    influences: BTreeSet<helm_schema_core::ValuesPath>,
+    state: &State,
+) -> Value {
+    Value::with_influences(
+        Value::leaf(Datum::Scalar {
+            go_type: super::ScalarType::String,
+            content: None,
+        }),
+        influences,
+        lost!(flat Join),
+    )
+    .derived(
+        state.heap.freeze(source),
+        super::relationship::ValueOperation::Join {
+            separator: separator.to_owned(),
+        },
+    )
+}
+
+fn string_members_const(values: &[Value], state: &State) -> Option<Vec<String>> {
+    let mut strings = Vec::new();
+    for value in values {
+        let value = selected_member(value, state);
+        if value.constant() == Some(&GuardValue::Null) {
+            continue;
+        }
+        strings.push(scalar_text(&value)?);
+    }
+    Some(strings)
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "recursive memoized join folder threads separator, guard, influences, budget, and const flag"
+)]
+fn join_selected_value(
+    separator: &str,
+    value: &Value,
+    guard: &super::guard::RuntimeGuard,
+    influences: &BTreeSet<helm_schema_core::ValuesPath>,
+    state: &State,
+    memo: &mut ahash::AHashMap<*const ValueNode, Value>,
+    budget: &mut usize,
+    any_const: &mut bool,
+) -> Option<Value> {
+    let key = Rc::as_ptr(&value.node);
+    if let Some(cached) = memo.get(&key) {
+        return Some(cached.clone());
+    }
+    let next = budget.checked_sub(1)?;
+    *budget = next;
+    let result = match value.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => {
+            match decision
+                .constant_outcome()
+                .or_else(|| guard.implies_test(decision))
+            {
+                Some(true) => join_selected_value(
+                    separator, yes, guard, influences, state, memo, budget, any_const,
+                )?,
+                Some(false) => join_selected_value(
+                    separator, no, guard, influences, state, memo, budget, any_const,
+                )?,
+                None => {
+                    let yes = join_selected_value(
+                        separator, yes, guard, influences, state, memo, budget, any_const,
+                    )?;
+                    let no = join_selected_value(
+                        separator, no, guard, influences, state, memo, budget, any_const,
+                    )?;
+                    if Rc::ptr_eq(&yes.node, &no.node)
+                        || (yes.constant().is_some() && yes.constant() == no.constant())
+                    {
+                        yes
+                    } else {
+                        Value::select(Rc::clone(decision), yes, no)
+                    }
+                }
+            }
+        }
+        ValueNode::Leaf(_) => {
+            if let Some(items) = sequence_items(value, state)
+                && let Some(strings) = string_members_const(&items, state)
+            {
+                *any_const = true;
+                Value::string(&strings.join(separator))
+            } else {
+                unknown_join(separator, value, influences.clone(), state)
+            }
+        }
     };
-    let Some(strings) = string_members(&items, state)? else {
-        return Ok(text());
-    };
-    Ok(Value::string(&strings.join(separator)))
+    memo.insert(key, result.clone());
+    Some(result)
 }
 
 fn transfer_length(input: TransferInput<'_>, state: &mut State) -> Result<Value, AbortReason> {
@@ -1633,11 +1776,12 @@ fn transfer_serialize(
         remaining: Some(&mut remaining),
         outcome: &|test| guard.implies_test(test),
         choice: None,
+        leaf: None,
     };
     let Some(json) = frozen.json_with(&mut query) else {
         return match query.choice {
-            Some(decision) => Err(TransferDemand::Choice(decision)),
-            None => Ok(Value::frozen_text(
+            Some(decision) if !decision.is_opaque_choice() => Err(TransferDemand::Choice(decision)),
+            Some(_) | None => Ok(Value::frozen_text(
                 super::text::TextTerm::Json {
                     value: frozen,
                     pretty: function == "toPrettyJson",
@@ -1780,38 +1924,46 @@ pub(super) fn deserialize_value(
     state: &mut State,
     depth: usize,
 ) -> Value {
-    deserialize_value_inner(decoder, function, frozen, influences, state, depth, false)
+    deserialize_value_inner(
+        decoder, function, frozen, None, influences, state, depth, false,
+    )
 }
 
-fn deserialize_fallback(
+pub(super) fn deserialize_fallback(
     decoder: Decoder,
     function: &str,
     frozen: &super::FrozenValue,
     influences: &BTreeSet<ValuesPath>,
     state: &mut State,
 ) -> Value {
-    unknown_decoded(function, influences.clone(), state)
+    unknown_decoded_from(decoder, function, frozen, influences.clone(), state)
         .derived(frozen.clone(), ValueOperation::Decode(decoder))
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "threads fallback_source and indentation through recursive text decoding without a wrapper struct"
+)]
 fn deserialize_value_inner(
     decoder: Decoder,
     function: &str,
     frozen: &super::FrozenValue,
+    fallback_source: Option<&super::FrozenValue>,
     influences: &BTreeSet<ValuesPath>,
     state: &mut State,
     depth: usize,
     indented: bool,
 ) -> Value {
+    let source = fallback_source.unwrap_or(frozen);
     if depth > 16 {
-        return deserialize_fallback(decoder, function, frozen, influences, state);
+        return deserialize_fallback(decoder, function, source, influences, state);
     }
     if !indented && let Some(constant) = frozen.value.constant() {
         let GuardValue::String(text) = constant else {
             return unknown_decoded(function, influences.clone(), state);
         };
         return decode_literal(decoder, text, state)
-            .unwrap_or_else(|| unknown_decoded(function, influences.clone(), state));
+            .unwrap_or_else(|| deserialize_fallback(decoder, function, source, influences, state));
     }
     match frozen.value.node.as_ref() {
         ValueNode::Select { decision, yes, no } => {
@@ -1821,6 +1973,7 @@ fn deserialize_value_inner(
                     decoder,
                     function,
                     &arm,
+                    fallback_source,
                     influences,
                     state,
                     depth + 1,
@@ -1842,27 +1995,40 @@ fn deserialize_value_inner(
             datum: Datum::Text(_),
             origin: _,
         }) => deserialize_value_text(
-            decoder, function, frozen, influences, state, depth, indented,
+            decoder,
+            function,
+            frozen,
+            fallback_source,
+            influences,
+            state,
+            depth,
+            indented,
         ),
-        ValueNode::Leaf(_) => deserialize_fallback(decoder, function, frozen, influences, state),
+        ValueNode::Leaf(_) => deserialize_fallback(decoder, function, source, influences, state),
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "threads fallback_source and indentation through recursive text decoding without a wrapper struct"
+)]
 fn deserialize_value_text(
     decoder: Decoder,
     function: &str,
     frozen: &super::FrozenValue,
+    fallback_source: Option<&super::FrozenValue>,
     influences: &BTreeSet<ValuesPath>,
     state: &mut State,
     depth: usize,
     indented: bool,
 ) -> Value {
+    let source = fallback_source.unwrap_or(frozen);
     let ValueNode::Leaf(Leaf {
         datum: Datum::Text(text),
         origin: _,
     }) = frozen.value.node.as_ref()
     else {
-        return deserialize_fallback(decoder, function, frozen, influences, state);
+        return deserialize_fallback(decoder, function, source, influences, state);
     };
     let operand = match text.term() {
         TextTerm::Yaml {
@@ -1879,13 +2045,23 @@ fn deserialize_value_text(
             graph,
             strip_marker: false,
         } if !indented => {
-            return deserialize_buffer(decoder, function, graph, frozen, influences, state, depth);
+            return deserialize_buffer(
+                decoder,
+                function,
+                graph,
+                frozen,
+                fallback_source,
+                influences,
+                state,
+                depth,
+            );
         }
         TextTerm::Tpl { source: _, result } => {
             return deserialize_value_inner(
                 decoder,
                 function,
                 result,
+                Some(source),
                 influences,
                 state,
                 depth + 1,
@@ -1903,6 +2079,7 @@ fn deserialize_value_text(
                 decoder,
                 function,
                 value,
+                fallback_source,
                 influences,
                 state,
                 depth + 1,
@@ -1931,12 +2108,12 @@ fn deserialize_value_text(
             pretty: _,
             escape_html: _,
             literal: _,
-        } => return deserialize_fallback(decoder, function, frozen, influences, state),
+        } => return deserialize_fallback(decoder, function, source, influences, state),
     };
     deserialize_encoded_snapshot(
         decoder, function, operand, frozen, influences, state, indented,
     )
-    .unwrap_or_else(|| deserialize_fallback(decoder, function, frozen, influences, state))
+    .unwrap_or_else(|| deserialize_fallback(decoder, function, source, influences, state))
 }
 
 /// Decodes a serialized YAML value node (such as `toYaml $x | indent N` under a mapping key)
@@ -2138,19 +2315,23 @@ fn deserialize_yaml_node_capture(
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "threads fallback_source through capture decoding without a wrapper struct"
+)]
 fn deserialize_buffer(
     decoder: Decoder,
     function: &str,
     graph: &Rc<super::TextBuffer>,
     frozen: &super::FrozenValue,
+    fallback_source: Option<&super::FrozenValue>,
     influences: &BTreeSet<ValuesPath>,
     state: &mut State,
     depth: usize,
 ) -> Value {
-    let fallback = |state: &mut State| {
-        unknown_decoded(function, influences.clone(), state)
-            .derived(frozen.clone(), ValueOperation::Decode(decoder))
-    };
+    let source = fallback_source.unwrap_or(frozen);
+    let fallback =
+        |state: &mut State| deserialize_fallback(decoder, function, source, influences, state);
     let mut significant = None;
     for part in &graph.parts {
         match part.content() {
@@ -2158,7 +2339,7 @@ fn deserialize_buffer(
             other => {
                 if significant.is_some() {
                     return super::decode_yaml::decode_yaml_capture(
-                        decoder, function, graph, frozen, influences, state, depth,
+                        decoder, function, graph, source, influences, state, depth,
                     );
                 }
                 significant = Some(other);
@@ -2170,16 +2351,32 @@ fn deserialize_buffer(
         Some(TextPart::Bytes(bytes)) => {
             decode_literal(decoder, bytes, state).unwrap_or_else(|| fallback(state))
         }
-        Some(TextPart::Frozen(inner)) => {
-            deserialize_value(decoder, function, inner, influences, state, depth + 1)
-        }
+        Some(TextPart::Frozen(inner)) => deserialize_value_inner(
+            decoder,
+            function,
+            inner,
+            fallback_source,
+            influences,
+            state,
+            depth + 1,
+            false,
+        ),
         Some(TextPart::Select { decision, yes, no }) => {
             let decode = |graph: &super::TextBuffer, state: &mut State| {
                 let arm = super::FrozenValue::at(
                     Rc::clone(&frozen.heap),
                     super::text::capture(graph, false),
                 );
-                deserialize_value(decoder, function, &arm, influences, state, depth + 1)
+                deserialize_value_inner(
+                    decoder,
+                    function,
+                    &arm,
+                    fallback_source,
+                    influences,
+                    state,
+                    depth + 1,
+                    false,
+                )
             };
             match state
                 .heap
@@ -2223,7 +2420,7 @@ fn deserialize_encoded_snapshot(
             .heap
             .arena
             .decision(stable.clone(), stable.negated(), super::Coverage::Exact);
-    let unknown = unknown_decoded(function, influences.clone(), state);
+    let unknown = unknown_decoded_from(decoder, function, frozen_outer, influences.clone(), state);
     Some(Value::select(decision, projected, unknown))
 }
 
@@ -3407,6 +3604,38 @@ pub(super) fn preserves_selected_text(invocation: &super::Invocation, state: &St
             let _ = state;
             true
         }
+        ("print" | "println", args) => {
+            // `TextBuffer::emit` resolves `Nil` as `"<no value>"`, whereas Go
+            // `fmt.Sprint`/`fmt.Sprintln` formats `nil` as `"<nil>"`. Only preserve `Select`
+            // operands whose arms are all non-`Nil` Go scalars with identical formatting.
+            let safe_selects = args.iter().all(|arg| {
+                !matches!(
+                    arg.value.node.as_ref(),
+                    ValueNode::Select {
+                        decision: _,
+                        yes: _,
+                        no: _,
+                    }
+                ) || matches!(
+                    state.heap.freeze(&arg.value).go_type(),
+                    super::kinds::GoType::String
+                        | super::kinds::GoType::Bool
+                        | super::kinds::GoType::Int
+                        | super::kinds::GoType::Int64
+                        | super::kinds::GoType::Uint64
+                )
+            });
+            safe_selects
+                && (function == "println"
+                    || args.iter().zip(args.iter().skip(1)).all(|(left, right)| {
+                        state.heap.freeze(&left.value).go_type() == super::kinds::GoType::String
+                            || state.heap.freeze(&right.value).go_type()
+                                == super::kinds::GoType::String
+                    }))
+        }
+        ("join", [separator, _]) => {
+            matches!(separator.value.constant(), Some(GuardValue::String(_)))
+        }
         _ => false,
     }
 }
@@ -3660,7 +3889,10 @@ fn printf_string_with_budget(value: &Value, state: &State, remaining: &mut usize
     }
     // Formatted text references no object.
     let Some(path) = value.identity() else {
-        return super::heap::unknown_member(&[], value.inputs(), lost!(flat Printf));
+        return super::heap::unknown_member(&[], value.inputs(), lost!(flat Printf)).derived(
+            state.heap.freeze(value),
+            super::relationship::ValueOperation::Format(super::relationship::TextFormat::String),
+        );
     };
     let string = Predicate::from(Guard::TypeIs {
         path: path.clone(),
@@ -4088,6 +4320,8 @@ fn derivation_max_bytes(
         | super::relationship::ValueOperation::IntProgression { nonempty: _ }
         | super::relationship::ValueOperation::SplitLiteral { separator: _ }
         | super::relationship::ValueOperation::SplitSegment(_)
+        | super::relationship::ValueOperation::Join { separator: _ }
+        | super::relationship::ValueOperation::DecodedMember(_)
         | super::relationship::ValueOperation::Numeric(_)
         | super::relationship::ValueOperation::DecodedNumber
         | super::relationship::ValueOperation::Descriptor { kind_only: _ }
@@ -4097,8 +4331,16 @@ fn derivation_max_bytes(
         | super::relationship::ValueOperation::Pick(_)
         | super::relationship::ValueOperation::Merge { overwrite: _ }
         | super::relationship::ValueOperation::SequenceParts
+        | super::relationship::ValueOperation::MergedParts { post_heap: _ }
+        | super::relationship::ValueOperation::JoinedParts {
+            join_id: _,
+            unknown_writes: _,
+            input_path: _,
+            layers: _,
+        }
         | super::relationship::ValueOperation::LoopActionFree {
             guard: _,
+            yaml_escape_free: _,
             unknown_writes: _,
             preserved_collections: _,
         } => None,
@@ -4703,7 +4945,11 @@ fn write_reached_with_extra(
     state: &mut State,
     lost: &'static crate::losses::Lost,
 ) -> Rc<BTreeSet<helm_schema_core::ValuesPath>> {
-    state.heap.note_unknown_write();
+    if reached.bounded {
+        state.heap.note_unknown_write();
+    } else {
+        state.heap.note_unbounded_write();
+    }
     let Reached {
         objects,
         inputs: reached_inputs,
@@ -5916,8 +6162,37 @@ fn selected_member(value: &Value, state: &State) -> Value {
     }
 }
 
+fn select_string_has_const(value: &Value, limit: usize) -> Option<bool> {
+    let mut leaves = 0_usize;
+    let mut has_const = false;
+    let mut stack = vec![value];
+    while let Some(current) = stack.pop() {
+        match current.node.as_ref() {
+            ValueNode::Select {
+                decision: _,
+                yes,
+                no,
+            } => {
+                stack.push(yes);
+                stack.push(no);
+            }
+            ValueNode::Leaf(_) => {
+                leaves += 1;
+                if leaves > limit {
+                    return None;
+                }
+                if current.constant() == Some(&GuardValue::Null) || scalar_text(current).is_some() {
+                    has_const = true;
+                }
+            }
+        }
+    }
+    Some(has_const)
+}
+
 fn string_members(values: &[Value], state: &State) -> Result<Option<Vec<String>>, TransferDemand> {
     let mut strings = Vec::new();
+    let mut first_choice = None;
     for value in values {
         let value = selected_member(value, state);
         if let ValueNode::Select {
@@ -5926,7 +6201,13 @@ fn string_members(values: &[Value], state: &State) -> Result<Option<Vec<String>>
             no: _,
         } = value.node.as_ref()
         {
-            return Err(TransferDemand::Choice(Rc::clone(decision)));
+            if !select_string_has_const(&value, 128).unwrap_or(false) {
+                return Ok(None);
+            }
+            if first_choice.is_none() {
+                first_choice = Some(Rc::clone(decision));
+            }
+            continue;
         }
         if value.constant() == Some(&GuardValue::Null) {
             continue;
@@ -5934,12 +6215,17 @@ fn string_members(values: &[Value], state: &State) -> Result<Option<Vec<String>>
         let Some(text) = scalar_text(&value) else {
             return Ok(None);
         };
-        strings.push(text);
+        if first_choice.is_none() {
+            strings.push(text);
+        }
+    }
+    if let Some(decision) = first_choice {
+        return Err(TransferDemand::Choice(decision));
     }
     Ok(Some(strings))
 }
 
-fn scalar_text(value: &Value) -> Option<String> {
+pub(super) fn scalar_text(value: &Value) -> Option<String> {
     if matches!(value.constant(), Some(GuardValue::Float(_))) {
         return None;
     }
@@ -6382,12 +6668,8 @@ fn merge_destination(
             .path_guard(&state.active)
             .implies_test(decision)
         {
-            Some(true) => {
-                return merge_destination(yes, call, state, guard, depth);
-            }
-            Some(false) => {
-                return merge_destination(no, call, state, guard, depth);
-            }
+            Some(true) => return merge_destination(yes, call, state, guard, depth),
+            Some(false) => return merge_destination(no, call, state, guard, depth),
             None => {
                 let yes_nonmap = super::layers::is_known_nonmap(yes);
                 let no_nonmap = super::layers::is_known_nonmap(no);
@@ -6407,40 +6689,243 @@ fn merge_destination(
             }
         }
     }
-    let nil_map = |value: &Value| {
-        matches!(
-            value.node.as_ref(),
-            ValueNode::Leaf(Leaf {
-                datum: Datum::Map {
-                    target: None,
-                    view: _
-                },
-                origin: _,
-            })
-        )
-    };
-    let nil_destination = nil_map(destination);
-    if nil_destination && call.sources.iter().all(nil_map) {
-        return Value::leaf(Datum::Map {
+    let nil_destination = matches!(
+        destination.node.as_ref(),
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Map {
+                target: None,
+                view: _,
+            },
+            origin: _,
+        })
+    );
+    if nil_destination {
+        let nil_result = Value::leaf(Datum::Map {
             view: MapType::Interface,
             target: None,
         });
+        return match sources_all_nil_map(call.sources, state, guard) {
+            AllNilStatus::AlwaysNil => nil_result,
+            AllNilStatus::NeverNil => {
+                let fresh = state.heap.map(Remainder::Closed);
+                merge_sources_into_destination(&fresh, call, state, guard)
+            }
+            AllNilStatus::Conditional(all_nil) => {
+                let fresh = state.heap.map(Remainder::Closed);
+                let merged = merge_sources_into_destination(&fresh, call, state, guard);
+                Value::select(all_nil, nil_result, merged)
+            }
+        };
     }
-    let destination = if nil_destination {
-        state.heap.map(Remainder::Closed)
-    } else {
-        destination.clone()
-    };
-    let (destination, target) = if let Some(target) = state.map_target(&destination) {
-        (destination, target)
-    } else if let Some((materialized, target)) = materialize_merge_destination(&destination, state)
-    {
+    merge_sources_into_destination(destination, call, state, guard)
+}
+
+enum SourceNilStatus {
+    AlwaysNil,
+    NeverNil,
+    Aborts,
+    Conditional(Rc<super::FrozenTest>),
+}
+
+enum AllNilStatus {
+    AlwaysNil,
+    NeverNil,
+    Conditional(Rc<super::FrozenTest>),
+}
+
+/// Computes whether every merge source operand evaluates to a typed Go nil map (`target: None`).
+fn sources_all_nil_map(
+    sources: &[Value],
+    state: &State,
+    guard: &super::layers::Outcomes,
+) -> AllNilStatus {
+    let mut active = state.heap.arena.path_guard(&state.active);
+    for (decision, taken) in guard.iter() {
+        active = state.heap.arena.conjoin_edge(
+            &active,
+            &super::DecisionEdge {
+                test: Rc::clone(decision),
+                taken: *taken,
+            },
+        );
+    }
+    let mut combined = AllNilStatus::AlwaysNil;
+    let mut budget = 64_usize;
+    for source in sources {
+        let consumed = state.consumed(source);
+        let status = value_nil_map_status(&consumed, state, guard, &active, &mut budget);
+        match status {
+            SourceNilStatus::AlwaysNil => {}
+            SourceNilStatus::NeverNil | SourceNilStatus::Aborts => {
+                return AllNilStatus::NeverNil;
+            }
+            SourceNilStatus::Conditional(next) => {
+                combined = match combined {
+                    AllNilStatus::AlwaysNil => AllNilStatus::Conditional(next),
+                    AllNilStatus::NeverNil => return AllNilStatus::NeverNil,
+                    AllNilStatus::Conditional(prev) => {
+                        let both =
+                            state
+                                .heap
+                                .arena
+                                .choose_test(prev, next, state.constant_test(false));
+                        match both.constant_outcome() {
+                            Some(true) => AllNilStatus::AlwaysNil,
+                            Some(false) => return AllNilStatus::NeverNil,
+                            None => AllNilStatus::Conditional(both),
+                        }
+                    }
+                };
+            }
+        }
+    }
+    combined
+}
+
+fn leaf_nil_map_status(datum: &Datum, origin: &super::Origin, state: &State) -> SourceNilStatus {
+    match datum {
+        Datum::Map {
+            target: None,
+            view: _,
+        } => SourceNilStatus::AlwaysNil,
+        Datum::Map {
+            target: Some(_),
+            view: _,
+        } => SourceNilStatus::NeverNil,
+        Datum::Scalar {
+            go_type: _,
+            content: _,
+        }
+        | Datum::Text(_)
+        | Datum::Sequence(_)
+        | Datum::Strings(_)
+        | Datum::Unknown(super::UnknownValue {
+            types:
+                super::TypeCoverage::InputNonMap
+                | super::TypeCoverage::Scalar(_)
+                | super::TypeCoverage::Sequence,
+            aliases: _,
+        }) => SourceNilStatus::Aborts,
+        Datum::Unknown(super::UnknownValue {
+            types: super::TypeCoverage::Unresolved | super::TypeCoverage::Map(_),
+            aliases: _,
+        }) => {
+            // Direct YAML `.Values` inputs unmarshal `null` as untyped `interface{}(nil)`
+            // (which aborts `merge`) and `{}` as a non-nil map, never a typed Go nil map.
+            if origin.identity.is_some()
+                && origin.derivation.is_none()
+                && !state.heap.version.store.has_unknown_write()
+            {
+                SourceNilStatus::NeverNil
+            } else {
+                SourceNilStatus::Conditional(state.unknown_test())
+            }
+        }
+        Datum::Slot {
+            backing: _,
+            index: _,
+        } => SourceNilStatus::Conditional(state.unknown_test()),
+    }
+}
+
+fn value_nil_map_status(
+    value: &Value,
+    state: &State,
+    guard: &super::layers::Outcomes,
+    active: &super::guard::RuntimeGuard,
+    budget: &mut usize,
+) -> SourceNilStatus {
+    match value.node.as_ref() {
+        ValueNode::Leaf(Leaf { datum, origin }) => leaf_nil_map_status(datum, origin, state),
+        ValueNode::Select { decision, yes, no } => {
+            if let Some((_, taken)) = guard.iter().find(|(test, _)| Rc::ptr_eq(test, decision)) {
+                return value_nil_map_status(
+                    if *taken { yes } else { no },
+                    state,
+                    guard,
+                    active,
+                    budget,
+                );
+            }
+            if let Some(taken) = decision
+                .constant_outcome()
+                .or_else(|| active.implies_test(decision))
+            {
+                return value_nil_map_status(
+                    if taken { yes } else { no },
+                    state,
+                    guard,
+                    active,
+                    budget,
+                );
+            }
+            let Some(next) = budget.checked_sub(1) else {
+                return SourceNilStatus::Conditional(state.unknown_test());
+            };
+            *budget = next;
+            let yes_guard = super::layers::extended(guard, decision, true);
+            let yes_active = state.heap.arena.conjoin_edge(
+                active,
+                &super::DecisionEdge {
+                    test: Rc::clone(decision),
+                    taken: true,
+                },
+            );
+            let no_guard = super::layers::extended(guard, decision, false);
+            let no_active = state.heap.arena.conjoin_edge(
+                active,
+                &super::DecisionEdge {
+                    test: Rc::clone(decision),
+                    taken: false,
+                },
+            );
+            let yes_status = value_nil_map_status(yes, state, &yes_guard, &yes_active, budget);
+            let no_status = value_nil_map_status(no, state, &no_guard, &no_active, budget);
+            match (yes_status, no_status) {
+                (SourceNilStatus::Aborts, other) | (other, SourceNilStatus::Aborts) => other,
+                (SourceNilStatus::AlwaysNil, SourceNilStatus::AlwaysNil) => {
+                    SourceNilStatus::AlwaysNil
+                }
+                (SourceNilStatus::NeverNil, SourceNilStatus::NeverNil) => SourceNilStatus::NeverNil,
+                (yes_status, no_status) => {
+                    let status_test = |status| match status {
+                        SourceNilStatus::AlwaysNil => state.constant_test(true),
+                        SourceNilStatus::NeverNil | SourceNilStatus::Aborts => {
+                            state.constant_test(false)
+                        }
+                        SourceNilStatus::Conditional(test) => test,
+                    };
+                    let chosen = state.heap.arena.choose_test(
+                        Rc::clone(decision),
+                        status_test(yes_status),
+                        status_test(no_status),
+                    );
+                    match chosen.constant_outcome() {
+                        Some(true) => SourceNilStatus::AlwaysNil,
+                        Some(false) => SourceNilStatus::NeverNil,
+                        None => SourceNilStatus::Conditional(chosen),
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn merge_sources_into_destination(
+    destination: &Value,
+    call: &MergeCall<'_>,
+    state: &mut State,
+    guard: &super::layers::Outcomes,
+) -> Value {
+    let (destination, target) = if let Some(target) = state.map_target(destination) {
+        (destination.clone(), target)
+    } else if let Some((materialized, target)) = materialize_merge_destination(destination, state) {
         (materialized, target)
     } else {
         // Mergo writes only the destination, but nested source maps alias into the result.
         let lost = lost!(flat Merge);
         let aliases =
-            widen_merge_target(&destination, call.sources, call.all_arguments, state, lost);
+            widen_merge_target(destination, call.sources, call.all_arguments, state, lost);
         return Value::with_influences(
             Value::leaf(Datum::Unknown(super::UnknownValue {
                 types: super::TypeCoverage::Unresolved,
@@ -6457,8 +6942,9 @@ fn merge_destination(
             continue;
         }
         // A source sharing the destination's object would be walked while it changes.
-        let shared = value_mentions_target(&consumed_source, &target, state);
-        if shared || !state.merge_into(&target, &consumed_source, call.overwrite, 0, guard) {
+        if value_mentions_target(&consumed_source, &target, state)
+            || !state.merge_into(&target, &consumed_source, call.overwrite, 0, guard)
+        {
             // Mergo writes only the destination; nested source maps still alias into it.
             let mut combined = call.all_arguments.to_vec();
             combined.push(destination.clone());
@@ -7206,7 +7692,12 @@ fn reach_object(
                     bounded = false;
                     pending.items.extend(children());
                 }
-                Remainder::Closed | Remainder::Open => {}
+                Remainder::Closed
+                | Remainder::Open
+                | Remainder::Decoded {
+                    decoder: _,
+                    source: _,
+                } => {}
             }
             let mut select_fields: Vec<&Field> = Vec::new();
             let mut has_select = false;
@@ -7304,6 +7795,42 @@ fn known_non_sequence(value: &Value, state: &State) -> bool {
         | GoType::Map => true,
         GoType::Slice | GoType::Unknown => false,
     }
+}
+
+fn unknown_decoded_from(
+    decoder: Decoder,
+    function: &str,
+    source: &super::FrozenValue,
+    influences: BTreeSet<helm_schema_core::ValuesPath>,
+    state: &mut State,
+) -> Value {
+    let remainder = || Remainder::Decoded {
+        decoder,
+        source: Rc::new(source.clone()),
+    };
+    if function == "fromYaml" {
+        let map = state.heap.map(remainder());
+        return Value::with_influences(map, influences, lost!(flat Decode));
+    }
+    if function == "fromJson" {
+        let nil = Value::with_influences(
+            Value::leaf(Datum::Map {
+                view: MapType::Interface,
+                target: None,
+            }),
+            influences.clone(),
+            lost!(flat Decode),
+        );
+        let map =
+            Value::with_influences(state.heap.map(remainder()), influences, lost!(flat Decode));
+        let decision = state.heap.arena.decision(
+            helm_schema_core::Predicate::False,
+            helm_schema_core::Predicate::False,
+            super::Coverage::Partial,
+        );
+        return Value::select(decision, nil, map);
+    }
+    unknown_decoded(function, influences, state)
 }
 
 pub(super) fn unknown_decoded(
