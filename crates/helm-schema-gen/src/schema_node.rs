@@ -108,6 +108,12 @@ pub(crate) struct SchemaKeywords {
     pub(crate) extra_keywords: BTreeMap<String, Value>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SchemaEncoding {
+    Internal,
+    Emitted,
+}
+
 impl SchemaKeywords {
     fn runtime_types(&self, mut types: BTreeSet<JsonSchemaType>) -> BTreeSet<JsonSchemaType> {
         if let Some(schema_type) = &self.schema_type {
@@ -278,7 +284,7 @@ impl SchemaNode {
                     items.visit_foreign_values(visit);
                 }
             }
-            Self::Typed(schema) => visit(&schema.clone().into_value()),
+            Self::Typed(schema) => visit(&schema.clone().encode(SchemaEncoding::Internal)),
             Self::Foreign(value) => visit(value),
         }
     }
@@ -872,6 +878,14 @@ impl SchemaNode {
     }
 
     pub(crate) fn into_value(self) -> Value {
+        self.encode(SchemaEncoding::Internal)
+    }
+
+    pub(crate) fn into_emitted_value(self) -> Value {
+        self.encode(SchemaEncoding::Emitted)
+    }
+
+    fn encode(self, encoding: SchemaEncoding) -> Value {
         match self {
             Self::Empty => Value::Object(Map::new()),
             Self::Object {
@@ -895,7 +909,7 @@ impl SchemaNode {
                         Value::Object(
                             properties
                                 .into_iter()
-                                .map(|(key, value)| (key, value.into_value()))
+                                .map(|(key, value)| (key, value.encode(encoding)))
                                 .collect(),
                         ),
                     );
@@ -907,10 +921,17 @@ impl SchemaNode {
                     );
                 }
                 if let Some(additional_properties) = additional_properties {
-                    object.insert(
-                        "additionalProperties".to_string(),
-                        additional_properties.into_value(),
-                    );
+                    let bare_host = object.is_empty()
+                        && min_properties.is_none()
+                        && max_properties.is_none()
+                        && all_of.is_empty()
+                        && additional_properties.is_empty_schema();
+                    if encoding == SchemaEncoding::Internal || !bare_host {
+                        object.insert(
+                            "additionalProperties".to_string(),
+                            additional_properties.encode(encoding),
+                        );
+                    }
                 }
                 if let Some(min_properties) = min_properties {
                     object.insert(
@@ -927,7 +948,12 @@ impl SchemaNode {
                 if !all_of.is_empty() {
                     object.insert(
                         "allOf".to_string(),
-                        Value::Array(all_of.into_iter().map(Self::into_value).collect()),
+                        Value::Array(
+                            all_of
+                                .into_iter()
+                                .map(|schema| schema.encode(encoding))
+                                .collect(),
+                        ),
                     );
                 }
                 Value::Object(object)
@@ -940,7 +966,7 @@ impl SchemaNode {
                 if let Some(items) = items
                     && !matches!(items.as_ref(), Self::Foreign(Value::Null))
                 {
-                    object.insert("items".to_string(), items.into_value());
+                    object.insert("items".to_string(), items.encode(encoding));
                 }
                 if let Some(min_items) = min_items {
                     object.insert(
@@ -950,7 +976,7 @@ impl SchemaNode {
                 }
                 Value::Object(object)
             }
-            Self::Typed(schema) => schema.into_value(),
+            Self::Typed(schema) => schema.encode(encoding),
             Self::Foreign(value) => value,
         }
     }
@@ -964,10 +990,10 @@ impl TypedSchemaNode {
         }
     }
 
-    fn into_value(self) -> Value {
+    fn encode(self, encoding: SchemaEncoding) -> Value {
         match self {
             Self::Boolean(value) => Value::Bool(value),
-            Self::Keywords(keywords) => keywords.into_value(),
+            Self::Keywords(keywords) => keywords.encode(encoding),
         }
     }
 }
@@ -1128,7 +1154,21 @@ impl SchemaKeywords {
                     .is_some_and(|schema| schema.path_exists(tail)))
     }
 
-    fn into_value(self) -> Value {
+    fn encode(mut self, encoding: SchemaEncoding) -> Value {
+        // An empty openness marker carries a host through tree construction.
+        // On its own it asserts nothing in the output schema.
+        if encoding == SchemaEncoding::Emitted
+            && self
+                .additional_properties
+                .as_deref()
+                .is_some_and(SchemaNode::is_empty_schema)
+        {
+            let openness = self.additional_properties.take();
+            if self.is_empty_schema() {
+                return Value::Object(Map::new());
+            }
+            self.additional_properties = openness;
+        }
         let mut object = if self.extra_keywords.is_empty() {
             Map::new()
         } else {
@@ -1145,7 +1185,7 @@ impl SchemaKeywords {
                 Value::Object(
                     properties
                         .into_iter()
-                        .map(|(key, value)| (key, value.into_value()))
+                        .map(|(key, value)| (key, value.encode(encoding)))
                         .collect(),
                 ),
             );
@@ -1160,15 +1200,16 @@ impl SchemaKeywords {
             &mut object,
             "additionalProperties",
             self.additional_properties,
+            encoding,
         );
-        insert_schema_keyword(&mut object, "items", self.items);
-        insert_schema_array_keyword(&mut object, "allOf", self.all_of);
-        insert_schema_array_keyword(&mut object, "anyOf", self.any_of);
-        insert_schema_array_keyword(&mut object, "oneOf", self.one_of);
-        insert_schema_keyword(&mut object, "not", self.not);
-        insert_schema_keyword(&mut object, "if", self.if_schema);
-        insert_schema_keyword(&mut object, "then", self.then_schema);
-        insert_schema_keyword(&mut object, "else", self.else_schema);
+        insert_schema_keyword(&mut object, "items", self.items, encoding);
+        insert_schema_array_keyword(&mut object, "allOf", self.all_of, encoding);
+        insert_schema_array_keyword(&mut object, "anyOf", self.any_of, encoding);
+        insert_schema_array_keyword(&mut object, "oneOf", self.one_of, encoding);
+        insert_schema_keyword(&mut object, "not", self.not, encoding);
+        insert_schema_keyword(&mut object, "if", self.if_schema, encoding);
+        insert_schema_keyword(&mut object, "then", self.then_schema, encoding);
+        insert_schema_keyword(&mut object, "else", self.else_schema, encoding);
         insert_u64_keyword(&mut object, "minProperties", self.min_properties);
         insert_u64_keyword(&mut object, "maxProperties", self.max_properties);
         insert_u64_keyword(&mut object, "minItems", self.min_items);
@@ -1292,9 +1333,10 @@ fn insert_schema_keyword(
     object: &mut Map<String, Value>,
     key: &str,
     schema: Option<Box<SchemaNode>>,
+    encoding: SchemaEncoding,
 ) {
     if let Some(schema) = schema {
-        object.insert(key.to_string(), schema.into_value());
+        object.insert(key.to_string(), schema.encode(encoding));
     }
 }
 
@@ -1302,11 +1344,17 @@ fn insert_schema_array_keyword(
     object: &mut Map<String, Value>,
     key: &str,
     schemas: Option<Vec<SchemaNode>>,
+    encoding: SchemaEncoding,
 ) {
     if let Some(schemas) = schemas {
         object.insert(
             key.to_string(),
-            Value::Array(schemas.into_iter().map(SchemaNode::into_value).collect()),
+            Value::Array(
+                schemas
+                    .into_iter()
+                    .map(|schema| schema.encode(encoding))
+                    .collect(),
+            ),
         );
     }
 }

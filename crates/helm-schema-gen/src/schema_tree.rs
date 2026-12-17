@@ -217,6 +217,10 @@ impl SchemaDocument {
     pub(crate) fn into_value(self) -> Value {
         self.root.into_value()
     }
+
+    pub(crate) fn into_emitted_value(self) -> Value {
+        self.root.into_emitted_value()
+    }
 }
 
 fn conjoin_literal_path_schema(node: &mut SchemaNode, path: &[String], schema: SchemaNode) {

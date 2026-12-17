@@ -679,7 +679,7 @@ impl<'signals> LoweredEmissionPlan<'signals> {
             condition_definitions,
             definition_origins,
         } = projected;
-        let mut schema = document.into_value();
+        let mut schema = document.into_emitted_value();
         if let Some(declared_defaults) = known_json_projection(&self.documents.input_defaults)
             && declared_defaults.is_object()
         {

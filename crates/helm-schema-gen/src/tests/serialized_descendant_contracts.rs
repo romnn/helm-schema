@@ -33,7 +33,7 @@ fn serialization_only_schema() -> Value {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "additionalProperties": false,
-        "properties": { "global": {}, "image": { "additionalProperties": {} } }
+        "properties": { "global": {}, "image": {} }
     })
 }
 
