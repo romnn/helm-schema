@@ -2193,6 +2193,86 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1nameOverride@5"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster+cluster.namespace+cluster.namespace:t+cluster.namespace=false+3more"
+          },
+          {
+            "properties": {
+              "nameOverride": {
+                "pattern": "^[\\x00-\\x7f]{0,63}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "nameOverride"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride@5"
+          },
+          {
+            "not": {
+              "properties": {
+                "nameOverride": {
+                  "pattern": "-$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "nameOverride"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1string;pattern-r-n"
+              },
+              {
+                "$ref": "#/definitions/values~1string@2"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-a-za-z0-9-t"
+              },
+              {
+                "$ref": "#/definitions/values~1object"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-null-null-null"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/values~1string@3"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "$ref": "#/definitions/constrains~1group-26"
           }
         ]
@@ -4814,7 +4894,7 @@
                                         "$ref": "#/definitions/values~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object+1more@2"
                                       },
                                       "propertyNames": {
-                                        "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
+                                        "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
                                       },
                                       "type": "object"
                                     }
@@ -4839,7 +4919,7 @@
                               ]
                             },
                             "propertyNames": {
-                              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
+                              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
                             },
                             "type": "object"
                           }
@@ -4967,7 +5047,7 @@
                                   ]
                                 },
                                 "propertyNames": {
-                                  "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
+                                  "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
                                 },
                                 "type": "object"
                               }
@@ -12887,86 +12967,6 @@
         "properties": {
           "rollingUpdateMaxUnavailable": {
             "$ref": "#/definitions/values~1not~1array"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1nameOverride@5"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster+cluster.namespace+cluster.namespace:t+cluster.namespace=false+3more"
-          },
-          {
-            "properties": {
-              "nameOverride": {
-                "pattern": "^[\\x00-\\x7f]{0,63}$",
-                "type": "string"
-              }
-            },
-            "required": [
-              "nameOverride"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride@5"
-          },
-          {
-            "not": {
-              "properties": {
-                "nameOverride": {
-                  "pattern": "-$",
-                  "type": "string"
-                }
-              },
-              "required": [
-                "nameOverride"
-              ],
-              "type": "object"
-            }
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/values~1string@2"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-a-za-z0-9-t"
-              },
-              {
-                "$ref": "#/definitions/values~1object"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-null-null-null"
-              },
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/definitions/values~1string@3"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              }
-            ]
           }
         }
       }
@@ -29381,10 +29381,10 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
             }
           ],
           "minItems": 2,
@@ -29394,7 +29394,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
             }
           ],
           "minItems": 1,
@@ -29407,13 +29407,13 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
             }
           ],
           "minItems": 3,
@@ -29423,16 +29423,16 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
             }
           ],
           "minItems": 4,
@@ -29511,21 +29511,21 @@
     "constrains/schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more/anyOf/string;pattern-x09-x": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1string;pattern-x09-x@2"
         }
       ]
     },
     "constrains/schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more/anyOf/string;pattern-x09-x@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1string;pattern-x09-x"
         }
       ]
     },
     "constrains/schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more/anyOf/string;pattern-x09-x@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1string;pattern-x09-x@2"
+          "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1string;pattern-x09-x@3"
         }
       ]
     },
@@ -29549,7 +29549,7 @@
     },
     "constrains/schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more/array@4": {
       "items": {
-        "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
+        "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
       },
       "type": "array"
     },
@@ -31341,7 +31341,7 @@
             "anyOf": [
               false,
               {
-                "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
+                "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
               }
             ]
           },
@@ -31381,7 +31381,7 @@
                 "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
               },
               {
-                "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
+                "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
               }
             ]
           },
@@ -31401,7 +31401,7 @@
                 "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
               },
               {
-                "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
+                "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
               }
             ]
           },
@@ -31421,7 +31421,7 @@
                 "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
               },
               {
-                "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
+                "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
               }
             ]
           },
@@ -31441,7 +31441,7 @@
                 "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
               },
               {
-                "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
+                "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
               }
             ]
           },
@@ -31485,7 +31485,7 @@
             "$ref": "#/definitions/values~1anyOf~1anyOf~1null,boolean,number+string;pattern-x09-x+false"
           },
           "propertyNames": {
-            "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
+            "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
           },
           "type": "object"
         }
@@ -31597,7 +31597,7 @@
                 "$ref": "#/definitions/values~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object+1more"
               },
               "propertyNames": {
-                "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
+                "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x"
               },
               "type": "object"
             }
@@ -31880,10 +31880,10 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
@@ -31896,10 +31896,10 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
@@ -31913,13 +31913,13 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
@@ -31932,13 +31932,13 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
@@ -31976,7 +31976,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
@@ -31990,7 +31990,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
@@ -32013,10 +32013,10 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
@@ -32030,10 +32030,10 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
@@ -32046,7 +32046,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
@@ -32060,7 +32060,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
@@ -32097,13 +32097,13 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
@@ -32116,13 +32116,13 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
@@ -32151,7 +32151,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
@@ -32164,7 +32164,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
@@ -32178,10 +32178,10 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
@@ -32194,10 +32194,10 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
@@ -32211,13 +32211,13 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
@@ -32230,13 +32230,13 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
@@ -32286,13 +32286,13 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
@@ -32306,10 +32306,10 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
@@ -32323,13 +32323,13 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
@@ -32342,7 +32342,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
@@ -32356,10 +32356,10 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
@@ -32383,7 +32383,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
@@ -32808,10 +32808,10 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@9"
@@ -32824,13 +32824,13 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@9"
@@ -32853,7 +32853,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@2"
+              "$ref": "#/definitions/constrains~1schedulerName+schedulerName:t+schedulerName=false+schedulerName=null+1more~1anyOf~1string;pattern-x09-x@3"
             },
             {
               "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@9"

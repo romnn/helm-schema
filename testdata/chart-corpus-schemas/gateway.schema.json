@@ -429,6 +429,100 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1networkGateway:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1networkGatewayPorts+networkGatewayPorts=null@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+networkGatewayPorts+service+service=null"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-istiod+networkGatewayPorts.tls-istiod=null"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1networkGateway+networkGateway=null@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1labels+labels=null@4"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service.type=None@2"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-istiod+networkGatewayPorts.tls-istiod=null"
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "networkGatewayPorts": {
+            "additionalProperties": {},
+            "properties": {
+              "tls-istiod": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1networkGateway:t@2"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1networkGatewayPorts.tls+networkGatewayPorts.tls=null"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1networkGatewayPorts+networkGatewayPorts=null@2"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1networkGatewayPorts.tls+networkGatewayPorts.tls=null"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+networkGatewayPorts+service+service=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1networkGateway+networkGateway=null@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1labels+labels=null@4"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service.type=None@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "networkGatewayPorts": {
+            "additionalProperties": {},
+            "properties": {
+              "tls": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -1490,10 +1584,10 @@
                                   "else": {
                                     "anyOf": [
                                       {
-                                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+global+global.networkPolicy+6more"
+                                        "$ref": "#/definitions/constrains~1global+global.profile+global.profile=null+global=null"
                                       },
                                       {
-                                        "$ref": "#/definitions/constrains~1global+global.profile+global.profile=null+global=null"
+                                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+global+global.networkPolicy+6more"
                                       }
                                     ]
                                   },
@@ -1504,13 +1598,13 @@
                                     "else": {
                                       "anyOf": [
                                         {
-                                          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+global+global.networkPolicy+6more"
+                                          "$ref": "#/definitions/when~1global+global=null~1then~1profile+profile=null~1else~1any"
                                         },
                                         {
                                           "$ref": "#/definitions/constrains~1global+global=null+profile+profile=null@3"
                                         },
                                         {
-                                          "$ref": "#/definitions/when~1global+global=null~1then~1profile+profile=null~1else~1any"
+                                          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+global+global.networkPolicy+6more"
                                         }
                                       ]
                                     },
@@ -1521,6 +1615,12 @@
                                       "else": {
                                         "anyOf": [
                                           {
+                                            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+global+global.networkPolicy+4more"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1global+global=null+profile+profile=null"
+                                          },
+                                          {
                                             "$ref": "#/definitions/constrains~1global+global=null+profile+profile=null@2"
                                           },
                                           {
@@ -1528,12 +1628,6 @@
                                           },
                                           {
                                             "$ref": "#/definitions/constrains~1global+global=null+platform+platform=null@2"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+global+global.networkPolicy+4more"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1global+global=null+profile+profile=null"
                                           },
                                           {
                                             "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling=null+kind+kind=null+labels+26more"
@@ -1550,10 +1644,10 @@
                                         "else": {
                                           "anyOf": [
                                             {
-                                              "$ref": "#/definitions/when~1platform+platform=null~1then~1platform~1else~1platform"
+                                              "$ref": "#/definitions/when~1profile+profile=null~1then~1profile~1else~1profile"
                                             },
                                             {
-                                              "$ref": "#/definitions/when~1profile+profile=null~1then~1profile~1else~1profile"
+                                              "$ref": "#/definitions/when~1platform+platform=null~1then~1platform~1else~1platform"
                                             },
                                             {
                                               "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+global+global.networkPolicy+4more@2"
@@ -1630,10 +1724,10 @@
                                                       "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+12more"
                                                     },
                                                     {
-                                                      "$ref": "#/definitions/when~1platform+platform=null~1then~1platform~1else~1platform"
+                                                      "$ref": "#/definitions/when~1profile+profile=null~1then~1profile~1else~1profile"
                                                     },
                                                     {
-                                                      "$ref": "#/definitions/when~1profile+profile=null~1then~1profile~1else~1profile"
+                                                      "$ref": "#/definitions/when~1platform+platform=null~1then~1platform~1else~1platform"
                                                     },
                                                     {
                                                       "$ref": "#/definitions/when~1compatibilityVersion+compatibilityVersion=null~1then~1compatibilityVersion~1else~1compatibilityVersion"
@@ -1642,10 +1736,10 @@
                                                       "$ref": "#/definitions/when~1networkGatewayPorts.tls-istiod+networkGatewayPorts.tls-istiod=null~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1any"
                                                     },
                                                     {
-                                                      "$ref": "#/definitions/when~1networkGatewayPorts.tls-webhook=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls-webhook+networkGatewayPorts.tls-webhook=null"
+                                                      "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more"
                                                     },
                                                     {
-                                                      "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more"
+                                                      "$ref": "#/definitions/when~1networkGatewayPorts.tls-webhook=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls-webhook+networkGatewayPorts.tls-webhook=null"
                                                     }
                                                   ]
                                                 },
@@ -1661,19 +1755,19 @@
                                                             "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+12more"
                                                           },
                                                           {
-                                                            "$ref": "#/definitions/when~1platform+platform=null~1then~1platform~1else~1platform"
+                                                            "$ref": "#/definitions/when~1profile+profile=null~1then~1profile~1else~1profile"
                                                           },
                                                           {
-                                                            "$ref": "#/definitions/when~1profile+profile=null~1then~1profile~1else~1profile"
+                                                            "$ref": "#/definitions/when~1platform+platform=null~1then~1platform~1else~1platform"
                                                           },
                                                           {
                                                             "$ref": "#/definitions/when~1compatibilityVersion+compatibilityVersion=null~1then~1compatibilityVersion~1else~1compatibilityVersion"
                                                           },
                                                           {
-                                                            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+8more"
+                                                            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more"
                                                           },
                                                           {
-                                                            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more"
+                                                            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+8more"
                                                           }
                                                         ]
                                                       },
@@ -1971,6 +2065,9 @@
             "else": {
               "anyOf": [
                 {
+                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+networkGateway:t+25more"
+                },
+                {
                   "allOf": [
                     {
                       "$ref": "#/definitions/constrains~1compatibilityVersion:t@2"
@@ -1979,9 +2076,6 @@
                       "$ref": "#/definitions/when~1compatibilityVersion+compatibilityVersion=null~1then~1compatibilityVersion~1else~1compatibilityVersion"
                     }
                   ]
-                },
-                {
-                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+networkGateway:t+25more"
                 },
                 {
                   "$ref": "#/definitions/constrains~1defaults:t"
@@ -2197,57 +2291,7 @@
                 "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
               },
               {
-                "$ref": "#/definitions/constrains~1rbac+rbac=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbac.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbac+rbac=null@2"
-              },
-              {
-                "properties": {
-                  "rbac": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "rbac"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1labels+labels=null@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-              },
-              {
-                "$ref": "#/definitions/constrains~1labels+labels=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources+resources=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-              },
-              {
-                "$ref": "#/definitions/constrains~1labels+labels=null@3"
+                "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null"
               }
             ]
           },
@@ -2300,7 +2344,20 @@
                 "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
               },
               {
-                "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null"
+                "$ref": "#/definitions/constrains~1labels+labels=null@3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
+              },
+              {
+                "$ref": "#/definitions/constrains~1labels+labels=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources+resources=null"
               }
             ]
           },
@@ -2518,16 +2575,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null@3"
-              },
-              {
                 "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service+service=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service+service.type=None"
               },
               {
                 "not": {
@@ -2540,6 +2588,9 @@
                     },
                     {
                       "$ref": "#/definitions/constrains~1service.type=null"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1service@2"
                     },
                     {
                       "$ref": "#/definitions/constrains~1service.type@3"
@@ -2677,128 +2728,43 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service+service=null@3"
+                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
               },
               {
-                "not": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@4"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1service.type@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1service.type=null"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1service@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1service.type@3"
-                    }
-                  ]
-                }
+                "$ref": "#/definitions/constrains~1rbac+rbac=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac+rbac=null@2"
+              },
+              {
+                "properties": {
+                  "rbac": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "rbac"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1labels+labels=null@3"
               }
             ]
           }
         ]
       },
       "then": false
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1networkGateway:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1networkGatewayPorts+networkGatewayPorts=null@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+networkGatewayPorts+service+service=null"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-istiod+networkGatewayPorts.tls-istiod=null"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1networkGateway+networkGateway=null@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1labels+labels=null@4"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service.type=None@2"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-istiod+networkGatewayPorts.tls-istiod=null"
-            }
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "networkGatewayPorts": {
-            "additionalProperties": {},
-            "properties": {
-              "tls-istiod": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1networkGateway:t@2"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1networkGatewayPorts.tls+networkGatewayPorts.tls=null"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1networkGatewayPorts+networkGatewayPorts=null@2"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1networkGatewayPorts.tls+networkGatewayPorts.tls=null"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+networkGatewayPorts+service+service=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1networkGateway+networkGateway=null@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1labels+labels=null@4"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service.type=None@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "networkGatewayPorts": {
-            "additionalProperties": {},
-            "properties": {
-              "tls": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
     },
     {
       "if": {
@@ -3111,25 +3077,25 @@
           "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling=null+kind+kind=null+labels+10more"
         },
         {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more@2"
-        },
-        {
           "$ref": "#/definitions/when~1compatibilityVersion+compatibilityVersion=null~1then~1compatibilityVersion~1else~1compatibilityVersion"
         },
         {
           "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+5more@3"
         },
         {
-          "$ref": "#/definitions/when~1networkGatewayPorts.status-port=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.status-port+networkGatewayPorts.status-port=null"
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more@2"
         },
         {
-          "$ref": "#/definitions/when~1networkGatewayPorts.tls-webhook=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls-webhook+networkGatewayPorts.tls-webhook=null"
+          "$ref": "#/definitions/when~1networkGatewayPorts.status-port=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.status-port+networkGatewayPorts.status-port=null"
         },
         {
           "$ref": "#/definitions/when~1networkGatewayPorts.tls-istiod=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls-istiod+networkGatewayPorts.tls-istiod=null"
         },
         {
           "$ref": "#/definitions/when~1networkGatewayPorts.tls=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls+networkGatewayPorts.tls=null"
+        },
+        {
+          "$ref": "#/definitions/when~1networkGatewayPorts.tls-webhook=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls-webhook+networkGatewayPorts.tls-webhook=null"
         }
       ]
     },
@@ -3167,13 +3133,13 @@
           "$ref": "#/definitions/when~1networkGatewayPorts.status-port=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.status-port+networkGatewayPorts.status-port=null"
         },
         {
-          "$ref": "#/definitions/when~1networkGatewayPorts.tls-webhook=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls-webhook+networkGatewayPorts.tls-webhook=null"
-        },
-        {
           "$ref": "#/definitions/when~1networkGatewayPorts.tls-istiod=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls-istiod+networkGatewayPorts.tls-istiod=null"
         },
         {
           "$ref": "#/definitions/when~1networkGatewayPorts.tls=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls+networkGatewayPorts.tls=null"
+        },
+        {
+          "$ref": "#/definitions/when~1networkGatewayPorts.tls-webhook=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls-webhook+networkGatewayPorts.tls-webhook=null"
         }
       ]
     },
@@ -3329,10 +3295,10 @@
     "constrains/_internal_defaults_do_not_set+global+global.networkPolicy+6more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1global+global=null+platform+platform=null@3"
+          "$ref": "#/definitions/when~1global+global=null~1then~1platform+platform=null~1else~1any"
         },
         {
-          "$ref": "#/definitions/when~1global+global=null~1then~1platform+platform=null~1else~1any"
+          "$ref": "#/definitions/constrains~1global+global=null+platform+platform=null@3"
         },
         {
           "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+global+global.networkPolicy+4more"
@@ -3482,6 +3448,12 @@
     "constrains/_internal_defaults_do_not_set+labels+labels=null+networkGateway+networkGateway:t+25more": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+service+service=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+service+service.clusterIP+3more@2"
+        },
+        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1networkGateway:t@2"
@@ -3490,12 +3462,6 @@
               "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more@2"
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+service+service=null"
-        },
-        {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+service+service.clusterIP+3more@2"
         },
         {
           "else": {
@@ -3530,7 +3496,7 @@
               "$ref": "#/definitions/constrains~1networkGateway:t@2"
             },
             {
-              "$ref": "#/definitions/when~1networkGatewayPorts.tls-webhook=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls-webhook+networkGatewayPorts.tls-webhook=null"
+              "$ref": "#/definitions/when~1networkGatewayPorts.tls-istiod=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls-istiod+networkGatewayPorts.tls-istiod=null"
             }
           ]
         },
@@ -3540,7 +3506,7 @@
               "$ref": "#/definitions/constrains~1networkGateway:t@2"
             },
             {
-              "$ref": "#/definitions/when~1networkGatewayPorts.tls-istiod=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls-istiod+networkGatewayPorts.tls-istiod=null"
+              "$ref": "#/definitions/when~1networkGatewayPorts.tls-webhook=''~1then~1_internal_defaults_do_not_set+labels+labels=null+networkGateway+6more~1else~1networkGatewayPorts.tls-webhook+networkGatewayPorts.tls-webhook=null"
             }
           ]
         },

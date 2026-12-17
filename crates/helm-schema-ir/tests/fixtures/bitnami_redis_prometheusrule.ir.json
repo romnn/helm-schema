@@ -657,6 +657,15 @@
     },
     {
       "condition": [
+        []
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": ""
+    },
+    {
+      "condition": [
         [
           {
             "path": "commonAnnotations",
@@ -1867,24 +1876,6 @@
       "kind": "WidenedRegion",
       "path": [],
       "resource": null,
-      "source_expr": "commonLabels"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "metrics.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "metrics.prometheusRule.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedRegion",
-      "path": [],
-      "resource": null,
       "source_expr": "commonLabels",
       "validity": "4986a9548ae6d5c9"
     },
@@ -1906,6 +1897,15 @@
       "resource": null,
       "source_expr": "commonLabels",
       "validity": "50ba43899feb673f"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels"
     },
     {
       "condition": [
@@ -2358,6 +2358,44 @@
             "path": "fullnameOverride",
             "pattern": "-$",
             "type": "not_matches_pattern"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonAnnotations",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "pattern": "template_free",
+                  "type": "matches_value"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "schema_type": "string",
+                  "type": "type_is"
+                }
+              ]
+            ],
+            "type": "any_of"
           },
           {
             "alternatives": [
@@ -3376,6 +3414,44 @@
               [
                 {
                   "path": "commonAnnotations",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "pattern": "template_free",
+                  "type": "matches_value"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "schema_type": "string",
+                  "type": "type_is"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonAnnotations",
                   "type": "absent"
                 }
               ],
@@ -3630,6 +3706,44 @@
               [
                 {
                   "path": "commonAnnotations",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "pattern": "template_free",
+                  "type": "matches_value"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "schema_type": "string",
+                  "type": "type_is"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonAnnotations",
                   "type": "absent"
                 }
               ],
@@ -3855,36 +3969,9 @@
             "type": "matches_pattern"
           },
           {
-            "alternatives": [
-              [
-                {
-                  "path": "metrics.prometheusRule.rules",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "metrics.prometheusRule.rules",
-                  "pattern": "template_free",
-                  "type": "matches_value"
-                }
-              ],
-              [
-                {
-                  "path": "metrics.prometheusRule.rules",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ],
-              [
-                {
-                  "path": "metrics.prometheusRule.rules",
-                  "schema_type": "string",
-                  "type": "type_is"
-                }
-              ]
-            ],
-            "type": "any_of"
+            "path": "metrics.prometheusRule.rules",
+            "pattern": "template_free",
+            "type": "matches_value"
           },
           {
             "path": "commonAnnotations",
@@ -3925,7 +4012,18 @@
             "type": "matches_pattern"
           },
           {
+            "path": "metrics.prometheusRule.rules",
+            "pattern": "template_free",
+            "type": "matches_value"
+          },
+          {
             "alternatives": [
+              [
+                {
+                  "path": "commonAnnotations",
+                  "type": "not"
+                }
+              ],
               [
                 {
                   "path": "commonAnnotations",
@@ -3960,27 +4058,27 @@
             "alternatives": [
               [
                 {
-                  "path": "metrics.prometheusRule.rules",
+                  "path": "commonAnnotations",
                   "type": "absent"
                 }
               ],
               [
                 {
-                  "path": "metrics.prometheusRule.rules",
+                  "path": "commonAnnotations",
                   "pattern": "template_free",
                   "type": "matches_value"
                 }
               ],
               [
                 {
-                  "path": "metrics.prometheusRule.rules",
+                  "path": "commonAnnotations",
                   "pattern": "template_action_free",
                   "type": "matches_value"
                 }
               ],
               [
                 {
-                  "path": "metrics.prometheusRule.rules",
+                  "path": "commonAnnotations",
                   "schema_type": "string",
                   "type": "type_is"
                 }
@@ -4145,6 +4243,44 @@
             "pattern": "^(?:[\\x30-\\x39\\x41-\\x5a\\x61-\\x7a](?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e])*)$",
             "templated": false,
             "type": "matches_pattern"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonAnnotations",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "pattern": "template_free",
+                  "type": "matches_value"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "schema_type": "string",
+                  "type": "type_is"
+                }
+              ]
+            ],
+            "type": "any_of"
           },
           {
             "alternatives": [
@@ -4366,6 +4502,44 @@
             "pattern": "^(?:[\\x30-\\x39\\x41-\\x5a\\x61-\\x7a](?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e])*)$",
             "templated": false,
             "type": "matches_pattern"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonAnnotations",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "pattern": "template_free",
+                  "type": "matches_value"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "schema_type": "string",
+                  "type": "type_is"
+                }
+              ]
+            ],
+            "type": "any_of"
           },
           {
             "alternatives": [
@@ -4935,24 +5109,6 @@
           {
             "path": "metrics.prometheusRule.enabled",
             "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedRegion",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "metrics.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "metrics.prometheusRule.enabled",
-            "type": "truthy"
           },
           {
             "path": "fullnameOverride",
@@ -5003,6 +5159,15 @@
       "resource": null,
       "source_expr": "nameOverride",
       "validity": "50ba43899feb673f"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride"
     },
     {
       "condition": [
