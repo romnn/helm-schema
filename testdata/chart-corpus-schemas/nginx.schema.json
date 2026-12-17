@@ -14776,6 +14776,23 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1global.compatibility.openshift:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+autoscaling+backendTLSPolicy+backendTLSPolicy.annotations+100more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+autoscaling+backendTLSPolicy+backendTLSPolicy.annotations+101more"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1affinity+autoscaling+backendTLSPolicy+backendTLSPolicy.annotations+100more@38"
               },
               {
@@ -14803,23 +14820,6 @@
                     }
                   }
                 }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global.compatibility.openshift:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+autoscaling+backendTLSPolicy+backendTLSPolicy.annotations+100more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+autoscaling+backendTLSPolicy+backendTLSPolicy.annotations+101more"
-                  }
-                ]
               }
             ]
           },
@@ -29461,399 +29461,6 @@
         {
           "allOf": [
             {
-              "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1backendTLSPolicy.enabled:t+httpRoute.extraRules+httpRoute.filters+tls"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@4"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@5"
-                                }
-                              ]
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute.hostnames"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@4"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@5"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@3"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+3more"
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1httpRoute.parentRefs:t"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions+2more"
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@4"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions+2more"
-                                },
-                                {}
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute.hostnames+httpRoute.parentRefs+httpRoute.parentRefs:t@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.parentRefs+1more"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+1more"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute.hostnames@7"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions+2more"
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@5"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute.parentRefs+httpRoute.parentRefs:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.matches+1more"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.hostnames:helm-no-template-actions@5"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1httpRoute.hostnames+httpRoute.matches@2"
-                                    },
-                                    {
-                                      "not": {
-                                        "$ref": "#/definitions/constrains~1httpRoute.parentRefs+httpRoute.parentRefs:t"
-                                      }
-                                    }
-                                  ]
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.parentRefs+2more"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1httpRoute.matches"
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions@2"
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions+4more"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@2"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1httpRoute.hostnames+httpRoute.matches"
-                                    },
-                                    {
-                                      "anyOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions+1more@2"
-                                        },
-                                        {
-                                          "allOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions@2"
-                                            },
-                                            {
-                                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.matches+httpRoute.matches:helm-no-template-actions@4"
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.hostnames+httpRoute.matches+1more"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute.hostnames@7"
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1httpRoute.hostnames"
-                                    },
-                                    {
-                                      "not": {
-                                        "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.hostnames:helm-no-template-actions@3"
-                                      }
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1backendTLSPolicy.enabled:t+httpRoute.extraRules+httpRoute.filters+tls@2"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute.hostnames@7"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more"
-                                }
-                              ]
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@2"
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+3more"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@3"
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1httpRoute.hostnames"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1backendTLSPolicy.enabled:t+httpRoute+httpRoute.extraRules+httpRoute.hostnames+2more"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1backendTLSPolicy.enabled:t+httpRoute+httpRoute.extraRules+3more"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute.hostnames@7"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@6"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute.hostnames+httpRoute.parentRefs+httpRoute.parentRefs:t@3"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@3"
-                                    },
-                                    {
-                                      "not": {
-                                        "$ref": "#/definitions/constrains~1httpRoute+httpRoute.parentRefs+httpRoute.parentRefs:helm-no-template-actions@3"
-                                      }
-                                    }
-                                  ]
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.parentRefs+1more"
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@6"
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1httpRoute.parentRefs:t"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@3"
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1backendTLSPolicy.enabled:t+httpRoute.extraRules+tls"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+3more"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute.parentRefs+httpRoute.parentRefs:t@3"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@4"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@6"
-                                },
-                                {}
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute.parentRefs:t"
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1httpRoute.enabled:t+httpRoute.extraRules"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+1more@2"
             },
             {
@@ -30085,14 +29692,14 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1backendTLSPolicy.enabled:t+httpRoute+httpRoute.extraRules+tls@2"
+              "$ref": "#/definitions/constrains~1httpRoute.enabled:t+httpRoute.extraRules"
             },
             {
               "anyOf": [
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1httpRoute.filters"
+                      "$ref": "#/definitions/constrains~1backendTLSPolicy.enabled:t+httpRoute.extraRules+httpRoute.filters+tls"
                     },
                     {
                       "anyOf": [
@@ -30101,29 +29708,102 @@
                             {
                               "anyOf": [
                                 {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.hostnames+httpRoute.matches+1more@2"
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@4"
                                 },
                                 {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions@2"
-                                    },
-                                    {
-                                      "anyOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1httpRoute.hostnames@7"
-                                        },
-                                        {
-                                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@2"
-                                        }
-                                      ]
-                                    }
-                                  ]
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@5"
                                 }
                               ]
                             },
                             {
+                              "$ref": "#/definitions/constrains~1httpRoute.hostnames"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@4"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@5"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
                               "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@2"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.hostnames+httpRoute.matches+1more"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute.hostnames@7"
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1httpRoute.hostnames+httpRoute.matches"
+                                    },
+                                    {
+                                      "anyOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions+1more@2"
+                                        },
+                                        {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions@2"
+                                            },
+                                            {
+                                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.matches+httpRoute.matches:helm-no-template-actions@4"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1httpRoute.hostnames"
+                                    },
+                                    {
+                                      "not": {
+                                        "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.hostnames:helm-no-template-actions@3"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@3"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+3more"
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1httpRoute.parentRefs:t"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions+2more"
+                                    }
+                                  ]
+                                }
+                              ]
                             }
                           ]
                         },
@@ -30137,114 +29817,214 @@
                                 {
                                   "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@4"
                                 },
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions+2more"
+                                },
                                 {}
                               ]
                             }
                           ]
                         },
                         {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions+4more"
-                        },
-                        {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@4"
+                              "$ref": "#/definitions/constrains~1httpRoute.hostnames+httpRoute.parentRefs+httpRoute.parentRefs:t@3"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+1more"
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.parentRefs+1more"
                             }
                           ]
                         },
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@3"
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+1more"
                             },
                             {
                               "anyOf": [
                                 {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.parentRefs+2more@3"
+                                  "$ref": "#/definitions/constrains~1httpRoute.hostnames@7"
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+2more@2"
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions+2more"
                                 }
                               ]
                             }
                           ]
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1httpRoute.parentRefs+httpRoute.parentRefs:t"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.hostnames+httpRoute.matches+1more@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+3more"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1httpRoute.hostnames+httpRoute.parentRefs+httpRoute.parentRefs:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.parentRefs+2more@3"
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1httpRoute.parentRefs+httpRoute.parentRefs:t@3"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.matches+httpRoute.matches:helm-no-template-actions"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.hostnames+httpRoute.matches+1more@2"
                         },
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions@2"
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@5"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@2"
+                              "$ref": "#/definitions/constrains~1httpRoute.parentRefs+httpRoute.parentRefs:t"
                             }
                           ]
                         },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.matches+1more"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.hostnames:helm-no-template-actions@5"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1httpRoute.hostnames+httpRoute.matches@2"
+                                    },
+                                    {
+                                      "not": {
+                                        "$ref": "#/definitions/constrains~1httpRoute.parentRefs+httpRoute.parentRefs:t"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.parentRefs+2more"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1httpRoute.matches"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions@2"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions+4more"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1backendTLSPolicy.enabled:t+httpRoute.extraRules+httpRoute.filters+tls@2"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute.hostnames@7"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more"
+                                }
+                              ]
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@2"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+3more"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@3"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1httpRoute.hostnames"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1backendTLSPolicy.enabled:t+httpRoute+httpRoute.extraRules+httpRoute.hostnames+2more"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1backendTLSPolicy.enabled:t+httpRoute+httpRoute.extraRules+3more"
+                    },
+                    {
+                      "anyOf": [
                         {
                           "allOf": [
                             {
                               "$ref": "#/definitions/constrains~1httpRoute.hostnames@7"
                             },
                             {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@6"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute.hostnames+httpRoute.parentRefs+httpRoute.parentRefs:t@3"
+                            },
+                            {
                               "anyOf": [
                                 {
-                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions@2"
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@3"
+                                    },
+                                    {
+                                      "not": {
+                                        "$ref": "#/definitions/constrains~1httpRoute+httpRoute.parentRefs+httpRoute.parentRefs:helm-no-template-actions@3"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.parentRefs+1more"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@6"
                                 },
                                 {
                                   "allOf": [
                                     {
-                                      "$ref": "#/definitions/constrains~1httpRoute.filters"
+                                      "$ref": "#/definitions/constrains~1httpRoute.parentRefs:t"
                                     },
                                     {
-                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@5"
+                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@3"
                                     }
                                   ]
                                 }
@@ -30259,26 +30039,38 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1httpRoute.parentRefs:t"
+                      "$ref": "#/definitions/constrains~1backendTLSPolicy.enabled:t+httpRoute.extraRules+tls"
                     },
                     {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.hostnames+httpRoute.matches+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.matches+httpRoute.matches:helm-no-template-actions"
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+3more"
                         },
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions@2"
+                              "$ref": "#/definitions/constrains~1httpRoute.parentRefs+httpRoute.parentRefs:t@3"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@2"
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@4"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@6"
+                                },
+                                {}
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute.parentRefs:t"
                             }
                           ]
                         }
@@ -30405,6 +30197,214 @@
             },
             {
               "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@5"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1backendTLSPolicy.enabled:t+httpRoute+httpRoute.extraRules+tls@2"
+            },
+            {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1httpRoute.filters"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more@2"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.hostnames+httpRoute.matches+1more@2"
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions@2"
+                                    },
+                                    {
+                                      "anyOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1httpRoute.hostnames@7"
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@2"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+2more"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@4"
+                                },
+                                {}
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions+4more"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@4"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions+1more"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@3"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.parentRefs+2more@3"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+2more@2"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1httpRoute.parentRefs+httpRoute.parentRefs:t"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.hostnames+httpRoute.matches+1more@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+3more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1httpRoute.hostnames+httpRoute.parentRefs+httpRoute.parentRefs:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.parentRefs+2more@3"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1httpRoute.parentRefs:t"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.hostnames+httpRoute.matches+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.matches+httpRoute.matches:helm-no-template-actions"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@2"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1httpRoute.parentRefs+httpRoute.parentRefs:t@3"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.matches+httpRoute.matches:helm-no-template-actions"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.hostnames+httpRoute.matches+1more@2"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.matches+1more@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute.hostnames@7"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.extraRules+httpRoute.extraRules:helm-no-template-actions@2"
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1httpRoute.filters"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.filters+httpRoute.filters:helm-no-template-actions@5"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -37800,59 +37800,12 @@
     "constrains/commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t@6": {
       "anyOf": [
         {
-          "not": {
-            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t"
-          }
-        },
-        {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1commonAnnotations@3"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions@5"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1commonAnnotations"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1commonAnnotations@9"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1commonAnnotations@11"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1commonAnnotations@5"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions@5"
-              }
-            }
-          ]
-        },
-        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions@5"
             },
             {
               "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1commonAnnotations"
-                },
                 {
                   "allOf": [
                     {
@@ -37909,8 +37862,55 @@
                       ]
                     }
                   ]
+                },
+                {
+                  "$ref": "#/definitions/constrains~1commonAnnotations"
                 }
               ]
+            }
+          ]
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t"
+          }
+        },
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1commonAnnotations@3"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions@5"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1commonAnnotations"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1commonAnnotations@9"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1commonAnnotations@11"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1commonAnnotations@5"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions@5"
+              }
             }
           ]
         },
@@ -50636,6 +50636,74 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1httpRoute.hostnames@7"
+            },
+            {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.hostnames:helm-no-template-actions@3"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute.hostnames@5"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute.hostnames@4"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "properties": {
+                          "httpRoute": {
+                            "properties": {
+                              "hostnames": {
+                                "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1string;pattern-x20@2"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.hostnames:helm-no-template-actions@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.hostnames:helm-no-template-actions@3"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.hostnames:helm-no-template-actions@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1httpRoute.hostnames@4"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.hostnames:helm-no-template-actions@3"
             },
             {
@@ -50709,74 +50777,6 @@
                 },
                 {
                   "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1httpRoute.hostnames@7"
-            },
-            {
-              "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.hostnames:helm-no-template-actions@3"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute.hostnames@5"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute.hostnames@4"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "not": {
-                        "properties": {
-                          "httpRoute": {
-                            "properties": {
-                              "hostnames": {
-                                "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1string;pattern-x20@2"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.hostnames:helm-no-template-actions@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.hostnames:helm-no-template-actions@3"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1httpRoute+httpRoute.hostnames+httpRoute.hostnames:helm-no-template-actions@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1httpRoute.hostnames@4"
-                    }
-                  ]
                 }
               ]
             }
@@ -51085,87 +51085,6 @@
         {
           "allOf": [
             {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.matches@2"
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1httpRoute.matches@7"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute.matches@3"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute.matches@6"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "not": {
-                                "properties": {
-                                  "httpRoute": {
-                                    "properties": {
-                                      "matches": {
-                                        "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1object@2"
-                                      }
-                                    }
-                                  }
-                                }
-                              }
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute.matches@8"
-                                },
-                                {
-                                  "not": {
-                                    "properties": {
-                                      "httpRoute": {
-                                        "properties": {
-                                          "matches": {
-                                            "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1keywords~1maxItems+maxProperties"
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "not": {
-                            "properties": {
-                              "httpRoute": {
-                                "properties": {
-                                  "matches": {
-                                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t~1allOf~1not~1boolean+not~1object"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.matches+httpRoute.matches:helm-no-template-actions@3"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1httpRoute.matches@7"
             },
             {
@@ -51267,6 +51186,87 @@
             },
             {
               "$ref": "#/definitions/constrains~1httpRoute+httpRoute.matches+httpRoute.matches:helm-no-template-actions@4"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.matches@2"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1httpRoute.matches@7"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute.matches@3"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute.matches@6"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "not": {
+                                "properties": {
+                                  "httpRoute": {
+                                    "properties": {
+                                      "matches": {
+                                        "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1object@2"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute.matches@8"
+                                },
+                                {
+                                  "not": {
+                                    "properties": {
+                                      "httpRoute": {
+                                        "properties": {
+                                          "matches": {
+                                            "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1keywords~1maxItems+maxProperties"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "not": {
+                            "properties": {
+                              "httpRoute": {
+                                "properties": {
+                                  "matches": {
+                                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t~1allOf~1not~1boolean+not~1object"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.matches+httpRoute.matches:helm-no-template-actions@3"
             }
           ]
         }
@@ -51551,87 +51551,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.parentRefs+httpRoute.parentRefs:helm-no-template-actions@3"
-            },
-            {
-              "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1httpRoute.parentRefs@6"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute.parentRefs@5"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1httpRoute.parentRefs@3"
-                        },
-                        {
-                          "not": {
-                            "properties": {
-                              "httpRoute": {
-                                "properties": {
-                                  "parentRefs": {
-                                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t~1allOf~1not~1boolean+not~1object"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1httpRoute.parentRefs@7"
-                                },
-                                {
-                                  "not": {
-                                    "properties": {
-                                      "httpRoute": {
-                                        "properties": {
-                                          "parentRefs": {
-                                            "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1keywords~1maxItems+maxProperties"
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
-                              ]
-                            },
-                            {
-                              "not": {
-                                "properties": {
-                                  "httpRoute": {
-                                    "properties": {
-                                      "parentRefs": {
-                                        "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1object@2"
-                                      }
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.parentRefs"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "anyOf": [
                 {
                   "allOf": [
@@ -51728,6 +51647,87 @@
                       ]
                     }
                   ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1httpRoute+httpRoute.parentRefs+httpRoute.parentRefs:helm-no-template-actions@3"
+            },
+            {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1httpRoute.parentRefs@6"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute.parentRefs@5"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1httpRoute.parentRefs@3"
+                        },
+                        {
+                          "not": {
+                            "properties": {
+                              "httpRoute": {
+                                "properties": {
+                                  "parentRefs": {
+                                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t~1allOf~1not~1boolean+not~1object"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1httpRoute.parentRefs@7"
+                                },
+                                {
+                                  "not": {
+                                    "properties": {
+                                      "httpRoute": {
+                                        "properties": {
+                                          "parentRefs": {
+                                            "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1keywords~1maxItems+maxProperties"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "not": {
+                                "properties": {
+                                  "httpRoute": {
+                                    "properties": {
+                                      "parentRefs": {
+                                        "$ref": "#/definitions/constrains~1autoscaling+autoscaling.maxReplicas~1not~1object@2"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "$ref": "#/definitions/constrains~1httpRoute+httpRoute.parentRefs"
                 }
               ]
             }

@@ -35314,14 +35314,12 @@
       "description": "Allows you to load environment variables from kubernetes secret or config map\n- secretRef:\nname: env-secret\n- configMapRef:\nname: config-map"
     },
     "esConfig": {
-      "additionalProperties": {},
       "description": "Allows you to add any config files in /usr/share/elasticsearch/config/\nsuch as elasticsearch.yml and log4j2.properties\nelasticsearch.yml: |\nkey:\nnestedkey: value\nlog4j2.properties: |\nkey = value"
     },
     "esJavaOpts": {
       "description": "example: \"-Xmx1g -Xms1g\""
     },
     "esJvmOptions": {
-      "additionalProperties": {},
       "description": "processors.options: |\n-XX:ActiveProcessorCount=3"
     },
     "esMajorVersion": {},
@@ -35405,9 +35403,7 @@
         "http": {
           "additionalProperties": {},
           "properties": {
-            "additionalRules": {
-              "additionalProperties": {}
-            },
+            "additionalRules": {},
             "enabled": {
               "description": "if explicitNamespacesSelector is not set or set to {}, only client Pods being in the networkPolicy's namespace\nand matching all criteria can reach the DB.\nBut sometimes, we want the Pods to be accessible to clients from other namespaces, in this case, we can use this\nparameter to select these namespaces\nexplicitNamespacesSelector:\nAccept from namespaces with all those different rules (only from whitelisted Pods)\nmatchLabels:\nrole: frontend\nmatchExpressions:\n- {key: role, operator: In, values: [frontend]}"
             },
@@ -35417,9 +35413,7 @@
         "transport": {
           "additionalProperties": {},
           "properties": {
-            "additionalRules": {
-              "additionalProperties": {}
-            },
+            "additionalRules": {},
             "enabled": {
               "description": "Note that all Elasticsearch Pods can talk to themselves using transport port even if enabled.\nexplicitNamespacesSelector:\nmatchLabels:\nrole: frontend\nmatchExpressions:\n- {key: role, operator: In, values: [frontend]}\nadditionalRules:\n- podSelector:\nmatchLabels:\nrole: frontend\n- podSelector:\nmatchExpressions:\n- key: role\noperator: In\nvalues:\n- frontend"
             },
@@ -35537,7 +35531,6 @@
     "replicas": {},
     "resources": {},
     "roles": {
-      "additionalProperties": {},
       "description": "Elasticsearch roles that will be applied to this nodeGroup\nThese will be set as environment variables. E.g. node.roles=master\nhttps://www.elastic.co/guide/en/elasticsearch/reference/current/modules-node.html#node-roles"
     },
     "schedulerName": {

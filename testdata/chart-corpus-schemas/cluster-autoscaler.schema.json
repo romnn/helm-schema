@@ -10757,6 +10757,89 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more@2"
+          },
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1autoDiscovery.clusterName:t+autoDiscovery.labels+autoDiscovery.namespace+1more"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1extraVolumeMounts:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1clusterAPIKubeconfigSecret:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1extraVolumeSecrets:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1cloudProvider!=magnum@2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1autoDiscovery.clusterName:t+autoDiscovery.labels+autoDiscovery.namespace+1more"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1clusterAPIKubeconfigSecret:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1extraVolumeSecrets:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1cloudProvider!=magnum@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1extraVolumes:t"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "extraVolumeSecrets": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/definitions/constrains~1items+mountPath+name"
+                },
+                "type": "array"
+              },
+              {
+                "additionalProperties": {
+                  "$ref": "#/definitions/constrains~1items+mountPath+name"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "$ref": "#/definitions/constrains~1rbac+rbac.serviceAccount+rbac.serviceAccount.annotations+9more"
           },
           {
@@ -11567,150 +11650,6 @@
             }
           }
         }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more@2"
-          },
-          {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1autoDiscovery.clusterName:t+autoDiscovery.labels+autoDiscovery.namespace+1more"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1extraVolumeMounts:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1clusterAPIKubeconfigSecret:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1extraVolumeSecrets:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1cloudProvider!=magnum@2"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1autoDiscovery.clusterName:t+autoDiscovery.labels+autoDiscovery.namespace+1more"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1clusterAPIKubeconfigSecret:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1extraVolumeSecrets:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1cloudProvider!=magnum@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1extraVolumes:t"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "extraVolumeSecrets": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/definitions/constrains~1items+mountPath+name"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              },
-              {
-                "additionalProperties": {
-                  "$ref": "#/definitions/constrains~1items+mountPath+name"
-                },
-                "type": "object"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraEnvSecrets": {
-                "$ref": "#/definitions/constrains~1@items.key+@items.name"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraEnvConfigMaps": {
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraEnv": {
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraEnvConfigMaps": {
-                "$ref": "#/definitions/constrains~1@items.key+@items.name"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraEnvSecrets": {
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -12779,122 +12718,6 @@
         "properties": {
           "prometheusRule": {
             "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more@2"
-              },
-              {
-                "else": {
-                  "else": {
-                    "else": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1autoscalingGroups:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeSecrets+extraVolumes"
-                        }
-                      ]
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1autoDiscovery.namespace:t"
-                    },
-                    "then": {
-                      "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeSecrets+extraVolumes"
-                    }
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1autoDiscovery.labels:t"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeSecrets+extraVolumes"
-                  }
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1autoDiscovery.clusterName:t@2"
-                },
-                "then": {
-                  "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeSecrets+extraVolumes"
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more@2"
-              },
-              {
-                "else": {
-                  "else": {
-                    "else": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1autoscalingGroups:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
-                        }
-                      ]
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1autoDiscovery.namespace:t"
-                    },
-                    "then": {
-                      "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
-                    }
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1autoDiscovery.labels:t"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
-                  }
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1autoDiscovery.clusterName:t@2"
-                },
-                "then": {
-                  "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "extraVolumeSecrets": {
-            "anyOf": [
-              {
-                "maximum": 0,
-                "type": "integer"
-              },
-              {
-                "items": {
-                  "$ref": "#/definitions/constrains~1items+mountPath+name"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              },
-              {
-                "additionalProperties": {
-                  "$ref": "#/definitions/constrains~1items+mountPath+name"
-                },
-                "type": "object"
-              }
-            ]
           }
         }
       }
@@ -13970,6 +13793,38 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1autoDiscovery.clusterName:t+autoDiscovery.labels+autoDiscovery.namespace+1more"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnvConfigMaps": {
+                "$ref": "#/definitions/constrains~1@*.key+@*.name"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnvSecrets": {
+                "$ref": "#/definitions/constrains~1@*.key+@*.name"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -14723,6 +14578,122 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more@2"
+              },
+              {
+                "else": {
+                  "else": {
+                    "else": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1autoscalingGroups:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeSecrets+extraVolumes"
+                        }
+                      ]
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1autoDiscovery.namespace:t"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeSecrets+extraVolumes"
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1autoDiscovery.labels:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeSecrets+extraVolumes"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1autoDiscovery.clusterName:t@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeSecrets+extraVolumes"
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more@2"
+              },
+              {
+                "else": {
+                  "else": {
+                    "else": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1autoscalingGroups:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
+                        }
+                      ]
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1autoDiscovery.namespace:t"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1autoDiscovery.labels:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1autoDiscovery.clusterName:t@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1clusterAPIKubeconfigSecret:t~1then~1any~1else~1cloudProvider!=magnum+extraVolumeMounts+extraVolumeSecrets"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "extraVolumeSecrets": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/definitions/constrains~1items+mountPath+name"
+                },
+                "type": "array"
+              },
+              {
+                "additionalProperties": {
+                  "$ref": "#/definitions/constrains~1items+mountPath+name"
+                },
+                "type": "object"
+              },
+              {
+                "maximum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1extraObjects+extraObjects!=null+prometheusRule.enabled:t+prometheusRule.rules+13more"
@@ -14782,6 +14753,67 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnvConfigMaps": {
+                "$ref": "#/definitions/constrains~1@*.key+@*.name@2"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnvConfigMaps": {
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnvSecrets": {
+                "$ref": "#/definitions/constrains~1@*.key+@*.name@2"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnv": {
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnvSecrets": {
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -15102,49 +15134,30 @@
           }
         }
       }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1autoDiscovery+autoDiscovery.clusterName+autoDiscovery.clusterName:t+34more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1autoDiscovery.clusterName:t+autoDiscovery.labels+autoDiscovery.namespace+1more"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraEnvConfigMaps": {
-                "$ref": "#/definitions/constrains~1@items.key+@items.name@2"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraEnvSecrets": {
-                "$ref": "#/definitions/constrains~1@items.key+@items.name@2"
-              }
-            }
-          }
-        ]
-      }
     }
   ],
   "definitions": {
-    "constrains/@items.key+@items.name": {
+    "constrains/@*.key+@*.name": {
       "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/constrains~1key+name"
+          },
+          "type": "object"
+        },
         {
           "items": {
             "$ref": "#/definitions/constrains~1key+name"
           },
           "type": "array"
         },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "constrains/@*.key+@*.name@2": {
+      "anyOf": [
         {
           "additionalProperties": {
             "$ref": "#/definitions/constrains~1key+name"
@@ -15156,23 +15169,10 @@
           "type": "integer"
         },
         {
-          "type": "null"
-        }
-      ]
-    },
-    "constrains/@items.key+@items.name@2": {
-      "anyOf": [
-        {
           "items": {
             "$ref": "#/definitions/constrains~1key+name"
           },
           "type": "array"
-        },
-        {
-          "additionalProperties": {
-            "$ref": "#/definitions/constrains~1key+name"
-          },
-          "type": "object"
         },
         {
           "type": "null"
@@ -19905,14 +19905,12 @@
                 "name": {}
               }
             },
+            {},
             {
               "additionalProperties": {},
               "properties": {
                 "items": {}
               }
-            },
-            {
-              "additionalProperties": {}
             },
             {
               "additionalProperties": {},
@@ -19940,9 +19938,7 @@
                 "name": {}
               }
             },
-            {
-              "additionalProperties": {}
-            },
+            {},
             {
               "additionalProperties": {},
               "properties": {
@@ -30508,7 +30504,6 @@
           "description": "autoDiscovery.clusterName -- Enable autodiscovery for `cloudProvider=aws`, for groups matching `autoDiscovery.tags`.\nautoDiscovery.clusterName -- Enable autodiscovery for `cloudProvider=azure`, using tags defined in https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/cloudprovider/azure/README.md#auto-discovery-setup.\nEnable autodiscovery for `cloudProvider=clusterapi`, for groups matching `autoDiscovery.labels`.\nEnable autodiscovery for `cloudProvider=gce`, but no MIG tagging required.\nEnable autodiscovery for `cloudProvider=magnum`, for groups matching `autoDiscovery.roles`.\ncluster.local"
         },
         "labels": {
-          "additionalProperties": {},
           "description": "autoDiscovery.labels -- Cluster-API labels to match  https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/cloudprovider/clusterapi/README.md#configuring-node-group-auto-discovery"
         },
         "namespace": {
@@ -30633,7 +30628,6 @@
       "description": "envFromSecret -- Secret name to use as envFrom."
     },
     "expanderPriorities": {
-      "additionalProperties": {},
       "description": "Priorities Expander\nexpanderPriorities -- The expanderPriorities is used if `extraArgs.expander` contains `priority` and expanderPriorities is also set with the priorities.\nIf `extraArgs.expander` contains `priority`, then expanderPriorities is used to define cluster-autoscaler-priority-expander priorities.\nSee: https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/expander/priority/readme.md"
     },
     "extraArgs": {
@@ -30768,7 +30762,6 @@
       "additionalProperties": {},
       "properties": {
         "additionalRules": {
-          "additionalProperties": {},
           "description": "rbac.additionalRules -- Additional rules for role/clusterrole\n- apiGroups:\n- infrastructure.cluster.x-k8s.io\nresources:\n- kubemarkmachinetemplates\nverbs:\n- get\n- list\n- watch"
         },
         "annotations": {

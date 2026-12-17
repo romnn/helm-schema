@@ -170,6 +170,58 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1defaultBackend"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend.networkPolicy.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+28more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+28more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+33more"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+95more@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+45more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+24more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+34more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1addHeaders+addHeaders:helm-no-template-actions+addHeaders:t+autoscaling+96more@8"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+41more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+62more@4"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@15"
               },
               {
@@ -247,6 +299,241 @@
               },
               {
                 "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+95more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1kind!=DaemonSet"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@12"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1containerPorts"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1customTemplate"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1resourcesPreset!=none"
+                                    }
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1resourcesPreset!=none"
+                                      },
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1resourcesPreset@2"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1resourcesPreset@3"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1resources:t"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1daemonset+daemonset.hostPorts"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1daemonset.useHostPort:t"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1containerSecurityContext+global+global.compatibility+6more@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@41"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@3"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1nodeAffinityPreset+nodeAffinityPreset.type+tags.bitnami-common+1more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@22"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1podAffinityPreset"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1podAntiAffinityPreset"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels:helm-no-template-actions+5more"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@8"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1podAntiAffinityPreset+tags.bitnami-common+tags.bitnami-common=false"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1customTemplate"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@4"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@14"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1customLivenessProbe+livenessProbe.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1livenessProbe"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@11"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1containerSecurityContext+image"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@13"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1daemonset"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@15"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1customReadinessProbe+readinessProbe.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1readinessProbe"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@25"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend.enabled"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@9"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@13"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1customStartupProbe+startupProbe.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1startupProbe"
+                      }
+                    ]
+                  }
+                ]
               }
             ]
           },
@@ -427,85 +714,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+25more@2"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+global+16more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1ingressClassResource.enabled:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.kubeVersion+global.kubeVersion!=''+kubeVersion+kubeVersion:t+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+8more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+13more"
-                      },
-                      {
-                        "not": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+namespaceOverride"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1global+global.kubeVersion+global.kubeVersion!=''+kubeVersion+kubeVersion:t+1more"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "not": {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1global+global.kubeVersion+global.kubeVersion!=''+kubeVersion+kubeVersion:t+1more"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+8more"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+13more"
-                                      }
-                                    ]
-                                  }
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      }
-                    ]
                   }
                 ]
               }
@@ -855,6 +1063,39 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.image"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+46more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+62more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+34more@4"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1addHeaders+addHeaders:helm-no-template-actions+addHeaders:t+autoscaling+96more@6"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.image@2"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+26more"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@22"
               },
               {
@@ -1044,33 +1285,6 @@
                 "then": {
                   "$ref": "#/definitions/constrains~1defaultBackend.networkPolicy.extraIngress:t+tags.bitnami-common+1more"
                 }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "scope": {
-                          "not": {
-                            "type": "null"
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "scope": false
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@32"
               }
             ]
           },
@@ -1331,6 +1545,706 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+78more@3"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1defaultBackend.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+25more"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "else": {
+                              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1defaultBackend.pdb.create:t"
+                            },
+                            "then": {
+                              "$ref": "#/definitions/when~1defaultBackend.image+defaultBackend.image.tag~1then~1tags.bitnami-common+tags.bitnami-common=false~1else~1defaultBackend.image+defaultBackend.image.tag"
+                            }
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.pdb"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+46more@4"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.containerSecurityContext"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend.containerSecurityContext.enabled:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1global.compatibility+global.compatibility.openshift+1more"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.containerSecurityContext"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1global.compatibility+global.compatibility.openshift+1more"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1defaultBackend.containerSecurityContext"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "not": {
+                                              "$ref": "#/definitions/constrains~1defaultBackend.containerSecurityContext"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.containerSecurityContext"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend.affinity:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.podAffinityPreset"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+37more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+40more"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                                  },
+                                  {
+                                    "not": {
+                                      "anyOf": [
+                                        {
+                                          "not": {
+                                            "properties": {
+                                              "defaultBackend": {
+                                                "allOf": [
+                                                  {
+                                                    "not": {
+                                                      "$ref": "#/definitions/constrains~1podAntiAffinityPreset@2"
+                                                    }
+                                                  },
+                                                  {
+                                                    "properties": {
+                                                      "podAntiAffinityPreset": {
+                                                        "not": {
+                                                          "type": "null"
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "properties": {
+                                            "defaultBackend": {
+                                              "properties": {
+                                                "podAntiAffinityPreset": false
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+42more"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.nodeAffinityPreset"
+                                  },
+                                  {
+                                    "not": {
+                                      "anyOf": [
+                                        {
+                                          "not": {
+                                            "properties": {
+                                              "defaultBackend": {
+                                                "allOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1nodeAffinityPreset.type@2"
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1nodeAffinityPreset.type"
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "properties": {
+                                            "defaultBackend": {
+                                              "properties": {
+                                                "nodeAffinityPreset": {
+                                                  "properties": {
+                                                    "type": false
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+dhParam+20more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+namespaceOverride+namespaceOverride:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend.pdb.create:t+tags.bitnami-common+tags.bitnami-common=false"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+27more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+25more@3"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+27more@3"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.service"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+22more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+45more@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1serviceAccount"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.podSecurityContext"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1global.compatibility+global.compatibility.openshift+1more"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1defaultBackend.podSecurityContext"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "not": {
+                                              "$ref": "#/definitions/constrains~1defaultBackend.podSecurityContext"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.podSecurityContext"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1global.compatibility+global.compatibility.openshift+1more"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.podSecurityContext"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend.podSecurityContext.enabled:t"
+                              }
+                            ]
+                          },
+                          {
+                            "else": {
+                              "else": {
+                                "$ref": "#/definitions/constrains~1serviceAccount.create:t+tags.bitnami-common+tags.bitnami-common=false"
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1defaultBackend.podSecurityContext.enabled:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1global.compatibility+global.compatibility.openshift+3more"
+                              }
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1defaultBackend.initContainers:t"
+                            },
+                            "then": {
+                              "else": {
+                                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1defaultBackend.podSecurityContext.enabled:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1global.compatibility+global.compatibility.openshift+3more"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+60more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend.extraVolumes:t"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend.sidecars:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+59more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend.extraEnvVarsSecret:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+50more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend.lifecycleHooks:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+51more@2"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend.extraEnvVars:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+48more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend.nodeSelector:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+42more@3"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend.tolerations:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+43more"
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+41more@2"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+49more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend.extraEnvVarsCM:t"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend.topologySpreadConstraints:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+44more"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+46more@4"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+45more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+50more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+22more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+25more@3"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+60more@2"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+56more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.startupProbe"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1defaultBackend.customStartupProbe:t"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+51more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.livenessProbe"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1defaultBackend.customLivenessProbe:t"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.image"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+46more@4"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+34more@3"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+25more@3"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.service"
+                          },
+                          {
+                            "not": {
+                              "properties": {
+                                "defaultBackend": {
+                                  "$ref": "#/definitions/constrains~1service.ports@2"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "properties": {
+                              "defaultBackend": {
+                                "$ref": "#/definitions/constrains~1service.ports"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+58more"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "else": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1defaultBackend.resources:t"
+                                },
+                                {
+                                  "else": {
+                                    "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.resourcesPreset+tags.bitnami-common+1more"
+                                  },
+                                  "if": {
+                                    "$ref": "#/definitions/constrains~1defaultBackend.resourcesPreset!=none"
+                                  },
+                                  "then": {
+                                    "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.resourcesPreset"
+                                  }
+                                }
+                              ]
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1defaultBackend.extraVolumeMounts:t"
+                            },
+                            "then": {
+                              "else": {
+                                "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.resourcesPreset+tags.bitnami-common+1more"
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1defaultBackend.resources:t@2"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                              }
+                            }
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend.resources:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1defaultBackend.resourcesPreset!=none"
+                                      },
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.resourcesPreset@2"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1defaultBackend.resourcesPreset!=none"
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "properties": {
+                                  "defaultBackend": {
+                                    "$ref": "#/definitions/constrains~1resourcesPreset@3"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+22more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+54more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.readinessProbe"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1defaultBackend.customReadinessProbe:t"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/when~1defaultBackend.image+defaultBackend.image.tag~1then~1tags.bitnami-common+tags.bitnami-common=false~1else~1defaultBackend.image+defaultBackend.image.tag"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+34more@3"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+61more@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1defaultBackend.serverBlockConfig:t"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
               }
@@ -1603,6 +2517,401 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1customTemplate"
+              },
+              {
+                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@29"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+global+16more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ingressClassResource.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.kubeVersion+global.kubeVersion!=''+kubeVersion+kubeVersion:t+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+8more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+12more"
+                      },
+                      {
+                        "not": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+namespaceOverride"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1global+global.kubeVersion+global.kubeVersion!=''+kubeVersion+kubeVersion:t+1more"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "not": {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1global+global.kubeVersion+global.kubeVersion!=''+kubeVersion+kubeVersion:t+1more"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+8more"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+12more"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1podSecurityContext"
+              },
+              {
+                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@34"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1kind!=Deployment"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+94more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1containerSecurityContext+image"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@11"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1customReadinessProbe+readinessProbe.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1readinessProbe"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@10"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1customLivenessProbe+livenessProbe.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1livenessProbe"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+93more"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1resources:t"
+                                }
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1resourcesPreset"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1resourcesPreset@3"
+                                      },
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1resourcesPreset!=none"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1containerSecurityContext+global+global.compatibility+6more@2"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1containerSecurityContext+global+global.compatibility+7more"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1resourcesPreset@3"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1containerSecurityContext+global+global.compatibility+7more"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1resourcesPreset@5"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1containerSecurityContext+global+global.compatibility+6more"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1containerSecurityContext+global+global.compatibility+4more@2"
+                                              },
+                                              {
+                                                "not": {
+                                                  "$ref": "#/definitions/constrains~1resourcesPreset"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1autoscaling"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+83more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@14"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1containerPorts"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+85more@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1affinity+autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+91more@2"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+87more"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1podAffinityPreset"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1podAntiAffinityPreset"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels:helm-no-template-actions+5more@2"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1affinity+autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+91more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1nodeAffinityPreset+nodeAffinityPreset.type+tags.bitnami-common+1more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1affinity+autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+89more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1podAntiAffinityPreset+tags.bitnami-common+tags.bitnami-common=false"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@17"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1defaultBackend.enabled"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1customTemplate"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@14"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@15"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1customStartupProbe+startupProbe.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1startupProbe"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@14"
+              },
+              {
+                "else": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1kind!=DaemonSet+tags.bitnami-common+tags.bitnami-common=false"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1livenessProbe.enabled:t"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1customLivenessProbe:t"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1kind!=DaemonSet+tags.bitnami-common+tags.bitnami-common=false"
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1serviceAccount"
               },
               {
@@ -1638,51 +2947,6 @@
                     ]
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1customTemplate"
-              },
-              {
-                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@29"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1podSecurityContext"
-              },
-              {
-                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@34"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@14"
-              },
-              {
-                "else": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1kind!=DaemonSet+tags.bitnami-common+tags.bitnami-common=false"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1livenessProbe.enabled:t"
-                    }
-                  ]
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1customLivenessProbe:t"
-                },
-                "then": {
-                  "$ref": "#/definitions/constrains~1kind!=DaemonSet+tags.bitnami-common+tags.bitnami-common=false"
-                }
               }
             ]
           },
@@ -1932,58 +3196,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1defaultBackend"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend.networkPolicy.enabled:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+28more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+28more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+33more"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+95more@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+45more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+24more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+34more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1addHeaders+addHeaders:helm-no-template-actions+addHeaders:t+autoscaling+96more@8"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+41more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+62more@4"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+namespaceOverride+2more"
               },
               {
@@ -2001,155 +3213,6 @@
                     "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+nameOverride+serviceAccount.create+tcp+udp+2more"
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "else": {
-                      "allOf": [
-                        {
-                          "else": {
-                            "$ref": "#/definitions/constrains~1kubeVersion"
-                          },
-                          "if": {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1podSecurityPolicy.enabled:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1kubeVersion!=''"
-                              }
-                            ]
-                          },
-                          "then": {
-                            "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                          }
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1kubeVersion:t"
-                        }
-                      ]
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1global.kubeVersion:t@2"
-                    },
-                    "then": {
-                      "else": {
-                        "else": {
-                          "$ref": "#/definitions/constrains~1global+global.kubeVersion"
-                        },
-                        "if": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1podSecurityPolicy.enabled:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1global.kubeVersion!=''"
-                            }
-                          ]
-                        },
-                        "then": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1global@2"
-                            }
-                          ]
-                        }
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1kubeVersion:t"
-                      },
-                      "then": {
-                        "else": {
-                          "$ref": "#/definitions/when~1global~1then~1kubeVersion~1else~1global+global.kubeVersion"
-                        },
-                        "if": {
-                          "$ref": "#/definitions/constrains~1podSecurityPolicy.enabled:t"
-                        },
-                        "then": {
-                          "else": {
-                            "else": {
-                              "$ref": "#/definitions/when~1global~1then~1kubeVersion~1else~1global+global.kubeVersion"
-                            },
-                            "if": {
-                              "$ref": "#/definitions/constrains~1kubeVersion!=''"
-                            },
-                            "then": {
-                              "else": {
-                                "$ref": "#/definitions/constrains~1global+global.kubeVersion"
-                              },
-                              "if": {
-                                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                              },
-                              "then": {
-                                "$ref": "#/definitions/constrains~1global+global.kubeVersion@2"
-                              }
-                            }
-                          },
-                          "if": {
-                            "$ref": "#/definitions/constrains~1global.kubeVersion!=''"
-                          },
-                          "then": {
-                            "else": {
-                              "else": {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1kubeVersion"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1global"
-                                  }
-                                ]
-                              },
-                              "if": {
-                                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                              },
-                              "then": {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1kubeVersion"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1global@2"
-                                  }
-                                ]
-                              }
-                            },
-                            "if": {
-                              "$ref": "#/definitions/constrains~1kubeVersion!=''"
-                            },
-                            "then": {
-                              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+namespaceOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.kubeVersion!=''+kubeVersion+podSecurityPolicy.enabled:t"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+headers+11more"
               }
             ]
           },
@@ -2694,277 +3757,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+83more"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1kind!=Deployment"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+94more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1containerSecurityContext+image"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@10"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1customLivenessProbe+livenessProbe.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1livenessProbe"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@11"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1customReadinessProbe+readinessProbe.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1readinessProbe"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+93more"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1resources:t"
-                                }
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1resourcesPreset"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1resourcesPreset@3"
-                                      },
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1resourcesPreset!=none"
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1containerSecurityContext+global+global.compatibility+6more@2"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1containerSecurityContext+global+global.compatibility+7more"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1resourcesPreset@3"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1containerSecurityContext+global+global.compatibility+7more"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1resourcesPreset@5"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1containerSecurityContext+global+global.compatibility+6more"
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1containerSecurityContext+global+global.compatibility+4more@2"
-                                              },
-                                              {
-                                                "not": {
-                                                  "$ref": "#/definitions/constrains~1resourcesPreset"
-                                                }
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1autoscaling"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+83more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@14"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1containerPorts"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+85more@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1affinity+autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+91more@2"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+87more"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1podAffinityPreset"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1podAntiAffinityPreset"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels:helm-no-template-actions+5more@2"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1affinity+autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+91more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1nodeAffinityPreset+nodeAffinityPreset.type+tags.bitnami-common+1more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1affinity+autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+89more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1podAntiAffinityPreset+tags.bitnami-common+tags.bitnami-common=false"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@17"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend.enabled"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1customTemplate"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@14"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@15"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1customStartupProbe+startupProbe.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1startupProbe"
-                      }
-                    ]
                   }
                 ]
               }
@@ -3657,706 +4449,6 @@
           {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+46more@4"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+45more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+50more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+22more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+25more@3"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+60more@2"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+25more"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "else": {
-                              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                            },
-                            "if": {
-                              "$ref": "#/definitions/constrains~1defaultBackend.pdb.create:t"
-                            },
-                            "then": {
-                              "$ref": "#/definitions/when~1defaultBackend.image+defaultBackend.image.tag~1then~1tags.bitnami-common+tags.bitnami-common=false~1else~1defaultBackend.image+defaultBackend.image.tag"
-                            }
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.pdb"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+46more@4"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.containerSecurityContext"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend.containerSecurityContext.enabled:t"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1global.compatibility+global.compatibility.openshift+1more"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.containerSecurityContext"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1global.compatibility+global.compatibility.openshift+1more"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1defaultBackend.containerSecurityContext"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "not": {
-                                              "$ref": "#/definitions/constrains~1defaultBackend.containerSecurityContext"
-                                            }
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.containerSecurityContext"
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend.affinity:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.podAffinityPreset"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+37more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+40more"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                                  },
-                                  {
-                                    "not": {
-                                      "anyOf": [
-                                        {
-                                          "not": {
-                                            "properties": {
-                                              "defaultBackend": {
-                                                "allOf": [
-                                                  {
-                                                    "not": {
-                                                      "$ref": "#/definitions/constrains~1podAntiAffinityPreset@2"
-                                                    }
-                                                  },
-                                                  {
-                                                    "properties": {
-                                                      "podAntiAffinityPreset": {
-                                                        "not": {
-                                                          "type": "null"
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                ]
-                                              }
-                                            }
-                                          }
-                                        },
-                                        {
-                                          "properties": {
-                                            "defaultBackend": {
-                                              "properties": {
-                                                "podAntiAffinityPreset": false
-                                              }
-                                            }
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+42more"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.nodeAffinityPreset"
-                                  },
-                                  {
-                                    "not": {
-                                      "anyOf": [
-                                        {
-                                          "not": {
-                                            "properties": {
-                                              "defaultBackend": {
-                                                "allOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1nodeAffinityPreset.type@2"
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1nodeAffinityPreset.type"
-                                                  }
-                                                ]
-                                              }
-                                            }
-                                          }
-                                        },
-                                        {
-                                          "properties": {
-                                            "defaultBackend": {
-                                              "properties": {
-                                                "nodeAffinityPreset": {
-                                                  "properties": {
-                                                    "type": false
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+dhParam+20more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+namespaceOverride+namespaceOverride:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend.pdb.create:t+tags.bitnami-common+tags.bitnami-common=false"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+27more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+25more@3"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+27more@3"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.service"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+22more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+45more@2"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1serviceAccount"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.podSecurityContext"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1global.compatibility+global.compatibility.openshift+1more"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1defaultBackend.podSecurityContext"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "not": {
-                                              "$ref": "#/definitions/constrains~1defaultBackend.podSecurityContext"
-                                            }
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.podSecurityContext"
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1global.compatibility+global.compatibility.openshift+1more"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.podSecurityContext"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend.podSecurityContext.enabled:t"
-                              }
-                            ]
-                          },
-                          {
-                            "else": {
-                              "else": {
-                                "$ref": "#/definitions/constrains~1serviceAccount.create:t+tags.bitnami-common+tags.bitnami-common=false"
-                              },
-                              "if": {
-                                "$ref": "#/definitions/constrains~1defaultBackend.podSecurityContext.enabled:t"
-                              },
-                              "then": {
-                                "$ref": "#/definitions/constrains~1global.compatibility+global.compatibility.openshift+3more"
-                              }
-                            },
-                            "if": {
-                              "$ref": "#/definitions/constrains~1defaultBackend.initContainers:t"
-                            },
-                            "then": {
-                              "else": {
-                                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                              },
-                              "if": {
-                                "$ref": "#/definitions/constrains~1defaultBackend.podSecurityContext.enabled:t"
-                              },
-                              "then": {
-                                "$ref": "#/definitions/constrains~1global.compatibility+global.compatibility.openshift+3more"
-                              }
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+60more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend.extraVolumes:t"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend.sidecars:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+59more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend.extraEnvVarsSecret:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+50more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend.lifecycleHooks:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+51more@2"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend.extraEnvVars:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+48more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend.nodeSelector:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+42more@3"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend.tolerations:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+43more"
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+41more@2"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+49more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend.extraEnvVarsCM:t"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend.topologySpreadConstraints:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+44more"
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+56more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.startupProbe"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1defaultBackend.customStartupProbe:t"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+51more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.livenessProbe"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1defaultBackend.customLivenessProbe:t"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.image"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+46more@4"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+34more@3"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+25more@3"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.service"
-                          },
-                          {
-                            "not": {
-                              "properties": {
-                                "defaultBackend": {
-                                  "$ref": "#/definitions/constrains~1service.ports@2"
-                                }
-                              }
-                            }
-                          },
-                          {
-                            "properties": {
-                              "defaultBackend": {
-                                "$ref": "#/definitions/constrains~1service.ports"
-                              }
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+58more"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "else": {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1defaultBackend.resources:t"
-                                },
-                                {
-                                  "else": {
-                                    "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.resourcesPreset+tags.bitnami-common+1more"
-                                  },
-                                  "if": {
-                                    "$ref": "#/definitions/constrains~1defaultBackend.resourcesPreset!=none"
-                                  },
-                                  "then": {
-                                    "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.resourcesPreset"
-                                  }
-                                }
-                              ]
-                            },
-                            "if": {
-                              "$ref": "#/definitions/constrains~1defaultBackend.extraVolumeMounts:t"
-                            },
-                            "then": {
-                              "else": {
-                                "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.resourcesPreset+tags.bitnami-common+1more"
-                              },
-                              "if": {
-                                "$ref": "#/definitions/constrains~1defaultBackend.resources:t@2"
-                              },
-                              "then": {
-                                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                              }
-                            }
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend.resources:t"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1defaultBackend.resourcesPreset!=none"
-                                      },
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.resourcesPreset@2"
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "not": {
-                                      "$ref": "#/definitions/constrains~1defaultBackend.resourcesPreset!=none"
-                                    }
-                                  }
-                                ]
-                              },
-                              {
-                                "properties": {
-                                  "defaultBackend": {
-                                    "$ref": "#/definitions/constrains~1resourcesPreset@3"
-                                  }
-                                }
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+22more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+54more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.readinessProbe"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1defaultBackend.customReadinessProbe:t"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/when~1defaultBackend.image+defaultBackend.image.tag~1then~1tags.bitnami-common+tags.bitnami-common=false~1else~1defaultBackend.image+defaultBackend.image.tag"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+34more@3"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+61more@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1defaultBackend.serverBlockConfig:t"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1defaultBackend.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@30"
               },
               {
@@ -4419,6 +4511,155 @@
                 "then": {
                   "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
                 }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+headers+11more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                  },
+                  {
+                    "else": {
+                      "allOf": [
+                        {
+                          "else": {
+                            "$ref": "#/definitions/constrains~1kubeVersion"
+                          },
+                          "if": {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1podSecurityPolicy.enabled:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1kubeVersion!=''"
+                              }
+                            ]
+                          },
+                          "then": {
+                            "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                          }
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1kubeVersion:t"
+                        }
+                      ]
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1global.kubeVersion:t@2"
+                    },
+                    "then": {
+                      "else": {
+                        "else": {
+                          "$ref": "#/definitions/constrains~1global+global.kubeVersion"
+                        },
+                        "if": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1podSecurityPolicy.enabled:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1global.kubeVersion!=''"
+                            }
+                          ]
+                        },
+                        "then": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1global@2"
+                            }
+                          ]
+                        }
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1kubeVersion:t"
+                      },
+                      "then": {
+                        "else": {
+                          "$ref": "#/definitions/when~1global~1then~1kubeVersion~1else~1global+global.kubeVersion"
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1podSecurityPolicy.enabled:t"
+                        },
+                        "then": {
+                          "else": {
+                            "else": {
+                              "$ref": "#/definitions/when~1global~1then~1kubeVersion~1else~1global+global.kubeVersion"
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1kubeVersion!=''"
+                            },
+                            "then": {
+                              "else": {
+                                "$ref": "#/definitions/constrains~1global+global.kubeVersion"
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1global+global.kubeVersion@2"
+                              }
+                            }
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1global.kubeVersion!=''"
+                          },
+                          "then": {
+                            "else": {
+                              "else": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1kubeVersion"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1global"
+                                  }
+                                ]
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                              },
+                              "then": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1kubeVersion"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1global@2"
+                                  }
+                                ]
+                              }
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1kubeVersion!=''"
+                            },
+                            "then": {
+                              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+namespaceOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.kubeVersion+global.kubeVersion!=''+kubeVersion+1more"
+                      }
+                    ]
+                  }
+                ]
               }
             ]
           },
@@ -4543,6 +4784,26 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1containerPorts"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@31"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+80more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@30"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@2"
               },
               {
@@ -4650,20 +4911,27 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1containerPorts"
-              },
-              {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@31"
+                    "not": {
+                      "properties": {
+                        "scope": {
+                          "not": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
                   },
                   {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+80more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@30"
+                    "properties": {
+                      "scope": false
+                    }
                   }
                 ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@32"
               }
             ]
           },
@@ -4948,39 +5216,6 @@
                 "then": {
                   "$ref": "#/definitions/constrains~1kind!=Deployment+tags.bitnami-common+tags.bitnami-common=false"
                 }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.image"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+46more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+62more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+34more@4"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1addHeaders+addHeaders:helm-no-template-actions+addHeaders:t+autoscaling+96more@6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend+defaultBackend.image@2"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+26more"
-                  }
-                ]
               }
             ]
           },
@@ -5352,241 +5587,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1kind!=DaemonSet"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@12"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1containerPorts"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1customTemplate"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "not": {
-                                      "$ref": "#/definitions/constrains~1resourcesPreset!=none"
-                                    }
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1resourcesPreset!=none"
-                                      },
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1resourcesPreset@2"
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1resourcesPreset@3"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1resources:t"
-                                }
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1daemonset+daemonset.hostPorts"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1daemonset.useHostPort:t"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@15"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1customReadinessProbe+readinessProbe.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1readinessProbe"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1containerSecurityContext+global+global.compatibility+6more@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common=false@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@41"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@3"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1nodeAffinityPreset+nodeAffinityPreset.type+tags.bitnami-common+1more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@22"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1podAffinityPreset"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1podAntiAffinityPreset"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels:helm-no-template-actions+5more"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@8"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1podAntiAffinityPreset+tags.bitnami-common+tags.bitnami-common=false"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1customTemplate"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@4"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@14"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1customLivenessProbe+livenessProbe.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1livenessProbe"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@11"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1containerSecurityContext+image"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@13"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1daemonset"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@25"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend.enabled"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+96more@9"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1defaultBackend"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+97more@13"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1customStartupProbe+startupProbe.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1startupProbe"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1image"
               },
               {
@@ -5929,7 +5929,7 @@
             "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions@4"
           },
           {
-            "$ref": "#/definitions/constrains~1global+global.kubeVersion!=''+kubeVersion+podSecurityPolicy.enabled:t"
+            "$ref": "#/definitions/constrains~1global+global.kubeVersion+global.kubeVersion!=''+kubeVersion+1more"
           }
         ]
       },
@@ -6002,7 +6002,7 @@
             "$ref": "#/definitions/constrains~1global+global.kubeVersion+global.kubeVersion!=''+kubeVersion+kubeVersion:t+1more"
           },
           {
-            "$ref": "#/definitions/constrains~1global+global.kubeVersion!=''+kubeVersion+podSecurityPolicy.enabled:t"
+            "$ref": "#/definitions/constrains~1global+global.kubeVersion+global.kubeVersion!=''+kubeVersion+1more"
           }
         ]
       },
@@ -6918,6 +6918,19 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+28more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1defaultBackend.networkPolicy.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1defaultBackend.enabled:t"
+              },
+              {
                 "anyOf": [
                   {
                     "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+50more@2"
@@ -6926,19 +6939,6 @@
                     "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+60more@2"
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1defaultBackend.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+28more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1defaultBackend.networkPolicy.enabled:t"
               }
             ]
           },
@@ -7984,6 +7984,21 @@
       "if": {
         "anyOf": [
           {
+            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+35more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+85more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+95more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1addHeaders+addHeaders:helm-no-template-actions+addHeaders:t+autoscaling+96more@4"
+          },
+          {
+            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+global+12more"
+          },
+          {
             "allOf": [
               {
                 "$ref": "#/definitions/constrains~1global@2"
@@ -8075,21 +8090,6 @@
                 ]
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+35more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1autoscaling+commonAnnotations+commonAnnotations:helm-yaml-flow-stable+85more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1affinity+args+autoscaling+command+commonAnnotations+95more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1addHeaders+addHeaders:helm-no-template-actions+addHeaders:t+autoscaling+96more@4"
-          },
-          {
-            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-yaml-flow-stable+commonLabels+global+12more"
           }
         ]
       },
@@ -13216,26 +13216,9 @@
         }
       ]
     },
-    "constrains/commonAnnotations+commonAnnotations:helm-marker-free+13more": {
+    "constrains/commonAnnotations+commonAnnotations:helm-marker-free+12more": {
       "not": {
         "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global.kubeVersion:t"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1podSecurityPolicy.enabled:t"
-                }
-              }
-            ]
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1global.kubeVersion:t"
-            }
-          },
           {
             "allOf": [
               {
@@ -13324,6 +13307,23 @@
                 ]
               }
             ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global.kubeVersion:t"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1podSecurityPolicy.enabled:t"
+                }
+              }
+            ]
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1global.kubeVersion:t"
+            }
           }
         ]
       }
@@ -22588,9 +22588,6 @@
         {
           "anyOf": [
             {
-              "$ref": "#/definitions/constrains~1networkPolicy.extraIngress@2"
-            },
-            {
               "not": {
                 "allOf": [
                   {
@@ -22616,6 +22613,9 @@
                   }
                 ]
               }
+            },
+            {
+              "$ref": "#/definitions/constrains~1networkPolicy.extraIngress@2"
             }
           ]
         },
@@ -28742,25 +28742,13 @@
         }
       ]
     },
-    "constrains/global+global.kubeVersion!=''+kubeVersion+podSecurityPolicy.enabled:t": {
+    "constrains/global+global.kubeVersion+global.kubeVersion!=''+kubeVersion+1more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1podSecurityPolicy.enabled:t"
         },
         {
           "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1global+kubeVersion:t"
-                },
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1kubeVersion@7"
-                  }
-                }
-              ]
-            },
             {
               "allOf": [
                 {
@@ -28801,6 +28789,18 @@
                   ]
                 }
               ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1global+kubeVersion:t"
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1kubeVersion@7"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -28810,19 +28810,6 @@
       "anyOf": [
         {
           "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1global+kubeVersion:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1kubeVersion@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1global.kubeVersion:t@2"
-            },
             {
               "anyOf": [
                 {
@@ -28870,6 +28857,19 @@
                   ]
                 }
               ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1global.kubeVersion:t@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1global+kubeVersion:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1kubeVersion@2"
             }
           ]
         }
@@ -34216,9 +34216,6 @@
     "values/anyOf/object+string+string;pattern-r-n": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-r-n"
-        },
-        {
           "additionalProperties": {
             "anyOf": [
               {
@@ -34250,6 +34247,9 @@
             "$ref": "#/definitions/values~1string"
           },
           "type": "object"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-r-n"
         },
         {
           "allOf": [

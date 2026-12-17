@@ -37786,7 +37786,6 @@
       "type": "object"
     },
     "env": {
-      "additionalProperties": {},
       "description": "additional environment variables for the operator container."
     },
     "extraObjects": {
@@ -37847,7 +37846,6 @@
       "description": "managedNamespaceSelector is a Kubernetes label selector that dynamically controls which namespaces the operator manages.\nThe operator watches all namespaces cluster-wide and filters events by matching each namespace's labels against\nthis selector at runtime. When a namespace gains or loses the matching labels the operator automatically\nstarts or stops managing resources in that namespace without a restart.\nMutually exclusive with managedNamespaces. Requires createClusterScopedResources: true.\nExamples:\nmanagedNamespaceSelector:\nmatchLabels:\neck-managed: \"true\"\nmanagedNamespaceSelector:\nmatchExpressions:\n- key: environment\noperator: In\nvalues: [production, staging]"
     },
     "managedNamespaces": {
-      "additionalProperties": {},
       "description": "managedNamespaces is the set of namespaces that the operator manages. Leave empty to manage all namespaces.\nMutually exclusive with managedNamespaceSelector."
     },
     "nameOverride": {
@@ -38467,11 +38465,9 @@
       "type": "object"
     },
     "volumeMounts": {
-      "additionalProperties": {},
       "description": "additional volume mounts for the operator container."
     },
     "volumes": {
-      "additionalProperties": {},
       "description": "additional volumes to add to the operator pod."
     },
     "webhook": {

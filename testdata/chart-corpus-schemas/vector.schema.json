@@ -38666,7 +38666,6 @@
           "description": "- type: Pods\npods:\nmetric:\nname: utilization\ntarget:\ntype: AverageValue\naverageValue: 95\nautoscaling.behavior -- Configure separate scale-up and scale-down behaviors.\nscaleDown:\nstabilizationWindowSeconds: 300"
         },
         "customMetric": {
-          "additionalProperties": {},
           "description": "autoscaling.customMetric -- Target a custom metric for autoscaling."
         },
         "enabled": {
@@ -38699,7 +38698,6 @@
       "description": "containerPorts -- Manually define Vector's containerPorts, overriding automated generation of containerPorts."
     },
     "customConfig": {
-      "additionalProperties": {},
       "description": "customConfig -- Override Vector's default configs, if used **all** options need to be specified. This section supports\nusing helm templates to populate dynamic values. See Vector's [configuration documentation](https://vector.dev/docs/reference/configuration/)\nfor all options.\ndata_dir: /vector-data-dir\napi:\nenabled: true\naddress: 127.0.0.1:8686\nsources:\nvector:\naddress: 0.0.0.0:6000\ntype: vector\nversion: \"2\"\nsinks:\nstdout:\ntype: console\ninputs: [vector]\nencoding:\ncodec: json"
     },
     "daemonSet": {
@@ -38733,7 +38731,6 @@
       "description": "envFrom -- Define environment variables from Secrets or ConfigMaps.\n- secretRef:\nname: vector"
     },
     "existingConfigMaps": {
-      "additionalProperties": {},
       "description": "existingConfigMaps -- List of existing ConfigMaps for Vector's configuration instead of creating a new one. Requires\ndataDir to be set. Additionally, containerPorts, service.ports, and serviceHeadless.ports should be specified based on\nyour supplied configuration. If set, this parameter takes precedence over customConfig and the chart's default configs."
     },
     "extraContainers": {
@@ -38987,7 +38984,6 @@
           "additionalProperties": {},
           "properties": {
             "customMetric": {
-              "additionalProperties": {},
               "description": "haproxy.autoscaling.customMetric -- Target a custom metric for autoscaling.\n- type: Pods\npods:\nmetric:\nname: utilization\ntarget:\ntype: AverageValue\naverageValue: 95"
             },
             "enabled": {
@@ -39341,7 +39337,6 @@
           "description": "rbac.create -- If true, create and use RBAC resources. Only valid for the \"Agent\" role."
         },
         "extraRules": {
-          "additionalProperties": {},
           "description": "rbac.extraRules -- List of additional Kubernetes RBAC rules to append to the ClusterRole.\nRules defined here are appended after the chart's standard rules.\nEach item must follow the Kubernetes ClusterRole rule syntax.\nExample:\nextraRules:\n- apiGroups: [\"\"]\nresources: [\"nodes/metrics\", \"nodes/stats\"]\nverbs: [\"get\"]"
         }
       }
@@ -39376,7 +39371,6 @@
           "description": "secrets.annotations -- Set annotations on Vector Secrets."
         },
         "generic": {
-          "additionalProperties": {},
           "description": "secrets.generic -- Each Key/Value will be added to the Secret's data key, each value should be raw and NOT base64\nencoded. Any secrets can be provided here. It's commonly used for credentials and other access related values.\n**NOTE: Don't commit unencrypted secrets to git!**\nmy_variable: \"my-secret-value\"\ndatadog_api_key: \"api-key\"\nawsAccessKeyId: \"access-key\"\nawsSecretAccessKey: \"secret-access-key\""
         }
       }

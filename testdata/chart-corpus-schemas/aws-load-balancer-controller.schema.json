@@ -35934,7 +35934,6 @@
       "description": "defaultSSLPolicy specifies the default SSL policy to use for TLS/HTTPS listeners"
     },
     "defaultTags": {
-      "additionalProperties": {},
       "description": "defaultTags are the tags to apply to all AWS resources managed by this controller\ndefault_tag1: value1\ndefault_tag2: value2"
     },
     "defaultTargetType": {
@@ -36364,16 +36363,13 @@
           "additionalProperties": {},
           "description": "limit webhook to only mutate services matching the objectSelector",
           "properties": {
-            "matchExpressions": {
-              "additionalProperties": {}
-            },
+            "matchExpressions": {},
             "matchLabels": {
               "description": "- key: <key>\noperator: <operator>\nvalues:\n- <value>"
             }
           }
         },
         "operations": {
-          "additionalProperties": {},
           "description": "- key: <key>\noperator: <operator>\nvalues:\n- <value>\nwhich operations trigger the webhook"
         }
       }
@@ -36413,7 +36409,6 @@
       "description": "The VPC ID for the Kubernetes cluster. Set this manually when your pods are unable to use the metadata service to determine this automatically"
     },
     "vpcTags": {
-      "additionalProperties": {},
       "description": "This is alternative to vpcId. Set this when your pods are unable to use the metadata service to determine VPC automatically.\nAll specified tags are used as AND filters for VPC lookup.\nName: tagValue"
     },
     "watchNamespace": {

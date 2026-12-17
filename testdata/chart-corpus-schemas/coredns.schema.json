@@ -1438,55 +1438,6 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1deployment.enabled:t+deployment.skipConfig"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraConfig": {
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraConfig": {
-                "anyOf": [
-                  {
-                    "items": {
-                      "$ref": "#/definitions/constrains~1parameters"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1parameters"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
         "anyOf": [
           {
             "$ref": "#/definitions/constrains~1autoscaler.enabled:t+customLabels+customLabels!=null+10more"
@@ -2642,42 +2593,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1deployment.skipConfig:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "extraConfig": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/definitions/constrains~1parameters"
-                },
-                "type": "array"
-              },
-              {
-                "additionalProperties": {
-                  "$ref": "#/definitions/constrains~1parameters"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1group-74"
           }
         ]
@@ -2940,6 +2855,55 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1deployment.enabled:t+deployment.skipConfig"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraConfig": {
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraConfig": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1parameters"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1parameters"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -13023,6 +12987,42 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1deployment.skipConfig:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "extraConfig": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/definitions/constrains~1parameters"
+                },
+                "type": "array"
+              },
+              {
+                "additionalProperties": {
+                  "$ref": "#/definitions/constrains~1parameters"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }
@@ -31302,9 +31302,7 @@
         },
         {
           "anyOf": [
-            {
-              "additionalProperties": {}
-            },
+            {},
             {
               "additionalProperties": {},
               "properties": {
@@ -37479,14 +37477,11 @@
         "coresPerReplica": {
           "description": "Number of cores in the cluster per coredns replica"
         },
-        "customFlags": {
-          "additionalProperties": {}
-        },
+        "customFlags": {},
         "enabled": {
           "description": "Enabled the cluster-proportional-autoscaler"
         },
         "extraContainers": {
-          "additionalProperties": {},
           "description": "optional array of sidecar containers\n- name: some-container-name\nimage: some-image:latest\nimagePullPolicy: Always"
         },
         "image": {
@@ -37605,7 +37600,6 @@
       "description": "Custom annotations to apply to Deployment, Pod, Configmap, Service, ServiceMonitor. Including autoscaler if enabled."
     },
     "customLabels": {
-      "additionalProperties": {},
       "description": "Custom labels to apply to Deployment, Pod, Configmap, Service, ServiceMonitor. Including autoscaler if enabled."
     },
     "deployment": {
@@ -37633,7 +37627,6 @@
       "description": "optional array of environment variables for coredns container\npossible usecase: provides username and password for etcd user authentications\n- name: WHATEVER_ENV\nvalue: whatever\n- name: SOME_SECRET_ENV\nvalueFrom:\nsecretKeyRef:\nname: some-secret-name\nkey: secret-key"
     },
     "extraConfig": {
-      "additionalProperties": {},
       "description": "Extra configuration that is applied outside of the default zone block.\nExample to include additional config files, which may come from extraVolumes:\nextraConfig:\nimport:\nparameters: /opt/coredns/*.conf"
     },
     "extraContainers": {
@@ -37701,7 +37694,6 @@
       "description": "cluster-autoscaler.kubernetes.io/safe-to-evict: \"false\""
     },
     "podDisruptionBudget": {
-      "additionalProperties": {},
       "description": "https://kubernetes.io/docs/tasks/run-application/configure-pdb/#specifying-a-poddisruptionbudget"
     },
     "podLabels": {},

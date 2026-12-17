@@ -25037,9 +25037,7 @@
     "additionalAnnotations": {
       "description": "additionalAnnotations will be added to all top-level resources (StatefulSet, Service, ConfigMap, etc.)"
     },
-    "additionalLabels": {
-      "additionalProperties": {}
-    },
+    "additionalLabels": {},
     "additionalVolumeMounts": {
       "description": "- name: volumeName\nmountPath: \"/mount/path\""
     },
@@ -25049,9 +25047,7 @@
     "affinity": {
       "description": "podAntiAffinity:\nrequiredDuringSchedulingIgnoredDuringExecution:\n- labelSelector:\nmatchExpressions:\n- key: app.kubernetes.io/name\noperator: In\nvalues:\n- '{{ include \"qdrant.name\" . }}'\n- key: app.kubernetes.io/instance\noperator: In\nvalues:\n- '{{ .Release.Name }}'\ntopologyKey: \"kubernetes.io/hostname\""
     },
-    "apiKey": {
-      "additionalProperties": {}
-    },
+    "apiKey": {},
     "args": {},
     "chartTests": {},
     "config": {
@@ -25132,9 +25128,7 @@
       "description": "modification example for configuration to overwrite defaults",
       "type": "object"
     },
-    "containerSecurityContext": {
-      "additionalProperties": {}
-    },
+    "containerSecurityContext": {},
     "env": {
       "description": "- name: QDRANT_ALLOW_RECOVERY_MODE\nvalue: true"
     },
@@ -25228,13 +25222,9 @@
     "podManagementPolicy": {
       "description": "We discourage changing this setting. Using the \"OrderedReady\" policy in a\nmulti-node cluster will cause a deadlock where nodes refuse to become\n\"Ready\" until all nodes are running."
     },
-    "podSecurityContext": {
-      "additionalProperties": {}
-    },
+    "podSecurityContext": {},
     "priorityClassName": {},
-    "readOnlyApiKey": {
-      "additionalProperties": {}
-    },
+    "readOnlyApiKey": {},
     "readinessProbe": {
       "$ref": "#/definitions/values~1livenessProbe"
     },

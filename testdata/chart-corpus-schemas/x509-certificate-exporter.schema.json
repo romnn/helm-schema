@@ -1331,6 +1331,150 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1psp.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t@2"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "hostPathsExporter": {
+                "additionalProperties": {},
+                "properties": {
+                  "daemonSets": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1watchDirectories?~1then~1watchDirectories"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1watchDirectories?~1then~1watchDirectories"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "hostPathsExporter": {
+                "additionalProperties": {},
+                "properties": {
+                  "daemonSets": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1watchFiles?~1then~1watchFiles"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1watchFiles?~1then~1watchFiles"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "hostPathsExporter": {
+                "additionalProperties": {},
+                "properties": {
+                  "daemonSets": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1watchKubeconfFiles?~1then~1watchKubeconfFiles"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1watchKubeconfFiles?~1then~1watchKubeconfFiles"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "hostPathsExporter": {
+                "additionalProperties": {},
+                "properties": {
+                  "daemonSets": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/constrains~1refreshInterval+watchDirectories+watchFiles+watchKubeconfFiles+1more"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/constrains~1refreshInterval+watchDirectories+watchFiles+watchKubeconfFiles+1more"
+                        },
+                        "type": "array"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "$ref": "#/definitions/constrains~1group-89"
@@ -1778,150 +1922,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1psp.create:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t@2"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "hostPathsExporter": {
-                "additionalProperties": {},
-                "properties": {
-                  "daemonSets": {
-                    "anyOf": [
-                      {
-                        "additionalProperties": {
-                          "$ref": "#/definitions/when~1watchDirectories?~1then~1watchDirectories"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "items": {
-                          "$ref": "#/definitions/when~1watchDirectories?~1then~1watchDirectories"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "hostPathsExporter": {
-                "additionalProperties": {},
-                "properties": {
-                  "daemonSets": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "$ref": "#/definitions/when~1watchFiles?~1then~1watchFiles"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "additionalProperties": {
-                          "$ref": "#/definitions/when~1watchFiles?~1then~1watchFiles"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "hostPathsExporter": {
-                "additionalProperties": {},
-                "properties": {
-                  "daemonSets": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "$ref": "#/definitions/constrains~1refreshInterval+watchDirectories+watchFiles+watchKubeconfFiles+1more"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "additionalProperties": {
-                          "$ref": "#/definitions/constrains~1refreshInterval+watchDirectories+watchFiles+watchKubeconfFiles+1more"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "hostPathsExporter": {
-                "additionalProperties": {},
-                "properties": {
-                  "daemonSets": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "$ref": "#/definitions/when~1watchKubeconfFiles?~1then~1watchKubeconfFiles"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "additionalProperties": {
-                          "$ref": "#/definitions/when~1watchKubeconfFiles?~1then~1watchKubeconfFiles"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -2182,57 +2182,6 @@
             "properties": {
               "extraAlertGroups": {
                 "$ref": "#/definitions/values~1array,integer,null,object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1cabundlesExporter.enabled+extraDeploy+extraDeploy!=null+extraVolumeMounts+23more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cabundlesExporter.enabled+extraDeploy+extraDeploy!=null+extraVolumeMounts+25more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets+psp.create:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cabundlesExporter.enabled+extraDeploy+extraDeploy!=null+prometheusRules.create+5more@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "hostPathsExporter": {
-            "additionalProperties": {},
-            "properties": {
-              "daemonSets": {
-                "anyOf": [
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "items": {
-                      "$ref": "#/definitions/constrains~1refreshInterval+watchDirectories+watchFiles+watchKubeconfFiles+1more"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1refreshInterval+watchDirectories+watchFiles+watchKubeconfFiles+1more"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
               }
             }
           }
@@ -6128,6 +6077,57 @@
             "properties": {
               "scheme": {
                 "$ref": "#/definitions/constrains~1scrapeInterval~1not~1array"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1cabundlesExporter.enabled+extraDeploy+extraDeploy!=null+extraVolumeMounts+23more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cabundlesExporter.enabled+extraDeploy+extraDeploy!=null+extraVolumeMounts+25more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets+psp.create:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cabundlesExporter.enabled+extraDeploy+extraDeploy!=null+prometheusRules.create+5more@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "hostPathsExporter": {
+            "additionalProperties": {},
+            "properties": {
+              "daemonSets": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1refreshInterval+watchDirectories+watchFiles+watchKubeconfFiles+1more"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1refreshInterval+watchDirectories+watchFiles+watchKubeconfFiles+1more"
+                    },
+                    "type": "array"
+                  }
+                ]
               }
             }
           }
@@ -27606,6 +27606,7 @@
                 "watchDirectories": {}
               }
             },
+            {},
             {
               "additionalProperties": {},
               "properties": {
@@ -27623,9 +27624,6 @@
               "properties": {
                 "watchSpecificExtensionDirectories": {}
               }
-            },
-            {
-              "additionalProperties": {}
             },
             {
               "additionalProperties": {},
@@ -29630,7 +29628,6 @@
       "description": "Same as `extraDeploy` but objects won't go through the templating engine"
     },
     "extraLabels": {
-      "additionalProperties": {},
       "description": "Additional labels added to all chart objects"
     },
     "extraVolumeMounts": {
@@ -29682,7 +29679,6 @@
           "description": "Additional DaemonSet annotations"
         },
         "daemonSets": {
-          "additionalProperties": {},
           "description": "[SEE README] Map to define one or many DaemonSets running hostPath exporters. Key is used as a name ; value is a map to override all default settings set by `hostPathsExporter.*`."
         },
         "debugMode": {
@@ -29932,11 +29928,9 @@
           "description": "Additional labels to add to PodMonitor objects\ntype: array\nitems: {type: object}"
         },
         "metricRelabelings": {
-          "additionalProperties": {},
           "description": "Metric relabel config for the PodMonitor, see: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api.md#monitoring.coreos.com/v1.Endpoint\ntype: array\nitems: {type: object}"
         },
         "relabelings": {
-          "additionalProperties": {},
           "description": "Relabel config for the PodMonitor, see: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api.md#monitoring.coreos.com/v1.Endpoint\nenum: [http, https]"
         },
         "scheme": {
@@ -30286,11 +30280,9 @@
           "description": "Additional labels to add to ServiceMonitor objects\ntype: object\nadditionalProperties: {type: string}"
         },
         "metricRelabelings": {
-          "additionalProperties": {},
           "description": "Metric relabel config for the ServiceMonitor, see: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api.md#monitoring.coreos.com/v1.Endpoint\ntype: array\nitems: {type: object}"
         },
         "relabelings": {
-          "additionalProperties": {},
           "description": "Relabel config for the ServiceMonitor, see: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api.md#monitoring.coreos.com/v1.Endpoint\nenum: [http, https]"
         },
         "scheme": {
@@ -30532,7 +30524,6 @@
           "description": "Page size used by the paginated initial LIST against the\nKubernetes API. The exporter processes each page inline and\nreleases it to the GC before fetching the next, so peak memory\nduring sync is roughly proportional to this × average secret\nsize. Default `50` is conservative enough to keep the pod under\n100 Mi even on clusters with many large Helm release secrets;\nraise it for faster sync on smaller objects, lower it on\nmemory-constrained pods. `0` keeps the built-in default."
         },
         "livenessProbe": {
-          "additionalProperties": {},
           "description": "Liveness probe definition for the secrets exporter (.httpGet cannot be changed)"
         },
         "nodeSelector": {
@@ -30551,7 +30542,6 @@
           "description": "PriorityClassName for Pods of the TLS Secrets exporter\ntype: object\nadditionalProperties: {type: string}"
         },
         "readinessProbe": {
-          "additionalProperties": {},
           "description": "Readiness probe definition for the secrets exporter (.httpGet cannot be changed)"
         },
         "replicas": {

@@ -1262,9 +1262,6 @@
                               {
                                 "anyOf": [
                                   {
-                                    "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                                  },
-                                  {
                                     "allOf": [
                                       {
                                         "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
@@ -1290,6 +1287,9 @@
                                         }
                                       }
                                     ]
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceAccount.name:t"
                                   },
                                   {
                                     "not": {
@@ -4336,9 +4336,6 @@
             "$ref": "#/definitions/constrains~1clusterRoleBinding+clusterRoleBinding.clusterRoleName+clusterRoleBinding.create+6more"
           },
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
-          },
-          {
             "anyOf": [
               {
                 "allOf": [
@@ -4393,11 +4390,6 @@
               {
                 "allOf": [
                   {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-                    }
-                  },
-                  {
                     "anyOf": [
                       {
                         "$ref": "#/definitions/constrains~1serviceAccount.name:t"
@@ -4425,6 +4417,11 @@
                         ]
                       }
                     ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+                    }
                   }
                 ]
               },
@@ -4446,6 +4443,9 @@
                 ]
               }
             ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+1more"
           }
         ]
       },
@@ -11957,9 +11957,6 @@
         {
           "anyOf": [
             {
-              "$ref": "#/definitions/constrains~1serviceAccount.name=true"
-            },
-            {
               "allOf": [
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
@@ -11968,6 +11965,9 @@
                   "$ref": "#/definitions/constrains~1serviceAccount.name"
                 }
               ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1serviceAccount.name=true"
             },
             {
               "not": {

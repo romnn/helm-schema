@@ -597,87 +597,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1itemTemplates"
-          },
-          {
-            "properties": {
-              "itemTemplates": {
-                "maxItems": 1,
-                "maxProperties": 1
-              }
-            },
-            "required": [
-              "itemTemplates"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "itemTemplates": {
-                "anyOf": [
-                  {
-                    "additionalProperties": {
-                      "type": "object"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "items": {
-                      "type": "object"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Deploy Argo CD Applications/ApplicationSets/Projects within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\n- items:\n- name: my-appset\ngenerators: &generators\n- list:\nelements:\n- cluster: engineering-dev\nurl: https://1.2.3.4\n- cluster: engineering-prod\nurl: https://2.4.6.8\n- cluster: finance-preprod\nurl: https://9.8.7.6\ntemplate:\napiVersion: argoproj.io/v1alpha1\nkind: ApplicationSet\nmetadata:\nname: \"{{ .name }}\"\nspec:\ngenerators: *generators\ntemplate:\nmetadata:\nname: \"{{`{{cluster}}`}}-guestbook\"\nspec:\nproject: my-project\nsource:\nrepoURL: https://github.com/infra-team/cluster-deployments.git\ntargetRevision: HEAD\npath: guestbook/{{`{{cluster}}`}}\ndestination:\nserver: \"{{`{{cluster}}`}}\"\nnamespace: guestbook\n- items:\n- name: my-appset\ngenerators:\n- list:\nelements:\n- cluster: engineering-dev\nurl: https://1.2.3.4\n- cluster: engineering-prod\nurl: https://2.4.6.8\n- cluster: finance-preprod\nurl: https://9.8.7.6\ntemplate: |-\napiVersion: argoproj.io/v1alpha1\nkind: ApplicationSet\nmetadata:\nname: {{ .name }}\nspec:\ngenerators: {{ toYaml .generators | nindent 4 }}\ntemplate:\nmetadata:\nname: '{{`{{cluster}}`}}-guestbook'\nspec:\nproject: my-project\nsource:\nrepoURL: https://github.com/infra-team/cluster-deployments.git\ntargetRevision: HEAD\npath: guestbook/{{`{{cluster}}`}}\ndestination:\nserver: '{{`{{cluster}}`}}'\nnamespace: guestbook"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "itemTemplates": {
-                "anyOf": [
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1items"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1integer"
-                  },
-                  {
-                    "items": {
-                      "$ref": "#/definitions/constrains~1items"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Deploy Argo CD Applications/ApplicationSets/Projects within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\n- items:\n- name: my-appset\ngenerators: &generators\n- list:\nelements:\n- cluster: engineering-dev\nurl: https://1.2.3.4\n- cluster: engineering-prod\nurl: https://2.4.6.8\n- cluster: finance-preprod\nurl: https://9.8.7.6\ntemplate:\napiVersion: argoproj.io/v1alpha1\nkind: ApplicationSet\nmetadata:\nname: \"{{ .name }}\"\nspec:\ngenerators: *generators\ntemplate:\nmetadata:\nname: \"{{`{{cluster}}`}}-guestbook\"\nspec:\nproject: my-project\nsource:\nrepoURL: https://github.com/infra-team/cluster-deployments.git\ntargetRevision: HEAD\npath: guestbook/{{`{{cluster}}`}}\ndestination:\nserver: \"{{`{{cluster}}`}}\"\nnamespace: guestbook\n- items:\n- name: my-appset\ngenerators:\n- list:\nelements:\n- cluster: engineering-dev\nurl: https://1.2.3.4\n- cluster: engineering-prod\nurl: https://2.4.6.8\n- cluster: finance-preprod\nurl: https://9.8.7.6\ntemplate: |-\napiVersion: argoproj.io/v1alpha1\nkind: ApplicationSet\nmetadata:\nname: {{ .name }}\nspec:\ngenerators: {{ toYaml .generators | nindent 4 }}\ntemplate:\nmetadata:\nname: '{{`{{cluster}}`}}-guestbook'\nspec:\nproject: my-project\nsource:\nrepoURL: https://github.com/infra-team/cluster-deployments.git\ntargetRevision: HEAD\npath: guestbook/{{`{{cluster}}`}}\ndestination:\nserver: '{{`{{cluster}}`}}'\nnamespace: guestbook"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "anyOf": [
@@ -790,34 +709,6 @@
             "additionalProperties": {},
             "properties": {
               "applicationsets": {
-                "anyOf": [
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "items": {
-                      "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more@2"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more@2"
-                    },
-                    "type": "object"
-                  }
-                ],
-                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "applicationsets": {
                 "additionalProperties": {
                   "if": {
                     "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+15more"
@@ -924,22 +815,22 @@
               "applicationsets": {
                 "anyOf": [
                   {
+                    "type": "integer"
+                  },
+                  {
                     "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more"
+                      "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more@2"
                     },
                     "type": "object"
                   },
                   {
-                    "type": "integer"
+                    "type": "null"
                   },
                   {
                     "items": {
-                      "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more"
+                      "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more@2"
                     },
                     "type": "array"
-                  },
-                  {
-                    "type": "null"
                   }
                 ],
                 "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
@@ -974,6 +865,34 @@
             "additionalProperties": {},
             "properties": {
               "applicationsets": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+additionalLabels+finalizers+42more"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "applicationsets": {
                 "additionalProperties": {
                   "if": {
                     "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t+generators:t+goTemplateOptions:t+16more"
@@ -991,6 +910,87 @@
                     "$ref": "#/definitions/constrains~1namespace:t"
                   }
                 }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1itemTemplates"
+          },
+          {
+            "properties": {
+              "itemTemplates": {
+                "maxItems": 1,
+                "maxProperties": 1
+              }
+            },
+            "required": [
+              "itemTemplates"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "itemTemplates": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "items": {
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Deploy Argo CD Applications/ApplicationSets/Projects within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\n- items:\n- name: my-appset\ngenerators: &generators\n- list:\nelements:\n- cluster: engineering-dev\nurl: https://1.2.3.4\n- cluster: engineering-prod\nurl: https://2.4.6.8\n- cluster: finance-preprod\nurl: https://9.8.7.6\ntemplate:\napiVersion: argoproj.io/v1alpha1\nkind: ApplicationSet\nmetadata:\nname: \"{{ .name }}\"\nspec:\ngenerators: *generators\ntemplate:\nmetadata:\nname: \"{{`{{cluster}}`}}-guestbook\"\nspec:\nproject: my-project\nsource:\nrepoURL: https://github.com/infra-team/cluster-deployments.git\ntargetRevision: HEAD\npath: guestbook/{{`{{cluster}}`}}\ndestination:\nserver: \"{{`{{cluster}}`}}\"\nnamespace: guestbook\n- items:\n- name: my-appset\ngenerators:\n- list:\nelements:\n- cluster: engineering-dev\nurl: https://1.2.3.4\n- cluster: engineering-prod\nurl: https://2.4.6.8\n- cluster: finance-preprod\nurl: https://9.8.7.6\ntemplate: |-\napiVersion: argoproj.io/v1alpha1\nkind: ApplicationSet\nmetadata:\nname: {{ .name }}\nspec:\ngenerators: {{ toYaml .generators | nindent 4 }}\ntemplate:\nmetadata:\nname: '{{`{{cluster}}`}}-guestbook'\nspec:\nproject: my-project\nsource:\nrepoURL: https://github.com/infra-team/cluster-deployments.git\ntargetRevision: HEAD\npath: guestbook/{{`{{cluster}}`}}\ndestination:\nserver: '{{`{{cluster}}`}}'\nnamespace: guestbook"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "itemTemplates": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1items"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1integer"
+                  },
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1items"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Deploy Argo CD Applications/ApplicationSets/Projects within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\n- items:\n- name: my-appset\ngenerators: &generators\n- list:\nelements:\n- cluster: engineering-dev\nurl: https://1.2.3.4\n- cluster: engineering-prod\nurl: https://2.4.6.8\n- cluster: finance-preprod\nurl: https://9.8.7.6\ntemplate:\napiVersion: argoproj.io/v1alpha1\nkind: ApplicationSet\nmetadata:\nname: \"{{ .name }}\"\nspec:\ngenerators: *generators\ntemplate:\nmetadata:\nname: \"{{`{{cluster}}`}}-guestbook\"\nspec:\nproject: my-project\nsource:\nrepoURL: https://github.com/infra-team/cluster-deployments.git\ntargetRevision: HEAD\npath: guestbook/{{`{{cluster}}`}}\ndestination:\nserver: \"{{`{{cluster}}`}}\"\nnamespace: guestbook\n- items:\n- name: my-appset\ngenerators:\n- list:\nelements:\n- cluster: engineering-dev\nurl: https://1.2.3.4\n- cluster: engineering-prod\nurl: https://2.4.6.8\n- cluster: finance-preprod\nurl: https://9.8.7.6\ntemplate: |-\napiVersion: argoproj.io/v1alpha1\nkind: ApplicationSet\nmetadata:\nname: {{ .name }}\nspec:\ngenerators: {{ toYaml .generators | nindent 4 }}\ntemplate:\nmetadata:\nname: '{{`{{cluster}}`}}-guestbook'\nspec:\nproject: my-project\nsource:\nrepoURL: https://github.com/infra-team/cluster-deployments.git\ntargetRevision: HEAD\npath: guestbook/{{`{{cluster}}`}}\ndestination:\nserver: '{{`{{cluster}}`}}'\nnamespace: guestbook"
               }
             }
           }
@@ -1585,6 +1585,7 @@
             "syncPolicy": {}
           }
         },
+        {},
         {
           "additionalProperties": {},
           "properties": {
@@ -1712,9 +1713,6 @@
           "properties": {
             "strategy": {}
           }
-        },
-        {
-          "additionalProperties": {}
         },
         {
           "additionalProperties": {},

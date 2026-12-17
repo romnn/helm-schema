@@ -11326,16 +11326,43 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1opensearch+opensearch.service+opensearch.service.loadBalancerIP+5more"
+                    "$ref": "#/definitions/constrains~1opensearch.service.loadBalancerIP:t"
                   },
                   {
-                    "not": {
-                      "properties": {
-                        "opensearch": {
-                          "$ref": "#/definitions/constrains~1service.externalTrafficPolicy:t@2"
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1opensearch.service+opensearch.service.loadBalancerIP"
+                          },
+                          {
+                            "not": {
+                              "properties": {
+                                "opensearch": {
+                                  "$ref": "#/definitions/constrains~1service.loadBalancerIP@*=false+service.loadBalancerIP@*=true@2"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "opensearch": {
+                              "$ref": "#/definitions/constrains~1service.loadBalancerIP@*=false+service.loadBalancerIP@*=true"
+                            }
+                          }
                         }
                       }
-                    }
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1opensearch+opensearch.service+opensearch.service.loadBalancerIP+5more"
                   },
                   {
                     "anyOf": [
@@ -11418,42 +11445,15 @@
                         }
                       }
                     ]
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1opensearch.service.loadBalancerIP:t"
                   },
                   {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1opensearch.service+opensearch.service.loadBalancerIP"
-                          },
-                          {
-                            "not": {
-                              "properties": {
-                                "opensearch": {
-                                  "$ref": "#/definitions/constrains~1service.loadBalancerIP@*=false+service.loadBalancerIP@*=true@2"
-                                }
-                              }
-                            }
-                          }
-                        ]
-                      },
-                      {
-                        "not": {
-                          "properties": {
-                            "opensearch": {
-                              "$ref": "#/definitions/constrains~1service.loadBalancerIP@*=false+service.loadBalancerIP@*=true"
-                            }
-                          }
+                    "not": {
+                      "properties": {
+                        "opensearch": {
+                          "$ref": "#/definitions/constrains~1service.externalTrafficPolicy:t@2"
                         }
                       }
-                    ]
+                    }
                   }
                 ]
               }
@@ -42658,9 +42658,6 @@
     "constrains/community-operator+community-operator.operator+12more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1community-operator+community-operator.operator+9more@2"
-        },
-        {
           "anyOf": [
             {
               "not": {
@@ -42773,6 +42770,9 @@
               ]
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1community-operator+community-operator.operator+9more@2"
         }
       ]
     },
@@ -84101,196 +84101,6 @@
                   {
                     "allOf": [
                       {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1tcp:t"
-                        }
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1tcp:t"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "not": {
-                                  "properties": {
-                                    "tcp": {
-                                      "not": {
-                                        "$ref": "#/definitions/constrains~1gatewayApi.parentRefs:t"
-                                      }
-                                    }
-                                  },
-                                  "required": [
-                                    "tcp"
-                                  ]
-                                }
-                              },
-                              {
-                                "properties": {
-                                  "tcp": {
-                                    "not": {
-                                      "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
-                                    }
-                                  }
-                                },
-                                "required": [
-                                  "tcp"
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1tcp.service.name:t"
-                                  },
-                                  {
-                                    "not": {
-                                      "properties": {
-                                        "tcp": {
-                                          "properties": {
-                                            "service": {
-                                              "$ref": "#/definitions/constrains~1name@*=false+name@*=true@7"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1tcp.service+tcp.service.name"
-                                      },
-                                      {
-                                        "not": {
-                                          "allOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1tcp.service+tcp.service.name"
-                                            },
-                                            {
-                                              "properties": {
-                                                "tcp": {
-                                                  "properties": {
-                                                    "service": {
-                                                      "$ref": "#/definitions/constrains~1name@*=false+name@*=true@2"
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1tcp.service.name:t"
-                                }
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "not": {
-                                  "anyOf": [
-                                    {
-                                      "properties": {
-                                        "tcp": {
-                                          "$ref": "#/definitions/constrains~1service.annotations"
-                                        }
-                                      }
-                                    },
-                                    {
-                                      "properties": {
-                                        "tcp": {
-                                          "not": {
-                                            "properties": {
-                                              "service": {
-                                                "$ref": "#/definitions/constrains~1annotations"
-                                              }
-                                            }
-                                          }
-                                        }
-                                      },
-                                      "required": [
-                                        "tcp"
-                                      ]
-                                    }
-                                  ]
-                                }
-                              },
-                              {
-                                "properties": {
-                                  "tcp": {
-                                    "not": {
-                                      "properties": {
-                                        "service": {
-                                          "$ref": "#/definitions/constrains~1annotations:helm-marker-free+annotations:t"
-                                        }
-                                      }
-                                    }
-                                  }
-                                },
-                                "required": [
-                                  "tcp"
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "not": {
-                              "anyOf": [
-                                {
-                                  "not": {
-                                    "properties": {
-                                      "tcp": {
-                                        "$ref": "#/definitions/constrains~1service.type@3"
-                                      }
-                                    }
-                                  }
-                                },
-                                {
-                                  "properties": {
-                                    "tcp": {
-                                      "$ref": "#/definitions/constrains~1service.type"
-                                    }
-                                  }
-                                },
-                                {
-                                  "properties": {
-                                    "tcp": {
-                                      "not": {
-                                        "$ref": "#/definitions/constrains~1service.type@5"
-                                      }
-                                    }
-                                  },
-                                  "required": [
-                                    "tcp"
-                                  ]
-                                }
-                              ]
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1udp:t"
-                        }
-                      },
-                      {
                         "anyOf": [
                           {
                             "$ref": "#/definitions/constrains~1udp:t"
@@ -84421,19 +84231,6 @@
                                     "$ref": "#/definitions/constrains~1udp.service.name:t"
                                   },
                                   {
-                                    "not": {
-                                      "properties": {
-                                        "udp": {
-                                          "properties": {
-                                            "service": {
-                                              "$ref": "#/definitions/constrains~1name@*=false+name@*=true@7"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  },
-                                  {
                                     "allOf": [
                                       {
                                         "$ref": "#/definitions/constrains~1udp.service+udp.service.name"
@@ -84459,10 +84256,213 @@
                                         }
                                       }
                                     ]
+                                  },
+                                  {
+                                    "not": {
+                                      "properties": {
+                                        "udp": {
+                                          "properties": {
+                                            "service": {
+                                              "$ref": "#/definitions/constrains~1name@*=false+name@*=true@7"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
                                   }
                                 ]
                               }
                             ]
+                          }
+                        ]
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1udp:t"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1tcp:t"
+                        }
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1tcp:t"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "not": {
+                                  "properties": {
+                                    "tcp": {
+                                      "not": {
+                                        "$ref": "#/definitions/constrains~1gatewayApi.parentRefs:t"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "tcp"
+                                  ]
+                                }
+                              },
+                              {
+                                "properties": {
+                                  "tcp": {
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "tcp"
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "not": {
+                                  "anyOf": [
+                                    {
+                                      "properties": {
+                                        "tcp": {
+                                          "$ref": "#/definitions/constrains~1service.annotations"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "properties": {
+                                        "tcp": {
+                                          "not": {
+                                            "properties": {
+                                              "service": {
+                                                "$ref": "#/definitions/constrains~1annotations"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "tcp"
+                                      ]
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "properties": {
+                                  "tcp": {
+                                    "not": {
+                                      "properties": {
+                                        "service": {
+                                          "$ref": "#/definitions/constrains~1annotations:helm-marker-free+annotations:t"
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "tcp"
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1tcp.service.name:t"
+                                }
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1tcp.service.name:t"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1tcp.service+tcp.service.name"
+                                      },
+                                      {
+                                        "not": {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1tcp.service+tcp.service.name"
+                                            },
+                                            {
+                                              "properties": {
+                                                "tcp": {
+                                                  "properties": {
+                                                    "service": {
+                                                      "$ref": "#/definitions/constrains~1name@*=false+name@*=true@2"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "not": {
+                                      "properties": {
+                                        "tcp": {
+                                          "properties": {
+                                            "service": {
+                                              "$ref": "#/definitions/constrains~1name@*=false+name@*=true@7"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "not": {
+                              "anyOf": [
+                                {
+                                  "not": {
+                                    "properties": {
+                                      "tcp": {
+                                        "$ref": "#/definitions/constrains~1service.type@3"
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "properties": {
+                                    "tcp": {
+                                      "$ref": "#/definitions/constrains~1service.type"
+                                    }
+                                  }
+                                },
+                                {
+                                  "properties": {
+                                    "tcp": {
+                                      "not": {
+                                        "$ref": "#/definitions/constrains~1service.type@5"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "tcp"
+                                  ]
+                                }
+                              ]
+                            }
                           }
                         ]
                       }

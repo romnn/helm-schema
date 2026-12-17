@@ -44224,9 +44224,7 @@
       },
       "type": "object"
     },
-    "config": {
-      "additionalProperties": {}
-    },
+    "config": {},
     "containerPorts": {
       "additionalProperties": {},
       "properties": {
@@ -44275,11 +44273,9 @@
       }
     },
     "extraArgs": {
-      "additionalProperties": {},
       "description": "Extra arguments for argocd-image-updater not defined in `config.argocd`.\nIf a flag contains both key and value, they need to be split to a new entry.\n- --disable-kubernetes\n- --dry-run\n- --health-port\n- 8080\n- --interval\n- 2m\n- --kubeconfig\n- ~/.kube/config\n- --match-application-name\n- staging-*\n- --max-concurrency\n- 5\n- --once\n- --registries-conf-path\n- /app/config/registries.conf"
     },
     "extraEnv": {
-      "additionalProperties": {},
       "description": "Extra environment variables for argocd-image-updater.\nThese variables are also available to the authentication scripts mounted under /scripts, provided 'authScripts.enabled' is set to 'true'.\n- name: AWS_REGION\nvalue: \"us-west-1\"\n- name: ACR1_NAME\nvalue: \"acr1.azurecr.io\"\n- name: ACR1_CLIENT_ID\nvalue: \"00000000-0000-0000-0000-000000000000\""
     },
     "extraEnvFrom": {
@@ -44323,7 +44319,6 @@
           "description": "The list of additional hostnames to be covered by ingress record\n- name: argocd.example.com\npath: /"
         },
         "extraPaths": {
-          "additionalProperties": {},
           "description": "Additional ingress paths\nNote: Supports use of custom Helm templates\n- path: /*\npathType: Prefix\nbackend:\nservice:\nname: ssl-redirect\nport:\nname: use-annotation"
         },
         "hostname": {
@@ -44348,7 +44343,6 @@
       "type": "object"
     },
     "initContainers": {
-      "additionalProperties": {},
       "description": "Init containers to add to the image updater pod\n- name: download-tools\nimage: alpine:3.8\ncommand: [sh, -c]\nargs:\n- wget -qO- https://get.helm.sh/helm-v2.16.1-linux-amd64.tar.gz | tar -xvzf - &&\nmv linux-amd64/helm /custom-tools/\nvolumeMounts:\n- mountPath: /custom-tools\nname: custom-tools"
     },
     "metrics": {
@@ -44925,11 +44919,9 @@
       "description": "The deployment strategy to use to replace existing pods with new ones"
     },
     "volumeMounts": {
-      "additionalProperties": {},
       "description": "Additional volumeMounts to the image updater main container"
     },
     "volumes": {
-      "additionalProperties": {},
       "description": "Additional volumes to the image updater pod\nUse init containers to configure custom tooling\nhttps://argo-cd.readthedocs.io/en/stable/operator-manual/custom_tools/\nWhen using the volumes & volumeMounts section bellow, please comment out those above.\n- name: custom-tools\nemptyDir: {}"
     }
   },

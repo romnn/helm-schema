@@ -109586,6 +109586,9 @@
     "values/core.automountServiceAccountToken": {
       "description": "mount the service account token"
     },
+    "values/core.extraEnvVars": {
+      "description": "resources:\nrequests:\nmemory: 256Mi\ncpu: 100m"
+    },
     "values/core.initContainers": {
       "description": "containers to be run before the controller's container starts."
     },
@@ -109656,9 +109659,6 @@
     "values/internalTLS.trivy.crt": {
       "description": "Content of trivy's TLS key file, only available when `certSource` is \"manual\""
     },
-    "values/nginx.extraEnvVars": {
-      "description": "resources:\nrequests:\nmemory: 256Mi\ncpu: 100m"
-    },
     "values/null;secretname-is-the-name": {
       "description": "secretName is the name of the secret used to terminate TLS traffic on port 443. Field is left optional to allow TLS routing based on SNI hostname alone. If the SNI host in a listener conflicts with the \"Host\" header field used by an IngressRule, the SNI host is used for termination and value of the \"Host\" header is used for routing.",
       "type": "null"
@@ -109700,7 +109700,7 @@
       ],
       "properties": {
         "extraEnvVars": {
-          "$ref": "#/definitions/values~1nginx.extraEnvVars"
+          "$ref": "#/definitions/values~1core.extraEnvVars"
         },
         "image": {
           "type": "object"
@@ -110074,7 +110074,7 @@
           "description": "If using existingSecret, the key"
         },
         "extraEnvVars": {
-          "description": "resources:\nrequests:\nmemory: 256Mi\ncpu: 100m"
+          "$ref": "#/definitions/values~1core.extraEnvVars"
         },
         "gcTimeWindowHours": {},
         "gdpr": true,
@@ -112122,7 +112122,7 @@
           "$ref": "#/definitions/values~1core.automountServiceAccountToken"
         },
         "extraEnvVars": {
-          "$ref": "#/definitions/values~1nginx.extraEnvVars"
+          "$ref": "#/definitions/values~1core.extraEnvVars"
         },
         "image": true,
         "livenessProbe": {
@@ -112954,7 +112954,7 @@
           "$ref": "#/definitions/values~1core.automountServiceAccountToken"
         },
         "extraEnvVars": {
-          "$ref": "#/definitions/values~1nginx.extraEnvVars"
+          "$ref": "#/definitions/values~1core.extraEnvVars"
         },
         "image": {
           "type": "object"

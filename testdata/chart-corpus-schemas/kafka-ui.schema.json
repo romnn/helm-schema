@@ -613,148 +613,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.host+ingress.host=''+ingress.tls+networkPolicy+10more"
-          },
-          {
-            "else": {
-              "else": {
-                "else": {
-                  "else": {
-                    "else": {
-                      "$ref": "#/definitions/constrains~1yamlApplicationConfigSecret:t"
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1yamlApplicationConfigConfigMap:t@3"
-                    },
-                    "then": true
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1yamlApplicationConfig:t@3"
-                  },
-                  "then": true
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1envs.secretMappings:t"
-                },
-                "then": {
-                  "$ref": "#/definitions/when~1yamlApplicationConfig:t~1then~1any~1else~1envs+envs=null+yamlApplicationConfigConfigMap:t+yamlApplicationConfigSecret:t"
-                }
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1envs.configMappings:t"
-              },
-              "then": {
-                "$ref": "#/definitions/when~1yamlApplicationConfig:t~1then~1any~1else~1envs+envs=null+yamlApplicationConfigConfigMap:t+yamlApplicationConfigSecret:t"
-              }
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1env:t"
-            },
-            "then": true
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "envs": {
-                "additionalProperties": {},
-                "properties": {
-                  "configMappings": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1@*.keyName+@*.name"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1@items.keyName+@items.name"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "The mapping of configmap and keyName to get env variable.\nENV_NAME:\nname: kubernetes-configmap-name\nkeyName: kubernetes-configmap-key"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "envs": {
-                "additionalProperties": {},
-                "properties": {
-                  "secretMappings": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1@*.keyName+@*.name"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1@items.keyName+@items.name"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "The mapping of existing secret to env variable.\nENV_NAME:\nname: kubernetes-secret-name\nkeyName: kubernetes-secret-key"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "envs": {
-                "additionalProperties": {},
-                "properties": {
-                  "secretMappings": {
-                    "description": "The mapping of existing secret to env variable.\nENV_NAME:\nname: kubernetes-secret-name\nkeyName: kubernetes-secret-key",
-                    "type": [
-                      "array",
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "envs": {
-                "additionalProperties": {},
-                "properties": {
-                  "configMappings": {
-                    "description": "The mapping of configmap and keyName to get env variable.\nENV_NAME:\nname: kubernetes-configmap-name\nkeyName: kubernetes-configmap-key",
-                    "type": [
-                      "array",
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
           },
           {
@@ -2090,30 +1948,6 @@
               "envs": {
                 "additionalProperties": {},
                 "properties": {
-                  "secretMappings": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1@*.keyName+@*.name"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1@items.keyName+@items.name"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "The mapping of existing secret to env variable.\nENV_NAME:\nname: kubernetes-secret-name\nkeyName: kubernetes-secret-key"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "envs": {
-                "additionalProperties": {},
-                "properties": {
                   "configMappings": {
                     "anyOf": [
                       {
@@ -2127,6 +1961,30 @@
                       }
                     ],
                     "description": "The mapping of configmap and keyName to get env variable.\nENV_NAME:\nname: kubernetes-configmap-name\nkeyName: kubernetes-configmap-key"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "envs": {
+                "additionalProperties": {},
+                "properties": {
+                  "secretMappings": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1@*.keyName+@*.name"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1@items.keyName+@items.name"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The mapping of existing secret to env variable.\nENV_NAME:\nname: kubernetes-secret-name\nkeyName: kubernetes-secret-key"
                   }
                 }
               }
@@ -6619,6 +6477,148 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.host+ingress.host=''+ingress.tls+networkPolicy+10more"
+          },
+          {
+            "else": {
+              "else": {
+                "else": {
+                  "else": {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1yamlApplicationConfigSecret:t"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1yamlApplicationConfigConfigMap:t@3"
+                    },
+                    "then": true
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1yamlApplicationConfig:t@3"
+                  },
+                  "then": true
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1envs.secretMappings:t"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1yamlApplicationConfig:t~1then~1any~1else~1envs+envs=null+yamlApplicationConfigConfigMap:t+yamlApplicationConfigSecret:t"
+                }
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1envs.configMappings:t"
+              },
+              "then": {
+                "$ref": "#/definitions/when~1yamlApplicationConfig:t~1then~1any~1else~1envs+envs=null+yamlApplicationConfigConfigMap:t+yamlApplicationConfigSecret:t"
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1env:t"
+            },
+            "then": true
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "envs": {
+                "additionalProperties": {},
+                "properties": {
+                  "configMappings": {
+                    "anyOf": [
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1@*.keyName+@*.name"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1@items.keyName+@items.name"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The mapping of configmap and keyName to get env variable.\nENV_NAME:\nname: kubernetes-configmap-name\nkeyName: kubernetes-configmap-key"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "envs": {
+                "additionalProperties": {},
+                "properties": {
+                  "secretMappings": {
+                    "anyOf": [
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1@*.keyName+@*.name"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1@items.keyName+@items.name"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The mapping of existing secret to env variable.\nENV_NAME:\nname: kubernetes-secret-name\nkeyName: kubernetes-secret-key"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "envs": {
+                "additionalProperties": {},
+                "properties": {
+                  "secretMappings": {
+                    "description": "The mapping of existing secret to env variable.\nENV_NAME:\nname: kubernetes-secret-name\nkeyName: kubernetes-secret-key",
+                    "type": [
+                      "array",
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "envs": {
+                "additionalProperties": {},
+                "properties": {
+                  "configMappings": {
+                    "description": "The mapping of configmap and keyName to get env variable.\nENV_NAME:\nname: kubernetes-configmap-name\nkeyName: kubernetes-configmap-key",
+                    "type": [
+                      "array",
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -12019,9 +12019,7 @@
                 "keyName": {}
               }
             },
-            {
-              "additionalProperties": {}
-            }
+            {}
           ]
         }
       ]
@@ -14934,14 +14932,12 @@
       "additionalProperties": {},
       "properties": {
         "config": {
-          "additionalProperties": {},
           "description": "Set of the environment variables to pass to Kafbat-UI"
         },
         "configMappings": {
           "description": "The mapping of configmap and keyName to get env variable.\nENV_NAME:\nname: kubernetes-configmap-name\nkeyName: kubernetes-configmap-key"
         },
         "secret": {
-          "additionalProperties": {},
           "description": "Set of the sensitive environment variables to pass to Kafbat-UI"
         },
         "secretMappings": {

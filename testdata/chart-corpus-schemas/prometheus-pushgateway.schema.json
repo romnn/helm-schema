@@ -32700,15 +32700,6 @@
         }
       ]
     },
-    "values/liveness": {
-      "additionalProperties": {},
-      "properties": {
-        "enabled": {},
-        "probe": {
-          "additionalProperties": {}
-        }
-      }
-    },
     "values/not/array": {
       "not": {
         "items": {
@@ -33278,7 +33269,11 @@
       "description": "Lifecycle hooks configuration\npreStop:\nexec:\ncommand: [\"/bin/sh\", \"-c\", \"sleep 30\"]"
     },
     "liveness": {
-      "$ref": "#/definitions/values~1liveness"
+      "additionalProperties": {},
+      "properties": {
+        "enabled": {},
+        "probe": {}
+      }
     },
     "nameOverride": {
       "description": "Provide a name in place of prometheus-pushgateway for `app:` labels"
@@ -33347,7 +33342,11 @@
     },
     "priorityClassName": {},
     "readiness": {
-      "$ref": "#/definitions/values~1liveness"
+      "additionalProperties": {},
+      "properties": {
+        "enabled": {},
+        "probe": {}
+      }
     },
     "replicaCount": {},
     "resources": {
@@ -33504,9 +33503,7 @@
       "additionalProperties": {},
       "description": "Sets web configuration\nTo enable basic authentication, provide basicAuthUsers as a map\nIf serviceMonitor.enabled is set, a secret with these credentials will be created\nand configured in serviceMonitor. serviceMonitor.basicAuth overrides this secret.\nbasicAuthUsers:\nusername: password\nAlternatively, reference an existing Secret that already holds the web\nconfiguration (e.g. managed by Sealed Secrets, Vault, ...) so that no\ncredentials are kept in plaintext here. The Secret must contain a key named\nweb-config.yaml, the file name Pushgateway expects. When existingSecret is\nset the chart-managed web-config Secret is not rendered, and the liveness and\nreadiness probes switch to a tcpSocket check, because the chart cannot read\nthe credentials to authenticate HTTP probes.\nexistingSecret:\nname: pushgateway-web-config",
       "properties": {
-        "basicAuthUsers": {
-          "additionalProperties": {}
-        },
+        "basicAuthUsers": {},
         "existingSecret": {
           "additionalProperties": {},
           "properties": {
