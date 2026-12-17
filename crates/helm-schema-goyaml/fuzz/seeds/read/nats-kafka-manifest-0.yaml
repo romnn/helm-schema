@@ -1,0 +1,36 @@
+# Source: nats-kafka/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: t-nats-kafka-config
+  namespace: default
+  labels:
+    helm.sh/chart: nats-kafka-0.15.4
+    app.kubernetes.io/name: nats-kafka
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "1.4.2"
+    app.kubernetes.io/managed-by: Helm
+data:
+  nats-kafka.conf: |
+    reconnectinterval: 5000
+    connecttimeout: 5000
+
+    logging: {
+      time: true,
+      debug: false,
+      trace: false,
+      colors: true,
+      pid: true,
+    }
+
+    nats: {
+      Servers: [
+      ],
+      ConnectTimeout: 5000,
+      MaxReconnects: 120,
+      ReconnectWait: 5000,
+    }
+
+    
+
+    connect:     []

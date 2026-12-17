@@ -1,0 +1,15 @@
+# Source: logstash/templates/poddisruptionbudget.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: "t-logstash-pdb"
+  labels:
+    app: "t-logstash"
+    chart: "logstash"
+    heritage: "Helm"
+    release: "t"
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: "t-logstash"

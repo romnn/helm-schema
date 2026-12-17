@@ -1,0 +1,44 @@
+# Source: nats-kafka/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: t-nats-kafka
+  namespace: default
+  labels:
+    helm.sh/chart: nats-kafka-0.15.4
+    app.kubernetes.io/name: nats-kafka
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "1.4.2"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nats-kafka
+      app.kubernetes.io/instance: t
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: nats-kafka
+        app.kubernetes.io/instance: t
+    spec:
+      serviceAccountName: default
+      containers:
+        - name: nats-kafka
+          image: natsio/nats-kafka:1.4.2
+          imagePullPolicy: IfNotPresent
+          resources:
+            {}
+          volumeMounts:
+            - name: config-volume
+              mountPath: /etc/nats-kafka
+            
+          command:
+            - "nats-kafka"
+            - "-c"
+            - /etc/nats-kafka/nats-kafka.conf
+          
+      volumes:
+        - name: config-volume
+          configMap:
+            name: t-nats-kafka-config

@@ -1,0 +1,21 @@
+# Source: flux2/templates/policies.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  labels:
+    app.kubernetes.io/instance: "default"
+    app.kubernetes.io/managed-by: "Helm"
+    app.kubernetes.io/version: "2.8.8"
+    app.kubernetes.io/part-of: flux
+    helm.sh/chart: flux2-2.18.4
+  name: allow-scraping
+spec:
+  ingress:
+  - from:
+    - namespaceSelector: {}
+    ports:
+    - port: 8080
+      protocol: TCP
+  podSelector: {}
+  policyTypes:
+  - Ingress

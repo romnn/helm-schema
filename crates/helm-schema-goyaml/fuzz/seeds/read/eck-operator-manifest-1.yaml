@@ -1,0 +1,13 @@
+# Source: eck-operator/templates/webhook.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: elastic-operator-webhook-cert
+  namespace: default
+  labels:
+    app.kubernetes.io/name: elastic-operator
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "3.5.0"
+    helm.sh/chart: eck-operator-3.5.0
+    app.kubernetes.io/managed-by: Helm
+    eck.k8s.elastic.co/watched: "true"

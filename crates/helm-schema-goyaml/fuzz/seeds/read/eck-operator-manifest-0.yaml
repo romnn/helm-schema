@@ -1,0 +1,13 @@
+# Source: eck-operator/templates/service-account.yaml
+apiVersion: v1
+kind: ServiceAccount
+automountServiceAccountToken: true
+metadata:
+  name: elastic-operator
+  namespace: default
+  labels:
+    app.kubernetes.io/name: elastic-operator
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "3.5.0"
+    helm.sh/chart: eck-operator-3.5.0
+    app.kubernetes.io/managed-by: Helm

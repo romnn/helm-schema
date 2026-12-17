@@ -1,0 +1,22 @@
+# Source: uptime-kuma/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-uptime-kuma
+  namespace: default
+  labels:
+    helm.sh/chart: uptime-kuma-4.2.0
+    app.kubernetes.io/name: uptime-kuma
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "2.5.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - port: 3001
+      targetPort: 3001
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: uptime-kuma
+    app.kubernetes.io/instance: t

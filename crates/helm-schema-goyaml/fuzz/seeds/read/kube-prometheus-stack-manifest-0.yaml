@@ -1,0 +1,12 @@
+# Source: kube-prometheus-stack/charts/grafana/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+automountServiceAccountToken: true
+metadata:
+  labels:
+    helm.sh/chart: grafana-12.7.2
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "13.1.0"
+  name: t-grafana
+  namespace: default

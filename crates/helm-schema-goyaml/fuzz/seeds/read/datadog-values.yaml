@@ -1,0 +1,48 @@
+## Default values for Datadog Agent
+## See Datadog helm documentation to learn more:
+## https://docs.datadoghq.com/agent/kubernetes/helm/
+
+## FOR AN EFFORTLESS UPGRADE PATH, DO NOT COPY THIS FILE AS YOUR OWN values.yaml.
+## ONLY SET THE VALUES YOU WANT TO OVERRIDE IN YOUR values.yaml.
+
+# global.apmRegistryAllowList -- Restrict which registries can be used for APM library injection.
+## When non-empty, only libraries from the listed registries will be injected. Enforced by both the
+## admission controller webhook and the CSI driver. An empty list allows all registries (default).
+global:
+  apmRegistryAllowList: []
+  #   - public.ecr.aws/datadog
+  #   - gcr.io/datadoghq
+
+# nameOverride -- Override name of app
+nameOverride:  # ""
+
+# fullnameOverride -- Override the full qualified app name
+fullnameOverride:  # ""
+
+# kubeVersionOverride -- Override Kubernetes version detection. Useful for GitOps tools like FluxCD that don't expose the real cluster version to Helm
+kubeVersionOverride:  # "1.28.0"
+
+# targetSystem -- Target OS for this deployment (possible values: linux, windows)
+targetSystem: "linux"
+
+# commonLabels -- Labels to apply to all resources
+commonLabels: {}
+# team_name: dev
+
+# registry -- Registry to use for all Agent images (default depends on datadog.site and registryMigrationMode values)
+
+## Currently we offer Datadog Agent images on:
+## Datadog - use registry.datadoghq.com
+## GCR US - use gcr.io/datadoghq
+## GCR Europe - use eu.gcr.io/datadoghq
+## GCR Asia - use asia.gcr.io/datadoghq
+## Azure - use datadoghq.azurecr.io
+## AWS - use public.ecr.aws/datadog
+## DockerHub - use docker.io/datadog
+## If you are on GKE Autopilot, you must use a gcr.io variant registry.
+
+registry:  # gcr.io/datadoghq
+
+# registryMigrationMode -- Controls gradual migration of default image registry to
+# registry.datadoghq.com, replacing site-specific regional mirrors (GCR, ACR).
+# This setting has no effect when `registry` is explicitly set.

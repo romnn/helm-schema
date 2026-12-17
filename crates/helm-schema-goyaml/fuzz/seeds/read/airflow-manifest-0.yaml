@@ -1,0 +1,15 @@
+# Source: airflow/templates/api-server/api-server-serviceaccount.yaml
+######################################
+## Airflow API Server ServiceAccount
+######################################
+apiVersion: v1
+kind: ServiceAccount
+automountServiceAccountToken: true
+metadata:
+  name: "t-airflow-api-server"
+  labels:
+    tier: airflow
+    component: api-server
+    release: t
+    chart: "airflow-1.22.0"
+    heritage: Helm

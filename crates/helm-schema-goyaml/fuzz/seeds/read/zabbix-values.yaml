@@ -1,0 +1,37 @@
+# Default values for zabbix.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# Global configurations
+global:
+  # -- Reference to one or more secrets to be used when pulling images.
+  #
+  # For example:
+  #  imagePullSecrets:
+  #    - name: "image-pull-secret"
+  imagePullSecrets: []
+
+  # -- Labels to apply to all resources.
+  commonLabels: {}
+
+# -- Zabbix components (server, agent, web frontend, ...) image tag to use.
+# This helm chart is compatible with non-LTS version of Zabbix, that include important changes and functionalities.
+# But by default this helm chart will install the latest LTS version (example: 7.0.x).
+# See more info in [Zabbix Life Cycle & Release Policy](https://www.zabbix.com/life_cycle_and_release_policy) page
+# When you want use a non-LTS version (example: 7.4.x), you have to set this yourself. You can change version
+# here or overwrite in each component (example: zabbixserver.image.tag, etc).
+zabbixImageTag: ubuntu-7.0.23
+
+# **Zabbix Postgresql access / credentials** configurations
+# with this dict, you can set unified PostgreSQL access credentials, IP and so on for both Zabbix Server and Zabbix web frontend
+# you can either chose from having all this in one named (preexisting) secret or setting the values one by one with vars
+# whatever set here overrides the credential settings within the "zabbixServer" and "zabbixWeb" sections.
+postgresAccess:
+  # under this section you can configure PostgreSQL access and credentials centrally for the entire helm chart.
+  # All relevant components installed by this chart will respect it: zabbixServer, zabbixWeb and postgresql (if enabled)
+  #
+  # USING ONE SECRET CONTAINING ALL DB RELEVANT SETTINGS
+  # PostgreSQL access details all in one existing secret (matches the structure of secrets the CrunchyData PGO operator
+  # and the CNPG postgres operator generate)
+  # for Zalando Postgres operator mixed setup is needed
+  # use Username and password needs to be referenced from secret

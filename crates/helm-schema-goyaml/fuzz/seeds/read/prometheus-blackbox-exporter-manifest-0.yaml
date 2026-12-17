@@ -1,0 +1,12 @@
+# Source: prometheus-blackbox-exporter/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-prometheus-blackbox-exporter
+  namespace: default
+  labels:
+    helm.sh/chart: prometheus-blackbox-exporter-11.18.0
+    app.kubernetes.io/name: prometheus-blackbox-exporter
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "v0.28.0"
+    app.kubernetes.io/managed-by: Helm

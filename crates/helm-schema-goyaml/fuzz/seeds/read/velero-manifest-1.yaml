@@ -1,0 +1,13 @@
+# Source: velero/templates/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: t-velero
+  namespace: default
+  labels:
+    app.kubernetes.io/name: velero
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: velero-12.1.0
+type: Opaque
+data:

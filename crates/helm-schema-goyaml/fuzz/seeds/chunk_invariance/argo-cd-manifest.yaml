@@ -1,0 +1,26 @@
+ß`3ÿµž%“# Source: argo-cd/templates/argocd-application-controller/networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  labels:
+    helm.sh/chart: argo-cd-10.1.3
+    app.kubernetes.io/name: argocd-application-controller
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/component: application-controller
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: argocd
+    app.kubernetes.io/version: "v3.4.5"
+  name: t-argocd-application-controller
+  namespace: default
+spec:
+  ingress:
+  - from:
+    - namespaceSelector: {}
+    ports:
+    - port: metrics
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: argocd-application-controller
+      app.kubernetes.io/instance: t
+  policyTypes:
+  - Ingress

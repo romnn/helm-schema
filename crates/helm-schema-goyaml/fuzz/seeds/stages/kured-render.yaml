@@ -1,0 +1,122 @@
+---
+# Source: kured/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-kured
+  namespace: default
+  labels:
+    app.kubernetes.io/name: kured
+    helm.sh/chart: kured-6.1.0
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+  annotations:
+---
+# Source: kured/templates/clusterrole.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: t-kured
+  labels:
+    app.kubernetes.io/name: kured
+    helm.sh/chart: kured-6.1.0
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+rules:
+# Allow kured to read spec.unschedulable
+# Allow kubectl to drain/uncordon
+#
+# NB: These permissions are tightly coupled to the bundled version of kubectl; the ones below
+# match https://github.com/kubernetes/kubernetes/blob/v1.19.4/staging/src/k8s.io/kubectl/pkg/cmd/drain/drain.go
+#
+- apiGroups: [""]
+  resources: ["nodes"]
+  verbs:     ["get", "patch"]
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs:     ["list","delete","get"]
+- apiGroups: ["extensions"]
+  resources: ["daemonsets"]
+  verbs:     ["get"]
+- apiGroups: ["apps"]
+  resources: ["daemonsets"]
+  verbs:     ["get"]
+- apiGroups: [""]
+  resources: ["pods/eviction"]
+  verbs:     ["create"]
+---
+# Source: kured/templates/clusterrolebinding.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: t-kured
+  labels:
+    app.kubernetes.io/name: kured
+    helm.sh/chart: kured-6.1.0
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: t-kured
+subjects:
+- kind: ServiceAccount
+  name: t-kured
+  namespace: default
+---
+# Source: kured/templates/role.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  namespace: default
+  name: t-kured
+  labels:
+    app.kubernetes.io/name: kured
+    helm.sh/chart: kured-6.1.0
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+rules:
+  # Allow kured to lock/unlock itself
+  - apiGroups:     ["extensions"]
+    resources:     ["daemonsets"]
+    resourceNames: ["t-kured"]
+    verbs:         ["update", "patch"]
+  - apiGroups:     ["apps"]
+    resources:     ["daemonsets"]
+    resourceNames: ["t-kured"]
+    verbs:         ["update", "patch"]
+---
+# Source: kured/templates/rolebinding.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  namespace: default
+  name: t-kured
+  labels:
+    app.kubernetes.io/name: kured
+    helm.sh/chart: kured-6.1.0
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+subjects:
+- kind: ServiceAccount
+  namespace: default
+  name: t-kured
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: t-kured
+---
+# Source: kured/templates/daemonset.yaml
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: t-kured
+  namespace: default
+  labels:
+    app.kubernetes.io/name: kured
+    helm.sh/chart: kured-6.1.0
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+spec:
+  revisionHistoryLimit: 10
+  updateStrategy:

@@ -1,0 +1,30 @@
+# Source: spark/templates/networkpolicy-master.yaml
+kind: NetworkPolicy
+apiVersion: networking.k8s.io/v1
+metadata:
+  name: t-spark-master
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: spark
+    app.kubernetes.io/version: 4.0.0
+    helm.sh/chart: spark-10.0.3
+    app.kubernetes.io/component: master
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/name: spark
+      app.kubernetes.io/component: master
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - {}
+  ingress:
+    - ports:
+        - port: 7077
+        - port: 80
+        - port: 7077
+        - port: 8080

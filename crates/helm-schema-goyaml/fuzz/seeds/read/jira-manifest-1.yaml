@@ -1,0 +1,19 @@
+# Source: jira/templates/config-jvm.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: t-jira-jvm-config
+  labels:
+    helm.sh/chart: jira-2.0.14
+    app.kubernetes.io/name: jira
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "11.3.7"
+    app.kubernetes.io/managed-by: Helm
+    
+data:
+  additional_jvm_args: >-
+    -Datlassian.logging.cloud.enabled=false
+    -XX:ActiveProcessorCount=2
+  max_heap: 768m
+  min_heap: 384m
+  reserved_code_cache: 512m

@@ -1,0 +1,12 @@
+# Source: falco/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-falco
+  namespace: default
+  labels:
+    helm.sh/chart: falco-9.1.0
+    app.kubernetes.io/name: falco
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "0.44.1"
+    app.kubernetes.io/managed-by: Helm

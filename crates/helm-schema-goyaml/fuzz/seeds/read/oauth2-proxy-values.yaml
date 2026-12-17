@@ -1,0 +1,61 @@
+global:
+  # Global registry to pull the images from
+  imageRegistry: ""
+  # To help compatibility with other charts which use global.imagePullSecrets.
+  imagePullSecrets: []
+  #   - name: pullSecret1
+  #   - name: pullSecret2
+
+## Override the deployment namespace
+##
+namespaceOverride: ""
+
+# Force the target Kubernetes version (it uses Helm `.Capabilities` if not set).
+# This is especially useful for `helm template` as capabilities are always empty
+# due to the fact that it doesn't query an actual cluster
+kubeVersion:
+
+# Oauth client configuration specifics
+config:
+  # Add config annotations
+  annotations: {}
+  # OAuth client ID
+  clientID: "XXXXXXX"
+  # OAuth client secret
+  clientSecret: "XXXXXXXX"
+  # List of secret keys to include in the secret and expose as environment variables.
+  # By default, all three secrets are required. To exclude certain secrets
+  # (e.g., when using federated token authentication), remove them from this list.
+  # Example to exclude client-secret:
+  # requiredSecretKeys:
+  #   - client-id
+  #   - cookie-secret
+  requiredSecretKeys:
+    - client-id
+    - client-secret
+    - cookie-secret
+  # Create a new secret with the following command
+  # openssl rand -base64 32 | head -c 32 | base64
+  # Use an existing secret for OAuth2 credentials (see secret.yaml for required fields)
+  # Example:
+  # existingSecret: secret
+  cookieSecret: "XXXXXXXXXXXXXXXX"
+  # The name of the cookie that oauth2-proxy will create
+  # If left empty, it will default to the release name
+  cookieName: ""
+  google: {}
+    # adminEmail: xxxx
+    # useApplicationDefaultCredentials: true
+    # targetPrincipal: xxxx
+    # serviceAccountJson: xxxx
+    # Alternatively, use an existing secret (see google-secret.yaml for required fields)
+    # Example:
+    # existingSecret: google-secret
+    # groups: []
+    # Example:
+    #  - group1@example.com
+    #  - group2@example.com
+  #
+  # Configuration file generation precedence
+  # 1. If configFile is set, it takes precedence over the structured
+  #    config below.

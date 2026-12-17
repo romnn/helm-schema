@@ -1,0 +1,27 @@
+# Source: headscale/templates/common.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-headscale
+  labels:
+    app.kubernetes.io/service: t-headscale
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: headscale
+    app.kubernetes.io/version: v0.25.0
+    helm.sh/chart: headscale-0.16.0
+  annotations:
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: http
+      protocol: TCP
+      name: http
+    - port: 9090
+      targetPort: metrics
+      protocol: TCP
+      name: metrics
+  selector:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/name: headscale

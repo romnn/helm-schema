@@ -77,12 +77,31 @@ impl Value {
                     )
                     .collect();
                 entries.sort_by_cached_key(|entry| {
-                    serde_json::Value::Array(entry.clone()).to_string()
+                    go_marshal(&serde_json::Value::Array(entry.clone()))
                 });
                 json!({"kind":"mapping","entries":entries})
             }
         }
     }
+}
+
+/// Encodes JSON as Go's `json.Marshal` does, the sort key of the oracle's canonical entries.
+///
+/// Go escapes `<`, `>`, `&`, U+2028 and U+2029 (`encoding/json/encode.go:1019-1048`); they occur
+/// only inside strings, so replacing them in serde's encoding is exact.
+fn go_marshal(value: &serde_json::Value) -> String {
+    let mut output = String::new();
+    for character in value.to_string().chars() {
+        match character {
+            '<' => output.push_str("\\u003c"),
+            '>' => output.push_str("\\u003e"),
+            '&' => output.push_str("\\u0026"),
+            '\u{2028}' => output.push_str("\\u2028"),
+            '\u{2029}' => output.push_str("\\u2029"),
+            character => output.push(character),
+        }
+    }
+    output
 }
 
 #[derive(Clone, Debug)]

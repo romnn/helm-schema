@@ -1,0 +1,87 @@
+# ref: https://hub.docker.com/r/itzg/minecraft-server/
+image:
+  repository: itzg/minecraft-server
+  tag: latest
+  pullPolicy: Always
+  pullSecret: ""
+
+# ### WARNING ###
+# Minecraft is not horizontally scalable, adjusting this will most likely break your setup.
+# ### WARNING ###
+replicaCount: 1
+
+nameOverride: ""
+fullnameOverride: ""
+
+## Configure resource requests and limits
+## ref: http://kubernetes.io/docs/user-guide/compute-resources/
+##
+resources:
+  requests:
+    memory: 512Mi
+    cpu: 500m
+
+lifecycle:
+  postStart: []
+  preStop: []
+
+# If true the workload is defined as a StatefulSet instead of a Deployment.
+# Make sure to also update the strategyType!
+# All configuration options for the Deployment (e.g. annotations) are used for the StatefulSet.
+# Regarding persistence: When an existing PVC is provided it will be shared between all Pods.
+# Otherwise the PVC configuration is used as a template to create PVCs for each replica.
+workloadAsStatefulSet: false
+
+# upgrade strategy type, depending on workload type:
+# - for Deployment sets strategy: Recreate or RollingUpdate
+# - for StatefulSet sets updateStrategy: OnDelete or RollingUpdate
+strategyType: Recreate
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+revisionHistoryLimit: 10
+
+podSecurityContext:
+  runAsUser: 1000
+  runAsGroup: 3000
+  runAsNonRoot: true
+  fsGroup: 2000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+
+# Most of these map to environment variables. See Minecraft for details:
+# https://hub.docker.com/r/itzg/minecraft-server/
+livenessProbe:
+  command:
+    - mc-health
+  initialDelaySeconds: 30
+  periodSeconds: 5
+  failureThreshold: 20
+  successThreshold: 1
+  timeoutSeconds: 1
+readinessProbe:
+  command:
+    - mc-health
+  initialDelaySeconds: 30
+  periodSeconds: 5
+  failureThreshold: 20
+  successThreshold: 1
+  timeoutSeconds: 1
+startupProbe:
+  command:
+    - mc-health
+  enabled: false
+  failureThreshold: 30
+  periodSeconds: 10
+

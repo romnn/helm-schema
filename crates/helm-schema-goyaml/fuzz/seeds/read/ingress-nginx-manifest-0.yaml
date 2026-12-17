@@ -1,0 +1,15 @@
+# Source: ingress-nginx/templates/controller-serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels:
+    helm.sh/chart: ingress-nginx-4.15.1
+    app.kubernetes.io/name: ingress-nginx
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "1.15.1"
+    app.kubernetes.io/part-of: ingress-nginx
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: controller
+  name: t-ingress-nginx
+  namespace: default
+automountServiceAccountToken: true

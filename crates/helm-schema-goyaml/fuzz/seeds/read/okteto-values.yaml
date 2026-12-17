@@ -1,0 +1,74 @@
+subdomain: "localtest.me"
+license: ""
+# if enabled, all leeway for the license limits (seats, expiration, etc) will not
+# be considered and the values defined by the license will be used
+licenseHardLimits:
+  enabled: false
+## Custom resource configuration
+crds:
+  # -- Install and upgrade CRDs
+  install: true
+  # -- Keep CRDs on chart uninstall
+  keep: true
+  # -- Annotations to be added to all CRDs
+  annotations: {}
+cluster:
+  endpoint: ""
+theme:
+  primary:
+  secondary:
+  logo:
+globals:
+  jobs:
+    ttlSecondsAfterFinished: 86400 # 24h
+  priorityClassName:
+  nodeSelectors:
+    okteto: {}
+    dev: {}
+  registry: ghcr.io
+  tolerations:
+    okteto: []
+    dev: []
+auth:
+  google:
+    enabled: false
+    clientId: ""
+    clientSecret: ""
+    allowDomains: []
+  github:
+    enabled: false
+    clientId: ""
+    clientSecret: ""
+    organization: ""
+    allowList: []
+  bitbucket:
+    enabled: false
+    clientId: ""
+    clientSecret: ""
+    workspace: ""
+  openid:
+    enabled: false
+    clientId: ""
+    clientSecret: ""
+    endpoints:
+      # Canonical URL of the openID provider, also used for configuration discovery.
+      # This value MUST match the value returned in the provider config discovery.
+      issuer: ""
+      # Authorization URL of the openID provider.
+      # This value MUST match the value returned in the provider config discovery.
+      authorization: ""
+    # Limits authentication to users that belong to the group (optinal)
+    group: ""
+    mapping:
+      # The set claim is used as the external user id.
+      externalIDKey: "nickname"
+      # The set claim is used as the name of the user.
+      nameKey: "name"
+      # The set claim is used as the emai of the user.
+      emailKey: "email"
+      # The set claim is used as the picture of the user (optional).
+      pictureKey: "picture"
+      # The set claim is used as the groups of the user (optional).
+      groupsKey: "groups"
+  token:
+    enabled: true

@@ -1,0 +1,50 @@
+---
+# Docker image repository, tag, policy and secrets for Kubernetes to pull it.
+image:
+  repo: ghcr.io/imgproxy/imgproxy
+  tag: v3.30.0
+  pullPolicy: IfNotPresent
+  # create new image-pull-secret if enabled: true
+  pullSecrets:
+    enabled: false
+    registry: ~
+    username: ~
+    password: ~
+  # list of existing image-pull-secrets
+  addPullSecrets: []
+
+# Configure K8s resources
+resources:
+  # Settings applied to every single resource of the chart.
+  common:
+    labels: {}
+
+  deployment:
+    # https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#pod-priority
+    priority:
+      # The name of the priority class to be used in both pod.PriorityClassName
+      # and the PriorityClass (when a level is above 0).
+      # 
+      # Usage scenarios:
+      # 1. level > 0: A new PriorityClass will be created with this name and assigned to pods
+      # 2. level = 0 + name provided: Use an existing PriorityClass with this name (no new PriorityClass created)
+      # 3. level = 0 + no name: No PriorityClass will be used
+      # 
+      # You can use system names like `set-cluster-critical` and `set-node-critical` as well,
+      # in this case the class won't be created and level is ignored.
+      name: ~
+
+      # If the level is above 0, then a correspoding PriorityClass will be created
+      # and assigned to the pod by the `PriorityClassName`.
+      # If level is 0 but name is provided, an existing PriorityClass with that name will be used.
+      level: 0
+
+      # This setting is supported in K8s v1.19+, otherwise it will be ignored
+      # https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#non-preempting-priority-class
+      preempting: true
+
+    annotations: {}
+
+    # How many instances of imgproxy you desire to spin up.
+    # If `maxCount > minCount` then autoscaling is configured using
+    # the `stabilizationInterval` and `cpuUtilizationAverage` settings.

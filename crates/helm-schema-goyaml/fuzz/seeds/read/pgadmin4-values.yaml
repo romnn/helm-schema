@@ -1,0 +1,63 @@
+## Global image configuration
+global:
+  ## Overrides the Docker registry globally for all images
+  imageRegistry: ""
+  ## Add additional image pull secrets globally
+  ## Support both full format (- name: secret) and short format (- secret)
+  ## These will be merged with any chart-specific pull secrets
+  imagePullSecrets: []
+
+## Workload type - Deployment or StatefulSet
+## StatefulSet is useful for stable storage and network identity
+## When using StatefulSet, PVCs are managed via volumeClaimTemplates
+workload:
+  ## Kind can be either "Deployment" or "StatefulSet"
+  kind: Deployment
+
+## Number of pgAdmin4 replicas
+replicaCount: 1
+
+## pgAdmin4 container image
+image:
+  registry: docker.io
+  repository: dpage/pgadmin4
+  ## Overrides the image tag whose default is the chart appVersion
+  tag: ""
+  pullPolicy: IfNotPresent
+
+## Optionally specify an array of imagePullSecrets
+## Secrets must be manually created in the namespace
+## Ref: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
+imagePullSecrets: []
+  # - RegistryKeySecret
+
+## Deployment annotations
+annotations: {}
+
+## The number of old history to retain to allow rollback
+revisionHistoryLimit: 10
+
+## Add labels to all the deployed resources
+commonLabels: {}
+
+## Priority class name for pod scheduling
+priorityClassName: ""
+
+## Deployment entrypoint override
+## Useful when there's a requirement to modify container's default
+## Ref: https://www.vaultproject.io/docs/platform/k8s/injector/examples#environment-variable-example
+## Ref: https://github.com/postgres/pgadmin4/blob/master/Dockerfile#L206
+# command: "['/bin/sh', '-c', 'source /vault/secrets/config && <entrypoint script>']"
+
+## Service configuration
+service:
+  type: ClusterIP
+  clusterIP: ""
+  loadBalancerIP: ""
+  port: 80
+  targetPort: 80
+  # targetPort: 4181  # To be used with a proxy extraContainer
+  portName: http
+
+  ## Special annotations at the service level, e.g.
+  ## this will set vnet internal IPs rather than public IPs

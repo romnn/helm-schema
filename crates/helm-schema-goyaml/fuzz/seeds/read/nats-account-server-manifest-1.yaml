@@ -1,0 +1,15 @@
+# Source: nats-account-server/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t
+  labels:
+    app: t
+    chart: nats-account-server-0.8.1
+spec:
+  selector:
+    app: t
+  clusterIP: None
+  ports:
+  - name: server
+    port: 9090

@@ -1,0 +1,21 @@
+# Source: schema-emission-local-kind/templates/workload.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: schema-emission-local-kind
+spec:
+  selector:
+    matchLabels:
+      app: schema-emission-local-kind
+  template:
+    metadata:
+      labels:
+        app: schema-emission-local-kind
+    spec:
+      containers:
+        - name: app
+          image: example.invalid/schema-emission-local-kind:1
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+    type: RollingUpdate

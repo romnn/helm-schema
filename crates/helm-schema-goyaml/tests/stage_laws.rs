@@ -1,17 +1,20 @@
 //! Stage laws compare the composed streaming state machines with the pinned Go functions.
 
 mod oracle;
+#[path = "common/stage.rs"]
+mod stage;
 
 use std::collections::VecDeque;
 use std::sync::{Condvar, Mutex, PoisonError};
 
 use color_eyre::eyre::{self, OptionExt as _};
-use helm_schema_goyaml::stages::{self, Indent, Quote, SplitEvent, Splitter, StripNoValue, Trim};
+use helm_schema_goyaml::stages::{self, Quote};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 use test_util::prelude::sim_assert_eq;
 
 use oracle::Oracle;
+use stage::{split_stream, stage_stream};
 
 const SPLITTER: &[char] = &[
     ' ', '\n', '\t', '\r', '-', 'a', '.', '#', 'x', '\u{c}', '\u{85}',
@@ -56,52 +59,6 @@ fn words(
         }
     }
     Ok(count)
-}
-
-fn split_stream(text: &str) -> Vec<String> {
-    let mut stage = Splitter::default();
-    let mut chunks = Vec::new();
-    let mut pending = String::new();
-    let mut consume = |event| match event {
-        SplitEvent::Text(text) => pending.push_str(&text),
-        SplitEvent::End => chunks.push(std::mem::take(&mut pending)),
-    };
-    for character in text.chars() {
-        for event in stage.push(character) {
-            consume(event);
-        }
-    }
-    for event in stage.finish() {
-        consume(event);
-    }
-
-    chunks
-}
-
-fn stage_stream(text: &str, width: usize) -> Value {
-    let mut indent = Indent::new(width, false);
-    let mut nindent = Indent::new(width, true);
-    let mut trim = Trim::default();
-    let mut quote = Quote::default();
-    let mut strip = StripNoValue::default();
-    let mut indented = String::new();
-    let mut nindented = String::new();
-    let mut trimmed = String::new();
-    let mut quoted = String::new();
-    let mut stripped = String::new();
-    for character in text.chars() {
-        indented.push_str(&indent.push(character));
-        nindented.push_str(&nindent.push(character));
-        trimmed.push_str(&trim.push(character));
-        quoted.push_str(&quote.push(character));
-        stripped.push_str(&strip.push(character));
-    }
-    indented.push_str(&indent.finish());
-    nindented.push_str(&nindent.finish());
-    trimmed.push_str(&trim.finish());
-    quoted.push_str(&quote.finish());
-    stripped.push_str(&strip.finish());
-    json!({"split":split_stream(text),"indent":indented,"nindent":nindented,"trim":trimmed,"quote":quoted,"strip":stripped})
 }
 
 fn split_batch(oracle: &mut Oracle, batch: &mut Vec<String>) -> eyre::Result<()> {

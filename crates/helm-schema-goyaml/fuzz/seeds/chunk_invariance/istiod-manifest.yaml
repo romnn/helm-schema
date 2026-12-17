@@ -1,0 +1,16 @@
+Ep—≈ı# Source: istiod/templates/serviceaccount.yaml
+# Created if this is not a remote istiod, OR if it is and is also a config cluster
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: istiod
+  namespace: istio-system
+  labels:
+    app: istiod
+    release: t
+    app.kubernetes.io/name: "istiod"
+    app.kubernetes.io/managed-by: "Helm"
+    app.kubernetes.io/instance: "t"
+    app.kubernetes.io/part-of: "istio"
+    app.kubernetes.io/version: "1.30.2"
+    helm.sh/chart: istiod-1.30.2

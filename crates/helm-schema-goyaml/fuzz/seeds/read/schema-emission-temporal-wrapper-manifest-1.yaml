@@ -1,0 +1,15 @@
+# Source: schema-emission-temporal-wrapper/charts/temporal/templates/server-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: t-temporal-default-store
+  labels:
+    app.kubernetes.io/name: temporal
+    helm.sh/chart: temporal-0.62.0
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "1.27.2"
+    app.kubernetes.io/part-of: temporal
+type: Opaque
+data:
+  password: "Y2hhbmdlbWU="

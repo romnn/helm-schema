@@ -1,0 +1,126 @@
+---
+# Source: openldap-stack-ha/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-openldap-stack-ha-foo
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: openldap-stack-ha
+    app.kubernetes.io/version: 2.6.9
+    helm.sh/chart: openldap-stack-ha-4.3.3
+automountServiceAccountToken: false
+---
+# Source: openldap-stack-ha/templates/secret-ltb.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: t-ltb-passwd
+  labels:
+    app: t
+    chart: t-4.3.3
+    release: t
+    heritage: Helm
+type: Opaque
+data:
+  LDAP_ADMIN_PASSWORD: "Tm90QFNlY3VyZVBhc3N3MHJk"
+
+
+---
+# Source: openldap-stack-ha/templates/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: t
+  labels:
+    app: t
+    chart: t-4.3.3
+    release: t
+    heritage: Helm
+type: Opaque
+data:
+  LDAP_ADMIN_USERNAME: "YWRtaW4="
+  LDAP_ADMIN_PASSWORD: "Tm90QFNlY3VyZVBhc3N3MHJk"
+  LDAP_CONFIG_ADMIN_PASSWORD: "Tm90QFNlY3VyZVBhc3N3MHJk"
+
+
+---
+# Source: openldap-stack-ha/charts/ltb-passwd/templates/configmap-ldap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: t-ltb-passwd-ldap-cm
+  labels:
+    app: t-ltb
+    chart: ltb-passwd-0.1.0
+    release: t
+    heritage: Helm
+data:
+  ldap.conf: |
+    TLS_REQCERT never
+---
+# Source: openldap-stack-ha/charts/phpldapadmin/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: t-phpldapadmin
+  labels:
+    app: phpldapadmin
+    chart: phpldapadmin-0.1.2
+    release: t
+    heritage: Helm
+data:
+  PHPLDAPADMIN_HTTPS: "false"
+  PHPLDAPADMIN_LDAP_CLIENT_TLS_REQCERT: never
+  PHPLDAPADMIN_TRUST_PROXY_SSL: "true"
+  PHPLDAPADMIN_LDAP_HOSTS: "#PYTHON2BASH:[{ 't.default'  : [{'server': [{'tls': True},{'port':389}]},{'login': [{'bind_id': 'cn=admin,dc=example,dc=org'  }]}]}]"
+
+---
+# Source: openldap-stack-ha/templates/configmap-env.yaml
+#
+# A ConfigMap spec for openldap slapd that map directly to env variables in the Pod.
+# List of environment variables supported is from the docker image:
+# https://hub.docker.com/r/bitnami/openldap/
+# Note that passwords are defined as secrets
+#
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: t-env
+  labels:
+    app: t
+    chart: t-4.3.3
+    release: t
+    heritage: Helm
+data:
+  LDAP_ROOT: dc=example,dc=org
+  LDAP_TLS_CERT_FILE: /opt/bitnami/openldap/certs/tls.crt
+  LDAP_TLS_KEY_FILE: /opt/bitnami/openldap/certs/tls.key
+  LDAP_TLS_CA_FILE: /opt/bitnami/openldap/certs/ca.crt
+  LDAP_CONFIG_ADMIN_ENABLED: "yes"
+  LDAP_CONFIG_ADMIN_USERNAME: "admin"
+  BITNAMI_DEBUG: "false"
+  LDAP_ALLOW_ANON_BINDING: "no"
+  LDAP_ENABLE_TLS: "yes"
+  LDAP_LOGLEVEL: "256"
+  LDAP_REQUIRE_TLS: "false"
+  LDAP_SKIP_DEFAULT_TREE: "no"
+  LDAPTLS_REQCERT: never
+
+---
+# Source: openldap-stack-ha/templates/configmap-replication-acls.yaml
+#
+# A ConfigMap spec for openldap slapd that map directly to files under
+# /container/service/slapd/assets/config/bootstrap/ldif/custom
+#
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: t-replication-acls
+  labels:
+    app: t
+    chart: t-4.3.3
+    release: t
+    heritage: Helm

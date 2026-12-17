@@ -1,0 +1,13 @@
+# Source: trivy-operator/templates/secrets/operator.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: trivy-operator
+  namespace: default
+  labels:
+    helm.sh/chart: trivy-operator-0.34.0
+    app.kubernetes.io/name: trivy-operator
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "0.32.0"
+    app.kubernetes.io/managed-by: Helm
+data:

@@ -1,0 +1,15 @@
+# Source: kyverno/templates/admission-controller/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kyverno-admission-controller
+  namespace: default
+  labels:
+    app.kubernetes.io/component: admission-controller
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-admission-controller
+    app.kubernetes.io/part-of: t-kyverno
+    app.kubernetes.io/version: 3.8.2
+    helm.sh/chart: kyverno-3.8.2
+automountServiceAccountToken: false

@@ -1,0 +1,11 @@
+# Source: vault/templates/server-serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-vault
+  namespace: default
+  labels:
+    helm.sh/chart: vault-0.34.0
+    app.kubernetes.io/name: vault
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm

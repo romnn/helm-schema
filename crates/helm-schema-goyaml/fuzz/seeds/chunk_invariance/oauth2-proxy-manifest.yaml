@@ -1,0 +1,16 @@
+‡‚±/Ñ# Source: oauth2-proxy/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels:
+    app: oauth2-proxy    
+    helm.sh/chart: oauth2-proxy-10.7.0
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: authentication-proxy
+    app.kubernetes.io/part-of: oauth2-proxy
+    app.kubernetes.io/name: oauth2-proxy
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "7.15.3"
+  name: t-oauth2-proxy
+  namespace: default
+automountServiceAccountToken: true

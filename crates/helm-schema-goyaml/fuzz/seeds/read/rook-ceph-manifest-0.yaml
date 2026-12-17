@@ -1,0 +1,12 @@
+# Source: rook-ceph/charts/ceph-csi-operator/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ceph-csi
+  labels:
+    helm.sh/chart: ceph-csi-operator-1.0.4
+    app.kubernetes.io/name: ceph-csi
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "v1.0.4"
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: true

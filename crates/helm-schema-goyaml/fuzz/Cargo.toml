@@ -1,0 +1,64 @@
+# Its own workspace (the empty `[workspace]` table below), so the fuzz crate stays local to
+# helm-schema-goyaml and out of the repository workspace and its stable toolchain.
+[package]
+name = "helm-schema-goyaml-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+arbitrary = { version = "1", features = ["derive"] }
+regex = "1"
+base64 = "0.22"
+serde_json = "1"
+similar-asserts = "2"
+
+[dependencies.helm-schema-goyaml]
+path = ".."
+
+# cargo-fuzz builds with optimizations; keep debug assertions and overflow checks on so they
+# fire as crashes instead of being optimized away.
+[profile.release]
+debug-assertions = true
+overflow-checks = true
+
+[[bin]]
+name = "read"
+path = "fuzz_targets/read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "chunk_invariance"
+path = "fuzz_targets/chunk_invariance.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "merge_key"
+path = "fuzz_targets/merge_key.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "stages"
+path = "fuzz_targets/stages.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "structured"
+path = "fuzz_targets/structured.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

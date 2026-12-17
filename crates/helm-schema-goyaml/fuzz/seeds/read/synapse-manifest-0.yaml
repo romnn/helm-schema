@@ -1,0 +1,12 @@
+# Source: synapse/charts/redis/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+automountServiceAccountToken: true
+metadata:
+  name: t-redis
+  namespace: "default"
+  labels:
+    app.kubernetes.io/name: redis
+    helm.sh/chart: redis-17.10.1
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm

@@ -1,0 +1,17 @@
+# Source: nfs-server-provisioner/templates/storageclass.yaml
+kind: StorageClass
+apiVersion: storage.k8s.io/v1
+metadata:
+  name: nfs
+  labels:
+    app: nfs-server-provisioner
+    chart: nfs-server-provisioner-1.8.0
+    heritage: Helm
+    release: t
+provisioner: cluster.local/t-nfs-server-provisioner
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+mountOptions:
+  - vers=3
+  - retrans=2
+  - timeo=30

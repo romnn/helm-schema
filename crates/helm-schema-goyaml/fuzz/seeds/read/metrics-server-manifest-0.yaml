@@ -1,0 +1,12 @@
+# Source: metrics-server/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-metrics-server
+  namespace: default
+  labels:
+    helm.sh/chart: metrics-server-3.13.1
+    app.kubernetes.io/name: metrics-server
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "0.8.1"
+    app.kubernetes.io/managed-by: Helm

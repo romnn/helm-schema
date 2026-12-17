@@ -1,0 +1,63 @@
+---
+# Source: minecraft/templates/secrets.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: "t-minecraft-rcon"
+  namespace: default
+  labels:
+    app: t-minecraft
+    chart: minecraft-5.2.0
+    release: "t"
+    heritage: "Helm"
+    app.kubernetes.io/name: "minecraft"
+    app.kubernetes.io/instance: t-minecraft
+    app.kubernetes.io/version: 5.2.0
+type: Opaque
+data:
+  rcon-password: "Q0hBTkdFTUUh"
+---
+# Source: minecraft/templates/secrets.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: "t-minecraft-curseforge"
+  namespace: default
+  labels:
+    app: t-minecraft
+    chart: minecraft-5.2.0
+    release: "t"
+    heritage: "Helm"
+    app.kubernetes.io/name: "minecraft"
+    app.kubernetes.io/instance: t-minecraft
+    app.kubernetes.io/version: 5.2.0
+type: Opaque
+data:
+  cf-api-key: "Q0hBTkdFTUUh"
+
+---
+# Source: minecraft/templates/minecraft-svc.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-minecraft
+  namespace: default
+  labels:
+    app: t-minecraft
+    chart: minecraft-5.2.0
+    release: "t"
+    heritage: "Helm"
+    app.kubernetes.io/name: "minecraft"
+    app.kubernetes.io/instance: t-minecraft
+    app.kubernetes.io/version: 5.2.0
+  annotations:
+    {}
+spec:
+  type: ClusterIP
+  ports:
+  - name: minecraft
+    port: 25565
+    targetPort: minecraft
+    protocol: TCP
+  selector:
+    app: t-minecraft

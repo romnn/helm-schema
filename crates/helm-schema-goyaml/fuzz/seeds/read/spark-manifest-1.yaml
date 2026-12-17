@@ -1,0 +1,28 @@
+# Source: spark/templates/networkpolicy-worker.yaml
+kind: NetworkPolicy
+apiVersion: networking.k8s.io/v1
+metadata:
+  name: t-spark-worker
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: spark
+    app.kubernetes.io/version: 4.0.0
+    helm.sh/chart: spark-10.0.3
+    app.kubernetes.io/component: worker
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/name: spark
+      app.kubernetes.io/component: worker
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - {}
+  ingress:
+    - ports:
+        - port: 
+        - port: 8080

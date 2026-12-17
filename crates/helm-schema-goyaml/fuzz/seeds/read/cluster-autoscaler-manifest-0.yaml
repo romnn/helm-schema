@@ -1,0 +1,17 @@
+# Source: cluster-autoscaler/templates/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  labels:
+    app.kubernetes.io/instance: "t"
+    app.kubernetes.io/name: "aws-cluster-autoscaler"
+    app.kubernetes.io/managed-by: "Helm"
+    helm.sh/chart: "cluster-autoscaler-9.58.0"
+  name: t-aws-cluster-autoscaler
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: "t"
+      app.kubernetes.io/name: "aws-cluster-autoscaler"
+  maxUnavailable: 1

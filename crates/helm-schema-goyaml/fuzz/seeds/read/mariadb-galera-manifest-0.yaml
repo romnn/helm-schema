@@ -1,0 +1,28 @@
+# Source: mariadb-galera/templates/networkpolicy.yaml
+kind: NetworkPolicy
+apiVersion: networking.k8s.io/v1
+metadata:
+  name: t-mariadb-galera
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: mariadb-galera
+    app.kubernetes.io/version: 12.0.2
+    helm.sh/chart: mariadb-galera-16.0.1
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/name: mariadb-galera
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - {}
+  ingress:
+    - ports:
+        - port: 3306
+        - port: 4567
+        - port: 4568
+        - port: 4444

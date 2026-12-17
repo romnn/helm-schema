@@ -1,0 +1,13 @@
+# Source: ollama/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-ollama
+  namespace: default
+  labels:
+    helm.sh/chart: ollama-1.79.0
+    app.kubernetes.io/name: ollama
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "0.33.2"
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: true

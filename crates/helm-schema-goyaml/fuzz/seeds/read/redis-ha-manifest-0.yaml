@@ -1,0 +1,11 @@
+# Source: redis-ha/templates/redis-ha-serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-redis-ha
+  namespace: "default"
+  labels:
+    heritage: Helm
+    release: t
+    chart: redis-ha-4.39.0
+    app: t-redis-ha

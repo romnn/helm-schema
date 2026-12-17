@@ -1,0 +1,12 @@
+á“#‹ `‡# Source: imgproxy/templates/pod-disruption-budget.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: t-imgproxy-pdb
+  labels:
+    imgproxy: "true"
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: t-imgproxy

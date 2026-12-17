@@ -1,0 +1,16 @@
+# Source: nacos/charts/mysql/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-mysql
+  namespace: "default"
+  labels:
+    app.kubernetes.io/name: mysql
+    helm.sh/chart: mysql-9.5.0
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "8.0.32"
+  annotations:
+automountServiceAccountToken: true
+secrets:
+  - name: t-mysql

@@ -1,0 +1,13 @@
+# Source: open-webui/charts/pipelines/templates/service-account.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-pipelines
+  namespace: default
+  labels:
+    helm.sh/chart: pipelines-0.12.2
+    app.kubernetes.io/version: "alpha"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: pipelines
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/component: pipelines

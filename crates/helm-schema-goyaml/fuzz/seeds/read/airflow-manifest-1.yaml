@@ -1,0 +1,16 @@
+# Source: airflow/templates/dag-processor/dag-processor-serviceaccount.yaml
+#######################################
+## Airflow Dag Processor ServiceAccount
+#######################################
+  
+apiVersion: v1
+kind: ServiceAccount
+automountServiceAccountToken: true
+metadata:
+  name: "t-airflow-dag-processor"
+  labels:
+    tier: airflow
+    component: dag-processor
+    release: t
+    chart: "airflow-1.22.0"
+    heritage: Helm

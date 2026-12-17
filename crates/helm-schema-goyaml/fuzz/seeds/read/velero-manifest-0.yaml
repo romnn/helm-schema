@@ -1,0 +1,12 @@
+# Source: velero/templates/serviceaccount-server.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-velero-server
+  namespace: default
+  labels:
+    app.kubernetes.io/name: velero
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: velero-12.1.0
+automountServiceAccountToken: true

@@ -12,6 +12,8 @@ extend-exclude = [
   "tools/crdcheck/go.mod",
   "tools/crdcheck/go.sum",
   "**/tests/*.inc",
+  # Fuzz seeds are verbatim chart values and rendered manifests.
+  "crates/helm-schema-goyaml/fuzz/seeds/**/*",
   # Generated docs assets: the catppuccin chroma stylesheet (its class names like
   # `.nd` trip the spellchecker) and the schema snippets emitted by the tool
   # (which carry verbatim upstream Kubernetes field descriptions).

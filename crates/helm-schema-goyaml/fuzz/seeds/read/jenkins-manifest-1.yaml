@@ -1,0 +1,17 @@
+# Source: jenkins/templates/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: t-jenkins
+  namespace: default
+  labels:
+    
+    "app.kubernetes.io/name": 'jenkins'
+    "app.kubernetes.io/managed-by": "Helm"
+    "app.kubernetes.io/instance": "t"
+    "app.kubernetes.io/component": "jenkins-controller"
+    "helm.sh/chart": "jenkins-5.9.33"
+type: Opaque
+data:
+  jenkins-admin-password: "TmpzdTZSZVJucU92cjVSWFdMdkdSNw=="
+  jenkins-admin-user: "YWRtaW4="

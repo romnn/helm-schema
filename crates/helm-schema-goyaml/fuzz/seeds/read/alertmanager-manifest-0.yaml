@@ -1,0 +1,13 @@
+# Source: alertmanager/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-alertmanager
+  labels:
+    helm.sh/chart: alertmanager-1.42.0
+    app.kubernetes.io/name: alertmanager
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "v0.34.0"
+    app.kubernetes.io/managed-by: Helm
+  namespace: default
+automountServiceAccountToken: true

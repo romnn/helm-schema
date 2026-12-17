@@ -114,6 +114,47 @@ fn push_str_syntax_matches_step_syntax_across_windows_boms_and_errors() {
     }
 }
 
+/// Tokens, events and the first error, keeping provisional syntax delivered before the error.
+type Provisional = (Vec<Token>, Vec<Event>, Option<crate::Error>);
+
+fn provisional(input: &str, batched: bool) -> Provisional {
+    let mut reader = Reader::default();
+    let mut tokens = Vec::new();
+    let mut events = Vec::new();
+    let mut observer = |syntax: Syntax<'_>| {
+        match syntax {
+            Syntax::Token(token) => tokens.push(token.clone()),
+            Syntax::Event(event) => events.push(event.clone()),
+        }
+        Ok(())
+    };
+    let fed = if batched {
+        reader.push_str_syntax(input, &mut observer)
+    } else {
+        input
+            .chars()
+            .try_for_each(|character| reader.step_syntax(character, &mut observer))
+    };
+    let error = fed.and_then(|()| reader.finish_syntax(&mut observer)).err();
+    (tokens, events, error)
+}
+
+/// Go fetches no stream start before the first character decodes (`scannerc.go:652-660`), so a
+/// rejected first character leaves batched strings, like character steps, without syntax.
+#[test]
+fn push_str_syntax_scans_nothing_before_a_rejected_first_character() {
+    for sample in [
+        "\u{2}a: 1\n",
+        "\u{0}",
+        "\u{fffe}x",
+        "\u{feff}\u{7}",
+        "a\u{7}",
+        "a: b\u{1b}",
+    ] {
+        sim_assert_eq!(have: provisional(sample, true), want: provisional(sample, false));
+    }
+}
+
 fn strip_scalar_text(
     (mut tokens, mut events): (Vec<Token>, Vec<Event>),
 ) -> (Vec<Token>, Vec<Event>) {

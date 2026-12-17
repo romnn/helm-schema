@@ -1,0 +1,26 @@
+# Source: mailhog/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-mailhog
+  labels:
+    helm.sh/chart: mailhog-5.8.0
+    app.kubernetes.io/name: mailhog
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "v1.0.1"
+    app.kubernetes.io/managed-by: Helm
+  namespace: "default"
+spec:
+  type: "ClusterIP"
+  ports:
+    - name: http
+      port: 8025
+      protocol: TCP
+      targetPort: http
+    - name: tcp-smtp
+      port: 1025
+      protocol: TCP
+      targetPort: tcp-smtp
+  selector:
+    app.kubernetes.io/name: mailhog
+    app.kubernetes.io/instance: t

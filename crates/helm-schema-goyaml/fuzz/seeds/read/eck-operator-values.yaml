@@ -1,0 +1,39 @@
+# nameOverride is the short name for the deployment. Leave empty to let Helm generate a name using chart values.
+nameOverride: "elastic-operator"
+
+# fullnameOverride is the full name for the deployment. Leave empty to let Helm generate a name using chart values.
+fullnameOverride: "elastic-operator"
+
+# managedNamespaces is the set of namespaces that the operator manages. Leave empty to manage all namespaces.
+# Mutually exclusive with managedNamespaceSelector.
+managedNamespaces: []
+
+# managedNamespaceSelector is a Kubernetes label selector that dynamically controls which namespaces the operator manages.
+# The operator watches all namespaces cluster-wide and filters events by matching each namespace's labels against
+# this selector at runtime. When a namespace gains or loses the matching labels the operator automatically
+# starts or stops managing resources in that namespace without a restart.
+# Mutually exclusive with managedNamespaces. Requires createClusterScopedResources: true.
+# Examples:
+#   managedNamespaceSelector:
+#     matchLabels:
+#       eck-managed: "true"
+#
+#   managedNamespaceSelector:
+#     matchExpressions:
+#       - key: environment
+#         operator: In
+#         values: [production, staging]
+managedNamespaceSelector: {}
+
+# installCRDs determines whether Custom Resource Definitions (CRD) are installed by the chart.
+# Note that CRDs are global resources and require cluster admin privileges to install.
+# If you are sharing a cluster with other users who may want to install ECK on their own namespaces, setting this to true can have unintended consequences.
+# 1. Upgrades will overwrite the global CRDs and could disrupt the other users of ECK who may be running a different version.
+# 2. Uninstalling the chart will delete the CRDs and potentially cause Elastic resources deployed by other users to be removed as well.
+installCRDs: true
+
+# replicaCount is the number of operator pods to run.
+replicaCount: 1
+
+image:
+  # repository is the container image prefixed by the registry name.

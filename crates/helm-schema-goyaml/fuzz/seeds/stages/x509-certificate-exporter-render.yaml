@@ -1,0 +1,127 @@
+---
+# Source: x509-certificate-exporter/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-x509-certificate-exporter
+  namespace: default
+  labels:
+    helm.sh/chart: x509-certificate-exporter-4.2.0
+    app.kubernetes.io/name: x509-certificate-exporter
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "4.2.0"
+    app.kubernetes.io/managed-by: Helm
+
+---
+# Source: x509-certificate-exporter/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: t-x509-certificate-exporter-secrets
+  namespace: default
+  labels:
+    helm.sh/chart: x509-certificate-exporter-4.2.0
+    app.kubernetes.io/name: x509-certificate-exporter
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "4.2.0"
+    app.kubernetes.io/managed-by: Helm
+data:
+  config.yaml: |
+    web:
+      enableStats: true
+
+    server:
+      listen: ":9793"
+
+    log:
+      level: info
+      format: text
+
+    metrics:
+      exposeRelative: false
+      exposePerCertError: false
+      exposeNotBefore: false
+      exposeExpired: true
+      exposeDiagnostics: false
+
+    sources:
+      - kind: kubernetes
+        name: cluster-secrets
+        namespaces:
+          include: ["*"]
+          exclude: []
+          includeLabels: []
+          excludeLabels: []
+        secrets:
+          include: ["*"]
+          exclude: []
+          includeLabels: []
+          excludeLabels: []
+          types:
+            - type: "kubernetes.io/tls"
+              keyPatterns: ["^tls\\.crt$"]
+              format: pem
+          exposeLabels: []
+
+---
+# Source: x509-certificate-exporter/templates/clusterrole.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: t-x509-certificate-exporter
+  labels:
+    helm.sh/chart: x509-certificate-exporter-4.2.0
+    app.kubernetes.io/name: x509-certificate-exporter
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "4.2.0"
+    app.kubernetes.io/managed-by: Helm
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - namespaces
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - get
+  - watch
+  - list
+
+---
+# Source: x509-certificate-exporter/templates/clusterrolebinding.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: t-x509-certificate-exporter
+  labels:
+    helm.sh/chart: x509-certificate-exporter-4.2.0
+    app.kubernetes.io/name: x509-certificate-exporter
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "4.2.0"
+    app.kubernetes.io/managed-by: Helm
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: t-x509-certificate-exporter
+subjects:
+- kind: ServiceAccount
+  name: t-x509-certificate-exporter
+  namespace: default
+
+---
+# Source: x509-certificate-exporter/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-x509-certificate-exporter
+  namespace: default
+  labels:
+    helm.sh/chart: x509-certificate-exporter-4.2.0
+    app.kubernetes.io/name: x509-certificate-exporter
+    app.kubernetes.io/instance: t

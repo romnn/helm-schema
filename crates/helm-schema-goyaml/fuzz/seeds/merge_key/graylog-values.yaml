@@ -1,0 +1,58 @@
+cð-uúâ# Default values for Graylog.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+## This will override the name of the application.
+##
+nameOverride: ""
+
+## This will override the release name of the application using in all resources.
+##
+fullnameOverride: ""
+
+rbac:
+  # Specifies whether RBAC resources should be created
+  ##
+  create: true
+
+  resources:
+    - pods
+    - secrets
+
+serviceAccount:
+  ## Specifies whether a ServiceAccount should be created
+  ##
+  create: true
+  ## The name of the ServiceAccount to use.
+  ## If not set and create is true, a name is generated using the fullname template
+  ##
+  name:
+
+  ## Service Account annotations
+  ##
+  annotations: {}
+
+tags:
+  ## If true, this chart will install opensearch from requirement dependencies
+  install-opensearch: true
+  ## If true, this chart will install MongoDB replicaset from requirement dependencies
+  install-mongodb: true
+
+## Enable only if your current release was migrated from helm2 (using 2to3 plugin).
+##
+## Because Kubernetes considers some StatefulSets fields/labels immutable,
+## this flag preserves the values rendered by helm2. This allows helm3
+## to upgrade the current release without a complete purge/reinstall.
+##
+## Further details: https://github.com/helm/charts/issues/20306
+##
+# helm2Compatibility: true
+
+## Specify image pull secrets used in the deployment
+imagePullSecrets: []
+## imagePullSecrets:
+##   - name: some-registry
+##   - name: another-registry
+
+graylog:
+  ## Graylog image version

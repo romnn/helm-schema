@@ -80,6 +80,18 @@ pub struct Scanner {
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct ScannerControl(Scanner);
 
+impl ScannerControl {
+    /// Whether U+FEFF is the decoded-buffer head or still unread.
+    ///
+    /// Go's `is_bom(b, i)` tests the buffer head whatever the cursor (`yamlprivateh.go:80-83`),
+    /// so such a character can skip a later column-zero character after the next refill
+    /// (`scannerc.go:1443-1453`).
+    pub(crate) fn has_live_bom(&self) -> bool {
+        let Self(Scanner { at: _, core }) = self;
+        core.buffer_head == Some('\u{feff}') || core.look.contains(&'\u{feff}')
+    }
+}
+
 impl Default for Scanner {
     fn default() -> Self {
         Self {

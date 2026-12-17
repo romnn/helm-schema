@@ -1,0 +1,66 @@
+# Default values for Falco.
+
+###############################
+# General deployment settings #
+###############################
+
+image:
+  # -- The image pull policy.
+  pullPolicy: IfNotPresent
+  # -- The image registry to pull from.
+  registry: docker.io
+  # -- The image repository to pull from
+  repository: falcosecurity/falco
+  # -- The image tag to pull. Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+# -- Secrets containing credentials when pulling from private/secure registries.
+imagePullSecrets: []
+# -- Put here the new name if you want to override the release name used for Falco components.
+nameOverride: ""
+# -- Same as nameOverride but for the fullname.
+fullnameOverride: ""
+# -- Override the deployment namespace
+namespaceOverride: ""
+
+# -- Add additional pod annotations
+podAnnotations: {}
+
+serviceAccount:
+  # -- Secrets containing credentials when pulling from private/secure registries.
+  imagePullSecrets: []
+  # -- Specifies whether a service account should be created.
+  create: true
+  # -- Annotations to add to the service account.
+  annotations: {}
+  # -- The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+rbac:
+  # Create and use rbac resources when set to true. Needed to list and update configmaps in Falco's namespace.
+  create: true
+
+# -- Add additional pod labels
+podLabels: {}
+
+# -- Set pod priorityClassName
+podPriorityClassName:
+
+# -- Set securityContext for the pods
+# These security settings are overridden by the ones specified for the specific
+# containers when there is overlap.
+podSecurityContext: {}
+
+# Note that `containerSecurityContext`:
+#  - will not apply to init containers, if any;
+#  - takes precedence over other automatic configurations (see below).
+#
+# Based on the `driver` configuration the auto generated settings are:
+# 1) driver.enabled = false:
+#    securityContext: {}
+#
+# 2) driver.enabled = true and driver.kind in (kmod, auto):
+#    securityContext:
+#     privileged: true
+#

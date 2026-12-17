@@ -1,0 +1,12 @@
+# Source: fluent-bit/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-fluent-bit
+  namespace: default
+  labels:
+    helm.sh/chart: fluent-bit-0.57.9
+    app.kubernetes.io/name: fluent-bit
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "5.0.9"
+    app.kubernetes.io/managed-by: Helm

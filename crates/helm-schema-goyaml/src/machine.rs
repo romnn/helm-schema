@@ -205,6 +205,7 @@ impl Reader {
                     continue;
                 }
                 let mut consumed = 0_usize;
+                let mut scanned = false;
                 let mut invalid_err = None;
                 for character in rest.chars() {
                     let width = character.len_utf8();
@@ -218,6 +219,7 @@ impl Reader {
                         Ok(()) => {
                             self.decoded_seen += 1;
                             self.scanner.push_input(character);
+                            scanned = true;
                         }
                         Err(err) => {
                             invalid_err = Some(err);
@@ -227,7 +229,11 @@ impl Reader {
                 }
                 if consumed > 0 {
                     rest = rest.get(consumed..).unwrap_or_default();
-                    self.drain_with(&mut events, observer);
+                    // Like a character step, a rejected character alone requests no token:
+                    // Go fetches nothing until a character decodes (`scannerc.go:652-660`).
+                    if scanned {
+                        self.drain_with(&mut events, observer);
+                    }
                     if let Some(err) = invalid_err {
                         self.validator.invalid = Some(err);
                     }
@@ -648,6 +654,45 @@ impl Reader {
                 self.validator.pending = Some(Outcome::Done);
             }
         }
+    }
+}
+
+impl ReaderControl {
+    /// Returns this merge key with the 512-byte validation phase forgotten, when the state
+    /// half of the guarded merge rule permits it.
+    ///
+    /// The phase may be forgotten only at a complete UTF-8 boundary, with no pending invalid
+    /// character and no U+FEFF at the decoded-buffer head or in unread lookahead. A terminal
+    /// key already carries no phase. Otherwise the phase stays observable and this returns
+    /// `None`.
+    ///
+    /// Equal results are guaranteed only while the continuation stays permitted and BOM-free
+    /// through the end of its chunk; checking that continuation is the caller's half of the rule.
+    #[must_use]
+    pub fn phase_free(&self) -> Option<Self> {
+        let Self {
+            bytes,
+            phase: _,
+            outcome,
+            pending_end_offset: _,
+            scanner,
+            parser: _,
+            input_seen: _,
+        } = self;
+        match outcome {
+            OutcomeControl::Done | OutcomeControl::Failed(_) => return Some(self.clone()),
+            OutcomeControl::Active
+            | OutcomeControl::PendingDone
+            | OutcomeControl::PendingFailure(_) => {}
+        }
+        let complete = bytes.as_ref().is_some_and(ByteReader::at_utf8_boundary);
+        if !complete || scanner.as_ref().is_some_and(ScannerControl::has_live_bom) {
+            return None;
+        }
+        Some(Self {
+            phase: 0,
+            ..self.clone()
+        })
     }
 }
 

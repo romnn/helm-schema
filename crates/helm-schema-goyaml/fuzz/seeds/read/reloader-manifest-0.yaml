@@ -1,0 +1,19 @@
+# Source: reloader/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  annotations:
+    meta.helm.sh/release-namespace: "default"
+    meta.helm.sh/release-name: "t"
+  labels:
+    app: t-reloader
+    release: "t"
+    app.kubernetes.io/name: reloader
+    app.kubernetes.io/instance: "t"
+    helm.sh/chart: "reloader-2.2.14"
+    chart: "reloader-2.2.14"
+    heritage: "Helm"
+    app.kubernetes.io/managed-by: "Helm"
+    app.kubernetes.io/version: "v1.4.19"
+  name: t-reloader
+  namespace: default

@@ -1,0 +1,17 @@
+# Source: datadog/templates/cluster-agent-rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+automountServiceAccountToken: true
+metadata:
+  labels:
+    app: "t-datadog"
+    chart: "datadog-3.231.1"
+    heritage: "Helm"
+    release: "t"
+    helm.sh/chart: 'datadog-3.231.1'
+    app.kubernetes.io/name: "t-datadog"
+    app.kubernetes.io/instance: "t"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "7"
+  name: t-datadog-cluster-agent
+  namespace: default

@@ -1,0 +1,24 @@
+# Source: keycloakx/templates/service-headless.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-keycloakx-headless
+  namespace: default
+  labels:
+    helm.sh/chart: keycloakx-7.3.1
+    app.kubernetes.io/name: keycloakx
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "26.7.3"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: headless
+spec:
+  type: ClusterIP
+  clusterIP: None
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: keycloakx
+    app.kubernetes.io/instance: t

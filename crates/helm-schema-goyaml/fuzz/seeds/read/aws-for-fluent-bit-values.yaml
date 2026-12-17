@@ -1,0 +1,82 @@
+global:
+## Override the deployment namespace
+#   namespaceOverride:
+
+image:
+  repository: public.ecr.aws/aws-observability/aws-for-fluent-bit
+  tag: 3.2.1
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+podSecurityContext: {}
+# runAsUser: 1000
+# runAsGroup: 1000
+# runAsNonRoot: true
+# seccompProfile:
+#   type: RuntimeDefault
+containerSecurityContext: {}
+# allowPrivilegeEscalation: false
+# capabilities: 
+#   drop:
+#   - ALL
+
+rbac:
+  # DEPRECATED: PodSecurityPolicy was removed in Kubernetes 1.25.
+  # This setting has no effect on Kubernetes 1.25+.
+  # Migrate to Pod Security Standards (PSS) / Pod Security Admission instead.
+  # See: https://kubernetes.io/docs/tasks/configure-pod-container/migrate-from-psp/
+  pspEnabled: false
+
+service:
+  ## Allow the service to be exposed for monitoring
+  ## For liveness check to work, Health_Check must be set to On
+  ## https://docs.fluentbit.io/manual/administration/monitoring
+  extraService: |
+    HTTP_Server  On
+    HTTP_Listen  0.0.0.0
+    HTTP_PORT    2020
+    Health_Check On 
+    HC_Errors_Count 5 
+    HC_Retry_Failure_Count 5 
+    HC_Period 5 
+
+  parsersFiles:
+    - /fluent-bit/parsers/parsers.conf
+  # extraParsers: |
+  #   [PARSER]
+  #       Name   logfmt
+  #       Format logfmt
+
+input:
+  enabled: true
+  tag: "kube.*"
+  path: "/var/log/containers/*.log"
+  db: "/var/log/flb_kube.db"
+  multilineParser: "docker, cri"
+  memBufLimit: 5MB
+  skipLongLines: "On"
+  refreshInterval: 10
+  # extraInputs: |
+  #   ...
+
+# additionalInputs: |
+#   [INPUT]
+#       Name         winlog
+#       Channels     Setup,Windows PowerShell
+#       Interval_Sec 1
+#       DB           winlog.sqlite
+
+filter:
+  enabled: true
+  match: "kube.*"
+  kubeURL: "https://kubernetes.default.svc.cluster.local:443"
+  mergeLog: "On"
+  mergeLogKey: "data"
+  keepLog: "On"
+  k8sLoggingParser: "On"
+  k8sLoggingExclude: "On"
+  bufferSize: "32k"
+# Uncomment the extraFilters to use Kubelet to get the Metadata instead of talking to API server for large clusters

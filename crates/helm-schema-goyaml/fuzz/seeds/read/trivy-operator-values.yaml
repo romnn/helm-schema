@@ -1,0 +1,57 @@
+# Default values for the trivy-operator Helm chart, these are used to render
+# the templates into valid k8s Resources.
+
+# -- global values provide a centralized configuration for 'image.registry', reducing the potential for errors.
+# If left blank, the chart will default to the individually set 'image.registry' values
+global:
+  image:
+    registry: ""
+
+# -- managedBy is similar to .Release.Service but allows to overwrite the value
+managedBy: Helm
+
+# -- targetNamespace defines where you want trivy-operator to operate. By
+# default, it's a blank string to select all namespaces, but you can specify
+# another namespace, or a comma separated list of namespaces.
+targetNamespaces: ""
+
+# -- excludeNamespaces is a comma separated list of namespaces (or glob patterns)
+# to be excluded from scanning. Only applicable in the all namespaces install
+# mode, i.e. when the targetNamespaces values is a blank string.
+excludeNamespaces: ""
+
+# -- extraEnv is a list of extra environment variables for the trivy-operator.
+extraEnv: []
+
+# -- hostAliases for `deployment` (TrivyOperator) and `statefulset` (TrivyServer)
+
+hostAliases: []
+# - ip: "127.0.0.1"
+#   hostnames:
+#   - "foo.local"
+#   - "bar.local"
+# - ip: "10.1.2.3"
+#   hostnames:
+#   - "foo.remote"
+#   - "bar.remote"
+
+# -- targetWorkloads is a comma seperated list of Kubernetes workload resources
+# to be included in the vulnerability and config-audit scans
+# if left blank, all workload resources will be scanned
+targetWorkloads: "pod,replicaset,replicationcontroller,statefulset,daemonset,cronjob,job"
+
+# -- nameOverride override operator name
+nameOverride: ""
+
+# -- fullnameOverride override operator full name
+fullnameOverride: ""
+
+operator:
+  # -- namespace to install the operator, defaults to the .Release.Namespace
+  namespace: ""
+  # -- replicas the number of replicas of the operator's pod
+  replicas: 1
+
+  # -- number of old history to retain to allow rollback (if not set, default Kubernetes value is set to 10)
+  revisionHistoryLimit: ~
+

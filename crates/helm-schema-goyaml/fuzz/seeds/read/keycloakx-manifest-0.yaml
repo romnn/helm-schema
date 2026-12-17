@@ -1,0 +1,13 @@
+# Source: keycloakx/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-keycloakx
+  namespace: default
+  labels:
+    helm.sh/chart: keycloakx-7.3.1
+    app.kubernetes.io/name: keycloakx
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "26.7.3"
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: true

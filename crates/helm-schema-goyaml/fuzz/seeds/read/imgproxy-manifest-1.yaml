@@ -1,0 +1,14 @@
+# Source: imgproxy/templates/env-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: t-imgproxy-env-secrets
+  labels:
+    app: t-imgproxy
+    chart: imgproxy-1.1.0
+    release: "t"
+    heritage: "Helm"
+    imgproxy: "true"
+type: kubernetes.io/Opaque
+data:
+  IMGPROXY_PROMETHEUS_BIND: "OjgwODE=" # :8081

@@ -1,0 +1,20 @@
+# Source: redis-cluster/templates/poddisruptionbudget.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: t-redis-cluster
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: redis-cluster
+    app.kubernetes.io/version: 8.2.1
+    helm.sh/chart: redis-cluster-13.0.4
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/name: redis-cluster
+    matchExpressions:
+      - {key: job-name, operator: NotIn, values: [t-redis-cluster-cluster-update]}

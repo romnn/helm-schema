@@ -1,0 +1,17 @@
+# Source: eck-stack/charts/eck-kibana/templates/kibana.yaml
+apiVersion: kibana.k8s.elastic.co/v1
+kind: Kibana
+metadata:
+  name: t-eck-kibana
+  labels:
+    helm.sh/chart: eck-kibana-0.20.0
+    app.kubernetes.io/name: eck-kibana
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+  annotations:
+    eck.k8s.elastic.co/license: basic
+spec:
+  version: 9.5.0
+  count: 1
+  elasticsearchRef:
+    name: elasticsearch

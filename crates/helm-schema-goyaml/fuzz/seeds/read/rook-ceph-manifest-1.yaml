@@ -1,0 +1,19 @@
+# Source: rook-ceph/templates/cluster-rbac.yaml
+# Service account for Ceph OSDs
+kind: ServiceAccount
+apiVersion: v1
+metadata:
+  name: rook-ceph-osd
+  namespace: default # namespace:cluster
+  labels:
+    operator: rook
+    storage-backend: ceph
+    app.kubernetes.io/name: rook-ceph
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: v1.20.7
+    app.kubernetes.io/part-of: rook-ceph-operator
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/created-by: helm
+    helm.sh/chart: "rook-ceph-v1.20.7"
+# imagePullSecrets:
+#   - name: my-registry-secret

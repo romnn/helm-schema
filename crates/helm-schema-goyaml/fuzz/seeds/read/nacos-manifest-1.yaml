@@ -1,0 +1,17 @@
+# Source: nacos/charts/mysql/templates/secrets.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: t-mysql
+  namespace: "default"
+  labels:
+    app.kubernetes.io/name: mysql
+    helm.sh/chart: mysql-9.5.0
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "8.0.32"
+type: Opaque
+data:
+  mysql-root-password: "bmFjb3M="
+  mysql-password: "bmFjb3M="
+  mysql-replication-password: "cmVwbGljYXRvcg=="

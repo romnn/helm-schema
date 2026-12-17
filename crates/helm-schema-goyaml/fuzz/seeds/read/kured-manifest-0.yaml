@@ -1,0 +1,12 @@
+# Source: kured/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-kured
+  namespace: default
+  labels:
+    app.kubernetes.io/name: kured
+    helm.sh/chart: kured-6.1.0
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+  annotations:

@@ -1,0 +1,56 @@
+controller:
+  ## The name of the Ingress Controller daemonset, deployment, or statefulset.
+  name: controller
+
+  ## The kind of the Ingress Controller installation - deployment, daemonset, or statefulset.
+  kind: deployment
+
+  ## The selectorLabels used to override the default values.
+  selectorLabels: {}
+
+  ## Annotations for deployments and daemonsets
+  annotations: {}
+
+  ## Deploys the Ingress Controller for NGINX Plus.
+  nginxplus: false
+
+  ## Configures NGINX mgmt block for NGINX Plus
+  mgmt:
+    ## Secret name of license token for NGINX Plus
+    licenseTokenSecretName: "license-token" # required for NGINX Plus
+
+    ## Enables the 180-day grace period for sending the initial usage report
+    # enforceInitialReport: false
+
+    # usageReport:
+    #   endpoint: "product.connect.nginx.com" # Endpoint for usage report
+    #   interval: 1h # Interval for usage report, must be between 60s and 24h,
+    #   proxyHost: "proxy.example.com:3138" # Proxy server for usage report, with optional port
+    #   proxyCredentialsSecretName: "proxy-credentials" # Secret containing proxy credentials, must contain a `username` and `password` field
+
+    ## Configures the ssl_verify directive in the mgmt block
+    # sslVerify: true
+
+    ## Configures the resolver directive in the mgmt block
+    # resolver:
+    #   ipv6: true
+    #   valid: 1s
+    #   addresses:
+    #     - kube-dns.kube-system.svc.cluster.local
+
+    ## Secret containing TLS client certificate
+    # sslCertificateSecretName: ssl-certificate # kubernetes.io/tls secret type
+
+    ## Secret containing trusted CA certificate
+    # sslTrustedCertificateSecretName: ssl-trusted-cert
+
+    # configMapName allows changing the name of the MGMT config map
+    # the name should not include a namespace
+    # configMapName: ""
+
+
+  ## Timeout in milliseconds which the Ingress Controller will wait for a successful NGINX reload after a change or at the initial start.
+  nginxReloadTimeout: 60000
+
+  ## Support for App Protect WAF
+  appprotect:

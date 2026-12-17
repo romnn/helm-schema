@@ -1,0 +1,14 @@
+# Source: stacks-blockchain-api/charts/stacks-blockchain/templates/service-account.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-stacks-blockchain
+  namespace: "default"
+  labels:
+    app.kubernetes.io/name: stacks-blockchain
+    helm.sh/chart: stacks-blockchain-2.2.2
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "3.2.0.0.0"
+    app.kubernetes.io/component: stacks-blockchain
+automountServiceAccountToken: true

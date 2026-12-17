@@ -1,0 +1,27 @@
+# Source: nginx-ingress-controller/templates/default-backend-networkpolicy.yaml
+kind: NetworkPolicy
+apiVersion: networking.k8s.io/v1
+metadata:
+  name: t-nginx-ingress-controller-default-backend
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: nginx-ingress-controller
+    app.kubernetes.io/version: 1.13.1
+    helm.sh/chart: nginx-ingress-controller-12.0.7
+    app.kubernetes.io/component: default-backend
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/name: nginx-ingress-controller
+      app.kubernetes.io/component: default-backend
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - {}
+  ingress:
+    - ports:
+        - port: 8080

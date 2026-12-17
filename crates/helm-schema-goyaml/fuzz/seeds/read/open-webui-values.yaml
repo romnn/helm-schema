@@ -1,0 +1,46 @@
+# -- Override the chart name used in resource names. When set, this replaces the chart name
+# in the generated resource names (which combine release name and chart name).
+# Example: with nameOverride="custom" and release "prod", resources become "prod-custom"
+nameOverride: ""
+
+# -- Override the full resource name completely. When set, this takes precedence over nameOverride
+# and the standard naming convention. Leave empty to use the standard naming pattern.
+# See the "Resource Naming" section in the README for details on how resources are named.
+fullnameOverride: ""
+
+# -- Provide a namespace in place of the default release namespace
+namespaceOverride: ""
+
+ollama:
+  # -- Automatically install Ollama Helm chart from https://otwld.github.io/ollama-helm/. Use [Helm Values](https://github.com/otwld/ollama-helm/#helm-values) to configure
+  # @section -- External Tools configuration
+  enabled: true
+  # -- Override the Ollama subchart name. If not set, uses the release name with '-ollama' suffix for multiple instance support
+  # @section -- External Tools configuration
+  fullnameOverride: ""
+  # -- Example Ollama configuration with nvidia GPU enabled, automatically downloading a model, and deploying a PVC for model persistence
+  # ollama:
+  #   gpu:
+  #     enabled: true
+  #     type: 'nvidia'
+  #     number: 1
+  #   models:
+  #     pull:
+  #       - llama3
+  #     run:
+  #       - llama3
+  # runtimeClassName: nvidia
+  # persistentVolume:
+  #   enabled: true
+  #   volumeName: "example-pre-existing-pv-created-by-smb-csi"
+
+# -- A list of Ollama API endpoints. These can be added in lieu of automatically installing the Ollama Helm chart, or in addition to it.
+# @section -- External Tools configuration
+ollamaUrls: []
+
+# -- Disables taking Ollama Urls from `ollamaUrls`  list
+# @section -- External Tools configuration
+ollamaUrlsFromExtraEnv: false
+
+pipelines:
+  # -- Automatically install Pipelines chart to extend Open WebUI functionality using Pipelines: https://github.com/open-webui/pipelines

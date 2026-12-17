@@ -1,0 +1,62 @@
+##
+## Configuration settings related to Velero installation namespace
+##
+
+# Labels settings in namespace
+namespace:
+  labels: {}
+    # Enforce Pod Security Standards with Namespace Labels
+    # https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/
+    # pod-security.kubernetes.io/enforce: privileged
+    # pod-security.kubernetes.io/enforce-version: latest
+    # pod-security.kubernetes.io/audit: privileged
+    # pod-security.kubernetes.io/audit-version: latest
+    # pod-security.kubernetes.io/warn: privileged
+    # pod-security.kubernetes.io/warn-version: latest
+
+##
+## End of namespace-related settings.
+##
+
+
+##
+## Configuration settings that directly affect the Velero deployment YAML.
+##
+
+# Details of the container image to use in the Velero deployment & daemonset (if
+# enabling node-agent). Required.
+image:
+  repository: docker.io/velero/velero
+  tag: v1.18.1
+  # Digest value example: sha256:73266e6bd7e2fe3f65fb20677d36c4a8df76d417d9ba76bd9932e0d983a776ec.
+  # If used, it will take precedence over the image.tag.
+  # digest:
+  pullPolicy: IfNotPresent
+  # One or more secrets to be used when pulling images
+  imagePullSecrets: []
+  # - registrySecretName
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Annotations to add to the Velero deployment's. Optional.
+#
+# If you are using reloader use the following annotation with your VELERO_SECRET_NAME
+annotations: {}
+# secret.reloader.stakater.com/reload: "<VELERO_SECRET_NAME>"
+
+# Annotations to add to secret
+secretAnnotations: {}
+
+# Labels to add to the Velero deployment's. Optional.
+labels: {}
+
+# Annotations to add to the Velero deployment's pod template. Optional.
+#
+# If using kube2iam or kiam, use the following annotation with your AWS_ACCOUNT_ID
+# and VELERO_ROLE_NAME filled in:
+podAnnotations: {}
+  #  iam.amazonaws.com/role: "arn:aws:iam::<AWS_ACCOUNT_ID>:role/<VELERO_ROLE_NAME>"
+
+# Additional pod labels for Velero deployment's template. Optional
+# ref: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/

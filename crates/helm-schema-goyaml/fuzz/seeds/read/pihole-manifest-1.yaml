@@ -1,0 +1,15 @@
+# Source: pihole/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: t-pihole-custom-dnsmasq
+  labels:
+    app: pihole
+    chart: pihole-2.38.0
+    release: t
+    heritage: Helm
+data:
+  02-custom.conf: |
+    addn-hosts=/etc/addn-hosts
+  addn-hosts: |
+  05-pihole-custom-cname.conf: |

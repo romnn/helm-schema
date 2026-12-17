@@ -1,0 +1,66 @@
+# Default values for openldap.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# Global Docker image parameters
+# Please, note that this will override the image parameters, including dependencies, configured to use the global value
+# Current available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass
+global:
+  imageRegistry: ""
+  ## E.g.
+  ## imagePullSecrets:
+  ##   - myRegistryKeySecretName
+  ##
+  #imagePullSecrets: [""]
+  ## ldapDomain , can be explicit (e.g dc=toto,c=ca) or domain based (e.g example.com)
+  ldapDomain: "example.org"
+  # Specifies an existing secret to be used for admin and config user passwords. The expected key are LDAP_ADMIN_PASSWORD and LDAP_CONFIG_ADMIN_PASSWORD.
+  # existingSecret: ""
+  ## Default Passwords to use, stored as a secret. Not used if existingSecret is set.
+  adminUser: "admin"
+  adminPassword: Not@SecurePassw0rd
+  configUser: "admin"
+  configPassword: Not@SecurePassw0rd
+  ldapPort: 389
+  sslLdapPort: 636
+
+## @section Common parameters
+
+## @param kubeVersion Override Kubernetes version
+##
+kubeVersion: ""
+## @param nameOverride String to partially override common.names.fullname
+##
+nameOverride: ""
+## @param fullnameOverride String to fully override common.names.fullname
+##
+fullnameOverride: ""
+## @param commonLabels Labels to add to all deployed objects
+##
+commonLabels: {}
+## @param commonAnnotations Annotations to add to all deployed objects
+##
+commonAnnotations: {}
+## @param clusterDomain Kubernetes cluster domain name
+##
+clusterDomain: cluster.local
+## @param extraDeploy Array of extra objects to deploy with the release
+##
+extraDeploy: []
+
+replicaCount: 3
+
+# Note: you need replication enabled to use readonly replicas!
+readOnlyReplicaCount: 0
+
+image:
+  # From repository https://hub.docker.com/r/bitnami/openldap/
+  #repository: bitnami/openldap
+  #tag: 2.6.3
+  # Temporary fix
+  repository: jpgouin/openldap
+  tag: 2.6.9-fix
+  pullPolicy: Always
+  pullSecrets: []
+
+# Set the container log level

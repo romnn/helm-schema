@@ -1,0 +1,104 @@
+---
+# Source: schema-emission-temporal-wrapper/charts/temporal/templates/web-pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: t-temporal-web-pdb
+  labels:
+    app.kubernetes.io/component: web
+    app.kubernetes.io/name: temporal
+    helm.sh/chart: temporal-0.62.0
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "1.27.2"
+    app.kubernetes.io/part-of: temporal
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: temporal
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/component: web
+
+---
+# Source: schema-emission-temporal-wrapper/charts/temporal/templates/server-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: t-temporal-default-store
+  labels:
+    app.kubernetes.io/name: temporal
+    helm.sh/chart: temporal-0.62.0
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "1.27.2"
+    app.kubernetes.io/part-of: temporal
+type: Opaque
+data:
+  password: "Y2hhbmdlbWU="
+---
+# Source: schema-emission-temporal-wrapper/charts/temporal/templates/server-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: t-temporal-visibility-store
+  labels:
+    app.kubernetes.io/name: temporal
+    helm.sh/chart: temporal-0.62.0
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "1.27.2"
+    app.kubernetes.io/part-of: temporal
+type: Opaque
+data:
+  password: "Y2hhbmdlbWU="
+---
+# Source: schema-emission-temporal-wrapper/charts/temporal/templates/server-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: "t-temporal-config"
+  labels:
+    app.kubernetes.io/name: temporal
+    helm.sh/chart: temporal-0.62.0
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "1.27.2"
+    app.kubernetes.io/part-of: temporal
+data:
+  config_template.yaml: |-
+    log:
+      stdout: true
+      level: "debug,info"
+
+    persistence:
+      defaultStore: default
+      visibilityStore: visibility
+      numHistoryShards: 512
+      datastores:
+        default:
+          sql:
+            pluginName: "postgres12"
+            driverName: "postgres12"
+            databaseName: "temporal"
+            connectAddr: "postgres-cluster-rw.cnpg-system.svc.cluster.local:5432"
+            connectProtocol: "tcp"
+            user: username
+            password: {{ .Env.TEMPORAL_STORE_PASSWORD | quote }}
+            maxConnLifetime: 1h
+            maxConns: 20
+            maxIdleConns: 20
+            secretName: ""
+        visibility:
+          sql:
+            pluginName: "postgres12"
+            driverName: "postgres12"
+            databaseName: "temporal_visibility"
+            connectAddr: "postgres-cluster-rw.cnpg-system.svc.cluster.local:5432"
+            connectProtocol: "tcp"
+            user: "username"
+            password: {{ .Env.TEMPORAL_VISIBILITY_STORE_PASSWORD  | quote }}
+            maxConnLifetime: 1h
+            maxConns: 20
+            maxIdleConns: 20
+            secretName: ""

@@ -1,0 +1,120 @@
+---
+# Source: keycloakx/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-keycloakx
+  namespace: default
+  labels:
+    helm.sh/chart: keycloakx-7.3.1
+    app.kubernetes.io/name: keycloakx
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "26.7.3"
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: true
+
+---
+# Source: keycloakx/templates/service-headless.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-keycloakx-headless
+  namespace: default
+  labels:
+    helm.sh/chart: keycloakx-7.3.1
+    app.kubernetes.io/name: keycloakx
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "26.7.3"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: headless
+spec:
+  type: ClusterIP
+  clusterIP: None
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: keycloakx
+    app.kubernetes.io/instance: t
+
+---
+# Source: keycloakx/templates/service-http.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-keycloakx-http
+  namespace: default
+  labels:
+    helm.sh/chart: keycloakx-7.3.1
+    app.kubernetes.io/name: keycloakx
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "26.7.3"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: http
+spec:
+  type: ClusterIP
+  ports:
+    - name: 'http-internal'
+      port: 9000
+      protocol: TCP
+      targetPort: 'http-internal'
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+    - name: https
+      port: 8443
+      targetPort: https
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: keycloakx
+    app.kubernetes.io/instance: t
+
+---
+# Source: keycloakx/templates/statefulset.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: t-keycloakx
+  namespace: default
+  labels:
+    helm.sh/chart: keycloakx-7.3.1
+    app.kubernetes.io/name: keycloakx
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "26.7.3"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: keycloakx
+      app.kubernetes.io/instance: t
+  replicas: 1
+  serviceName: t-keycloakx-headless
+  podManagementPolicy: OrderedReady
+  updateStrategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        checksum/config-startup: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+        checksum/secrets: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+      labels:
+        app.kubernetes.io/name: keycloakx
+        app.kubernetes.io/instance: t
+    spec:
+      containers:
+        - name: keycloak
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+          image: "quay.io/keycloak/keycloak:26.7.3"
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: KC_HTTP_RELATIVE_PATH
+              value: /auth
+            - name: KC_CACHE
+              value: "ispn"
+            - name: KC_CACHE_STACK
+              value: "jdbc-ping"

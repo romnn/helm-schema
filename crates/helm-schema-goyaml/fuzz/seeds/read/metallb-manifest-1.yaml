@@ -1,0 +1,13 @@
+# Source: metallb/templates/service-accounts.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-metallb-controller
+  namespace: "default"
+  labels:
+    helm.sh/chart: metallb-0.16.1
+    app.kubernetes.io/name: metallb
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "v0.16.1"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: controller

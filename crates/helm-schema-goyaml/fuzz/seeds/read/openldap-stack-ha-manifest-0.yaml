@@ -1,0 +1,13 @@
+# Source: openldap-stack-ha/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-openldap-stack-ha-foo
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: openldap-stack-ha
+    app.kubernetes.io/version: 2.6.9
+    helm.sh/chart: openldap-stack-ha-4.3.3
+automountServiceAccountToken: false

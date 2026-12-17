@@ -1,0 +1,66 @@
+## Enable or disable Milvus Cluster mode
+cluster:
+  enabled: true
+
+image:
+  all:
+    repository: milvusdb/milvus
+    tag: v2.2.13
+    pullPolicy: IfNotPresent
+    ## Optionally specify an array of imagePullSecrets.
+    ## Secrets must be manually created in the namespace.
+    ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
+    ##
+    # pullSecrets:
+    #   - myRegistryKeySecretName
+  tools:
+    repository: milvusdb/milvus-config-tool
+    tag: v0.1.1
+    pullPolicy: IfNotPresent
+
+# Global node selector
+# If set, this will apply to all milvus components
+# Individual components can be set to a different node selector
+nodeSelector: {}
+
+# Global tolerations
+# If set, this will apply to all milvus components
+# Individual components can be set to a different tolerations
+tolerations: []
+
+# Global affinity
+# If set, this will apply to all milvus components
+# Individual components can be set to a different affinity
+affinity: {}
+
+# Global labels and annotations
+# If set, this will apply to all milvus components
+labels: {}
+annotations: {}
+
+# Extra configs for milvus.yaml
+# If set, this config will merge into milvus.yaml
+# Please follow the config structure in the milvus.yaml
+# at https://github.com/milvus-io/milvus/blob/master/configs/milvus.yaml
+# Note: this config will be the top priority which will override the config
+# in the image and helm chart.
+extraConfigFiles:
+  user.yaml: |+
+    #    For example enable rest http for milvus proxy
+    #    proxy:
+    #      http:
+    #        enabled: true
+
+## Expose the Milvus service to be accessed from outside the cluster (LoadBalancer service).
+## or access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.
+## ref: http://kubernetes.io/docs/user-guide/services/
+##
+service:
+  type: ClusterIP
+  port: 19530
+  portName: milvus
+  nodePort: ""
+  annotations: {}
+  labels: {}
+
+  ## List of IP addresses at which the Milvus service is available

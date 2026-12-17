@@ -1,0 +1,18 @@
+# Source: kubernetes-event-exporter/templates/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: t-kubernetes-event-exporter
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kubernetes-event-exporter
+    app.kubernetes.io/version: 1.7.0
+    helm.sh/chart: kubernetes-event-exporter-3.6.3
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/name: kubernetes-event-exporter

@@ -1,0 +1,49 @@
+# Source: x509-certificate-exporter/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: t-x509-certificate-exporter-secrets
+  namespace: default
+  labels:
+    helm.sh/chart: x509-certificate-exporter-4.2.0
+    app.kubernetes.io/name: x509-certificate-exporter
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "4.2.0"
+    app.kubernetes.io/managed-by: Helm
+data:
+  config.yaml: |
+    web:
+      enableStats: true
+
+    server:
+      listen: ":9793"
+
+    log:
+      level: info
+      format: text
+
+    metrics:
+      exposeRelative: false
+      exposePerCertError: false
+      exposeNotBefore: false
+      exposeExpired: true
+      exposeDiagnostics: false
+
+    sources:
+      - kind: kubernetes
+        name: cluster-secrets
+        namespaces:
+          include: ["*"]
+          exclude: []
+          includeLabels: []
+          excludeLabels: []
+        secrets:
+          include: ["*"]
+          exclude: []
+          includeLabels: []
+          excludeLabels: []
+          types:
+            - type: "kubernetes.io/tls"
+              keyPatterns: ["^tls\\.crt$"]
+              format: pem
+          exposeLabels: []

@@ -1,0 +1,45 @@
+image:
+  repository: ghcr.io/kubereboot/kured
+  tag: ""  # will default to the appVersion in Chart.yaml
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+revisionHistoryLimit: 10
+
+updateStrategy: RollingUpdate
+#  requires RollingUpdate updateStrategy
+maxUnavailable: 1
+
+podAnnotations: {}
+# container.apparmor.security.beta.kubernetes.io/kured: unconfined
+
+dsAnnotations: {}
+
+extraArgs: {}
+
+extraEnvVars:
+#  - name: KURED_SLACK_HOOK_URL
+#    valueFrom:
+#      secretKeyRef:
+#        name: secret_name
+#        key: secret_key
+#
+# Note: To override kured options with environment variables, use the KURED_ prefix and uppercase with underscores.
+# For example, to override slackHookUrl, use KURED_SLACK_HOOK_URL. For notifyUrl, use KURED_NOTIFY_URL.
+#
+#  - name: regularEnvVariable
+#    value: 123
+
+configuration:
+  useRebootSentinelHostPath: true  # not actually a flag, indicates if the sentinel should be mounted
+  metricsHost: ""               # host where metrics will listen
+  metricsPort: 8080             # port number where metrics will listen
+  lockTtl: 0                    # force clean annotation after this amount of time (default 0, disabled)
+  alertFilterRegexp: ""         # alert names to ignore when checking for active alerts
+  alertFiringOnly: false        # only consider firing alerts when checking for active alerts
+  alertFilterMatchOnly: false   # Only block if the alert-filter-regexp matches active alerts
+  blockingPodSelector: []       # label selector identifying pods whose presence should prevent reboots
+  endTime: ""                   # only reboot before this time of day (default "23:59")
+  lockAnnotation: ""            # annotation in which to record locking node (default "weave.works/kured-node-lock")
+  period: ""                    # reboot check period (default 1h0m0s)
+  forceReboot: false            # force a reboot even if the drain fails or times out (default: false)

@@ -1,0 +1,29 @@
+# Source: fluentd/templates/aggregator-networkpolicy.yaml
+kind: NetworkPolicy
+apiVersion: networking.k8s.io/v1
+metadata:
+  name: t-fluentd-aggregator
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: fluentd
+    app.kubernetes.io/version: 1.19.0
+    helm.sh/chart: fluentd-7.2.5
+    app.kubernetes.io/component: aggregator
+spec:
+  policyTypes:
+    - Ingress
+    - Egress
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/name: fluentd
+      app.kubernetes.io/component: aggregator
+  egress:
+    - {}
+  ingress:
+    # Allow inbound connections
+    - ports:
+        - port: 9880
+        - port: 24224

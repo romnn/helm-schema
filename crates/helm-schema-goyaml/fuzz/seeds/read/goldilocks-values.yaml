@@ -1,0 +1,46 @@
+# uninstallVPA -- Enabling this flag will remove a vpa installation that was previously managed with this chart. It is considered deprecated and will be removed in a later release.
+uninstallVPA: false
+
+vpa:
+  # vpa.enabled -- If true, the vpa will be installed as a sub-chart
+  enabled: false
+  updater:
+    enabled: false
+
+metrics-server:
+  # metrics-server.enabled -- If true, the metrics-server will be installed as a sub-chart
+  enabled: false
+  apiService:
+    create: true
+
+image:
+  # image.repository -- Repository for the goldilocks image
+  repository: us-docker.pkg.dev/fairwinds-ops/oss/goldilocks
+  # image.tag -- The goldilocks image tag to use
+  tag: v4.16.1
+  # image.pullPolicy -- imagePullPolicy - Highly recommended to leave this as `Always`
+  pullPolicy: Always
+
+# imagePullSecrets -- A list of image pull secret names to use
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+controller:
+  # controller.enabled -- Whether or not to install the controller deployment
+  enabled: true
+  # controller.revisionHistoryLimit -- Number of old replicasets to retain, default is 10, 0 will garbage-collect old replicasets
+  revisionHistoryLimit: 10
+  rbac:
+    # controller.rbac.create -- If set to true, rbac resources will be created for the controller
+    create: true
+    # controller.rbac.enableArgoproj -- If set to true, the clusterrole will give access to argoproj.io resources
+    enableArgoproj: true
+    # controller.rbac.extraRules -- Extra rbac rules for the controller clusterrole
+    extraRules: []
+    # controller.rbac.extraClusterRoleBindings -- A list of ClusterRoles for which ClusterRoleBindings will be created for the ServiceAccount, if enabled
+    extraClusterRoleBindings: []
+  serviceAccount:
+    # controller.serviceAccount.create -- If true, a service account will be created for the controller. If set to false, you must set `controller.serviceAccount.name`
+    create: true

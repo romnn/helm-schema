@@ -1,0 +1,22 @@
+# Source: ollama/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-ollama
+  namespace: default
+  labels:
+    helm.sh/chart: ollama-1.79.0
+    app.kubernetes.io/name: ollama
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "0.33.2"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - port: 11434
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: ollama
+    app.kubernetes.io/instance: t

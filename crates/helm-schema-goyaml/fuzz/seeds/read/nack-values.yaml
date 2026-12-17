@@ -1,0 +1,73 @@
+###############################
+#                             #
+#  NACK JetStream Controller  #
+#                             #
+###############################
+
+global:
+  # global labels will be applied to all resources deployed by the chart
+  labels: {}
+
+jetstream:
+  enabled: true
+  image:
+    repository: natsio/jetstream-controller
+    tag: 0.22.2
+    pullPolicy: IfNotPresent
+    # registry: docker.io
+
+  # NATS URL
+  nats:
+    url:
+
+    #
+    # The nkey file to load in to connect to the NATS Server.
+    #
+    # nkey:
+    #   secret:
+    #     name: nats-sys-nkey
+    #     key: sys.nkey
+    #
+    # The credentials file to load in to connect to the NATS Server.
+    #
+    # credentials:
+    #   secret:
+    #     name: nats-sys-creds
+    #     key: sys.creds
+    #
+
+  # TLS
+  # Enabled must be true, and a secret name specified for this to work
+  tls:
+    enabled: false
+    tlsFirst: false
+    # the secret containing the client ca.crt, tls.crt, and tls.key for NATS
+    secretName:
+    # Reference
+    # https://docs.nats.io/nats-streaming-server/configuring/cfgfile#tls-configuration
+    settings:
+      client_cert: "/etc/nats/certs/tls.crt"
+      client_key: "/etc/nats/certs/tls.key"
+      client_ca: "/etc/nats/certs/ca.crt"
+      timeout: 3
+
+  # Additional arguments to pass to the controller process
+  additionalArgs: []
+
+  # Enable controller-runtime backend
+  # See https://github.com/nats-io/nack/blob/50d1f5/README.md#controller-modes
+  controlLoop: false
+
+# restrict the controller to only watch resources in it's current namespace
+namespaced: false
+
+# Use legacy naming and labels for backwards compatibility with existing installations.
+# When true: uses .Release.Name for resource names and simple labels (app, chart)
+# When false: uses .Chart.Name for resource names and modern Kubernetes labels (app.kubernetes.io/*)
+# Set to false when using NACK as a subchart to avoid naming collisions and use standard labels.
+useLegacyNames: true
+
+nameOverride: ""
+namespaceOverride: ""
+imagePullSecrets: []
+serviceAccountName: ""

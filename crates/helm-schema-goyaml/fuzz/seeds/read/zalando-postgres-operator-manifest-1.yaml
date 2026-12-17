@@ -1,0 +1,11 @@
+# Source: postgres-operator/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-postgres-operator
+  namespace: default
+  labels:
+    app.kubernetes.io/name: postgres-operator
+    helm.sh/chart: postgres-operator-1.15.1
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: t

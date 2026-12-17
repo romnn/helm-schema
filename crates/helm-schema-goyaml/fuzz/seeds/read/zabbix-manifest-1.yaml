@@ -1,0 +1,21 @@
+# Source: zabbix/templates/secret-db-access.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: t-zabbix-db-access
+  namespace: default
+  annotations:
+    "helm.sh/resource-policy": keep
+  labels:
+    helm.sh/chart: zabbix-7.1.0
+    app.kubernetes.io/name: zabbix
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "7.0.23"
+    app.kubernetes.io/managed-by: Helm
+type: Opaque
+data:
+  host: "emFiYml4LXBvc3RncmVzcWw="
+  port: "NTQzMg=="
+  dbname: "emFiYml4"
+  user: "emFiYml4"
+  password: "emFiYml4"

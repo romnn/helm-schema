@@ -1,0 +1,13 @@
+# Source: tempo/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-tempo
+  namespace: default
+  labels:
+    helm.sh/chart: tempo-1.24.4
+    app.kubernetes.io/name: tempo
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "2.9.0"
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: true

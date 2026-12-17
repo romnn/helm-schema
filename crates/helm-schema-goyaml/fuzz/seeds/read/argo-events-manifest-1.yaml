@@ -1,0 +1,14 @@
+# Source: argo-events/templates/argo-events-webhook/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+automountServiceAccountToken: true
+metadata:
+  name: t-argo-events-events-webhook
+  namespace: "default"
+  labels:
+    helm.sh/chart: argo-events-2.4.25
+    app.kubernetes.io/name: argo-events-events-webhook
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/component: events-webhook
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: argo-events

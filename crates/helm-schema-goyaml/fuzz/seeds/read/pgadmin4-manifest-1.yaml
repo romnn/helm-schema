@@ -1,0 +1,15 @@
+# Source: pgadmin4/templates/auth-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: t-pgadmin4
+  namespace: "default"
+  labels:
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/name: pgadmin4
+    app.kubernetes.io/version: "9.17"
+    helm.sh/chart: pgadmin4-1.66.0
+type: Opaque
+data:
+  password: "U3VwZXJTZWNyZXQ="

@@ -1,0 +1,16 @@
+# Source: crossplane/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: crossplane
+  namespace: default
+  labels:
+    app: crossplane    
+    helm.sh/chart: crossplane-2.3.3
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: cloud-infrastructure-controller
+    app.kubernetes.io/part-of: crossplane
+    app.kubernetes.io/name: crossplane
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "2.3.3"
+automountServiceAccountToken: true

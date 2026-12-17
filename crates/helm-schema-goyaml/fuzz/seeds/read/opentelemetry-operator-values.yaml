@@ -1,0 +1,81 @@
+# Default values for opentelemetry-operator.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# Top level field indicating an override for the namespace
+namespaceOverride: ""
+
+replicaCount: 1
+
+## The number of old history to retain to allow rollback.
+##
+revisionHistoryLimit: 10
+
+## Minimum number of seconds for which a newly created pod should be ready
+## without any of its container crashing, for it to be considered available.
+##
+minReadySeconds: 0
+
+## Provide a name in place of opentelemetry-operator (includes the chart's release name).
+##
+nameOverride: ""
+
+## Fully override the name (excludes the chart's release name).
+##
+fullnameOverride: ""
+
+## Reference one or more secrets to be used when pulling images from authenticated repositories.
+imagePullSecrets: []
+
+## Kubernetes cluster domain suffix
+clusterDomain: cluster.local
+
+# Common labels to add to all otel-operator resources. Evaluated as a template.
+additionalLabels: {}
+
+## Pod Disruption Budget configuration
+##
+pdb:
+  ## Enable/disable a Pod Disruption Budget creation
+  ##
+  create: false
+  ## Minimum number/percentage of pods that should remain scheduled
+  ##
+  minAvailable: 1
+  ## Maximum number/percentage of pods that may be made unavailable
+  ##
+  maxUnavailable: ""
+
+## Provide OpenTelemetry Operator manager container image and resources.
+##
+manager:
+  image:
+    repository: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator
+    tag: ""
+    imagePullPolicy: IfNotPresent
+  collectorImage:
+    repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+    tag: 0.158.0
+  opampBridgeImage:
+    repository: ""
+    tag: ""
+  targetAllocatorImage:
+    repository: ""
+    tag: ""
+  autoInstrumentationImage:
+    java:
+      repository: ""
+      tag: ""
+    nodejs:
+      repository: ""
+      tag: ""
+    python:
+      repository: ""
+      tag: ""
+    dotnet:
+      repository: ""
+      tag: ""
+    apacheHttpd:
+      repository: ""
+      tag: ""
+    nginx:

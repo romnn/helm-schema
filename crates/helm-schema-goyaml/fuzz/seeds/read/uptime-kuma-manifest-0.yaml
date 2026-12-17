@@ -1,0 +1,18 @@
+# Source: uptime-kuma/templates/pvc.yaml
+kind: PersistentVolumeClaim
+apiVersion: v1
+metadata:
+  name: t-uptime-kuma-pvc
+  namespace: default
+  labels:
+    helm.sh/chart: uptime-kuma-4.2.0
+    app.kubernetes.io/name: uptime-kuma
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "2.5.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  accessModes:
+    - "ReadWriteOnce"
+  resources:
+    requests:
+      storage: "4Gi"

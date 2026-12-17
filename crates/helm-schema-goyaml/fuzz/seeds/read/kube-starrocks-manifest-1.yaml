@@ -1,0 +1,17 @@
+# Source: kube-starrocks/charts/starrocks/templates/beconfigmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kube-starrocks-be-cm
+  namespace: default
+  labels:
+    cluster: kube-starrocks
+    app: "be"
+data:
+  be.conf: |
+    be_port = 9060
+    webserver_port = 8040
+    heartbeat_service_port = 9050
+    brpc_port = 8060
+    sys_log_level = INFO
+    default_rowset_type = beta

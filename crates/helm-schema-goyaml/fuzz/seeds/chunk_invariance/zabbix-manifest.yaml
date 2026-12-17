@@ -1,0 +1,13 @@
+ Ò¿mœÄ'(# Source: zabbix/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+automountServiceAccountToken: true
+metadata:
+  name: t-zabbix
+  namespace: default
+  labels:
+    helm.sh/chart: zabbix-7.1.0
+    app.kubernetes.io/name: zabbix
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "7.0.23"
+    app.kubernetes.io/managed-by: Helm

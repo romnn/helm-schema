@@ -1,0 +1,14 @@
+# Source: argo-events/templates/argo-events-controller/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+automountServiceAccountToken: true
+metadata:
+  name: t-argo-events-controller-manager
+  namespace: "default"
+  labels:
+    helm.sh/chart: argo-events-2.4.25
+    app.kubernetes.io/name: argo-events-controller-manager
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/component: controller-manager
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: argo-events

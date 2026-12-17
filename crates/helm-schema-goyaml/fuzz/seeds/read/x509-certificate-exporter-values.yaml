@@ -1,0 +1,69 @@
+---
+# -- Partially override x509-certificate-exporter.fullname template (will prepend the release name)
+nameOverride: ""
+# -- Fully override x509-certificate-exporter.fullname template
+fullnameOverride: ""
+
+# -- Override the deployment namespace
+namespaceOverride: ""
+
+# @schema
+# type: array
+# items: {type: [object, string]}
+# @schema
+# -- Additional objects to deploy with the release
+extraDeploy: []
+# @schema
+# type: array
+# items: {type: [object, string]}
+# @schema
+# -- Same as `extraDeploy` but objects won't go through the templating engine
+extraDeployVerbatim: []
+
+# @schema
+# type: array
+# items: {type: object}
+# @schema
+# -- Specify docker-registry secret names as an array
+imagePullSecrets: []
+
+image:
+  # -- Exporter image registry. Empty string opts out of the registry prefix and lets the CRI fall back to its configured default (typically docker.io).
+  registry: quay.io
+  # @schema
+  # type: string
+  # minLength: 1
+  # @schema
+  # -- Exporter image repository
+  repository: enix/x509-certificate-exporter
+  # -- Exporter image tag (defaults to Chart appVersion)
+  tag: ""
+  # -- Appended to the image tag to select a container flavor. Use `-busybox` for a shell-enabled image
+  tagSuffix: ""
+  # -- Exporter image digest. When set, takes precedence over `tag` (immutable reference)
+  digest: ""
+  # @schema
+  # enum: [Always, IfNotPresent, Never]
+  # @schema
+  # -- Exporter image pull policy
+  pullPolicy: IfNotPresent
+
+migration:
+  image:
+    # -- kubectl image registry
+    registry: registry.k8s.io
+    # -- kubectl image repository
+    repository: kubectl
+    # -- kubectl image tag. When set, takes precedence over the auto-detected cluster version.
+    tag: ""
+    # -- kubectl image digest. When set, takes precedence over `tag` (immutable reference)
+    digest: ""
+    # @schema
+    # enum: [Always, IfNotPresent, Never]
+    # @schema
+    # -- kubectl image pull policy
+    pullPolicy: IfNotPresent
+  # @schema
+  # type: object
+  # additionalProperties: {type: string}
+  # @schema

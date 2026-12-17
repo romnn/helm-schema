@@ -1,0 +1,67 @@
+# Source: headscale/templates/common.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: t-headscale
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: headscale
+    app.kubernetes.io/version: v0.25.0
+    helm.sh/chart: headscale-0.16.0
+spec:
+  revisionHistoryLimit: 3
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: headscale
+      app.kubernetes.io/instance: t
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: headscale
+        app.kubernetes.io/instance: t
+    spec:
+      
+      serviceAccountName: default
+      automountServiceAccountToken: true
+      dnsPolicy: ClusterFirst
+      enableServiceLinks: true
+      initContainers:
+        - command:
+          - sh
+          - -c
+          - |
+            if [[ -f "$CONFIG_DIR/config.yaml" ]]; then
+              echo 'Config already exists' >&2
+            else
+              echo 'Writing empty config' >&2
+              mkdir -p "$CONFIG_DIR"
+              cat <<- 'EOF' >"$CONFIG_DIR/config.yaml"
+                # It's suggested to use environment variables to configure Headscale.
+                # For config reference, see https://github.com/juanfont/headscale/blob/main/config-example.yaml
+                # To configure any of these as an env:
+                #   1. Flatten object keys using "_"
+                #   2. Prefix with "HEADSCALE_"
+                #
+                # For example:
+                #   - "listen_addr" becomes "HEADSCALE_LISTEN_ADDR"
+                #   - "log.level" becomes "HEADSCALE_LOG_LEVEL"
+            EOF
+            fi
+          env:
+          - name: CONFIG_DIR
+            value: /etc/headscale
+          image: alpine
+          name: config
+          volumeMounts: null
+      containers:
+        - name: t-headscale
+          image: ghcr.io/juanfont/headscale:v0.25.0
+          imagePullPolicy: IfNotPresent
+          args:
+            
+            - serve
+          env:

@@ -1,0 +1,14 @@
+# Source: argo-workflows/templates/server/server-sa.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-argo-workflows-server
+  namespace: "default"
+  labels:
+    helm.sh/chart: argo-workflows-2.0.3
+    app.kubernetes.io/name: argo-workflows-server
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/component: server
+    app: server
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: argo-workflows

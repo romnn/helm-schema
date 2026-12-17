@@ -1,0 +1,13 @@
+# Source: argocd-image-updater/templates/configmap-sshconfig.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    helm.sh/chart: argocd-image-updater-1.3.0
+    app.kubernetes.io/name: argocd-image-updater
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "v1.3.0"
+    app.kubernetes.io/managed-by: Helm
+    control-plane: argocd-image-updater-controller
+  name: argocd-image-updater-ssh-config
+  namespace: "default"

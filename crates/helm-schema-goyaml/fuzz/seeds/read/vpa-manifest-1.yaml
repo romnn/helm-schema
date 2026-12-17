@@ -1,0 +1,14 @@
+# Source: vpa/templates/recommender-service-account.yaml
+apiVersion: v1
+kind: ServiceAccount
+automountServiceAccountToken: true
+metadata:
+  name: t-vpa-recommender
+  namespace: default
+  labels:
+    helm.sh/chart: vpa-5.0.1
+    app.kubernetes.io/name: vpa
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "1.7.1"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: recommender

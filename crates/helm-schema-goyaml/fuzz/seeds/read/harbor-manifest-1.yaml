@@ -1,0 +1,19 @@
+# Source: harbor/templates/database/database-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: "t-harbor-database"
+  namespace: "default"
+  labels:
+    heritage: Helm
+    release: t
+    chart: harbor
+    app: "harbor"
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/name: harbor
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: harbor
+    app.kubernetes.io/version: "2.15.1"
+type: Opaque
+data:
+  POSTGRES_PASSWORD: "Y2hhbmdlaXQ="

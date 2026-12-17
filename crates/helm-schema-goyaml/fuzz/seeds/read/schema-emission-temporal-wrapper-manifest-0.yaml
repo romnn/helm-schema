@@ -1,0 +1,20 @@
+# Source: schema-emission-temporal-wrapper/charts/temporal/templates/web-pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: t-temporal-web-pdb
+  labels:
+    app.kubernetes.io/component: web
+    app.kubernetes.io/name: temporal
+    helm.sh/chart: temporal-0.62.0
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "1.27.2"
+    app.kubernetes.io/part-of: temporal
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: temporal
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/component: web

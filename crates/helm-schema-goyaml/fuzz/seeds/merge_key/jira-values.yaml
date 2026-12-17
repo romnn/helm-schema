@@ -1,0 +1,37 @@
+qΩLß˜ù## Atlassian Jira Data Center Helm values
+#
+# HEADS UP!
+#
+# Data loss will occur if sections declared as 'REQUIRED' are not configured appropriately!
+# These sections are:
+# - database
+# - volumes
+#
+# Additional details on pre-provisioning these required resources can be found here:
+# https://atlassian.github.io/data-center-helm-charts/userguide/INSTALLATION/#3-configure-database
+# https://atlassian.github.io/data-center-helm-charts/userguide/INSTALLATION/#5-configure-persistent-storage
+#
+# To manage external access to the Jira instance, a Gateway API HTTPRoute or an Ingress
+# resource can be configured under the 'gateway' or 'ingress' stanza respectively.
+# This requires a pre-provisioned gateway/ingress controller to be present.
+#
+# Additional details on configuring external access can be found here:
+# https://atlassian.github.io/data-center-helm-charts/userguide/INSTALLATION/#4-configure-ingress
+#
+##
+
+
+# -- The initial number of Jira pods that should be started at deployment time.
+# Note that Jira requires manual configuration via the browser post deployment
+# after the first pod is deployed. This configuration must be completed before
+# scaling up additional pods. As such this value should always be kept as 1,
+# but can be altered once manual configuration is complete.
+#
+replicaCount: 1
+
+# -- Set a custom start ordinal number for the K8s stateful set.
+# Note that this depends on the StatefulSetStartOrdinal K8s feature gate,
+# which has entered beta state with K8s version 1.27.
+#
+ordinals:
+

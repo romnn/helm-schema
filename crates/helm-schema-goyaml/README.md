@@ -18,6 +18,9 @@ The physical decoded-cache origin and EOF refill registers preserve Go's BOM beh
 The merge key omits consumed literal payloads and presentation positions while retaining
 semantic tags/directives, simple-key registers, held-token roles and validator phase/outcome.
 The byte decoder's incomplete encoding prefix remains input, not a raw text window.
+`ReaderControl::phase_free` forgets the phase only at a complete UTF-8 boundary with no pending
+invalid character and no U+FEFF at the decoded-buffer head or in unread lookahead; the caller must
+also keep the continuation permitted and BOM-free through its chunk end.
 
 `Value::RawString` retains invalid UTF-8 binary strings until JSON encoding.
 Valid binary strings use `String`, so Go string-key identity is preserved.
@@ -55,3 +58,10 @@ P2 compares immediate character steps with byte partitions and checks equal-cont
 for every prefix/suffix through length 3 over 18 symbols, plus real corpus prefix pairs.
 P5 feeds the actual stage structs character by character, exhausts splitter/stage alphabets,
 and checks quote and Unicode whitespace on every Unicode scalar value against Go.
+
+## Fuzzing
+
+`fuzz/` is a separate cargo-fuzz workspace; see its README.
+Its corpus is replayed through goyamlsweep by the ignored `conformance` test, and shrunk
+disagreements with the oracle's replies live in `tests/fixtures/goyaml-conformance.toml`, which
+the same binary replays without Go.

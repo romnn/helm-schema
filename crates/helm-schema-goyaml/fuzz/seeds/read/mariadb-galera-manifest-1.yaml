@@ -1,0 +1,18 @@
+# Source: mariadb-galera/templates/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: t-mariadb-galera
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: mariadb-galera
+    app.kubernetes.io/version: 12.0.2
+    helm.sh/chart: mariadb-galera-16.0.1
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/name: mariadb-galera

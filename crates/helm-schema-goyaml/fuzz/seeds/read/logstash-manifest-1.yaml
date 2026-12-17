@@ -1,0 +1,17 @@
+# Source: logstash/templates/service-headless.yaml
+kind: Service
+apiVersion: v1
+metadata:
+  name: "t-logstash-headless"
+  labels:
+    app: "t-logstash"
+    chart: "logstash"
+    heritage: "Helm"
+    release: "t"
+spec:
+  clusterIP: None
+  selector:
+    app: "t-logstash"
+  ports:
+    - name: http
+      port: 9600

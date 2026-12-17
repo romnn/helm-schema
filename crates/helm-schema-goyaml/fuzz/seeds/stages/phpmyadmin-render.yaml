@@ -1,0 +1,131 @@
+---
+# Source: phpmyadmin/templates/networkpolicy.yaml
+kind: NetworkPolicy
+apiVersion: networking.k8s.io/v1
+metadata:
+  name: t-phpmyadmin
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: phpmyadmin
+    app.kubernetes.io/version: 5.2.2
+    helm.sh/chart: phpmyadmin-20.0.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/name: phpmyadmin
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - {}
+  ingress:
+    - ports:
+        - port: 8080
+        - port: 8443
+
+---
+# Source: phpmyadmin/templates/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: t-phpmyadmin
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: phpmyadmin
+    app.kubernetes.io/version: 5.2.2
+    helm.sh/chart: phpmyadmin-20.0.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/name: phpmyadmin
+
+---
+# Source: phpmyadmin/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+automountServiceAccountToken: false
+metadata:
+  name: t-phpmyadmin
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: phpmyadmin
+    app.kubernetes.io/version: 5.2.2
+    helm.sh/chart: phpmyadmin-20.0.0
+
+---
+# Source: phpmyadmin/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-phpmyadmin
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: phpmyadmin
+    app.kubernetes.io/version: 5.2.2
+    helm.sh/chart: phpmyadmin-20.0.0
+spec:
+  type: ClusterIP
+  sessionAffinity: None
+  ports:
+    - name: http
+      port: 80
+      protocol: TCP
+      targetPort: 8080
+      nodePort: null
+    - name: https
+      port: 443
+      protocol: TCP
+      targetPort: 8443
+      nodePort: null
+  selector:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/name: phpmyadmin
+
+---
+# Source: phpmyadmin/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: t-phpmyadmin
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: phpmyadmin
+    app.kubernetes.io/version: 5.2.2
+    helm.sh/chart: phpmyadmin-20.0.0
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/name: phpmyadmin
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: t
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: phpmyadmin
+        app.kubernetes.io/version: 5.2.2
+        helm.sh/chart: phpmyadmin-20.0.0
+    spec:
+      
+      automountServiceAccountToken: false
+      # yamllint disable rule:indentation
+      hostAliases:
+        - hostnames:
+          - status.localhost
+          ip: 127.0.0.1

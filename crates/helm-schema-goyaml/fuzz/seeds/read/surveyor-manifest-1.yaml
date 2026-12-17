@@ -1,0 +1,21 @@
+# Source: surveyor/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-surveyor
+  labels:
+    helm.sh/chart: surveyor-0.20.7
+    app.kubernetes.io/name: surveyor
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "0.9.7"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - port: 7777
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: surveyor
+    app.kubernetes.io/instance: t

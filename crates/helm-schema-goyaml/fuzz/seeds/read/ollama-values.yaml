@@ -1,0 +1,74 @@
+# Default values for ollama-helm.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# -- Number of replicas
+replicaCount: 1
+
+# Knative configuration
+knative:
+  # -- Enable Knative integration
+  enabled: false
+  # -- Knative service container concurrency
+  containerConcurrency: 0
+  # -- Knative service timeout seconds
+  timeoutSeconds: 300
+  # -- Knative service response start timeout seconds
+  responseStartTimeoutSeconds: 300
+  # -- Knative service idle timeout seconds
+  idleTimeoutSeconds: 300
+  # -- Knative service annotations
+  annotations: {}
+  modelBootstrap:
+    # -- Time to keep completed Knative model bootstrap Jobs before cleanup. Set to null to disable TTL-based cleanup.
+    ttlSecondsAfterFinished: 300
+
+# Docker image
+image:
+  # -- Docker image registry
+  repository: ollama/ollama
+
+  # -- Docker pull policy
+  pullPolicy: IfNotPresent
+
+  # -- Docker image tag, overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+# -- Docker registry secret names as an array
+imagePullSecrets: []
+
+# -- String to partially override template  (will maintain the release name)
+nameOverride: ""
+
+# -- String to fully override template
+fullnameOverride: ""
+
+# -- String to fully override namespace
+namespaceOverride: ""
+
+# Ollama parameters
+ollama:
+  # Port Ollama is listening on
+  port: 11434
+
+  gpu:
+    # -- Enable GPU integration
+    enabled: false
+
+    # -- Enable DRA GPU integration
+    # If enabled, it will use DRA instead of Device Driver Plugin and create a ResourceClaim and GpuClaimParameters
+    draEnabled: false
+
+    # -- DRA GPU DriverClass
+    draDriverClass: "gpu.nvidia.com"
+
+    # -- Existing DRA GPU ResourceClaim Template
+    draExistingClaimTemplate: ""
+
+    # -- GPU type: 'nvidia' or 'amd'
+    # If 'ollama.gpu.enabled', default value is nvidia
+    # If set to 'amd', this will add 'rocm' suffix to image tag if 'image.tag' is not override
+    # This is due cause AMD and CPU/CUDA are different images
+    type: 'nvidia'
+
+    # -- Specify the number of GPU

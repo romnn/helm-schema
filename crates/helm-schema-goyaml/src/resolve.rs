@@ -82,7 +82,8 @@ fn infer(tag: &str, input: &str) -> (&'static str, Value) {
             Some(("float", Value::float(f64::INFINITY)))
         }
         "-.inf" | "-.Inf" | "-.INF" => Some(("float", Value::float(f64::NEG_INFINITY))),
-        "<<" => Some(("merge", Value::String(input.to_owned()))),
+        // `resolveMap` also lists `<<`, but `resolveTable` has no hint for `<`, so Go never
+        // consults the map for it and resolves `<<` as a string (`resolve.go:101-106`).
         _ => None,
     };
     if let Some(value) = mapped {

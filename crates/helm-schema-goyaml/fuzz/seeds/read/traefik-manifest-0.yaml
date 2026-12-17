@@ -1,0 +1,13 @@
+# Source: traefik/templates/rbac/serviceaccount.yaml
+kind: ServiceAccount
+apiVersion: v1
+metadata:
+  name: t-traefik
+  namespace: default
+  labels:
+    app.kubernetes.io/name: traefik
+    app.kubernetes.io/instance: t-default
+    helm.sh/chart: traefik-41.0.2
+    app.kubernetes.io/managed-by: Helm
+  annotations:
+automountServiceAccountToken: false

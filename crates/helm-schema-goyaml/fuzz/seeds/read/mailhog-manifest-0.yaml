@@ -1,0 +1,14 @@
+# Source: mailhog/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-mailhog
+  labels:
+    helm.sh/chart: mailhog-5.8.0
+    app.kubernetes.io/name: mailhog
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "v1.0.1"
+    app.kubernetes.io/managed-by: Helm
+  namespace: "default"
+imagePullSecrets:
+    []

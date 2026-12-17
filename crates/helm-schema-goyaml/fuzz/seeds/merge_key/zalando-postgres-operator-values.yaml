@@ -1,0 +1,43 @@
+ÊŒ¦BêöÕimage:
+  registry: ghcr.io
+  repository: zalando/postgres-operator
+  tag: v1.15.1
+  pullPolicy: "IfNotPresent"
+
+# Optionally specify an array of imagePullSecrets.
+# Secrets must be manually created in the namespace.
+# ref: https://kubernetes.io/docs/concepts/containers/images/#specifying-imagepullsecrets-on-a-pod
+# imagePullSecrets:
+# - name: myRegistryKeySecretName
+
+podAnnotations: {}
+podLabels: {}
+
+configTarget: "OperatorConfigurationCRD"
+
+# JSON logging format
+enableJsonLogging: false
+
+# general configuration parameters
+configGeneral:
+  # the deployment should create/update the CRDs
+  enable_crd_registration: true
+  # specify categories under which crds should be listed
+  crd_categories:
+  - "all"
+  # update only the statefulsets without immediately doing the rolling update
+  enable_lazy_spilo_upgrade: false
+  # set the PGVERSION env var instead of providing the version via postgresql.bin_dir in SPILO_CONFIGURATION
+  enable_pgversion_env_var: true
+  # start any new database pod without limitations on shm memory
+  enable_shm_volume: true
+  # enables backwards compatible path between Spilo 12 and Spilo 13+ images
+  enable_spilo_wal_path_compat: false
+  # operator will sync only clusters where name starts with teamId prefix
+  enable_team_id_clustername_prefix: false
+  # etcd connection string for Patroni. Empty uses K8s-native DCS.
+  etcd_host: ""
+  # Spilo docker image
+  docker_image: ghcr.io/zalando/spilo-17:4.0-p3
+
+  # key name for annotation to ignore globally configured instance limits

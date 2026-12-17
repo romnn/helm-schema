@@ -1,0 +1,20 @@
+/™ÙLT÷/+# Source: aws-ebs-csi-driver/templates/poddisruptionbudget-controller.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ebs-csi-controller
+  namespace: "default"
+  labels:
+    app.kubernetes.io/name: "aws-ebs-csi-driver"
+    app.kubernetes.io/instance: "t"
+    helm.sh/chart: "aws-ebs-csi-driver-2.65.1"
+    app.kubernetes.io/version: "1.65.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: "Helm"
+spec:
+  selector:
+    matchLabels:
+      app: ebs-csi-controller
+      app.kubernetes.io/name: "aws-ebs-csi-driver"
+      app.kubernetes.io/instance: "t"
+  maxUnavailable: 1

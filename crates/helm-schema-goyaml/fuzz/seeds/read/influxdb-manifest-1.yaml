@@ -1,0 +1,22 @@
+# Source: influxdb/templates/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: t-influxdb
+  namespace: "default"
+  labels:
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: influxdb
+    app.kubernetes.io/version: 3.4.1
+    helm.sh/chart: influxdb-7.1.20
+    app.kubernetes.io/part-of: influxdb
+    app.kubernetes.io/component: influxdb
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: t
+      app.kubernetes.io/name: influxdb
+      app.kubernetes.io/part-of: influxdb
+      app.kubernetes.io/component: influxdb

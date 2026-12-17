@@ -63,6 +63,12 @@ impl ByteReader {
         self.pending.len()
     }
 
+    /// Whether no UTF-8 character or BOM prefix is incomplete; UTF-16 input never qualifies.
+    pub(crate) fn at_utf8_boundary(&self) -> bool {
+        self.pending.is_empty()
+            && !matches!(self.encoding, Some(Encoding::Utf16Le | Encoding::Utf16Be))
+    }
+
     pub(crate) fn control(&self) -> Self {
         let mut reader = self.clone();
         reader.offset = 0;

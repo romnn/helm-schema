@@ -1,0 +1,22 @@
+# Source: kafka-ui/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-kafka-ui
+  namespace: default
+  labels:
+    helm.sh/chart: kafka-ui-1.6.5
+    app.kubernetes.io/name: kafka-ui
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "v1.5.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: kafka-ui
+    app.kubernetes.io/instance: t

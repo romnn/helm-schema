@@ -1,0 +1,71 @@
+# Source: gitlab-runner/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: t-gitlab-runner
+  namespace: "default"
+  labels:
+    app: t-gitlab-runner
+    chart: gitlab-runner-0.92.1
+    release: "t"
+    heritage: "Helm"
+spec:
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: t-gitlab-runner
+  template:
+    metadata:
+      labels:
+        app: t-gitlab-runner
+        chart: gitlab-runner-0.92.1
+        release: "t"
+        heritage: "Helm"
+      annotations:
+        checksum/configmap: f09c601927ecd86352f9e508bed471cf6ec9883454f4c88b64a89a6f82074444
+    spec:
+      securityContext: 
+        fsGroup: 65533
+        runAsUser: 100
+      terminationGracePeriodSeconds: 3600
+      serviceAccountName: ""
+      containers:
+      - name: t-gitlab-runner
+        image: registry.gitlab.com/gitlab-org/gitlab-runner:alpine-v19.3.1
+        imagePullPolicy: "IfNotPresent"
+        securityContext: 
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          privileged: false
+          readOnlyRootFilesystem: false
+          runAsNonRoot: true
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/entrypoint", "unregister", "--all-runners"]
+        command: ["/usr/bin/dumb-init", "--", "/bin/bash", "/configmaps/entrypoint"]
+        env:        
+        - name: CI_SERVER_URL
+          value: 
+        - name: RUNNER_EXECUTOR
+          value: "kubernetes"
+        - name: REGISTER_LOCKED
+          value: "true"
+        - name: RUNNER_TAG_LIST
+          value: ""
+        - name: SESSION_SERVER_ADDRESS
+          value:
+        livenessProbe:
+          exec:
+            command: ["/bin/bash", "/configmaps/check-live", "3"]
+          initialDelaySeconds: 60
+          timeoutSeconds: 4
+          periodSeconds: 60
+          successThreshold: 1
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command: ["/usr/bin/pgrep","gitlab.*runner"]
+          initialDelaySeconds: 60

@@ -1,0 +1,22 @@
+# Source: prometheus-pushgateway/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    helm.sh/chart: prometheus-pushgateway-3.8.0
+    app.kubernetes.io/name: prometheus-pushgateway
+    app.kubernetes.io/instance: t
+    app.kubernetes.io/version: "v1.11.3"
+    app.kubernetes.io/managed-by: Helm
+  name: t-prometheus-pushgateway
+  namespace: default
+spec:
+  type: ClusterIP
+  ports:
+    - port: 9091
+      targetPort: 9091
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: prometheus-pushgateway
+    app.kubernetes.io/instance: t
