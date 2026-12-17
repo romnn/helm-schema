@@ -1546,62 +1546,105 @@ fn root_if_arms(schema: &Value) -> Vec<(&Value, &Value)> {
 }
 
 fn schema_paths(root: &Value, schema: &Value) -> Vec<Vec<String>> {
-    let mut paths = BTreeSet::new();
-    collect_schema_paths(
+    let mut walk = SchemaPathWalk {
         root,
-        schema,
-        &mut Vec::new(),
-        &mut BTreeSet::new(),
-        &mut paths,
-    );
-    paths.into_iter().collect()
+        active: BTreeSet::new(),
+        prefix: Vec::new(),
+        paths: BTreeSet::new(),
+        visits: AHashMap::new(),
+    };
+    walk.collect(schema);
+    walk.paths.into_iter().collect()
 }
 
-fn collect_schema_paths(
-    root: &Value,
-    schema: &Value,
-    prefix: &mut Vec<String>,
-    visited_refs: &mut BTreeSet<String>,
-    paths: &mut BTreeSet<Vec<String>>,
-) {
-    if let Some(reference) = schema.get("$ref").and_then(Value::as_str)
-        && let Some(pointer) = reference.strip_prefix('#')
-        && visited_refs.insert(reference.to_string())
-    {
-        if let Some(target) = root.pointer(pointer) {
-            collect_schema_paths(root, target, prefix, visited_refs, paths);
-        }
-        visited_refs.remove(reference);
-    }
-    if let Some(properties) = schema.get("properties").and_then(Value::as_object) {
-        for (name, child) in properties {
-            prefix.push(name.clone());
-            paths.insert(prefix.clone());
-            collect_schema_paths(root, child, prefix, visited_refs, paths);
-            prefix.pop();
-        }
-    }
-    if let Some(required) = schema.get("required").and_then(Value::as_array) {
-        for name in required.iter().filter_map(Value::as_str) {
-            prefix.push(name.to_string());
-            paths.insert(prefix.clone());
-            prefix.pop();
-        }
-    }
-    for keyword in ["allOf", "anyOf", "oneOf"] {
-        for child in schema
-            .get(keyword)
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
+type BlockedRefs<'a> = BTreeSet<&'a str>;
+type VisitsByPrefix<'a> = AHashMap<Vec<String>, Vec<BlockedRefs<'a>>>;
+
+struct SchemaPathWalk<'a> {
+    root: &'a Value,
+    active: BTreeSet<&'a str>,
+    prefix: Vec<String>,
+    paths: BTreeSet<Vec<String>>,
+    visits: AHashMap<*const Value, VisitsByPrefix<'a>>,
+}
+
+impl<'a> SchemaPathWalk<'a> {
+    /// Returns the entry references required to reuse the paths this visit covers.
+    fn collect(&mut self, schema: &'a Value) -> BlockedRefs<'a> {
+        let node = std::ptr::from_ref(schema);
+        // Where those same edges are blocked, this visit can only add paths we already have.
+        if let Some(blocked) = self
+            .visits
+            .get(&node)
+            .and_then(|prefixes| prefixes.get(&self.prefix))
+            .and_then(|visits| {
+                visits.iter().find(|blocked| {
+                    blocked
+                        .iter()
+                        .all(|reference| self.active.contains(reference))
+                })
+            })
         {
-            collect_schema_paths(root, child, prefix, visited_refs, paths);
+            return blocked.clone();
         }
-    }
-    for keyword in ["not", "if", "then", "else"] {
-        if let Some(child) = schema.get(keyword) {
-            collect_schema_paths(root, child, prefix, visited_refs, paths);
+
+        let mut blocked = BTreeSet::new();
+        if let Some(reference) = schema.get("$ref").and_then(Value::as_str)
+            && let Some(target) = reference
+                .strip_prefix('#')
+                .and_then(|pointer| self.root.pointer(pointer))
+        {
+            if self.active.insert(reference) {
+                blocked = self.collect(target);
+                self.active.remove(reference);
+                // This visit put the reference on the stack, so it was not active on entry.
+                blocked.remove(reference);
+            } else {
+                blocked.insert(reference);
+            }
         }
+        if let Some(properties) = schema.get("properties").and_then(Value::as_object) {
+            for (name, child) in properties {
+                self.prefix.push(name.clone());
+                self.paths.insert(self.prefix.clone());
+                blocked.extend(self.collect(child));
+                self.prefix.pop();
+            }
+        }
+        if let Some(required) = schema.get("required").and_then(Value::as_array) {
+            for name in required.iter().filter_map(Value::as_str) {
+                self.prefix.push(name.to_string());
+                self.paths.insert(self.prefix.clone());
+                self.prefix.pop();
+            }
+        }
+        for keyword in ["allOf", "anyOf", "oneOf"] {
+            for child in schema
+                .get(keyword)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                blocked.extend(self.collect(child));
+            }
+        }
+        for keyword in ["not", "if", "then", "else"] {
+            if let Some(child) = schema.get(keyword) {
+                blocked.extend(self.collect(child));
+            }
+        }
+
+        let visits = self
+            .visits
+            .entry(node)
+            .or_default()
+            .entry(self.prefix.clone())
+            .or_default();
+        if !visits.iter().any(|visit| visit.is_subset(&blocked)) {
+            visits.retain(|visit| !blocked.is_subset(visit));
+            visits.push(blocked.clone());
+        }
+        blocked
     }
 }
 
@@ -2070,3 +2113,7 @@ pub fn validate_probe_coverage(chart: &ProbeCoverage) -> eyre::Result<()> {
     );
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../tests/schema_paths.rs"]
+mod schema_path_tests;
