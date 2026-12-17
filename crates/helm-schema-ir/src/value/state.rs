@@ -398,17 +398,15 @@ impl State {
         {
             return None;
         }
-        if let Some(extended) =
-            super::helpers::ranged_default_readonly_tpl_ok(&program.value, &action_free, self, db)
-                .or_else(|| {
-                    super::helpers::scalar_default_readonly_tpl_ok(
-                        &program.value,
-                        &action_free,
-                        self,
-                        db,
-                    )
-                })
-        {
+        if let Some(extended) = super::helpers::composite_ranged_default_readonly_tpl_ok(
+            &program.value,
+            &action_free,
+            self,
+            db,
+        )
+        .or_else(|| {
+            super::helpers::scalar_default_readonly_tpl_ok(&program.value, &action_free, self, db)
+        }) {
             action_free = extended;
             if action_free == helm_schema_core::Predicate::True
                 || self.path_implies_action_free(&action_free)

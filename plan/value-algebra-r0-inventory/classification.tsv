@@ -566,10 +566,6 @@ field:value/helpers.rs:CallerFrame.namespace	V	namespace to restore after a temp
 field:value/helpers.rs:CallerFrame.output	V	output prefix to restore after a template call	caller frame	keep		validity-s4	
 field:value/helpers.rs:HelperBranch.state	V	one helper execution alternative carrying canonical State	sole runtime State with shared heap and namespace; no parallel evaluator	keep		C04a source-owner reconciliation, 2026-10-26	
 field:value/helpers.rs:HelperBranch.tpl_source	V	literal source of the chart default program arm	tpl output provenance	keep		validity-s4	
-field:value/helpers.rs:RangedTplMember.collection	V	unmodified input collection whose ranged members feed tpl	ranged default read-only tpl check	keep		opaque-tpl recovery	
-field:value/helpers.rs:RangedTplMember.leaf_node	V	canonical ValueNode of the ranged member feeding tpl	ranged default read-only tpl check	keep		opaque-tpl recovery	
-field:value/helpers.rs:RangedTplMember.member_path	V	wildcard member path when ranged input identity is preserved	ranged default read-only tpl check	keep		opaque-tpl recovery	
-field:value/helpers.rs:RangedTplMember.source_heap	D	query-local heap snapshot read from ValueOperation::Item	ranged default read-only tpl check	keep		opaque-tpl recovery	
 field:value/input_paths.rs:InputPaths.root	V	persistent original-input identity metadata	immutable shared registry; captured versions retain their historical object identities	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
 field:value/input_writes.rs:InputWrites.entries	K	bounded original-input write projection	derived solely from immutable heap events and input identities; consulted by verification	keep		S2 simplified representation ownership audit, 2026-11-02	
 field:value/invoke.rs:ArgumentAssembly.exits	V	canonical runtime value/control owner ArgumentAssembly.exits	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
@@ -1297,8 +1293,6 @@ variant:value/heap_equality.rs:Pair::Storage	R	transient object-transfer, compar
 variant:value/heap_equality.rs:Pair::Value	R	transient object-transfer, comparison or reclamation representation; owns no independent constraint fact	persistent store construction and synchronous reclamation	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
 variant:value/heap_headers.rs:AllocationNode::Branch	K	derived immutable allocation metadata	bitmap leaves compress exact ID/multiplicity membership; enumeration charges original logical trie nodes	keep		heap2 ownership source audit, 2026-10-30	""
 variant:value/heap_query.rs:Task::Finish	R	bounded heap query reduction	temporary materialization of a derived query result	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
-variant:value/helpers.rs:RangedBranchGuard::Predicate	G	predicate branch guard unwrapped on a ranged tpl operand	ranged default read-only tpl check	keep		opaque-tpl recovery	
-variant:value/helpers.rs:RangedBranchGuard::StringCheck	G	string-type decision unwrapped on a ranged tpl operand	ranged default read-only tpl check	keep		opaque-tpl recovery	
 variant:value/heap_query.rs:Task::Forward	R	bounded irrelevant-history forwarding	temporary query result shared from an unaffected ancestor	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
 variant:value/heap_query.rs:Task::Visit	R	bounded heap query work item	temporary traversal of canonical heap history	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
 variant:value/heap_select.rs:MemberChoice::Field	K	Field identity key for the per-member memo.	Per-member partition memo key	keep		Slice 3 R3 carrier audit	
