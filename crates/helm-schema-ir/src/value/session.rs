@@ -221,13 +221,13 @@ fn execute_activated_file(
         let Some(test) = test.as_ref() else {
             break;
         };
-        let mut disabled = state.fork(Rc::clone(test), false);
+        let mut disabled = state.fork_activation(Rc::clone(test), false);
         if !disabled.path_is_infeasible() {
             // The skipped continuation leaves the file as an executed one does.
             clear_file(&mut disabled);
             skipped.push(disabled);
         }
-        let enabled = state.fork(Rc::clone(test), true);
+        let enabled = state.fork_activation(Rc::clone(test), true);
         if !enabled.path_is_infeasible() {
             active.push(enabled);
         }

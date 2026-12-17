@@ -2,9 +2,10 @@
 //!
 //! A path is a chain of links from the render's root to one program point. Forks share their
 //! prefix, so a fork is one allocation and a join finds the fork point by walking to the first
-//! differing link. Each link carries one of three kinds of condition, which stay separate:
+//! differing link. Each link carries one of four kinds of condition, which stay separate:
 //!
-//! - [`LinkKind::Branch`]: a template branch was taken (reachability).
+//! - [`LinkKind::Branch`]: a runtime template branch was taken.
+//! - [`LinkKind::Activation`]: Helm selected the dependency before rendering.
 //! - [`LinkKind::Survival`]: a check passed in the current file. Helm rejects every document that
 //!   failed it, so survival refines values, feasibility, and this file's abort/survivor partition,
 //!   but never appears in an exported guard.
@@ -30,6 +31,7 @@ use super::{Coverage, DecisionEdge};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum LinkKind {
     Branch,
+    Activation,
     Survival,
     PriorSurvival,
 }
@@ -38,7 +40,7 @@ impl LinkKind {
     /// Whether the condition is part of the guard exported with a fact.
     pub(super) fn is_exported(self) -> bool {
         match self {
-            Self::Branch => true,
+            Self::Branch | Self::Activation => true,
             Self::Survival | Self::PriorSurvival => false,
         }
     }
@@ -46,7 +48,7 @@ impl LinkKind {
     /// Whether the link represents a survival condition (either current-file or prior-file).
     pub(super) fn is_survival(self) -> bool {
         match self {
-            Self::Branch => false,
+            Self::Branch | Self::Activation => false,
             Self::Survival | Self::PriorSurvival => true,
         }
     }
@@ -54,7 +56,7 @@ impl LinkKind {
     /// Whether the link belongs to the current file's abort/survivor partition.
     pub(super) fn in_file_survival(self) -> bool {
         match self {
-            Self::Branch | Self::Survival => true,
+            Self::Branch | Self::Activation | Self::Survival => true,
             Self::PriorSurvival => false,
         }
     }
@@ -630,7 +632,7 @@ pub(super) fn settle_survival(entry: &Path, paths: &mut [&mut Path]) {
             .zip(&visited)
             .enumerate()
             .filter(|(index, (link, parent))| {
-                link.kind == LinkKind::Branch
+                link.kind.is_exported()
                     && fanout.get(**parent) == Some(&1)
                     && ends.get(**parent) == Some(&false)
                     && disjoint(&visited, *index)

@@ -315,13 +315,12 @@ impl Namespace {
             .arena
             .predicate_memo
             .normalize(available.negated());
-        // Dependency activation is fixed before rendering. Mutable values can still
-        // determine which name was called or whether a branch reaches this lookup.
+        // Earlier writes can affect runtime branches and the selected name.
         let branched = state
             .active
             .links()
             .iter()
-            .any(|link| link.kind().is_exported());
+            .any(|link| link.kind() == super::path::LinkKind::Branch);
         let reach = if branched {
             state.fact_validity()
         } else {
@@ -351,14 +350,14 @@ impl Namespace {
                     self.unknown_sources.negated(),
                     super::Coverage::Exact,
                 );
-                let unknown = state.fork(Rc::clone(&test), true);
+                let unknown = state.fork_activation(Rc::clone(&test), true);
                 if !unknown.path_is_infeasible() {
                     lookups.push(TemplateLookup {
                         state: unknown,
                         resolution: TemplateResolution::Unknown,
                     });
                 }
-                let state = state.fork(test, false);
+                let state = state.fork_activation(test, false);
                 if !state.path_is_infeasible() {
                     known.push(state);
                 }
@@ -410,7 +409,7 @@ impl Namespace {
                 let present = if last_before_abort {
                     state.survive(Rc::clone(&test), true)
                 } else {
-                    state.fork(Rc::clone(&test), true)
+                    state.fork_activation(Rc::clone(&test), true)
                 };
                 if !present.path_is_infeasible() {
                     lookups.push(TemplateLookup {
@@ -418,7 +417,7 @@ impl Namespace {
                         resolution: TemplateResolution::Found(Rc::clone(&definition.program)),
                     });
                 }
-                let state = state.fork(test, false);
+                let state = state.fork_activation(test, false);
                 if !state.path_is_infeasible() {
                     absent.push(state);
                 }

@@ -621,6 +621,11 @@ impl State {
         self.fork_as(test, taken, super::path::LinkKind::Branch)
     }
 
+    /// The outcome of a dependency test fixed from the coalesced document before rendering.
+    pub(super) fn fork_activation(&self, test: Rc<FrozenTest>, taken: bool) -> Self {
+        self.fork_as(test, taken, super::path::LinkKind::Activation)
+    }
+
     /// The continuation that passed a check whose other outcome aborts the render.
     pub(super) fn survive(&self, test: Rc<FrozenTest>, taken: bool) -> Self {
         self.fork_as(test, taken, super::path::LinkKind::Survival)

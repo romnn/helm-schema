@@ -3978,8 +3978,8 @@ impl Arena {
             right: right_tail,
         } = left.diverge(right);
         if let ([left], [right]) = (left_tail.as_slice(), right_tail.as_slice())
-            && left.kind() == LinkKind::Branch
-            && right.kind() == LinkKind::Branch
+            && left.kind().is_exported()
+            && left.kind() == right.kind()
             && left.edge().taken != right.edge().taken
             && Rc::ptr_eq(&left.edge().test, &right.edge().test)
         {
@@ -4005,7 +4005,17 @@ impl Arena {
                 .map(|tail| store.conjunction(&tail_edges(tail, kept), &self.next_decision));
             store.choice(&selector, &left, &right, &self.next_decision, &mut work)
         };
-        let reach = join(|kind| kind == LinkKind::Branch);
+        let reach = join(LinkKind::is_exported);
+        let reach_kind = if left_tail
+            .iter()
+            .chain(&right_tail)
+            .all(|link| link.kind() == LinkKind::Activation)
+        {
+            LinkKind::Activation
+        } else {
+            // The join's selector may depend on a runtime branch or either tail's survivals.
+            LinkKind::Branch
+        };
         let file_survival = left_tail
             .iter()
             .chain(&right_tail)
@@ -4018,7 +4028,7 @@ impl Arena {
             .then(|| join(|_| true));
         let mut active = common;
         for (guard, kind) in [
-            (Some(reach), LinkKind::Branch),
+            (Some(reach), reach_kind),
             (file_survival, LinkKind::Survival),
             (prior_survival, LinkKind::PriorSurvival),
         ] {

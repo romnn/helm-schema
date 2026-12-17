@@ -4618,6 +4618,50 @@ fn reloader_service_account_host_rejects_present_scalars() -> eyre::Result<()> {
     )
 }
 
+/// Helm 4.2.3 lint fails when etcd's token helper calls a disabled library.
+#[test]
+fn openebs_lint_rejects_a_missing_etcd_token_helper() -> eyre::Result<()> {
+    assert_openebs_common_library(
+        AcceptanceDocument::LintRaw,
+        json!({
+            "engines": { "replicated": { "mayastor": { "enabled": true } } },
+            "mayastor": { "etcd": { "enabled": true } },
+            "tags": { "bitnami-common": false },
+        }),
+    )
+}
+
+/// Helm 4.2.3 template fails at the Service lookup when token creation is disabled.
+#[test]
+fn openebs_template_rejects_a_missing_etcd_service_helper() -> eyre::Result<()> {
+    assert_openebs_common_library(
+        AcceptanceDocument::Template,
+        json!({
+            "engines": { "replicated": { "mayastor": { "enabled": true } } },
+            "mayastor": { "etcd": { "enabled": true, "auth": { "token": { "enabled": false } } } },
+            "tags": { "bitnami-common": false },
+        }),
+    )
+}
+
+fn assert_openebs_common_library(kind: AcceptanceDocument, overrides: Value) -> eyre::Result<()> {
+    let schema = helm_schema_test_support::consume(ArtifactId::Chart(ChartId::Openebs))?;
+    let validator = jsonschema::validator_for(&schema)
+        .map_err(|error| eyre::eyre!("compile OpenEBS schema: {error}"))?;
+    let chart = helm_schema_test_support::generate::chart_dir("openebs");
+    let mut enabled = overrides.clone();
+    let tag = enabled
+        .pointer_mut("/tags/bitnami-common")
+        .ok_or_else(|| eyre::eyre!("missing OpenEBS library tag in the control overlay"))?;
+    *tag = Value::Bool(true);
+    // The Helm matrix is in transfer/helm-receipts/tpl-openebs-missing-helper.txt.
+    let disabled_document = acceptance_values(&chart, overrides, kind)?.root;
+    let enabled_document = acceptance_values(&chart, enabled, kind)?.root;
+    sim_assert_eq!(have: validator.is_valid(&disabled_document), want: false, "{kind:?}");
+    sim_assert_eq!(have: validator.is_valid(&enabled_document), want: true, "{kind:?}");
+    Ok(())
+}
+
 /// Helm's dependency coalescing type-asserts every loaded dependency's
 /// values root before any rendering and regardless of the dependency's own
 /// activation: a present non-table aborts with "type mismatch on
