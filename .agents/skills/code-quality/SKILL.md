@@ -44,8 +44,9 @@ These rules bind every change in this repository. They were the "Every session" 
   - measure parity with the corpus parity preview, never with an admission suite alone;
   - delete only what the preview proves covered.
   False rejections against main are fixed, never rostered.
-- Expected test schemas come from Helm's behaviour, main's fixtures or the destination schema, never from snapshotting
-  current output. A red test must be semantic: validate discriminating documents against the expected and actual
-  schemas before calling a difference a regression.
+- Expected test schemas come from Helm's behaviour or the destination schema (main's fixtures only where Helm agrees),
+  never from snapshotting current output. A red test must be semantic: validate discriminating documents against the
+  expected and actual schemas before calling a difference a regression. Expect a rejection only if both value channels
+  fail: `-f` numbers are float64, `--set` numbers are int64 (ADR 0044).
 - Profile product and verification tooling through `tracing::instrument` spans and the existing Perfetto layer; do not add custom phase timers.
 - Run tests in debug mode with `cargo nextest run --workspace`; never use `--release` for tests.
