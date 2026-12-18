@@ -22,7 +22,7 @@ adjudication, `SCHEMA_ACCEPTANCE_CANDIDATE_DUMP`), `landing-workflow` (campaign 
      `missing_errors_doc` are *warnings*; only denied clippy groups fail. Grep for `^warning`.
    - `task lint:fc`: summary rows are `PASS`/`WARN`/`FAIL`/`SKIP`; `WARN` exits 0 (no
      `--pedantic`). Every row must be `PASS` (or `SKIP` for pruned combinations).
-   - `ast-grep scan`: every rule has `severity: warning`, so hits print but exit 0.
+   - `ast-grep scan`: `warning` and `hint` findings print but exit 0; only `error` rules fail it.
    - Conversely `cooldown` exits 3 (not 0) when no project of the selected tool is in scope —
      expected for Go here; see Dependency upgrades.
 4. **Count tests.** Every nextest invocation in the taskfile and the `cargo t*` aliases passes
@@ -36,7 +36,7 @@ adjudication, `SCHEMA_ACCEPTANCE_CANDIDATE_DUMP`), `landing-workflow` (campaign 
 | # | Command | Actually runs | Catches | Cost |
 |---|---|---|---|---|
 | 1 | `cargo fmt --check` | rustfmt over every workspace member (root invocation) | formatting | seconds |
-| 2 | `task lint` | `cargo lint --workspace --all-features` → clippy-wrapper → `cargo clippy --no-deps --all-targets --all-features --workspace`; then `task lint:ast-grep` (rule tests + scan) and `task lint:go` | clippy `all`+`pedantic` (deny), `unwrap/expect/panic/indexing` in non-test code, disallowed macros, reasonless `#[allow]`, indoc/formatdoc/label policy, Go lint and formatting | ~0.5–1 min warm |
+| 2 | `task lint` | `cargo lint --workspace --all-features` → clippy-wrapper → `cargo clippy --no-deps --all-targets --all-features --workspace`; then `task lint:ast` (rule tests + scan) and `task lint:go` | clippy `all`+`pedantic` (deny), `unwrap/expect/panic/indexing` in non-test code, disallowed macros, reasonless `#[allow]`, indoc/formatdoc/label policy, Go lint and formatting | ~0.5–1 min warm |
 | 3 | `task lint:fc` | `cargo fc lint` (every package × feature combination × Linux, Windows-gnu, macOS-arm64 via cargo-zigbuild), then ast-grep | cfg/feature/target-specific breakage invisible to `--all-features` on the host | ~1–3 min warm; slowest lint |
 | 4 | `cargo nextest run --workspace` (≈ `task test`) | nextest `default` profile: `not kind(test)` = lib/bin unit tests incl. `src/tests/` | private-API and unit regressions | seconds + rebuild |
 | 5 | `task test:integration` | `task build:helmsweep`, the corpus producer, then nextest `integration` profile (all `tests/` binaries except `network_*`) | corpus fixtures, whole-chart schemas, Helm adjudication, dialect hygiene | the long pole: roughly 8–15 min |

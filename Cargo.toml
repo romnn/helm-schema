@@ -1,5 +1,5 @@
 [workspace]
-resolver = "2"
+resolver = "3"
 members = [
   "crates/clippy-wrapper",
   "crates/test-util",
@@ -77,11 +77,12 @@ panic = "deny"
 unreachable = "deny"
 unimplemented = "deny"
 todo = "deny"
+dbg_macro = "deny"
 indexing_slicing = "deny"
 missing_errors_doc = "warn"
 await_holding_lock = "deny"
-# Every `#[allow(...)]` must carry a `reason = "..."` justifying the escape hatch.
-allow_attributes_without_reason = "deny"
+self_named_module_files = "deny" # a module with submodules lives in foo/mod.rs, never foo.rs + foo/
+allow_attributes_without_reason = "deny" # every #[allow] must carry reason = "..."
 
 # Allowed
 map_unwrap_or = "allow"
@@ -104,12 +105,16 @@ diagnostics_only = true
 # A warning on any target fails the lint run, while builds and tests keep warnings as warnings.
 pedantic = true
 
+[workspace.metadata.cargo-fc.subcommands.udeps]
+maximal_features = true
+
 [workspace.package]
 version = "0.0.7"
 edition = "2024"
 authors = ["romnn <contact@romnn.com>"]
 description = "Generate an accurate JSON schema for any helm chart"
 license = "MIT"
+readme = "README.md"
 homepage = "https://romnn.github.io/helm-schema/"
 repository = "https://github.com/romnn/helm-schema"
 categories = [

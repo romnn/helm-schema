@@ -99,6 +99,13 @@ gate command's own exit code, never a trailing pipe's. Follow the
 - Adjudicate every corpus acceptance flip against real `helm template` before adopting fixtures; a tightening is a direction, not a verdict.
 - Probe coalesced values composed over chart defaults with null-deletion semantics; bare `{}` means every declared key null-deleted, not defaults applied.
 
+## Changelog
+
+- A pull request with a change users notice (a feature, a fix, a behavior or breaking change) adds one
+  bullet under `## Unreleased` in `CHANGELOG.md`, a breaking one led by `**Breaking:**`. CI, tooling,
+  tests, refactors and dependency bumps get no entry.
+- A release moves the `## Unreleased` entries under a new `## vX.Y.Z` heading before the version bump.
+
 ## Documentation site
 
 - `task docs` previews the documentation site in `docs/` (Hugo with the recto theme) at

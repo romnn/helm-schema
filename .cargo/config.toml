@@ -16,3 +16,8 @@ clippy-wrapper = "run --package clippy-wrapper --"
 # linting
 lint = "clippy-wrapper lint"
 fixit = "clippy-wrapper fixit"
+
+# Since Rust 1.100 this target leaves libunwind to the C driver through `--unwindlib=libunwind`.
+# The zig driver behind cargo-zigbuild ignores that flag, so the release build links it itself.
+[target.aarch64-pc-windows-gnullvm]
+rustflags = ["-C", "link-arg=-lunwind"]
