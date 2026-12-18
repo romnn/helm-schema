@@ -1280,6 +1280,10 @@ impl ResourceEvidence {
 /// validator's version chain.
 pub const KUBERNETES_RELEASE: &str = "v1.29.0-standalone-strict";
 
+/// How a Kubernetes violation names a kind the pinned release does not serve, after its
+/// `{api_version}/{kind}`.
+pub const NOT_SERVED: &str = "is not served by the pinned Kubernetes version";
+
 /// How resource schemas are resolved, compiled and judged. Changing the resolution, the
 /// compilation options or the identity proof must change this.
 const VALIDATOR_POLICY: &str = "helm-schema/offline-kubernetes-validator/v13";
@@ -1856,6 +1860,40 @@ impl OfflineKubernetesValidator {
         self.control_evidence(chart, &probe, "defaults")
     }
 
+    /// Whether the primary release proves `api_version`/`kind` unserved.
+    #[must_use]
+    pub fn proves_unserved(&self, api_version: &str, kind: &str) -> bool {
+        self.proves_unserved_with(
+            api_version,
+            kind,
+            &self.compiled_validator(api_version, kind),
+        )
+    }
+
+    fn proves_unserved_with(
+        &self,
+        api_version: &str,
+        kind: &str,
+        resolved: &Result<Arc<ResolvedSchema>, String>,
+    ) -> bool {
+        // Whether the server serves the kind is the primary release's to say, before any schema
+        // applies: fallback releases answer schema lookup only (ADR 0032). The product's oracle
+        // proves a built-in kind unserved when the bundle records it absent upstream and the
+        // release catalog does not declare it; any other kind, a custom resource's above all,
+        // is not proven unserved.
+        let primary_schema = resolved
+            .as_ref()
+            .is_ok_and(|resolved| resolved.fallback_release.is_none());
+        !primary_schema
+            && self
+                .provider
+                .resource_is_served_at_primary_version(&ResourceRef::concrete(
+                    api_version.to_string(),
+                    kind.to_string(),
+                ))
+                == Some(false)
+    }
+
     /// The shared compiled schema of `apiVersion`/`kind`, compiled once.
     fn compiled_validator(
         &self,
@@ -1933,23 +1971,7 @@ impl OfflineKubernetesValidator {
             .pointer("/metadata/namespace")
             .and_then(Value::as_str)
             .map(str::to_string);
-        // Whether the server serves the kind is the primary release's to say, before any schema
-        // applies: fallback releases answer schema lookup only (ADR 0032). The product's oracle
-        // proves a built-in kind unserved when the bundle records it absent upstream and the
-        // release catalog does not declare it; any other kind, a custom resource's above all,
-        // is not proven unserved.
-        let primary_schema = resolved
-            .as_ref()
-            .is_ok_and(|resolved| resolved.fallback_release.is_none());
-        if !primary_schema
-            && self
-                .provider
-                .resource_is_served_at_primary_version(&ResourceRef::concrete(
-                    api_version.to_string(),
-                    kind.to_string(),
-                ))
-                == Some(false)
-        {
+        if self.proves_unserved_with(api_version, kind, &resolved) {
             let label = format!(
                 "{location}: {api_version}/{kind} {}",
                 name.as_deref().unwrap_or("<unnamed>")
@@ -1970,9 +1992,7 @@ impl OfflineKubernetesValidator {
                     keyword: "served".to_string(),
                     detail: String::new(),
                 },
-                message: format!(
-                    "{api_version}/{kind} is not served by the pinned Kubernetes version"
-                ),
+                message: format!("{api_version}/{kind} {NOT_SERVED}"),
                 instance_path: "/apiVersion".to_string(),
             });
             return Ok(());

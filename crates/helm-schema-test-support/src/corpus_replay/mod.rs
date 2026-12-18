@@ -3,17 +3,23 @@
 mod dump;
 mod evidence;
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use jsonschema::Validator;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::acceptance::DeclaredTypesAnnotation;
+use crate::acceptance::adjudicate::{chart_recipe, declared_types_attribution};
 use crate::acceptance::dag_validator::FastValidator;
-use crate::manifest;
+use crate::acceptance::discovery::ProfileSchemas;
+use crate::helm::adjudication::{KUBERNETES_RELEASE, OfflineKubernetesValidator};
 use crate::source_digest::sha256_hex;
+use crate::{generate, manifest, registry};
 
 /// A replay input or execution failure; invalid schemas never count as rejections.
 #[derive(Debug, thiserror::Error)]
@@ -61,6 +67,9 @@ pub enum ReplayError {
     /// A chart worker panicked.
     #[error("replay worker panicked")]
     Worker,
+    /// The pinned Kubernetes oracle could not be loaded.
+    #[error("load the Kubernetes oracle: {0}")]
+    Kubernetes(String),
 }
 
 /// A baseline schema source.
@@ -92,6 +101,9 @@ pub struct Options {
 }
 
 /// Counts use saved document occurrences; census classes count target/document memberships.
+///
+/// `fa_closed` through `other_changes` partition the documents by verdict change; the `open_`
+/// counts judge the candidate alone.
 #[derive(Debug, Default, Serialize, PartialEq, Eq)]
 pub struct Counts {
     /// Saved document occurrences.
@@ -100,17 +112,40 @@ pub struct Counts {
     pub fa_closed: usize,
     /// Previously rejected, now accepted documents known to fail Helm or Kubernetes.
     pub fa_reopened: usize,
-    /// Newly rejected documents with saved successful Helm evidence.
+    /// Newly rejected documents with saved successful Helm evidence, not explained by
+    /// authoring policy.
     pub new_fr_candidates: usize,
+    /// Newly rejected documents with saved successful Helm evidence that the authoring
+    /// opt-outs accept.
+    pub new_policy_rejections: usize,
+    /// Newly rejected documents whose saved verdict is undecided.
+    pub new_undecided_rejections: usize,
+    /// Newly accepted documents whose saved verdict is undecided.
+    pub new_undecided_acceptances: usize,
     /// Equal baseline and candidate verdicts.
     pub unchanged: usize,
-    /// Changes whose saved Helm outcome is unknown, or successful loosenings.
+    /// Successful loosenings: newly accepted documents with saved successful Helm evidence.
     pub other_changes: usize,
+    /// Candidate-accepted documents known to fail Helm or Kubernetes.
+    pub open_false_acceptances: usize,
+    /// Candidate-rejected documents with saved successful Helm evidence, not explained by
+    /// authoring policy.
+    pub open_fr_candidates: usize,
+    /// Candidate-rejected documents with saved successful Helm evidence that the authoring
+    /// opt-outs accept.
+    pub open_policy_rejections: usize,
 }
 
 impl Counts {
     fn record(&mut self, row: &Record) {
+        let policy = row.attribution == Some(Attribution::AuthoringPolicy);
         self.documents += 1;
+        match (row.oracle, row.after) {
+            (Oracle::Rejects, true) => self.open_false_acceptances += 1,
+            (Oracle::Valid, false) if policy => self.open_policy_rejections += 1,
+            (Oracle::Valid, false) => self.open_fr_candidates += 1,
+            _ => {}
+        }
         if row.before == row.after {
             self.unchanged += 1;
         } else {
@@ -122,15 +157,62 @@ impl Counts {
                         self.fa_reopened += 1;
                     }
                 }
-                Oracle::Valid => {
-                    if row.before {
-                        self.new_fr_candidates += 1;
-                    } else {
-                        self.other_changes += 1;
-                    }
-                }
-                Oracle::Unknown => self.other_changes += 1,
+                Oracle::Valid if row.before && policy => self.new_policy_rejections += 1,
+                Oracle::Valid if row.before => self.new_fr_candidates += 1,
+                Oracle::Valid => self.other_changes += 1,
+                Oracle::Unknown if row.before => self.new_undecided_rejections += 1,
+                Oracle::Unknown => self.new_undecided_acceptances += 1,
             }
+        }
+    }
+}
+
+/// Why the candidate rejects a document with saved successful Helm evidence.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub enum Attribution {
+    /// The chart regenerated with `--declared-types annotate --open-root` accepts it, and every
+    /// failure is a declared type at an active opaque use or an unexpected root key.
+    AuthoringPolicy,
+    /// The first condition of the policy attribution that fails.
+    Unexplained(String),
+}
+
+/// A chart's opt-out regeneration (ADR 0042, 0043), prepared by the first candidate rejection
+/// of a document with saved successful Helm evidence.
+pub struct PolicyCounterfactual<'a> {
+    annotation: DeclaredTypesAnnotation,
+    candidate: Box<dyn Fn() -> Result<Value, ReplayError> + 'a>,
+    profiles: OnceCell<Result<ProfileSchemas, String>>,
+}
+
+impl<'a> PolicyCounterfactual<'a> {
+    /// The chart at `chart_dir` under `recipe`, whose generation `candidate` loads.
+    #[must_use]
+    pub fn new(
+        chart_dir: PathBuf,
+        recipe: registry::ChartRecipe,
+        candidate: Box<dyn Fn() -> Result<Value, ReplayError> + 'a>,
+    ) -> Self {
+        Self {
+            annotation: DeclaredTypesAnnotation::new(chart_dir, recipe).opening_the_root(),
+            candidate,
+            profiles: OnceCell::new(),
+        }
+    }
+
+    fn attribute(&self, document: &Value) -> Attribution {
+        let profiles = self.profiles.get_or_init(|| {
+            let candidate = (self.candidate)().map_err(|error| format!("{error:#}"))?;
+            ProfileSchemas::compile(&candidate, &candidate, Value::Null)
+                .map_err(|error| format!("{error:#}"))
+        });
+        match profiles
+            .as_ref()
+            .map_err(Clone::clone)
+            .and_then(|profiles| declared_types_attribution(&self.annotation, profiles, document))
+        {
+            Ok(()) => Attribution::AuthoringPolicy,
+            Err(reason) => Attribution::Unexplained(reason),
         }
     }
 }
@@ -167,6 +249,9 @@ pub struct Record {
     pub oracle: Oracle,
     /// Census classes; one occurrence can belong to multiple target contexts.
     pub classes: Vec<String>,
+    /// Present exactly when the candidate rejects a document with saved successful Helm evidence.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attribution: Option<Attribution>,
 }
 
 /// An index entry whose document was not retained in the saved preview.
@@ -362,7 +447,14 @@ pub fn run(options: &Options) -> Result<Report, ReplayError> {
             ),
         &classes,
     )?;
-    let charts = replay_charts(options, &entries, baseline.as_ref(), &classes)?;
+    let bundle = test_util::workspace_testdata().join(registry::PROVIDER_BUNDLE);
+    let kubernetes = OfflineKubernetesValidator::with_crd_catalog(
+        &bundle.join("kubernetes-json-schema-cache"),
+        &bundle.join("crds-catalog-cache"),
+        KUBERNETES_RELEASE,
+    )
+    .map_err(|error| ReplayError::Kubernetes(format!("{error:#}")))?;
+    let charts = replay_charts(options, &entries, baseline.as_ref(), &classes, &kubernetes)?;
     let mut report = Report {
         candidate_manifest_sha256,
         census_sha256,
@@ -411,6 +503,7 @@ fn replay_charts(
     entries: &[&manifest::ManifestEntry],
     baseline: Option<&manifest::Manifest>,
     classes: &evidence::ClassIndex,
+    kubernetes: &OfflineKubernetesValidator,
 ) -> Result<Vec<ChartReport>, ReplayError> {
     // Schedule larger schemas first to avoid straggler tails; reports are sorted by chart name below.
     let mut ordered: Vec<&manifest::ManifestEntry> = entries.to_vec();
@@ -427,7 +520,7 @@ fn replay_charts(
             workers.push(scope.spawn(|| {
                 let mut results = Vec::new();
                 while let Some(entry) = ordered.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    results.push(replay_chart(options, entry, baseline, classes));
+                    results.push(replay_chart(options, entry, baseline, classes, kubernetes));
                 }
                 results
             }));
@@ -470,15 +563,27 @@ fn add_counts(total: &mut Counts, counts: &Counts) {
         fa_closed,
         fa_reopened,
         new_fr_candidates,
+        new_policy_rejections,
+        new_undecided_rejections,
+        new_undecided_acceptances,
         unchanged,
         other_changes,
+        open_false_acceptances,
+        open_fr_candidates,
+        open_policy_rejections,
     } = counts;
     total.documents += documents;
     total.fa_closed += fa_closed;
     total.fa_reopened += fa_reopened;
     total.new_fr_candidates += new_fr_candidates;
+    total.new_policy_rejections += new_policy_rejections;
+    total.new_undecided_rejections += new_undecided_rejections;
+    total.new_undecided_acceptances += new_undecided_acceptances;
     total.unchanged += unchanged;
     total.other_changes += other_changes;
+    total.open_false_acceptances += open_false_acceptances;
+    total.open_fr_candidates += open_fr_candidates;
+    total.open_policy_rejections += open_policy_rejections;
 }
 
 #[tracing::instrument(target = "helm_schema::corpus_replay", skip_all, fields(chart = entry.key))]
@@ -487,6 +592,7 @@ fn replay_chart(
     entry: &manifest::ManifestEntry,
     baseline: Option<&manifest::Manifest>,
     classes: &evidence::ClassIndex,
+    kubernetes: &OfflineKubernetesValidator,
 ) -> Result<ChartReport, ReplayError> {
     let chart = entry
         .key
@@ -534,6 +640,20 @@ fn replay_chart(
     // A Helm-ready companion only alpha-renames definitions, so byte-identical full schemas
     // without pattern-dialect rewrites are semantically identical to the baseline.
     let equivalent_schemas = baseline_sha256 == entry.sha256 && !dialect_changed;
+    // Attribution compares the regeneration with the artifact as generated, not its Helm-ready
+    // spelling.
+    let policy = chart_recipe(&entry.file).map(|recipe| {
+        PolicyCounterfactual::new(
+            generate::chart_dir(recipe.chart),
+            recipe,
+            Box::new(|| {
+                parse(
+                    &dump::artifact(&options.candidate, entry)?,
+                    &options.candidate.join(&entry.file),
+                )
+            }),
+        )
+    });
     let mut report = replay_saved_with_equivalence(
         &SavedInputs {
             chart,
@@ -542,6 +662,8 @@ fn replay_chart(
             evidence: &options.evidence,
             classes,
             include_unchanged: options.include_unchanged,
+            kubernetes,
+            policy: policy.as_ref(),
         },
         equivalent_schemas,
     )?;
@@ -564,6 +686,10 @@ pub struct SavedInputs<'a> {
     pub classes: &'a BTreeMap<String, Vec<String>>,
     /// Include all saved-source verdicts in the report, rather than only changed ones.
     pub include_unchanged: bool,
+    /// The pinned oracle that tells stale saved verdicts from current ones.
+    pub kubernetes: &'a OfflineKubernetesValidator,
+    /// The chart's opt-out regeneration; without it no rejection is attributed to policy.
+    pub policy: Option<&'a PolicyCounterfactual<'a>>,
 }
 
 fn compile_fast(schema: &Value, label: &str) -> Result<FastValidator, ReplayError> {
@@ -595,6 +721,8 @@ fn replay_saved_with_equivalence(
         evidence,
         classes,
         include_unchanged,
+        kubernetes,
+        policy,
     } = inputs;
     let before_validator = compile_fast(baseline, "baseline")?;
     let identical = known_equivalent || baseline == candidate;
@@ -620,8 +748,10 @@ fn replay_saved_with_equivalence(
     let evidence::Evidence {
         documents,
         unresolved_index_references,
-    } = evidence::documents(evidence, chart)?;
+    } = evidence::documents(evidence, chart, kubernetes)?;
     report.unresolved_index_references = unresolved_index_references;
+    let mut rows = Vec::new();
+    let mut rejected = BTreeMap::new();
     for document in documents {
         let evidence::Document {
             source,
@@ -640,33 +770,25 @@ fn replay_saved_with_equivalence(
             Verdicts { before, after }
         });
         let Verdicts { before, after } = *verdicts;
-        let mut row = Record {
+        if oracle == Oracle::Valid && !after {
+            rejected
+                .entry(digest.clone())
+                .or_insert_with(|| Arc::clone(&value));
+        }
+        rows.push(Record {
+            classes: classes
+                .get(&source)
+                .cloned()
+                .unwrap_or_else(|| vec!["unclassified".into()]),
             source,
             document_sha256: digest,
             before,
             after,
             oracle,
-            classes: Vec::new(),
-        };
-        row.classes = classes
-            .get(&row.source)
-            .cloned()
-            .unwrap_or_else(|| vec!["unclassified".into()]);
-        report.counts.record(&row);
-        for class in &row.classes {
-            report
-                .classes
-                .entry(class.clone())
-                .or_default()
-                .record(&row);
-        }
-        if let Some(observations) = &mut report.observations {
-            observations.push(row.clone());
-        }
-        if before != after {
-            report.changes.push(row);
-        }
+            attribution: None,
+        });
     }
+    record_rows(&mut report, rows, rejected, *policy);
     let chart_root = evidence.join("cases").join(format!("chart-{chart}"));
     if let Some(missing) = classes
         .keys()
@@ -680,6 +802,45 @@ fn replay_saved_with_equivalence(
     Ok(report)
 }
 
+/// Attributes each distinct document the candidate rejects despite saved successful Helm
+/// evidence once, then counts every row.
+fn record_rows(
+    report: &mut ChartReport,
+    rows: Vec<Record>,
+    rejected: BTreeMap<String, Arc<Value>>,
+    policy: Option<&PolicyCounterfactual<'_>>,
+) {
+    let attributions: BTreeMap<_, _> = rejected
+        .into_iter()
+        .map(|(digest, value)| {
+            let attribution = policy.map_or_else(
+                || Attribution::Unexplained("no opt-out regeneration".into()),
+                |policy| policy.attribute(&value),
+            );
+            (digest, attribution)
+        })
+        .collect();
+    for mut row in rows {
+        if row.oracle == Oracle::Valid && !row.after {
+            row.attribution = attributions.get(&row.document_sha256).cloned();
+        }
+        report.counts.record(&row);
+        for class in &row.classes {
+            report
+                .classes
+                .entry(class.clone())
+                .or_default()
+                .record(&row);
+        }
+        if let Some(observations) = &mut report.observations {
+            observations.push(row.clone());
+        }
+        if row.before != row.after {
+            report.changes.push(row);
+        }
+    }
+}
+
 fn source_path(source: &str) -> PathBuf {
     source.split('#').next().unwrap_or(source).into()
 }
@@ -689,8 +850,8 @@ impl Report {
     #[must_use]
     pub fn markdown(&self) -> String {
         let mut rows = vec![String::from(indoc::indoc! {"
-            | Chart / class | Saved occurrences | FA closed | FA reopened | New FR candidates | Unchanged | Other changes |
-            |---|---:|---:|---:|---:|---:|---:|
+            | Chart / class | Saved occurrences | FA closed | FA reopened | New FR candidates | New policy rejections | New undecided rejections | New undecided acceptances | Unchanged | Other changes | Open FA | Open FR candidates | Open policy rejections |
+            |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
         "}.trim_end())];
         let mut row = |name: &str, counts: &Counts| {
             let Counts {
@@ -698,10 +859,16 @@ impl Report {
                 fa_closed,
                 fa_reopened,
                 new_fr_candidates,
+                new_policy_rejections,
+                new_undecided_rejections,
+                new_undecided_acceptances,
                 unchanged,
                 other_changes,
+                open_false_acceptances,
+                open_fr_candidates,
+                open_policy_rejections,
             } = counts;
-            rows.push(format!("| {name} | {documents} | {fa_closed} | {fa_reopened} | {new_fr_candidates} | {unchanged} | {other_changes} |"));
+            rows.push(format!("| {name} | {documents} | {fa_closed} | {fa_reopened} | {new_fr_candidates} | {new_policy_rejections} | {new_undecided_rejections} | {new_undecided_acceptances} | {unchanged} | {other_changes} | {open_false_acceptances} | {open_fr_candidates} | {open_policy_rejections} |"));
         };
         row("**Total**", &self.counts);
         for chart in &self.charts {

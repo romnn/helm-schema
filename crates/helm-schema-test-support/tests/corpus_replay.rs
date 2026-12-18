@@ -5,15 +5,268 @@ use std::path::Path;
 
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_test_support::corpus_replay::{
-    self, Counts, MissingReference, Oracle, SavedInputs,
+    self, Attribution, Counts, MissingReference, Oracle, PolicyCounterfactual, SavedInputs,
 };
-use helm_schema_test_support::{manifest, registry, source_digest};
+use helm_schema_test_support::helm::adjudication::{
+    KUBERNETES_RELEASE, OfflineKubernetesValidator,
+};
+use helm_schema_test_support::{generate, manifest, registry, source_digest};
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 
 fn write(path: &Path, value: &Value) -> eyre::Result<()> {
     std::fs::create_dir_all(path.parent().ok_or_eyre("no parent")?)?;
     std::fs::write(path, serde_json::to_vec(value)?)?;
+    Ok(())
+}
+
+/// The pinned Kubernetes oracle of the corpus.
+fn oracle() -> eyre::Result<OfflineKubernetesValidator> {
+    let bundle = test_util::workspace_testdata().join(registry::PROVIDER_BUNDLE);
+    OfflineKubernetesValidator::with_crd_catalog(
+        &bundle.join("kubernetes-json-schema-cache"),
+        &bundle.join("crds-catalog-cache"),
+        KUBERNETES_RELEASE,
+    )
+}
+
+/// Each saved probe's oracle as the replay reads it, by probe directory name.
+fn oracles(report: &corpus_replay::ChartReport) -> eyre::Result<BTreeMap<String, Oracle>> {
+    let mut oracles = BTreeMap::new();
+    for row in report.observations.as_ref().ok_or_eyre("no observations")? {
+        let probe = Path::new(&row.source)
+            .parent()
+            .and_then(Path::file_name)
+            .ok_or_eyre("no probe directory")?;
+        oracles.insert(probe.to_string_lossy().into_owned(), row.oracle);
+    }
+    Ok(oracles)
+}
+
+/// Saved verdict shapes and the oracle the replay must read from each.
+fn saved_verdict_cases() -> Vec<(&'static str, Value, Oracle)> {
+    let crd = "document 3: apiextensions.k8s.io/v1/CustomResourceDefinition eventbus.argoproj.io: \
+        /apiVersion: apiextensions.k8s.io/v1/CustomResourceDefinition is not served by the pinned \
+        Kubernetes version";
+    let psp = "document 2: policy/v1beta1/PodSecurityPolicy demo: /apiVersion: \
+        policy/v1beta1/PodSecurityPolicy is not served by the pinned Kubernetes version";
+    let uncertain = "document 6: traefik.io/v1alpha1/TLSStore unknown: pinned CRD schema not found";
+    let invalid = "document 1: v1/ConfigMap demo: /data/x: true is not of type \"string\"";
+    vec![
+        (
+            "uncertain",
+            json!({"helm_exit": 0, "kubernetes_uncertainty": [uncertain]}),
+            Oracle::Unknown,
+        ),
+        (
+            "uncertain-in-context",
+            json!({"helm_exit": 0, "kubernetes_contexts": [{"overlay": {}, "kubernetes_uncertainty": [uncertain]}]}),
+            Oracle::Unknown,
+        ),
+        (
+            "uncertain-and-invalid",
+            json!({"helm_exit": 0, "kubernetes_uncertainty": [uncertain], "new_kubernetes_errors": [invalid]}),
+            Oracle::Rejects,
+        ),
+        (
+            "stale-and-invalid",
+            json!({"helm_exit": 0, "new_kubernetes_errors": [crd, invalid]}),
+            Oracle::Rejects,
+        ),
+        (
+            "stale-indexed-and-invalid",
+            json!({"helm_exit": 0, "new_kubernetes_errors": [crd, invalid]}),
+            Oracle::Rejects,
+        ),
+        (
+            "uncertain-and-invalid-in-contexts",
+            json!({"helm_exit": 0, "kubernetes_contexts": [
+                {"overlay": {}, "kubernetes_uncertainty": [uncertain]},
+                {"overlay": {"a": 1}, "new_kubernetes_errors": [invalid]},
+            ]}),
+            Oracle::Rejects,
+        ),
+        (
+            "stale-inherited",
+            json!({"helm_exit": 0, "inherited_kubernetes_errors": [crd]}),
+            Oracle::Unknown,
+        ),
+        (
+            "stale-new-in-context",
+            json!({"helm_exit": 0, "kubernetes_contexts": [{"overlay": {}, "new_kubernetes_errors": [crd]}]}),
+            Oracle::Unknown,
+        ),
+        (
+            "stale-indexed",
+            json!({"helm_exit": 0, "new_kubernetes_errors": [crd]}),
+            Oracle::Unknown,
+        ),
+        (
+            "stale-helm-abort",
+            json!({"helm_exit": 1, "inherited_kubernetes_errors": [crd]}),
+            Oracle::Rejects,
+        ),
+        (
+            "unserved-new",
+            json!({"helm_exit": 0, "new_kubernetes_errors": [psp]}),
+            Oracle::Rejects,
+        ),
+        (
+            "unserved-inherited",
+            json!({"helm_exit": 0, "inherited_kubernetes_errors": [psp]}),
+            Oracle::Valid,
+        ),
+    ]
+}
+
+/// A saved Kubernetes verdict that left a resource undecided is unknown, never valid (ADR 0053):
+/// recorded uncertainty, and a "not served" violation for a kind the pinned oracle serves, which
+/// the November 2026 oracle recorded for `CustomResourceDefinition` before validating it. A real
+/// violation beside them still rejects. The texts are those of the saved preview5 traefik and
+/// argo-events rows.
+#[test]
+fn undecided_and_stale_saved_kubernetes_verdicts_are_unknown() -> eyre::Result<()> {
+    let kubernetes = oracle()?;
+    let root = test_util::scratch::ScratchDir::new("replay-undecided")?;
+    let base = root.path().join("cases/chart-demo/run");
+    let cases = saved_verdict_cases();
+    for (index, (name, verdict, _)) in cases.iter().enumerate() {
+        write(
+            &base.join(name).join("coalesced.json"),
+            &json!({"case": index}),
+        )?;
+        write(&base.join(name).join("schema-verdicts.json"), verdict)?;
+    }
+    write(
+        &root.path().join("chart-demo-new-false-acceptances.json"),
+        &json!([
+            {"evidence": "cases/chart-demo/run/stale-indexed", "rejection": "KubernetesRejects"},
+            {"evidence": "cases/chart-demo/run/stale-indexed-and-invalid", "rejection": "KubernetesRejects"},
+        ]),
+    )?;
+    let report = corpus_replay::replay_saved(&SavedInputs {
+        chart: "demo",
+        baseline: &json!(true),
+        candidate: &json!(false),
+        evidence: root.path(),
+        classes: &BTreeMap::new(),
+        include_unchanged: true,
+        kubernetes: &kubernetes,
+        policy: None,
+    })?;
+    sim_assert_eq!(
+        have: oracles(&report)?,
+        want: cases
+            .iter()
+            .map(|(name, _, oracle)| ((*name).to_owned(), *oracle))
+            .collect::<BTreeMap<_, _>>()
+    );
+    sim_assert_eq!(have: report.counts, want: Counts { documents: 12, fa_closed: 6, new_fr_candidates: 1, new_undecided_rejections: 5, open_fr_candidates: 1, ..Counts::default() });
+    Ok(())
+}
+
+/// A candidate rejection of a Helm-valid document that the chart's opt-out regeneration
+/// (`--declared-types annotate --open-root`) accepts is an authoring-policy rejection (ADR 0042,
+/// 0043), counted apart from false-rejection candidates; any other rejection stays a candidate.
+/// The two policy shapes are those of the saved elasticsearch and netbox rows.
+#[test]
+fn authoring_policy_rejections_are_not_false_rejection_candidates() -> eyre::Result<()> {
+    let kubernetes = oracle()?;
+    let chart = test_util::scratch::ScratchDir::new("replay-policy-chart")?;
+    std::fs::create_dir(chart.path().join("templates"))?;
+    std::fs::write(
+        chart.path().join("Chart.yaml"),
+        indoc::indoc! {"
+            apiVersion: v2
+            name: demo
+            version: 0.1.0
+        "},
+    )?;
+    std::fs::write(
+        chart.path().join("values.yaml"),
+        indoc::indoc! {"
+            port: 8080
+            name: demo
+        "},
+    )?;
+    std::fs::write(
+        chart.path().join("templates/configmap.yaml"),
+        indoc::indoc! {r#"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: {{ required "a name" .Values.name }}
+            data:
+              config: |
+                port={{ .Values.port }}
+        "#},
+    )?;
+    let recipe =
+        registry::ChartRecipe::corpus("demo", helm_schema::generation::SchemaProfile::Full);
+    let candidate = generate::session_schema(
+        &helm_schema::AnalysisSession::new(generate::generate_options_at(chart.path(), &recipe)),
+        &recipe,
+    )?;
+    let root = test_util::scratch::ScratchDir::new("replay-policy")?;
+    let base = root.path().join("cases/chart-demo/run");
+    let cases = [
+        ("declared-type", json!({"name": "demo", "port": "8080"})),
+        (
+            "root-key",
+            json!({"name": "demo", "port": 8080, "auth": false}),
+        ),
+        (
+            "both",
+            json!({"name": "demo", "port": "8080", "auth": false}),
+        ),
+        ("recovered", json!({"port": 8080})),
+    ];
+    for (name, document) in &cases {
+        write(&base.join(name).join("coalesced.json"), document)?;
+        write(
+            &base.join(name).join("schema-verdicts.json"),
+            &json!({"helm_exit": 0}),
+        )?;
+    }
+    let policy = PolicyCounterfactual::new(
+        chart.path().to_path_buf(),
+        recipe,
+        Box::new(|| Ok(candidate.clone())),
+    );
+    let report = corpus_replay::replay_saved(&SavedInputs {
+        chart: "demo",
+        baseline: &json!(true),
+        candidate: &candidate,
+        evidence: root.path(),
+        classes: &BTreeMap::new(),
+        include_unchanged: false,
+        kubernetes: &kubernetes,
+        policy: Some(&policy),
+    })?;
+    let attributions: BTreeMap<_, _> = report
+        .changes
+        .iter()
+        .map(|row| {
+            let probe = Path::new(&row.source)
+                .parent()
+                .and_then(Path::file_name)
+                .map(|name| name.to_string_lossy().into_owned());
+            (probe, row.attribution.clone())
+        })
+        .collect();
+    sim_assert_eq!(
+        have: attributions,
+        want: BTreeMap::from([
+            (Some("both".to_owned()), Some(Attribution::AuthoringPolicy)),
+            (Some("declared-type".to_owned()), Some(Attribution::AuthoringPolicy)),
+            (
+                Some("recovered".to_owned()),
+                Some(Attribution::Unexplained("the annotate regeneration rejects it".to_owned())),
+            ),
+            (Some("root-key".to_owned()), Some(Attribution::AuthoringPolicy)),
+        ])
+    );
+    sim_assert_eq!(have: report.counts, want: Counts { documents: 4, new_fr_candidates: 1, new_policy_rejections: 3, open_fr_candidates: 1, open_policy_rejections: 3, ..Counts::default() });
     Ok(())
 }
 
@@ -32,6 +285,7 @@ fn draft7_local_references_and_invalid_schema_are_decisive() -> eyre::Result<()>
 
 #[test]
 fn replay_counts_changes_controls_and_unknowns_without_coalescing() -> eyre::Result<()> {
+    let kubernetes = oracle()?;
     let root = test_util::scratch::ScratchDir::new("harness-performance")?;
     let base = root.path().join("cases/chart-demo/run");
     for (name, document, verdict) in [
@@ -62,9 +316,11 @@ fn replay_counts_changes_controls_and_unknowns_without_coalescing() -> eyre::Res
         evidence: root.path(),
         classes: &classes,
         include_unchanged: false,
+        kubernetes: &kubernetes,
+        policy: None,
     };
     let report = corpus_replay::replay_saved(&inputs)?;
-    sim_assert_eq!(have: report.counts, want: Counts { documents: 5, fa_closed: 1, fa_reopened: 1, new_fr_candidates: 1, unchanged: 1, other_changes: 1 });
+    sim_assert_eq!(have: report.counts, want: Counts { documents: 5, fa_closed: 1, fa_reopened: 1, new_fr_candidates: 1, new_undecided_rejections: 1, unchanged: 1, open_false_acceptances: 1, open_fr_candidates: 1, ..Counts::default() });
     sim_assert_eq!(have: report.distinct_documents, want: 5);
     sim_assert_eq!(have: report.classes["A"].fa_closed, want: 2);
     sim_assert_eq!(have: report.changes.iter().filter(|row| row.oracle == Oracle::Unknown).count(), want: 1);
@@ -74,6 +330,7 @@ fn replay_counts_changes_controls_and_unknowns_without_coalescing() -> eyre::Res
 
 #[test]
 fn saved_document_and_control_paths_are_rebased_and_deduplicated() -> eyre::Result<()> {
+    let kubernetes = oracle()?;
     let root = test_util::scratch::ScratchDir::new("harness-performance")?;
     let probe = root.path().join("cases/chart-demo/run/probe-one");
     let control = root.path().join("cases/chart-demo/run/z-control");
@@ -97,8 +354,10 @@ fn saved_document_and_control_paths_are_rebased_and_deduplicated() -> eyre::Resu
         evidence: root.path(),
         classes: &BTreeMap::new(),
         include_unchanged: false,
+        kubernetes: &kubernetes,
+        policy: None,
     })?;
-    sim_assert_eq!(have: report.counts, want: Counts { documents: 3, fa_closed: 2, fa_reopened: 0, new_fr_candidates: 0, unchanged: 1, other_changes: 0 });
+    sim_assert_eq!(have: report.counts, want: Counts { documents: 3, fa_closed: 2, unchanged: 1, ..Counts::default() });
     sim_assert_eq!(have: report.distinct_documents, want: 2);
     // An absent saved document is an input failure, never a schema rejection.
     std::fs::remove_file(probe.join("coalesced.json"))?;
@@ -113,7 +372,9 @@ fn saved_document_and_control_paths_are_rebased_and_deduplicated() -> eyre::Resu
             candidate: &after,
             evidence: root.path(),
             classes: &BTreeMap::new(),
-            include_unchanged: false
+            include_unchanged: false,
+            kubernetes: &kubernetes,
+            policy: None,
         })
         .is_err()
     );
@@ -122,6 +383,7 @@ fn saved_document_and_control_paths_are_rebased_and_deduplicated() -> eyre::Resu
 
 #[test]
 fn relative_and_legacy_control_references_are_owned_by_the_verdict_directory() -> eyre::Result<()> {
+    let kubernetes = oracle()?;
     let root = test_util::scratch::ScratchDir::new("relative-evidence")?;
     let probe = root.path().join("cases/chart-demo/run/probe-one");
     write(&probe.join("coalesced.json"), &json!({"valid": false}))?;
@@ -152,13 +414,16 @@ fn relative_and_legacy_control_references_are_owned_by_the_verdict_directory() -
         evidence: root.path(),
         classes: &BTreeMap::new(),
         include_unchanged: false,
+        kubernetes: &kubernetes,
+        policy: None,
     })?;
-    sim_assert_eq!(have: report.counts, want: Counts { documents: 2, fa_closed: 1, fa_reopened: 0, new_fr_candidates: 0, unchanged: 1, other_changes: 0 });
+    sim_assert_eq!(have: report.counts, want: Counts { documents: 2, fa_closed: 1, unchanged: 1, ..Counts::default() });
     Ok(())
 }
 
 #[test]
 fn dangling_index_links_are_reported_without_inventing_documents() -> eyre::Result<()> {
+    let kubernetes = oracle()?;
     let root = test_util::scratch::ScratchDir::new("missing-index-reference")?;
     let probe = root.path().join("cases/chart-demo/run/probe-one");
     write(&probe.join("coalesced.json"), &json!({}))?;
@@ -178,8 +443,10 @@ fn dangling_index_links_are_reported_without_inventing_documents() -> eyre::Resu
         evidence: root.path(),
         classes: &classes,
         include_unchanged: false,
+        kubernetes: &kubernetes,
+        policy: None,
     })?;
-    sim_assert_eq!(have: report.counts, want: Counts { documents: 1, fa_closed: 0, fa_reopened: 0, new_fr_candidates: 1, unchanged: 0, other_changes: 0 });
+    sim_assert_eq!(have: report.counts, want: Counts { documents: 1, new_fr_candidates: 1, open_fr_candidates: 1, ..Counts::default() });
     sim_assert_eq!(have: report.unresolved_index_references, want: vec![MissingReference { index: index.display().to_string(), reference: "cases/chart-demo/run/missing".into(), case: Some("demo: unseen".into()) }]);
     // Census membership is stronger evidence: omitting a declared census document fails closed.
     classes.insert(
@@ -196,7 +463,9 @@ fn dangling_index_links_are_reported_without_inventing_documents() -> eyre::Resu
             candidate: &after,
             evidence: root.path(),
             classes: &classes,
-            include_unchanged: false
+            include_unchanged: false,
+            kubernetes: &kubernetes,
+            policy: None,
         })
         .is_err()
     );
@@ -205,6 +474,7 @@ fn dangling_index_links_are_reported_without_inventing_documents() -> eyre::Resu
 
 #[test]
 fn preserved_render_inputs_are_not_probe_documents() -> eyre::Result<()> {
+    let kubernetes = oracle()?;
     let root = test_util::scratch::ScratchDir::new("render-inputs-not-evidence")?;
     let probe = root.path().join("cases/chart-demo/run/probe-one");
     write(&probe.join("coalesced.json"), &json!({}))?;
@@ -225,14 +495,17 @@ fn preserved_render_inputs_are_not_probe_documents() -> eyre::Result<()> {
         evidence: root.path(),
         classes: &BTreeMap::new(),
         include_unchanged: false,
+        kubernetes: &kubernetes,
+        policy: None,
     })?;
-    sim_assert_eq!(have: report.counts, want: Counts { documents: 1, fa_closed: 0, fa_reopened: 0, new_fr_candidates: 0, unchanged: 1, other_changes: 0 });
+    sim_assert_eq!(have: report.counts, want: Counts { documents: 1, unchanged: 1, ..Counts::default() });
     sim_assert_eq!(have: report.distinct_documents, want: 1);
     Ok(())
 }
 
 #[test]
 fn audit_ledger_retains_unchanged_verdicts_without_changing_counts() -> eyre::Result<()> {
+    let kubernetes = oracle()?;
     let root = test_util::scratch::ScratchDir::new("replay-audit-ledger")?;
     let probe = root.path().join("cases/chart-demo/run/probe-one");
     write(&probe.join("coalesced.json"), &json!({"saved": true}))?;
@@ -248,8 +521,10 @@ fn audit_ledger_retains_unchanged_verdicts_without_changing_counts() -> eyre::Re
             evidence: root.path(),
             classes: &BTreeMap::new(),
             include_unchanged,
+            kubernetes: &kubernetes,
+            policy: None,
         })?;
-        sim_assert_eq!(have: report.counts, want: Counts { documents: 1, unchanged: 1, ..Counts::default() });
+        sim_assert_eq!(have: report.counts, want: Counts { documents: 1, unchanged: 1, open_false_acceptances: 1, ..Counts::default() });
         assert!(report.changes.is_empty());
         let expected = include_unchanged.then(|| json!([{
             "source": probe.join("coalesced.json").display().to_string(),
@@ -266,6 +541,7 @@ fn audit_ledger_retains_unchanged_verdicts_without_changing_counts() -> eyre::Re
 
 #[test]
 fn relocated_snapshots_reject_unstaged_external_references() -> eyre::Result<()> {
+    let kubernetes = oracle()?;
     let root = test_util::scratch::ScratchDir::new("isolated-replay-snapshot")?;
     let outside = test_util::scratch::ScratchDir::new("unstaged-replay-control")?;
     let control = outside.path().join("render");
@@ -283,6 +559,8 @@ fn relocated_snapshots_reject_unstaged_external_references() -> eyre::Result<()>
         evidence: root.path(),
         classes: &BTreeMap::new(),
         include_unchanged: true,
+        kubernetes: &kubernetes,
+        policy: None,
     });
     assert!(matches!(result, Err(corpus_replay::ReplayError::Input(_))));
     Ok(())

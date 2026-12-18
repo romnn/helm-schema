@@ -76,13 +76,27 @@ fn main() -> Result<(), ReplayError> {
     std::fs::write(&path, bytes).map_err(|source| ReplayError::Io { path, source })?;
     let path = out.join("replay.md");
     std::fs::write(&path, report.markdown()).map_err(|source| ReplayError::Io { path, source })?;
+    let corpus_replay::Counts {
+        documents,
+        fa_closed,
+        fa_reopened,
+        new_fr_candidates,
+        new_policy_rejections,
+        new_undecided_rejections,
+        new_undecided_acceptances,
+        open_false_acceptances,
+        open_fr_candidates,
+        open_policy_rejections,
+        ..
+    } = report.counts;
     println!(
-        "charts={} documents={} fa_closed={} fa_reopened={} new_fr_candidates={} skipped_keys={}",
+        "charts={} documents={documents} fa_closed={fa_closed} fa_reopened={fa_reopened} \
+         new_fr_candidates={new_fr_candidates} new_policy_rejections={new_policy_rejections} \
+         new_undecided_rejections={new_undecided_rejections} \
+         new_undecided_acceptances={new_undecided_acceptances} \
+         open_false_acceptances={open_false_acceptances} open_fr_candidates={open_fr_candidates} \
+         open_policy_rejections={open_policy_rejections} skipped_keys={}",
         report.charts.len(),
-        report.counts.documents,
-        report.counts.fa_closed,
-        report.counts.fa_reopened,
-        report.counts.new_fr_candidates,
         report.skipped_keys.len()
     );
     Ok(())

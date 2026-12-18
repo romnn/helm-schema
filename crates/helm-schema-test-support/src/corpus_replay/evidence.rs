@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{MissingReference, Oracle, ReplayError, json, read};
+use crate::helm::adjudication::{NOT_SERVED, OfflineKubernetesValidator};
 
 pub(super) type ClassIndex = BTreeMap<String, Vec<String>>;
 
@@ -59,6 +60,7 @@ pub(super) struct Evidence {
 struct Reader {
     documents: BTreeMap<PathBuf, Arc<Value>>,
     statuses: BTreeMap<PathBuf, Option<bool>>,
+    stale: BTreeMap<String, bool>,
 }
 
 impl Reader {
@@ -69,6 +71,27 @@ impl Reader {
         let value = Arc::new(json(path)?);
         self.documents.insert(path.into(), Arc::clone(&value));
         Ok(value)
+    }
+
+    /// Whether a saved violation calls a kind unserved that the current oracle does not prove
+    /// unserved. Saved violations end in `{api_version}/{kind} is not served …`.
+    fn stale(&mut self, error: &Value, kubernetes: &OfflineKubernetesValidator) -> bool {
+        let Some(resource) = error
+            .as_str()
+            .and_then(|error| error.strip_suffix(NOT_SERVED))
+            .and_then(|head| head.strip_suffix(' '))
+            .and_then(|head| head.rsplit(": ").next())
+        else {
+            return false;
+        };
+        if let Some(stale) = self.stale.get(resource) {
+            return *stale;
+        }
+        let stale = resource
+            .rsplit_once('/')
+            .is_some_and(|(api_version, kind)| !kubernetes.proves_unserved(api_version, kind));
+        self.stale.insert(resource.to_owned(), stale);
+        stale
     }
 
     fn status(&mut self, path: &Path) -> Result<Option<bool>, ReplayError> {
@@ -269,7 +292,11 @@ fn files(directory: &Path, found: &mut BTreeSet<PathBuf>) -> Result<(), ReplayEr
     Ok(())
 }
 
-pub(super) fn documents(root: &Path, chart: &str) -> Result<Evidence, ReplayError> {
+pub(super) fn documents(
+    root: &Path,
+    chart: &str,
+    kubernetes: &OfflineKubernetesValidator,
+) -> Result<Evidence, ReplayError> {
     let mut directories = BTreeSet::new();
     files(
         &root.join("cases").join(format!("chart-{chart}")),
@@ -289,6 +316,7 @@ pub(super) fn documents(root: &Path, chart: &str) -> Result<Evidence, ReplayErro
             &verdict,
             indexed.get(&directory).map(String::as_str),
             &mut evidence_reader,
+            kubernetes,
         )?;
         let path = directory.join("coalesced.json");
         let has_coalesced = evidence_reader.documents.contains_key(&path) || path.exists();
@@ -454,14 +482,16 @@ fn oracle(
     verdict: &Value,
     indexed: Option<&str>,
     evidence_reader: &mut Reader,
+    kubernetes: &OfflineKubernetesValidator,
 ) -> Result<Oracle, ReplayError> {
-    let mut outcomes = Vec::new();
-    if matches!(
-        indexed,
-        Some("HelmAborts" | "LintRejects" | "KubernetesRejects")
-    ) {
-        return Ok(Oracle::Rejects);
+    let reading = KubernetesReading::of(verdict, evidence_reader, kubernetes);
+    match indexed {
+        Some("HelmAborts" | "LintRejects") => return Ok(Oracle::Rejects),
+        // The index repeats the verdict's own reading, which may rest on a stale violation.
+        Some("KubernetesRejects") if !reading.stale => return Ok(Oracle::Rejects),
+        _ => {}
     }
+    let mut outcomes = Vec::new();
     if let Some(exit) = verdict.get("helm_exit").and_then(Value::as_i64) {
         outcomes.push(exit != 0);
     }
@@ -477,23 +507,55 @@ fn oracle(
             )?,
         );
     }
-    let has_errors = |value: &Value| {
-        value
-            .get("new_kubernetes_errors")
-            .and_then(Value::as_array)
-            .is_some_and(|errors| !errors.is_empty())
-    };
-    if outcomes.contains(&true)
-        || has_errors(verdict)
-        || verdict
-            .get("kubernetes_contexts")
-            .and_then(Value::as_array)
-            .is_some_and(|contexts| contexts.iter().any(has_errors))
-    {
+    if outcomes.contains(&true) || reading.rejects {
         Ok(Oracle::Rejects)
-    } else if outcomes.contains(&false) {
+    } else if outcomes.contains(&false) && !reading.undecided {
         Ok(Oracle::Valid)
     } else {
         Ok(Oracle::Unknown)
+    }
+}
+
+/// A saved Kubernetes verdict as the current oracle reads it (ADR 0053).
+#[derive(Default)]
+struct KubernetesReading {
+    /// A new violation the current oracle still stands behind.
+    rejects: bool,
+    /// Some rendered resource was left undecided: recorded uncertainty, or a stale violation.
+    undecided: bool,
+    /// A saved violation calls a kind unserved that the current oracle serves; that resource
+    /// was never validated.
+    stale: bool,
+}
+
+impl KubernetesReading {
+    fn of(verdict: &Value, reader: &mut Reader, kubernetes: &OfflineKubernetesValidator) -> Self {
+        let mut reading = Self::default();
+        let contexts = verdict
+            .get("kubernetes_contexts")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten();
+        for context in std::iter::once(verdict).chain(contexts) {
+            let entries = |key: &str| {
+                context
+                    .get(key)
+                    .and_then(Value::as_array)
+                    .map_or(&[][..], Vec::as_slice)
+            };
+            reading.undecided |= !entries("kubernetes_uncertainty").is_empty();
+            for error in entries("inherited_kubernetes_errors") {
+                reading.stale |= reader.stale(error, kubernetes);
+            }
+            for error in entries("new_kubernetes_errors") {
+                if reader.stale(error, kubernetes) {
+                    reading.stale = true;
+                } else {
+                    reading.rejects = true;
+                }
+            }
+        }
+        reading.undecided |= reading.stale;
+        reading
     }
 }
