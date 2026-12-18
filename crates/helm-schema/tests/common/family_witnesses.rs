@@ -816,7 +816,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: execution error at (eck-operator/templates/statefulset.yaml:29:30): config.policies.passwords.length must be >= 6 and <= 72",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/eck-operator-passwords-length-3.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "63d3fcf506e1dbd0",
             },
             Witness {
@@ -845,7 +846,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: kafka-ui/templates/ingress.yaml:72:18 — wrong type for value; expected string; got interface {}",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/kafka-ui-ingress-host-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "39f5d762a118c98a",
             },
             Witness {
@@ -856,7 +858,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: kafka-ui/templates/ingress.yaml:72:18 — wrong type for value; expected string; got float64",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/kafka-ui-ingress-host-number.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "5e1201dc0dd4f4a9",
             },
             Witness {
@@ -884,7 +887,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
             oracle: OracleExpectation::Aborts {
                 diagnostic: "Error: template: cilium/templates/validate.yaml:165:9: executing \"cilium/templates/validate.yaml\" at <index .Values.extraConfig \"allow-unsafe-policy-skb-usage\">: error calling index: cannot index slice/array with type string",
             },
-            schema: SchemaExpectation::KnownFalseAcceptance,
+            // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/cilium-extra-config-string.txt.
+            schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
             adjudicated: "7c6bac5f9751aabf",
         }],
         size_obligations: &[],
@@ -901,7 +905,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: qdrant/templates/statefulset.yaml:31:28 — qdrant/templates/_helpers.tpl:89:31 — invalid value; expected string",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/qdrant-api-key-secret-key-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "6be9b68fce3fdf20",
             },
             Witness {
@@ -923,7 +928,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: qdrant/templates/statefulset.yaml:31:28 — qdrant/templates/_helpers.tpl:106:39 — invalid value; expected string",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/qdrant-read-only-api-key-secret-key-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "7dfc1799509bb98d",
             },
         ],
@@ -941,7 +947,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: qdrant/templates/statefulset.yaml:139:28 — nil pointer evaluating interface {}.enabled",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/qdrant-readiness-probe-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "47ca7903c047eb03",
             },
             Witness {
@@ -952,7 +959,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: qdrant/templates/statefulset.yaml:119:28 — nil pointer evaluating interface {}.enabled",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/qdrant-liveness-probe-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "99b348b176335b1f",
             },
         ],
@@ -1013,7 +1021,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: pgadmin4/templates/deployment.yaml:89:20 — pgadmin4/templates/_helpers.tpl:68:92 — invalid value; expected string",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/pgadmin4-image-registry-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "e2cb217faf7f483e",
             },
             Witness {
@@ -1044,7 +1053,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: execution error at (rabbitmq/templates/validation.yaml:6:4): VALUES VALIDATION: rabbitmq: memoryHighWatermark.type",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/rabbitmq-memory-high-watermark-type-foo.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "c5af181782a85a9a",
             },
             Witness {
@@ -1307,7 +1317,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: execution error at (okteto/templates/redis-deployment.yaml:57:20): Invalid type for image value. Must be string or map.",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/okteto-redis-image-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "cb2d799098776a5a",
             },
             Witness {
@@ -1432,7 +1443,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: execution error at (minecraft/templates/deployment.yaml:142:55): You must supply a minecraftserver.ftbModpackVersionID with type=FTBA",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/minecraft-server-type-ftba-without-modpack.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "dfe476c2c7ef49ec",
             },
             Witness {
@@ -1443,7 +1455,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: execution error at (minecraft/templates/deployment.yaml:392:56): mcbackup.resticHostname is required",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/minecraft-restic-without-hostname.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "8c64bd7169c04142",
             },
         ],
@@ -1650,7 +1663,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: execution error at (vault/templates/_helpers.tpl:1168:4): structured server config is not supported, value must be a string",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/vault-standalone-config-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "2b252fed5a583607",
             },
             Witness {
@@ -1661,7 +1675,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: execution error at (vault/templates/_helpers.tpl:1168:4): structured server config is not supported, value must be a string",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/vault-ha-config-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "0ecd2c2da2e0fb3c",
             },
         ],
@@ -1791,7 +1806,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: YAML parse error on zabbix/templates/secret-db-access.yaml: error converting YAML to JSON: yaml: line 15: did not find expected key",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/zabbix-postgres-access-secret-host-key-empty.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "19f381bb52feea8d",
             },
             Witness {
@@ -1818,7 +1834,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: redis-ha/templates/redis-auth-secret.yaml:18:52 — invalid value; expected string",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/redis-ha-auth-true-without-password.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "77d30373bf7c7337",
             },
             Witness {
@@ -1858,7 +1875,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
             oracle: OracleExpectation::Aborts {
                 diagnostic: "Error: execution error at (loki/templates/write/statefulset-write.yaml:50:28): Please define loki.storage.bucketNames.chunks",
             },
-            schema: SchemaExpectation::KnownFalseAcceptance,
+            // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/loki-use-test-schema.txt.
+            schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
             adjudicated: "fd15ee240f877c29",
         }],
         size_obligations: &[],
@@ -1920,7 +1938,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: execution error at (jupyterhub/templates/NOTES.txt:175:4): ################################################################################# ######   BREAKING: The config values passed contained no longer accepted    #####",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/jupyterhub-rbac-enabled.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "c907d960aba7b150",
             },
             Witness {
@@ -1931,7 +1950,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: execution error at (jupyterhub/templates/NOTES.txt:175:4): ################################################################################# ######   BREAKING: The config values passed contained no longer accepted    #####",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/jupyterhub-hub-fs-gid.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "a9ae7732f55b1acc",
             },
         ],
@@ -1949,7 +1969,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: logstash/templates/statefulset.yaml:62:28 — logstash/templates/secret.yaml:22:24 — wrong type for value; expected string; got float64",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/logstash-secrets-value-number.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "9b8d00e3e3e175e1",
             },
             Witness {
@@ -1985,7 +2006,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: nginx-ingress-controller/templates/controller-networkpolicy.yaml:39:41 — wrong type for value; expected string; got float64",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/nginx-ingress-controller-tcp-number.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "7dcb240a8f4f76bd",
             },
             Witness {
@@ -2090,7 +2112,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: argocd-apps/templates/applicationsets.yaml:103:20 — wrong type for value; expected string; got map[string]interface {}",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/argocd-apps-applicationset-template-patch-map.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "876e0e0a87bcf973",
             },
             Witness {
@@ -2112,7 +2135,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: argocd-apps/templates/applications.yaml:28:26 — wrong type for value; expected string; got float64",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/argocd-apps-application-project-number.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "1103aa1f361f9c20",
             },
         ],
@@ -2257,7 +2281,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: execution error at (alloy/templates/hpa.yaml:10:57): .Values.configReloader.resources.requests is required when using autoscaling.",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/alloy-hpa-config-reloader-requests-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "b2fdfab3b6538584",
             },
             Witness {
@@ -2355,7 +2380,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                     "F59/kube-prometheus-stack-operator-network-policy-flavor-list-disabled.yaml",
                 ),
                 oracle: RENDERS,
-                schema: SchemaExpectation::KnownFalseRejection,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/kube-prometheus-stack-operator-network-policy-flavor-list-disabled.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Accepts),
                 adjudicated: "65770abde7af185f",
             },
         ],
@@ -2599,7 +2625,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: datadog/templates/NOTES.txt:672:29 — wrong type for value; expected string; got float64",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/datadog-dogstatsd-socket-path-number.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "1507c3857372f7d9",
             },
             Witness {
@@ -2610,7 +2637,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: datadog/templates/NOTES.txt:672:72 — wrong type for value; expected string; got float64",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/datadog-apm-socket-path-number.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "e049391b08b6caf2", // spellcheck:ignore-line
             },
             Witness {
@@ -2641,7 +2669,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: execution error at (cilium/templates/clustermesh-config/clustermesh-secret.yaml:21:13): unknown type invalid for clustermesh.config.clusters",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/cilium-clusters-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "1cf5840736cb8ba8", // spellcheck:ignore-line
             },
             Witness {
@@ -2688,7 +2717,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: cilium/templates/cilium-operator/serviceaccount.yaml:3:22 — wrong type for value; expected map[string]interface {}; got interface {}",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/cilium-eni-iam-role-operator-annotations-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "f16a8480a8f92936",
             },
             Witness {
@@ -2699,7 +2729,8 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: cilium/templates/hubble/tls-helm/server-secret.yaml:2:10 — cilium/templates/_helpers.tpl:77:32 — wrong type for value; expected string; got float64",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/cilium-tls-ca-cert-key-numbers.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "a81484db0f62bcd2",
             },
         ],
@@ -2743,18 +2774,42 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 chart: "traefik",
                 kubernetes_version: "1.29.0",
                 overrides: Overrides::ValuesFile("F72/traefik-liveness-probe-null.yaml"),
-                oracle: RENDERS,
-                schema: SchemaExpectation::KnownFalseRejection,
-                adjudicated: "ab9d3d32490202b4",
+                oracle: OracleExpectation::Renders {
+                    kubernetes: KubernetesExpectation::Invalid {
+                        violations: &[ExpectedViolation {
+                            kind: "Deployment",
+                            instance_path: "/spec/template/Error",
+                            message: "Additional properties are not allowed ('Error' was unexpected)",
+                        }],
+                    },
+                },
+                // Helm 4.2.3 renders `template: {Error: ...}` (fromYaml of a broken probe document), which
+                // Kubernetes v1.29 strict rejects, so main's rejection was right and the row was never a
+                // false rejection; the line's acceptance is a regression (re-adjudicated):
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/traefik-liveness-probe-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
+                adjudicated: "820a5269dc2cb861",
             },
             Witness {
                 id: "traefik-readiness-probe-null",
                 chart: "traefik",
                 kubernetes_version: "1.29.0",
                 overrides: Overrides::ValuesFile("F72/traefik-readiness-probe-null.yaml"),
-                oracle: RENDERS,
-                schema: SchemaExpectation::KnownFalseRejection,
-                adjudicated: "4b12b4e9a039af59",
+                oracle: OracleExpectation::Renders {
+                    kubernetes: KubernetesExpectation::Invalid {
+                        violations: &[ExpectedViolation {
+                            kind: "Deployment",
+                            instance_path: "/spec/template/Error",
+                            message: "Additional properties are not allowed ('Error' was unexpected)",
+                        }],
+                    },
+                },
+                // Helm 4.2.3 renders `template: {Error: ...}` (fromYaml of a broken probe document), which
+                // Kubernetes v1.29 strict rejects, so main's rejection was right and the row was never a
+                // false rejection; the line's acceptance is a regression (re-adjudicated):
+                // Helm 4.2.3 receipt: transfer/helm-receipts/testfix/family_witnesses/traefik-readiness-probe-null.txt.
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
+                adjudicated: "009eeee169538751",
             },
         ],
         size_obligations: &[],

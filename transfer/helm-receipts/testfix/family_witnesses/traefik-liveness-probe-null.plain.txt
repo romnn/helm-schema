@@ -1,0 +1,22 @@
+# Plain Helm receipt: traefik livenessProbe: null
+command: helm template t <testdata/charts/traefik copy without values.schema.json and templates/tests> -f values.yaml --kube-version 1.29.0 --skip-schema-validation
+helm: v4.2.3+g43e8b7f
+values.yaml:
+livenessProbe: null
+exit code: 0
+rendered Deployment excerpt:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: traefik
+      app.kubernetes.io/instance: t-default
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  minReadySeconds: 0
+  
+  template: 
+    Error: 'error converting YAML to JSON: yaml: line 38: could not find expected '':'''
+---

@@ -1,8 +1,10 @@
 # W1 admission suite
 
 Every witness cell of the W1 family (Helm `required`, `ternary`, string parameters and `coalesce`
-aborting by Go operand kind), with its pinned Helm 4.2.3 verdict and the verdict of main at
-`747afaba14eb04195bbcc23b2d136684a35768eb`. It is the admission suite of the
+aborting by Go operand kind), with its pinned Helm 4.2.3 verdict and, in the `main=` column, the
+verdict of the binary that will become main (first measured at
+`747afaba14eb04195bbcc23b2d136684a35768eb`; cells are re-recorded as the line closes them, see
+Re-recording). It is the admission suite of the
 value-algebra stages R1–R3 (`plan/value-algebra-interpreter.md`, Stage 1 rescoped): a stage keeps
 every cell main gets right and closes cells from `obligations.tsv`. Cells main gets wrong are
 obligations, not failing tests.
@@ -29,7 +31,7 @@ documents here are the canonical inputs. The lane grounds they were taken from a
   document for every other cell.
 - `coalesced/`: Helm's document for the 8 cells whose `values.yaml` holds a YAML 1.1 boolean, which
   the Rust values port does not model.
-- `obligations.tsv`: the 693 cells main gets wrong, with their owner.
+- `obligations.tsv`: the 43 cells main gets wrong, with their owner.
 
 Each `expect` column holds `helm_class=<pass|reject> main=<accept|reject>`. Every cell renders at
 Kubernetes 1.29.0.
@@ -100,33 +102,25 @@ the lanes' `--no-k8s-schemas`, so the recorded verdicts belong to this protocol.
 
 ## Obligations
 
-Main gets 693 cells wrong: 356 false rejections and 337 false acceptances.
+Main gets 43 cells wrong: 15 false rejections and 28 false acceptances. The other 650 cells it
+once got wrong were re-recorded with their pinned-Helm verdict once the line agreed with Helm
+(Helm 4.2.3 is the target, not main).
 
-- 536 cells belong to R1–R3.
-- 142 cells belong to R3b, including 6 inherited reachability failures; all 36 R2-11 controls are listed in `reachability-controls.tsv`.
+- 20 cells belong to R1–R3.
+- 8 cells belong to R3b. The 36 R2-11 controls stay listed in `reachability-controls.tsv`.
 - 15 cells (`ternary127.selected-{0,2,3}-{4..8}.0`) belong to ADR 0042, not W1 (decision D2,
   2026-10-23). They render once the root's `additionalProperties: false` is lifted
-  (`plan/value-algebra-r0-probes/selected.sh`). With them excluded, ternary127 has 38 W1
-  obligations.
+  (`plan/value-algebra-r0-probes/selected.sh`). With them excluded, ternary127 has 1 W1
+  obligation.
 
 | Lane | Wrong | Lane | Wrong |
 |---|---:|---|---:|
-| frozen614 | 292 | ternary127 | 53 (15 ADR 0042) |
-| r2 | 33 | r2-twins | 79 |
-| r2-unconditional | 6 | | |
-| literal96 | 30 | arity54 | 28 |
-| required64 | 22 | r0-probes | 22 |
-| fable-controls64 | 21 | reviewer42 | 17 |
-| astra-coalesce-matrix | 17 | empty31 | 15 |
-| store24 | 13 | intrinsic60 | 6 |
-| ternary-arity | 5 | astra-coalesce-emitters | 5 |
-| compose8 | 4 | review-cx3 | 3 |
-| astra-coalesce-state | 3 | guarded-writes | 3 |
-| message16, nil31, piped3 | 2 each | 10 lanes | 1 each |
+| ternary127 | 16 (15 ADR 0042) | frozen614 | 9 |
+| r2-twins | 6 | r0-probes | 4 |
+| r2 | 4 | 4 lanes | 1 each |
 
-The 10 lanes with one cell wrong are argument6, controls32, header10, phase17, review-cx2,
-supplement3 and the four `supp-*` lanes. emitters4, valuepaths36, tpl2, astra-nullary-challenge,
-review-cx and review-p1 have none.
+The 4 lanes with one cell wrong are arity54, empty31, fable-controls64 and nil31. Every other
+lane has none.
 
 The `ternary-arity` lane records why the operand-count check did not land in stage 1. An abort
 capture conjoins the call's guards, and those guards read the original inputs. The
