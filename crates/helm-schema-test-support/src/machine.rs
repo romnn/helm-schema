@@ -23,19 +23,22 @@ pub struct Machine {
 
 impl Machine {
     /// Measures the host.
-    #[must_use]
-    pub fn detect() -> Self {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the platform cannot report its memory.
+    pub fn detect() -> eyre::Result<Self> {
         let cores = std::thread::available_parallelism().map_or(1, NonZero::get);
-        let mut system = sysinfo::System::new();
+        let mut system = sysinfo::System::new().wrap_err("measure the host's memory")?;
         system.refresh_memory_specifics(sysinfo::MemoryRefreshKind::nothing().with_ram());
         let mut memory_bytes = system.total_memory();
         if let Some(limits) = system.cgroup_limits() {
             memory_bytes = memory_bytes.min(limits.total_memory);
         }
-        Self {
+        Ok(Self {
             cores,
             memory_bytes,
-        }
+        })
     }
 
     /// Concurrent chart generations for the corpus producer.

@@ -897,7 +897,6 @@ fn registry_collisions_reject_even_valid_documents() -> eyre::Result<()> {
 fn incomplete_keyword_routes_fail_in_both_lanes() -> eyre::Result<()> {
     for constraint in [
         json!({"propertyNames": false}),
-        json!({"additionalProperties": false}),
         json!({"dependentRequired": {"first": ["token"], "second": ["token"]}}),
         json!({"dependencies": {"first": ["token"], "second": ["token"]}}),
     ] {

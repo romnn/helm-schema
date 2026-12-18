@@ -31,7 +31,7 @@ fn main() -> eyre::Result<()> {
     let mut verify = None;
     let mut only = Vec::new();
     let mut helm_ready = false;
-    let mut jobs = machine::Machine::detect().corpus_jobs();
+    let mut jobs = machine::Machine::detect()?.corpus_jobs();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or_eyre(USAGE);

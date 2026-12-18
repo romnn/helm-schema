@@ -23,7 +23,7 @@ fn execution_failure_check_descends_into_aggregate_and_property_name_errors() ->
     for schema in [
         json!({"anyOf": [pattern, {"type": "integer"}]}),
         json!({"oneOf": [pattern, {"type": "integer"}]}),
-        json!({"oneOf": [pattern, {"type": "string"}, {"minLength": 1}]}),
+        json!({"oneOf": [pattern, {"type": "string"}]}),
         json!({"anyOf": [{"oneOf": [pattern, {"type": "integer"}]}]}),
     ] {
         for document in [json!(text), json!({text.clone(): 0})] {
@@ -43,6 +43,12 @@ fn execution_failure_check_descends_into_aggregate_and_property_name_errors() ->
     for error in jsonschema::validator_for(&json!({"anyOf": [{"type": "integer"}]}))?
         .iter_errors(&json!("ordinary mismatch"))
     {
+        verify_execution(&error)?;
+    }
+    // The validator reports an unfinished match only when the verdict depends on its outcome:
+    // with two other branches valid, `oneOf` fails whatever the pattern does.
+    let decided = json!({"oneOf": [pattern, {"type": "string"}, {"minLength": 1}]});
+    for error in jsonschema::validator_for(&decided)?.iter_errors(&json!(text)) {
         verify_execution(&error)?;
     }
     Ok(())
