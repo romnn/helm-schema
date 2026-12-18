@@ -2484,6 +2484,81 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "properties": {
+              "extraEnvs": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "extraEnvs"
+            ]
+          },
+          {
+            "properties": {
+              "extraEnvs": {
+                "$ref": "#/definitions/helm-marker-free"
+              }
+            },
+            "required": [
+              "extraEnvs"
+            ]
+          },
+          {
+            "properties": {
+              "extraEnvs": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "extraEnvs"
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-36"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-35"
+          },
+          {
+            "$ref": "#/definitions/constrains~1configAwsOrGcp+configAwsOrGcp!=null+configConnectionPooler+28more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1extraEnvs.env?"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "extraEnvs": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1extraEnvs:helm-marker-free~1not~1:helm-marker-free"
+                }
+              ]
+            },
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1extraEnvs:helm-marker-free~1not~1:helm-marker-free"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -3386,91 +3461,6 @@
                   "object"
                 ]
               }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "extraEnvs": {
-                "type": "array"
-              }
-            },
-            "required": [
-              "extraEnvs"
-            ]
-          },
-          {
-            "properties": {
-              "enableJsonLogging": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enableJsonLogging"
-            ]
-          },
-          {
-            "properties": {
-              "extraEnvs": {
-                "$ref": "#/definitions/helm-marker-free"
-              }
-            },
-            "required": [
-              "extraEnvs"
-            ]
-          },
-          {
-            "properties": {
-              "extraEnvs": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "extraEnvs"
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1group-36"
-          },
-          {
-            "$ref": "#/definitions/constrains~1group-35"
-          },
-          {
-            "$ref": "#/definitions/constrains~1configAwsOrGcp+configAwsOrGcp!=null+configConnectionPooler+28more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1extraEnvs.env?"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "extraEnvs": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1extraEnvs:helm-marker-free~1not~1:helm-marker-free"
-                }
-              ]
-            },
-            "items": {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1extraEnvs:helm-marker-free~1not~1:helm-marker-free"
-                }
-              ]
             }
           }
         }
@@ -9118,15 +9108,6 @@
                                   "not": {
                                     "properties": {
                                       "extraEnvs": {
-                                        "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-                                      }
-                                    }
-                                  }
-                                },
-                                {
-                                  "not": {
-                                    "properties": {
-                                      "enableJsonLogging": {
                                         "$ref": "#/definitions/constrains~1create:t~1not~1:t"
                                       }
                                     }
