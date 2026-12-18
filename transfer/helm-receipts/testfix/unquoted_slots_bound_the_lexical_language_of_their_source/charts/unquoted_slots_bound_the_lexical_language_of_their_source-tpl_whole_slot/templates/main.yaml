@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test
+spec:
+  containers:
+    - name: main
+      image: busybox
+      volumeMounts:
+        - name: secrets
+          mountPath: {{ tpl .Values.mountPath $ }}
+  volumes:
+    - name: secrets
+      emptyDir: {}

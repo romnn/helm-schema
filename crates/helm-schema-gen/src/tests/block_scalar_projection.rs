@@ -525,8 +525,9 @@ fn unconstrained_object_fragment_keeps_nested_maps_open() {
 }
 
 /// A destructured `range $k, $v := .` inside an outer `with .Values.X` should
-/// still attribute the rendered map field back to `X`, so provider schemas can
-/// type it as an open string map.
+/// still attribute the rendered map field back to `X`, so the schema keeps an
+/// open map arm for it. Every member renders through `quote`, which turns any
+/// value into a string, so the members stay unconstrained.
 #[test]
 fn with_bound_range_dot_annotations_stay_string_map() {
     let src = indoc! {r"
@@ -553,13 +554,24 @@ fn with_bound_range_dot_annotations_stay_string_map() {
         .expect("annotations present");
     let map_arm = ranged_arm_of_type(annotations, "object")
         .unwrap_or_else(|| panic!("annotations object arm missing, got {annotations}"));
-    sim_assert_eq!(
-        have: map_arm
-            .pointer("/additionalProperties/type")
-            .and_then(Value::as_str),
-        want: Some("string"),
-        "annotations should stay an open string map, got {annotations}"
-    );
+    // `quote` renders every member kind as a valid annotation string, so Helm 4.2.3
+    // and Kubernetes v1.29 strict accept each of these
+    // (transfer/helm-receipts/testfix/with_bound_range_dot_annotations_stay_string_map/).
+    for member in [
+        serde_json::json!("b"),
+        serde_json::json!(7),
+        serde_json::json!(true),
+        serde_json::json!({ "b": "c" }),
+        serde_json::json!(["x"]),
+    ] {
+        let instance = serde_json::json!({ "annotations": { "a": member } });
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: true,
+            "quoted annotation members stay unconstrained: instance={instance}; map_arm={map_arm}; \
+             annotations={annotations}"
+        );
+    }
 }
 
 #[test]

@@ -1,0 +1,17 @@
+# Helm receipt: oauth2-proxy-02
+test: helm-schema-cli::chart_reaudit oauth2_proxy_legacy_extra_paths_abort_under_the_v1_ingress_api
+case: legacy format on the v1beta1 api
+chart: /Volumes/T9/dev/round8-r3b-testfix/testdata/charts/oauth2-proxy
+oracle: cell_matrix (pinned Helm v4.2.3 `helm template` of the prepared chart with -f <values>, --kube-version 1.29.0, --skip-schema-validation; shipped values.schema.json and templates/tests removed; rendered manifests validated offline against Kubernetes v1.29.0 standalone-strict + pinned CRD catalog)
+command: /Volumes/T9/dev/round8-r3b-testfix/target/lane/debug/cell_matrix --cells /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/oauth2_proxy_legacy_extra_paths_abort_under_the_v1_ingress_api/cells.tsv --bin dummy=/Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/accept_all.sh@461f584d00000000000000000000000000000000 --helm /Users/roman/.local/share/mise/installs/helm/4.2.3/darwin-arm64/helm --helmsweep /Volumes/T9/dev/round8-r3b-testfix/target/lane/helmsweep --out /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/oauth2_proxy_legacy_extra_paths_abort_under_the_v1_ingress_api/out --scratch /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/oauth2_proxy_legacy_extra_paths_abort_under_the_v1_ingress_api/scratch --timeout 900
+values file (oauth2-proxy/values/oauth2-proxy-02.yaml):
+{"kubeVersion": "1.18.0", "ingress": {"enabled": true, "hosts": ["h.example"], "extraPaths": [{"path": "/*", "backend": {"serviceName": "ssl-redirect", "servicePort": "use-annotation"}}]}}
+helm exit code: 0
+helm class: pass
+helm abort: -
+k8s verdict (whole render): invalid
+k8s violations new relative to the chart defaults render:
+  networking.k8s.io/v1beta1/Ingress /apiVersion served: networking.k8s.io/v1beta1/Ingress is not served by the pinned Kubernetes version
+helm-side verdict: reject
+test wants: reject
+agree: True

@@ -4054,8 +4054,13 @@ fn tpl_serialized_fragment_preserves_structure_without_typing_program_strings_as
     );
 
     for (instance, want, label) in [
+        // `tpl` executes the program, so it needs `global.environment`: without it
+        // Helm 4.2.3 aborts on nil `.Values.global`; with it the route renders a valid
+        // hostname (transfer/helm-receipts/testfix/
+        // tpl_serialized_fragment_preserves_structure_without_typing_program_strings_as_output/).
         (
             serde_json::json!({
+                "global": { "environment": "prod" },
                 "route": {
                     "main": {
                         "enabled": true,

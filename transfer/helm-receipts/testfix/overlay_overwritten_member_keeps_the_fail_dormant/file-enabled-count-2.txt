@@ -1,0 +1,14 @@
+# Helm receipt (plain helm template, Helm v4.2.3): file-enabled-count-2
+note: -f count: 2 is a float64: eq aborts on incompatible types (F5 transport residual)
+command: helm template testfix transfer/helm-receipts/testfix/overlay_overwritten_member_keeps_the_fail_dormant/charts/overlay_overwritten_member_keeps_the_fail_dormant --kube-version 1.29.0 --skip-schema-validation -f target/tmp/testfix/specs-me/overlay-count-2.yaml
+values file target/tmp/testfix/specs-me/overlay-count-2.yaml:
+service:
+  enabled: true
+count: 2
+exit code: 1
+stderr:
+Error: template: testfix/templates/src.yaml:4:41: executing "testfix/templates/src.yaml" at <eq $.Values.count 1>: error calling eq: incompatible types for comparison: float64 and int
+
+Use --debug flag to render out invalid YAML
+stdout (first 40 lines):
+

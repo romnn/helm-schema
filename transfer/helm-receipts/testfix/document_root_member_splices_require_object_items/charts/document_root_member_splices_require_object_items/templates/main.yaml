@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: anchor
+data: {}
+{{- range .Values.extraResources }}
+---
+{{ . | toYaml }}
+{{- end }}

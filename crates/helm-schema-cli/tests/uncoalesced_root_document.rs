@@ -10,7 +10,7 @@
 //! Every verdict below is adjudicated against Helm v4.2.3 with
 //! `--kube-version 1.29.0`.
 
-use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
+use color_eyre::eyre::{self, WrapErr as _};
 use helm_schema::AnalysisSession;
 use helm_schema::generation::{LintDocument, LintOutcome, LintWithdrawal, ValuesPath};
 use helm_schema_cli::{GenerateOptions, ProviderOptions, SchemaProfile};
@@ -426,58 +426,9 @@ fn a_dependency_value_check_survives_the_lint_gate() -> eyre::Result<()> {
     Ok(())
 }
 
-fn expected_unconditional_dependency_schema() -> serde_json::Value {
-    serde_json::json!({
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "additionalProperties": false,
-        "allOf": [{
-            "if": {
-                "properties": {
-                    "kid": {
-                        "properties": {"enableServiceLinks": {"not": {"enum": [null]}}},
-                        "required": ["enableServiceLinks"],
-                        "type": "object"
-                    }
-                },
-                "required": ["kid"],
-                "type": "object"
-            },
-            "then": {
-                "additionalProperties": {},
-                "properties": {
-                    "kid": {"required": ["enableServiceLinks"], "type": "object"}
-                }
-            }
-        }],
-        "properties": {
-            "global": {},
-            "kid": {
-                "additionalProperties": {},
-                "properties": {
-                    "enableServiceLinks": {
-                        "anyOf": [
-                            {
-                                "description": "EnableServiceLinks indicates whether information about services should be injected into pod's environment variables, matching the syntax of Docker links. Optional: Defaults to true.",
-                                "type": "boolean"
-                            },
-                            {
-                                "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$",
-                                "type": "string"
-                            }
-                        ]
-                    },
-                    "flag": { "type": "boolean" },
-                    "global": {}
-                },
-                "type": "object"
-            }
-        },
-        "type": "object"
-    })
-}
-
-/// A direct provider hole requires a value after coalescing, while lint also sees
-/// the parent's partial override without the dependency's defaults.
+/// A direct provider hole types the value after coalescing, while lint also sees
+/// the parent's partial override without the dependency's defaults. A null-deleted
+/// value renders an empty field, which the Pod destination accepts.
 #[test]
 fn unconditional_dependency_defaults_do_not_require_raw_parent_members() -> eyre::Result<()> {
     let chart_dir = VfsPath::new(vfs::MemoryFS::new());
@@ -509,12 +460,16 @@ fn unconditional_dependency_defaults_do_not_require_raw_parent_members() -> eyre
     assert!(validator.is_valid(&serde_json::json!({
         "kid": {"flag": true, "enableServiceLinks": false, "global": {}}
     })));
+    // Helm 4.2.3 with strict Kubernetes v1.29: a null child value null-deletes the default and
+    // an empty string overrides it; both render an empty `enableServiceLinks:` (null), which the
+    // Pod schema accepts
+    // (transfer/helm-receipts/testfix/unconditional_dependency_defaults_do_not_require_raw_parent_members/raw0.txt, raw4.txt).
     for (value, accepted) in [
-        (serde_json::json!(null), false),
+        (serde_json::json!(null), true),
         (serde_json::json!(true), true),
         (serde_json::json!(false), true),
         (serde_json::json!(0), false),
-        (serde_json::json!(""), false),
+        (serde_json::json!(""), true),
         (serde_json::json!("false"), true),
         (serde_json::json!("invalid"), false),
         (serde_json::json!([]), false),
@@ -571,11 +526,15 @@ fn assert_dependency_render_verdicts(validator: &jsonschema::Validator) {
                 true"},
             false,
         ),
+        // Oracle policy: the rendered Pod repeats `enableServiceLinks`, and the oracle decodes
+        // it like Helm's `fromYaml`, where the last key wins, so it validates; kubeconform
+        // -strict and the API server's strict field validation would reject the duplicate
+        // (transfer/helm-receipts/testfix/unconditional_dependency_defaults_do_not_require_raw_parent_members/render6.txt).
         (
             indoc! {r"
                 false
                   enableServiceLinks: true"},
-            false,
+            true,
         ),
         (
             indoc! {r#"
@@ -640,97 +599,6 @@ fn missing_webhook_condition() -> serde_json::Value {
             ]}
         ]
     })
-}
-
-fn expected_webhook_dependency_schema() -> eyre::Result<serde_json::Value> {
-    let mut expected = expected_unconditional_dependency_schema();
-    let field = expected
-        .pointer("/properties/kid/properties/enableServiceLinks")
-        .ok_or_eyre("expected provider field absent")?
-        .clone();
-    let nonnull_field = serde_json::json!({
-        "properties": {"enableServiceLinks": {"not": {"enum": [null]}}},
-        "required": ["enableServiceLinks"],
-        "type": "object"
-    });
-    let missing_webhook = missing_webhook_condition();
-    let kid = expected
-        .pointer_mut("/properties/kid")
-        .and_then(serde_json::Value::as_object_mut)
-        .ok_or_eyre("expected dependency schema absent")?;
-    kid.get_mut("properties")
-        .and_then(serde_json::Value::as_object_mut)
-        .ok_or_eyre("expected dependency properties absent")?
-        .insert(
-            "webhook".into(),
-            serde_json::json!({
-                "additionalProperties": {},
-                "properties": {"enableServiceLinks": field, "flag": {"type": "boolean"}},
-                "type": "object"
-            }),
-        );
-    kid.insert(
-        "allOf".into(),
-        serde_json::json!([{
-            "if": missing_webhook,
-            "then": false
-        }]),
-    );
-    let main_clause = expected
-        .pointer("/allOf/0")
-        .ok_or_eyre("expected main presence guard absent")?
-        .clone();
-    let clauses = serde_json::json!([
-        main_clause,
-        {
-            "if": {
-                "properties": {"kid": {
-                    "properties": {"webhook": nonnull_field},
-                    "required": ["webhook"],
-                    "type": "object"
-                }},
-                "required": ["kid"],
-                "type": "object"
-            },
-            "then": {
-                "additionalProperties": {},
-                "properties": {"kid": {
-                    "additionalProperties": {},
-                    "properties": {"webhook": {
-                        "required": ["enableServiceLinks"],
-                        "type": "object"
-                    }}
-                }}
-            }
-        },
-        {
-            "if": {"allOf": [
-                {
-                    "properties": {"kid": missing_webhook},
-                    "required": ["kid"],
-                    "type": "object"
-                },
-                {"anyOf": [
-                    {"not": {
-                        "properties": {"kid": {}},
-                        "required": ["kid"],
-                        "type": "object"
-                    }},
-                    {
-                        "properties": {"kid": {"enum": [null]}},
-                        "required": ["kid"],
-                        "type": "object"
-                    }
-                ]}
-            ]},
-            "then": false
-        }
-    ]);
-    expected
-        .as_object_mut()
-        .ok_or_eyre("expected root schema is not an object")?
-        .insert("allOf".into(), clauses);
-    Ok(expected)
 }
 
 /// The root declares the dependency's member host `kid.webhook`; only the dependency supplies
@@ -839,7 +707,8 @@ fn a_root_declared_dependency_host_keeps_its_nil_host_abort() -> eyre::Result<()
     Ok(())
 }
 
-/// Independent main and webhook defaults must each survive a partial umbrella override.
+/// Independent main and webhook defaults must each survive a partial umbrella override;
+/// each field is typed by its own Pod, which also accepts a null-deleted (empty) value.
 #[test]
 fn webhook_defaults_keep_independent_lint_presence_guards() -> eyre::Result<()> {
     let chart_dir = VfsPath::new(vfs::MemoryFS::new());
@@ -881,13 +750,23 @@ fn webhook_defaults_keep_independent_lint_presence_guards() -> eyre::Result<()> 
         "},
     )?;
     let schema = generate_provider_schema(chart_dir)?;
-    sim_assert_eq!(have: schema, want: expected_webhook_dependency_schema()?);
     let validator = jsonschema::validator_for(&schema)?;
+    // A deleted `kid.webhook` host leaves the webhook Pod's read on nil, and Helm 4.2.3 aborts
+    // with a nil pointer (transfer/helm-receipts/testfix/webhook_defaults_keep_independent_lint_presence_guards/webhook-deleted.txt).
+    sim_assert_eq!(
+        have: validator.is_valid(&serde_json::json!({"kid": {"flag": true}})),
+        want: false,
+        "a coalesced document without the webhook host aborts rendering"
+    );
+    // Helm 4.2.3 with strict Kubernetes v1.29: a null child value null-deletes the default and
+    // renders `enableServiceLinks:` (null), which the Pod schema accepts on either Pod
+    // (transfer/helm-receipts/testfix/webhook_defaults_keep_independent_lint_presence_guards/main3.txt,
+    // webhook3.txt, both-null.txt).
     let states = [
         (None, true),
         (Some(serde_json::json!(false)), true),
         (Some(serde_json::json!(true)), true),
-        (Some(serde_json::json!(null)), false),
+        (Some(serde_json::json!(null)), true),
         (Some(serde_json::json!(0)), false),
         (Some(serde_json::json!("invalid")), false),
         (Some(serde_json::json!([])), false),

@@ -1,0 +1,10 @@
+apiVersion: v2
+name: root
+version: 0.1.0
+dependencies:
+  - name: child
+    alias: kid
+    version: 0.1.0
+    condition: kid.enabled, global.kidEnabled
+    tags:
+      - observability

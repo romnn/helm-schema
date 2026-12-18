@@ -1,0 +1,24 @@
+# Helm receipt: c5
+test: helm-schema-gen tests::merge_shadowing::rerooted_worker_set_merges_keep_layered_provider_payloads
+case: scalar labels in set
+chart: /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/charts/rerooted_worker_set_merges_keep_layered_provider_payloads (copied to transfer/helm-receipts/testfix/rerooted_worker_set_merges_keep_layered_provider_payloads/charts/rerooted_worker_set_merges_keep_layered_provider_payloads)
+oracle: cell_matrix (pinned Helm v4.2.3 `helm template` of the prepared chart with -f <values>, --kube-version 1.29.0, --skip-schema-validation; shipped values.schema.json and templates/tests removed; rendered manifests validated offline against Kubernetes v1.29.0 standalone-strict + pinned CRD catalog)
+command: /Volumes/T9/dev/round8-r3b-testfix/target/lane/debug/cell_matrix --cells /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/rerooted_worker_set_merges_keep_layered_provider_payloads/cells.tsv --bin dummy=/Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/accept_all.sh@461f584d00000000000000000000000000000000 --helm /Users/roman/.local/share/mise/installs/helm/4.2.3/darwin-arm64/helm --helmsweep /Volumes/T9/dev/round8-r3b-testfix/target/lane/helmsweep --out /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/rerooted_worker_set_merges_keep_layered_provider_payloads/out --scratch /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/rerooted_worker_set_merges_keep_layered_provider_payloads/scratch --timeout 900
+values file (rerooted_worker_set_merges_keep_layered_provider_payloads/values/c5.yaml):
+{"executor": "CeleryExecutor", "workers": {"celery": {"sets": [{"name": "heavy", "labels": "oops"}]}}}
+helm exit code: 1
+helm class: reject
+helm abort: Error: audit/templates/main.yaml:22:23
+k8s verdict (whole render): -
+k8s violations new relative to the chart defaults render:
+  (none)
+helm-side verdict: reject
+test wants: reject
+agree: True
+--- direct re-run: helm template testfix /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/charts/rerooted_worker_set_merges_keep_layered_provider_payloads -f /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/rerooted_worker_set_merges_keep_layered_provider_payloads/values/c5.yaml --kube-version 1.29.0 --skip-schema-validation -> exit 1
+stderr:
+Error: audit/templates/main.yaml:22:23
+  executing "audit/templates/main.yaml" at <.Values.workers.labels>:
+    wrong type for value; expected map[string]interface {}; got string
+
+Use --debug flag to render out invalid YAML

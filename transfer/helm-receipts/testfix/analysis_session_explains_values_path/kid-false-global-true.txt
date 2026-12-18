@@ -1,0 +1,14 @@
+# Helm receipt: kid-false-global-true
+test: helm-schema::public_surface analysis_session_explains_values_path
+case: coalesced document {"kid": {"enabled": false}, "global": {"kidEnabled": true}}; test verdict (dependency renders) = False
+chart: target/tmp/testfix/charts/analysis_session_explains_values_path/chart (copied to transfer/helm-receipts/testfix/analysis_session_explains_values_path/charts/kidcond)
+command: helm template audit <chart> -f kid-false-global-true.yaml --kube-version 1.29.0   (helm v4.2.3: /Users/roman/.local/share/mise/installs/helm/4.2.3/darwin-arm64/helm)
+values file kid-false-global-true.yaml:
+{"kid": {"enabled": false}, "global": {"kidEnabled": true}}
+helm exit code: 0
+stderr:
+(empty)
+render excerpt:
+(no line matches name: demo)
+kid dependency renders: False
+agree: True

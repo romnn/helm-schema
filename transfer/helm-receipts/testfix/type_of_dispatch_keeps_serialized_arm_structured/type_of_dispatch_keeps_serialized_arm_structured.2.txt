@@ -1,0 +1,17 @@
+# Helm receipt: type_of_dispatch_keeps_serialized_arm_structured.2
+test: helm-schema-gen tests::kind_partition_matrix::type_of_dispatch_keeps_serialized_arm_structured
+case: structured invalid nodeAffinity
+chart: /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/charts/type_of_dispatch_keeps_serialized_arm_structured (copied to transfer/helm-receipts/testfix/type_of_dispatch_keeps_serialized_arm_structured/charts/type_of_dispatch_keeps_serialized_arm_structured)
+oracle: cell_matrix (pinned Helm v4.2.3 `helm template` of the prepared chart with -f <values>, --kube-version 1.29.0, --skip-schema-validation; shipped values.schema.json and templates/tests removed; rendered manifests validated offline against Kubernetes v1.29.0 standalone-strict + pinned CRD catalog)
+command: /Volumes/T9/dev/round8-r3b-testfix/target/lane/debug/cell_matrix --cells /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/type_of_dispatch_keeps_serialized_arm_structured/cells.tsv --bin dummy=/Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/accept_all.sh@461f584d00000000000000000000000000000000 --helm /Users/roman/.local/share/mise/installs/helm/4.2.3/darwin-arm64/helm --helmsweep /Volumes/T9/dev/round8-r3b-testfix/target/lane/helmsweep --out /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/type_of_dispatch_keeps_serialized_arm_structured/out --scratch /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/type_of_dispatch_keeps_serialized_arm_structured/scratch --timeout 900
+values file (type_of_dispatch_keeps_serialized_arm_structured/values/type_of_dispatch_keeps_serialized_arm_structured.2.yaml):
+{"affinity": {"nodeAffinity": 7}}
+helm exit code: 0
+helm class: pass
+helm abort: -
+k8s verdict (whole render): invalid
+k8s violations new relative to the chart defaults render:
+  apps/v1/Deployment /spec/template/spec/affinity/nodeAffinity type: 7 is not of types "null", "object"
+helm-side verdict: reject
+test wants: reject
+agree: True

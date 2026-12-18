@@ -3,7 +3,8 @@ use test_util::prelude::sim_assert_eq;
 use super::*;
 
 /// Destructured map ranges should keep the chart input as a map, even when the
-/// rendered output lands in a K8s array field like `env:`.
+/// rendered output lands in a K8s array field like `env:`. The ranged value
+/// renders through `quote`, so the map members stay unconstrained.
 #[test]
 #[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): destructured range map input does not become output array; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn destructured_range_map_input_does_not_become_output_array() {
@@ -31,13 +32,24 @@ fn destructured_range_map_input_does_not_become_output_array() {
         .expect("environment present");
     let map_arm = ranged_arm_of_type(environment, "object")
         .unwrap_or_else(|| panic!("environment object arm missing, got {environment}"));
-    sim_assert_eq!(
-        have: map_arm
-            .pointer("/additionalProperties/type")
-            .and_then(Value::as_str),
-        want: Some("string"),
-        "environment should generalize to an open string map when the chart ranges over its entries, got {environment}"
-    );
+    // The value renders through `quote`, which turns any member into a valid env
+    // string, so the map arm's members stay unconstrained: Helm 4.2.3 and Kubernetes
+    // v1.29 strict accept each of these
+    // (transfer/helm-receipts/testfix/destructured_range_map_input_does_not_become_output_array/).
+    for member in [
+        serde_json::json!("x"),
+        serde_json::json!(7),
+        serde_json::json!(true),
+        serde_json::json!({ "b": "c" }),
+    ] {
+        let instance = serde_json::json!({ "environment": { "A": member } });
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: true,
+            "quoted environment members stay unconstrained: instance={instance}; \
+             map_arm={map_arm}; environment={environment}"
+        );
+    }
     // Two-variable ranges cannot iterate integers ("can't use 2 to
     // iterate over more than one variable"), so the runtime widening
     // stays integer-free here.

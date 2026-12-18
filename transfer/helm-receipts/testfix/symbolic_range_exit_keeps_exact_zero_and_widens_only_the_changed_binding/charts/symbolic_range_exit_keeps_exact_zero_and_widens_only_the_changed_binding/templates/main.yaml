@@ -1,0 +1,12 @@
+{{- range $stable := list .Values.stable -}}
+{{- $cfg := $.Values.seed -}}
+{{- range $cfg = $.Values.items -}}
+{{- end -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: test
+data:
+  cfg: {{ keys $cfg | join "," | quote }}
+  stable: {{ keys $stable | join "," | quote }}
+{{- end -}}

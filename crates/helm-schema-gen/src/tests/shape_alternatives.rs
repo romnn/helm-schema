@@ -374,7 +374,14 @@ fn ranged_document_type_dispatch_bounds_the_item_domain() {
     ] {
         let schema = schema_for_values_yaml(ir, Some("extraObjects: []\n"));
         for (item, want, case) in [
-            (serde_json::json!("kind: ConfigMap"), true, "raw text"),
+            // The raw text is a complete manifest: a kind-only text renders a document
+            // without apiVersion, which Kubernetes v1.29 strict rejects (Helm 4.2.3,
+            // transfer/helm-receipts/testfix/ranged_document_type_dispatch_bounds_the_item_domain/).
+            (
+                serde_json::json!("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: extra\n"),
+                true,
+                "raw text",
+            ),
             (
                 serde_json::json!({"apiVersion": "v1", "kind": "ConfigMap"}),
                 true,

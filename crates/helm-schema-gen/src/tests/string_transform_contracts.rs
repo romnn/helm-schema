@@ -2185,7 +2185,8 @@ fn strict_tpl_in_composed_scalar_keeps_its_input_type() {
 /// such a slot and both now carry the claim: a directly ranged collection's KEY
 /// (bare, and through a `replace` whose token cannot change the token-ending
 /// characters), and a `tpl` operand — `tpl` is the identity on
-/// template-ACTION-free input, so a value carrying `{{` escapes.
+/// template-ACTION-free input, and whatever an action renders lands in the
+/// same slot.
 #[test]
 fn unquoted_slots_bound_the_lexical_language_of_their_source() {
     let key_in_value_slot = indoc! {r#"
@@ -2250,9 +2251,13 @@ fn unquoted_slots_bound_the_lexical_language_of_their_source() {
             vec![
                 (serde_json::json!({ "mountPath": "/etc/a: b" }), false),
                 (serde_json::json!({ "mountPath": "/etc/secrets" }), true),
+                // Helm 4.2.3 aborts: `tpl` renders `<release>: x` into the
+                // plain slot, which no longer parses for any release name
+                // (transfer/helm-receipts/testfix/
+                // unquoted_slots_bound_the_lexical_language_of_their_source/c2.txt).
                 (
                     serde_json::json!({ "mountPath": "{{ .Release.Name }}: x" }),
-                    true,
+                    false,
                 ),
             ],
         ),
@@ -2283,10 +2288,10 @@ fn unquoted_slots_bound_the_lexical_language_of_their_source() {
 /// A helper body renders at its CALLER's position, so its own plain slots
 /// bind a lexical language only where the caller consumes the body's text as
 /// YAML. Jenkins routes its `JCasC` defaults through two nested helpers into
-/// a config map block scalar keyed `jcasc-default-config.yaml`: the manifest
-/// stays valid, but the embedded document no longer parses. A block scalar
-/// whose key names no YAML document is opaque text, and a reshaping stage
-/// between the body and the sink renders its own characters, so both abstain.
+/// a config map block scalar keyed `jcasc-default-config.yaml`: Helm never
+/// parses the embedded document, so the block scalar is opaque text whatever
+/// its key names, and the manifest stays valid. A reshaping stage between the
+/// body and the sink renders its own characters, so every sink abstains.
 #[test]
 fn helper_slots_bind_their_language_where_the_caller_consumes_yaml() {
     let helpers = indoc! {r#"
@@ -2361,7 +2366,10 @@ fn helper_slots_bind_their_language_where_the_caller_consumes_yaml() {
         (
             "a block scalar naming a YAML document",
             yaml_document_sink,
-            vec![(&broken_key, false), (&broken_value, false), (&safe, true)],
+            // Helm 4.2.3 renders both broken overrides and the ConfigMap
+            // validates under Kubernetes v1.29 (transfer/helm-receipts/testfix/
+            // helper_slots_bind_their_language_where_the_caller_consumes_yaml/c0.txt, c1.txt).
+            vec![(&broken_key, true), (&broken_value, true), (&safe, true)],
         ),
         (
             "a block scalar naming no YAML document",

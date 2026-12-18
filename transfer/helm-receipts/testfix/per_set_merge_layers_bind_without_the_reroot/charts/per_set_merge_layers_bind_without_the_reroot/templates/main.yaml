@@ -1,0 +1,24 @@
+{{- $filteredCelery := include "removeNilFields" .Values.workers.celery | fromYaml -}}
+{{- $mergedWorkers := include "workersMergeValues" (list .Values.workers $filteredCelery "" list) | fromYaml -}}
+{{- $_ := unset $mergedWorkers "celery" -}}
+{{- range $workerSet := .Values.workers.celery.sets -}}
+{{- $workers := include "workersMergeValues" (list $mergedWorkers $workerSet "" list) | fromYaml -}}
+{{- $securityContext := include "test.podSecurityContext" (list $workers $.Values) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: test-{{ $workerSet.name }}
+spec:
+  selector:
+    matchLabels:
+      app: test
+  template:
+    metadata:
+      labels:
+        app: test
+    spec:
+      securityContext: {{ $securityContext | nindent 8 }}
+      containers:
+        - name: main
+{{- end }}

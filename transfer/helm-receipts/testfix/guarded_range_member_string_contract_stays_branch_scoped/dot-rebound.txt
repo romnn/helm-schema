@@ -1,0 +1,14 @@
+# Helm receipt (plain helm template, Helm v4.2.3): dot-rebound
+note: the old fixture (`.Values.templates` inside `with .Values.config`): dot is config, so .Values is nil
+command: helm template testfix transfer/helm-receipts/testfix/guarded_range_member_string_contract_stays_branch_scoped/charts/dot-rebound -f transfer/helm-receipts/testfix/guarded_range_member_string_contract_stays_branch_scoped/dot-rebound.values.yaml --kube-version 1.29.0 --skip-schema-validation
+values (transfer/helm-receipts/testfix/guarded_range_member_string_contract_stays_branch_scoped/dot-rebound.values.yaml):
+{"enabled": true, "config": {"route": "x"}, "templates": {"audit": "body"}}
+exit code: 1
+stderr:
+Error: audit/templates/main.yaml:8:35
+  executing "audit/templates/main.yaml" at <.Values.templates>:
+    nil pointer evaluating interface {}.templates
+
+Use --debug flag to render out invalid YAML
+stdout (first 40 lines):
+

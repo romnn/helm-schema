@@ -12,10 +12,14 @@ use test_util::prelude::sim_assert_eq;
 #[test]
 #[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): post tpl regex admits template programs; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn post_tpl_regex_admits_template_programs() {
+    // The pattern doubles its backslash as redis-ha's "^[\\w-\\.]+$" does (the same character
+    // set): a bare "\w" is an invalid Go string escape and Helm 4.2.3 fails to parse the
+    // template. With the escape doubled Helm agrees with every verdict below
+    // (transfer/helm-receipts/testfix/post_tpl_regex_admits_template_programs/).
     let helpers = indoc! {r#"
         {{- define "repro.masterGroupName" -}}
         {{- $name := tpl (.Values.masterGroupName | default "") . -}}
-        {{- if regexMatch "^[\w.-]+$" $name -}}
+        {{- if regexMatch "^[\\w.-]+$" $name -}}
         {{ $name }}
         {{- else -}}
         {{ required "a valid masterGroupName is required" "" }}
@@ -62,8 +66,11 @@ fn post_tpl_regex_admits_template_programs() {
 /// sensitive path reject while variable-expansion syntax and disabled
 /// assertion render.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): literal table traversal binds pattern validators; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn literal_table_traversal_binds_pattern_validators() {
+    // grafana spells the pattern "\\$(?:__(?:env|file|vault))?{[^}]+}": a bare "\$" is an invalid
+    // Go string escape and Helm 4.2.3 fails to parse the template. With this spelling Helm agrees
+    // with every verdict below
+    // (transfer/helm-receipts/testfix/literal_table_traversal_binds_pattern_validators/).
     let helpers = indoc! {r#"
         {{- define "repro.assertNoLeakedSecrets" -}}
           {{- $sensitiveKeysYaml := `
@@ -79,7 +86,7 @@ fn literal_table_traversal_binds_pattern_validators() {
               {{- range $index, $elem := $secret.path -}}
                 {{- if and $shouldContinue (hasKey $currentMap $elem) -}}
                   {{- if eq (len $secret.path) (add1 $index) -}}
-                    {{- if not (regexMatch "\$(?:__(?:env|file|vault))?{[^}]+}" (index $currentMap $elem)) -}}
+                    {{- if not (regexMatch "\\$(?:__(?:env|file|vault))?{[^}]+}" (index $currentMap $elem)) -}}
                       {{- fail (printf "Sensitive key '%s' should use variable expansion" (join "." $secret.path)) -}}
                     {{- end -}}
                   {{- else -}}
@@ -893,12 +900,21 @@ fn json_decoded_range_excludes_integer_without_changing_raw_range() {
         parse_ir("{{- range .Values.count }}{{ . }}{{- end }}"),
         Some("count: null\n"),
     );
+    // ADR 0044: `--set count=2` arrives as an int64 and Helm 4.2.3 renders the range, so integer
+    // counts stay admitted; a values-file number is a float64 that aborts (`range can't iterate
+    // over 2`), the F5 transport residual JSON Schema cannot tell apart
+    // (transfer/helm-receipts/testfix/json_decoded_range_excludes_integer_without_changing_raw_range/:
+    // set-count-{-1,0,2}.txt render, file-count-{-1,0,2}.txt abort).
     for count in [-1, 0, 2] {
         assert!(
             schema_accepts_instance(&raw_schema, &serde_json::json!({ "count": count })),
-            "raw Helm integer counts must remain rangeable: {raw_schema}"
+            "raw Helm integer counts must remain rangeable: count={count}; {raw_schema}"
         );
     }
+    assert!(
+        schema_accepts_instance(&raw_schema, &serde_json::json!({ "count": null })),
+        "a raw range over null iterates nothing (set-count-null.txt): {raw_schema}"
+    );
 }
 
 #[test]
@@ -2164,12 +2180,11 @@ fn overlay_range_member_gates_carry_definite_entry_sound_subsets() {
 /// input map is no subset of the condition the overlaid range evaluates.
 /// With the service disabled, the input `default: {enabled: true}` member
 /// never iterates and Helm renders (the `and` short-circuits before its
-/// float-vs-int `count` comparison).
+/// float-vs-int `count` comparison). A member that does iterate with
+/// `enabled: true` aborts only for a count of 1, or for a float64 count from
+/// a values file, where `eq` with the int `1` fails on incompatible types; an
+/// int64 `--set count=2` renders (ADR 0044 keeps that renderable channel).
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the full expected schema and the overwritten-member verdict read as one fixture"
-)]
 #[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): overlay overwritten member keeps the fail dormant; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn overlay_overwritten_member_keeps_the_fail_dormant() {
     let src = indoc! {r#"
@@ -2188,179 +2203,44 @@ fn overlay_overwritten_member_keeps_the_fail_dormant() {
         count: 1
     "};
     let schema = schema_for_values_yaml(parse_ir(src), Some(values_yaml));
-    // The only fail arm is the definite `default` entry's: service.enabled
-    // true with count 1. No wildcard `additionalServices.*` arm appears.
-    sim_assert_eq!(
-        have: schema.clone(),
-        want: serde_json::json!({
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "additionalProperties": false,
-            "allOf": [
-                {
-                    "additionalProperties": {},
-                    "properties": {
-                        "service": {
-                            "additionalProperties": {},
-                            "properties": {
-                                "additionalServices": {
-                                    "anyOf": [
-                                        {
-                                            "items": {
-                                                "properties": {
-                                                    "enabled": {
-                                                        "type": [
-                                                            "boolean",
-                                                            "null"
-                                                        ]
-                                                    }
-                                                },
-                                                "type": "object"
-                                            },
-                                            "type": "array"
-                                        },
-                                        {
-                                            "additionalProperties": {
-                                                "properties": {
-                                                    "enabled": {
-                                                        "type": [
-                                                            "boolean",
-                                                            "null"
-                                                        ]
-                                                    }
-                                                },
-                                                "type": "object"
-                                            },
-                                            "type": "object"
-                                        },
-                                        {
-                                            "type": "null"
-                                        }
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                },
-                {
-                    "additionalProperties": {},
-                    "properties": {
-                        "service": {
-                            "additionalProperties": {},
-                            "properties": {
-                                "enabled": {
-                                    "type": [
-                                        "boolean",
-                                        "null"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                },
-                {
-                    "if": {
-                        "anyOf": [
-                            {
-                                "not": {
-                                    "properties": {
-                                        "service": {}
-                                    },
-                                    "required": [
-                                        "service"
-                                    ],
-                                    "type": "object"
-                                }
-                            },
-                            {
-                                "properties": {
-                                    "service": {
-                                        "enum": [
-                                            null
-                                        ]
-                                    }
-                                },
-                                "required": [
-                                    "service"
-                                ],
-                                "type": "object"
-                            }
-                        ]
-                    },
-                    "then": false
-                },
-                {
-                    "if": {
-                        "allOf": [
-                            {
-                                "properties": {
-                                    "count": {
-                                        "enum": [
-                                            1
-                                        ]
-                                    }
-                                },
-                                "required": [
-                                    "count"
-                                ],
-                                "type": "object"
-                            },
-                            {
-                                "properties": {
-                                    "service": {
-                                        "properties": {
-                                            "enabled": {
-                                                "enum": [
-                                                    true
-                                                ]
-                                            }
-                                        },
-                                        "required": [
-                                            "enabled"
-                                        ],
-                                        "type": "object"
-                                    }
-                                },
-                                "required": [
-                                    "service"
-                                ],
-                                "type": "object"
-                            }
-                        ]
-                    },
-                    "then": false
-                }
-            ],
-            "properties": {
-                "count": {},
-                "global": {},
-                "service": {
-                    "additionalProperties": {},
-                    "properties": {
-                        "additionalServices": {
-                            "additionalProperties": {
-                                "additionalProperties": {},
-                                "properties": {
-                                    "enabled": {}
-                                }
-                            },
-                            "type": "object"
-                        },
-                        "enabled": {}
-                    },
-                    "type": "object"
-                }
-            },
-            "type": "object"
-        }),
-    );
-    let instance = composed_instance(
-        values_yaml,
-        serde_json::json!({ "service": { "additionalServices": { "default": { "enabled": true } } } }),
-    );
-    assert!(
-        schema_accepts_instance(&schema, &instance),
-        "an overwritten default member must stay accepted: instance={instance}; schema={schema}"
-    );
+    // Helm 4.2.3 verdicts over both value channels
+    // (transfer/helm-receipts/testfix/overlay_overwritten_member_keeps_the_fail_dormant/).
+    for (overrides, want, label) in [
+        (serde_json::json!({}), true, "defaults render"),
+        (
+            serde_json::json!({ "service": { "additionalServices": { "default": { "enabled": true } } } }),
+            true,
+            "an overwritten default member stays dormant",
+        ),
+        (
+            serde_json::json!({ "service": { "enabled": true } }),
+            false,
+            "the enabled default entry aborts on the float64 default count",
+        ),
+        // `--set count=2` is an int64, so `eq` is false and Helm renders (set-enabled-count-2.txt);
+        // the `-f` float64 abort (file-enabled-count-2.txt) is the F5 residual of ADR 0044.
+        (
+            serde_json::json!({ "service": { "enabled": true }, "count": 2 }),
+            true,
+            "an int64 count other than 1 keeps the fail dormant",
+        ),
+        (
+            serde_json::json!({ "service": { "additionalServices": { "x": { "enabled": true } } } }),
+            false,
+            "an enabled non-default member iterates and aborts",
+        ),
+        (
+            serde_json::json!({ "service": { "additionalServices": { "x": { "enabled": false } } } }),
+            true,
+            "a disabled member short-circuits the and",
+        ),
+    ] {
+        let instance = composed_instance(values_yaml, overrides);
+        assert!(
+            schema_accepts_instance(&schema, &instance) == want,
+            "{label}: instance={instance}; schema={schema}"
+        );
+    }
 }
 
 /// An overlay range whose fail test ORs a root switch with an undecodable
@@ -2369,12 +2249,9 @@ fn overlay_overwritten_member_keeps_the_fail_dormant() {
 /// overwritten and which would make the capture abandon the switch, so it
 /// never joins the sound subset. Helm aborts for `bypass: true` whatever
 /// the members say, because the overlay always iterates its `default`
-/// entry.
+/// entry. The conjunct aborts too for every iterated member with
+/// `enabled: true` while `int count` is positive.
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the full expected schema and the Helm-adjudicated switch verdicts read as one fixture"
-)]
 #[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): overlay wildcard conjunct keeps the root switch rejection; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn overlay_wildcard_conjunct_keeps_the_root_switch_rejection() {
     let src = indoc! {r#"
@@ -2394,185 +2271,25 @@ fn overlay_wildcard_conjunct_keeps_the_root_switch_rejection() {
         bypass: false
     "};
     let schema = schema_for_values_yaml(parse_ir(src), Some(values_yaml));
-    sim_assert_eq!(
-        have: schema.clone(),
-        want: serde_json::json!({
-            "definitions": {
-                "t": {
-                    "anyOf": [
-                        {
-                            "const": true
-                        },
-                        {
-                            "not": {
-                                "const": 0
-                            },
-                            "type": "number"
-                        },
-                        {
-                            "minLength": 1,
-                            "type": "string"
-                        },
-                        {
-                            "minItems": 1,
-                            "type": "array"
-                        },
-                        {
-                            "minProperties": 1,
-                            "type": "object"
-                        }
-                    ]
-                }
-            },
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "additionalProperties": false,
-            "allOf": [
-                {
-                    "if": {
-                        "not": {
-                            "properties": {
-                                "bypass": {
-                                    "$ref": "#/definitions/t"
-                                }
-                            },
-                            "required": [
-                                "bypass"
-                            ],
-                            "type": "object"
-                        }
-                    },
-                    "then": {
-                        "allOf": [
-                            {
-                                "additionalProperties": {},
-                                "properties": {
-                                    "service": {
-                                        "additionalProperties": {},
-                                        "properties": {
-                                            "additionalServices": {
-                                                "anyOf": [
-                                                    {
-                                                        "items": {
-                                                            "properties": {
-                                                                "enabled": {
-                                                                    "type": [
-                                                                        "boolean",
-                                                                        "null"
-                                                                    ]
-                                                                }
-                                                            },
-                                                            "type": "object"
-                                                        },
-                                                        "type": "array"
-                                                    },
-                                                    {
-                                                        "additionalProperties": {
-                                                            "properties": {
-                                                                "enabled": {
-                                                                    "type": [
-                                                                        "boolean",
-                                                                        "null"
-                                                                    ]
-                                                                }
-                                                            },
-                                                            "type": "object"
-                                                        },
-                                                        "type": "object"
-                                                    },
-                                                    {
-                                                        "type": "null"
-                                                    }
-                                                ]
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                            {
-                                "additionalProperties": {},
-                                "properties": {
-                                    "service": {
-                                        "additionalProperties": {},
-                                        "properties": {
-                                            "enabled": {
-                                                "type": [
-                                                    "boolean",
-                                                    "null"
-                                                ]
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        ]
-                    }
-                },
-                {
-                    "if": {
-                        "properties": {
-                            "bypass": {
-                                "$ref": "#/definitions/t"
-                            }
-                        },
-                        "required": [
-                            "bypass"
-                        ],
-                        "type": "object"
-                    },
-                    "then": false
-                },
-                {
-                    "if": {
-                        "anyOf": [
-                            {
-                                "not": {
-                                    "properties": {
-                                        "service": {}
-                                    },
-                                    "required": [
-                                        "service"
-                                    ],
-                                    "type": "object"
-                                }
-                            },
-                            {
-                                "properties": {
-                                    "service": {
-                                        "enum": [
-                                            null
-                                        ]
-                                    }
-                                },
-                                "required": [
-                                    "service"
-                                ],
-                                "type": "object"
-                            }
-                        ]
-                    },
-                    "then": false
-                }
-            ],
-            "properties": {
-                "bypass": {},
-                "count": {},
-                "global": {},
-                "service": {
-                    "additionalProperties": {},
-                    "properties": {
-                        "additionalServices": {},
-                        "enabled": {}
-                    },
-                    "type": "object"
-                }
-            },
-            "type": "object"
-        }),
-    );
+    // Helm 4.2.3 verdicts
+    // (transfer/helm-receipts/testfix/overlay_wildcard_conjunct_keeps_the_root_switch_rejection/).
     for (overrides, accepted) in [
         (serde_json::json!({}), true),
         (serde_json::json!({ "bypass": true }), false),
         (serde_json::json!({ "bypass": true, "count": 0 }), false),
+        (serde_json::json!({ "service": { "enabled": true } }), false),
+        (
+            serde_json::json!({ "service": { "additionalServices": { "x": { "enabled": true } } } }),
+            false,
+        ),
+        (
+            serde_json::json!({ "service": { "enabled": true }, "count": 0 }),
+            true,
+        ),
+        (
+            serde_json::json!({ "service": { "additionalServices": { "default": { "enabled": true } } } }),
+            true,
+        ),
     ] {
         let instance = composed_instance(values_yaml, overrides);
         sim_assert_eq!(

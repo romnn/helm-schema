@@ -1,0 +1,14 @@
+# Helm receipt: kid-yes-global-no-tag-false
+test: helm-schema::public_surface analysis_session_explains_values_path
+case: coalesced document {"kid": {"enabled": "yes"}, "global": {"kidEnabled": "no"}, "tags": {"observability": false}}; test verdict (dependency renders) = False
+chart: target/tmp/testfix/charts/analysis_session_explains_values_path/chart (copied to transfer/helm-receipts/testfix/analysis_session_explains_values_path/charts/kidcond)
+command: helm template audit <chart> -f kid-yes-global-no-tag-false.yaml --kube-version 1.29.0   (helm v4.2.3: /Users/roman/.local/share/mise/installs/helm/4.2.3/darwin-arm64/helm)
+values file kid-yes-global-no-tag-false.yaml:
+{"kid": {"enabled": "yes"}, "global": {"kidEnabled": "no"}, "tags": {"observability": false}}
+helm exit code: 0
+stderr:
+level=WARN msg="returned non-bool value" path=kid.enabled chart=kid
+render excerpt:
+(no line matches name: demo)
+kid dependency renders: False
+agree: True

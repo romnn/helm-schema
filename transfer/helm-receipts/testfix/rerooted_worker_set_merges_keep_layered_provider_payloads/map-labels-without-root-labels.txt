@@ -1,0 +1,14 @@
+# Helm receipt (plain helm template, Helm v4.2.3): map-labels-without-root-labels
+note: old fixture values (no root labels): mustMerge .Values.workers.labels .Values.labels aborts on the nil root operand
+command: helm template testfix transfer/helm-receipts/testfix/rerooted_worker_set_merges_keep_layered_provider_payloads/charts/map-labels-without-root-labels -f transfer/helm-receipts/testfix/rerooted_worker_set_merges_keep_layered_provider_payloads/map-labels-without-root-labels.values.yaml --kube-version 1.29.0 --skip-schema-validation
+values (transfer/helm-receipts/testfix/rerooted_worker_set_merges_keep_layered_provider_payloads/map-labels-without-root-labels.values.yaml):
+{"workers": {"celery": {"sets": [{"name": "heavy", "labels": {"tier": "heavy"}}]}}}
+exit code: 1
+stderr:
+Error: audit/templates/main.yaml:22:46
+  executing "audit/templates/main.yaml" at <.Values.labels>:
+    wrong type for value; expected map[string]interface {}; got interface {}
+
+Use --debug flag to render out invalid YAML
+stdout (first 40 lines):
+

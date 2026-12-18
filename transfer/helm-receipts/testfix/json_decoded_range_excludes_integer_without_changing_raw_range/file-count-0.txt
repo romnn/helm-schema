@@ -1,0 +1,14 @@
+# Helm receipt (plain helm template, Helm v4.2.3): file-count-0
+note: -f count: 0 delivers a float64, which range cannot iterate (F5 transport residual)
+command: helm template testfix transfer/helm-receipts/testfix/json_decoded_range_excludes_integer_without_changing_raw_range/charts/json_decoded_range-raw-configmap --kube-version 1.29.0 --skip-schema-validation -f target/tmp/testfix/specs-me/count-0.yaml
+values file target/tmp/testfix/specs-me/count-0.yaml:
+count: 0
+exit code: 1
+stderr:
+Error: testfix/templates/src.yaml:6:23
+  executing "testfix/templates/src.yaml" at <.Values.count>:
+    range can't iterate over 0
+
+Use --debug flag to render out invalid YAML
+stdout (first 40 lines):
+

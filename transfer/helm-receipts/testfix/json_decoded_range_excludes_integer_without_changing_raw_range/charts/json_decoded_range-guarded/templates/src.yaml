@@ -1,0 +1,6 @@
+{{- include "normalize" . }}
+{{- if .Values.enabled }}
+{{- range .Values.extraResources }}
+{{ . | toYaml }}
+{{- end }}
+{{- end }}

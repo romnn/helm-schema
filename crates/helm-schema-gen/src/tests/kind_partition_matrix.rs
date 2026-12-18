@@ -504,16 +504,21 @@ fn self_kind_dispatch_keeps_complement_kinds_open() {
 /// being rejected as non-strings.
 #[test]
 fn type_of_dispatch_keeps_serialized_arm_structured() {
+    // The helper body keeps vault's own indentation (`affinity:` at column 6,
+    // matching the `{{ template }}` splice column), so both arms render
+    // parseable YAML, and the Deployment carries its required selector, so the
+    // chart default renders a valid manifest (Helm 4.2.3,
+    // transfer/helm-receipts/testfix/type_of_dispatch_keeps_serialized_arm_structured/).
     let helpers = indoc! {r#"
         {{- define "test.affinity" -}}
           {{- if .Values.affinity }}
-      affinity:
-        {{ $tp := typeOf .Values.affinity }}
-        {{- if eq $tp "string" }}
-          {{- tpl .Values.affinity . | nindent 8 | trim }}
-        {{- else }}
-          {{- toYaml .Values.affinity | nindent 8 }}
-        {{- end }}
+              affinity:
+                {{ $tp := typeOf .Values.affinity }}
+                {{- if eq $tp "string" }}
+                  {{- tpl .Values.affinity . | nindent 8 | trim }}
+                {{- else }}
+                  {{- toYaml .Values.affinity | nindent 8 }}
+                {{- end }}
           {{- end }}
         {{- end -}}
     "#};
@@ -523,11 +528,18 @@ fn type_of_dispatch_keeps_serialized_arm_structured() {
         metadata:
           name: test
         spec:
+          selector:
+            matchLabels:
+              app: test
           template:
+            metadata:
+              labels:
+                app: test
             spec:
               {{ template "test.affinity" . }}
               containers:
                 - name: main
+                  image: busybox
     "#};
     let signals = schema_signals_for(parse_ir_with_helpers(src, helpers));
     assert!(

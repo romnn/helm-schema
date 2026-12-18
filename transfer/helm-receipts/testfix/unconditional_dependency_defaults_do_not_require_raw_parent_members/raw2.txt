@@ -1,0 +1,17 @@
+# Helm receipt: raw2
+test: helm-schema-cli::uncoalesced_root_document unconditional_dependency_defaults_do_not_require_raw_parent_members
+case: kid.enableServiceLinks=false
+chart: /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/charts/unconditional_dependency_defaults_do_not_require_raw_parent_members/chart (copied to transfer/helm-receipts/testfix/unconditional_dependency_defaults_do_not_require_raw_parent_members/charts/chart)
+oracle: cell_matrix (pinned Helm v4.2.3 `helm template` of the prepared chart with -f <values>, --kube-version 1.29.0, --skip-schema-validation; shipped values.schema.json and templates/tests removed; rendered manifests validated offline against Kubernetes v1.29.0 standalone-strict + pinned CRD catalog)
+command: /Volumes/T9/dev/round8-r3b-testfix/target/lane/debug/cell_matrix --cells /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/unconditional_dependency_defaults_do_not_require_raw_parent_members/cells.tsv --bin dummy=/Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/accept_all.sh@461f584d00000000000000000000000000000000 --helm /Users/roman/.local/share/mise/installs/helm/4.2.3/darwin-arm64/helm --helmsweep /Volumes/T9/dev/round8-r3b-testfix/target/lane/helmsweep --out /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/unconditional_dependency_defaults_do_not_require_raw_parent_members/out --scratch /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/unconditional_dependency_defaults_do_not_require_raw_parent_members/scratch --timeout 900
+values file (chart/values/raw2.yaml):
+{"kid": {"flag": true, "enableServiceLinks": false}}
+helm exit code: 0
+helm class: pass
+helm abort: -
+k8s verdict (whole render): valid
+k8s violations new relative to the chart defaults render:
+  (none)
+helm-side verdict: accept
+test wants: accept
+agree: True

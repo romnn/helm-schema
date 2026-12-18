@@ -1380,8 +1380,9 @@ fn bitnami_redis_helper_preimages_follow_the_rendered_yaml_kinds() -> eyre::Resu
 
 /// The master and headless Services consume the master service settings
 /// through the Bitnami helper layer. Provider typing must survive that
-/// projection, while a zero master count and Sentinel's alternate headless
-/// port keep the corresponding payloads dormant.
+/// projection, while a zero master count keeps the master Service payloads
+/// dormant and Sentinel's alternate headless port keeps the redis port
+/// dormant.
 #[test]
 fn bitnami_redis_master_services_keep_provider_contracts() -> eyre::Result<()> {
     assert_chart_cases(
@@ -1419,12 +1420,20 @@ fn bitnami_redis_master_services_keep_provider_contracts() -> eyre::Result<()> {
                 json!({ "master": {
                     "count": 0,
                     "service": {
-                        "ports": { "redis": "oops" },
                         "externalIPs": [7],
                         "sessionAffinity": "ClientIP",
                         "sessionAffinityConfig": { "bogus": 7 },
                     },
                 } }),
+            ),
+            // templates/headless-svc.yaml renders `master.service.ports.redis`
+            // whatever the master count, so the port still reaches a Service
+            // (Helm 4.2.3 with strict Kubernetes v1.29,
+            // transfer/helm-receipts/testfix/bitnami_redis_master_services_keep_provider_contracts/bitnami-redis-05.txt).
+            SemanticCase::rejected(
+                "a zero master count still renders the headless Service port",
+                "/master/service/ports/redis",
+                json!({ "master": { "count": 0, "service": { "ports": { "redis": "oops" } } } }),
             ),
             SemanticCase::accepted(
                 "Sentinel selects its own headless port",
@@ -2959,7 +2968,15 @@ fn velero_schedule_members_carry_the_crd_member_schema() -> eyre::Result<()> {
             ),
             SemanticCase::accepted(
                 "Boolean paused on a ranged member",
-                json!({ "schedules": { "audit": { "schedule": "0 0 * * *", "paused": true } } }),
+                // The Schedule CRD requires `spec.template`, and `with` skips an empty one
+                // (Helm 4.2.3 with the pinned CRD,
+                // transfer/helm-receipts/testfix/velero_schedule_members_carry_the_crd_member_schema/velero-01.txt,
+                // velero-02.txt, velero-06.txt).
+                json!({ "schedules": { "audit": {
+                    "schedule": "0 0 * * *",
+                    "paused": true,
+                    "template": { "ttl": "240h0m0s" },
+                } } }),
             ),
             SemanticCase::rejected(
                 "invalid hook onError enum",
@@ -3430,8 +3447,9 @@ fn external_secrets_pdb_header_member_requires_an_object_host() -> eyre::Result<
 /// `OpenShift` adaptation runs (`adaptSecurityContext` "force", or "auto" on
 /// a detected `OpenShift` cluster). The removed keys' provider typing binds
 /// exactly where the omit certainly does not run — `adaptSecurityContext:
-/// disabled` with a live render gate — while "force" and the
-/// cluster-dependent "auto" accept any value there. Keys the omit never
+/// disabled` with a live render gate — while "force" accepts any value
+/// there. "auto" depends on the cluster's capabilities; under the pinned
+/// oracle it keeps the key. Keys the omit never
 /// touches keep their typing in every mode. Each polarity reproduces
 /// under `helm template --skip-schema-validation` + kubeconform.
 #[test]
@@ -3446,8 +3464,14 @@ fn external_secrets_omitted_security_context_keys_scope_their_typing() -> eyre::
                     "securityContext": { "runAsUser": "audit" },
                 }),
             ),
-            SemanticCase::accepted(
-                "auto mode is cluster-dependent, so the key stays open",
+            // Capability-dependent: auto mode drops the key only when
+            // `.Capabilities` serves `security.openshift.io/v1`. The pinned
+            // oracle has no such API, so the string renders and Kubernetes
+            // v1.29 rejects it; on OpenShift the same values would render
+            // (Helm 4.2.3, transfer/helm-receipts/testfix/external_secrets_omitted_security_context_keys_scope_their_typing/external-secrets-01.txt).
+            SemanticCase::rejected(
+                "auto mode without the OpenShift API keeps the key on the rendered Deployment",
+                "/securityContext/runAsUser",
                 json!({ "securityContext": { "runAsUser": "audit" } }),
             ),
             SemanticCase::rejected(
@@ -3557,8 +3581,10 @@ fn external_secrets_deleted_render_mode_selects_the_default_literal_arm() -> eyr
 /// oauth2-proxy's `deprecation.yaml` aborts rendering when a legacy
 /// `ingress.extraPaths[].backend.serviceName`/`servicePort` is set while
 /// the capability helper resolves the `networking.k8s.io/v1` Ingress api.
-/// With `kubeVersion` pinned at or above 1.19 the abort is certain; the
-/// old api keeps the legacy format, and without a chart override the
+/// With `kubeVersion` pinned at or above 1.19 the abort is certain. The
+/// old api keeps the legacy format, but Kubernetes v1.29 no longer serves
+/// it, and without the deprecation check the legacy item is an invalid v1
+/// path; without a chart override the
 /// configured analysis-policy Kubernetes version selects the stable api.
 /// Each polarity reproduces under `helm template`.
 #[test]
@@ -3583,8 +3609,11 @@ fn oauth2_proxy_legacy_extra_paths_abort_under_the_v1_ingress_api() -> eyre::Res
                         { "path": "/*", "backend": { "servicePort": "use-annotation" } }
                     ] } }),
             ),
-            SemanticCase::accepted(
-                "legacy format renders on the v1beta1 api",
+            // Kubernetes v1.29 no longer serves `networking.k8s.io/v1beta1`
+            // Ingress (Helm 4.2.3 with strict Kubernetes v1.29,
+            // transfer/helm-receipts/testfix/oauth2_proxy_legacy_extra_paths_abort_under_the_v1_ingress_api/oauth2-proxy-02.txt).
+            SemanticCase::rejected_by_override(
+                "legacy format renders an unserved v1beta1 Ingress",
                 json!({ "kubeVersion": "1.18.0", "ingress": { "enabled": true,
                     "hosts": ["h.example"], "extraPaths": [
                         { "path": "/*", "backend": { "serviceName": "ssl-redirect",
@@ -3608,8 +3637,13 @@ fn oauth2_proxy_legacy_extra_paths_abort_under_the_v1_ingress_api() -> eyre::Res
                         { "path": "/*", "backend": { "serviceName": "ssl-redirect" } }
                     ] } }),
             ),
-            SemanticCase::accepted(
-                "checkDeprecation disabled tolerates the legacy format",
+            // Without the abort, the legacy item renders into a v1 Ingress path
+            // without `pathType` and with `backend.serviceName`, which strict
+            // Kubernetes v1.29 rejects (Helm 4.2.3,
+            // transfer/helm-receipts/testfix/oauth2_proxy_legacy_extra_paths_abort_under_the_v1_ingress_api/oauth2-proxy-05.txt).
+            SemanticCase::rejected(
+                "checkDeprecation disabled renders an invalid v1 Ingress path",
+                "/ingress/extraPaths",
                 json!({ "checkDeprecation": false, "kubeVersion": "1.30.0",
                     "ingress": { "enabled": true, "hosts": ["h.example"],
                         "extraPaths": [
@@ -4837,14 +4871,20 @@ fn unquoted_slots_reject_token_breaking_sources() -> eyre::Result<()> {
                     "cloudProvider": "magnum",
                     "magnumClusterName": "x: y",
                     "autoDiscovery": { "namespace": "default" },
+                    "cloudConfigPath": "/etc/kubernetes/cloud-config",
                 }),
             ),
+            // The magnum branch mounts `cloudConfigPath` as a hostPath volume;
+            // the empty default renders a null `mountPath` and `path` that
+            // Kubernetes v1.29 rejects (Helm 4.2.3,
+            // transfer/helm-receipts/testfix/unquoted_slots_reject_token_breaking_sources/cluster-autoscaler-07.txt, cluster-autoscaler-08.txt).
             SemanticCase::accepted(
                 "a plain magnum cluster name renders a string command item",
                 json!({
                     "cloudProvider": "magnum",
                     "magnumClusterName": "prod",
                     "autoDiscovery": { "namespace": "default" },
+                    "cloudConfigPath": "/etc/kubernetes/cloud-config",
                 }),
             ),
         ],
@@ -4857,10 +4897,12 @@ fn unquoted_slots_reject_token_breaking_sources() -> eyre::Result<()> {
 /// construction: promtail's `_pod.tpl` splices each `extraContainers` key
 /// into a container `name:` slot and grafana's splices `envFromSecret`
 /// through `tpl`, and helm aborts on both. A block scalar whose entry key
-/// names a YAML document is the other: jenkins' `jcasc-default-config.yaml`
-/// keeps rendering a `kubeconform`-valid config map whose embedded `JCasC`
-/// document no longer parses once an `agent.annotations` key breaks its
-/// plain token — the fact the manifest itself can never state.
+/// names a YAML document is not one: jenkins' `jcasc-default-config.yaml`
+/// renders a valid config map whatever its embedded `JCasC` text holds, and
+/// neither Helm nor Kubernetes parses that text, so an `agent.annotations`
+/// key that breaks its plain token still renders (Helm 4.2.3 with strict
+/// Kubernetes v1.29,
+/// transfer/helm-receipts/testfix/helper_body_slots_bind_the_document_their_caller_renders/jenkins-04.txt).
 #[test]
 fn helper_body_slots_bind_the_document_their_caller_renders() -> eyre::Result<()> {
     assert_chart_cases(
@@ -4894,9 +4936,8 @@ fn helper_body_slots_bind_the_document_their_caller_renders() -> eyre::Result<()
     assert_chart_cases(
         "jenkins",
         vec![
-            SemanticCase::rejected(
-                "a JCasC annotation key holding `: ` breaks the embedded document",
-                "/agent/annotations",
+            SemanticCase::accepted(
+                "a JCasC annotation key holding `: ` renders an opaque config map string",
                 json!({ "agent": { "annotations": { "a: b": "x" } } }),
             ),
             SemanticCase::accepted(

@@ -229,8 +229,7 @@ fn merge_overwrite_reverses_layer_precedence() {
 /// (`metadata.annotations`). The empty literal destination drops out of
 /// the layer order, `if $merged` decodes to the layers' disjunction, the
 /// TOP layer types its members under its own truthiness, and the shadowed
-/// layer types only where the top layer is Helm-empty — the per-key
-/// correlation over dynamic names stays open (documented F93 bound).
+/// layer's member renders wherever the top layer lacks that key.
 #[test]
 fn fresh_dict_merge_layers_type_dynamic_members_with_shadow_refinement() {
     let src = indoc! {r#"
@@ -279,14 +278,16 @@ fn fresh_dict_merge_layers_type_dynamic_members_with_shadow_refinement() {
             }),
             true,
         ),
-        // A numeric group member beside an unrelated-key rule map abstains
-        // (documented widening: per-key correlation over dynamic names).
+        // An unrelated rule key leaves the group's numeric member unshadowed:
+        // Helm 4.2.3 renders the annotation `foo: 7` and Kubernetes v1.29
+        // rejects it (transfer/helm-receipts/testfix/
+        // fresh_dict_merge_layers_type_dynamic_members_with_shadow_refinement/c5.txt).
         (
             serde_json::json!({
                 "additionalRuleGroupAnnotations": { "mygroup": { "foo": 7 } },
                 "additionalRuleAnnotations": { "MyAlert": { "bar": "x" } }
             }),
-            true,
+            false,
         ),
     ] {
         let instance = composed_instance(values_yaml, overrides);
@@ -623,7 +624,13 @@ fn rerooted_worker_set_merges_keep_layered_provider_payloads() {
           {{- mustMerge .Values.workers.labels .Values.labels | toYaml | nindent 4 }}
         {{- end }}
         spec:
+          selector:
+            matchLabels:
+              app: test
           template:
+            metadata:
+              labels:
+                app: test
             spec:
               securityContext: {{ $securityContext | nindent 8 }}
               containers:
@@ -632,10 +639,16 @@ fn rerooted_worker_set_merges_keep_layered_provider_payloads() {
         {{- end }}
         {{- end }}
     "#};
+    // The Deployment carries its required selector, and root `labels` is
+    // declared, as airflow does: `mustMerge` aborts on an undeclared nil
+    // root operand, so the map-labels case would never render
+    // (transfer/helm-receipts/testfix/rerooted_worker_set_merges_keep_layered_provider_payloads/:
+    // c6.txt renders, map-labels-without-root-labels.txt aborts).
     let values_yaml = indoc! {r#"
         uid: 50000
         gid: 0
         executor: "CeleryExecutor"
+        labels: {}
         securityContext: {}
         securityContexts:
           pod: {}
@@ -818,13 +831,22 @@ fn per_set_merge_layers_bind_without_the_reroot() {
         metadata:
           name: test-{{ $workerSet.name }}
         spec:
+          selector:
+            matchLabels:
+              app: test
           template:
+            metadata:
+              labels:
+                app: test
             spec:
               securityContext: {{ $securityContext | nindent 8 }}
               containers:
                 - name: main
         {{- end }}
     "#};
+    // The Deployment carries its required selector so a rendered set
+    // validates under Kubernetes v1.29 strict
+    // (transfer/helm-receipts/testfix/per_set_merge_layers_bind_without_the_reroot/c1.txt).
     let schema = schema_for_values_yaml(
         parse_ir_with_helpers(src, helpers),
         Some(indoc! {"

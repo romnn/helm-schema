@@ -874,8 +874,10 @@ fn analysis_session_explains_values_path() -> eyre::Result<()> {
     assert!(!explanation.exact_uses.is_empty(), "expected exact uses");
     // Helm 4.2.3 activates the dependency by the first condition that holds a bool; a non-bool or
     // missing condition only warns and falls through, then the tags decide, and the default is
-    // enabled (pkg/chart/v2/util/dependencies.go:50-56, 79-87). With this chart's `, ` spelling the
-    // second condition is never consulted (transfer/probes/t3-dependency-condition.txt).
+    // enabled (pkg/chart/v2/util/dependencies.go:50-56, 79-87). Helm splits the condition on `,`
+    // without trimming each part, so with this chart's `, ` spelling the second condition is the
+    // path ` global.kidEnabled`, read under the literal key ` global`, never under `global`
+    // (Helm 4.2.3, transfer/helm-receipts/testfix/analysis_session_explains_values_path/).
     // A user null is null-deleted to absent, so null never reaches the coalesced document; an
     // absent kid.enabled falls through like a non-bool (`first-null-second-false` renders,
     // `first-null-tag-false` does not).
@@ -897,13 +899,29 @@ fn analysis_session_explains_values_path() -> eyre::Result<()> {
             Guard::AnyOf {
                 alternatives: vec![
                     vec![Guard::Eq {
-                        path: path("tags.observability"),
+                        path: path(" global.kidEnabled"),
                         value: helm_schema_core::GuardValue::Bool(true),
                     }],
-                    vec![Guard::NotTypeIs {
-                        path: path("tags.observability"),
-                        schema_type: "boolean".to_owned(),
-                    }],
+                    vec![
+                        Guard::NotTypeIs {
+                            path: path(" global.kidEnabled"),
+                            schema_type: "boolean".to_owned(),
+                        },
+                        Guard::Eq {
+                            path: path("tags.observability"),
+                            value: helm_schema_core::GuardValue::Bool(true),
+                        },
+                    ],
+                    vec![
+                        Guard::NotTypeIs {
+                            path: path(" global.kidEnabled"),
+                            schema_type: "boolean".to_owned(),
+                        },
+                        Guard::NotTypeIs {
+                            path: path("tags.observability"),
+                            schema_type: "boolean".to_owned(),
+                        },
+                    ],
                 ],
             },
         ]),
@@ -934,6 +952,11 @@ fn analysis_session_explains_values_path() -> eyre::Result<()> {
             ),
             (
                 json!({"kid": {"enabled": "yes"}, "tags": {"observability": "x"}}),
+                true,
+            ),
+            (json!({" global": {"kidEnabled": false}}), false),
+            (
+                json!({" global": {"kidEnabled": true}, "tags": {"observability": false}}),
                 true,
             ),
         ],

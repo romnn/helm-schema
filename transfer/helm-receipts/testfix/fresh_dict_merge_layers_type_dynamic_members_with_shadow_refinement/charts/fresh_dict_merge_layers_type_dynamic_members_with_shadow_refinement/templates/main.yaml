@@ -1,0 +1,11 @@
+{{- $ruleAnnotations := dig "MyAlert" (dict) .Values.additionalRuleAnnotations }}
+{{- $groupAnnotations := default (dict) .Values.additionalRuleGroupAnnotations.mygroup }}
+{{- $additionalAnnotations := mergeOverwrite (dict) $groupAnnotations $ruleAnnotations }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: test
+{{- if $additionalAnnotations }}
+  annotations:
+{{ toYaml $additionalAnnotations | indent 4 }}
+{{- end }}

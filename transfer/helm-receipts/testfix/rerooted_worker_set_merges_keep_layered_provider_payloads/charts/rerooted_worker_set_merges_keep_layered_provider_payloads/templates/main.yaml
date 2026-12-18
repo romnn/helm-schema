@@ -1,0 +1,38 @@
+{{- $globals := deepCopy . -}}
+{{- $filteredCelery := include "removeNilFields" .Values.workers.celery | fromYaml -}}
+{{- $mergedWorkers := include "workersMergeValues" (list .Values.workers $filteredCelery "" list) | fromYaml -}}
+{{- $_ := unset $mergedWorkers "celery" -}}
+{{- $workerSets := .Values.workers.celery.sets | default list -}}
+{{- if .Values.workers.celery.enableDefault -}}
+  {{- $workerSets = concat (list (dict "name" "default")) $workerSets -}}
+{{- end -}}
+{{- range $workerSet := $workerSets -}}
+{{- $workers := include "workersMergeValues" (list $mergedWorkers $workerSet "" list) | fromYaml -}}
+{{- $_ := set $globals.Values "workers" $workers -}}
+{{- with $globals -}}
+{{- if or (contains "CeleryExecutor" .Values.executor) (contains "CeleryKubernetesExecutor" .Values.executor) }}
+{{- $securityContext := include "test.podSecurityContext" (list .Values.workers .Values) }}
+---
+apiVersion: apps/v1
+kind: {{ if .Values.workers.persistence.enabled }}StatefulSet{{ else }}Deployment{{ end }}
+metadata:
+  name: test-{{ $workerSet.name }}
+  labels:
+{{- if or .Values.labels .Values.workers.labels }}
+  {{- mustMerge .Values.workers.labels .Values.labels | toYaml | nindent 4 }}
+{{- end }}
+spec:
+  selector:
+    matchLabels:
+      app: test
+  template:
+    metadata:
+      labels:
+        app: test
+    spec:
+      securityContext: {{ $securityContext | nindent 8 }}
+      containers:
+        - name: main
+{{- end }}
+{{- end }}
+{{- end }}

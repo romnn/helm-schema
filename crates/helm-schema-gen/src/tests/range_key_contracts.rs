@@ -141,6 +141,10 @@ fn read_only_range_demands_follow_the_visited_member() -> eyre::Result<()> {
 /// a collection and its member contract retain the complete outer guard.
 /// Dead branches accept unrelated shapes; live branches constrain every
 /// iterable lane after broad fragment/default alternatives are assembled.
+/// The range reads `$.Values.templates`: `with` rebinds dot, so a bare
+/// `.Values.templates` would select `config.Values` and abort on nil for
+/// every live document (transfer/helm-receipts/testfix/
+/// guarded_range_member_string_contract_stays_branch_scoped/dot-rebound.txt).
 #[test]
 #[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): guarded range member string contract stays branch scoped; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn guarded_range_member_string_contract_stays_branch_scoped() {
@@ -152,7 +156,7 @@ fn guarded_range_member_string_contract_stays_branch_scoped() {
         metadata:
           name: test
         data:
-          {{- range $key, $value := .Values.templates }}
+          {{- range $key, $value := $.Values.templates }}
           {{ $key }}: |-
             {{- $value | nindent 4 }}
           {{- end }}
@@ -165,52 +169,9 @@ fn guarded_range_member_string_contract_stays_branch_scoped() {
         templates: {}
     "};
     let schema = schema_for_values_yaml(parse_ir(src), Some(values_yaml));
-    let live_guard = serde_json::json!({
-        "allOf": [helm_truthy_guard("config"), helm_truthy_guard("enabled")]
-    });
-    let mut properties = serde_json::Map::new();
-    properties.insert("config".to_string(), serde_json::json!({}));
-    properties.insert("enabled".to_string(), serde_json::json!({}));
-    properties.insert("templates".to_string(), serde_json::json!({}));
-    let all_of = vec![serde_json::json!({
-        "if": live_guard.clone(),
-        "then": { "allOf": [
-            root_property_schema(
-                "templates",
-                serde_json::json!({
-                    "anyOf": [
-                        { "items": { "type": "string" }, "type": "array" },
-                        {
-                            "additionalProperties": { "type": "string" },
-                            "type": "object",
-                        },
-                        { "type": "null" },
-                    ]
-                }),
-            ),
-            // `{{ $key }}: |-` splices the key raw into an unquoted mapping-key
-            // slot, so a key holding `: ` opens a nested mapping there. A
-            // list's integer indices always render as safe plain tokens.
-            root_property_schema(
-                "templates",
-                serde_json::json!({
-                    "anyOf": [
-                        {
-                            "propertyNames": { "allOf": plain_token_exclusions(true) },
-                            "type": "object",
-                        },
-                        { "type": "array" },
-                        { "type": "null" },
-                    ]
-                }),
-            ),
-        ] },
-    })];
-    sim_assert_eq!(
-        have: &schema,
-        want: &expected_values_schema(properties, all_of, true)
-    );
 
+    // Verdicts from Helm 4.2.3 plus Kubernetes v1.29 strict
+    // (transfer/helm-receipts/testfix/guarded_range_member_string_contract_stays_branch_scoped/).
     for instance in [
         serde_json::json!({ "enabled": false, "config": {}, "templates": "audit" }),
         serde_json::json!({ "enabled": true, "config": {}, "templates": "audit" }),
@@ -226,10 +187,14 @@ fn guarded_range_member_string_contract_stays_branch_scoped() {
         serde_json::json!({ "enabled": true, "config": { "route": "x" }, "templates": "audit" }),
         serde_json::json!({ "enabled": true, "config": { "route": "x" }, "templates": { "audit": 7 } }),
         serde_json::json!({ "enabled": true, "config": { "route": "x" }, "templates": [7] }),
+        // `{{ $key }}: |-` splices the key raw into an unquoted mapping-key
+        // slot, so a key holding `: ` opens a nested mapping there.
+        serde_json::json!({ "enabled": true, "config": { "route": "x" }, "templates": { "a: b": "body" } }),
     ] {
         assert!(
             !schema_accepts_instance(&schema, &instance),
-            "a live non-iterable or non-string member aborts rendering: instance={instance}; schema={schema}"
+            "a live non-iterable or non-string member, or a token-breaking key, aborts rendering: \
+             instance={instance}; schema={schema}"
         );
     }
 }
@@ -357,9 +322,10 @@ fn range_key_string_predicate_constrains_the_array_lane() {
 }
 
 /// A range key used in a non-string argument position does not acquire a
-/// string contract merely because another argument is a string.
+/// string contract merely because another argument is a string. `trunc`'s
+/// width is an int, so an array index renders while a nonempty map sends its
+/// string key there and aborts.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): non string range key operand does not infer a string contract; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn non_string_range_key_operand_does_not_infer_a_string_contract() {
     let src = indoc! {r#"
         apiVersion: v1
@@ -373,26 +339,26 @@ fn non_string_range_key_operand_does_not_infer_a_string_contract() {
             {{- end }}
     "#};
     let schema = schema_for_values_yaml(parse_ir(src), Some("items: []\n"));
-    let mut properties = serde_json::Map::new();
-    properties.insert(
-        "items".to_string(),
-        serde_json::json!({ "type": ["array", "null", "object"] }),
-    );
-    // The unconditional two-variable range still demands an iterable
-    // collection even though the key operand infers no string contract.
-    let all_of = vec![root_property_schema(
-        "items",
-        serde_json::json!({ "type": ["array", "null", "object"] }),
-    )];
-    sim_assert_eq!(
-        have: &schema,
-        want: &expected_values_schema(properties, all_of, false)
-    );
 
-    assert!(
-        schema_accepts_instance(&schema, &serde_json::json!({ "items": ["value"] })),
-        "array indices satisfy trunc's numeric width operand: {schema}"
-    );
+    // Verdicts from Helm 4.2.3 plus Kubernetes v1.29 strict; Helm aborts on
+    // `{"a": "x"}` with "expected int; got string"
+    // (transfer/helm-receipts/testfix/non_string_range_key_operand_does_not_infer_a_string_contract/).
+    for (instance, want) in [
+        (serde_json::json!({ "items": ["value"] }), true),
+        (serde_json::json!({ "items": [7, { "a": 1 }] }), true),
+        (serde_json::json!({ "items": [] }), true),
+        (serde_json::json!({ "items": {} }), true),
+        (serde_json::json!({ "items": null }), true),
+        (serde_json::json!({ "items": { "a": "x" } }), false),
+        (serde_json::json!({ "items": "value" }), false),
+    ] {
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: want,
+            "array indices satisfy trunc's numeric width operand, map keys do not: \
+             instance={instance}; schema={schema}"
+        );
+    }
 }
 
 /// A derived occurrence of a range key must not hide a separate raw string

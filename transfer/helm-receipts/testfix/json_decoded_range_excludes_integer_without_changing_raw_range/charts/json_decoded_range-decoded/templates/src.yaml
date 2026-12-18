@@ -1,0 +1,7 @@
+{{- include "normalize" . }}
+apiVersion: v1
+kind: List
+items:
+{{- range .Values.extraResources }}
+- {{ . | toYaml | nindent 2 }}
+{{- end }}

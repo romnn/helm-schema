@@ -573,10 +573,23 @@ fn helper_built_matchlabels_keeps_name_override_scalar() {
             true,
             "an unselected custom label is discarded",
         ),
+        // Sprig `merge` (mergo) treats an empty-map destination value as empty and
+        // overwrites it with the default name, so Helm 4.2.3 renders a valid selector
+        // (transfer/helm-receipts/testfix/helper_built_matchlabels_keeps_name_override_scalar/).
         (
             serde_json::json!({ "app.kubernetes.io/name": {} }),
+            true,
+            "a selected empty map is overwritten by the default name",
+        ),
+        (
+            serde_json::json!({ "app.kubernetes.io/name": { "a": "b" } }),
             false,
-            "a selected custom label reaches the string-valued sink",
+            "a selected non-empty map reaches the string-valued sink",
+        ),
+        (
+            serde_json::json!({ "app.kubernetes.io/name": 7 }),
+            false,
+            "a selected number reaches the string-valued sink",
         ),
     ] {
         let instance = serde_json::json!({ "podLabels": pod_labels });
@@ -1238,8 +1251,15 @@ fn document_root_member_splices_require_object_items() {
     for (instance, want) in [
         (serde_json::json!({ "extraResources": [true] }), false),
         (serde_json::json!({ "extraResources": ["audit"] }), false),
+        // The accepted object item is a complete manifest: a kind-only item renders a
+        // document without apiVersion, which Kubernetes v1.29 strict rejects (Helm 4.2.3,
+        // transfer/helm-receipts/testfix/document_root_member_splices_require_object_items/).
         (
-            serde_json::json!({ "extraResources": [{ "kind": "ConfigMap" }] }),
+            serde_json::json!({ "extraResources": [{
+                "apiVersion": "v1",
+                "kind": "ConfigMap",
+                "metadata": { "name": "extra" },
+            }] }),
             true,
         ),
         (serde_json::json!({ "extraResources": [null] }), true),
@@ -1279,8 +1299,15 @@ fn decoded_document_root_member_splices_require_object_items() {
     for (instance, want) in [
         (serde_json::json!({ "extraResources": [true] }), false),
         (serde_json::json!({ "extraResources": [["audit"]] }), false),
+        // A complete manifest, as in the direct variant: a kind-only item renders a
+        // document without apiVersion that Kubernetes v1.29 strict rejects (Helm 4.2.3,
+        // transfer/helm-receipts/testfix/decoded_document_root_member_splices_require_object_items/).
         (
-            serde_json::json!({ "extraResources": [{ "kind": "ConfigMap" }] }),
+            serde_json::json!({ "extraResources": [{
+                "apiVersion": "v1",
+                "kind": "ConfigMap",
+                "metadata": { "name": "extra" },
+            }] }),
             true,
         ),
         (serde_json::json!({ "extraResources": [null] }), true),

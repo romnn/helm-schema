@@ -1,0 +1,12 @@
+# Helm receipt (plain helm template, Helm v4.2.3): webhook-deleted-set
+note: --set kid.webhook=null: same deletion, same nil-pointer abort
+command: helm template testfix transfer/helm-receipts/testfix/webhook_defaults_keep_independent_lint_presence_guards/charts/chart --kube-version 1.29.0 --skip-schema-validation --set kid.webhook=null
+exit code: 1
+stderr:
+Error: lintroot/charts/kid/templates/cm.yaml:16:32
+  executing "lintroot/charts/kid/templates/cm.yaml" at <.Values.webhook.enableServiceLinks>:
+    nil pointer evaluating interface {}.enableServiceLinks
+
+Use --debug flag to render out invalid YAML
+stdout (first 40 lines):
+

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: casc
+data:
+  jcasc-default-config.yaml: |-
+    {{- include "chart.casc.defaults" . | nindent 4 }}

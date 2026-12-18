@@ -1,7 +1,7 @@
 //! Comparison operands decode through one canonical provenance whatever
 //! their spelling: a piped cast is the call it abbreviates, an ordering
 //! comparison keeps its sound subset inside a disjunction, and a length
-//! bound to a local keeps the character-count subset of its subject.
+//! bound to a local lowers like the call it abbreviates.
 
 use super::*;
 use indoc::formatdoc;
@@ -225,8 +225,10 @@ fn defaulted_int_cast_region_claims_only_truthy_inputs() {
 }
 
 /// trino's worker region `or .Values.server.keda.enabled (gt (int
-/// .Values.server.workers) 0)`: the ordering disjunct keeps its raw-integer
-/// subset beside the exact truthy disjunct instead of being dropped.
+/// .Values.server.workers) 0)`: the ordering disjunct keeps its subset
+/// beside the exact truthy disjunct instead of being dropped. Sprig's `int`
+/// truncates floats and casts `true` to 1, so 1.5 and `true` enter the
+/// region while 0.5 stays outside.
 #[test]
 #[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): ordering comparison keeps its subset inside or; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn ordering_comparison_keeps_its_subset_inside_or() {
@@ -237,86 +239,8 @@ fn ordering_comparison_keeps_its_subset_inside_or() {
             count: 0
         "},
     );
-    sim_assert_eq!(
-        have: schema.clone(),
-        want: serde_json::json!({
-            "definitions": {
-                "t": {
-                    "anyOf": [
-                        {
-                            "const": true
-                        },
-                        {
-                            "not": {
-                                "const": 0
-                            },
-                            "type": "number"
-                        },
-                        {
-                            "minLength": 1,
-                            "type": "string"
-                        },
-                        {
-                            "minItems": 1,
-                            "type": "array"
-                        },
-                        {
-                            "minProperties": 1,
-                            "type": "object"
-                        }
-                    ]
-                }
-            },
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "additionalProperties": false,
-            "allOf": [
-                {
-                    "if": {
-                        "anyOf": [
-                            {
-                                "properties": {
-                                    "enabled": {
-                                        "$ref": "#/definitions/t"
-                                    }
-                                },
-                                "required": [
-                                    "enabled"
-                                ],
-                                "type": "object"
-                            },
-                            {
-                                "properties": {
-                                    "count": {
-                                        "anyOf": [
-                                            {
-                                                "exclusiveMinimum": 0,
-                                                "type": "integer"
-                                            },
-                                            {
-                                                "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-                                                "type": "string"
-                                            }
-                                        ]
-                                    }
-                                },
-                                "required": [
-                                    "count"
-                                ],
-                                "type": "object"
-                            }
-                        ]
-                    },
-                    "then": false
-                }
-            ],
-            "properties": {
-                "count": {},
-                "enabled": {},
-                "global": {}
-            },
-            "type": "object"
-        }),
-    );
+    // Helm 4.2.3 verdicts
+    // (transfer/helm-receipts/testfix/ordering_comparison_keeps_its_subset_inside_or/).
     assert_verdicts(
         &schema,
         &[
@@ -324,21 +248,21 @@ fn ordering_comparison_keeps_its_subset_inside_or() {
             (serde_json::json!({ "enabled": false, "count": "3" }), false),
             (serde_json::json!({ "enabled": true, "count": 0 }), false),
             (serde_json::json!({ "enabled": false, "count": 0 }), true),
+            (serde_json::json!({ "enabled": false, "count": 1.5 }), false),
+            (
+                serde_json::json!({ "enabled": false, "count": true }),
+                false,
+            ),
+            (serde_json::json!({ "enabled": false, "count": 0.5 }), true),
         ],
     );
 }
 
 /// datadog's `$length := len $clusterName` / `gt $length 80`: the local
 /// carries the evaluated length provenance, so it lowers exactly like the
-/// call and pipeline spellings. Go counts BYTES while the pattern counts
-/// characters: more than 8 characters certainly exceeds 8 bytes, but a
-/// shorter multibyte string that exceeds the byte bound stays accepted —
-/// the subset never claims the exact byte condition.
+/// call and pipeline spellings. Go's `len` counts the BYTES of a string and
+/// the items of a list or map, and aborts on null, numbers and booleans.
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the full expected schema and its byte-versus-character verdicts read as one fixture"
-)]
 #[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): bound local length keeps the character count subset; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn bound_local_length_keeps_the_character_count_subset() {
     let call = fail_gate_schema("gt (len .Values.name) 8", "name: short\n");
@@ -352,103 +276,44 @@ fn bound_local_length_keeps_the_character_count_subset() {
     let local = schema_for_values_yaml(parse_ir(local_src), Some("name: short\n"));
     sim_assert_eq!(have: piped, want: call.clone());
     sim_assert_eq!(have: local.clone(), want: call);
-    sim_assert_eq!(
-        have: local.clone(),
-        want: serde_json::json!({
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "additionalProperties": false,
-            "allOf": [
-                {
-                    "additionalProperties": {},
-                    "properties": {
-                        "name": {
-                            "not": {
-                                "type": "boolean"
-                            }
-                        }
-                    }
-                },
-                {
-                    "additionalProperties": {},
-                    "properties": {
-                        "name": {
-                            "not": {
-                                "type": "integer"
-                            }
-                        }
-                    }
-                },
-                {
-                    "additionalProperties": {},
-                    "properties": {
-                        "name": {
-                            "not": {
-                                "type": "number"
-                            }
-                        }
-                    }
-                },
-                {
-                    "if": {
-                        "anyOf": [
-                            {
-                                "not": {
-                                    "properties": {
-                                        "name": {}
-                                    },
-                                    "required": [
-                                        "name"
-                                    ],
-                                    "type": "object"
-                                }
-                            },
-                            {
-                                "properties": {
-                                    "name": {
-                                        "enum": [
-                                            null
-                                        ]
-                                    }
-                                },
-                                "required": [
-                                    "name"
-                                ],
-                                "type": "object"
-                            }
-                        ]
-                    },
-                    "then": false
-                },
-                {
-                    "if": {
-                        "properties": {
-                            "name": {
-                                "pattern": "^[\\s\\S]{9,}$",
-                                "type": "string"
-                            }
-                        },
-                        "required": [
-                            "name"
-                        ],
-                        "type": "object"
-                    },
-                    "then": false
-                }
-            ],
-            "properties": {
-                "global": {},
-                "name": {}
-            },
-            "type": "object"
-        }),
-    );
+    // Helm 4.2.3 verdicts for all three spellings
+    // (transfer/helm-receipts/testfix/bound_local_length_keeps_the_character_count_subset/).
     assert_verdicts(
         &local,
         &[
             (serde_json::json!({ "name": "123456789" }), false),
             (serde_json::json!({ "name": "ééééééééé" }), false),
             (serde_json::json!({ "name": "12345678" }), true),
-            (serde_json::json!({ "name": "éééééééé" }), true),
+            // 8 characters, 16 bytes.
+            (serde_json::json!({ "name": "éééééééé" }), false),
+            // 4 characters, 8 bytes.
+            (serde_json::json!({ "name": "éééé" }), true),
+            (
+                serde_json::json!({ "name": [0, 1, 2, 3, 4, 5, 6, 7, 8] }),
+                false,
+            ),
+            (
+                serde_json::json!({ "name": [0, 1, 2, 3, 4, 5, 6, 7] }),
+                true,
+            ),
+            (
+                serde_json::json!({ "name": {
+                    "k0": 0, "k1": 1, "k2": 2, "k3": 3, "k4": 4,
+                    "k5": 5, "k6": 6, "k7": 7, "k8": 8,
+                } }),
+                false,
+            ),
+            (
+                serde_json::json!({ "name": {
+                    "k0": 0, "k1": 1, "k2": 2, "k3": 3,
+                    "k4": 4, "k5": 5, "k6": 6, "k7": 7,
+                } }),
+                true,
+            ),
+            (serde_json::json!({}), false),
+            (serde_json::json!({ "name": null }), false),
+            (serde_json::json!({ "name": 5 }), false),
+            (serde_json::json!({ "name": true }), false),
         ],
     );
 }

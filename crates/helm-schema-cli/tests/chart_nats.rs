@@ -76,9 +76,9 @@ fn nats_tpl_yaml_sentinels_stay_nested_and_do_not_seed_root_properties() -> eyre
 /// `$tplYaml` program whose decoded kind cannot inhabit the node rejects
 /// (an extraResources item must decode to a mapping), and a
 /// `$tplYamlSpread` program can only spread a slice onto a slice or a map
-/// onto a map — a scalar result always aborts, and the values root
-/// refuses the spread wrapper outright. Every polarity below reproduces
-/// under `helm template` on the vendored chart.
+/// onto a map — a scalar result always aborts, and a values root that is
+/// itself a wrapper aborts before the engine runs. Every polarity below
+/// reproduces under `helm template` on the vendored chart.
 #[test]
 fn nats_wrapper_results_must_be_compatible_with_their_sinks() -> eyre::Result<()> {
     let schema = helm_schema_test_support::consume(ArtifactId::Chart(ChartId::Nats))?;
@@ -103,8 +103,16 @@ fn nats_wrapper_results_must_be_compatible_with_their_sinks() -> eyre::Result<()
             serde_json::json!({ "extraResources": [{ "$tplYaml": "[a]" }] }),
             false,
         ),
+        // `{{ .Values.global }}` prints the Go map string `map[...]`, which decodes as a
+        // string and aborts like any scalar; a program rendering a mapping is substituted
+        // (Helm 4.2.3, transfer/helm-receipts/testfix/nats_wrapper_results_must_be_compatible_with_their_sinks/nats-04.txt, nats-05.txt).
         (
             serde_json::json!({ "extraResources": [{ "$tplYaml": "{{ .Values.global }}" }] }),
+            false,
+        ),
+        (
+            serde_json::json!({ "extraResources": [{ "$tplYaml":
+                "{apiVersion: v1, kind: ConfigMap, metadata: {name: x}}" }] }),
             true,
         ),
         // tpl aborts on a non-string program even where objects are
@@ -154,16 +162,18 @@ fn nats_wrapper_results_must_be_compatible_with_their_sinks() -> eyre::Result<()
         );
     }
 
-    // The engine refuses to spread at the recursion root, so the values
-    // document itself must not be a singleton spread wrapper; the replace
-    // wrapper stays legal there.
+    // A values document that is a singleton wrapper deletes every declared
+    // key, and `nats.defaultValues` sets `.config.jetstream.fileStore.pvc.name`
+    // and its siblings before the engine runs, so both wrappers abort with a
+    // nil pointer at the root (Helm 4.2.3,
+    // transfer/helm-receipts/testfix/nats_wrapper_results_must_be_compatible_with_their_sinks/nats-13.txt, nats-14.txt).
     assert!(
         !validator.is_valid(&serde_json::json!({ "$tplYamlSpread": "a: 1" })),
         "a singleton spread wrapper at the values root aborts rendering"
     );
     assert!(
-        validator.is_valid(&serde_json::json!({ "$tplYaml": "a: 1" })),
-        "a singleton replace wrapper at the values root is substituted"
+        !validator.is_valid(&serde_json::json!({ "$tplYaml": "a: 1" })),
+        "a singleton replace wrapper at the values root aborts rendering"
     );
 
     Ok(())
@@ -244,10 +254,19 @@ fn nats_jsonpatch_ops_bind_through_the_helper_range() -> eyre::Result<()> {
             false,
         ),
         // The wrapper-item lane stays open: the engine replaces the
-        // sentinel item before jsonpatch ranges the list.
+        // sentinel item before jsonpatch ranges the list. The program is
+        // YAML, so its bare `y` would decode as a boolean label value that
+        // the Service rejects; `z` stays a string (Helm 4.2.3,
+        // transfer/helm-receipts/testfix/nats_jsonpatch_ops_bind_through_the_helper_range/nats-04.txt, nats-05.txt).
         (
             serde_json::json!({ "service": { "patch": [
                 { "$tplYamlSpread": "- {op: add, path: /metadata/labels/x, value: y}" }
+            ] } }),
+            false,
+        ),
+        (
+            serde_json::json!({ "service": { "patch": [
+                { "$tplYamlSpread": "- {op: add, path: /metadata/labels/x, value: z}" }
             ] } }),
             true,
         ),
@@ -264,7 +283,10 @@ fn nats_jsonpatch_ops_bind_through_the_helper_range() -> eyre::Result<()> {
 /// The jsonpatch engine's per-op requirements bind through the helper
 /// range: `copy`/`move` without `from` and `add`/`replace`/`test` without
 /// `value` abort every render, while complete patches of each op render —
-/// all polarities verified under `helm template` on the vendored chart.
+/// all polarities verified under `helm template` on the vendored chart. The
+/// copy and move targets are Service fields, so the complete patches render
+/// a valid Service (Helm 4.2.3 with strict Kubernetes v1.29,
+/// transfer/helm-receipts/testfix/nats_jsonpatch_per_op_requirements_bind_through_the_helper_range/).
 #[test]
 #[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): nats jsonpatch per op requirements bind through the helper range; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn nats_jsonpatch_per_op_requirements_bind_through_the_helper_range() -> eyre::Result<()> {
@@ -272,11 +294,11 @@ fn nats_jsonpatch_per_op_requirements_bind_through_the_helper_range() -> eyre::R
     let validator = jsonschema::validator_for(&schema).expect("schema validator");
     for (patch, want) in [
         (
-            serde_json::json!({ "op": "copy", "path": "/spec/selector2", "from": "/spec/selector" }),
+            serde_json::json!({ "op": "copy", "path": "/metadata/annotations", "from": "/spec/selector" }),
             true,
         ),
         (
-            serde_json::json!({ "op": "move", "path": "/spec/selector2", "from": "/spec/selector" }),
+            serde_json::json!({ "op": "move", "path": "/metadata/annotations", "from": "/spec/selector" }),
             true,
         ),
         (
@@ -288,11 +310,11 @@ fn nats_jsonpatch_per_op_requirements_bind_through_the_helper_range() -> eyre::R
             true,
         ),
         (
-            serde_json::json!({ "op": "copy", "path": "/spec/selector2" }),
+            serde_json::json!({ "op": "copy", "path": "/metadata/annotations" }),
             false,
         ),
         (
-            serde_json::json!({ "op": "move", "path": "/spec/selector2" }),
+            serde_json::json!({ "op": "move", "path": "/metadata/annotations" }),
             false,
         ),
         (

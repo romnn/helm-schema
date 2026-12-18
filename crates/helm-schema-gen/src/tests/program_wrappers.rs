@@ -141,11 +141,11 @@ const SPREAD_ENGINE_SRC: &str = indoc! {r#"
 /// parent map rejects; dynamic programs stay open.
 ///
 /// Every verdict is adjudicated with Helm 4.2.3 and the `ConfigMap` destination
-/// schema over the coalesced document (`transfer/receipts/wrapper_program_*-r2`).
-/// One accepted verdict is a documented uncertainty (ADR 0013): the dynamic
-/// replace program `{{ .Release.Name }}` renders a string label set, which the
-/// destination rejects, but a template program's result is not decided
-/// statically.
+/// schema over the coalesced document (`transfer/receipts/wrapper_program_*-r2`,
+/// re-verified in
+/// `transfer/helm-receipts/testfix/wrapper_program_results_must_be_compatible_with_node_and_parent/`).
+/// The replace program `{{ .Release.Name }}` always renders a string label set,
+/// which the destination rejects, so it is decided, not an uncertainty.
 ///
 /// Kept red on the current model, as at the line base: the interpreter does not
 /// carry the values tree through the engine's recursive `tplYamlItr` patch
@@ -182,7 +182,7 @@ fn wrapper_program_results_must_be_compatible_with_node_and_parent() {
         ),
         (
             serde_json::json!({ "labels": { "$tplYaml": "{{ .Release.Name }}" } }),
-            true,
+            false,
         ),
         // Spread programs at a map-member edge: only a map (or a null
         // no-op) can spread into the parent map.

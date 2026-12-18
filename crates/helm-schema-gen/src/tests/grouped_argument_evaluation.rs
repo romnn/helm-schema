@@ -1281,32 +1281,36 @@ fn symbolic_range_exit_keeps_exact_zero_and_widens_only_the_changed_binding() {
           stable: {{ keys $stable | join "," | quote }}
         {{- end -}}
     "#};
-    let reference = indoc! {r#"
-        {{- range $stable := list .Values.stable -}}
-        {{- $ignored := $.Values.seed -}}
-        {{- range $.Values.items -}}
-        {{- end -}}
-        apiVersion: v1
-        kind: ConfigMap
-        metadata:
-          name: test
-        data:
-          {{- if not $.Values.items }}
-          {{- $empty := $.Values.items }}
-          cfg: {{ keys $empty | join "," | quote }}
-          {{- end }}
-          stable: {{ keys $stable | join "," | quote }}
-        {{- end -}}
-    "#};
     let schema = schema_for(parse_ir(src));
-    let expected = schema_for(parse_ir(reference));
 
+    // `range $cfg = ...` first assigns the whole collection, then each member
+    // in turn, so after the loop `$cfg` is the empty collection itself or the
+    // last member (in key order for a map); the seed never reaches `keys`.
+    // Verdicts from Helm 4.2.3 (transfer/helm-receipts/testfix/
+    // symbolic_range_exit_keeps_exact_zero_and_widens_only_the_changed_binding/);
+    // a trailing null member aborts `keys` with "expected map; got interface {}".
     for (instance, want) in [
         (serde_json::json!({ "items": {}, "stable": {} }), true),
         (serde_json::json!({ "items": [], "stable": {} }), false),
-        (serde_json::json!({ "items": [null], "stable": {} }), true),
+        (serde_json::json!({ "items": [null], "stable": {} }), false),
         (
             serde_json::json!({ "items": [null, {}], "stable": {} }),
+            true,
+        ),
+        (
+            serde_json::json!({ "items": ["x", {}], "stable": {} }),
+            true,
+        ),
+        (
+            serde_json::json!({ "items": { "a": null, "b": {} }, "stable": {} }),
+            true,
+        ),
+        (
+            serde_json::json!({ "items": { "a": {}, "b": null }, "stable": {} }),
+            false,
+        ),
+        (
+            serde_json::json!({ "seed": "x", "items": {}, "stable": {} }),
             true,
         ),
         (serde_json::json!({ "items": {}, "stable": null }), false),
@@ -1317,7 +1321,6 @@ fn symbolic_range_exit_keeps_exact_zero_and_widens_only_the_changed_binding() {
             "instance={instance}; schema={schema}",
         );
     }
-    sim_assert_eq!(have: &schema, want: &expected);
 }
 
 #[test]

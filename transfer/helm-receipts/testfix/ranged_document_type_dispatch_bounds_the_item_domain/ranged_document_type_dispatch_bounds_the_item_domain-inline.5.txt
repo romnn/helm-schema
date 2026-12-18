@@ -1,0 +1,17 @@
+# Helm receipt: ranged_document_type_dispatch_bounds_the_item_domain-inline.5
+test: helm-schema-gen tests::shape_alternatives::ranged_document_type_dispatch_bounds_the_item_domain
+case: inline: sequence document
+chart: /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/charts/ranged_document_type_dispatch_bounds_the_item_domain-inline (copied to transfer/helm-receipts/testfix/ranged_document_type_dispatch_bounds_the_item_domain/charts/ranged_document_type_dispatch_bounds_the_item_domain-inline)
+oracle: cell_matrix (pinned Helm v4.2.3 `helm template` of the prepared chart with -f <values>, --kube-version 1.29.0, --skip-schema-validation; shipped values.schema.json and templates/tests removed; rendered manifests validated offline against Kubernetes v1.29.0 standalone-strict + pinned CRD catalog)
+command: /Volumes/T9/dev/round8-r3b-testfix/target/lane/debug/cell_matrix --cells /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/ranged_document_type_dispatch_bounds_the_item_domain/cells.tsv --bin dummy=/Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/accept_all.sh@461f584d00000000000000000000000000000000 --helm /Users/roman/.local/share/mise/installs/helm/4.2.3/darwin-arm64/helm --helmsweep /Volumes/T9/dev/round8-r3b-testfix/target/lane/helmsweep --out /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/ranged_document_type_dispatch_bounds_the_item_domain/out --scratch /Volumes/T9/dev/round8-r3b-testfix/target/tmp/testfix/oracle/cells/ranged_document_type_dispatch_bounds_the_item_domain/scratch --timeout 900
+values file (ranged_document_type_dispatch_bounds_the_item_domain-inline/values/ranged_document_type_dispatch_bounds_the_item_domain-inline.5.yaml):
+{"extraObjects": [["a"]]}
+helm exit code: 1
+helm class: reject
+helm abort: Error: YAML parse error on audit/templates/main.yaml: error unmarshaling JSON: while decoding JSON: json: cannot unmarshal array into Go value of type util.SimpleHead
+k8s verdict (whole render): -
+k8s violations new relative to the chart defaults render:
+  (none)
+helm-side verdict: reject
+test wants: reject
+agree: True

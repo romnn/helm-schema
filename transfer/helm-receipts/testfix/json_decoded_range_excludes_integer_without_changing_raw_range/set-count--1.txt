@@ -1,0 +1,15 @@
+# Helm receipt (plain helm template, Helm v4.2.3): set-count--1
+note: --set count=-1 delivers an int64, which range iterates (ADR 0044 renderable channel)
+command: helm template testfix transfer/helm-receipts/testfix/json_decoded_range_excludes_integer_without_changing_raw_range/charts/json_decoded_range-raw-configmap --kube-version 1.29.0 --skip-schema-validation --set count=-1
+exit code: 0
+stderr:
+
+stdout (first 40 lines):
+---
+# Source: testfix/templates/src.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: raw-range
+data:
+  a: ""

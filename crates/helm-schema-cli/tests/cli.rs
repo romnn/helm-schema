@@ -72,11 +72,12 @@ fn schema_accepts_type(schema: &serde_json::Value, schema_type: &str) -> bool {
             })
 }
 
+/// An open map whose members are strings; the Kubernetes v1.29 destination
+/// also admits null members (an annotation value of `null` validates).
 fn schema_contains_open_string_map(schema: &serde_json::Value) -> bool {
-    schema
-        .pointer("/additionalProperties/type")
-        .and_then(serde_json::Value::as_str)
-        == Some("string")
+    let member_type = schema.pointer("/additionalProperties/type");
+    member_type == Some(&serde_json::json!("string"))
+        || member_type == Some(&serde_json::json!(["string", "null"]))
         || ["anyOf", "oneOf"].into_iter().any(|keyword| {
             schema
                 .get(keyword)
@@ -1403,17 +1404,18 @@ fn deployment_annotations_fragment_stays_annotations_map() -> eyre::Result<()> {
         schema_contains_open_string_map(pod_annotations),
         "podAnnotations should be an open annotations string map, got {pod_annotations}"
     );
-    // Verdicts adjudicated with Helm 4.2.3 and the Deployment destination schema
-    // (transfer/receipts/deployment_annotations_fragment_stays_annotations_map{,-r2}).
+    // Verdicts adjudicated with Helm 4.2.3 and strict Kubernetes v1.29
+    // (transfer/helm-receipts/testfix/deployment_annotations_fragment_stays_annotations_map/).
     // A null member survives coalescing (no chart default declares `audit`) and renders
     // `audit: null`; a `<no value>` member renders as an empty YAML value, also null.
-    // The annotations destination rejects both.
+    // The annotations destination types its values as string-or-null, so both validate
+    // (c02.txt, c03.txt).
     let validator = jsonschema::validator_for(&actual)?;
     for (value, accepted) in [
         (serde_json::json!({"audit": "ok"}), true),
         (serde_json::json!({"audit": 7}), false),
-        (serde_json::json!({"audit": null}), false),
-        (serde_json::json!({"audit": "<no value>"}), false),
+        (serde_json::json!({"audit": null}), true),
+        (serde_json::json!({"audit": "<no value>"}), true),
         (serde_json::json!(null), true),
         (serde_json::json!(false), true),
         (serde_json::json!(0), true),
