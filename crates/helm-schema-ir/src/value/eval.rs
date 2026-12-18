@@ -305,7 +305,7 @@ impl Executor<'_> {
             }
         }
         let descriptor = super::hosts::method(&value, key);
-        if !descriptor.is_foreign() {
+        if !descriptor.is_foreign() || super::hosts::struct_method(&value, key, &state) {
             return self.invoke_callee(
                 super::Callee::Method {
                     receiver: value,

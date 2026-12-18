@@ -3124,3 +3124,66 @@ fn live_unset_requires_a_present_object_operand() {
         })
     );
 }
+
+/// A parsed `*semver.Version` is a Go struct: a selector reaches its methods as well as the
+/// fields the model writes, and its pointer-receiver methods rewrite it in place
+/// (`Masterminds/semver/v3` 3.5.0 `version.go`). Helm 4.2.3 renders the `Scan`, `MarshalText`
+/// and `String` templates with the default values; the controls abort because `ternary` takes a
+/// bool and `slice` a list (the w1 admission cells `r2-semver-guard` and `r2-append-format`).
+#[test]
+fn host_struct_methods_read_as_methods_and_rewrite_their_receiver() {
+    for (src, want) in [
+        (
+            r#"v: {{ $v := semver "1.0.0" }}{{ $_ := $v.Scan "2.0.0" }}{{ if eq $v.Major 1 }}{{ $_ := ternary "a" "b" (dict) }}{{ end }}ok"#,
+            true,
+        ),
+        (
+            r#"v: {{ $b := (semver "9.9.9").MarshalText }}{{ $_ := (toDate "2006" "2001").AppendFormat (slice $b 0 0) "X" }}{{ toString $b }}"#,
+            true,
+        ),
+        (
+            r#"v: {{ (semver "9.9.9").String | trimPrefix "9." }}"#,
+            true,
+        ),
+        (
+            r#"v: {{ $v := semver "1.0.0" }}{{ if eq $v.Major 1 }}{{ $_ := ternary "a" "b" (dict) }}{{ end }}ok"#,
+            false,
+        ),
+        (
+            r#"v: {{ $_ := slice (semver "9.9.9").Major 0 0 }}ok"#,
+            false,
+        ),
+    ] {
+        let schema = schema_for_values_yaml(parse_ir(src), Some("{}"));
+        assert!(
+            schema_accepts_instance(&schema, &serde_json::json!({})) == want,
+            "Helm renders={want}: src={src}; schema={schema}"
+        );
+    }
+}
+
+/// Only a parsed version's rewriting pointer methods (`Scan`, `UnmarshalText`, `UnmarshalJSON`)
+/// change it; reading methods leave its fields constant. Helm 4.2.3 aborts on `required` with the
+/// default values after `String`, `LessThan` and `Compare`, because `Major` is still 1.
+#[test]
+fn reading_semver_methods_keep_the_version_constant() {
+    for call in [
+        "$v.String",
+        r#"$v.LessThan (semver "2.0.0")"#,
+        r#"$v.Compare (semver "2.0.0")"#,
+    ] {
+        let src = formatdoc! {r#"
+            v: {{{{ $v := semver "1.0.0" }}}}{{{{ $s := {call} }}}}{{{{ if eq $v.Major 1 }}}}{{{{ $_ := required "x" .Values.x }}}}{{{{ end }}}}ok
+        "#};
+        let schema = schema_for_values_yaml(parse_ir(&src), Some("{}"));
+        for (instance, want) in [
+            (serde_json::json!({}), false),
+            (serde_json::json!({ "x": "y" }), true),
+        ] {
+            assert!(
+                schema_accepts_instance(&schema, &instance) == want,
+                "Helm renders={want}: call={call}; instance={instance}; schema={schema}"
+            );
+        }
+    }
+}

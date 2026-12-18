@@ -3442,6 +3442,79 @@ fn zalando_extra_envs_keeps_podspec_envvar_shape() -> eyre::Result<()> {
     Ok(())
 }
 
+/// A list spliced at the column of a block sequence's items continues that sequence wherever it
+/// renders, and becomes the value of the empty key before it wherever every item is omitted: Helm
+/// 4.2.3 renders `env:` followed by the spliced items either way, and Kubernetes v1.29 strict
+/// accepts the `EnvVar` list (zalando-postgres-operator `extraEnvs`).
+#[test]
+fn spliced_items_after_omitted_items_extend_the_key_value() {
+    let header = indoc! {"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: x
+        spec:
+          selector:
+            matchLabels:
+              a: b
+          template:
+            metadata:
+              labels:
+                a: b
+            spec:
+              containers:
+              - name: c
+                image: i
+                env:
+    "};
+    // Columns matter here, so the arms are spelled without `indoc!`.
+    let leading = concat!(
+        "      {{- if .Values.enableJsonLogging }}\n",
+        "        - name: ENABLE_JSON_LOGGING\n",
+        "          value: \"true\"\n",
+        "      {{- end }}\n",
+    );
+    let fixed = concat!("        - name: CONFIG_MAP_NAME\n", "          value: x\n",);
+    let splice = concat!(
+        "      {{- if .Values.extraEnvs }}\n",
+        "{{ toYaml .Values.extraEnvs | indent 8 }}\n",
+        "      {{- end }}\n",
+    );
+    let values_yaml = indoc! {"
+        enableJsonLogging: false
+        extraEnvs: []
+    "};
+    for src in [
+        format!("{header}{leading}{fixed}{splice}"),
+        format!("{header}{leading}{splice}"),
+    ] {
+        let schema = schema_for_values_yaml(parse_ir(&src), Some(values_yaml));
+        for (overrides, want) in [
+            (
+                serde_json::json!({ "extraEnvs": [{ "name": "A", "value": "b" }] }),
+                true,
+            ),
+            (
+                serde_json::json!({
+                    "enableJsonLogging": true,
+                    "extraEnvs": [{ "name": "A", "value": "b" }],
+                }),
+                true,
+            ),
+            (
+                serde_json::json!({ "extraEnvs": [{ "name": 7, "value": "b" }] }),
+                false,
+            ),
+        ] {
+            let instance = composed_instance(values_yaml, overrides);
+            assert!(
+                schema_accepts_instance(&schema, &instance) == want,
+                "Helm and Kubernetes accept={want}: instance={instance}; src={src}; schema={schema}"
+            );
+        }
+    }
+}
+
 #[test]
 fn unrelated_default_inside_set_does_not_mark_target_as_defaulted() {
     let helpers = indoc! {r#"

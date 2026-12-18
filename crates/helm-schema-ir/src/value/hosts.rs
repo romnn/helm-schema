@@ -32,7 +32,8 @@ pub(super) fn method(receiver: &Value, name: &str) -> Method {
                 MapType::Files => MethodReceiver::Files,
                 MapType::ApiVersions => MethodReceiver::ApiVersions,
                 MapType::KubeVersion => MethodReceiver::KubeVersion,
-                MapType::Interface | MapType::String | MapType::Capabilities | MapType::Semver => {
+                MapType::Semver => MethodReceiver::Semver,
+                MapType::Interface | MapType::String | MapType::Capabilities => {
                     MethodReceiver::Other
                 }
             },
@@ -77,6 +78,41 @@ pub(super) fn method(receiver: &Value, name: &str) -> Method {
     Method::Foreign(name.to_owned())
 }
 
+/// Whether a selector names a method of a host struct (`*common.Capabilities`,
+/// `common.KubeVersion`, a parsed `*semver.Version`) rather than a field this model writes. Go's
+/// selector looks a struct's method set up before its fields, and a struct has no absent keys:
+/// any other name runs a method (`Capabilities.Copy`, `Version.MarshalText`), so it is dispatched
+/// as a method call whose result is unknown, never read as a nil member.
+pub(super) fn struct_method(receiver: &Value, key: &str, state: &State) -> bool {
+    let ValueNode::Leaf(Leaf {
+        datum:
+            Datum::Map {
+                view: MapType::Capabilities | MapType::KubeVersion | MapType::Semver,
+                target: Some(target),
+            },
+        origin: _,
+    }) = receiver.node.as_ref()
+    else {
+        return false;
+    };
+    state
+        .heap
+        .version
+        .borrowed_object(target)
+        .is_some_and(|object| match &object.data {
+            ObjectData::Map {
+                fields,
+                remainder: _,
+            } => !fields.contains_key(key),
+            ObjectData::Strings(_)
+            | ObjectData::Opaque { reachable: _ }
+            | ObjectData::Widened {
+                inputs: _,
+                reachable: _,
+            } => false,
+        })
+}
+
 pub(super) fn transfer(invocation: &Invocation, state: &mut State) -> Value {
     let Callee::Method {
         receiver,
@@ -86,9 +122,11 @@ pub(super) fn transfer(invocation: &Invocation, state: &mut State) -> Value {
         return Value::unknown();
     };
     let inputs = match descriptor {
-        Method::ValuesAsMap | Method::ValuesTable | Method::ValuesYaml | Method::Foreign(_) => {
-            state.heap.freeze(receiver).inputs()
-        }
+        Method::ValuesAsMap
+        | Method::ValuesTable
+        | Method::ValuesYaml
+        | Method::SemverRewrite(_)
+        | Method::Foreign(_) => state.heap.freeze(receiver).inputs(),
         Method::FilesGet
         | Method::FilesGetBytes
         | Method::FilesGlob
@@ -138,7 +176,7 @@ pub(super) fn transfer(invocation: &Invocation, state: &mut State) -> Value {
             }
         }
         Method::KubeVersionString => readonly_unknown(TypeCoverage::Scalar(ScalarType::String)),
-        Method::Foreign(_) => {
+        Method::SemverRewrite(_) | Method::Foreign(_) => {
             let mut reachable: Vec<_> = invocation
                 .operands
                 .iter()
@@ -147,9 +185,22 @@ pub(super) fn transfer(invocation: &Invocation, state: &mut State) -> Value {
             reachable.push(receiver.clone());
             let inputs = super::operations::inputs(&reachable, state);
             super::operations::widen_operands(&reachable, state, lost!(flat HostMethod));
+            if matches!(descriptor, Method::SemverRewrite(_)) {
+                rewrite_receiver(receiver, &reachable, state);
+            }
             Value::influenced(inputs, lost!(flat HostMethod))
         }
     }
+}
+
+/// A rewriting pointer method replaces its read-only receiver's fields with values decoded from
+/// its operands; no other writer reaches the receiver.
+pub(super) fn rewrite_receiver(receiver: &Value, operands: &[Value], state: &mut State) {
+    let Some(target) = state.map_target(receiver) else {
+        return;
+    };
+    let inputs = Rc::new(super::operations::inputs(operands, state));
+    super::operations::widen_objects(BTreeSet::from([target]), &inputs, &Reach::empty(), state);
 }
 
 fn values_as_map(
@@ -489,6 +540,7 @@ fn files_transfer(invocation: &Invocation, state: &mut State) -> Value {
         | Method::ApiVersionsHas
         | Method::KubeVersionGitVersion
         | Method::KubeVersionString
+        | Method::SemverRewrite(_)
         | Method::Foreign(_) => return readonly_unknown(TypeCoverage::Unresolved),
     };
     let Some(files) = catalog(receiver, state) else {
@@ -625,7 +677,8 @@ pub(super) fn as_files(value: Value, arena: &super::Arena) -> Value {
 /// `merge` and its variants) take `map[string]interface{}`, which `chartutil.Values` is assignable
 /// to; the host structs (`*chartutil.Capabilities`, `*chartutil.KubeVersion`, a parsed
 /// `*semver.Version`), the `VersionSet` slice, `Files` (`map[string][]byte`) and
-/// `map[string]string` hold nothing such a function accepts.
+/// `map[string]string` hold nothing such a function accepts. Only a parsed version's own rewriting
+/// methods change it ([`Method::SemverRewrite`]).
 pub(super) fn writable(view: MapType) -> bool {
     match view {
         MapType::Interface | MapType::Values => true,

@@ -493,6 +493,13 @@ impl Executor<'_> {
                 super::operations::widen_operands(&arguments, &mut state, lost);
             }
             Callee::Method {
+                receiver,
+                descriptor: crate::function_semantics::Method::SemverRewrite(_),
+            } => {
+                super::operations::widen_operands(&arguments, &mut state, lost);
+                super::hosts::rewrite_receiver(receiver, &arguments, &mut state);
+            }
+            Callee::Method {
                 receiver: _,
                 descriptor:
                     crate::function_semantics::Method::ValuesAsMap

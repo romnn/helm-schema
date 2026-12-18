@@ -7241,7 +7241,7 @@ fn widen_targets(
 }
 
 /// Replaces each object by an unknown one depending on `influences`, recording the read.
-fn widen_objects(
+pub(super) fn widen_objects(
     objects: BTreeSet<super::ObjectId>,
     influences: &Rc<BTreeSet<helm_schema_core::ValuesPath>>,
     reachable: &super::Reach,

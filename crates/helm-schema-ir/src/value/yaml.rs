@@ -8186,18 +8186,28 @@ fn sequence_hosts(
         let value = preceding.get(previous + 1..end).and_then(|children| {
             children
                 .iter()
-                .find(|child| child.parent == Some(previous) && !child.key)
+                .position(|child| child.parent == Some(previous) && !child.key)
+                .map(|offset| previous + 1 + offset)
         });
-        let host = match value {
-            Some(value)
-                if value.kind == YamlNodeKind::Sequence
-                    && column(value.span.start) == Some(splice_column) =>
-            {
-                guard_at(value.span.start)
-            }
-            None if column(pair.span.start) == Some(splice_column) => Predicate::True,
-            _ => Predicate::False,
-        };
+        // The splice continues a sequence value at its own column wherever that sequence renders,
+        // and becomes the value of a key at its column wherever the key's value renders empty.
+        let (present, continued) = value
+            .and_then(|value| Some((value, owned.nodes.get(value)?)))
+            .map_or((Predicate::False, false), |(index, value)| {
+                (
+                    value_presence(owned, index, &guard_at),
+                    value.kind == YamlNodeKind::Sequence
+                        && column(value.span.start) == Some(splice_column),
+                )
+            });
+        let mut host = Vec::new();
+        if continued {
+            host.push(present.clone());
+        }
+        if column(pair.span.start) == Some(splice_column) {
+            host.push(present.negated());
+        }
+        let host = Predicate::Or(host).normalize_boolean();
         if host != Predicate::False {
             hosts.push((
                 NodeIx(previous),
@@ -8212,6 +8222,42 @@ fn sequence_hosts(
         end = previous;
     }
     hosts
+}
+
+/// Where the value node at `index` renders any byte. A block collection renders exactly where one
+/// of its entries does; another value is taken as rendered, which never claims an empty key.
+fn value_presence(
+    owned: &YamlOwnership,
+    index: usize,
+    guard_at: &impl Fn(usize) -> Predicate,
+) -> Predicate {
+    let Some(value) = owned.nodes.get(index) else {
+        return Predicate::True;
+    };
+    let entry = match value.kind {
+        YamlNodeKind::Sequence => YamlNodeKind::Item,
+        YamlNodeKind::Mapping => YamlNodeKind::Pair,
+        YamlNodeKind::Document
+        | YamlNodeKind::DocumentEnd
+        | YamlNodeKind::Pair
+        | YamlNodeKind::Item
+        | YamlNodeKind::FlowMapping
+        | YamlNodeKind::FlowPair
+        | YamlNodeKind::FlowSequence
+        | YamlNodeKind::Scalar(_)
+        | YamlNodeKind::BlockScalar
+        | YamlNodeKind::Comment => return Predicate::True,
+    };
+    Predicate::Or(
+        owned
+            .nodes
+            .iter()
+            .skip(index + 1)
+            .filter(|child| child.parent == Some(index) && child.kind == entry)
+            .map(|child| guard_at(child.span.start))
+            .collect(),
+    )
+    .normalize_boolean()
 }
 
 fn structural_peers(

@@ -569,6 +569,7 @@ pub(crate) enum MethodReceiver {
     Files,
     ApiVersions,
     KubeVersion,
+    Semver,
     Other,
 }
 
@@ -586,6 +587,10 @@ pub(crate) enum Method {
     ApiVersionsHas,
     KubeVersionGitVersion,
     KubeVersionString,
+    /// A `*semver.Version` pointer method that rewrites its receiver in place (`Scan`,
+    /// `UnmarshalText`, `UnmarshalJSON`; `Masterminds/semver/v3` 3.5.0 `version.go`). The type's
+    /// other methods read it and stay [`Method::Foreign`].
+    SemverRewrite(std::string::String),
     Foreign(std::string::String),
 }
 
@@ -604,11 +609,15 @@ impl Method {
             (MethodReceiver::ApiVersions, "Has") => Self::ApiVersionsHas,
             (MethodReceiver::KubeVersion, "GitVersion") => Self::KubeVersionGitVersion,
             (MethodReceiver::KubeVersion, "String") => Self::KubeVersionString,
+            (MethodReceiver::Semver, "Scan" | "UnmarshalText" | "UnmarshalJSON") => {
+                Self::SemverRewrite(name.to_owned())
+            }
             (
                 MethodReceiver::Values
                 | MethodReceiver::Files
                 | MethodReceiver::ApiVersions
                 | MethodReceiver::KubeVersion
+                | MethodReceiver::Semver
                 | MethodReceiver::Other,
                 _,
             ) => Self::Foreign(name.to_owned()),
@@ -629,7 +638,7 @@ impl Method {
             Self::ApiVersionsHas => "Has",
             Self::KubeVersionGitVersion => "GitVersion",
             Self::KubeVersionString => "String",
-            Self::Foreign(name) => name,
+            Self::SemverRewrite(name) | Self::Foreign(name) => name,
         }
     }
 
@@ -646,7 +655,7 @@ impl Method {
             | Self::KubeVersionGitVersion
             | Self::KubeVersionString => KNOWN.fixed(&[], Text),
             Self::ApiVersionsHas => STRICT.fixed(&[Text], Bool),
-            Self::Foreign(_) => UNKNOWN.reading(InputRead::Contents),
+            Self::SemverRewrite(_) | Self::Foreign(_) => UNKNOWN.reading(InputRead::Contents),
         }
     }
 
@@ -663,7 +672,8 @@ impl Method {
             | Self::FilesAsSecrets
             | Self::ApiVersionsHas
             | Self::KubeVersionGitVersion
-            | Self::KubeVersionString => false,
+            | Self::KubeVersionString
+            | Self::SemverRewrite(_) => false,
             Self::Foreign(_) => true,
         }
     }
