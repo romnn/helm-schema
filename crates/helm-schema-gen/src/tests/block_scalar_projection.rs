@@ -14,9 +14,9 @@ fn guard_only_path_does_not_treat_the_declared_default_as_input_typing() {
           password: ignored
         {{- end }}
     "};
-    let values_yaml = indoc! {"
-        existingSecret: \"\"
-    "};
+    let values_yaml = indoc! {r#"
+        existingSecret: ""
+    "#};
 
     let schema = schema_for_values_yaml(parse_ir(src), Some(values_yaml));
 

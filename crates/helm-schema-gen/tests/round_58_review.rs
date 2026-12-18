@@ -21,7 +21,7 @@ fn rendered(extra_args: &[&str]) -> eyre::Result<String> {
     let output = render(extra_args)?;
     color_eyre::eyre::ensure!(
         output.status.success(),
-        "Helm unexpectedly aborted: {}",
+        "helm unexpectedly aborted: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     String::from_utf8(output.stdout).wrap_err("decode round-58 Helm output")
@@ -35,7 +35,7 @@ fn encoded_printf_and_dormant_default_operands_render() -> eyre::Result<()> {
     let abort = render(&["--set", "case=printf-default,primary=null,fallback=null"])?;
     color_eyre::eyre::ensure!(
         !abort.status.success(),
-        "Helm accepted a token-opening printf diagnostic"
+        "helm accepted a token-opening printf diagnostic"
     );
     Ok(())
 }
@@ -70,7 +70,7 @@ fn signed_underscored_radix_spellings_render_as_plain_scalars() -> eyre::Result<
 #[test]
 fn quoted_negative_zero_preserves_its_helm_spelling() -> eyre::Result<()> {
     let output = rendered(&["--set-string", "case=negative-zero,zero=-0"])?;
-    color_eyre::eyre::ensure!(output.contains("contains-hyphen: \"true\""));
+    color_eyre::eyre::ensure!(output.contains(r#"contains-hyphen: "true""#));
     Ok(())
 }
 
@@ -89,6 +89,6 @@ fn whole_global_range_sees_each_coalesced_source() -> eyre::Result<()> {
 #[test]
 fn dependency_global_default_supplies_whole_map_operands() -> eyre::Result<()> {
     let output = rendered(&[])?;
-    color_eyre::eyre::ensure!(output.contains("has-agent: \"true\""));
+    color_eyre::eyre::ensure!(output.contains(r#"has-agent: "true""#));
     Ok(())
 }

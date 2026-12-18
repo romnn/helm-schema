@@ -12,6 +12,7 @@ use crate::output_pipeline::{
     EmitRequest, FinalOutputPolicy, OutputPipelineOptions, PolicyInputOptions, PreparedEmitRequest,
     ReferencePolicy, apply_schema_output_pipeline, load_emit_request, prepare_emit_request,
 };
+use strum::VariantArray as _;
 
 fn policy_options() -> PolicyInputOptions {
     PolicyInputOptions {
@@ -438,11 +439,7 @@ fn caller_authored_ref_replace_keys_do_not_collide_with_merge_intent() -> eyre::
         "properties": {"cloud": {"type": "string"}}
     });
 
-    for reference_mode in [
-        ReferencePolicy::SelfContained,
-        ReferencePolicy::FullyInlinedExport,
-        ReferencePolicy::PreserveRefs,
-    ] {
+    for &reference_mode in ReferencePolicy::VARIANTS {
         let prepared = prepare(std::slice::from_ref(&override_path), reference_mode)?;
         let output = apply_schema_output_pipeline(
             base.clone(),

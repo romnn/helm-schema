@@ -9,7 +9,7 @@ use helm_schema_test_support::admission::{
     Admission, Suite, Verdict, classify, compose, document_sha256, inputs_sha256, read_suite,
     refresh,
 };
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use serde_json::{Value, json};
 use test_util::helm_values::coalesce_chart_values;
 use test_util::prelude::sim_assert_eq;
@@ -226,7 +226,10 @@ fn composed_documents_are_bound_to_helms_recorded_document() -> eyre::Result<()>
 
 fn matrix(root: &Path, rows: &[&str]) -> eyre::Result<std::path::PathBuf> {
     let path = root.join("matrix.tsv");
-    let mut text = format!("# cell_matrix v1\n{MATRIX_HEADER}\n");
+    let mut text = formatdoc! {"
+        # cell_matrix v1
+        {MATRIX_HEADER}
+    "};
     for row in rows {
         text.push_str(row);
         text.push('\n');

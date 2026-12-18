@@ -8,7 +8,7 @@
 //! unrelated umbrella-child defect from hiding whether the audited override added the expected
 //! path-specific rejection.
 
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use std::collections::BTreeSet;
 
 use color_eyre::eyre::{self, OptionExt as _};
@@ -138,7 +138,9 @@ fn assert_chart_cases(chart: &str, cases: Vec<SemanticCase>) -> eyre::Result<()>
     if failures.is_empty() {
         Ok(())
     } else {
-        Err(eyre::eyre!("{chart}:\n{}", failures.join("\n")))
+        Err(eyre::eyre!(formatdoc! {"
+            {chart}:
+            {}", failures.join("\n")}))
     }
 }
 
@@ -154,7 +156,9 @@ fn fluent_bit_extra_containers_rejects_scalar_complement() -> eyre::Result<()> {
             ),
             SemanticCase::accepted(
                 "templated extraContainers",
-                json!({ "extraContainers": "- name: audit\n  image: busybox:1.36" }),
+                json!({ "extraContainers": indoc! {"
+                    - name: audit
+                      image: busybox:1.36"} }),
             ),
             SemanticCase::accepted(
                 "structured extraContainers",
@@ -203,7 +207,9 @@ fn minio_extra_containers_rejects_scalar_complement() -> eyre::Result<()> {
             ),
             SemanticCase::accepted(
                 "templated extraContainers",
-                json!({ "extraContainers": "- name: audit\n  image: busybox:1.36" }),
+                json!({ "extraContainers": indoc! {"
+                    - name: audit
+                      image: busybox:1.36"} }),
             ),
             SemanticCase::accepted(
                 "structured extraContainers",
@@ -251,7 +257,7 @@ fn oauth2_proxy_consumers_follow_the_selected_helper_branch() -> eyre::Result<()
                     "alphaConfig": { "enabled": true },
                     "config": {
                         "forceLegacyConfig": true,
-                        "configFile": "email_domains = [\"*\"]"
+                        "configFile": r#"email_domains = ["*"]"#
                     }
                 }),
             ),
@@ -2272,7 +2278,7 @@ fn cilium_removed_options_abort_even_when_disabled() -> eyre::Result<()> {
                 json!({ "proxy": { "prometheus": { "enabled": "" } } }),
             ),
             SemanticCase::rejected(
-                "explicitly disabled still aborts (truthy \"false\")",
+                r#"explicitly disabled still aborts (truthy "false")"#,
                 "/proxy",
                 json!({ "proxy": { "prometheus": { "enabled": false } } }),
             ),
@@ -3178,12 +3184,12 @@ fn zalando_operator_quoted_image_scalar_excludes_raw_quotes() -> eyre::Result<()
             SemanticCase::rejected(
                 "registry with embedded double quote",
                 "/image/registry",
-                json!({ "image": { "registry": "bad\"quote" } }),
+                json!({ "image": { "registry": r#"bad"quote"# } }),
             ),
             SemanticCase::rejected(
                 "registry with backslash escape",
                 "/image/registry",
-                json!({ "image": { "registry": "back\\slash" } }),
+                json!({ "image": { "registry": r"back\slash" } }),
             ),
             SemanticCase::accepted(
                 "ordinary registry",
@@ -4333,7 +4339,11 @@ fn vault_mode_dispatch_binds_httproute_and_redundancy_zone_fails() -> eyre::Resu
                 "",
                 json!({ "server": { "ha": { "enabled": true, "raft": {
                     "enabled": true,
-                    "config": "storage \"raft\" {\n  autopilot_redundancy_zone = \"VAULT_REDUNDANCY_ZONE\"\n}\n",
+                    "config": indoc! {r#"
+                        storage "raft" {
+                          autopilot_redundancy_zone = "VAULT_REDUNDANCY_ZONE"
+                        }
+                    "#},
                     "redundancyZones": { "enabled": true } } } } }),
             ),
             SemanticCase::accepted(
@@ -4502,7 +4512,7 @@ fn prometheus_dependency_values_roots_must_be_tables() -> eyre::Result<()> {
         let Err(ValuesError::NotValidated(abort)) =
             acceptance_values(&chart, overrides.clone(), AcceptanceDocument::Template)
         else {
-            eyre::bail!("Helm aborts on the dependency root {root}");
+            eyre::bail!("helm aborts on the dependency root {root}");
         };
         sim_assert_eq!(
             have: abort,
@@ -4561,7 +4571,12 @@ fn ranged_document_members_must_decode_as_manifests() -> eyre::Result<()> {
                 ),
                 SemanticCase::accepted(
                     "a raw manifest string renders through the string arm",
-                    json!({ path: ["apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: extra\n"] }),
+                    json!({ path: [indoc! {"
+                        apiVersion: v1
+                        kind: ConfigMap
+                        metadata:
+                          name: extra
+                    "}] }),
                 ),
                 SemanticCase::accepted(
                     "a mapping member renders through the serialized arm",
@@ -4983,7 +4998,7 @@ fn quoted_tpl_inputs_keep_their_placement_language() -> eyre::Result<()> {
             SemanticCase::rejected(
                 "an action-free cluster name cannot close its quoted env value",
                 "/settings/clusterName",
-                json!({ "settings": { "clusterName": "bad\"name" } }),
+                json!({ "settings": { "clusterName": r#"bad"name"# } }),
             ),
             SemanticCase::rejected(
                 "toString retains the recursive quote preimage",
@@ -4991,7 +5006,7 @@ fn quoted_tpl_inputs_keep_their_placement_language() -> eyre::Result<()> {
                 json!({
                     "settings": {
                         "clusterName": "audit",
-                        "clusterEndpoint": { "host": "bad\"endpoint" },
+                        "clusterEndpoint": { "host": r#"bad"endpoint"# },
                     }
                 }),
             ),
@@ -5021,11 +5036,11 @@ fn quoted_tpl_inputs_keep_their_placement_language() -> eyre::Result<()> {
             SemanticCase::rejected(
                 "an enabled PVC cannot embed an unescaped quote",
                 "/persistence/storageClass",
-                json!({ "persistence": { "enabled": true, "storageClass": "bad\"class" } }),
+                json!({ "persistence": { "enabled": true, "storageClass": r#"bad"class"# } }),
             ),
             SemanticCase::accepted(
                 "the PVC-disabled branch does not render the storage class",
-                json!({ "persistence": { "enabled": false, "storageClass": "bad\"class" } }),
+                json!({ "persistence": { "enabled": false, "storageClass": r#"bad"class"# } }),
             ),
             SemanticCase::accepted(
                 "a safe storage class still renders",

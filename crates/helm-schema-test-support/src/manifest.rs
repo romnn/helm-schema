@@ -14,6 +14,7 @@ use serde_json::Value;
 
 use crate::registry::{self, ArtifactSpec, ArtifactTarget, GenerationRecipe, PROVIDER_BUNDLE};
 use crate::source_digest::{self, collect_files, digest_files, sha256_hex};
+use indoc::formatdoc;
 
 /// Bumped whenever the producer's output layout or checks change meaning.
 pub const HARNESS_VERSION: u32 = 2;
@@ -635,7 +636,11 @@ impl InputDigester {
         }
         let bundle = self.provider_bundle()?;
         Ok(sha256_hex(
-            format!("{digest}\n{PROVIDER_BUNDLE}\t{bundle}\n").as_bytes(),
+            formatdoc! {"
+                {digest}
+                {PROVIDER_BUNDLE}\t{bundle}
+            "}
+            .as_bytes(),
         ))
     }
 

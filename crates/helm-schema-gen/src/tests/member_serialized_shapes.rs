@@ -1,4 +1,5 @@
 use super::*;
+use indoc::indoc;
 
 /// an `else` arm that EXECUTES a member access closes the unmatched
 /// scalar domain — `typeIs "string"` dispatch with a structural complement
@@ -453,7 +454,9 @@ fn with_dot_tpl_keeps_string_form_valid() {
     let schema = schema_for_values_yaml(parse_ir_with_helpers(src, helper_src), Some(values_yaml));
 
     for instance in [
-        serde_json::json!({ "extraEnv": "- name: FOO\n  value: bar" }),
+        serde_json::json!({ "extraEnv": indoc! {"
+            - name: FOO
+              value: bar"} }),
         serde_json::json!({ "extraEnv": null }),
     ] {
         assert!(

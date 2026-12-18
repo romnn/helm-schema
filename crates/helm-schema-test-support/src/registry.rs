@@ -10,8 +10,9 @@ use std::collections::BTreeSet;
 use color_eyre::eyre;
 use helm_schema::generation::{AuthoringPolicy, DeclaredTypes, RootPolicy, SchemaProfile};
 use helm_schema::output::ReferencePolicy;
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use serde_json::{Value, json};
+use strum::VariantArray as _;
 
 /// Invokes `$callback!` with every chart-corpus case as `(test_name, ChartVariant, "chart-dir")`.
 ///
@@ -231,8 +232,8 @@ impl ChartId {
     }
 }
 
-/// One template-level schema case of the generator corpus.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// One template-level schema case of the generator corpus, declared in fixture-lane order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, strum::VariantArray)]
 pub enum TemplateId {
     /// `bitnami-redis` network policy.
     BitnamiRedisNetworkpolicy,
@@ -276,34 +277,8 @@ pub enum TemplateId {
     ZalandoPostgresOperatorPostgresPodPriorityClass,
 }
 
-impl TemplateId {
-    /// Every template case, in fixture-lane order.
-    pub const ALL: &[TemplateId] = &[
-        TemplateId::BitnamiRedisNetworkpolicy,
-        TemplateId::BitnamiRedisPrometheusrule,
-        TemplateId::DictConfigPdb,
-        TemplateId::DictConfigIngress,
-        TemplateId::CertManagerDeployment,
-        TemplateId::CertManagerService,
-        TemplateId::NatsOperatorRbac,
-        TemplateId::NatsServiceAccount,
-        TemplateId::NatsService,
-        TemplateId::SignozPostgresqlSecrets,
-        TemplateId::SignozZookeeperStatefulset,
-        TemplateId::SignozZookeeperSvc,
-        TemplateId::SurveyorConfigmap,
-        TemplateId::SurveyorHpa,
-        TemplateId::SurveyorServiceMonitor,
-        TemplateId::ZalandoPostgresOperatorClusterrolebinding,
-        TemplateId::ZalandoPostgresOperatorClusterrole,
-        TemplateId::ZalandoPostgresOperatorDeployment,
-        TemplateId::ZalandoPostgresOperatorUiIngress,
-        TemplateId::ZalandoPostgresOperatorPostgresPodPriorityClass,
-    ];
-}
-
 /// One lean-profile chart fixture.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, strum::VariantArray)]
 pub enum LeanId {
     /// `schema-emission-controls`.
     Controls,
@@ -316,14 +291,6 @@ pub enum LeanId {
 }
 
 impl LeanId {
-    /// Every lean fixture.
-    pub const ALL: &[LeanId] = &[
-        LeanId::Controls,
-        LeanId::LocalKind,
-        LeanId::TemporalWrapper,
-        LeanId::UnconditionalFail,
-    ];
-
     /// The chart directory relative to `testdata/charts`.
     #[must_use]
     pub fn chart(self) -> &'static str {
@@ -337,7 +304,7 @@ impl LeanId {
 }
 
 /// One final-output policy fixture.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, strum::VariantArray)]
 pub enum PolicyId {
     /// Full profile, self-contained references.
     Full,
@@ -350,14 +317,6 @@ pub enum PolicyId {
 }
 
 impl PolicyId {
-    /// Every final-output policy fixture.
-    pub const ALL: &[PolicyId] = &[
-        PolicyId::Full,
-        PolicyId::Lean,
-        PolicyId::CallerOverwrite,
-        PolicyId::BooleanFalse,
-    ];
-
     /// The fixture name under `testdata/final-output-schemas`.
     #[must_use]
     pub fn name(self) -> &'static str {
@@ -413,7 +372,7 @@ pub const POLICY_CHART: &str = "schema-emission-controls";
 /// authoring-policy exception (`PolicyException` in
 /// `crates/helm-schema/tests/common/family_witnesses.rs`): the gate requires
 /// the default fixture to reject the witness and this one to accept it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, strum::VariantArray)]
 pub enum AuthoringId {
     /// `datadog` with an open values root (`--open-root`).
     DatadogOpenRoot,
@@ -422,12 +381,6 @@ pub enum AuthoringId {
 }
 
 impl AuthoringId {
-    /// Every authoring-option fixture.
-    pub const ALL: &[AuthoringId] = &[
-        AuthoringId::DatadogOpenRoot,
-        AuthoringId::RedisHaDeclaredTypesAnnotate,
-    ];
-
     /// The fixture name `{chart}.{option}` under
     /// `testdata/chart-corpus-policy-schemas`.
     #[must_use]
@@ -469,8 +422,8 @@ impl AuthoringId {
     }
 }
 
-/// One symbolic-IR fixture of the IR corpus.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// One symbolic-IR fixture of the IR corpus, declared in fixture-lane order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, strum::VariantArray)]
 pub enum IrId {
     /// `bitnami-redis` network policy.
     BitnamiRedisNetworkpolicy,
@@ -508,30 +461,6 @@ pub enum IrId {
     ZalandoPostgresOperatorPostgresPodPriorityClass,
     /// `zalando-postgres-operator-ui` ingress.
     ZalandoPostgresOperatorUiIngress,
-}
-
-impl IrId {
-    /// Every IR case, in fixture-lane order.
-    pub const ALL: &[IrId] = &[
-        IrId::BitnamiRedisNetworkpolicy,
-        IrId::BitnamiRedisPrometheusrule,
-        IrId::CertManagerDeployment,
-        IrId::CertManagerService,
-        IrId::NatsOperatorRbac,
-        IrId::NatsService,
-        IrId::NatsServiceAccount,
-        IrId::SignozPostgresqlSecrets,
-        IrId::SignozZookeeperStatefulset,
-        IrId::SignozZookeeperSvc,
-        IrId::SurveyorConfigmap,
-        IrId::SurveyorHpa,
-        IrId::SurveyorServiceMonitor,
-        IrId::ZalandoPostgresOperatorClusterrole,
-        IrId::ZalandoPostgresOperatorClusterrolebinding,
-        IrId::ZalandoPostgresOperatorDeployment,
-        IrId::ZalandoPostgresOperatorPostgresPodPriorityClass,
-        IrId::ZalandoPostgresOperatorUiIngress,
-    ];
 }
 
 /// The closed identity of every artifact the producer writes.
@@ -1496,19 +1425,19 @@ pub fn registry() -> Vec<ArtifactSpec> {
         ids.push(ArtifactId::Chart(*chart));
     }
     ids.push(ArtifactId::Chart(ChartId::SignozPostgresql));
-    for template in TemplateId::ALL {
+    for template in TemplateId::VARIANTS {
         ids.push(ArtifactId::Template(*template));
     }
-    for lean in LeanId::ALL {
+    for lean in LeanId::VARIANTS {
         ids.push(ArtifactId::Lean(*lean));
     }
-    for policy in PolicyId::ALL {
+    for policy in PolicyId::VARIANTS {
         ids.push(ArtifactId::FinalPolicy(*policy));
     }
-    for authoring in AuthoringId::ALL {
+    for authoring in AuthoringId::VARIANTS {
         ids.push(ArtifactId::Authoring(*authoring));
     }
-    for ir in IrId::ALL {
+    for ir in IrId::VARIANTS {
         ids.push(ArtifactId::Ir(*ir));
     }
     ids.into_iter().map(ArtifactId::spec).collect()
@@ -1577,8 +1506,9 @@ pub fn validate(specs: &[ArtifactSpec]) -> eyre::Result<()> {
     }
     eyre::ensure!(
         problems.is_empty(),
-        "invalid artifact registry:\n{}",
-        problems.join("\n")
+        formatdoc! {"
+            invalid artifact registry:
+            {}", problems.join("\n")}
     );
     Ok(())
 }

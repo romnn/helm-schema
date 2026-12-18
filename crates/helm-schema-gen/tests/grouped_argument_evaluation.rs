@@ -30,7 +30,7 @@ fn check_case(extra_args: &[&str], want_success: bool) -> eyre::Result<()> {
     );
     if want_success {
         let stdout = String::from_utf8(output.stdout).wrap_err("decode Helm output")?;
-        color_eyre::eyre::ensure!(stdout.contains("result: \"false\""));
+        color_eyre::eyre::ensure!(stdout.contains(r#"result: "false""#));
     }
     Ok(())
 }
@@ -332,7 +332,7 @@ fn helper_range_binding_keeps_direct_member_boundaries() -> eyre::Result<()> {
             "--set-string",
             "mode=helper-range",
             "--set-json",
-            "items=[{\"child\":null}]",
+            r#"items=[{"child":null}]"#,
         ],
         false,
     )?;
@@ -341,7 +341,7 @@ fn helper_range_binding_keeps_direct_member_boundaries() -> eyre::Result<()> {
             "--set-string",
             "mode=helper-range",
             "--set-json",
-            "items=[{\"child\":\"wrong\"}]",
+            r#"items=[{"child":"wrong"}]"#,
         ],
         false,
     )?;
@@ -350,7 +350,7 @@ fn helper_range_binding_keeps_direct_member_boundaries() -> eyre::Result<()> {
             "--set-string",
             "mode=helper-range",
             "--set-json",
-            "items=[{\"child\":{}}]",
+            r#"items=[{"child":{}}]"#,
         ],
         true,
     )?;
@@ -424,7 +424,7 @@ fn with_join_conditions_the_direct_range_fallthrough() -> eyre::Result<()> {
             "--set-json",
             "items=[null]",
             "--set-json",
-            "override={\"a\":1}",
+            r#"override={"a":1}"#,
         ],
         true,
     )?;

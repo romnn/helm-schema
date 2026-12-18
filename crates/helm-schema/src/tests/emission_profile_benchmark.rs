@@ -329,9 +329,7 @@ fn benchmark_validators(
             name.to_string(),
             json!({ "compile_ms": duration_ms(started.elapsed()) }),
         );
-        drop(validator);
     }
-    drop(full);
     Ok((Value::Object(reports), high_water_memory_kib()))
 }
 
@@ -512,14 +510,13 @@ fn sha256_file(path: &Path) -> eyre::Result<String> {
     Ok(encoded)
 }
 
-#[cfg(target_os = "linux")]
 fn high_water_memory_kib() -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    let line = status.lines().find(|line| line.starts_with("VmHWM:"))?;
-    line.split_ascii_whitespace().nth(1)?.parse().ok()
-}
-
-#[cfg(not(target_os = "linux"))]
-fn high_water_memory_kib() -> Option<u64> {
-    None
+    cfg_select! {
+        target_os = "linux" => {
+            let status = std::fs::read_to_string("/proc/self/status").ok()?;
+            let line = status.lines().find(|line| line.starts_with("VmHWM:"))?;
+            line.split_ascii_whitespace().nth(1)?.parse().ok()
+        }
+        _ => None,
+    }
 }

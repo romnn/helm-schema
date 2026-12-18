@@ -503,7 +503,7 @@ impl EmissionClass {
 }
 
 /// Policy-relevant class without its guard and anchor payloads.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, strum::VariantArray)]
 pub enum EmissionClassKind {
     /// Constraint retained by every decision-table policy.
     Mandatory,

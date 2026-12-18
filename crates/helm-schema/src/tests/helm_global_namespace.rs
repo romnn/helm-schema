@@ -4,7 +4,7 @@
 //! `round8-f1-evidence/matrix`.
 
 use color_eyre::eyre;
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use serde_json::json;
 use vfs::VfsPath;
 
@@ -22,7 +22,11 @@ const CONSTANT_CONFIGMAP: &str = indoc! {"
 fn chart(dir: &VfsPath, name: &str, dependencies: &str) -> eyre::Result<()> {
     test_util::write(
         &dir.join("Chart.yaml")?,
-        format!("apiVersion: v2\nname: {name}\nversion: 0.1.0\n{dependencies}"),
+        formatdoc! {"
+            apiVersion: v2
+            name: {name}
+            version: 0.1.0
+            {dependencies}"},
     )?;
     test_util::write(&dir.join("values.yaml")?, "{}\n")?;
     test_util::write(&dir.join("templates/configmap.yaml")?, CONSTANT_CONFIGMAP)?;

@@ -25,17 +25,17 @@ use lint_adjudication::{
 };
 use lint_probes::{LintSchemas, ScreenedProbe, probe_groups, screen_chart};
 
-#[path = "common/lint_lane_tests.rs"]
-mod lint_lane_tests;
+#[path = "common/lint_lane.rs"]
+mod lint_lane;
 
-#[path = "common/lint_identity_tests.rs"]
-mod lint_identity_tests;
+#[path = "common/lint_identity.rs"]
+mod lint_identity;
 
-#[path = "common/lint_completeness_tests.rs"]
-mod lint_completeness_tests;
+#[path = "common/lint_completeness.rs"]
+mod lint_completeness;
 
-#[path = "common/lint_applicability_tests.rs"]
-mod lint_applicability_tests;
+#[path = "common/lint_applicability.rs"]
+mod lint_applicability;
 
 use helm_schema_test_support::helm::adjudication as helm_adjudication;
 use helm_schema_test_support::helm::invocation as helm_invocation;
@@ -44,8 +44,8 @@ use helm_schema_test_support::{generate, registry};
 #[path = "common/known_false_acceptances.rs"]
 mod known_false_acceptances;
 
-#[path = "common/inherited_failure_tests.rs"]
-mod inherited_failure_tests;
+#[path = "common/inherited_failure.rs"]
+mod inherited_failure;
 
 #[path = "common/known_inherited_failures.rs"]
 mod known_inherited_failures;
@@ -72,6 +72,18 @@ use harness::{
     round_robin_base_probes, sparse_override, sparse_override_for_composed,
     structural_probe_battery, structural_probe_battery_with_coverage, validate_probe_coverage,
 };
+use indoc::formatdoc;
+use strum::VariantArray as _;
+
+/// The emission classes the lean profile drops: every class but mandatory facts and local
+/// conditionals.
+const LEAN_DROPPED_CLASSES: [helm_schema::generation::EmissionClassKind; 5] = [
+    helm_schema::generation::EmissionClassKind::OrdinaryRoot,
+    helm_schema::generation::EmissionClassKind::KindPartitionRoot,
+    helm_schema::generation::EmissionClassKind::KindPartitionLocal,
+    helm_schema::generation::EmissionClassKind::TerminalAlways,
+    helm_schema::generation::EmissionClassKind::TerminalGuarded,
+];
 
 // The roster's case matcher is this battery's own naming rule: the witness
 // gate shares the roster data, not the battery's case spelling.
@@ -442,13 +454,14 @@ fn context_rows_not_observed(
 #[test]
 fn matched_flip_validation_accepts_confirmed_outcomes() -> eyre::Result<()> {
     let mut coverage = HelmAdjudicationCoverage::default();
-    for verdict in [
+    let helm_matched = [
         HelmFlipVerdict::TighteningMatchedHelmAbort,
         HelmFlipVerdict::TighteningMatchedKubernetesRejection,
         HelmFlipVerdict::TighteningMatchedDeclaredTypesPolicy,
         HelmFlipVerdict::LooseningMatchedKubernetesValidation,
         HelmFlipVerdict::LooseningMatchedDefaultsViolations,
-    ] {
+    ];
+    for verdict in helm_matched {
         coverage.record_verdict(verdict, "confirmed".to_string(), None);
         validate_helm_adjudication_coverage(&coverage, &[], &[])?;
     }
@@ -1157,13 +1170,7 @@ fn lean_profile_obeys_the_middle_point_fact_floor() -> eyre::Result<()> {
             full.emission_report.facts.selected == full.emission_report.facts.lowered,
             "full drops a fact for {chart}"
         );
-        for class in [
-            helm_schema::generation::EmissionClassKind::OrdinaryRoot,
-            helm_schema::generation::EmissionClassKind::KindPartitionRoot,
-            helm_schema::generation::EmissionClassKind::KindPartitionLocal,
-            helm_schema::generation::EmissionClassKind::TerminalAlways,
-            helm_schema::generation::EmissionClassKind::TerminalGuarded,
-        ] {
+        for class in LEAN_DROPPED_CLASSES {
             eyre::ensure!(
                 lean.emission_report.counts_for_class(class).selected == 0,
                 "lean selects {class:?} facts for {chart}"
@@ -1699,22 +1706,14 @@ fn temporal_middle_policy_measurements() -> eyre::Result<()> {
     let lean_budget_limit = 9 * 1024 * 1024 / 2;
     eyre::ensure!(
         lean_metrics.serialized_bytes < lean_budget_limit,
-        "Temporal lean output is {} bytes, over the {lean_budget_limit}-byte budget",
+        "the Temporal lean output is {} bytes, over the {lean_budget_limit}-byte budget",
         lean_metrics.serialized_bytes,
     );
     eprintln!(
         "full={full_metrics:?} lean={lean_metrics:?} lean_budget_bytes={} lean_budget_limit={}",
         lean_metrics.serialized_bytes, lean_budget_limit,
     );
-    for class in [
-        helm_schema::generation::EmissionClassKind::Mandatory,
-        helm_schema::generation::EmissionClassKind::OrdinaryRoot,
-        helm_schema::generation::EmissionClassKind::OrdinaryLocal,
-        helm_schema::generation::EmissionClassKind::KindPartitionRoot,
-        helm_schema::generation::EmissionClassKind::KindPartitionLocal,
-        helm_schema::generation::EmissionClassKind::TerminalAlways,
-        helm_schema::generation::EmissionClassKind::TerminalGuarded,
-    ] {
+    for &class in helm_schema::generation::EmissionClassKind::VARIANTS {
         let counts = full.emission_report.counts_for_class(class);
         let lean_counts = lean.emission_report.counts_for_class(class);
         eprintln!(
@@ -1800,8 +1799,9 @@ fn early_provider_definition_pruning_is_acceptance_equivalent() -> eyre::Result<
     let (charts_checked, probes_checked, flips, _) = corpus_acceptance_flips()?;
     eyre::ensure!(
         flips.is_empty(),
-        "step 3 changed fixture acceptance:\n{}",
-        flips.join("\n")
+        formatdoc! {"
+            step 3 changed fixture acceptance:
+            {}", flips.join("\n")}
     );
     eprintln!("charts_checked={charts_checked} probes_checked={probes_checked} flips=0");
     Ok(())
@@ -1845,8 +1845,9 @@ fn round69_override_bundling_is_corpus_acceptance_equivalent() -> eyre::Result<(
     let (charts_checked, probes_checked, flips, _) = corpus_acceptance_flips()?;
     eyre::ensure!(
         flips.is_empty(),
-        "round 69 changed fixture acceptance:\n{}",
-        flips.join("\n")
+        formatdoc! {"
+            round 69 changed fixture acceptance:
+            {}", flips.join("\n")}
     );
     eprintln!("charts_checked={charts_checked} probes_checked={probes_checked} flips=0");
     Ok(())
@@ -1859,8 +1860,9 @@ fn round70_partition_and_canonicalization_changes_are_acceptance_equivalent() ->
     let (charts_checked, probes_checked, flips, _) = corpus_acceptance_flips()?;
     eyre::ensure!(
         flips.is_empty(),
-        "round 70 changed fixture acceptance:\n{}",
-        flips.join("\n")
+        formatdoc! {"
+            round 70 changed fixture acceptance:
+            {}", flips.join("\n")}
     );
     eprintln!("charts_checked={charts_checked} probes_checked={probes_checked} flips=0");
     Ok(())
@@ -1906,8 +1908,9 @@ fn round72_pipeline_changes_are_acceptance_equivalent() -> eyre::Result<()> {
     let (charts_checked, probes_checked, flips, _) = corpus_acceptance_flips()?;
     eyre::ensure!(
         flips.is_empty(),
-        "round 72 changed fixture acceptance:\n{}",
-        flips.join("\n")
+        formatdoc! {"
+            round 72 changed fixture acceptance:
+            {}", flips.join("\n")}
     );
     eprintln!("charts_checked={charts_checked} probes_checked={probes_checked} flips=0");
     Ok(())
@@ -1937,9 +1940,10 @@ fn round73_fixture_flips_are_adjudicated_and_probe_caps_are_disclosed() -> eyre:
     report.write_and_validate(charts_checked, probes_checked)?;
     eyre::ensure!(
         screening_failures.is_empty() && report.helm_adjudication.adjudication_failures.is_empty(),
-        "Round 73 Helm adjudication failures:\n{}\n{:?}",
-        screening_failures.join("\n"),
-        report.helm_adjudication.adjudication_failures
+        formatdoc! {"
+            round 73 Helm adjudication failures:
+            {}
+            {:?}", screening_failures.join("\n"), report.helm_adjudication.adjudication_failures}
     );
     validate_helm_adjudication_coverage(
         &report.helm_adjudication,
@@ -1948,8 +1952,9 @@ fn round73_fixture_flips_are_adjudicated_and_probe_caps_are_disclosed() -> eyre:
     )?;
     eyre::ensure!(
         flips.is_empty(),
-        "round 73 changed fixture acceptance:\n{}",
-        flips.join("\n")
+        formatdoc! {"
+            round 73 changed fixture acceptance:
+            {}", flips.join("\n")}
     );
     eprintln!("charts_checked={charts_checked} probes_checked={probes_checked} flips=0");
     Ok(())
@@ -2049,7 +2054,13 @@ fn the_live_battery_entry_point_refuses_a_run_without_the_context_roster() -> ey
     let stdout = String::from_utf8(output.stdout)?;
     let stderr = String::from_utf8(output.stderr)?;
     assert!(stdout.contains("running 1 test"), "{stdout}");
-    assert!(!output.status.success(), "{stdout}\n{stderr}");
+    assert!(
+        !output.status.success(),
+        "{}",
+        formatdoc! {"
+        {stdout}
+        {stderr}"}
+    );
     assert!(
         stderr.contains(&format!(
             "Set {} to the sweep's context-roster.json",
@@ -2091,8 +2102,9 @@ fn round74_fixture_flips_are_adjudicated_and_probe_caps_are_enforced() -> eyre::
     report.write_and_validate(charts_checked, probes_checked)?;
     eyre::ensure!(
         screening_failures.is_empty(),
-        "Round 74 Helm adjudication failures:\n{}",
-        screening_failures.join("\n")
+        formatdoc! {"
+            round 74 Helm adjudication failures:
+            {}", screening_failures.join("\n")}
     );
     let inherited_oracle_false_acceptances = if report.helm_adjudication.enabled {
         validate_inherited_failures(&report.helm_adjudication, KNOWN_INHERITED_FAILURES)?
@@ -2124,11 +2136,11 @@ fn round74_fixture_flips_are_adjudicated_and_probe_caps_are_enforced() -> eyre::
                     .to_string()
             })
             .collect();
-        eyre::bail!(
-            "fixture acceptance flips differ from the pre-registered count:\n{}\nevidence:\n{}",
-            flips.join("\n"),
-            evidence.join("\n")
-        );
+        eyre::bail!(formatdoc! {"
+                fixture acceptance flips differ from the pre-registered count:
+                {}
+                evidence:
+                {}", flips.join("\n"), evidence.join("\n")});
     }
     let deferred_live_audits: usize = report
         .charts
@@ -2218,9 +2230,13 @@ fn validate_external_comparison(comparison: &AcceptanceComparison) -> eyre::Resu
                 .helm_adjudication
                 .adjudication_failures
                 .is_empty(),
-        "external Helm adjudication failures:\n{}\n{:?}",
-        comparison.screening_failures.join("\n"),
-        comparison.helm_adjudication.adjudication_failures
+        formatdoc! {"
+            external Helm adjudication failures:
+            {}
+            {:?}",
+            comparison.screening_failures.join("\n"),
+            comparison.helm_adjudication.adjudication_failures,
+        }
     );
     validate_helm_adjudication_coverage(
         &comparison.helm_adjudication,
@@ -3151,8 +3167,9 @@ fn middle_lean_transition_has_only_preregistered_tightenings() -> eyre::Result<(
 
     eyre::ensure!(
         inverse.is_empty(),
-        "middle lean unexpectedly loosens legacy lean:\n{}",
-        inverse.join("\n")
+        formatdoc! {"
+            middle lean unexpectedly loosens legacy lean:
+            {}", inverse.join("\n")}
     );
     eyre::ensure!(
         !tightenings.is_empty(),

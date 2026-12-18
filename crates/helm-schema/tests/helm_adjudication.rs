@@ -23,6 +23,7 @@ use helm_schema_test_support::helm::kubernetes_version::chart_kubernetes_version
 
 use helm_adjudication::{KubernetesVerdict, OfflineKubernetesValidator, PinnedHelmChart};
 use helm_invocation::{Outcome, stage_totals};
+use strum::VariantArray as _;
 
 fn write_chart(root: &Path, name: &str, values: &str) -> eyre::Result<()> {
     fs::create_dir_all(root.join("templates"))?;
@@ -352,7 +353,7 @@ fn contextual_assertion_counts_preserve_multiplicity_without_scalar_identity() -
         write_chart(
             root.path(),
             "assertions",
-            &format!("{{\"copies\":{defaults_count},\"token\":0}}"),
+            &format!(r#"{{"copies":{defaults_count},"token":0}}"#),
         )?;
         fs::write(
             root.path().join("templates/resources.yaml"),
@@ -571,7 +572,7 @@ fn helm_validates_the_three_documents_the_port_composes() -> eyre::Result<()> {
         documents.insert(kind, document?);
     }
     let distinct: BTreeSet<String> = documents.values().map(ToString::to_string).collect();
-    sim_assert_eq!(have: distinct.len(), want: AcceptanceDocument::ALL.len());
+    sim_assert_eq!(have: distinct.len(), want: AcceptanceDocument::VARIANTS.len());
     for (kind, document) in &documents {
         sim_assert_eq!(
             have: helm_schema_acceptance(&source, &overlay, &json!({"const": document}))?,
@@ -596,7 +597,10 @@ fn helm_schema_acceptance(
     fs::write(copy.join("values.schema.json"), serde_json::to_vec(schema)?)?;
     let values = work.path().join("values.json");
     fs::write(&values, serde_json::to_vec(overlay)?)?;
-    let mut accepted = BTreeSet::from(AcceptanceDocument::ALL);
+    let mut accepted = AcceptanceDocument::VARIANTS
+        .iter()
+        .copied()
+        .collect::<BTreeSet<_>>();
 
     let lint = Command::new("helm")
         .envs(test_util::scratch::temp_env()?)
@@ -660,7 +664,7 @@ fn packed_dependencies_are_sanitized_recursively_without_changing_sources() -> e
     fs::create_dir_all(root.path().join("templates/tests"))?;
     fs::write(
         root.path().join("templates/tests/fail.yaml"),
-        "{{ fail \"excluded root test\" }}",
+        r#"{{ fail "excluded root test" }}"#,
     )?;
 
     let child = ScratchDir::new("helm_adjudication")?;
@@ -669,7 +673,7 @@ fn packed_dependencies_are_sanitized_recursively_without_changing_sources() -> e
     fs::create_dir_all(child.path().join("templates/tests"))?;
     fs::write(
         child.path().join("templates/tests/fail.yaml"),
-        "{{ fail \"excluded child test\" }}",
+        r#"{{ fail "excluded child test" }}"#,
     )?;
     let grandchild = ScratchDir::new("helm_adjudication")?;
     write_chart(grandchild.path(), "grandchild", "leaf: 4\n")?;
@@ -799,7 +803,7 @@ fn render_abort_keeps_the_exact_document_and_evidence() -> eyre::Result<()> {
     write_chart(root.path(), "aborting", "{}")?;
     fs::write(
         root.path().join("templates/fail.yaml"),
-        "{{ fail \"intentional abort\" }}",
+        r#"{{ fail "intentional abort" }}"#,
     )?;
     let chart = PinnedHelmChart::prepare(helm_invocation::HelmRunner::shared()?, root.path())?;
     let probe = chart.adjudicate(&json!({"unknown": null}))?;
@@ -888,7 +892,10 @@ fn unresolved_schema_references_do_not_fetch_or_prove_validity() -> eyre::Result
 fn helm_yaml_decoding_preserves_boolean_keys_octal_scalars_and_unicode_boundaries()
 -> eyre::Result<()> {
     let cache = ScratchDir::new("helm_adjudication")?;
-    let expected = json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "café"}, "data": {"true": 10, "plain": true, "quoted": "on", "config": "---\nyes\n"}});
+    let expected = json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "café"}, "data": {"true": 10, "plain": true, "quoted": "on", "config": indoc! {"
+        ---
+        yes
+    "}}});
     // An exact schema makes every decoded scalar and key part of the assertion.
     write_cached_schema(
         cache.path(),
@@ -959,7 +966,10 @@ fn helm_yaml_decoder_errors_remain_uncertain() -> eyre::Result<()> {
 #[test]
 fn raw_document_transport_preserves_unicode_line_breaks() -> eyre::Result<()> {
     let cache = ScratchDir::new("helm_adjudication")?;
-    let expected = json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "transport"}, "data": {"nel": "before\nafter\n", "ls": "before\u{2028}after\n", "ps": "before\u{2029}after\n"}});
+    let expected = json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "transport"}, "data": {"nel": indoc! {"
+        before
+        after
+    "}, "ls": "before\u{2028}after\n", "ps": "before\u{2029}after\n"}});
     write_cached_schema(
         cache.path(),
         "configmap-v1.json",
@@ -1503,7 +1513,7 @@ fn an_undecided_constraint_is_refused() -> eyre::Result<()> {
     sim_assert_eq!(
         have: error.to_string(),
         want: format!(
-            "{}: kubeVersion \">=1.22.x-0\" is outside the supported constraint syntax",
+            r#"{}: kubeVersion ">=1.22.x-0" is outside the supported constraint syntax"#,
             root.path().join("Chart.yaml").display()
         ),
     );
@@ -1535,7 +1545,7 @@ fn a_constraint_no_pinned_version_satisfies_is_refused() -> eyre::Result<()> {
     sim_assert_eq!(
         have: error.to_string(),
         want: format!(
-            "{}: no pinned Kubernetes version satisfies kubeVersion \"<1.20.0-0\"",
+            r#"{}: no pinned Kubernetes version satisfies kubeVersion "<1.20.0-0""#,
             root.path().join("Chart.yaml").display()
         ),
     );

@@ -345,10 +345,10 @@ fn inherited_generic_reason_cannot_hide_a_replacement_lint_diagnostic() -> eyre:
     coverage.adjudication_failures[0].evidence = Some(evidence.path().to_owned());
     validate_inherited_failures(&coverage, std::slice::from_ref(&row))?;
     for replacement in [
-        original.replace("'\\u' is not valid regex", "'[' is not valid regex"),
+        original.replace(r"'\u' is not valid regex", "'[' is not valid regex"),
         original
             .replace("/uri/pattern", "/uri/type")
-            .replace("'\\u' is not valid regex", "42 is not valid type"),
+            .replace(r"'\u' is not valid regex", "42 is not valid type"),
         original.replace("[ERROR] values.yaml:", "[ERROR] templates/values.yaml:"),
     ] {
         write_lint_evidence(evidence.path(), b"{}", &replacement)?;

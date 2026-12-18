@@ -1033,8 +1033,8 @@ fn literal_default_primaries_have_exact_fallback_reachability() {
         omega: fallo
     "};
     for (primary, selected) in [
-        ("\"\"", true),
-        ("\"x\"", false),
+        (r#""""#, true),
+        (r#""x""#, false),
         (r#"ternary "" "" .Values.choose"#, true),
         (r#"ternary "x" "y" .Values.choose"#, false),
     ] {

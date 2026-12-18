@@ -22,6 +22,7 @@ use helm_schema_test_support::admission::{
 };
 use helm_schema_test_support::registry::PROVIDER_BUNDLE;
 use helm_schema_test_support::source_digest::sha256_hex;
+use indoc::formatdoc;
 use serde_json::Value;
 use test_util::scratch::ScratchDir;
 
@@ -93,10 +94,9 @@ fn every_admission_cell_keeps_its_recorded_verdict() -> eyre::Result<()> {
     }
     eyre::ensure!(
         failures.is_empty(),
-        "{} admission failures over {} cells ({counts:?}):\n{}",
-        failures.len(),
-        suite.cells.len(),
-        failures.join("\n")
+        formatdoc! {"
+            {} admission failures over {} cells ({counts:?}):
+            {}", failures.len(), suite.cells.len(), failures.join("\n")}
     );
     Ok(())
 }

@@ -6,6 +6,7 @@ use helm_schema_ir::ResourceRef;
 use helm_schema_k8s::K8sSchemaProvider;
 use helm_schema_test_support::generate::{self, bundled_crd_provider, bundled_k8s_provider};
 use helm_schema_test_support::registry::{ArtifactId, ArtifactTarget, TemplateId};
+use indoc::formatdoc;
 use serde::Deserialize;
 use serde_json::Value;
 use std::path::Path;
@@ -113,9 +114,9 @@ pub fn assert_values_yaml_validates(id: TemplateId) -> eyre::Result<()> {
     let errors = validate_values_yaml(&values_yaml, &schema)?;
     color_eyre::eyre::ensure!(
         errors.is_empty(),
-        "values.yaml failed schema validation with {} error(s):\n{}",
-        errors.len(),
-        errors.join("\n")
+        formatdoc! {"
+            values.yaml failed schema validation with {} error(s):
+            {}", errors.len(), errors.join("\n")}
     );
     Ok(())
 }
@@ -196,9 +197,10 @@ pub fn helm_template_render_with_args(
         let stderr = String::from_utf8_lossy(&output.stderr);
         // helm template prints errors to stdout sometimes
         let stdout = String::from_utf8_lossy(&output.stdout);
-        Err(eyre::eyre!(
-            "helm template failed:\nstderr: {stderr}\nstdout: {stdout}"
-        ))
+        Err(eyre::eyre!(formatdoc! {"
+                helm template failed:
+                stderr: {stderr}
+                stdout: {stdout}"}))
     }
 }
 
@@ -284,10 +286,9 @@ pub fn assert_rendered_manifest_validation_case(
         let errors = validate_json_against_schema(&doc, &schema);
         color_eyre::eyre::ensure!(
             errors.is_empty(),
-            "rendered {api_version}/{kind} for {} failed schema validation with {} error(s):\n{}",
-            case.render.name,
-            errors.len(),
-            errors.join("\n")
+            formatdoc! {"
+                rendered {api_version}/{kind} for {} failed schema validation with {} error(s):
+                {}", case.render.name, errors.len(), errors.join("\n")}
         );
     }
     Ok(())

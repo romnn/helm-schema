@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 use test_util::scratch::ScratchDir;
@@ -154,8 +154,9 @@ fn replay_semantic_controls_against_helm_and_provider() -> eyre::Result<()> {
     }
     eyre::ensure!(
         failures.is_empty(),
-        "live semantic control failures:\n{}",
-        failures.join("\n")
+        formatdoc! {"
+            live semantic control failures:
+            {}", failures.join("\n")}
     );
     Ok(())
 }
@@ -180,7 +181,7 @@ fn replay_unconditional_fail_against_helm() -> eyre::Result<()> {
     let stderr = String::from_utf8_lossy(&output.stderr);
     eyre::ensure!(
         stderr.contains("schema emission unconditional fail"),
-        "Helm failure did not come from the control: {stderr}"
+        "helm failure did not come from the control: {stderr}"
     );
     Ok(())
 }
@@ -262,9 +263,14 @@ fn replay_call_and_pipeline_invocation_families_against_helm() -> eyre::Result<(
         for (syntax, expression) in [("call", family.direct), ("pipeline", family.pipeline)] {
             std::fs::write(
                 chart.path().join("templates/current.yaml"),
-                format!(
-                    "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: invocation-families\ndata:\n  value: {{{{ ({expression}) | quote }}}}\n"
-                ),
+                formatdoc! {"
+                    apiVersion: v1
+                    kind: ConfigMap
+                    metadata:
+                      name: invocation-families
+                    data:
+                      value: {{{{ ({expression}) | quote }}}}
+                "},
             )?;
             for (state, value, renders) in [
                 ("deleted", "null", family.deleted_renders),
@@ -513,9 +519,14 @@ fn replay_opaque_formatter_expression(
 ) -> eyre::Result<()> {
     std::fs::write(
         chart.join("templates/configmap.yaml"),
-        format!(
-            "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: opaque-formatter-default\ndata:\n  token: {{{{ {expression} }}}}\n"
-        ),
+        formatdoc! {"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: opaque-formatter-default
+            data:
+              token: {{{{ {expression} }}}}
+        "},
     )?;
     for (string_overrides, typed_overrides, renders, label) in [
         (None, Some("omega=null"), true, "deleted dormant fallback"),
@@ -589,16 +600,21 @@ fn replay_literal_default_primary_reachability_against_helm() -> eyre::Result<()
     )?;
 
     for (primary, selected) in [
-        ("\"\"", true),
-        ("\"x\"", false),
+        (r#""""#, true),
+        (r#""x""#, false),
         (r#"ternary "" "" .Values.choose"#, true),
         (r#"ternary "x" "y" .Values.choose"#, false),
     ] {
         std::fs::write(
             chart.path().join("templates/configmap.yaml"),
-            format!(
-                "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: literal-default-primary\ndata:\n  token: {{{{ ({primary}) | default .Values.omega | b64enc }}}}\n"
-            ),
+            formatdoc! {"
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: literal-default-primary
+                data:
+                  token: {{{{ ({primary}) | default .Values.omega | b64enc }}}}
+            "},
         )?;
         for (set_values, renders, label) in [
             ("omega=null", !selected, "deleted fallback"),
@@ -776,7 +792,7 @@ fn replay_selector_independent_ranged_provider_use_against_helm() -> eyre::Resul
             .wrap_err("render selector-independent ranged provider control")?;
         eyre::ensure!(
             output.status.success(),
-            "Helm rejected ranged provider control {set_arg:?}: {}",
+            "helm rejected ranged provider control {set_arg:?}: {}",
             String::from_utf8_lossy(&output.stderr)
         );
     }
@@ -827,8 +843,9 @@ fn replay_round68_corpus_loosenings_against_helm() -> eyre::Result<()> {
     }
     eyre::ensure!(
         failures.is_empty(),
-        "Round 68 corpus loosening failures:\n{}",
-        failures.join("\n")
+        formatdoc! {"
+            round 68 corpus loosening failures:
+            {}", failures.join("\n")}
     );
     Ok(())
 }
@@ -994,8 +1011,9 @@ fn helm_embedded_validator_matches_rust_for_touched_constructs() -> eyre::Result
     }
     eyre::ensure!(
         failures.is_empty(),
-        "validator parity failures:\n{}",
-        failures.join("\n")
+        formatdoc! {"
+            validator parity failures:
+            {}", failures.join("\n")}
     );
     Ok(())
 }

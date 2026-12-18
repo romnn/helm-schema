@@ -183,7 +183,7 @@ fn pattern_properties_keys_meeting_at_one_spelling_keep_their_originals() {
             r"^a b\ c$": { "const": "right" },
         },
         "properties": {
-            "other": { "$ref": "#/patternProperties/^a b\\ c$" },
+            "other": { "$ref": r"#/patternProperties/^a b\ c$" },
         },
     });
     let mut schema = original.clone();
@@ -219,7 +219,7 @@ fn unicode_mode_rejected_escapes_are_dropped_in_every_position() {
     // Class members and range endpoints
     sim_assert_eq!(
         have: unicode_mode_escaped_pattern(r"^[\ \%]+[\!-\/]$"),
-        want: Some("^[ %]+[!-\\/]$".to_string()),
+        want: Some(r"^[ %]+[!-\/]$".to_string()),
     );
     // An escaped backslash is itself a syntax-character escape, so the space after it stays bare.
     sim_assert_eq!(
@@ -309,7 +309,7 @@ fn respelled_escapes_accept_exactly_the_original_language() -> eyre::Result<()> 
                 "Mon:\u{661}",
             ],
         ),
-        (r"^a\%b\-c\#d$", &["a%b-c#d", "a%b\\-c#d", "a%bc#d"]),
+        (r"^a\%b\-c\#d$", &["a%b-c#d", r"a%b\-c#d", "a%bc#d"]),
         (r"^[\ \%\!-\~]+$", &["% !~", "a", "\t", ""]),
         (r"^[a\&\&b\~\~]$", &["a", "&", "b", "~", "c", ""]),
         (r"^\ \s$", &["  ", " \t", " \u{a0}", "x"]),

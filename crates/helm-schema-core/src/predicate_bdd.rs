@@ -84,15 +84,15 @@ fn normalize_with_memo(predicate: Predicate, memo: Option<&PredicateMemo>) -> Pr
     if predicate.contains_approximation() {
         return predicate;
     }
-    let Some(mut bdd) = PredicateBdd::for_predicate(&predicate) else {
-        return predicate;
+    let (true_paths, false_paths) = {
+        let Some(mut bdd) = PredicateBdd::for_predicate(&predicate) else {
+            return predicate;
+        };
+        let Some(root) = bdd.build(&predicate) else {
+            return predicate;
+        };
+        (bdd.paths_to(root, TRUE), bdd.paths_to(root, FALSE))
     };
-    let Some(root) = bdd.build(&predicate) else {
-        return predicate;
-    };
-    let true_paths = bdd.paths_to(root, TRUE);
-    let false_paths = bdd.paths_to(root, FALSE);
-    drop(bdd);
     let mut candidates = vec![predicate];
     if let Some(paths) = true_paths {
         candidates.push(predicate_from_dnf(&GuardDnf::from_disjunction(paths)));

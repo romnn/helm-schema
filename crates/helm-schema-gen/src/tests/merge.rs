@@ -1,5 +1,6 @@
 use super::{intersect_schema_list, merge_two_schemas, sort_schemas_by_canonical_json};
 use color_eyre::eyre;
+use indoc::indoc;
 use serde_json::Value;
 use serde_json::json;
 use test_util::prelude::sim_assert_eq;
@@ -29,8 +30,8 @@ fn provider_intersection_never_widens_a_shared_plain_string_domain() -> eyre::Re
     let plain_string = json!({
         "type": "string",
         "allOf": [
-            { "not": { "pattern": ":[ \\t]|:$" } },
-            { "not": { "pattern": "[\\r\\n]" } },
+            { "not": { "pattern": r":[ \t]|:$" } },
+            { "not": { "pattern": r"[\r\n]" } },
         ],
     });
     let first = json!({
@@ -57,7 +58,9 @@ fn provider_intersection_never_widens_a_shared_plain_string_domain() -> eyre::Re
         want: false,
     );
     sim_assert_eq!(
-        have: validator.is_valid(&json!("a\nb")),
+        have: validator.is_valid(&json!(indoc! {"
+            a
+            b"})),
         want: false,
     );
     Ok(())
@@ -390,7 +393,7 @@ fn merge_union_with_declared_scalar_type_preserves_constrained_variants() {
     let literal_or_template = json!({
         "anyOf": [
             { "type": "string", "minLength": 1 },
-            { "type": "string", "pattern": "\\{\\{" }
+            { "type": "string", "pattern": r"\{\{" }
         ]
     });
 

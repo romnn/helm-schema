@@ -365,9 +365,9 @@ pub(crate) fn sweep(root: &Path, own: &str) {
         }
     }
     for (owner, state) in owners {
-        if let OwnerState::Dead(Some(lock)) = state {
+        // The dead owner's lock is held until its file is gone.
+        if let OwnerState::Dead(Some(_lock)) = state {
             let _ = fs::remove_file(owner_lock(root, &owner));
-            drop(lock);
         }
     }
 }

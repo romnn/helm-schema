@@ -33,9 +33,7 @@ fn fake_bin(dir: &Path, name: &str, generate: &str) -> eyre::Result<PathBuf> {
           prev=$a
         done
         {generate}
-        "#,
-        log = dir.join(format!("{name}.args")).display(),
-    };
+        "#, log = dir.join(format!("{name}.args")).display()};
     fs::write(&path, script)?;
     fs::set_permissions(&path, fs::Permissions::from_mode(0o755))?;
     Ok(path)
@@ -45,7 +43,7 @@ fn fake_bin(dir: &Path, name: &str, generate: &str) -> eyre::Result<PathBuf> {
 fn writes(schema: Option<&str>) -> String {
     schema.map_or_else(
         || "echo 'generation crashed' >&2; exit 1".to_string(),
-        |schema| format!("printf '%s' '{schema}' > \"$out\""),
+        |schema| format!(r#"printf '%s' '{schema}' > "$out""#),
     )
 }
 
@@ -198,7 +196,7 @@ fn a_matrix_reproduces_and_measures_the_prepared_chart() -> eyre::Result<()> {
     write(&run.path().join("app/values.schema.json"), r#"{"not": {}}"#)?;
     write(
         &run.path().join("app/templates/tests/fail.yaml"),
-        "{{ fail \"tests ran\" }}",
+        r#"{{ fail "tests ran" }}"#,
     )?;
     write(
         &run.path().join("app/helm-schema.yaml"),
@@ -233,7 +231,10 @@ fn a_matrix_reproduces_and_measures_the_prepared_chart() -> eyre::Result<()> {
     );
     sim_assert_eq!(
         have: run.file("diagnostics.tsv")?,
-        want: "cell_id\tcolumn\tinstance_ptr\tkeyword\tdetail\tschema_ptr\nc2\tB\t/replicas\ttype\t\"two\"\t/properties/replicas/type\n",
+        want: indoc! {"
+            cell_id\tcolumn\tinstance_ptr\tkeyword\tdetail\tschema_ptr
+            c2\tB\t/replicas\ttype\t\"two\"\t/properties/replicas/type
+        "},
     );
     let local = run.path().to_string_lossy().to_string();
     for name in ["matrix.tsv", "diagnostics.tsv", "manifest.json"] {
@@ -345,9 +346,11 @@ fn unavailable_instances_empty_renders_and_undecided_resources() -> eyre::Result
     );
     sim_assert_eq!(
         have: run.file("diagnostics.tsv")?,
-        want: "cell_id\tcolumn\tinstance_ptr\tkeyword\tdetail\tschema_ptr\n\
-               u1\tvalues\t\tunavailable\tHelm aborts: type mismatch on child\t\n\
-               u3\tk8s\t\tuncertain\tdocument 0: example.com/v1/Widget w: pinned CRD schema not found\t\n",
+        want: indoc! {"
+            cell_id\tcolumn\tinstance_ptr\tkeyword\tdetail\tschema_ptr
+            u1\tvalues\t\tunavailable\tHelm aborts: type mismatch on child\t
+            u3\tk8s\t\tuncertain\tdocument 0: example.com/v1/Widget w: pinned CRD schema not found\t
+        "},
     );
     Ok(())
 }
@@ -573,11 +576,13 @@ fn the_real_cli_generates_from_relative_paths_and_reproduces() -> eyre::Result<(
     );
     sim_assert_eq!(
         have: run.file("diagnostics.tsv")?,
-        want: "cell_id\tcolumn\tinstance_ptr\tkeyword\tdetail\tschema_ptr\n\
-               s4\tk8s\tpolicy/v1/PodDisruptionBudget /spec/minAvailable\toneOf\t[1] is not valid under any of the schemas listed in the 'oneOf' keyword\thttps://helm-schema.invalid/resource#/properties/spec/properties/minAvailable/oneOf\n\
-               s4\treal\t/podDisruptionBudget/minAvailable\toneOf\tarray\t/$defs/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+null+string;pattern-0-1-9+string;pattern-a-za-z0-9-t+2more+1more@2/oneOf\n\
-               s5\tk8s\tnetworking.k8s.io/v1/Ingress /spec/ingressClassName\ttype\t5 is not of types \"null\", \"string\"\thttps://helm-schema.invalid/resource#/properties/spec/properties/ingressClassName/type\n\
-               s5\treal\t/ingress/className\tanyOf\t5\t/properties/ingress/allOf/0/then/properties/className/anyOf\n",
+        want: indoc! {"
+            cell_id\tcolumn\tinstance_ptr\tkeyword\tdetail\tschema_ptr
+            s4\tk8s\tpolicy/v1/PodDisruptionBudget /spec/minAvailable\toneOf\t[1] is not valid under any of the schemas listed in the 'oneOf' keyword\thttps://helm-schema.invalid/resource#/properties/spec/properties/minAvailable/oneOf
+            s4\treal\t/podDisruptionBudget/minAvailable\toneOf\tarray\t/$defs/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+null+string;pattern-0-1-9+string;pattern-a-za-z0-9-t+2more+1more@2/oneOf
+            s5\tk8s\tnetworking.k8s.io/v1/Ingress /spec/ingressClassName\ttype\t5 is not of types \"null\", \"string\"\thttps://helm-schema.invalid/resource#/properties/spec/properties/ingressClassName/type
+            s5\treal\t/ingress/className\tanyOf\t5\t/properties/ingress/allOf/0/then/properties/className/anyOf
+        "},
     );
     let check = run.run(
         &["--bundle", "./bundle", "--check", "--require-expected"],
@@ -604,7 +609,7 @@ fn timeout_program(
         program.display(),
         stderr(&output)
     );
-    let version = String::from_utf8(output.stdout)?.replace('\'', "'\\''");
+    let version = String::from_utf8(output.stdout)?.replace('\'', r"'\''");
     Ok(formatdoc! {r#"
         #!/bin/sh
         case "$1" in
@@ -629,13 +634,13 @@ fn slow_generations_and_slow_helm_renders_time_out() -> eyre::Result<()> {
     let helmsweep = timeout_program(
         &find_helmsweep()?,
         &["version"],
-        "classify) printf '%s\\n' pass ;;",
+        r"classify) printf '%s\n' pass ;;",
     )?;
     // Each fake records a background descendant before blocking or exiting.
     // Pipe holders emit fixed successful output and exit independently of external latency.
     let hang = "sleep 60 & echo $! > '@DESCENDANT_FILE@'; exec sleep 60";
     let pipes_kept = |output: &str| {
-        let output = output.replace('\'', "'\\''");
+        let output = output.replace('\'', r"'\''");
         format!(
             "sleep 60 & echo $! > '@DESCENDANT_FILE@'; printf '%s' '{output}'; echo exited > '@PARENT_EXIT_FILE@'; exit 0"
         )
@@ -645,10 +650,9 @@ fn slow_generations_and_slow_helm_renders_time_out() -> eyre::Result<()> {
             #!/bin/sh
             if [ "$1" = {on} ]; then {body}; fi
             {fallback}
-            "#,
-        }
+            "#}
     };
-    let generation_held = "sleep 60 & echo $! > '@DESCENDANT_FILE@'; printf '%s' '{}' > \"$out\"; echo exited > '@PARENT_EXIT_FILE@'; exit 0";
+    let generation_held = r#"sleep 60 & echo $! > '@DESCENDANT_FILE@'; printf '%s' '{}' > "$out"; echo exited > '@PARENT_EXIT_FILE@'; exit 0"#;
     // (case, generation, fake helm, fake helmsweep, what the failure must name)
     let cases = [
         (
@@ -670,14 +674,14 @@ fn slow_generations_and_slow_helm_renders_time_out() -> eyre::Result<()> {
             None,
             Some(wrapper("version", hang, &helm)),
             None,
-            vec!["[\"version\"", "timed out"],
+            vec![r#"["version""#, "timed out"],
         ),
         (
             "helm version holds its pipes",
             None,
             Some(wrapper("version", &pipes_kept("v4.2.3"), &helm)),
             None,
-            vec!["[\"version\"", "timed out"],
+            vec![r#"["version""#, "timed out"],
         ),
         (
             "helm template hangs",
@@ -860,7 +864,7 @@ fn a_bundle_changed_during_generation_is_refused() -> eyre::Result<()> {
     )?;
     run.script_bin(
         "tamper",
-        "echo '{}' > \"$cache/added.json\"; printf '%s' '{}' > \"$out\"",
+        r#"echo '{}' > "$cache/added.json"; printf '%s' '{}' > "$out""#,
     )?;
     run.cells(&["c1\tapp\t{}\t1.29.0\t-"])?;
     let output = run.run(&["--bundle", "bundle"], &[])?;
@@ -1182,13 +1186,15 @@ fn dependency_aliases_conditions_tags_libraries_and_globals() -> eyre::Result<()
     );
     sim_assert_eq!(
         have: run.file("diagnostics.tsv")?,
-        want: "cell_id\tcolumn\tinstance_ptr\tkeyword\tdetail\tschema_ptr\n\
-               g2\tB\t/first/size\ttype\t\"big\"\t/properties/first/properties/size/type\n\
-               g3\tB\t/second/size\ttype\t\"big\"\t/properties/second/properties/size/type\n\
-               g4\tB\t/first/global/team\ttype\t5\t/properties/first/properties/global/properties/team/type\n\
-               g4\tB\t/global/team\ttype\t5\t/properties/global/properties/team/type\n\
-               g5\tB\t/first/size\ttype\t\"big\"\t/properties/first/properties/size/type\n\
-               g6\tB\t/second/size\ttype\t\"big\"\t/properties/second/properties/size/type\n",
+        want: indoc! {"
+            cell_id\tcolumn\tinstance_ptr\tkeyword\tdetail\tschema_ptr
+            g2\tB\t/first/size\ttype\t\"big\"\t/properties/first/properties/size/type
+            g3\tB\t/second/size\ttype\t\"big\"\t/properties/second/properties/size/type
+            g4\tB\t/first/global/team\ttype\t5\t/properties/first/properties/global/properties/team/type
+            g4\tB\t/global/team\ttype\t5\t/properties/global/properties/team/type
+            g5\tB\t/first/size\ttype\t\"big\"\t/properties/first/properties/size/type
+            g6\tB\t/second/size\ttype\t\"big\"\t/properties/second/properties/size/type
+        "},
     );
     Ok(())
 }

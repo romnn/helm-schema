@@ -135,7 +135,7 @@ fn checker_rejects_every_windows_checkout_failure() {
     let paths = [
         r#"testdata/provider-bundle/kubernetes-json-schema-cache/default/v1.29.0-standalone-strict/certificate-".json.not-found"#,
         "a/b<c",
-        "a/b\\c",
+        r"a/b\c",
         "a/tab\there",
         "a/trailing-dot.",
         "a/trailing-space ",
@@ -163,7 +163,7 @@ fn checker_rejects_every_windows_checkout_failure() {
             r#""a/NUL.json": component "NUL.json" is the reserved device name "nul""#.to_string(),
             r#""a/com1": component "com1" is the reserved device name "com1""#.to_string(),
             format!(
-                "\"c/{}\": 201 bytes, over the 200-byte limit",
+                r#""c/{}": 201 bytes, over the 200-byte limit"#,
                 "x".repeat(MAX_TRACKED_PATH_BYTES - 1)
             ),
             r#"case-insensitive collision between ["a/Readme.md", "a/readme.md"]"#.to_string(),

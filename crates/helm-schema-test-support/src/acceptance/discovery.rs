@@ -15,6 +15,7 @@ use test_util::scratch::ScratchDir;
 use vfs::VfsPath;
 
 use crate::helm::adjudication::ValuesViolationKey;
+use indoc::formatdoc;
 
 /// The most documents and probes one chart may screen.
 pub const MAX_PROBES_PER_CHART: usize = 50_000;
@@ -24,21 +25,21 @@ const MAX_GUARD_ARMS_ATTEMPTED_PER_CHART: usize = 24;
 const MAX_GUARD_WITNESS_CANDIDATES_PER_CHART: usize = 128;
 const MAX_COMPOSITE_STATE_PAIRS_PER_CHART: usize = 8;
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 /// How guards are sampled under the guard cap.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 pub enum GuardSamplingStrategy {
     /// Samples the first guards in deterministic serialized schema order.
     #[default]
     SchemaOrderPrefix,
 }
 
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 /// What one chart's probe battery generated, emitted and dropped.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 pub struct ProbeCoverage {
     /// The chart's label.
     pub label: String,
-    #[serde(default)]
     /// Its lint lane's accounting.
+    #[serde(default)]
     pub lint: Option<super::screen::LintCoverage>,
     /// Base probe candidates.
     pub base_candidates: usize,
@@ -96,8 +97,8 @@ pub struct UnreachableProbe {
     pub reason: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 /// What the contract says about a semantic control.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContractVerdict {
     /// The contract accepts it.
     Accept,
@@ -105,8 +106,8 @@ pub enum ContractVerdict {
     Reject(&'static str),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 /// How a semantic control reaches Helm.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Transport {
     /// As a JSON values file.
     ValuesFileJson,
@@ -116,8 +117,8 @@ pub enum Transport {
     SetString,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 /// What a semantic control witnesses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ControlCategory {
     /// A rejection the lean profile keeps.
     RetainedTooth,
@@ -127,8 +128,8 @@ pub enum ControlCategory {
     PositiveControl,
 }
 
-#[derive(Clone, Debug)]
 /// One probe's values.
+#[derive(Clone, Debug)]
 pub enum ProbeInstance {
     /// The chart's defaults alone.
     Defaults,
@@ -248,8 +249,8 @@ pub fn sparse_override_for_composed(defaults: &Value, composed: &Value) -> Optio
     }
 }
 
-#[derive(Clone, Debug)]
 /// A named semantic control and its expected verdicts.
+#[derive(Clone, Debug)]
 pub struct SemanticControl {
     /// The control's name.
     pub name: &'static str,
@@ -276,12 +277,12 @@ pub struct ProfileSchemas {
 }
 
 impl ProfileSchemas {
-    #[tracing::instrument(target = "helm_schema::acceptance", skip_all)]
     /// Compiles both schemas over `defaults`.
     ///
     /// # Errors
     ///
     /// Returns an error when a schema does not compile.
+    #[tracing::instrument(target = "helm_schema::acceptance", skip_all)]
     pub fn compile(
         full_schema: &Value,
         lean_schema: &Value,
@@ -423,8 +424,9 @@ impl ProfileSchemas {
         }
         eyre::ensure!(
             failures.is_empty(),
-            "profile monotonicity failures:\n{}",
-            failures.join("\n")
+            formatdoc! {"
+                profile monotonicity failures:
+                {}", failures.join("\n")}
         );
         Ok(())
     }
@@ -468,8 +470,9 @@ impl ProfileSchemas {
         }
         eyre::ensure!(
             failures.is_empty(),
-            "semantic control failures:\n{}",
-            failures.join("\n")
+            formatdoc! {"
+                semantic control failures:
+                {}", failures.join("\n")}
         );
         Ok(())
     }
@@ -630,16 +633,16 @@ pub fn structural_probe_battery(
         .map(|(probes, _)| probes)
 }
 
-#[tracing::instrument(
-    target = "helm_schema::acceptance",
-    skip_all,
-    fields(chart = chart_relative_path)
-)]
 /// The chart's structural probe battery over `schemas`, with its coverage.
 ///
 /// # Errors
 ///
 /// Returns an error when the chart cannot be read.
+#[tracing::instrument(
+    target = "helm_schema::acceptance",
+    skip_all,
+    fields(chart = chart_relative_path)
+)]
 pub fn structural_probe_battery_with_coverage(
     chart_relative_path: &str,
     defaults: &Value,

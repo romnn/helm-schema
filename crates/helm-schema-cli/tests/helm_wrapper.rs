@@ -137,7 +137,7 @@ fn lint_and_template_run_on_a_shortened_copy() -> eyre::Result<()> {
     sim_assert_eq!(have: template.status.code(), want: Some(0));
     sim_assert_eq!(have: text(&template.stdout)?, want: text(&direct.stdout)?);
     for rendered in [
-        "message: \"hello\"",
+        r#"message: "hello""#,
         "release-name-test",
         "release-name-dep",
     ] {
@@ -160,7 +160,7 @@ fn rendered_manifests_are_relayed_byte_for_byte() -> eyre::Result<()> {
         let direct = run(case.helm(command).args(literal))?;
         sim_assert_eq!(have: wrapped.status.code(), want: Some(0), "{command}: {wrapped:?}");
         if command == "template" {
-            assert!(text(&direct.stdout)?.contains("message: \"#/$defs/1\""));
+            assert!(text(&direct.stdout)?.contains(r##"message: "#/$defs/1""##));
             sim_assert_eq!(have: text(&wrapped.stdout)?, want: text(&direct.stdout)?);
         }
     }
@@ -221,21 +221,22 @@ fn schema_errors_name_readable_definitions() -> eyre::Result<()> {
         let direct = run(Command::new("helm").arg(command).arg(&shortened))?;
         let direct_out = text(&direct.stdout)? + &text(&direct.stderr)?;
         assert!(
-            direct_out.contains("#/$defs/1\""),
+            direct_out.contains(r#"#/$defs/1""#),
             "{command}: {direct_out}"
         );
 
         let wrapped = run(&mut case.wrapper(command))?;
         let wrapped_out = text(&wrapped.stdout)? + &text(&wrapped.stderr)?;
         assert!(
-            wrapped_out.contains("#/$defs/values~1message\"") && !wrapped_out.contains("$defs/1\""),
+            wrapped_out.contains(r#"#/$defs/values~1message""#)
+                && !wrapped_out.contains(r#"$defs/1""#),
             "{command}: {wrapped_out}"
         );
         sim_assert_eq!(have: wrapped.status.code(), want: direct.status.code(), "{command}");
         if command == "template" {
             sim_assert_eq!(
                 have: text(&wrapped.stderr)?,
-                want: text(&direct.stderr)?.replace("$defs/1\"", "$defs/values~1message\"")
+                want: text(&direct.stderr)?.replace(r#"$defs/1""#, r#"$defs/values~1message""#)
             );
         }
     }
@@ -314,11 +315,11 @@ fn helm_arguments_pass_verbatim_from_the_callers_directory() -> eyre::Result<()>
     for (args, rendered) in [
         (
             ["--", "-f", "override values.yaml"],
-            "message: \"from-values\"",
+            r#"message: "from-values""#,
         ),
         (
             ["--set-file", "message=message.txt", "--"],
-            "message: \"from-file\"",
+            r#"message: "from-file""#,
         ),
     ] {
         let template = run(case
@@ -350,13 +351,20 @@ mod unix {
     use std::time::{Duration, Instant};
 
     use color_eyre::eyre::{self, OptionExt as _};
+    use indoc::formatdoc;
     use test_util::prelude::sim_assert_eq;
 
     use super::{Case, run, text};
 
     fn fake_helm(case: &Case, name: &str, script: &str) -> eyre::Result<PathBuf> {
         let path = case.path(name);
-        std::fs::write(&path, format!("#!/bin/sh\n{script}\n"))?;
+        std::fs::write(
+            &path,
+            formatdoc! {"
+                #!/bin/sh
+                {script}
+            "},
+        )?;
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
         Ok(path)
     }

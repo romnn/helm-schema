@@ -1,10 +1,11 @@
 //! Generation-decision explanations through the public session API.
 
+use parking_lot::Mutex;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
+use std::sync::Barrier;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
-use std::sync::{Barrier, Mutex};
 use std::time::Duration;
 
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
@@ -783,15 +784,18 @@ impl tracing::Subscriber for ReenteringCallback {
 
     fn new_span(&self, span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
         if span.metadata().name() == GENERATION_SPAN && !self.fired.swap(true, Ordering::SeqCst) {
-            let _ = lock(&self.initializing).send(());
-            let entered = lock(&self.other_entered).recv_timeout(Duration::from_secs(30));
+            let _ = self.initializing.lock().send(());
+            let entered = self
+                .other_entered
+                .lock()
+                .recv_timeout(Duration::from_secs(30));
             // The other thread now holds the generated-schema cache and is
             // about to wait on the resolved contract this thread holds.
             std::thread::sleep(Duration::from_millis(500));
             let outcome = entered
                 .map_err(|_| helm_schema::CliError::NoChartsDiscovered)
                 .and_then(|()| self.session.generated_schema().map(|_| ()));
-            *lock(&self.outcome) = Some(outcome);
+            *self.outcome.lock() = Some(outcome);
         }
         tracing::span::Id::from_u64(1)
     }
@@ -805,12 +809,6 @@ impl tracing::Subscriber for ReenteringCallback {
     fn enter(&self, _span: &tracing::span::Id) {}
 
     fn exit(&self, _span: &tracing::span::Id) {}
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 #[test]
@@ -851,7 +849,7 @@ fn session_callback_reentry_across_phases_fails_without_deadlock() -> eyre::Resu
     let generated = generated
         .recv_timeout(Duration::from_secs(60))
         .wrap_err("the generating query deadlocked")?;
-    let reentry = lock(&callback.outcome).take();
+    let reentry = callback.outcome.lock().take();
 
     assert!(
         matches!(

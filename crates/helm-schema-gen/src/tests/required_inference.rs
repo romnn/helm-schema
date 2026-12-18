@@ -245,7 +245,7 @@ fn step3_default_quoted_string_with_spaces_excludes_path_from_required() {
     let schema = generate_with_required(src, None);
     assert!(
         schema.get("required").is_none(),
-        "nameOverride has a `default \"two words\"` fallback, should not be required, schema={}",
+        r#"nameOverride has a `default "two words"` fallback, should not be required, schema={}"#,
         serde_json::to_string_pretty(&schema).unwrap()
     );
 }
@@ -370,7 +370,7 @@ fn core_schema_generation_yields_no_required() {
     }
     let any_required_anywhere = serde_json::to_string(&schema)
         .unwrap()
-        .contains("\"required\"");
+        .contains(r#""required""#);
     assert!(
         !any_required_anywhere,
         "core schema generation must not emit `required` arrays, got: {}",

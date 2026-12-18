@@ -435,7 +435,11 @@ fn duplicate_dependency_values_keys_are_aggregated_before_discovery() -> eyre::R
     sim_assert_eq!(have: path, want: "/Chart.yaml");
     sim_assert_eq!(
         have: details,
-        want: "  `other-root`: 2 declarations (`third`, `fourth`)\n  `shared-root`: 2 declarations (`first`, `second`)"
+        want: [
+            "  `other-root`: 2 declarations (`third`, `fourth`)",
+            "  `shared-root`: 2 declarations (`first`, `second`)",
+        ]
+        .join("\n")
     );
     sim_assert_eq!(
         have: diagnostic,
@@ -942,8 +946,8 @@ fn archive_entry_path_verdicts_are_platform_independent() {
     }
     for rejected in [
         "../child/Chart.yaml",
-        "..\\child\\Chart.yaml",
-        "chart/..\\..\\evil",
+        r"..\child\Chart.yaml",
+        r"chart/..\..\evil",
         "/etc/passwd",
     ] {
         assert!(

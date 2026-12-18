@@ -1578,7 +1578,7 @@ fn nonrendering_control_regions_do_not_multiply_scalar_dispatch_states() {
     });
     defines.add_file_source(
         "<inline:0>",
-        &format!("{{{{ define \"feature.constant\" }}}}{controls}true{{{{ end }}}}"),
+        &format!(r#"{{{{ define "feature.constant" }}}}{controls}true{{{{ end }}}}"#),
     );
     let analysis_db = IrAnalysisDb::new(&defines);
     let context = helper_context(&analysis_db);

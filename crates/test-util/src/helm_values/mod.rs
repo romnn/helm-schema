@@ -46,8 +46,19 @@ use chart::Chart;
 use go_value::{Node, Table, get, new_table, table_from_json, table_to_json};
 
 /// Which of the documents Helm validates schemas against.
+///
+/// Variants are declared in the order Helm's commands validate them.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::VariantArray,
 )]
 pub enum AcceptanceDocument {
     /// `helm lint`'s values rule; checked against the root schema only.
@@ -57,11 +68,6 @@ pub enum AcceptanceDocument {
     LintCoalescedTwice,
     /// `helm template` and `helm install`: the once-coalesced document.
     Template,
-}
-
-impl AcceptanceDocument {
-    /// Every document kind, in the order Helm's commands validate them.
-    pub const ALL: [Self; 3] = [Self::LintRaw, Self::LintCoalescedTwice, Self::Template];
 }
 
 /// A document Helm validates, split the way its schema check walks it.
@@ -153,7 +159,7 @@ pub enum ValuesError {
     /// (a non-map dependency scope, an unloadable chart, a malformed flag)
     /// or the rule does not run (no `values.yaml` for lint's values rule or
     /// no `templates/` directory for lint's template rule).
-    #[error("Helm validates no document: {0}")]
+    #[error("helm validates no document: {0}")]
     NotValidated(String),
     /// The input needs a Helm behaviour this port does not model.
     #[error("not modelled: {0}")]

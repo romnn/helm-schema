@@ -77,8 +77,8 @@ impl AdjudicationFailure {
     }
 }
 
-#[derive(Debug, Default, Serialize)]
 /// Accounting of every screened flip's live adjudication.
+#[derive(Debug, Default, Serialize)]
 pub struct HelmAdjudicationCoverage {
     /// Whether Helm adjudicated the screened flips.
     pub enabled: bool,
@@ -136,8 +136,8 @@ pub struct ObservedFalseAcceptance {
     pub rejection: Rejection,
     /// How the baseline rejected the cell.
     pub baseline: Baseline,
-    #[serde(skip)]
     /// The cell's evidence directory.
+    #[serde(skip)]
     pub evidence: Option<PathBuf>,
 }
 
@@ -148,8 +148,8 @@ pub struct ObservedUndecidedAcceptance {
     pub case: String,
     /// Why Kubernetes cannot decide, as reported.
     pub uncertain: Vec<String>,
-    #[serde(skip)]
     /// The cell's evidence directory.
+    #[serde(skip)]
     pub evidence: Option<PathBuf>,
 }
 
@@ -247,8 +247,8 @@ impl HelmAdjudicationCoverage {
     }
 }
 
-#[derive(Default)]
 /// Everything one comparison observed, in chart and probe order.
+#[derive(Default)]
 pub struct AcceptanceComparison {
     /// Charts screened.
     pub charts_checked: usize,
@@ -683,11 +683,11 @@ pub struct AdjudicatedProbe {
 
 /// Screens every chart and adjudicates every screened flip on the pool,
 /// then folds the outcomes in chart and probe order.
-#[tracing::instrument(target = "helm_schema::acceptance", skip_all, fields(charts = charts.len()))]
 ///
 /// # Errors
 ///
 /// Returns an error when no chart is selected, a chart cannot be screened or the Kubernetes bundles changed.
+#[tracing::instrument(target = "helm_schema::acceptance", skip_all, fields(charts = charts.len()))]
 pub fn compare_charts(
     charts: Vec<ComparedChart>,
     config: &ComparisonConfig,

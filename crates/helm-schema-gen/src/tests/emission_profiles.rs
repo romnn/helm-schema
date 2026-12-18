@@ -9,6 +9,15 @@ use color_eyre::eyre;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use test_util::prelude::sim_assert_eq;
 
+/// The classes the lean profile drops: every class but mandatory facts and local conditionals.
+const LEAN_DROPPED_CLASSES: [EmissionClassKind; 5] = [
+    EmissionClassKind::OrdinaryRoot,
+    EmissionClassKind::KindPartitionRoot,
+    EmissionClassKind::KindPartitionLocal,
+    EmissionClassKind::TerminalAlways,
+    EmissionClassKind::TerminalGuarded,
+];
+
 #[test]
 fn lean_profile_keeps_local_conditionals_and_omits_document_level_conditionals() {
     let source = indoc! {r#"
@@ -154,13 +163,7 @@ fn emission_report_conserves_facts_and_keeps_mandatory_facts() {
             want: crate::InsertionAbstentionCounts::default()
         );
     }
-    for class in [
-        crate::emission_policy::EmissionClassKind::OrdinaryRoot,
-        crate::emission_policy::EmissionClassKind::KindPartitionRoot,
-        crate::emission_policy::EmissionClassKind::KindPartitionLocal,
-        crate::emission_policy::EmissionClassKind::TerminalAlways,
-        crate::emission_policy::EmissionClassKind::TerminalGuarded,
-    ] {
+    for class in LEAN_DROPPED_CLASSES {
         sim_assert_eq!(have: lean.counts_for_class(class).selected, want: 0);
     }
     let lean_local =
@@ -454,13 +457,7 @@ fn one_plan_projections_obey_floors_and_ignore_projection_order() {
             want: 0
         );
     }
-    for class in [
-        EmissionClassKind::OrdinaryRoot,
-        EmissionClassKind::KindPartitionRoot,
-        EmissionClassKind::KindPartitionLocal,
-        EmissionClassKind::TerminalAlways,
-        EmissionClassKind::TerminalGuarded,
-    ] {
+    for class in LEAN_DROPPED_CLASSES {
         sim_assert_eq!(
             have: lean_first
                 .emission_report

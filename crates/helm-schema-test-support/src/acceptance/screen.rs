@@ -20,15 +20,16 @@ use super::{
     ChartCost, ChartHelm, ComparedChart, LiveChart, LoadedInputs, ScreenedChart, ScreenedWitness,
     WitnessSink, elapsed_ms,
 };
+use strum::VariantArray as _;
 
 /// Names the imported context roster file in the ordinary battery.
 pub const CONTEXT_ROSTER_VAR: &str = "SCHEMA_ACCEPTANCE_CONTEXT_ROSTER";
 const MAX_OVERLAYS: usize = 8_192;
 const MAX_ROSTER_BYTES: u64 = 64 * 1024 * 1024;
 
+/// One imported context row: a tested overlay and its context-only overlay.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-/// One imported context row: a tested overlay and its context-only overlay.
 pub struct ContextRow {
     /// The row's identity within its chart.
     pub id: String,
@@ -58,9 +59,9 @@ pub struct ContextRow {
     pub context_overlay_sha256: String,
 }
 
+/// A version-2 context roster file.
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-/// A version-2 context roster file.
 pub struct ContextRoster {
     /// The format version; only 2.
     pub version: u32,
@@ -331,17 +332,17 @@ fn verified_companion(path: &Path, candidate: &Value) -> eyre::Result<Vec<u8>> {
     eyre::ensure!(
         sha256_hex(&shipped) == companion.schema.sha256
             && u64::try_from(shipped.len())? == companion.schema.size,
-        "Helm-ready companion hash mismatch"
+        "the Helm-ready companion hash mismatch"
     );
     eyre::ensure!(
         shipped == helm_ready(candidate)?,
-        "Helm-ready companion differs from candidate"
+        "the Helm-ready companion differs from candidate"
     );
     Ok(shipped)
 }
 
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 /// One document kind's accounting in a chart's lint lane.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 pub struct DocumentCoverage {
     /// Documents composed.
     pub composed: usize,
@@ -359,8 +360,8 @@ pub struct DocumentCoverage {
     pub adjudication_failures: usize,
 }
 
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 /// A chart's lint lane accounting and its input identities.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 pub struct LintCoverage {
     /// Built-in dependency rows.
     pub builtin_rows: usize,
@@ -394,8 +395,8 @@ pub struct LintCoverage {
     pub deferred_live_audits: Vec<String>,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 /// One distinct values-file input and its origins.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct RowEvidence {
     /// Every row origin it serves.
     pub origins: Vec<String>,
@@ -409,8 +410,8 @@ pub struct RowEvidence {
     pub contexts: Vec<ContextEvidence>,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 /// One context control of an input.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct ContextEvidence {
     /// The row origin it came from.
     pub origin: String,
@@ -444,7 +445,7 @@ impl LintCoverage {
             self.rows.len() == self.distinct_overlays,
             "lint overlay evidence mismatch"
         );
-        for kind in AcceptanceDocument::ALL {
+        for &kind in AcceptanceDocument::VARIANTS {
             let counts = self
                 .documents
                 .get(&format!("{kind:?}"))
@@ -490,8 +491,8 @@ impl LintCoverage {
     }
 }
 
-#[derive(Clone)]
 /// One screened flip handed to Helm.
+#[derive(Clone)]
 pub struct ScreenedProbe {
     /// The probe's name.
     pub name: String,
@@ -501,8 +502,8 @@ pub struct ScreenedProbe {
     pub document: Option<ScreenedDocument>,
 }
 
-#[derive(Clone)]
 /// A screened document of the lint lane.
+#[derive(Clone)]
 pub struct ScreenedDocument {
     /// Which of Helm's documents it is.
     pub kind: AcceptanceDocument,
@@ -608,7 +609,7 @@ pub fn screen_recording(
             kubernetes_version: row.kubernetes_version.clone(),
             contexts: row.contexts.clone(),
         });
-        for kind in AcceptanceDocument::ALL {
+        for &kind in AcceptanceDocument::VARIANTS {
             let counts = coverage.documents.entry(format!("{kind:?}")).or_default();
             match inputs.compose(row.overlay.clone(), kind) {
                 Ok(values) => {
@@ -782,7 +783,7 @@ fn default_documents(
     inputs: &AcceptanceInputs,
 ) -> eyre::Result<BTreeMap<AcceptanceDocument, Option<Value>>> {
     let mut defaults = BTreeMap::new();
-    for kind in AcceptanceDocument::ALL {
+    for &kind in AcceptanceDocument::VARIANTS {
         let document = match inputs.compose(json!({}), kind) {
             Ok(values) => Some(values.root),
             Err(ValuesError::NotValidated(_)) => None,

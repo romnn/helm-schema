@@ -208,9 +208,9 @@ fn bounded_numeric_preimage_preserves_native_one_of_exclusivity() -> eyre::Resul
             false,
             serde_json::json!({"anyOf": [
                 {"type": "integer", "minimum": 1}, {"type": "null", "minimum": 1},
-                {"type": "string", "pattern": "^&[A-Za-z0-9_-]+[ \\t]*(#.*)?$"},
-                {"type": "string", "pattern": "^(~|null|Null|NULL)([ \\t]+#.*)?$"},
-                {"type": "string", "pattern": "^[ \\t]*(#.*)?$"}
+                {"type": "string", "pattern": r"^&[A-Za-z0-9_-]+[ \t]*(#.*)?$"},
+                {"type": "string", "pattern": r"^(~|null|Null|NULL)([ \t]+#.*)?$"},
+                {"type": "string", "pattern": r"^[ \t]*(#.*)?$"}
             ]}),
         ),
     ] {
@@ -275,16 +275,16 @@ fn expected_mapping_preimage() -> Value {
     serde_json::json!({
         "type": "object",
         "propertyNames": {"type": "string", "allOf": [
-            {"not": {"pattern": ":[ \\t]|:$"}},
-            {"not": {"pattern": "[ \\t]#"}},
-            {"not": {"pattern": "[\\r\\n]"}}
+            {"not": {"pattern": r":[ \t]|:$"}},
+            {"not": {"pattern": r"[ \t]#"}},
+            {"not": {"pattern": r"[\r\n]"}}
         ]},
         "additionalProperties": {"anyOf": [
             {"type": "boolean"}, {"type": "integer"}, {"type": "null"}, {"type": "number"},
             {"type": "string", "allOf": [
-                {"not": {"pattern": ":[ \\t]|:$"}},
-                {"not": {"pattern": "[ \\t]#"}},
-                {"not": {"pattern": "[\\r\\n]"}}
+                {"not": {"pattern": r":[ \t]|:$"}},
+                {"not": {"pattern": r"[ \t]#"}},
+                {"not": {"pattern": r"[\r\n]"}}
             ]},
             {"type": "array", "maxItems": 0}, {"type": "object", "maxProperties": 0}
         ]}
@@ -295,11 +295,11 @@ fn expected_plain_string_preimage() -> Value {
     serde_json::json!({"anyOf": [
         expected_mapping_preimage(),
         {"type": "string", "allOf": [
-            {"not": {"pattern": "^[!&*#{}\\[\\],|>@`%]"}},
-            {"not": {"pattern": "^[-?:]([ \\t]|$)"}},
-            {"not": {"pattern": ":[ \\t]|:$"}},
-            {"not": {"pattern": "[ \\t]#"}},
-            {"not": {"pattern": "[\\r\\n]"}},
+            {"not": {"pattern": r"^[!&*#{}\[\],|>@`%]"}},
+            {"not": {"pattern": r"^[-?:]([ \t]|$)"}},
+            {"not": {"pattern": r":[ \t]|:$"}},
+            {"not": {"pattern": r"[ \t]#"}},
+            {"not": {"pattern": r"[\r\n]"}},
             {"not": {"pattern": "^(|~|null|Null|NULL)$"}},
             {"not": {"pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"}},
             {"not": {"pattern": r"^([0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"}},
@@ -307,9 +307,9 @@ fn expected_plain_string_preimage() -> Value {
             {"not": {"pattern": r"^([+-]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))$"}}
         ]},
         {"type": "string", "allOf": [
-            {"pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"},
-            {"not": {"pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \\t]+#"}},
-            {"not": {"pattern": "^(null|Null|NULL)[ \\t]+#"}}
+            {"pattern": r"^[A-Za-z_][A-Za-z0-9_.+/\-]*[ \t]+#"},
+            {"not": {"pattern": r"^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \t]+#"}},
+            {"not": {"pattern": r"^(null|Null|NULL)[ \t]+#"}}
         ]}
     ]})
 }
@@ -630,9 +630,9 @@ fn plain_probe_port_expected_schema() -> Value {
                                             { "type": "number" },
                                             {
                                                 "allOf": [
-                                                    { "not": { "pattern": ":[ \\t]|:$" } },
-                                                    { "not": { "pattern": "[ \\t]#" } },
-                                                    { "not": { "pattern": "[\\r\\n]" } }
+                                                    { "not": { "pattern": r":[ \t]|:$" } },
+                                                    { "not": { "pattern": r"[ \t]#" } },
+                                                    { "not": { "pattern": r"[\r\n]" } }
                                                 ],
                                                 "type": "string"
                                             },
@@ -642,9 +642,9 @@ fn plain_probe_port_expected_schema() -> Value {
                                     },
                                     "propertyNames": {
                                         "allOf": [
-                                            { "not": { "pattern": ":[ \\t]|:$" } },
-                                            { "not": { "pattern": "[ \\t]#" } },
-                                            { "not": { "pattern": "[\\r\\n]" } }
+                                            { "not": { "pattern": r":[ \t]|:$" } },
+                                            { "not": { "pattern": r"[ \t]#" } },
+                                            { "not": { "pattern": r"[\r\n]" } }
                                         ],
                                         "type": "string"
                                     },
@@ -652,11 +652,11 @@ fn plain_probe_port_expected_schema() -> Value {
                                 },
                                 {
                                     "allOf": [
-                                        { "not": { "pattern": "^[!&*#{}\\[\\],|>@`%]" } },
-                                        { "not": { "pattern": "^[-?:]([ \\t]|$)" } },
-                                        { "not": { "pattern": ":[ \\t]|:$" } },
-                                        { "not": { "pattern": "[ \\t]#" } },
-                                        { "not": { "pattern": "[\\r\\n]" } },
+                                        { "not": { "pattern": r"^[!&*#{}\[\],|>@`%]" } },
+                                        { "not": { "pattern": r"^[-?:]([ \t]|$)" } },
+                                        { "not": { "pattern": r":[ \t]|:$" } },
+                                        { "not": { "pattern": r"[ \t]#" } },
+                                        { "not": { "pattern": r"[\r\n]" } },
                                         { "not": { "pattern": "^(|~|null|Null|NULL)$" } },
                                         {
                                             "not": {
@@ -665,7 +665,7 @@ fn plain_probe_port_expected_schema() -> Value {
                                         },
                                         {
                                             "not": {
-                                                "pattern": "^([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"
+                                                "pattern": r"^([0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"
                                             }
                                         },
                                         {
@@ -675,7 +675,7 @@ fn plain_probe_port_expected_schema() -> Value {
                                         },
                                         {
                                             "not": {
-                                                "pattern": "^([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))$"
+                                                "pattern": r"^([+-]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))$"
                                             }
                                         }
                                     ],
@@ -684,16 +684,16 @@ fn plain_probe_port_expected_schema() -> Value {
                                 {
                                     "allOf": [
                                         {
-                                            "pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"
+                                            "pattern": r"^[A-Za-z_][A-Za-z0-9_.+/\-]*[ \t]+#"
                                         },
                                         {
                                             "not": {
-                                                "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \\t]+#"
+                                                "pattern": r"^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \t]+#"
                                             }
                                         },
                                         {
                                             "not": {
-                                                "pattern": "^(null|Null|NULL)[ \\t]+#"
+                                                "pattern": r"^(null|Null|NULL)[ \t]+#"
                                             }
                                         }
                                     ],
@@ -789,7 +789,7 @@ fn common_plain_string_survives_all_provider_evidence_merges() {
             "anyOf": [
                 {
                     "type": "string",
-                    "allOf": [{ "not": { "pattern": "^[!&*#{}\\[\\],|>@`%]" } }]
+                    "allOf": [{ "not": { "pattern": r"^[!&*#{}\[\],|>@`%]" } }]
                 },
                 {
                     "type": "string",
@@ -801,7 +801,7 @@ fn common_plain_string_survives_all_provider_evidence_merges() {
                 },
                 {
                     "type": "string",
-                    "pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"
+                    "pattern": r"^[A-Za-z_][A-Za-z0-9_.+/\-]*[ \t]+#"
                 },
                 { "type": "null" },
             ]

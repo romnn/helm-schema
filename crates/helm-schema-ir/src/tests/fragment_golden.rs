@@ -8,7 +8,7 @@ use crate::SymbolicIrContext;
 use crate::fragment_eval::dump_document;
 use color_eyre::eyre;
 use helm_schema_ast::DefineIndex;
-use indoc::indoc;
+use indoc::{formatdoc, indoc, writedoc};
 use std::fmt::Write as _;
 use test_util::prelude::sim_assert_eq;
 
@@ -194,15 +194,20 @@ fn shared_container_advances_through_wide_control_chain() -> eyre::Result<()> {
         .map(|index| format!("truthy(g{index})"))
         .collect::<Vec<_>>();
     guards.sort();
-    let mut expected = format!(
-        "when always:\n  sequence:\n    item:\n      when ({}):\n        mapping:\n          key \"name\":\n            when always:\n              scalar [text{{\"fixed\"}}]\n",
-        guards.join(" && "),
-    );
+    let mut expected = formatdoc! {r#"
+        when always:
+          sequence:
+            item:
+              when ({}):
+                mapping:
+                  key "name":
+                    when always:
+                      scalar [text{{"fixed"}}]
+    "#, guards.join(" && ")};
     for index in 0..128 {
-        write!(
-            expected,
-            "          key \"child{index}\":\n            when always:\n              scalar [text{{\"fixed\"}}]\n"
-        )?;
+        writeln!(expected, r#"          key "child{index}":"#)?;
+        writeln!(expected, "            when always:")?;
+        writeln!(expected, r#"              scalar [text{{"fixed"}}]"#)?;
     }
     expected.push_str("reads:\n");
     for index in 0..64 {
@@ -888,14 +893,19 @@ fn adjacent_embedded_controls_use_independent_crossing_sets() -> eyre::Result<()
     .to_string();
     let mut reads = "reads:\n".to_string();
     for index in 0..64 {
-        write!(
-            source,
-            "{{{{- if .Values.g{index} }}}}\n  item{index}:\n    leaf{index}: fixed\n{{{{- else }}}}\n{{{{- end }}}}\n"
-        )?;
-        write!(
-            expected,
-            "          key \"item{index}\":\n            when truthy(g{index}):\n              mapping:\n                key \"leaf{index}\":\n                  when always:\n                    scalar [text{{\"fixed\"}}]\n"
-        )?;
+        writedoc! {source, "
+            {{{{- if .Values.g{index} }}}}
+              item{index}:
+                leaf{index}: fixed
+            {{{{- else }}}}
+            {{{{- end }}}}
+        "}?;
+        writeln!(expected, r#"          key "item{index}":"#)?;
+        writeln!(expected, "            when truthy(g{index}):")?;
+        writeln!(expected, "              mapping:")?;
+        writeln!(expected, r#"                key "leaf{index}":"#)?;
+        writeln!(expected, "                  when always:")?;
+        writeln!(expected, r#"                    scalar [text{{"fixed"}}]"#)?;
         writeln!(reads, "  g{index} [truthy(g{index})]")?;
     }
     expected.push_str(&reads);

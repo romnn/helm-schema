@@ -523,7 +523,7 @@ macro_rules! ipv6_pattern {
 macro_rules! url_host_char {
     () => {
         concat!(
-            "(?:[A-Za-z0-9._~!$&'()*+,;=\\]<>\"\\-]",
+            r#"(?:[A-Za-z0-9._~!$&'()*+,;=\]<>"\-]"#,
             r"|[^\u0000-\u007F]",
             "|%25|%[89A-Fa-f][0-9A-Fa-f])"
         )

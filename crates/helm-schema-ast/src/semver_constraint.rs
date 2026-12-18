@@ -95,7 +95,7 @@ pub fn semver_constraint_match_pattern(constraint: &str) -> Option<String> {
         Some(prerelease) => prerelease_floor_body(op, bound, prerelease)?,
     };
     Some(format!(
-        "^v?(?:{body})(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$"
+        r"^v?(?:{body})(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
     ))
 }
 
@@ -130,15 +130,15 @@ fn tilde_patch_match_pattern(version: &str) -> Option<String> {
         decimal_eq_pattern(bound[2]),
         decimal_gt_pattern(bound[2])
     );
-    let mut cores = vec![format!("{major}\\.{minor}\\.{patch}")];
+    let mut cores = vec![format!(r"{major}\.{minor}\.{patch}")];
     if bound[2] == 0 {
-        cores.push(format!("{major}\\.{minor}"));
+        cores.push(format!(r"{major}\.{minor}"));
     }
     if bound[1] == 0 && bound[2] == 0 {
         cores.push(major);
     }
     Some(format!(
-        "^v?(?:{})(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$",
+        r"^v?(?:{})(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$",
         cores.join("|")
     ))
 }
@@ -247,7 +247,7 @@ fn semver_identifier(input: &str) -> nom::IResult<&str, &str> {
 
 /// One semver prerelease tail (`-alpha.1`): a dash followed by dot-separated
 /// alphanumeric identifiers.
-const PRERELEASE_TAIL: &str = "-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*";
+const PRERELEASE_TAIL: &str = r"-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*";
 
 /// The alternation body for the prerelease-floor comparators (see
 /// [`semver_constraint_match_pattern`]).
@@ -289,7 +289,7 @@ fn prerelease_floor_body(op: ComparisonOp, bound: [u64; 3], prerelease: &str) ->
             if let Some(limit) = prerelease.parse::<u32>().ok().filter(|limit| *limit > 0) {
                 for core in equal_cores(bound) {
                     body.push(format!(
-                        "{core}-{}(?:\\.[0-9A-Za-z-]+)*",
+                        r"{core}-{}(?:\.[0-9A-Za-z-]+)*",
                         digit_span(0, limit - 1)
                     ));
                 }
@@ -315,7 +315,7 @@ fn equal_cores(bound: [u64; 3]) -> Vec<String> {
                 .copied()
                 .map(decimal_eq_pattern)
                 .collect();
-            cores.push(components.join("\\."));
+            cores.push(components.join(r"\."));
         }
     }
     cores
@@ -345,7 +345,7 @@ fn core_alternatives(op: ComparisonOp, bound: [u64; 3]) -> Vec<String> {
                 .copied()
                 .map(decimal_eq_pattern)
                 .collect();
-            alternatives.push(components.join("\\."));
+            alternatives.push(components.join(r"\."));
         }
     }
     alternatives
@@ -381,7 +381,7 @@ fn first_difference_core(
         };
         components.push(pattern);
     }
-    Some(components.join("\\."))
+    Some(components.join(r"\."))
 }
 
 /// A single digit, or a character class when the endpoints differ.

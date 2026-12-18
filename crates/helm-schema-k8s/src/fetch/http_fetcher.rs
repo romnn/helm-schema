@@ -1,24 +1,15 @@
 use std::fmt;
 
 /// Error kinds returned by an [`HttpFetcher`].
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum FetchError {
     /// Network was disabled by configuration (`allow_download = false`).
+    #[error("network disabled")]
     NetworkDisabled,
     /// Transport-level failure: TCP, TLS, DNS, body read, etc.
+    #[error("transport error: {0}")]
     Transport(String),
 }
-
-impl fmt::Display for FetchError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            FetchError::NetworkDisabled => f.write_str("network disabled"),
-            FetchError::Transport(s) => write!(f, "transport error: {s}"),
-        }
-    }
-}
-
-impl std::error::Error for FetchError {}
 
 /// Trait abstraction over HTTP fetches so providers can be tested without
 /// touching the network. Production code wires `UreqFetcher`.

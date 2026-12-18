@@ -3,6 +3,7 @@
 use color_eyre::eyre;
 use indoc::indoc;
 use serde_json::json;
+use strum::VariantArray as _;
 use test_util::helm_values::{
     AcceptanceDocument, AcceptanceInputs, DependencyProbeKind, acceptance_values,
 };
@@ -23,7 +24,7 @@ fn cached_composition_is_isolated_across_overlays_and_document_kinds() -> eyre::
             json!({"nested": {"owned": null}, "second": {"enabled": false}}),
             json!({}),
         ] {
-            for document in AcceptanceDocument::ALL {
+            for &document in AcceptanceDocument::VARIANTS {
                 sim_assert_eq!(have: inputs.compose(overlay.clone(), document)?, want: acceptance_values(&chart, overlay.clone(), document)?);
             }
         }

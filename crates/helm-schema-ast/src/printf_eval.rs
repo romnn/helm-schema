@@ -130,17 +130,13 @@ enum PrintfVerb {
     Decimal,
 }
 
-#[expect(
-    clippy::indexing_slicing,
-    reason = "this hot format scanner checks the byte cursor before every direct access"
-)]
 fn parse_supported_printf_format(format: &str) -> Option<Vec<PrintfPart<'_>>> {
     let mut parts = Vec::new();
     let mut literal_start = 0usize;
     let bytes = format.as_bytes();
     let mut index = 0usize;
-    while index < bytes.len() {
-        if bytes[index] != b'%' {
+    while let Some(&byte) = bytes.get(index) {
+        if byte != b'%' {
             index += 1;
             continue;
         }
@@ -149,14 +145,15 @@ fn parse_supported_printf_format(format: &str) -> Option<Vec<PrintfPart<'_>>> {
             parts.push(PrintfPart::Literal(format.get(literal_start..index)?));
         }
 
-        match *bytes.get(index + 1)? {
+        let next = *bytes.get(index + 1)?;
+        match next {
             b'%' => {
                 parts.push(PrintfPart::Literal("%"));
                 index += 2;
                 literal_start = index;
             }
             b's' | b'd' => {
-                let verb = if bytes[index + 1] == b's' {
+                let verb = if next == b's' {
                     PrintfVerb::String
                 } else {
                     PrintfVerb::Decimal

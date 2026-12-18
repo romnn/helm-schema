@@ -206,7 +206,7 @@ fn corrupt_or_mismatched_responses_never_replay() -> eyre::Result<()> {
         match mutation {
             "inputs" => record["inputs"][1] = json!("{}"),
             "effective_identity" => {
-                let wrong = "{\"kind\":\"AnotherResource\"}";
+                let wrong = r#"{"kind":"AnotherResource"}"#;
                 record["response"]["effective_json"] = json!(wrong);
                 record["response"]["effective_sha256"] = json!(
                     helm_schema_test_support::source_digest::sha256_hex(wrong.as_bytes())

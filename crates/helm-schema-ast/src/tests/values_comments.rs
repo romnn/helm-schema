@@ -92,7 +92,9 @@ fn commented_out_values_do_not_become_description_paths() {
     assert!(!descriptions.contains_key("config.disabled"));
     sim_assert_eq!(
         have: descriptions.get("config.enabled").map(String::as_str),
-        want: Some("Disabled value docs\ndisabled: true")
+        want: Some(indoc! {"
+            Disabled value docs
+            disabled: true"})
     );
 }
 
@@ -131,7 +133,10 @@ fn helm_docs_marker_splits_previous_examples_from_next_description() {
     sim_assert_eq!(
         have: descriptions.get("ingress.annotations").map(String::as_str),
         want: Some(
-            "Ingress annotations\nnginx.ingress.kubernetes.io/rewrite-target: /\ncert-manager.io/cluster-issuer: letsencrypt-prod"
+            indoc! {"
+                Ingress annotations
+                nginx.ingress.kubernetes.io/rewrite-target: /
+                cert-manager.io/cluster-issuer: letsencrypt-prod"}
         )
     );
     sim_assert_eq!(
@@ -157,7 +162,9 @@ fn trailing_examples_at_end_of_mapping_document_previous_key() {
 
     sim_assert_eq!(
         have: descriptions.get("ingress.annotations").map(String::as_str),
-        want: Some("Ingress annotations\nnginx.ingress.kubernetes.io/rewrite-target: /")
+        want: Some(indoc! {"
+            Ingress annotations
+            nginx.ingress.kubernetes.io/rewrite-target: /"})
     );
     sim_assert_eq!(have: descriptions.get("detached").map(String::as_str), want: None);
 }

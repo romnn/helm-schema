@@ -170,7 +170,7 @@ fn assert_dependency_composition(source: &Path, overlay: &Value) -> eyre::Result
     sim_assert_eq!(have: rendered.rendered.exit_code, want: 0);
     let actual = rendered
         .values
-        .ok_or_eyre("Helm failed to coalesce the template control")?;
+        .ok_or_eyre("helm failed to coalesce the template control")?;
     sim_assert_eq!(have: actual.as_json(), want: &template);
     sim_assert_eq!(have: tree_sha256(source)?, want: source_identity);
     Ok(())

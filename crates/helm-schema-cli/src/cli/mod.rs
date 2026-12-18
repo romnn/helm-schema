@@ -12,6 +12,7 @@ mod shorten_args;
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
+use indoc::indoc;
 
 pub use chart_args::{ChartArgs, DeclaredTypesArg};
 pub use crd_args::{CrdArgs, CrdVersionLookup};
@@ -31,7 +32,16 @@ pub use shorten_args::ShortenArgs;
     about = "Generate JSON schema for Helm values.yaml",
     args_conflicts_with_subcommands = true,
     subcommand_negates_reqs = true,
-    after_long_help = "EMISSION RETENTION:\n  full  keeps mandatory facts, root/local ordinary conditionals, terminal clauses,\n        and kind partitions.\n  lean  keeps every mandatory fact and every locally anchored ordinary conditional;\n        it drops root-anchored ordinary conditionals, terminal clauses, and kind\n        partitions.\n\nMandatory facts cannot be disabled. The four emission override flags only change\nW-class refinements and therefore only widen acceptance when switched off."
+    after_long_help = indoc! {"
+        EMISSION RETENTION:
+          full  keeps mandatory facts, root/local ordinary conditionals, terminal clauses,
+                and kind partitions.
+          lean  keeps every mandatory fact and every locally anchored ordinary conditional;
+                it drops root-anchored ordinary conditionals, terminal clauses, and kind
+                partitions.
+
+        Mandatory facts cannot be disabled. The four emission override flags only change
+        W-class refinements and therefore only widen acceptance when switched off."}
 )]
 pub struct Cli {
     /// A command other than schema generation.

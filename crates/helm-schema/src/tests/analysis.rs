@@ -1,5 +1,5 @@
 use color_eyre::eyre;
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 
 use helm_schema_ir::{Guard, ResourceRef, ValueKind, YamlPath};
 use helm_schema_k8s::{ChartLocalCrdSchemaProvider, Diagnostic, DiagnosticSink, K8sSchemaProvider};
@@ -2055,9 +2055,14 @@ fn tpl_executes_only_the_selected_chart_authored_default_program() -> eyre::Resu
     )?;
     test_util::write(
         &chart_dir.join("values.yaml")?,
-        format!(
-            "auth:\n  enabled: true\n  username: \"\"\n  password: \"\"\n  program: |-\n    {program}\n"
-        ),
+        formatdoc! {r#"
+            auth:
+              enabled: true
+              username: ""
+              password: ""
+              program: |-
+                {program}
+        "#},
     )?;
     test_util::write(
         &chart_dir.join("templates/secret.yaml")?,

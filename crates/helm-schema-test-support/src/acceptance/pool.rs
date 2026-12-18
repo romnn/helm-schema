@@ -7,8 +7,8 @@
 //! ordinal order, so completion order never shows in them. A panicking job
 //! releases its slot and the panic propagates once the others finish.
 
+use parking_lot::{Condvar, Mutex};
 use std::collections::BTreeMap;
-use std::sync::{Condvar, Mutex, PoisonError};
 
 use color_eyre::eyre::{self, WrapErr as _};
 
@@ -78,11 +78,7 @@ pub struct Submitter<'a, J> {
 impl<J> Submitter<'_, J> {
     /// Queues `job` at `ordinal`.
     pub fn submit(&self, ordinal: Ordinal, job: J) {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .queued
-            .insert(ordinal, job);
+        self.state.lock().queued.insert(ordinal, job);
         self.changed.notify_all();
     }
 }
@@ -127,23 +123,13 @@ where
                         reserved,
                     };
                     let result = work(ordinal, job, &submitter);
-                    results
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .insert(ordinal, result);
+                    results.lock().insert(ordinal, result);
                 }
             });
         }
     });
-    let peaks = state
-        .into_inner()
-        .unwrap_or_else(PoisonError::into_inner)
-        .peaks;
-    let results = results
-        .into_inner()
-        .unwrap_or_else(PoisonError::into_inner)
-        .into_iter()
-        .collect();
+    let peaks = state.into_inner().peaks;
+    let results = results.into_inner().into_iter().collect();
     (results, peaks)
 }
 
@@ -156,7 +142,7 @@ struct Release<'a, J> {
 
 impl<J> Drop for Release<'_, J> {
     fn drop(&mut self) {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = self.state.lock();
         state.running -= 1;
         state.reserved -= self.reserved;
         self.changed.notify_all();
@@ -171,7 +157,7 @@ fn next_job<J>(
     limits: PoolLimits,
     reservation: &impl Fn(&J) -> u64,
 ) -> Option<(Ordinal, J, u64)> {
-    let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut state = state.lock();
     loop {
         let admissible = match state.queued.first_key_value() {
             None if state.running == 0 => {
@@ -194,6 +180,6 @@ fn next_job<J>(
             state.peaks.reserved_bytes = state.peaks.reserved_bytes.max(state.reserved);
             return Some((ordinal, job, reserved));
         }
-        state = changed.wait(state).unwrap_or_else(PoisonError::into_inner);
+        changed.wait(&mut state);
     }
 }

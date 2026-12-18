@@ -314,9 +314,9 @@ fn truthy_guarded_scalar_allows_null_without_explicit_null_default() {
           name: {{ .Values.fullnameOverride }}
           {{- end }}
     "};
-    let values_yaml = indoc! {"
-        fullnameOverride: \"\"
-    "};
+    let values_yaml = indoc! {r#"
+        fullnameOverride: ""
+    "#};
     let ir = parse_ir(src);
     let schema = schema_for_values_yaml(&ir, Some(values_yaml));
 

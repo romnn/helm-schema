@@ -19,7 +19,7 @@
 //! archives; their internal locks are not extracted.
 
 use color_eyre::eyre;
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 
 use semver::{Version, VersionReq};
 use serde::Deserialize;
@@ -168,8 +168,10 @@ fn corpus_charts_vendor_every_locked_dependency() -> eyre::Result<()> {
     }
     assert!(
         missing.is_empty(),
-        "missing vendored dependencies:\n{}",
-        missing.join("\n")
+        "{}",
+        formatdoc! {"
+            missing vendored dependencies:
+            {}", missing.join("\n")}
     );
     Ok(())
 }

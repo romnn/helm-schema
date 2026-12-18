@@ -1,5 +1,5 @@
 use helm_schema_ast::DefineIndex;
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 
 use crate::analysis_db::IrAnalysisDb;
 use crate::{CapabilityGuard, HelperBranchBody};
@@ -518,10 +518,18 @@ fn if_chain_kind_selector_is_not_proven_under_a_rebound_dot() -> eyre::Result<()
         kind: DaemonSet
         {{- end }}
     "#};
-    let root = format!("apiVersion: apps/v1\n{chain}metadata:\n  name: test\n");
-    let rebound = format!(
-        "apiVersion: apps/v1\n{{{{- with .Values.workload }}}}\n{chain}{{{{- end }}}}\nmetadata:\n  name: test\n"
-    );
+    let root = formatdoc! {"
+        apiVersion: apps/v1
+        {chain}metadata:
+          name: test
+    "};
+    let rebound = formatdoc! {"
+        apiVersion: apps/v1
+        {{{{- with .Values.workload }}}}
+        {chain}{{{{- end }}}}
+        metadata:
+          name: test
+    "};
     let root = detect(&root, &DefineIndex::new()).ok_or_eyre("root resource")?;
     let rebound = detect(&rebound, &DefineIndex::new()).ok_or_eyre("rebound resource")?;
 
@@ -545,12 +553,22 @@ fn nested_chain_selector_needs_the_sole_parent_kind_arm() -> eyre::Result<()> {
         kind: StatefulSet
         {{- end }}
     "#};
-    let sole = format!(
-        "apiVersion: apps/v1\n{{{{- if .Values.flag }}}}\n{nested}{{{{- end }}}}\nmetadata:\n  name: test\n"
-    );
-    let competing = format!(
-        "apiVersion: apps/v1\n{{{{- if .Values.flag }}}}\n{nested}{{{{- else }}}}\nkind: DaemonSet\n{{{{- end }}}}\nmetadata:\n  name: test\n"
-    );
+    let sole = formatdoc! {"
+        apiVersion: apps/v1
+        {{{{- if .Values.flag }}}}
+        {nested}{{{{- end }}}}
+        metadata:
+          name: test
+    "};
+    let competing = formatdoc! {"
+        apiVersion: apps/v1
+        {{{{- if .Values.flag }}}}
+        {nested}{{{{- else }}}}
+        kind: DaemonSet
+        {{{{- end }}}}
+        metadata:
+          name: test
+    "};
     let sole = detect(&sole, &DefineIndex::new()).ok_or_eyre("sole resource")?;
     let competing = detect(&competing, &DefineIndex::new()).ok_or_eyre("competing resource")?;
 
@@ -575,12 +593,22 @@ fn unresolved_competing_kind_arm_leaves_the_kind_unknown() -> eyre::Result<()> {
         kind: StatefulSet
         {{- end }}
     "#};
-    let resolved = format!(
-        "apiVersion: apps/v1\n{{{{- if .Values.flag }}}}\n{nested}{{{{- end }}}}\nmetadata:\n  name: test\n"
-    );
-    let competing = format!(
-        "apiVersion: apps/v1\n{{{{- if .Values.flag }}}}\n{nested}{{{{- else }}}}\nkind: {{{{ .Values.otherKind }}}}\n{{{{- end }}}}\nmetadata:\n  name: test\n"
-    );
+    let resolved = formatdoc! {"
+        apiVersion: apps/v1
+        {{{{- if .Values.flag }}}}
+        {nested}{{{{- end }}}}
+        metadata:
+          name: test
+    "};
+    let competing = formatdoc! {"
+        apiVersion: apps/v1
+        {{{{- if .Values.flag }}}}
+        {nested}{{{{- else }}}}
+        kind: {{{{ .Values.otherKind }}}}
+        {{{{- end }}}}
+        metadata:
+          name: test
+    "};
     let resolved = detect(&resolved, &DefineIndex::new()).ok_or_eyre("resolved resource")?;
 
     sim_assert_eq!(have: resolved.kind, want: "Deployment");
@@ -627,7 +655,12 @@ fn quoted_helper_api_version_resolves_like_the_plain_form() -> eyre::Result<()> 
         r#"apiVersion: '{{ include "x.apiVersion" . }}'"#,
         r#"apiVersion: {{ include "x.apiVersion" . }}"#,
     ] {
-        let source = format!("{api_version_line}\nkind: Certificate\nmetadata:\n  name: example\n");
+        let source = formatdoc! {"
+            {api_version_line}
+            kind: Certificate
+            metadata:
+              name: example
+        "};
         let resource = detect(&source, &defines).ok_or_eyre("expected the Certificate resource")?;
 
         sim_assert_eq!(have: resource.api_version, want: "cert-manager.io/v1");

@@ -171,19 +171,19 @@ fn merge_pathless_resource_variants(uses: &mut Vec<ContractUse>) {
 
 #[tracing::instrument(skip_all)]
 pub(crate) fn drop_default_guard_subsumed_duplicates(uses: &mut Vec<ContractUse>) {
-    let defaulted_render_sites: BTreeSet<_> = uses
-        .iter()
-        .filter(|contract_use| has_self_default_guard(contract_use))
-        .map(render_site)
-        .collect();
-    let keep = uses
-        .iter()
-        .map(|contract_use| {
-            has_self_default_guard(contract_use)
-                || !defaulted_render_sites.contains(&render_site(contract_use))
-        })
-        .collect::<Vec<_>>();
-    drop(defaulted_render_sites);
+    let keep = {
+        let defaulted_render_sites: BTreeSet<_> = uses
+            .iter()
+            .filter(|contract_use| has_self_default_guard(contract_use))
+            .map(render_site)
+            .collect();
+        uses.iter()
+            .map(|contract_use| {
+                has_self_default_guard(contract_use)
+                    || !defaulted_render_sites.contains(&render_site(contract_use))
+            })
+            .collect::<Vec<_>>()
+    };
     let mut keep = keep.into_iter();
     uses.retain(|_| keep.next().unwrap_or(true));
 }

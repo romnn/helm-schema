@@ -122,17 +122,20 @@ pub fn run_comparison(
         origin,
         judged: Mutex::new(Judged::default()),
     });
-    let sink = recorder.clone();
-    let config = ComparisonConfig {
-        kubernetes,
-        contexts,
-        pool,
-        witnesses: Some(Arc::new(move |witness| sink.record(&witness))),
-        helm,
+    // The configuration's witness sink shares the recorder, so it ends before the recorder
+    // is unwrapped.
+    let mut comparison = {
+        let sink = recorder.clone();
+        let config = ComparisonConfig {
+            kubernetes,
+            contexts,
+            pool,
+            witnesses: Some(Arc::new(move |witness| sink.record(&witness))),
+            helm,
+        };
+        compare_charts(charts, &config)
+            .map_err(|error| DiffError::Infrastructure(format!("compare: {error:#}")))?
     };
-    let mut comparison = compare_charts(charts, &config)
-        .map_err(|error| DiffError::Infrastructure(format!("compare: {error:#}")))?;
-    drop(config);
     let Judged { witnesses, new } = Arc::into_inner(recorder)
         .and_then(|recorder| recorder.judged.into_inner().ok())
         .ok_or_else(|| DiffError::Infrastructure("the witness recorder is still shared".into()))?;

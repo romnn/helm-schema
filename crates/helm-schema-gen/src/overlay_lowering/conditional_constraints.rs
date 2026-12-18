@@ -219,12 +219,12 @@ fn guards_supported_with_self_path(
         })
 }
 
-#[tracing::instrument(skip_all)]
 /// Lower terminating validator formulas: for each clause, no valid values
 /// document satisfies ALL its guards, so the document gets
 /// `if <guards> then false` at the guards' shared ancestor. Clauses with
 /// any unencodable guard are skipped whole — a partially encoded `if`
 /// would reject documents the validator never terminates.
+#[tracing::instrument(skip_all)]
 pub(crate) fn append_terminal_clauses(
     root_schema: &mut SchemaDocument,
     clauses: &[Vec<ConditionalGuard>],

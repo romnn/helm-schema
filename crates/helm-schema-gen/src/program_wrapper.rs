@@ -417,7 +417,7 @@ fn replace_program_schema(node: &Value) -> Value {
     if node.get("type").and_then(Value::as_str) == Some("integer") {
         return json!({
             "type": "string",
-            "pattern": "(^[+-]?(0x[0-9A-Fa-f]+|0o[0-7]+|[0-9]+)$)|\\{\\{",
+            "pattern": r"(^[+-]?(0x[0-9A-Fa-f]+|0o[0-7]+|[0-9]+)$)|\{\{",
         });
     }
     let kinds = accepted_kinds(node);

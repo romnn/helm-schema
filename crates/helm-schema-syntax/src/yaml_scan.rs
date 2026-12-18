@@ -96,19 +96,15 @@ pub fn structural_mapping_colon(text: &str) -> Option<usize> {
 }
 
 /// Finds the first mapping colon while skipping template actions and quoted scalars.
-#[expect(
-    clippy::indexing_slicing,
-    reason = "this hot byte scanner maintains explicit bounds before every direct access"
-)]
 pub fn first_mapping_colon_offset(line: &str) -> Option<usize> {
     let bytes = line.as_bytes();
     let mut idx = 0usize;
-    while idx < bytes.len() {
-        match bytes[idx] {
+    while let Some(&byte) = bytes.get(idx) {
+        match byte {
             b'{' if bytes.get(idx + 1) == Some(&b'{') => {
                 idx += 2;
-                while idx + 1 < bytes.len() {
-                    if bytes[idx] == b'}' && bytes[idx + 1] == b'}' {
+                while let Some(pair) = bytes.get(idx..idx + 2) {
+                    if pair == b"}}" {
                         idx += 2;
                         break;
                     }
@@ -117,8 +113,8 @@ pub fn first_mapping_colon_offset(line: &str) -> Option<usize> {
             }
             b'"' => {
                 idx += 1;
-                while idx < bytes.len() {
-                    match bytes[idx] {
+                while let Some(&byte) = bytes.get(idx) {
+                    match byte {
                         b'\\' => idx += 2,
                         b'"' => {
                             idx += 1;
@@ -130,8 +126,8 @@ pub fn first_mapping_colon_offset(line: &str) -> Option<usize> {
             }
             b'\'' => {
                 idx += 1;
-                while idx < bytes.len() {
-                    if bytes[idx] == b'\'' {
+                while let Some(&byte) = bytes.get(idx) {
+                    if byte == b'\'' {
                         if bytes.get(idx + 1) == Some(&b'\'') {
                             idx += 2;
                             continue;

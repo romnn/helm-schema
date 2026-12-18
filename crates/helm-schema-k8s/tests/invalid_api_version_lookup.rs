@@ -26,7 +26,7 @@ const K8S_VERSION: &str = "v1.29.0-standalone-strict";
 
 /// Syntactically invalid apiVersions, each of which a template can produce.
 const INVALID_API_VERSIONS: &[&str] = &[
-    "\"",
+    r#"""#,
     "autoscaling/",
     "/v1",
     "Cert-Manager.io/v1",

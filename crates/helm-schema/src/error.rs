@@ -31,6 +31,9 @@ pub enum CliError {
 
     /// Values declarations use keys whose spelling Helm normalizes ambiguously.
     #[error(
+        // thiserror's `#[error]` takes its format string as a literal, which no macro can
+        // stand in for.
+        // ast-grep-ignore: rust-multiline-string-needs-indoc
         "unquoted YAML 1.1 Boolean-alias keys are not supported in chart declarations:\n{details}"
     )]
     YamlBooleanAliasKeys {
@@ -49,6 +52,9 @@ pub enum CliError {
 
     /// Multiple dependency declarations target the same values root.
     #[error(
+        // thiserror's `#[error]` takes its format string as a literal, which no macro can
+        // stand in for.
+        // ast-grep-ignore: rust-multiline-string-needs-indoc
         "duplicate dependency values keys in {path}:\n{details}\neach dependency must own a unique .Values root"
     )]
     DuplicateDependencyValuesKeys {
@@ -60,6 +66,9 @@ pub enum CliError {
 
     /// Multiple vendored entries have the same internal chart name.
     #[error(
+        // thiserror's `#[error]` takes its format string as a literal, which no macro can
+        // stand in for.
+        // ast-grep-ignore: rust-multiline-string-needs-indoc
         "duplicate installed dependency names in {path}:\n{details}\nHelm's installed-entry association for duplicate internal names is nondeterministic"
     )]
     DuplicateInstalledDependencyNames {

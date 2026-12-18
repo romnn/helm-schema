@@ -7,7 +7,7 @@ use crate::SymbolicIrContext;
 use crate::fragment_eval::dump_document;
 use color_eyre::eyre;
 use helm_schema_ast::DefineIndex;
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use test_util::prelude::sim_assert_eq;
 
 fn assert_fragment_dump(source: &str, helpers: &str, expected: &str) {
@@ -226,8 +226,10 @@ fn velero_backup_location_config_attaches_below_config_key() -> eyre::Result<()>
                 && use_.kind == crate::ValueKind::Fragment
                 && use_.path.0 == ["spec".to_string(), "config".to_string()]
         }),
-        "Velero's config map splice should project at spec.config:\n{}",
-        dump_document(&fragment)
+        "{}",
+        formatdoc! {"
+            the Velero config map splice should project at spec.config:
+            {}", dump_document(&fragment)}
     );
     Ok(())
 }

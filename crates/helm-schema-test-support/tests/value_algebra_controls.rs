@@ -43,7 +43,7 @@ use helm_schema_test_support::value_algebra_diff::revision::{
     self, CaptureManifest, open_capture, record_controls,
 };
 use helm_schema_test_support::value_algebra_diff::{DiffError, EquivalenceCertificate, json_diff};
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 use test_util::scratch::ScratchDir;
@@ -409,11 +409,13 @@ fn runner(
         "answers must not contain a single quote"
     );
     let exe = std::env::current_exe()?;
-    let script = format!(
-        "#!/bin/sh\nexport SYNTHETIC_RUNNER_SCRIPT=\"$0\"\nexport SYNTHETIC_CONTROL_MODE='{mode}'\n\
-         export SYNTHETIC_CONTROL_ANSWERS='{answers}'\nexec '{}' \"$@\"\n",
-        exe.display()
-    );
+    let script = formatdoc! {r#"
+        #!/bin/sh
+        export SYNTHETIC_RUNNER_SCRIPT="$0"
+        export SYNTHETIC_CONTROL_MODE='{mode}'
+        export SYNTHETIC_CONTROL_ANSWERS='{answers}'
+        exec '{}' "$@"
+    "#, exe.display()};
     std::fs::create_dir_all(dir)?;
     let path = dir.join(name);
     std::fs::write(&path, script)?;
@@ -1506,7 +1508,7 @@ fn c04_failing_publishes_nothing(story: &mut Story, root: &Path) -> eyre::Result
             .collect::<BTreeMap<_, _>>()
     };
     sim_assert_eq!(have: published(every_file(&history)?), want: published(before));
-    let held = HistoryLock::acquire(&history)?;
+    let _held = HistoryLock::acquire(&history)?;
     let (_, verdict) = story.chain.compare(
         "c04-locked",
         &story.main,
@@ -1516,7 +1518,6 @@ fn c04_failing_publishes_nothing(story: &mut Story, root: &Path) -> eyre::Result
         &story.certificates,
     )?;
     assert!(identity_message(verdict)?.contains("locked"));
-    drop(held);
     Ok(())
 }
 

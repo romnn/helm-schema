@@ -1,4 +1,5 @@
 use super::*;
+use indoc::indoc;
 use test_util::prelude::sim_assert_eq;
 
 fn first(exprs: &[TemplateExpr]) -> &TemplateExpr {
@@ -141,11 +142,11 @@ fn flattens_nested_control_flow_bodies() {
 
 #[test]
 fn raw_string_literal_decoded_verbatim() {
-    let exprs = parse_action_expressions("{{ `a\\nb` }}");
+    let exprs = parse_action_expressions(r"{{ `a\nb` }}");
     // Raw string contents are NOT escape-decoded.
     match first(&exprs) {
         TemplateExpr::Literal(Literal::RawString(s)) => {
-            sim_assert_eq!(have: s, want: "a\\nb");
+            sim_assert_eq!(have: s, want: r"a\nb");
         }
         other => panic!("expected RawString, got {other:?}"),
     }
@@ -352,7 +353,7 @@ fn walk_already_recurses_through_parens_so_visitor_must_not_deparen() {
     sim_assert_eq!(
         have: inner_call_visits,
         want: 1,
-        "walk should visit the inner `default \"x\" .Values.X` Call exactly once",
+        r#"walk should visit the inner `default "x" .Values.X` Call exactly once"#,
     );
 }
 
@@ -618,7 +619,10 @@ fn empty_body_returns_empty_list() {
 #[test]
 fn body_with_no_actions_returns_empty() {
     sim_assert_eq!(
-        have: parse_action_expressions("just plain yaml text\nkey: value\n"),
+        have: parse_action_expressions(indoc! {"
+            just plain yaml text
+            key: value
+        "}),
         want: [] as [TemplateExpr; 0]
     );
 }
@@ -744,8 +748,8 @@ fn pipe_spacing_never_changes_the_parse() {
         ),
         ("{{ toJson . | indent 2 }}", &["{{ toJson .| indent 2 }}"]),
         (
-            "{{ default \"x\" .Values.y | quote }}",
-            &["{{ default \"x\" .Values.y|quote }}"],
+            r#"{{ default "x" .Values.y | quote }}"#,
+            &[r#"{{ default "x" .Values.y|quote }}"#],
         ),
         (
             "{{ f a | b c }}",
@@ -990,7 +994,7 @@ fn ascii_octal_escapes_decode_in_interpreted_strings() {
     };
     sim_assert_eq!(
         have: args.first(),
-        want: Some(&TemplateExpr::Literal(Literal::String("\\303\\251".into())))
+        want: Some(&TemplateExpr::Literal(Literal::String(r"\303\251".into())))
     );
 }
 
@@ -1015,10 +1019,10 @@ fn argument_separators_accept_any_whitespace() {
     // literal single-space token, silently NESTING `f a<TAB>b` as
     // `f (a b)` and only tolerating newline-separated arguments when
     // the continuation line happened to start with a space.
-    let want = parse_action_expressions("{{ eq .Values.mode \"debug\" }}");
+    let want = parse_action_expressions(r#"{{ eq .Values.mode "debug" }}"#);
     for separator in ["\t", "\n", "\r\n", " \t "] {
         let have =
-            parse_action_expressions(&format!("{{{{ eq .Values.mode{separator}\"debug\" }}}}"));
+            parse_action_expressions(&format!(r#"{{{{ eq .Values.mode{separator}"debug" }}}}"#));
         sim_assert_eq!(have: &have, want: &want);
     }
 }

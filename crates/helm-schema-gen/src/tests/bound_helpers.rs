@@ -258,10 +258,10 @@ fn nested_scalar_helper_argument_to_yaml_fragment_stays_at_leaf_path() {
                     pathType: Prefix
                     backend: {{- include "common.ingress.backend" (dict "serviceName" (include "common.names.fullname" .) "servicePort" "http" "context" .) | nindent 22 }}
     "#};
-    let values_yaml = indoc! {"
-        nameOverride: \"\"
-        fullnameOverride: \"\"
-    "};
+    let values_yaml = indoc! {r#"
+        nameOverride: ""
+        fullnameOverride: ""
+    "#};
 
     let mut define_index = DefineIndex::new();
     define_index.add_file_source("helpers.tpl", helpers);
@@ -474,7 +474,7 @@ fn template_call_stringifies_the_helper_value_before_provider_projection() {
         }),
         serde_json::json!({
             "not": {
-                "pattern": "^([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"
+                "pattern": r"^([0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"
             }
         }),
         serde_json::json!({
@@ -484,7 +484,7 @@ fn template_call_stringifies_the_helper_value_before_provider_projection() {
         }),
         serde_json::json!({
             "not": {
-                "pattern": "^([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))$"
+                "pattern": r"^([+-]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))$"
             }
         }),
     ]);

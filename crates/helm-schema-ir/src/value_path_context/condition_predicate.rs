@@ -103,7 +103,7 @@ fn literal_membership_string(expr: &TemplateExpr) -> Option<String> {
     };
     let value = literal_string(arg)?;
     match function.as_str() {
-        "quote" if value.is_empty() => Some("\"\"".to_string()),
+        "quote" if value.is_empty() => Some(r#""""#.to_string()),
         "squote" if value.is_empty() => Some("''".to_string()),
         _ => None,
     }
@@ -1622,8 +1622,8 @@ impl ValuePathContext<'_> {
             && let [subject] = args.as_slice()
             && targets
                 .iter()
-                .all(|target| target.is_empty() || target == "\"\"")
-            && targets.iter().any(|target| target == "\"\"")
+                .all(|target| target.is_empty() || target == r#""""#)
+            && targets.iter().any(|target| target == r#""""#)
         {
             let mut paths = self.paths_for_expr(subject).into_iter();
             let path = paths.next()?;

@@ -367,13 +367,13 @@ fn block_scalar_nested_range_uses_member_identity_not_influence() {
             {{- end }}
             {{- end }}
     "#};
-    let values_yaml = indoc! {"
+    let values_yaml = indoc! {r#"
         config:
           logging:
-            remote_logging: \"True\"
+            remote_logging: "True"
           traces:
             otel_on: false
-    "};
+    "#};
     let ir = parse_ir(src);
     let schema = schema_for_values_yaml(ir, Some(values_yaml));
     let expected = expected_block_scalar_nested_range_schema();
@@ -542,12 +542,12 @@ fn conditional_duplicate_of_nested_range_does_not_restore_declared_leaf_types() 
         {{ include "render-config" . }}
         {{- end }}
     "#};
-    let values_yaml = indoc! {"
+    let values_yaml = indoc! {r#"
         enabled: true
         config:
           traces:
-            otel_on: \"False\"
-    "};
+            otel_on: "False"
+    "#};
     let schema = schema_for_values_yaml(parse_ir_with_helpers(src, helpers), Some(values_yaml));
 
     for leaf in [

@@ -1690,22 +1690,22 @@ fn stringified_dig_truthiness_rejects_falsy_raw_spellings() {
         (
             serde_json::json!({ "proxy": { "prometheus": { "enabled": false } } }),
             false,
-            "raw false renders truthy \"false\"",
+            r#"raw false renders truthy "false""#,
         ),
         (
             serde_json::json!({ "proxy": { "prometheus": { "enabled": true } } }),
             false,
-            "raw true renders truthy \"true\"",
+            r#"raw true renders truthy "true""#,
         ),
         (
             serde_json::json!({ "proxy": { "prometheus": { "enabled": null } } }),
             false,
-            "explicit null renders truthy \"<nil>\"",
+            r#"explicit null renders truthy "<nil>""#,
         ),
         (
             serde_json::json!({ "proxy": { "prometheus": { "enabled": 0 } } }),
             false,
-            "raw zero renders truthy \"0\"",
+            r#"raw zero renders truthy "0""#,
         ),
         (
             serde_json::json!({ "proxy": { "prometheus": { "port": 9095 } } }),
@@ -1748,22 +1748,22 @@ fn direct_tostring_truthiness_is_a_rendering_test() {
         (
             serde_json::json!({}),
             true,
-            "absent renders truthy \"<nil>\"",
+            r#"absent renders truthy "<nil>""#,
         ),
         (
             serde_json::json!({ "mode": null }),
             true,
-            "null renders truthy \"<nil>\"",
+            r#"null renders truthy "<nil>""#,
         ),
         (
             serde_json::json!({ "mode": false }),
             true,
-            "raw false renders truthy \"false\"",
+            r#"raw false renders truthy "false""#,
         ),
         (
             serde_json::json!({ "mode": 0 }),
             true,
-            "raw zero renders truthy \"0\"",
+            r#"raw zero renders truthy "0""#,
         ),
         (
             serde_json::json!({ "mode": "" }),
@@ -3770,20 +3770,17 @@ fn type_descriptor_over_a_truncated_default_chain_admits_every_helm_falsy_primar
         (serde_json::json!({ "tag": "0" }), "string zero"),
     ];
     for tail in [r#""lit""#, ".Release.Namespace"] {
-        let source = format!(
-            indoc! {r#"
-                {{{{- if ne (kindOf (default {tail} .Values.tag)) "string" -}}}}
-                {{{{- fail "expected string" -}}}}
-                {{{{- end -}}}}
-                apiVersion: v1
-                kind: ConfigMap
-                metadata:
-                  name: probe
-                data:
-                  tag: {{{{ default {tail} .Values.tag | quote }}}}
-            "#},
-            tail = tail
-        );
+        let source = formatdoc! {r#"
+            {{{{- if ne (kindOf (default {tail} .Values.tag)) "string" -}}}}
+            {{{{- fail "expected string" -}}}}
+            {{{{- end -}}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: probe
+            data:
+              tag: {{{{ default {tail} .Values.tag | quote }}}}
+        "#, tail = tail};
         let schema = schema_for_values_yaml(parse_ir(&source), None);
         for (instance, label) in &rows {
             assert!(
@@ -3808,21 +3805,18 @@ fn type_descriptor_over_a_truncated_default_chain_admits_every_helm_falsy_primar
 #[test]
 fn default_over_an_unresolved_fallback_admits_every_helm_falsy_primary() {
     for test in [r#"typeIs "string" $tag"#, r#"kindIs "string" $tag"#] {
-        let source = format!(
-            indoc! {r#"
-                {{{{- $tag := default .Release.Namespace .Values.tag -}}}}
-                {{{{- if not ({test}) -}}}}
-                {{{{- fail "expected string" -}}}}
-                {{{{- end -}}}}
-                apiVersion: v1
-                kind: ConfigMap
-                metadata:
-                  name: probe
-                data:
-                  tag: {{{{ $tag | quote }}}}
-            "#},
-            test = test
-        );
+        let source = formatdoc! {r#"
+            {{{{- $tag := default .Release.Namespace .Values.tag -}}}}
+            {{{{- if not ({test}) -}}}}
+            {{{{- fail "expected string" -}}}}
+            {{{{- end -}}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: probe
+            data:
+              tag: {{{{ $tag | quote }}}}
+        "#, test = test};
         let schema = schema_for_values_yaml(parse_ir(&source), None);
         assert_string_type_matrix(&schema, test);
     }
@@ -3843,21 +3837,18 @@ fn default_over_an_unresolved_fallback_admits_every_helm_falsy_primary() {
 #[test]
 fn bound_default_chain_type_descriptor_keeps_the_truthy_rejection() {
     for tail in [r#""lit""#, ".Release.Namespace"] {
-        let source = format!(
-            indoc! {r#"
-                {{{{- $tag := default {tail} .Values.tag -}}}}
-                {{{{- if ne (typeOf $tag) "string" -}}}}
-                {{{{- fail "expected string" -}}}}
-                {{{{- end -}}}}
-                apiVersion: v1
-                kind: ConfigMap
-                metadata:
-                  name: probe
-                data:
-                  tag: {{{{ $tag | quote }}}}
-            "#},
-            tail = tail
-        );
+        let source = formatdoc! {r#"
+            {{{{- $tag := default {tail} .Values.tag -}}}}
+            {{{{- if ne (typeOf $tag) "string" -}}}}
+            {{{{- fail "expected string" -}}}}
+            {{{{- end -}}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: probe
+            data:
+              tag: {{{{ $tag | quote }}}}
+        "#, tail = tail};
         let schema = schema_for_values_yaml(parse_ir(&source), None);
         assert_string_type_matrix(&schema, tail);
     }
@@ -4120,18 +4111,15 @@ fn nested_default_with_an_unknown_tail_does_not_claim_the_empty_string() {
         {{- end -}}
     "#};
     for helper in ["h.ns", "h.lookup"] {
-        let source = format!(
-            indoc! {r#"
-                {{{{- if eq (include "{helper}" .) "" -}}}}
-                {{{{- fail "empty" -}}}}
-                {{{{- end -}}}}
-                apiVersion: v1
-                kind: ConfigMap
-                metadata:
-                  name: probe
-            "#},
-            helper = helper
-        );
+        let source = formatdoc! {r#"
+            {{{{- if eq (include "{helper}" .) "" -}}}}
+            {{{{- fail "empty" -}}}}
+            {{{{- end -}}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: probe
+        "#, helper = helper};
         let schema = schema_for_values_yaml(parse_ir_with_helpers(&source, helpers), None);
         for instance in [
             serde_json::json!({}),

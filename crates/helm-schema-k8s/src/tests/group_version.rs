@@ -26,7 +26,7 @@ fn rejects_api_versions_kubernetes_naming_forbids() {
     let long_label = format!("{}.io/v1", "a".repeat(64));
     for api_version in [
         "",
-        "\"",
+        r#"""#,
         "'",
         "autoscaling/",
         "/v1",

@@ -33,6 +33,7 @@ pub struct PolicyInputOptions {
 /// resolved into a self-contained schema or preserved literally for consumers
 /// that want to manage references themselves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(strum::VariantArray))]
 pub enum ReferencePolicy {
     /// Bundle referenced schemas while retaining reusable local definitions.
     SelfContained,

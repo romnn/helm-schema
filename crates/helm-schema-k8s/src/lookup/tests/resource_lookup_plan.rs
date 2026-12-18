@@ -65,7 +65,7 @@ fn branch_else(literals: &[&str]) -> HelperBranch {
 fn branch_opaque(literals: &[&str]) -> HelperBranch {
     HelperBranch {
         guard: Some(CapabilityGuard::Opaque {
-            text: "semverCompare \"<1.19-0\" .Capabilities.KubeVersion.GitVersion".to_string(),
+            text: r#"semverCompare "<1.19-0" .Capabilities.KubeVersion.GitVersion"#.to_string(),
         }),
         body: literal_body(literals),
     }

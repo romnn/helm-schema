@@ -397,7 +397,7 @@ fn fail_value_requirement_schema(
                         parts.push(serde_json::json!({
                             "anyOf": [
                                 matches,
-                                { "type": "string", "pattern": "\\{\\{" },
+                                { "type": "string", "pattern": r"\{\{" },
                             ]
                         }));
                     } else {
@@ -453,7 +453,7 @@ fn fail_value_requirement_schema(
             } => {
                 let occurrences = segments.saturating_sub(1);
                 let pattern = format!(
-                    "^(?:[\\s\\S]*{}){{{occurrences}}}",
+                    r"^(?:[\s\S]*{}){{{occurrences}}}",
                     helm_schema_core::escape_regex_literal(separator)
                 );
                 let string = serde_json::json!({ "type": "string", "pattern": pattern });

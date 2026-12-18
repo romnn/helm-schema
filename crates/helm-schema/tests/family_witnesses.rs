@@ -25,7 +25,7 @@ use helm_schema::output::{
 };
 use helm_schema_test_support::helm::kubernetes_version;
 use helm_schema_test_support::{generate, registry};
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use test_util::prelude::sim_assert_eq;
@@ -559,8 +559,9 @@ fn check_registration(catalog: &[FamilyWitnesses], layout: &Layout) -> eyre::Res
     let problems = registration_problems(catalog, layout)?;
     eyre::ensure!(
         problems.is_empty(),
-        "the witness catalog is malformed:\n{}",
-        problems.join("\n")
+        formatdoc! {"
+            the witness catalog is malformed:
+            {}", problems.join("\n")}
     );
     Ok(())
 }
@@ -644,7 +645,9 @@ fn registration_problems(
                 problems.push(format!("{id}: never adjudicated"));
             }
             if let Ok(text) = overrides_text(&witness.overrides, layout) {
-                let key = format!("{} {}\n{text}", witness.chart, witness.kubernetes_version);
+                let key = formatdoc! {"
+                    {} {}
+                    {text}", witness.chart, witness.kubernetes_version};
                 if let Some(first) = inputs.insert(key, id) {
                     problems.push(format!("{id}: the same inputs as {first}"));
                 }

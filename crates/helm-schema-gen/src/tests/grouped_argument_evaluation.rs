@@ -1611,7 +1611,7 @@ fn expected_deferred_nested_tpl_schema() -> serde_json::Value {
                                 "type": "string",
                             },
                             { "not": { "type": "string" } },
-                            { "pattern": "\\{\\{", "type": "string" },
+                            { "pattern": r"\{\{", "type": "string" },
                         ],
                     })),
                     root_property_schema(
@@ -1795,12 +1795,12 @@ fn empty_control_inside_mapping_keeps_required_in_its_true_arm() {
 fn conditional_local_specialized_string_consumers_use_proven_leaves() {
     for expression in [
         "$value | sha256sum",
-        "splitList \",\" $value | first",
-        "$value | split \",\" | get \"_0\"",
-        "$value | contains \"x\"",
-        "trimPrefix \"x\" $value",
+        r#"splitList "," $value | first"#,
+        r#"$value | split "," | get "_0""#,
+        r#"$value | contains "x""#,
+        r#"trimPrefix "x" $value"#,
         "$value | fromYaml | toJson",
-        "printf $value \"x\"",
+        r#"printf $value "x""#,
     ] {
         let src = indoc! {r"
             {{- $value := .Values.a -}}

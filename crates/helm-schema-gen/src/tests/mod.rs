@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use serde_json::Value;
 
 use crate::{
@@ -724,10 +724,11 @@ fn bitnami_tplvalues_helpers() -> &'static str {
 }
 
 fn bitnami_labels_helpers() -> String {
-    format!(
-        "{}\n{}",
-        bitnami_tplvalues_helpers(),
-        indoc! {r#"
+    formatdoc! {"
+        {}
+        {}",
+    bitnami_tplvalues_helpers(),
+    indoc! {r#"
             {{- define "common.names.name" -}}minio{{- end -}}
             {{- define "common.names.chart" -}}minio{{- end -}}
 
@@ -748,8 +749,7 @@ fn bitnami_labels_helpers() -> String {
             {{- end -}}
             {{- end -}}
             {{- end -}}
-        "#}
-    )
+        "#}}
 }
 
 /// Returns whether the schema accepts `null`, including through the local Helm-falsy definition.

@@ -197,7 +197,7 @@ fn a_non_map_dependency_scope_is_a_type_mismatch() -> eyre::Result<()> {
         flags(&["sub=false"], &[], &[])?,
         AcceptanceDocument::Template,
     ) else {
-        eyre::bail!("Helm aborts on a non-map dependency scope");
+        eyre::bail!("helm aborts on a non-map dependency scope");
     };
     sim_assert_eq!(have: reason, want: "Helm aborts: type mismatch on sub");
     Ok(())

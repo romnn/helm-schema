@@ -7,6 +7,7 @@
 //! Debug output must go through tracing so diagnostic-mode stderr remains
 //! machine-readable.
 
+use indoc::formatdoc;
 use std::fs;
 use std::path::Path;
 
@@ -55,8 +56,9 @@ fn no_bare_eprintln_in_helm_schema_ir_src() {
     }
     assert!(
         offenders.is_empty(),
-        "production code MUST NOT contain bare eprintln!/println! calls (they violate the \
-         --diag-format=json stderr contract). Use tracing::{{debug,info,…}} instead. Offenders:\n  {}",
-        offenders.join("\n  ")
+        "{}",
+        formatdoc! {"
+            production code MUST NOT contain bare eprintln!/println! calls (they violate the --diag-format=json stderr contract). Use tracing::{{debug,info,…}} instead. Offenders:
+              {}", offenders.join("\n  ")}
     );
 }

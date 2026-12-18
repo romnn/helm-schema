@@ -1,12 +1,13 @@
 //! Adjudicates values against pinned Helm execution and offline Kubernetes schemas.
 
+use parking_lot::Mutex;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs;
 use std::io::Read as _;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, OnceLock};
 
 use color_eyre::eyre::{self, OptionExt as _};
 use flate2::read::GzDecoder;
@@ -17,7 +18,7 @@ use helm_schema_k8s::{
     CrdsCatalogSchemaProvider, K8sSchemaProvider, KubernetesJsonSchemaProvider,
     ProviderLookupResult, is_k8s_builtin_group,
 };
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use serde::Deserialize as _;
 use serde_json::{Value, json};
 use test_util::helm_values::{AcceptanceDocument, ValuesError, acceptance_values};
@@ -33,6 +34,7 @@ use crate::helm::invocation::{
     TemplateRequest, tree_sha256,
 };
 use crate::helm::kubernetes_version::chart_kubernetes_version;
+use strum::VariantArray as _;
 
 /// A defaults or context Kubernetes control the oracle cannot use: its
 /// render holds resources no pinned schema decides, or new assertions
@@ -293,10 +295,7 @@ impl PinnedHelmChart {
 
     /// The Helm children run so far, in execution order.
     pub fn invocations(&self) -> Vec<InvocationRecord> {
-        self.invocations
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.invocations.lock().clone()
     }
 
     /// The largest peak resident set size of any Helm child run so far.
@@ -307,10 +306,7 @@ impl PinnedHelmChart {
     fn record(&self, record: &InvocationRecord) {
         self.peak_child_rss
             .fetch_max(record.max_rss_bytes, Ordering::Relaxed);
-        self.invocations
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(record.clone());
+        self.invocations.lock().push(record.clone());
     }
 
     /// The Kubernetes version the chart renders under by default, if it has one.
@@ -378,7 +374,7 @@ impl PinnedHelmChart {
         // Rendering coalesces the same values first, so it cannot survive a coalescence abort.
         eyre::ensure!(
             values.is_some() || !rendered.success(),
-            "Helm rendered values it could not coalesce; evidence={}",
+            "helm rendered values it could not coalesce; evidence={}",
             crate::helm::invocation::preserve_failure(&evidence_dir).display()
         );
         Ok(HelmProbe {
@@ -413,12 +409,8 @@ impl PinnedHelmChart {
         };
         // Only replayable operations need coordinated lookup and execution.
         // Fresh nondeterministic observations of unrelated inputs can run concurrently.
-        let mut probes =
-            matches!(self.render_cacheability.replay(), Replay::Cacheable).then(|| {
-                self.lint_probes
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-            });
+        let mut probes = matches!(self.render_cacheability.replay(), Replay::Cacheable)
+            .then(|| self.lint_probes.lock());
         if let Some(probe) = probes.as_ref().and_then(|probes| probes.get(&key)) {
             return Ok(Arc::clone(probe));
         }
@@ -476,10 +468,7 @@ impl PinnedHelmChart {
     }
 
     fn lint_tree(&self, schema: &[u8]) -> eyre::Result<PreparedTree> {
-        let mut trees = self
-            .lint_trees
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut trees = self.lint_trees.lock();
         if let Some(tree) = trees.get(schema) {
             return Ok(tree.clone());
         }
@@ -528,7 +517,7 @@ impl PinnedHelmChart {
         overlay: &Value,
     ) -> BTreeMap<AcceptanceDocument, Result<Value, ValuesError>> {
         let mut documents = BTreeMap::new();
-        for kind in AcceptanceDocument::ALL {
+        for &kind in AcceptanceDocument::VARIANTS {
             let document = acceptance_values(self.render_chart.path(), overlay.clone(), kind)
                 .map(|values| values.root);
             documents.insert(kind, document);
@@ -581,7 +570,7 @@ fn coalesce_in(
         .and_then(Value::as_str)
         .ok_or_eyre("missing JSON values in Helm dump")?;
     let values: Value = serde_json::from_str(json)?;
-    eyre::ensure!(values.is_object(), "Helm dumped a non-object values root");
+    eyre::ensure!(values.is_object(), "helm dumped a non-object values root");
     fs::write(
         case.join("coalesced.json"),
         serde_json::to_vec_pretty(&values)?,
@@ -1279,10 +1268,11 @@ impl OfflineKubernetesValidator {
         let native_crds = super::chart_crds::Checker::from_environment(
             &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."),
         );
-        let mut identity = format!(
-            "{VALIDATOR_POLICY}\n{release}\n{}\n",
-            native_crds.identity()
-        );
+        let mut identity = formatdoc! {"
+            {VALIDATOR_POLICY}
+            {release}
+            {}
+        ", native_crds.identity()};
         for (_, sha256) in &bundles {
             identity.push_str(sha256);
             identity.push('\n');
@@ -1293,7 +1283,6 @@ impl OfflineKubernetesValidator {
         let schemas = COMPILED_SCHEMAS
             .get_or_init(Mutex::default)
             .lock()
-            .unwrap_or_else(PoisonError::into_inner)
             .entry(identity.clone())
             .or_default()
             .clone();
@@ -1399,10 +1388,7 @@ impl OfflineKubernetesValidator {
         kubernetes_version: &str,
     ) -> eyre::Result<DefaultsComparison> {
         let defaults = {
-            let mut controls = chart
-                .defaults_controls
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
+            let mut controls = chart.defaults_controls.lock();
             let evaluated = controls
                 .entry(DefaultsControlKey {
                     kubernetes_version: kubernetes_version.to_owned(),
@@ -1577,10 +1563,9 @@ impl OfflineKubernetesValidator {
                             &self.native_crds,
                             resource,
                             self.crds.as_ref().map(|crds| crds.cache_dir.as_path()),
-                            &format!(
-                                "{}\n{}",
-                                self.schema_identity, probe.rendered.record.content_key
-                            ),
+                            &formatdoc! {"
+                                {}
+                                {}", self.schema_identity, probe.rendered.record.content_key},
                             &[],
                         )
                     },
@@ -1636,14 +1621,7 @@ impl OfflineKubernetesValidator {
         let key = (api_version.to_string(), kind.to_string());
         let group = api_version.split_once('/').map_or("", |(group, _)| group);
         // Hold the map only to find the cell; compile outside it.
-        let cell = self
-            .schemas
-            .0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .entry(key)
-            .or_default()
-            .clone();
+        let cell = self.schemas.0.lock().entry(key).or_default().clone();
         cell.get_or_init(|| {
             match &self.crds {
                 Some(crds) if !is_k8s_builtin_group(group) => {
