@@ -404,7 +404,7 @@ fn runner(
         .map(|(key, result)| ((*key).to_string(), result.clone()))
         .collect::<BTreeMap<_, _>>();
     let answers = serde_json::to_string(&answers)?;
-    eyre::ensure!(
+    assert!(
         !answers.contains('\''),
         "answers must not contain a single quote"
     );
@@ -1143,7 +1143,7 @@ impl Chain {
         let receipt = Receipt::read(&previous)?;
         let universe = Universe::new(self.history.join("universe")).load()?;
         let batch = universe.batches.last().ok_or_eyre("no batches")?.clone();
-        eyre::ensure!(
+        assert!(
             !receipt.witness_batch_hashes.contains(&batch),
             "no new batch to amend"
         );

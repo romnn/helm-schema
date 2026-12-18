@@ -85,8 +85,8 @@ fn narrowing_and_reference_modifiers_change_the_policy_fingerprint() -> eyre::Re
         want: json!(["infer-required"])
     );
     let ordinary_fingerprint = fingerprint(&ordinary)?;
-    eyre::ensure!(ordinary_fingerprint != fingerprint(&narrowed)?);
-    eyre::ensure!(ordinary_fingerprint != fingerprint(&preserved)?);
+    assert_ne!(ordinary_fingerprint, fingerprint(&narrowed)?);
+    assert_ne!(ordinary_fingerprint, fingerprint(&preserved)?);
     Ok(())
 }
 

@@ -144,7 +144,7 @@ impl ProbeCoverageReport {
         bytes.push(b'\n');
         std::fs::write(&report_path, bytes)
             .wrap_err_with(|| format!("write {}", report_path.display()))?;
-        eyre::ensure!(charts_checked > 0, "no charts checked");
+        assert!(charts_checked > 0, "no charts checked");
         for chart in &self.charts {
             validate_probe_coverage(chart)?;
         }
@@ -381,6 +381,8 @@ fn validate_helm_adjudication_coverage_with_contexts(
             "roster entries that no longer fail alike; remove or re-adjudicate them: {fixed:?}"
         ));
     }
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(problems.is_empty(), "{}", problems.join("\n"));
     Ok(())
 }
@@ -1030,10 +1032,7 @@ fn pretty_and_compact_short_output_accept_the_same_corpus_probes() -> eyre::Resu
         let probes = structural_probe_battery(chart, &defaults, &[&pretty, &compact])?;
         for (name, probe) in &probes {
             let (before, after) = comparison.verdicts(probe);
-            eyre::ensure!(
-                before == after,
-                "output acceptance changed: {chart}: {name}"
-            );
+            sim_assert_eq!(have: before, want: after, "output acceptance changed: {chart}: {name}");
         }
         probes_checked += probes.len();
         eprintln!(
@@ -1166,28 +1165,28 @@ fn lean_profile_obeys_the_middle_point_fact_floor() -> eyre::Result<()> {
         "schema-emission-temporal-wrapper",
     ] {
         let (full, lean) = generate_profile_outputs(chart)?;
-        eyre::ensure!(
-            full.emission_report.facts.selected == full.emission_report.facts.lowered,
+        sim_assert_eq!(
+            have: full.emission_report.facts.selected,
+            want: full.emission_report.facts.lowered,
             "full drops a fact for {chart}"
         );
         for class in LEAN_DROPPED_CLASSES {
-            eyre::ensure!(
-                lean.emission_report.counts_for_class(class).selected == 0,
+            sim_assert_eq!(
+                have: lean.emission_report.counts_for_class(class).selected,
+                want: 0,
                 "lean selects {class:?} facts for {chart}"
             );
         }
         let mandatory = lean
             .emission_report
             .counts_for_class(helm_schema::generation::EmissionClassKind::Mandatory);
-        eyre::ensure!(
-            mandatory.dropped == 0,
-            "lean drops mandatory facts for {chart}"
-        );
+        sim_assert_eq!(have: mandatory.dropped, want: 0, "lean drops mandatory facts for {chart}");
         let local = lean
             .emission_report
             .counts_for_class(helm_schema::generation::EmissionClassKind::OrdinaryLocal);
-        eyre::ensure!(
-            local.selected == local.lowered,
+        sim_assert_eq!(
+            have: local.selected,
+            want: local.lowered,
             "lean drops local conditional facts for {chart}"
         );
     }
@@ -1213,16 +1212,16 @@ fn unconditional_fail_is_an_independent_terminal_tooth() -> eyre::Result<()> {
         json!({}),
         json!({ "enabled": true }),
     ] {
-        eyre::ensure!(
+        assert!(
             !full_validator.is_valid(&instance),
             "full accepted {instance} despite the unconditional terminal"
         );
     }
-    eyre::ensure!(
+    assert!(
         full.emission_report.facts.lowered == 1 && full.emission_report.facts.selected == 1,
         "full must report one unconditional terminal fact"
     );
-    eyre::ensure!(
+    assert!(
         lean.emission_report.facts.lowered == 1 && lean.emission_report.facts.selected == 0,
         "legacy lean must drop the unconditional terminal fact"
     );
@@ -1425,8 +1424,8 @@ fn lean_profile_keeps_nil_safe_host_relaxation() -> eyre::Result<()> {
     let probe = sparse_override(&["host"], json!(null));
 
     let (full_accepts, lean_accepts) = profiles.verdicts(&probe);
-    eyre::ensure!(full_accepts, "full must accept the nil-safe host deletion");
-    eyre::ensure!(
+    assert!(full_accepts, "full must accept the nil-safe host deletion");
+    assert!(
         lean_accepts,
         "lean retained a strict object host after dropping its conditional arm"
     );
@@ -1564,27 +1563,27 @@ fn structural_battery_samples_depth_three_and_guard_states() -> eyre::Result<()>
     let (probes, coverage) =
         structural_probe_battery_with_coverage(chart, &defaults, &[&full, &lean])?;
 
-    eyre::ensure!(
+    assert!(
         probes
             .iter()
             .any(|(name, _)| name == "host.nested.value <- null deletion [depth 3]"),
         "the depth-three deletion lane did not reach host.nested.value"
     );
-    eyre::ensure!(
+    assert!(
         probes
             .iter()
             .any(|(name, _)| name.starts_with("root guard ")
                 && name.contains(" satisfied [targeted:")),
         "the guard-state lane produced no satisfying witness"
     );
-    eyre::ensure!(
+    assert!(
         probes
             .iter()
             .any(|(name, _)| name.starts_with("root guard ")
                 && name.contains(" violated [targeted:")),
         "the guard-state lane produced no violating witness"
     );
-    eyre::ensure!(
+    assert!(
         coverage.guard_pairs_emitted > 0
             && coverage.guards_discovered
                 == coverage.guards_attempted + coverage.guards_skipped_by_cap,
@@ -1616,12 +1615,12 @@ fn guard_battery_synthesizes_composite_guard_and_payload_states() -> eyre::Resul
 
     sim_assert_eq!(have: coverage.guard_pairs_emitted, want: 1);
     sim_assert_eq!(have: coverage.composite_pairs_emitted, want: 1);
-    eyre::ensure!(
-        probes
+    sim_assert_eq!(
+        have: probes
             .iter()
             .filter(|(name, _)| name.contains("[composite "))
-            .count()
-            == 2,
+            .count(),
+        want: 2,
         "composite witnesses were not emitted as a guard-state pair: {probes:?}"
     );
     Ok(())
@@ -1657,7 +1656,7 @@ fn ordinary_kind_partition_evidence_keeps_the_complete_range_domain() -> eyre::R
         ),
     ] {
         let (full_accepts, lean_accepts) = profiles.verdicts(&probe);
-        eyre::ensure!(
+        assert!(
             full_accepts && lean_accepts,
             "{name} must survive both the selected and ordinary projections: full={full_accepts}, lean={lean_accepts}"
         );
@@ -1704,10 +1703,10 @@ fn temporal_middle_policy_measurements() -> eyre::Result<()> {
         helm_schema::output::JsonOutputFormat::Compact,
     )?;
     let lean_budget_limit = 9 * 1024 * 1024 / 2;
-    eyre::ensure!(
+    assert!(
         lean_metrics.serialized_bytes < lean_budget_limit,
         "the Temporal lean output is {} bytes, over the {lean_budget_limit}-byte budget",
-        lean_metrics.serialized_bytes,
+        lean_metrics.serialized_bytes
     );
     eprintln!(
         "full={full_metrics:?} lean={lean_metrics:?} lean_budget_bytes={} lean_budget_limit={}",
@@ -1797,8 +1796,9 @@ fn local_kind_partition_is_a_local_policy_fact() -> eyre::Result<()> {
 fn early_provider_definition_pruning_is_acceptance_equivalent() -> eyre::Result<()> {
     let _guard = test_util::builder().with_tracing(false).build()?;
     let (charts_checked, probes_checked, flips, _) = corpus_acceptance_flips()?;
-    eyre::ensure!(
+    assert!(
         flips.is_empty(),
+        "{}",
         formatdoc! {"
             step 3 changed fixture acceptance:
             {}", flips.join("\n")}
@@ -1843,8 +1843,9 @@ fn round68_fixture_flips_match_the_helm_adjudicated_list() -> eyre::Result<()> {
 fn round69_override_bundling_is_corpus_acceptance_equivalent() -> eyre::Result<()> {
     let _guard = test_util::builder().with_tracing(false).build()?;
     let (charts_checked, probes_checked, flips, _) = corpus_acceptance_flips()?;
-    eyre::ensure!(
+    assert!(
         flips.is_empty(),
+        "{}",
         formatdoc! {"
             round 69 changed fixture acceptance:
             {}", flips.join("\n")}
@@ -1858,8 +1859,9 @@ fn round69_override_bundling_is_corpus_acceptance_equivalent() -> eyre::Result<(
 fn round70_partition_and_canonicalization_changes_are_acceptance_equivalent() -> eyre::Result<()> {
     let _guard = test_util::builder().with_tracing(false).build()?;
     let (charts_checked, probes_checked, flips, _) = corpus_acceptance_flips()?;
-    eyre::ensure!(
+    assert!(
         flips.is_empty(),
+        "{}",
         formatdoc! {"
             round 70 changed fixture acceptance:
             {}", flips.join("\n")}
@@ -1906,8 +1908,9 @@ fn round70_oauth2_proxy_tpl_change_kept_the_eager_string_tooth() -> eyre::Result
 fn round72_pipeline_changes_are_acceptance_equivalent() -> eyre::Result<()> {
     let _guard = test_util::builder().with_tracing(false).build()?;
     let (charts_checked, probes_checked, flips, _) = corpus_acceptance_flips()?;
-    eyre::ensure!(
+    assert!(
         flips.is_empty(),
+        "{}",
         formatdoc! {"
             round 72 changed fixture acceptance:
             {}", flips.join("\n")}
@@ -1938,8 +1941,9 @@ fn round73_fixture_flips_are_adjudicated_and_probe_caps_are_disclosed() -> eyre:
         helm_adjudication,
     };
     report.write_and_validate(charts_checked, probes_checked)?;
-    eyre::ensure!(
+    assert!(
         screening_failures.is_empty() && report.helm_adjudication.adjudication_failures.is_empty(),
+        "{}",
         formatdoc! {"
             round 73 Helm adjudication failures:
             {}
@@ -1950,8 +1954,9 @@ fn round73_fixture_flips_are_adjudicated_and_probe_caps_are_disclosed() -> eyre:
         KNOWN_FALSE_ACCEPTANCES,
         KNOWN_UNDECIDED_ACCEPTANCES,
     )?;
-    eyre::ensure!(
+    assert!(
         flips.is_empty(),
+        "{}",
         formatdoc! {"
             round 73 changed fixture acceptance:
             {}", flips.join("\n")}
@@ -1998,12 +2003,12 @@ fn live_battery_preflight() -> eyre::Result<()> {
         ])
         .output()
         .wrap_err_with(|| format!("resolve {baseline_ref}"))?;
-    eyre::ensure!(resolved.status.success(), "cannot resolve {baseline_ref}");
+    assert!(resolved.status.success(), "cannot resolve {baseline_ref}");
     let problems = live_battery_problems(
         String::from_utf8(resolved.stdout)?.trim(),
         std::env::var_os(lint_probes::CONTEXT_ROSTER_VAR).as_deref(),
     );
-    eyre::ensure!(problems.is_empty(), "{}", problems.join("\n"));
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
     Ok(())
 }
 
@@ -2100,8 +2105,9 @@ fn round74_fixture_flips_are_adjudicated_and_probe_caps_are_enforced() -> eyre::
         helm_adjudication,
     };
     report.write_and_validate(charts_checked, probes_checked)?;
-    eyre::ensure!(
+    assert!(
         screening_failures.is_empty(),
+        "{}",
         formatdoc! {"
             round 74 Helm adjudication failures:
             {}", screening_failures.join("\n")}
@@ -2113,8 +2119,9 @@ fn round74_fixture_flips_are_adjudicated_and_probe_caps_are_enforced() -> eyre::
     };
     let listed_inherited_failures =
         report.helm_adjudication.adjudication_failures.len() + inherited_oracle_false_acceptances;
-    eyre::ensure!(
-        report.helm_adjudication.flips_adjudicated == flips.len(),
+    sim_assert_eq!(
+        have: report.helm_adjudication.flips_adjudicated,
+        want: flips.len(),
         "fixture flips were not all live-adjudicated: {report:?}"
     );
     // Correctness campaigns permit oracle-matched changes; preservation runs keep their count gate.
@@ -2136,11 +2143,14 @@ fn round74_fixture_flips_are_adjudicated_and_probe_caps_are_enforced() -> eyre::
                     .to_string()
             })
             .collect();
-        eyre::bail!(formatdoc! {"
+        panic!(
+            "{}",
+            formatdoc! {"
                 fixture acceptance flips differ from the pre-registered count:
                 {}
                 evidence:
-                {}", flips.join("\n"), evidence.join("\n")});
+                {}", flips.join("\n"), evidence.join("\n")}
+        );
     }
     let deferred_live_audits: usize = report
         .charts
@@ -2166,7 +2176,7 @@ fn round74_fixture_flips_are_adjudicated_and_probe_caps_are_enforced() -> eyre::
 #[ignore = "maintenance: compares an external chart schema pair at full probe depth"]
 fn external_schema_pair_flips_are_helm_adjudicated() -> eyre::Result<()> {
     let _guard = test_util::builder().with_tracing(false).build()?;
-    eyre::ensure!(
+    assert!(
         adjudicates_live(),
         "external schema comparison requires {ADJUDICATE_WITH_HELM_VAR}"
     );
@@ -2224,6 +2234,8 @@ fn validate_external_comparison(comparison: &AcceptanceComparison) -> eyre::Resu
     for coverage in &comparison.coverage {
         validate_probe_coverage(coverage)?;
     }
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(
         comparison.screening_failures.is_empty()
             && comparison
@@ -2578,7 +2590,7 @@ fn an_unlisted_false_acceptance_reports_a_bundle_that_reproduces_it() -> eyre::R
     let scratch_root = test_util::scratch::root().canonicalize()?;
     let bundle = test_util::scratch::evidence_root()
         .join(evidence.canonicalize()?.strip_prefix(&scratch_root)?);
-    eyre::ensure!(
+    assert!(
         error
             .to_string()
             .contains(&format!("evidence={}", bundle.display())),
@@ -3126,10 +3138,11 @@ fn middle_lean_transition_has_only_preregistered_tightenings() -> eyre::Result<(
             .args(["version", "--template", "{{.Version}}"])
             .output()
             .wrap_err("read Helm version for transition adjudication")?;
-        eyre::ensure!(output.status.success(), "helm version failed");
+        assert!(output.status.success(), "helm version failed");
         let version = String::from_utf8(output.stdout).wrap_err("decode Helm version")?;
-        eyre::ensure!(
-            version.trim() == "v4.2.3",
+        sim_assert_eq!(
+            have: version.trim(),
+            want: "v4.2.3",
             "transition adjudication requires Helm v4.2.3, found {}",
             version.trim()
         );
@@ -3165,13 +3178,14 @@ fn middle_lean_transition_has_only_preregistered_tightenings() -> eyre::Result<(
         }
     }
 
-    eyre::ensure!(
+    assert!(
         inverse.is_empty(),
+        "{}",
         formatdoc! {"
             middle lean unexpectedly loosens legacy lean:
             {}", inverse.join("\n")}
     );
-    eyre::ensure!(
+    assert!(
         !tightenings.is_empty(),
         "middle lean produced no preregistered transition tightenings"
     );
@@ -3225,7 +3239,7 @@ fn adjudicate_transition_tightening(
         .arg(manifest_path)
         .output()
         .wrap_err_with(|| format!("validate {chart}: {probe_name}"))?;
-    eyre::ensure!(
+    assert!(
         !provider.status.success(),
         "{chart}: {probe_name} renders and passes the provider; the middle-lean tightening is a false rejection"
     );
@@ -3284,8 +3298,9 @@ fn nacos_witness(isolate_ports: bool) -> eyre::Result<NacosWitness> {
         {{- end -}}
     "#};
     let source = std::fs::read_to_string(&helpers)?;
-    eyre::ensure!(
-        source.matches(discarded).count() == 1,
+    sim_assert_eq!(
+        have: source.matches(discarded).count(),
+        want: 1,
         "the discarded define is not in {}",
         helpers.display()
     );

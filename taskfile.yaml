@@ -425,12 +425,7 @@ tasks:
       - ast-grep test --skip-snapshot-tests
       # Without COLORFGBG, ast-grep asks the terminal for its background color and stops listening
       # after 20 ms; a terminal that answers later leaves the raw reply in the shell's input.
-      # Tests here assert with `sim_assert_eq!` and report other failed checks as `eyre` errors
-      # carrying the values they saw; they do not use googletest, which these two rules ask for.
-      - >-
-        COLORFGBG="${COLORFGBG:-15;0}" ast-grep scan
-        --off=no-eyre-ensure-in-test-files --off=no-eyre-bail-assertion-in-test-files
-        {{.CLI_ARGS}}
+      - COLORFGBG="${COLORFGBG:-15;0}" ast-grep scan {{.CLI_ARGS}}
 
   ast-grep:shared:check:
     desc: "check that .ast-grep/shared holds the rule packs mise.lock pins"

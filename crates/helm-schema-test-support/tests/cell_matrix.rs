@@ -238,13 +238,13 @@ fn a_matrix_reproduces_and_measures_the_prepared_chart() -> eyre::Result<()> {
     );
     let local = run.path().to_string_lossy().to_string();
     for name in ["matrix.tsv", "diagnostics.tsv", "manifest.json"] {
-        eyre::ensure!(
+        assert!(
             !run.file(name)?.contains(&local),
             "{name} names a local path"
         );
     }
     let args = fs::read_to_string(run.path().join("A.args"))?;
-    eyre::ensure!(
+    assert!(
         args.contains("--no-config")
             && args.contains("--exclude-tests")
             && !args.contains("--declared-types"),
@@ -281,14 +281,14 @@ fn the_declared_types_mode_reaches_every_generation() -> eyre::Result<()> {
     run.cells(&["c1\tapp\t{}\t1.29.0\tA=accept helm_class=pass"])?;
     let refused = run.run(&["--declared-types", "loose"], &[])?;
     sim_assert_eq!(have: code(&refused), want: Some(2), "{}", stderr(&refused));
-    eyre::ensure!(
+    assert!(
         !run.path().join("A.args").exists(),
         "a refused mode generated"
     );
     let output = run.run(&["--declared-types", "annotate", "--require-expected"], &[])?;
     sim_assert_eq!(have: code(&output), want: Some(0), "{}", stderr(&output));
     let args = fs::read_to_string(run.path().join("A.args"))?;
-    eyre::ensure!(args.contains("--declared-types annotate"), "recipe: {args}");
+    assert!(args.contains("--declared-types annotate"), "recipe: {args}");
     let manifest: serde_json::Value = serde_json::from_str(&run.file("manifest.json")?)?;
     sim_assert_eq!(
         have: manifest.pointer("/generation_settings/declared_types").cloned(),
@@ -408,12 +408,12 @@ fn refusals_and_harness_failures_write_nothing() -> eyre::Result<()> {
         run.cells(&rows)?;
         let output = run.run(&flags, &[])?;
         sim_assert_eq!(have: code(&output), want: Some(2), "{reason}: {}", stderr(&output));
-        eyre::ensure!(
+        assert!(
             stderr(&output).contains(reason),
             "{reason}: {}",
             stderr(&output)
         );
-        eyre::ensure!(!run.path().join("out").exists(), "{reason}: wrote outputs");
+        assert!(!run.path().join("out").exists(), "{reason}: wrote outputs");
     }
     run.cells(&["c1\tapp\t{}\t1.29.0\t-"])?;
     let bundle = run.path().join("bundle");
@@ -432,7 +432,7 @@ fn refusals_and_harness_failures_write_nothing() -> eyre::Result<()> {
         failing.cells(&["c1\tapp\t{}\t1.29.0\t-"])?;
         let output = failing.run(&[], &[])?;
         sim_assert_eq!(have: code(&output), want: Some(3), "{label}: {}", stderr(&output));
-        eyre::ensure!(
+        assert!(
             !failing.path().join("out").exists(),
             "{label}: wrote outputs"
         );
@@ -480,7 +480,7 @@ fn only_the_named_helm_runs_and_nondeterministic_charts_refuse_check() -> eyre::
     sim_assert_eq!(have: code(&output), want: Some(0), "{}", stderr(&output));
     let output = run.run(&["--check"], &[])?;
     sim_assert_eq!(have: code(&output), want: Some(2), "{}", stderr(&output));
-    eyre::ensure!(
+    assert!(
         stderr(&output).contains("nondeterministically"),
         "{}",
         stderr(&output)
@@ -520,7 +520,7 @@ fn build_helm_schema() -> eyre::Result<PathBuf> {
             "json",
         ])
         .output()?;
-    eyre::ensure!(
+    assert!(
         output.status.success(),
         "cargo build: {}",
         String::from_utf8_lossy(&output.stderr)
@@ -603,7 +603,7 @@ fn timeout_program(
         .env_clear()
         .args(version_arguments)
         .output()?;
-    eyre::ensure!(
+    assert!(
         output.status.success(),
         "{} {version_arguments:?}: {}",
         program.display(),
@@ -761,14 +761,14 @@ fn expect_timeout(
     let elapsed = started.elapsed();
     sim_assert_eq!(have: code(&output), want: Some(3), "{case}: {}", stderr(&output));
     for name in named {
-        eyre::ensure!(
+        assert!(
             stderr(&output).contains(name),
             "{case}: no {name:?} in {}",
             stderr(&output)
         );
     }
-    eyre::ensure!(!run.path().join("out").exists(), "{case}: wrote outputs");
-    eyre::ensure!(
+    assert!(!run.path().join("out").exists(), "{case}: wrote outputs");
+    assert!(
         elapsed < std::time::Duration::from_secs(40),
         "{case}: took {elapsed:?}"
     );
@@ -776,11 +776,11 @@ fn expect_timeout(
         .wrap_err_with(|| format!("{case}: the fake never recorded its descendant"))?
         .trim()
         .to_string();
-    eyre::ensure!(!descendant.is_empty(), "{case}: the fake never ran");
+    assert!(!descendant.is_empty(), "{case}: the fake never ran");
     if case.ends_with("holds its pipes") {
         sim_assert_eq!(have: fs::read_to_string(parent_exit_file)?, want: "exited\n", "{case}: the parent never reached exit");
     }
-    eyre::ensure!(
+    assert!(
         process_is_gone(&descendant)?,
         "{case}: the fake's background descendant {descendant} survived the timeout"
     );
@@ -869,16 +869,16 @@ fn a_bundle_changed_during_generation_is_refused() -> eyre::Result<()> {
     run.cells(&["c1\tapp\t{}\t1.29.0\t-"])?;
     let output = run.run(&["--bundle", "bundle"], &[])?;
     sim_assert_eq!(have: code(&output), want: Some(2), "{}", stderr(&output));
-    eyre::ensure!(
+    assert!(
         stderr(&output).contains("bundle kubernetes-json-schema-cache is"),
         "{}",
         stderr(&output)
     );
-    eyre::ensure!(
+    assert!(
         run.path().join("tamper.args").exists(),
         "the generation ran"
     );
-    eyre::ensure!(!run.path().join("out").exists(), "wrote outputs");
+    assert!(!run.path().join("out").exists(), "wrote outputs");
     Ok(())
 }
 
@@ -892,7 +892,7 @@ fn check_refuses_unrecorded_binaries_before_running() -> eyre::Result<()> {
     run.cells(&["c1\tapp\t{}\t1.29.0\tA=accept"])?;
     let output = run.run(&["--check"], &[])?;
     sim_assert_eq!(have: code(&output), want: Some(2), "{}", stderr(&output));
-    eyre::ensure!(
+    assert!(
         stderr(&output).contains("needs the recorded"),
         "{}",
         stderr(&output)
@@ -905,12 +905,12 @@ fn check_refuses_unrecorded_binaries_before_running() -> eyre::Result<()> {
     fs::remove_file(run.path().join("A.args"))?;
     let output = run.run(&["--check"], &[])?;
     sim_assert_eq!(have: code(&output), want: Some(2), "{}", stderr(&output));
-    eyre::ensure!(
+    assert!(
         stderr(&output).contains("not the recorded"),
         "{}",
         stderr(&output)
     );
-    eyre::ensure!(
+    assert!(
         !run.path().join("A.args").exists(),
         "the changed binary ran"
     );
@@ -944,12 +944,12 @@ fn scratch_outside_the_target_directory_is_refused() -> eyre::Result<()> {
     ] {
         let output = run.run(&[], &[env])?;
         sim_assert_eq!(have: code(&output), want: Some(2), "{reason}: {}", stderr(&output));
-        eyre::ensure!(
+        assert!(
             stderr(&output).contains(reason),
             "{reason}: {}",
             stderr(&output)
         );
-        eyre::ensure!(!run.path().join("A.args").exists(), "{reason}: generated");
+        assert!(!run.path().join("A.args").exists(), "{reason}: generated");
     }
     Ok(())
 }
@@ -999,15 +999,15 @@ fn check_with_a_private_scratch_writes_only_there() -> eyre::Result<()> {
     )?;
     sim_assert_eq!(have: code(&check), want: Some(0), "{}", stderr(&check));
     sim_assert_eq!(have: listing(&run.path().join("out"))?, want: recorded, "--out is untouched");
-    eyre::ensure!(!unused_target.exists(), "wrote under the target");
-    eyre::ensure!(
+    assert!(!unused_target.exists(), "wrote under the target");
+    assert!(
         fs::read_dir(&private)?.next().is_some(),
         "the scratch went elsewhere"
     );
     let under_out = run.path().join("out").to_string_lossy().to_string();
     let refused = run.run(&["--check", "--scratch", &under_out], &[])?;
     sim_assert_eq!(have: code(&refused), want: Some(2), "{}", stderr(&refused));
-    eyre::ensure!(
+    assert!(
         stderr(&refused).contains("lies under --out"),
         "{}",
         stderr(&refused)
@@ -1017,12 +1017,12 @@ fn check_with_a_private_scratch_writes_only_there() -> eyre::Result<()> {
     let missing = run.path().join("missing").to_string_lossy().to_string();
     let refused = run.run(&["--check", "--scratch", &missing], &[])?;
     sim_assert_eq!(have: code(&refused), want: Some(2), "{}", stderr(&refused));
-    eyre::ensure!(
+    assert!(
         stderr(&refused).contains("must be an existing writable directory"),
         "{}",
         stderr(&refused)
     );
-    eyre::ensure!(!run.path().join("missing").exists(), "created the scratch");
+    assert!(!run.path().join("missing").exists(), "created the scratch");
     Ok(())
 }
 

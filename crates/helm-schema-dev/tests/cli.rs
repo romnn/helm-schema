@@ -36,7 +36,7 @@ fn dev_trace_preserves_schema_and_writes_spans() -> eyre::Result<()> {
         .arg(&chart)
         .args(["--no-k8s-schemas", "--offline", "--no-config"])
         .output()?;
-    eyre::ensure!(plain.status.success(), "{plain:?}");
+    assert!(plain.status.success(), "{plain:?}");
     let trace = scratch.path().join("nested/run.pftrace");
     let traced = Command::new(env!("CARGO_BIN_EXE_helm-schema-dev"))
         .arg(&chart)
@@ -48,12 +48,12 @@ fn dev_trace_preserves_schema_and_writes_spans() -> eyre::Result<()> {
         ])
         .arg(&trace)
         .output()?;
-    eyre::ensure!(traced.status.success(), "{traced:?}");
+    assert!(traced.status.success(), "{traced:?}");
     sim_assert_eq!(have: &traced.stdout, want: &plain.stdout);
     sim_assert_eq!(have: &traced.stderr, want: &plain.stderr);
     let bytes = std::fs::read(&trace)?;
-    eyre::ensure!(!bytes.is_empty(), "trace is empty");
-    eyre::ensure!(
+    assert!(!bytes.is_empty(), "trace is empty");
+    assert!(
         bytes
             .windows(b"helm_schema_run".len())
             .any(|window| window == b"helm_schema_run"),
@@ -75,8 +75,8 @@ fn dev_trace_extends_shared_subcommands() -> eyre::Result<()> {
         .arg(&input)
         .arg(&output)
         .output()?;
-    eyre::ensure!(result.status.success(), "{result:?}");
-    eyre::ensure!(trace.is_file(), "trace file missing");
+    assert!(result.status.success(), "{result:?}");
+    assert!(trace.is_file(), "trace file missing");
     let schema: serde_json::Value = serde_json::from_slice(&std::fs::read(output)?)?;
     sim_assert_eq!(have: schema, want: serde_json::json!({"type": "object"}));
     Ok(())

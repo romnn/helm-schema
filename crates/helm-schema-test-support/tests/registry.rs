@@ -52,8 +52,9 @@ fn validate_names_every_broken_rule() -> eyre::Result<()> {
         "template fixtures: 3, expected 20",
         "chart fixtures: 158, expected 157",
     ] {
-        eyre::ensure!(
+        assert!(
             message.contains(expected),
+            "{}",
             formatdoc! {"
                 missing {expected:?} in:
                 {message}"}

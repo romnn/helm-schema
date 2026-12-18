@@ -332,7 +332,7 @@ fn completion_passes_preserve_profile_monotonicity() -> eyre::Result<()> {
         for mode in &modes {
             for payload in &payloads {
                 let instance = serde_json::json!({ "mode": mode, "payload": payload });
-                eyre::ensure!(
+                assert!(
                     !full.is_valid(&instance) || lean.is_valid(&instance),
                     "{pass} narrowed the widened profile for {instance}"
                 );

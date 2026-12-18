@@ -166,7 +166,8 @@ mod frozen {
         helm_schema_test_support::init_perfetto_from_env()?;
         let layout = Layout::corpus();
         let run = run_fixture_gate(FAMILY_WITNESSES, &layout)?;
-        assert_gate(&run)
+        assert_gate(&run);
+        Ok(())
     }
 }
 
@@ -183,18 +184,19 @@ mod live {
         let layout = Layout::corpus();
         let run = run_gate(FAMILY_WITNESSES, &layout)?;
         println!("{}", family_report(FAMILY_WITNESSES, &run)?);
-        assert_gate(&run)
+        assert_gate(&run);
+        Ok(())
     }
 }
 
-fn assert_gate(run: &GateRun) -> eyre::Result<()> {
+fn assert_gate(run: &GateRun) {
     let failures = report_failures(run);
-    eyre::ensure!(
-        failures == 0,
+    sim_assert_eq!(
+        have: failures,
+        want: 0,
         "{failures} witness rows failed; each diff above shows the observed outcome \
          (have) against the catalog row (want)"
     );
-    Ok(())
 }
 
 /// Prints one diff per failing row and returns how many failed.
@@ -557,6 +559,8 @@ fn evaluate_size(
 
 fn check_registration(catalog: &[FamilyWitnesses], layout: &Layout) -> eyre::Result<()> {
     let problems = registration_problems(catalog, layout)?;
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(
         problems.is_empty(),
         formatdoc! {"

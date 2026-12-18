@@ -1942,7 +1942,7 @@ fn landing_lint_activation_is_screened_and_adjudicated() -> eyre::Result<()> {
         .as_ref()
         .ok_or_eyre("screened raw document absent")?;
     let template = acceptance_values(&chart_path, overlay.clone(), AcceptanceDocument::Template)?;
-    eyre::ensure!(
+    assert!(
         !schemas.profiles.screen_document(&template.root),
         "historical activation also flips the template document; this is not the missed lint-only witness"
     );
@@ -1971,7 +1971,7 @@ fn landing_lint_activation_is_screened_and_adjudicated() -> eyre::Result<()> {
         .err()
         .ok_or_eyre("historical false rejection was accepted")?;
     eprintln!("HISTORICAL_LINT_ADJUDICATION {error:#}");
-    eyre::ensure!(
+    assert!(
         error
             .to_string()
             .contains("tightening rejects a lint document"),

@@ -30,7 +30,7 @@ fn check_case(extra_args: &[&str], want_success: bool) -> eyre::Result<()> {
     );
     if want_success {
         let stdout = String::from_utf8(output.stdout).wrap_err("decode Helm output")?;
-        color_eyre::eyre::ensure!(stdout.contains(r#"result: "false""#));
+        assert!(stdout.contains(r#"result: "false""#));
     }
     Ok(())
 }

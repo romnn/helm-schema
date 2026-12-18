@@ -93,7 +93,7 @@ fn a_new_build_script_invalidates() -> eyre::Result<()> {
     write(root.path(), "crates/helm-schema-ir/build.rs", "base")?;
     let before = generation_source_digest(root.path())?;
     write(root.path(), "crates/helm-schema-ir/build.rs", "edited")?;
-    eyre::ensure!(generation_source_digest(root.path())? != before);
+    assert_ne!(generation_source_digest(root.path())?, before);
     Ok(())
 }
 
@@ -120,7 +120,7 @@ fn generation_crates_are_the_linked_workspace_crates() -> eyre::Result<()> {
         .current_dir(test_util::workspace_root())
         .output()
         .wrap_err("run cargo metadata")?;
-    eyre::ensure!(
+    assert!(
         output.status.success(),
         "cargo metadata failed: {}",
         String::from_utf8_lossy(&output.stderr)

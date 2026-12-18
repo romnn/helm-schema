@@ -88,7 +88,7 @@ fn anchors_without_instances_do_not_build_validators() -> eyre::Result<()> {
                     ConditionPolarity::Widen,
                     &NO_DEPENDENCIES,
                 )?;
-                eyre::ensure!(document.is_some(), "an unjudged constraint was withdrawn");
+                assert!(document.is_some(), "an unjudged constraint was withdrawn");
                 sim_assert_eq!(have: relaxed, want: vec![]);
                 sim_assert_eq!(have: count.load(Ordering::Relaxed), want: 0);
             }

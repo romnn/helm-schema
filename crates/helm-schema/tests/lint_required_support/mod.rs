@@ -400,7 +400,7 @@ fn generate(chart: &Path, guarded: bool, frozen: Option<&Path>) -> eyre::Result<
             command.args(["--open-root", "--declared-types", "annotate"]);
         }
         let output = command.output()?;
-        eyre::ensure!(
+        assert!(
             output.status.success(),
             "frozen generator: {}",
             String::from_utf8_lossy(&output.stderr)

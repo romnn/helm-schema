@@ -20,7 +20,7 @@ pub(super) fn copy_public(source: &Path, destination: &Path) -> eyre::Result<()>
         if kind.is_dir() {
             copy_public(&entry.path(), &target)?;
         } else {
-            eyre::ensure!(
+            assert!(
                 kind.is_file(),
                 "non-file chart entry {}",
                 entry.path().display()

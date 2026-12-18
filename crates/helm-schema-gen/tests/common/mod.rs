@@ -112,8 +112,9 @@ pub fn assert_values_yaml_validates(id: TemplateId) -> eyre::Result<()> {
     let values_yaml = test_util::read_testdata(recipe.values_path)?;
     let schema = generate::template_schema_with_values(&recipe, &values_yaml)?;
     let errors = validate_values_yaml(&values_yaml, &schema)?;
-    color_eyre::eyre::ensure!(
+    assert!(
         errors.is_empty(),
+        "{}",
         formatdoc! {"
             values.yaml failed schema validation with {} error(s):
             {}", errors.len(), errors.join("\n")}
@@ -212,7 +213,7 @@ pub fn render_helm_case(case: &HelmRenderCase<'_>) -> eyre::Result<String> {
 pub fn assert_helm_render_case(case: &HelmRenderCase<'_>) -> eyre::Result<()> {
     let rendered = render_helm_case(case)
         .wrap_err_with(|| format!("render Helm corpus case {}", case.name))?;
-    color_eyre::eyre::ensure!(
+    assert!(
         !rendered.is_empty(),
         "helm render produced empty YAML for {}",
         case.name
@@ -265,7 +266,7 @@ pub fn assert_rendered_manifest_validation_case(
     let rendered_yaml = render_helm_case(&case.render)
         .wrap_err_with(|| format!("render Helm corpus case {}", case.render.name))?;
     let docs = parse_yaml_documents(&rendered_yaml)?;
-    color_eyre::eyre::ensure!(
+    assert!(
         !docs.is_empty(),
         "rendered YAML contained no documents for {}",
         case.render.name
@@ -284,8 +285,9 @@ pub fn assert_rendered_manifest_validation_case(
         let schema = materialized_schema_for_rendered_resource(case.provider, &resource)
             .ok_or_eyre(format!("load schema for rendered {api_version}/{kind}"))?;
         let errors = validate_json_against_schema(&doc, &schema);
-        color_eyre::eyre::ensure!(
+        assert!(
             errors.is_empty(),
+            "{}",
             formatdoc! {"
                 rendered {api_version}/{kind} for {} failed schema validation with {} error(s):
                 {}", case.render.name, errors.len(), errors.join("\n")}

@@ -10,6 +10,7 @@ use helm_schema_test_support::registry::{self, ArtifactTarget};
 use helm_schema_test_support::source_digest::sha256_hex;
 use serde::Deserialize;
 use serde_json::Value;
+use test_util::prelude::sim_assert_eq;
 
 /// The intake directory, relative to the workspace root.
 const INTAKE_DIR: &str = "testdata/acceptance-intake";
@@ -50,6 +51,8 @@ pub(super) fn read_baseline(reference: &str, fixture: &str) -> eyre::Result<Vec<
     let tree = Command::new("git")
         .args(["ls-tree", "--name-only", reference, "--", fixture])
         .output()?;
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(
         tree.status.success() && tree.stdout.is_empty(),
         "cannot read baseline {object}: {}",
@@ -58,6 +61,8 @@ pub(super) fn read_baseline(reference: &str, fixture: &str) -> eyre::Result<Vec<
     let commit = Command::new("git")
         .args(["rev-parse", "--verify", &format!("{reference}^{{commit}}")])
         .output()?;
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(
         commit.status.success(),
         "invalid baseline commit {reference}"
@@ -73,8 +78,9 @@ fn load(path: &Path) -> eyre::Result<Intake> {
     let intake: Intake = serde_json::from_slice(
         &fs::read(path).wrap_err_with(|| format!("read intake baselines {}", path.display()))?,
     )?;
-    eyre::ensure!(
-        intake.version == 1,
+    sim_assert_eq!(
+        have: intake.version,
+        want: 1,
         "unsupported intake baseline version {}",
         intake.version
     );
@@ -88,6 +94,8 @@ fn select<'a>(entries: &'a [Entry], reference: &str, fixture: &str) -> eyre::Res
     let entry = matches
         .next()
         .ok_or_else(|| eyre::eyre!("no pinned intake baseline for {reference}:{fixture}"))?;
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(
         matches.next().is_none(),
         "duplicate intake baseline for {reference}:{fixture}"
@@ -105,10 +113,14 @@ fn read_entry(entry: &Entry, root: &Path) -> eyre::Result<Vec<u8>> {
         recipe,
         generator_sha256,
     } = entry;
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(
         reference.len() == 40 && reference.bytes().all(|byte| byte.is_ascii_hexdigit()),
         "intake baseline must name a full commit"
     );
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(
         generator_sha256.len() == 64
             && generator_sha256
@@ -116,6 +128,8 @@ fn read_entry(entry: &Entry, root: &Path) -> eyre::Result<Vec<u8>> {
                 .all(|byte| byte.is_ascii_hexdigit()),
         "intake baseline must pin the generator binary"
     );
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(
         registry::is_safe_relative_path(file)
             && file
@@ -127,16 +141,22 @@ fn read_entry(entry: &Entry, root: &Path) -> eyre::Result<Vec<u8>> {
         .into_iter()
         .find(|spec| spec.target == ArtifactTarget::Fixture(fixture.clone()))
         .ok_or_eyre("intake baseline fixture is not registered")?;
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(
         spec.recipe.describe() == *recipe,
         "stale intake baseline recipe for {fixture}"
     );
     let inputs = InputDigester::new(root.join("testdata")).digest(&spec.recipe)?;
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(
         inputs == *inputs_sha256,
         "stale intake baseline inputs for {fixture}"
     );
     let bytes = read_contained(root, file)?;
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(
         sha256_hex(&bytes) == *sha256,
         "intake baseline bytes changed for {fixture}"

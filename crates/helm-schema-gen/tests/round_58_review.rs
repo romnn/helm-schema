@@ -19,7 +19,7 @@ fn render(extra_args: &[&str]) -> eyre::Result<Output> {
 
 fn rendered(extra_args: &[&str]) -> eyre::Result<String> {
     let output = render(extra_args)?;
-    color_eyre::eyre::ensure!(
+    assert!(
         output.status.success(),
         "helm unexpectedly aborted: {}",
         String::from_utf8_lossy(&output.stderr)
@@ -33,7 +33,7 @@ fn encoded_printf_and_dormant_default_operands_render() -> eyre::Result<()> {
     rendered(&["--set", "case=printf-default,fallback=null"])?;
 
     let abort = render(&["--set", "case=printf-default,primary=null,fallback=null"])?;
-    color_eyre::eyre::ensure!(
+    assert!(
         !abort.status.success(),
         "helm accepted a token-opening printf diagnostic"
     );
@@ -49,7 +49,7 @@ fn invalid_kind_ternary_uses_the_selected_literal_arm() -> eyre::Result<()> {
 #[test]
 fn else_with_tests_its_own_subject_before_the_body() -> eyre::Result<()> {
     let output = rendered(&["--set", "case=else-with,second=,payload.invalid=ignored"])?;
-    color_eyre::eyre::ensure!(output.contains("payload: dormant"));
+    assert!(output.contains("payload: dormant"));
     Ok(())
 }
 
@@ -70,7 +70,7 @@ fn signed_underscored_radix_spellings_render_as_plain_scalars() -> eyre::Result<
 #[test]
 fn quoted_negative_zero_preserves_its_helm_spelling() -> eyre::Result<()> {
     let output = rendered(&["--set-string", "case=negative-zero,zero=-0"])?;
-    color_eyre::eyre::ensure!(output.contains(r#"contains-hyphen: "true""#));
+    assert!(output.contains(r#"contains-hyphen: "true""#));
     Ok(())
 }
 
@@ -78,7 +78,7 @@ fn quoted_negative_zero_preserves_its_helm_spelling() -> eyre::Result<()> {
 fn whole_global_range_sees_each_coalesced_source() -> eyre::Result<()> {
     let output = rendered(&["--set", "global.root=root"])?;
     for key in ["root", "mid", "agent"] {
-        color_eyre::eyre::ensure!(
+        assert!(
             output.contains(&format!("name: global-{key}")),
             "missing coalesced global source {key}"
         );
@@ -89,6 +89,6 @@ fn whole_global_range_sees_each_coalesced_source() -> eyre::Result<()> {
 #[test]
 fn dependency_global_default_supplies_whole_map_operands() -> eyre::Result<()> {
     let output = rendered(&[])?;
-    color_eyre::eyre::ensure!(output.contains(r#"has-agent: "true""#));
+    assert!(output.contains(r#"has-agent: "true""#));
     Ok(())
 }

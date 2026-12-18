@@ -131,7 +131,7 @@ fn duplicate_and_unregistered_entries_are_refused() -> eyre::Result<()> {
         manifest.artifacts.first_mut().ok_or_eyre("empty")?.key = "chart/unregistered".to_string();
         Ok(())
     })?;
-    eyre::ensure!(
+    assert!(
         matches!(error, ProvenanceError::Unexpected { .. }),
         "expected an unregistered refusal, got {error}"
     );
@@ -155,7 +155,7 @@ fn stale_producer_build_is_refused() -> eyre::Result<()> {
         manifest.build.source_sha256 = "0".repeat(64);
         Ok(())
     })?;
-    eyre::ensure!(
+    assert!(
         matches!(error, ProvenanceError::StaleProducer { .. }),
         "expected a stale producer, got {error}"
     );
@@ -163,7 +163,7 @@ fn stale_producer_build_is_refused() -> eyre::Result<()> {
         manifest.build.profile = "release".to_string();
         Ok(())
     })?;
-    eyre::ensure!(
+    assert!(
         matches!(error, ProvenanceError::StaleProducer { .. }),
         "expected a stale producer, got {error}"
     );
@@ -176,7 +176,7 @@ fn harness_version_and_location_are_bound() -> eyre::Result<()> {
         manifest.harness_version = HARNESS_VERSION + 1;
         Ok(())
     })?;
-    eyre::ensure!(
+    assert!(
         matches!(error, ProvenanceError::HarnessVersion { .. }),
         "expected a harness refusal, got {error}"
     );
@@ -184,7 +184,7 @@ fn harness_version_and_location_are_bound() -> eyre::Result<()> {
         manifest.testdata = "/elsewhere/testdata".to_string();
         Ok(())
     })?;
-    eyre::ensure!(
+    assert!(
         matches!(error, ProvenanceError::Location { .. }),
         "expected a location refusal, got {error}"
     );
@@ -197,7 +197,7 @@ fn changed_inputs_or_bytes_are_refused() -> eyre::Result<()> {
         entry_mut(manifest, &ID.key())?.inputs_sha256 = "0".repeat(64);
         Ok(())
     })?;
-    eyre::ensure!(
+    assert!(
         matches!(error, ProvenanceError::StaleInputs { .. }),
         "expected stale inputs, got {error}"
     );
@@ -210,7 +210,7 @@ fn changed_inputs_or_bytes_are_refused() -> eyre::Result<()> {
         std::fs::write(&path, bytes)?;
         Ok(())
     })?;
-    eyre::ensure!(
+    assert!(
         matches!(error, ProvenanceError::ArtifactBytes { .. }),
         "expected changed bytes, got {error}"
     );
@@ -221,7 +221,7 @@ fn changed_inputs_or_bytes_are_refused() -> eyre::Result<()> {
         std::fs::remove_file(out.join(&entry.file))?;
         Ok(())
     })?;
-    eyre::ensure!(
+    assert!(
         matches!(error, ProvenanceError::ArtifactBytes { .. }),
         "expected a missing artifact, got {error}"
     );
@@ -235,7 +235,7 @@ fn full_verification_rechecks_every_artifacts_inputs() -> eyre::Result<()> {
     let Err(error) = manifest::verify_all(out.path(), &manifest) else {
         eyre::bail!("placeholder artifacts passed full verification");
     };
-    eyre::ensure!(
+    assert!(
         matches!(error, ProvenanceError::StaleInputs { .. }),
         "expected the first placeholder to fail its inputs, got {error}"
     );
@@ -250,7 +250,7 @@ fn stale_compiled_producer_refuses_to_produce() -> eyre::Result<()> {
     let Err(error) = generate::produce(out.path(), 1, &stale, false) else {
         eyre::bail!("a stale producer produced");
     };
-    eyre::ensure!(
+    assert!(
         matches!(
             error.downcast_ref::<ProvenanceError>(),
             Some(ProvenanceError::StaleBuild { .. })
@@ -268,7 +268,7 @@ fn producer_refuses_an_owned_output_directory() -> eyre::Result<()> {
     let Err(error) = generate::produce(out.path(), 1, &BuildProvenance::compiled(), false) else {
         eyre::bail!("the producer ignored another run's lock");
     };
-    eyre::ensure!(
+    assert!(
         format!("{error:#}").contains("another producer owns"),
         "{error:#}"
     );

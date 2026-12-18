@@ -185,7 +185,7 @@ fn dependency_probe_corpus_inventory() -> eyre::Result<()> {
         }
     }
     eprintln!("charts_checked={checked}; failures={}", failures.len());
-    eyre::ensure!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
     Ok(())
 }
 

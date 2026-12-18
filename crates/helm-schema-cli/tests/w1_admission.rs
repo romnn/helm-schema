@@ -92,8 +92,9 @@ fn every_admission_cell_keeps_its_recorded_verdict() -> eyre::Result<()> {
             )),
         }
     }
-    eyre::ensure!(
+    assert!(
         failures.is_empty(),
+        "{}",
         formatdoc! {"
             {} admission failures over {} cells ({counts:?}):
             {}", failures.len(), suite.cells.len(), failures.join("\n")}

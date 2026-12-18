@@ -83,7 +83,7 @@ fn killed_process_scratch_is_swept_and_live_scratch_is_kept() -> eyre::Result<()
     let swept = (dead.is_dir(), live.is_dir());
     alive.kill()?;
     alive.wait()?;
-    eyre::ensure!(status.success(), "sweeping child failed: {status}");
+    assert!(status.success(), "sweeping child failed: {status}");
     sim_assert_eq!(
         have: (left_behind, swept),
         want: (true, (false, true)),

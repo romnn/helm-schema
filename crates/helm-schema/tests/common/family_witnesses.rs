@@ -339,6 +339,9 @@ impl Overrides {
                     .wrap_err_with(|| format!("read {}", path.display()))?;
                 let values: Value = serde_yaml::from_str(&source)
                     .wrap_err_with(|| format!("parse {}", path.display()))?;
+                // The registration check records this error as a problem, so it stays a
+                // returned error.
+                // ast-grep-ignore: no-eyre-ensure-in-test-files
                 eyre::ensure!(values.is_object(), "{} is not a map", path.display());
                 Ok(values)
             }

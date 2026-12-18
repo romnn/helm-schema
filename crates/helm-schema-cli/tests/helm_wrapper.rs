@@ -27,7 +27,7 @@ impl Case {
             .output()
             .wrap_err("these tests run the real Helm: `mise install` puts Helm 4.2.3 on PATH")?;
         let version = String::from_utf8(version.stdout)?;
-        eyre::ensure!(
+        assert!(
             version.starts_with("v4.2.3"),
             "these tests need Helm v4.2.3 on PATH, found {version:?}"
         );
@@ -121,7 +121,7 @@ fn lint_and_template_run_on_a_shortened_copy() -> eyre::Result<()> {
         .arg(fixture("dep"))
         .arg("--destination")
         .arg(case.chart().join("charts")))?;
-    eyre::ensure!(packaged.status.success(), "{packaged:?}");
+    assert!(packaged.status.success(), "{packaged:?}");
     let archive = case.chart().join("charts/dep-0.1.0.tgz");
     let schema = case.chart().join("values.schema.json");
     let before = (std::fs::read(&archive)?, std::fs::read(&schema)?);
@@ -215,7 +215,7 @@ fn schema_errors_name_readable_definitions() -> eyre::Result<()> {
         .arg("shorten")
         .arg(case.chart().join("values.schema.json"))
         .arg(shortened.join("values.schema.json")))?;
-    eyre::ensure!(shorten.status.success(), "{shorten:?}");
+    assert!(shorten.status.success(), "{shorten:?}");
 
     for command in ["lint", "template"] {
         let direct = run(Command::new("helm").arg(command).arg(&shortened))?;
@@ -439,7 +439,7 @@ mod unix {
         sim_assert_eq!(have: started, want: "started\n".to_string());
 
         let kill = run(Command::new("kill").args(["-TERM", &wrapper.id().to_string()]))?;
-        eyre::ensure!(kill.status.success(), "{kill:?}");
+        assert!(kill.status.success(), "{kill:?}");
         sim_assert_eq!(have: wrapper.wait()?.signal(), want: Some(15));
         case.assert_clean()
     }
@@ -459,7 +459,7 @@ mod unix {
         // Nothing reads stdout, so relaying blocks once the pipe is full.
         std::thread::sleep(Duration::from_secs(2));
         let kill = run(Command::new("kill").args(["-TERM", &wrapper.id().to_string()]))?;
-        eyre::ensure!(kill.status.success(), "{kill:?}");
+        assert!(kill.status.success(), "{kill:?}");
         let deadline = Instant::now() + Duration::from_secs(10);
         let status = loop {
             if let Some(status) = wrapper.try_wait()? {

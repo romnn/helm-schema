@@ -2,7 +2,7 @@ use super::*;
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_core::ConditionalOverlayFlavor;
 use indoc::formatdoc;
-use test_util::prelude::sim_assert_eq;
+use test_util::prelude::{assert_that, is_empty, not, sim_assert_eq};
 
 #[test]
 fn contract_builder_emits_typed_kind_branch_evidence() -> eyre::Result<()> {
@@ -23,13 +23,13 @@ fn contract_builder_emits_typed_kind_branch_evidence() -> eyre::Result<()> {
         .evidence_for(&helm_schema_core::ValuesPath::parse("workload.strategy"))
         .ok_or_eyre("workload strategy evidence missing")?;
 
-    eyre::ensure!(!evidence.conditional_overlays.is_empty());
+    assert_that!(evidence.conditional_overlays, not(is_empty()));
     for overlay in &evidence.conditional_overlays {
         sim_assert_eq!(have: overlay.flavor, want: ConditionalOverlayFlavor::KindBranch);
-        eyre::ensure!(!overlay.evidence.provider_schema_uses.is_empty());
+        assert_that!(overlay.evidence.provider_schema_uses, not(is_empty()));
         for use_ in &overlay.evidence.provider_schema_uses {
-            eyre::ensure!(use_.resource.kind_branches.is_empty());
-            eyre::ensure!(use_.resource.kind_candidates.is_empty());
+            assert_that!(use_.resource.kind_branches, is_empty());
+            assert_that!(use_.resource.kind_candidates, is_empty());
         }
     }
     Ok(())
@@ -58,7 +58,7 @@ fn contract_builder_retains_literal_control_kind_branches() -> eyre::Result<()> 
         .evidence_for(&helm_schema_core::ValuesPath::parse("local.setting"))
         .ok_or_eyre("local setting evidence missing")?;
 
-    eyre::ensure!(
+    assert!(
         evidence
             .conditional_overlays
             .iter()

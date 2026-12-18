@@ -106,7 +106,7 @@ fn tracked_paths() -> eyre::Result<Vec<String>> {
         .args(["ls-files", "-z"])
         .output()
         .wrap_err_with(|| format!("run git ls-files in {}", root.display()))?;
-    eyre::ensure!(
+    assert!(
         output.status.success(),
         "git ls-files failed in {}: {}",
         root.display(),
@@ -118,7 +118,7 @@ fn tracked_paths() -> eyre::Result<Vec<String>> {
         .filter(|path| !path.is_empty())
         .map(str::to_string)
         .collect::<Vec<_>>();
-    eyre::ensure!(!paths.is_empty(), "git ls-files listed no paths");
+    assert!(!paths.is_empty(), "git ls-files listed no paths");
     Ok(paths)
 }
 
