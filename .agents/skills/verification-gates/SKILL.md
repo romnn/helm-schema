@@ -103,12 +103,11 @@ Moving to a new Helm release touches ~a dozen pin sites in lockstep; follow
 
 ## Dependency upgrades (summary)
 
-`cooldown.toml` sets a 14-day minimum release age; `task outdated` (read-only report incl. new
-majors), `task upgrade` (cross-major, within cooldown, re-locks), `task upgrade:minor`,
-`task upgrade:latest` (bypasses the cooldown; prompts; deliberate use only). `/docs` and
-`/testdata` are excluded globally and `/tools/helmsweep` for Go, so **no Go project is managed**:
-`cooldown … --tool go` prints `no supported tool detected` and exits 3. That is expected; do not
-remove the exclude to "fix" it. Rules, exit codes and what typically breaks after a Rust bump:
+`cooldown.toml` sets the minimum release age and the excluded folders; `task outdated` (read-only
+report incl. new majors), `task upgrade` (cross-major, within cooldown, re-locks),
+`task upgrade:minor`, `task upgrade:latest` (bypasses the cooldown; prompts; deliberate use only).
+It excludes every Go project, so `cooldown … --tool go` prints `no supported tool detected` and
+exits 3. That is expected; do not remove the exclusions to "fix" it. Rules, exit codes and what typically breaks after a Rust bump:
 `references/dependency-upgrades.md`. After any bump, run the full ladder including gate 5 —
 dependency behavior changes (e.g. a stricter jsonschema metaschema check) surface only in the
 integration profile.
