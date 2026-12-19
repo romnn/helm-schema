@@ -2,32 +2,26 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use color_eyre::eyre::{self, OptionExt as _};
+use color_eyre::eyre;
 use helm_schema_core::{
     ConditionalGuard, ConditionalOverlayEvidence, ConditionalOverlayFlavor, ConditionalPathOverlay,
     ContractPathSchemaEvidence, ContractRequirementImplication, ContractRequirementTarget,
-    ContractSchemaSignals, ContractValuePathFacts, FailValueRequirement, MergeLayer,
-    MergeLayerTransform, MergeLayersUse, ProviderSchemaUse, ResourceRef, ValueKind, ValuesPath,
-    YamlPath,
+    ContractSchemaSignals, ContractValuePathFacts, FailValueRequirement, ProviderSchemaUse,
+    ResourceRef, ValueKind, ValuesPath, YamlPath,
 };
 use indoc::indoc;
 use test_util::prelude::sim_assert_eq;
 
 use super::provider;
 
+/// A provider use of one layer of a merged map: the layer supplies the key
+/// where `selection` holds, so the rendered value is the merged result.
 fn hpa_merge_layer_use(
     value_path: &str,
-    layers: Vec<String>,
+    selection: ConditionalGuard,
     outer_guards: Vec<ConditionalGuard>,
-) -> eyre::Result<ProviderSchemaUse> {
-    let merge_layers = layers
-        .into_iter()
-        .map(|path| MergeLayer {
-            path: ValuesPath::parse(&path),
-            transform: MergeLayerTransform::Identity,
-        })
-        .collect();
-    Ok(ProviderSchemaUse {
+) -> ProviderSchemaUse {
+    ProviderSchemaUse {
         value_path: ValuesPath::parse(value_path),
         path: YamlPath(vec!["spec".to_string(), "maxReplicas".to_string()]),
         kind: ValueKind::Scalar,
@@ -43,14 +37,12 @@ fn hpa_merge_layer_use(
         source_null_tolerant: false,
         template_supplied_member_keys: BTreeSet::new(),
         split_segment: None,
-        merge_layers: Some(helm_schema_core::MergeProjection::Ordered(
-            MergeLayersUse::new(merge_layers, 0, false).ok_or_eyre("valid merge-layer position")?,
-        )),
+        merge_layers: Some(helm_schema_core::MergeProjection::Selected { member: selection }),
         range_key: false,
         nil_omitting: false,
         omitted_members: BTreeMap::new(),
         outer_guards,
-    })
+    }
 }
 
 /// A provider reads the merged value, so an absent preferred leaf selects
@@ -71,12 +63,11 @@ fn merge_layer_presence_belongs_to_the_combined_result() -> eyre::Result<()> {
                 },
                 provider_schema_uses: vec![hpa_merge_layer_use(
                     direct_path,
-                    vec![
-                        direct_path.to_string(),
-                        "fallback.maxReplicaCount".to_string(),
-                    ],
+                    ConditionalGuard::Truthy {
+                        path: ValuesPath::parse("fallback.maxReplicaCount"),
+                    },
                     Vec::new(),
-                )?],
+                )],
                 ..ContractPathSchemaEvidence::default()
             },
         ),
@@ -86,14 +77,13 @@ fn merge_layer_presence_belongs_to_the_combined_result() -> eyre::Result<()> {
                 is_referenced_value_path: true,
                 provider_schema_uses: vec![hpa_merge_layer_use(
                     member_path,
-                    vec![
-                        member_path.to_string(),
-                        "fallback.maxReplicaCount".to_string(),
-                    ],
+                    ConditionalGuard::Truthy {
+                        path: ValuesPath::parse("fallback.maxReplicaCount"),
+                    },
                     vec![ConditionalGuard::Truthy {
                         path: helm_schema_core::ValuesPath::parse("sets.*.enabled"),
                     }],
-                )?],
+                )],
                 ..ContractPathSchemaEvidence::default()
             },
         ),
@@ -141,7 +131,11 @@ fn merge_layer_presence_belongs_to_the_combined_result() -> eyre::Result<()> {
 #[test]
 fn null_tolerant_provider_use_does_not_require_source() -> eyre::Result<()> {
     let value_path = "webhook.securePort";
-    let mut use_ = hpa_merge_layer_use(value_path, vec![value_path.to_string()], Vec::new())?;
+    let mut use_ = hpa_merge_layer_use(
+        value_path,
+        ConditionalGuard::AllOf(Vec::new().into()),
+        Vec::new(),
+    );
     use_.merge_layers = None;
     use_.source_null_tolerant = true;
     let evidence = BTreeMap::from([(
@@ -190,7 +184,11 @@ fn null_tolerant_provider_use_does_not_require_source() -> eyre::Result<()> {
 #[test]
 fn range_key_provider_presence_does_not_require_collection() -> eyre::Result<()> {
     let value_path = "extraContainers";
-    let mut use_ = hpa_merge_layer_use(value_path, vec![value_path.to_string()], Vec::new())?;
+    let mut use_ = hpa_merge_layer_use(
+        value_path,
+        ConditionalGuard::AllOf(Vec::new().into()),
+        Vec::new(),
+    );
     use_.merge_layers = None;
     use_.range_key = true;
     let evidence = BTreeMap::from([(
@@ -252,8 +250,11 @@ fn guarded_provider_presence_allows_omitted_dependency_default() -> eyre::Result
     let guards = vec![ConditionalGuard::Truthy {
         path: ValuesPath::parse("dependency.enabled"),
     }];
-    let mut provider_use =
-        hpa_merge_layer_use(value_path, vec![value_path.to_owned()], guards.clone())?;
+    let mut provider_use = hpa_merge_layer_use(
+        value_path,
+        ConditionalGuard::AllOf(Vec::new().into()),
+        guards.clone(),
+    );
     provider_use.merge_layers = None;
     let evidence = BTreeMap::from([(
         ValuesPath::parse(value_path),

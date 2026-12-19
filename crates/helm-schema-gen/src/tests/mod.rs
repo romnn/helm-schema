@@ -60,6 +60,7 @@ mod member_access_contracts;
 mod member_carriers;
 mod member_serialized_shapes;
 mod merge_shadowing;
+mod merged_payload_facts;
 mod nullability_defaults;
 mod operand_kind_contracts;
 mod pattern_dialect;

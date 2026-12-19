@@ -247,186 +247,25 @@ pub(super) fn append_omitted_member_arms(
     }
 }
 
-/// Per-key arms for SHADOWED merge layers: with destination-first
-/// `merge preferred legacy`, a legacy member reaches the provider slot only
-/// where every earlier layer lacks that key, so each provider property `k`
-/// gets an arm `if no earlier layer has k, then legacy.k matches the
-/// provider's member schema` (velero's deprecated `securityContext` beside
-/// `podSecurityContext`). The arms are finite — enumerated from the
-/// resolved provider payload's own properties — and the earlier layers'
-/// whole-payload typing rides its ordinary self-truthy branch.
-#[expect(
-    clippy::too_many_lines,
-    reason = "keeping this semantic lowering operation together makes its state transitions easier to audit"
-)]
+/// Per-key arms for merged map layers: a declared provider member is typed
+/// at the sink exactly where this layer supplies that key unchanged, the
+/// layer's selection with its member wildcard bound to the key.
 pub(super) fn append_merge_shadow_arms(
     conditionals: &mut Vec<LoweredConjunct>,
     contract_schema_signals: &ContractSchemaSignals,
     provider_resolutions: &ProviderSchemaResolutions,
 ) {
-    for (value_path, evidence) in contract_schema_signals.schema_evidence_by_value_path() {
+    for evidence in contract_schema_signals
+        .schema_evidence_by_value_path()
+        .values()
+    {
         for provider_use in &evidence.provider_schema_uses {
-            let merge = match &provider_use.merge_layers {
-                Some(helm_schema_core::MergeProjection::Selected { member }) => {
-                    append_selected_members(
-                        conditionals,
-                        provider_resolutions,
-                        provider_use,
-                        member,
-                    );
-                    continue;
-                }
-                Some(helm_schema_core::MergeProjection::Ordered(merge)) => merge,
-                None => continue,
-            };
-            let fragment = provider_resolutions.fragment_for_use(provider_use);
-            let payload = fragment.map(ProviderSchemaFragment::schema);
-            let target_segments = value_path
-                .segments()
-                .map(helm_schema_core::Segment::encode_component)
-                .collect::<Vec<_>>();
-            // The whole payload types this layer exactly where no earlier
-            // layer can shadow it: the preferred layer's keys always win
-            // (its guard is its own truthiness alone), and a shadowed layer
-            // is fully visible when every earlier layer is Helm-empty. The
-            // layer-absence form is the only member typing a payload with
-            // DYNAMIC member names admits (KPS's rule annotations under
-            // `additionalProperties: {type: string}`); enumerated members
-            // additionally get the finer per-key arms below. A sink whose
-            // provider fragment is unavailable still types through its
-            // metadata field kind (keda's CRD annotations merge).
-            let provider_whole = payload
-                .filter(|payload| payload.is_object())
-                .and_then(|payload| dereferenced_payload_subschema(payload, payload, 8))
-                .map(|mut whole| {
-                    if let Some(object) = whole.as_object_mut() {
-                        object.remove("$defs");
-                        object.remove("definitions");
-                    }
-                    whole
-                });
-            let metadata_whole = metadata_sink_schema(&provider_use.path.0);
-            let whole = match (provider_whole, metadata_whole) {
-                (Some(provider_whole), Some(metadata_whole)) => {
-                    Some(crate::merge::merge_schema_list(vec![
-                        provider_whole,
-                        metadata_whole,
-                    ]))
-                }
-                (whole, None) | (None, whole) => whole,
-            };
-            if let Some(mut whole) = whole {
-                if merge.own_transform() == helm_schema_core::MergeLayerTransform::NilScrubbed {
-                    null_relax_member_schemas(&mut whole);
-                }
-                let own_guard = match merge.own_transform() {
-                    helm_schema_core::MergeLayerTransform::ParsedMap => ConditionalGuard::TypeIs {
-                        path: value_path.clone(),
-                        schema_type: "object".to_string(),
-                    },
-                    helm_schema_core::MergeLayerTransform::Identity
-                    | helm_schema_core::MergeLayerTransform::NilScrubbed => {
-                        ConditionalGuard::Truthy {
-                            path: value_path.clone(),
-                        }
-                    }
-                };
-                let mut guards = vec![own_guard];
-                guards.extend(merge.shadowed_by().map(|earlier| {
-                    let earlier_live = match earlier.transform {
-                        helm_schema_core::MergeLayerTransform::ParsedMap => {
-                            ConditionalGuard::AllOf(
-                                vec![
-                                    ConditionalGuard::TypeIs {
-                                        path: earlier.path.clone(),
-                                        schema_type: "object".to_string(),
-                                    },
-                                    ConditionalGuard::Truthy {
-                                        path: earlier.path.clone(),
-                                    },
-                                ]
-                                .into(),
-                            )
-                        }
-                        helm_schema_core::MergeLayerTransform::Identity
-                        | helm_schema_core::MergeLayerTransform::NilScrubbed => {
-                            ConditionalGuard::Truthy {
-                                path: earlier.path.clone(),
-                            }
-                        }
-                    };
-                    ConditionalGuard::Not(std::sync::Arc::new(earlier_live))
-                }));
-                guards.extend(provider_use.outer_guards.iter().cloned());
-                ConditionalGuard::canonicalize_conjunction(&mut guards);
-                let base_effect = if evidence.facts.has_unlayered_non_control_use {
-                    ConditionalBaseEffect::Preserve
-                } else {
-                    ConditionalBaseEffect::Own
-                };
-                conditionals.push(LoweredConjunct::schema(
-                    EmissionOrigin::MergeShadow,
-                    ConditionalFlavor::Ordinary,
-                    value_path.clone(),
-                    Vec::new(),
-                    target_segments.clone(),
-                    guards,
-                    Vec::new(),
-                    SchemaNode::from_value(whole),
-                    None,
-                    base_effect,
-                    false,
-                ));
-            }
-            if merge.position() == 0 {
-                continue;
-            }
-            let Some(payload) = payload else {
+            let Some(helm_schema_core::MergeProjection::Selected { member }) =
+                &provider_use.merge_layers
+            else {
                 continue;
             };
-            let Some(properties) = payload.get("properties").and_then(Value::as_object) else {
-                continue;
-            };
-            for (member, member_schema) in properties {
-                let Some(mut member_schema) =
-                    dereferenced_payload_subschema(member_schema, payload, 8)
-                else {
-                    continue;
-                };
-                if merge.own_transform() == helm_schema_core::MergeLayerTransform::NilScrubbed {
-                    null_relax_member_schemas(&mut member_schema);
-                    member_schema = serde_json::json!({
-                        "anyOf": [member_schema, { "type": "null" }]
-                    });
-                }
-                let mut guards: Vec<ConditionalGuard> = merge
-                    .shadowed_by()
-                    .map(|earlier| {
-                        ConditionalGuard::Not(std::sync::Arc::new(ConditionalGuard::HasKey {
-                            path: earlier.path.clone(),
-                            key: member.clone(),
-                        }))
-                    })
-                    .collect();
-                guards.extend(provider_use.outer_guards.iter().cloned());
-                ConditionalGuard::canonicalize_conjunction(&mut guards);
-                let target_schema = serde_json::json!({
-                    "properties": { member: member_schema }
-                });
-                conditionals.push(LoweredConjunct::schema(
-                    EmissionOrigin::MergeShadow,
-                    ConditionalFlavor::Ordinary,
-                    value_path.clone(),
-                    Vec::new(),
-                    target_segments.clone(),
-                    guards,
-                    Vec::new(),
-                    SchemaNode::from_value(target_schema),
-                    None,
-                    ConditionalBaseEffect::None,
-                    false,
-                ));
-            }
+            append_selected_members(conditionals, provider_resolutions, provider_use, member);
         }
     }
 }
@@ -489,65 +328,6 @@ fn append_selected_members(
             false,
         ));
     }
-}
-
-/// Admit `null` for every MEMBER of a nil-scrubbed layer's payload
-/// schema, recursively: the scrub removes nil map members at any depth
-/// before the sink renders, so a null member spelling never reaches the
-/// provider. The payload's own top level keeps its typing — the layer
-/// arm already scopes it by the layer's truthiness. List items stay
-/// strict (the scrub copies non-map members verbatim, nested nulls
-/// included). A provider-`required` member nulled away renders as a
-/// missing field the provider rejects; the relaxation deliberately
-/// abstains from re-encoding that as an input rejection.
-fn null_relax_member_schemas(schema: &mut Value) {
-    let Some(object) = schema.as_object_mut() else {
-        return;
-    };
-    for group in ["allOf", "anyOf", "oneOf"] {
-        if let Some(Value::Array(arms)) = object.get_mut(group) {
-            for arm in arms {
-                null_relax_member_schemas(arm);
-            }
-        }
-    }
-    for members_key in ["properties", "patternProperties"] {
-        if let Some(Value::Object(members)) = object.get_mut(members_key) {
-            for member in members.values_mut() {
-                null_relax_member_schemas(member);
-                if member.is_object() {
-                    let original = std::mem::take(member);
-                    *member = serde_json::json!({ "anyOf": [original, { "type": "null" }] });
-                }
-            }
-        }
-    }
-    if let Some(additional) = object.get_mut("additionalProperties")
-        && additional.is_object()
-    {
-        null_relax_member_schemas(additional);
-        let original = std::mem::take(additional);
-        *additional = serde_json::json!({ "anyOf": [original, { "type": "null" }] });
-    }
-}
-
-/// The sink's metadata field-kind schema when the slot is a
-/// `metadata.annotations`/`metadata.labels` string map. Scalar metadata
-/// fields never host a map merge, so only the string-map kinds apply.
-fn metadata_sink_schema(path: &[String]) -> Option<Value> {
-    let parent = path
-        .len()
-        .checked_sub(2)
-        .and_then(|index| path.get(index))?;
-    if parent != "metadata" {
-        return None;
-    }
-    matches!(path.last()?.as_str(), "labels" | "annotations").then(|| {
-        serde_json::json!({
-            "type": "object",
-            "additionalProperties": { "type": "string" },
-        })
-    })
 }
 
 /// Replace payload-internal `$ref`s with their payload-level definitions so

@@ -5,8 +5,8 @@ use helm_schema_core::{
     ApiPresenceQuery, CanonicalGuardComponents, ConditionalGuard, ConditionalOverlayEvidence,
     ConditionalOverlayFlavor, ConditionalPathOverlay, ContractRequirementImplication,
     ContractRequirementTarget, ContractUse, ContractValuePathFacts, FailValueRequirement, Guard,
-    GuardConjunction, GuardPrefix, MergeLayer, MergeLayerTransform, MergeLayersUse, ValueKind,
-    ValuesPath, YamlPath, join_value_path, split_value_path,
+    GuardConjunction, GuardPrefix, ValueKind, ValuesPath, YamlPath, join_value_path,
+    split_value_path,
 };
 use test_util::prelude::sim_assert_eq;
 
@@ -176,54 +176,6 @@ fn terminal_signal_rows_are_canonical_without_reordering_or_removing_clauses() {
         Vec::new(),
         vec![truthy.clone(), ConditionalGuard::AllOf(vec![truthy, absent].into())],
     ]);
-}
-
-#[test]
-fn merge_layers_validate_position_and_preserve_legacy_wire_shape() {
-    let layers = vec![
-        MergeLayer {
-            path: ValuesPath::parse("preferred"),
-            transform: MergeLayerTransform::ParsedMap,
-        },
-        MergeLayer {
-            path: ValuesPath::parse("fallback"),
-            transform: MergeLayerTransform::Identity,
-        },
-    ];
-    let valid = MergeLayersUse::new(layers.clone(), 1, true);
-    let wire = valid
-        .as_ref()
-        .and_then(|merge| serde_json::to_string(merge).ok());
-    let round_trip = wire
-        .as_deref()
-        .and_then(|wire| serde_json::from_str::<MergeLayersUse>(wire).ok());
-
-    sim_assert_eq!(
-        have: wire,
-        want: Some(
-            r#"{"layers":["preferred","fallback"],"position":1,"transforms":["ParsedMap","Identity"],"via_binding":true}"#
-                .to_string()
-        )
-    );
-    sim_assert_eq!(have: round_trip, want: valid);
-    sim_assert_eq!(
-        have: MergeLayersUse::new(layers, 2, false).is_none(),
-        want: true
-    );
-    sim_assert_eq!(
-        have: serde_json::from_str::<MergeLayersUse>(
-            r#"{"layers":["a"],"position":0,"transforms":[],"via_binding":false}"#
-        )
-        .is_err(),
-        want: true
-    );
-    sim_assert_eq!(
-        have: serde_json::from_str::<MergeLayersUse>(
-            r#"{"layers":["a"],"position":1,"transforms":["Identity"],"via_binding":false}"#
-        )
-        .is_err(),
-        want: true
-    );
 }
 
 #[test]

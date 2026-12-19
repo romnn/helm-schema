@@ -4,7 +4,7 @@ use crate::{
 };
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_ast::DefineIndex;
-use helm_schema_core::{MergeLayer, MergeLayerTransform, MergeLayersUse, Predicate};
+use helm_schema_core::{ConditionalGuard, Predicate};
 use indoc::indoc;
 use test_util::prelude::sim_assert_eq;
 
@@ -168,23 +168,19 @@ fn contract_ir_maps_value_paths_without_touching_rendered_yaml_path() -> eyre::R
         ],
         None,
     );
-    contract_use.merge_layers = Some(helm_schema_core::MergeProjection::Ordered(
-        MergeLayersUse::new(
+    contract_use.merge_layers = Some(helm_schema_core::MergeProjection::Selected {
+        member: ConditionalGuard::AllOf(
             vec![
-                MergeLayer {
+                ConditionalGuard::Truthy {
                     path: conditional_path("serviceAccount.name"),
-                    transform: MergeLayerTransform::ParsedMap,
                 },
-                MergeLayer {
+                ConditionalGuard::Truthy {
                     path: conditional_path("global.serviceAccount.name"),
-                    transform: MergeLayerTransform::Identity,
                 },
-            ],
-            0,
-            true,
-        )
-        .ok_or_eyre("valid merge-layer position")?,
-    ));
+            ]
+            .into(),
+        ),
+    });
     contract_use.omitted_members.insert(
         "automountServiceAccountToken".to_string(),
         vec![Guard::Truthy {
@@ -247,23 +243,20 @@ fn contract_ir_maps_value_paths_without_touching_rendered_yaml_path() -> eyre::R
         ]
     );
     sim_assert_eq!(
-        have: value_use
-            .merge_layers
-            .as_ref()
-            .and_then(helm_schema_core::MergeProjection::ordered)
-            .map(|merge| {
-                merge
-                    .layers()
-                    .iter()
-                    .map(|layer| layer.path.clone())
-                    .collect::<Vec<_>>()
-            }),
-        want: Some(
-            vec![
-                conditional_path("subchart.serviceAccount.name"),
-                conditional_path("global.serviceAccount.name"),
-            ]
-        )
+        have: value_use.merge_layers.clone(),
+        want: Some(helm_schema_core::MergeProjection::Selected {
+            member: ConditionalGuard::AllOf(
+                vec![
+                    ConditionalGuard::Truthy {
+                        path: conditional_path("subchart.serviceAccount.name"),
+                    },
+                    ConditionalGuard::Truthy {
+                        path: conditional_path("global.serviceAccount.name"),
+                    },
+                ]
+                .into(),
+            ),
+        })
     );
     sim_assert_eq!(
         have: value_use

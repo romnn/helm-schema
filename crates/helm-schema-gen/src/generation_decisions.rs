@@ -236,10 +236,7 @@ pub enum PolicyRule {
     /// An explicit `null` default without other typing left the path open.
     ExplicitNullUnconstrained,
     /// A declared `{}` placeholder with structural object use.
-    EmptyMapPlaceholder {
-        /// Whether a merge-layered render kept an open-map lane.
-        merge_layered_open_map: bool,
-    },
+    EmptyMapPlaceholder,
     /// An unconstrained serialized slot kept open for descendant rows.
     SerializedDescendantHost,
 }

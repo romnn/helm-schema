@@ -1,32 +1,9 @@
 use std::rc::Rc;
 
 use super::{
-    BTreeMap, BTreeSet, ConditionalGuard, ContractUse, Guard, Predicate, ProviderSchemaUse,
-    ValueKind, ValuesPath,
+    BTreeSet, ConditionalGuard, ContractUse, Guard, Predicate, ProviderSchemaUse, ValueKind,
+    ValuesPath,
 };
-
-/// Paths tested under a HARD negation of the predicate: every
-/// `Predicate::Not` subtree except plain presence (`¬Absent`), whose
-/// positive reading keeps it out of the dormancy class.
-pub(super) fn hard_negation_paths(predicate: &Predicate, out: &mut BTreeSet<String>) {
-    match predicate.kind() {
-        helm_schema_core::PredicateKind::Not(inner) => {
-            if !matches!(
-                inner.kind(),
-                helm_schema_core::PredicateKind::Guard(Guard::Absent { .. })
-            ) {
-                out.extend(inner.value_paths().into_iter().map(|path| path.encode()));
-            }
-        }
-        helm_schema_core::PredicateKind::And(items)
-        | helm_schema_core::PredicateKind::Or(items) => {
-            for item in items {
-                hard_negation_paths(item, out);
-            }
-        }
-        _ => {}
-    }
-}
 
 pub(super) fn lowerable_conditional_guard_set(
     contract_use: &ContractUse,
@@ -94,194 +71,6 @@ pub(super) fn lowerable_conditional_guard_set(
     );
     ConditionalGuard::canonicalize_conjunction(&mut guards);
     Some(guards)
-}
-
-/// Collapse per-layer spellings of one merged read out of an arm gate.
-/// A conjunction of `Truthy(layer.suffix)` guards sharing a suffix across
-/// two or more merge layers is the historic all-paths approximation of
-/// the merged member's truthiness: the merged value is truthy when ANY
-/// layer supplies it, so the conjunctive form under-fires on live
-/// renders. The group collapses to that disjunction, with a wildcard
-/// (per-set) layer contributing the non-emptiness of the collection it
-/// iterates — the strongest spelling the document root has for "some
-/// member could supply this".
-pub(super) fn collapse_layered_truthy_gates<'a>(
-    guards: Vec<ConditionalGuard>,
-    layers: impl IntoIterator<Item = &'a helm_schema_core::ValuesPath>,
-) -> Vec<ConditionalGuard> {
-    // Layers arrive member-projected (each ends with the row's shared
-    // member suffix); the merge ROOTS are the layers with the longest
-    // common dot-suffix stripped.
-    let split: Vec<Vec<helm_schema_core::Segment>> = layers
-        .into_iter()
-        .map(|layer| layer.segments().cloned().collect())
-        .collect();
-    let Some(first) = split.first() else {
-        return guards;
-    };
-    let mut common = 0;
-    'suffix: while common < first.len() {
-        let candidate = first
-            .len()
-            .checked_sub(1 + common)
-            .and_then(|index| first.get(index));
-        let Some(candidate) = candidate else {
-            break;
-        };
-        for segments in &split {
-            let segment = segments
-                .len()
-                .checked_sub(1 + common)
-                .filter(|&index| index > 0)
-                .and_then(|index| segments.get(index));
-            if segment != Some(candidate) {
-                break 'suffix;
-            }
-        }
-        common += 1;
-    }
-    let roots: Vec<helm_schema_core::ValuesPath> = split
-        .iter()
-        .map(|segments| {
-            let keep = segments.len().saturating_sub(common);
-            helm_schema_core::ValuesPath::from_segments(
-                segments.get(..keep).unwrap_or_default().iter().cloned(),
-            )
-        })
-        .collect();
-    let concrete_layers: Vec<&helm_schema_core::ValuesPath> = roots
-        .iter()
-        .filter(|layer| !values_path_contains_wildcard(layer))
-        .collect();
-    // A wildcard layer has no document-root spelling of its own, but a
-    // per-set member can only supply the merged value when the set
-    // collection HAS members, so the layer contributes that collection's
-    // non-emptiness. It is implied by every state the real layer holds in,
-    // which is what an arm gate needs.
-    //
-    // The collection is everything before the layer's first `*`. A layer
-    // spelled entirely concretely contributes no wildcard collection.
-    let wildcard_collections: Vec<helm_schema_core::ValuesPath> = roots
-        .iter()
-        .filter_map(|layer| {
-            let segments = layer.segments().collect::<Vec<_>>();
-            let wildcard = segments
-                .iter()
-                .position(|segment| segment.is_each_member())?;
-            let prefix = segments.get(..wildcard)?;
-            (!prefix.is_empty())
-                .then(|| helm_schema_core::ValuesPath::from_segments(prefix.iter().copied()))
-        })
-        .collect();
-    let mut suffix_members: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
-    for (index, guard) in guards.iter().enumerate() {
-        let ConditionalGuard::Truthy { path } = guard else {
-            continue;
-        };
-        for layer in &concrete_layers {
-            if let Some(suffix) = layered_guard_suffix(path, layer) {
-                suffix_members.entry(suffix).or_default().insert(index);
-            }
-        }
-    }
-    let mut dropped = BTreeSet::new();
-    let mut replacements = Vec::new();
-    for members in suffix_members.into_values() {
-        if members.len() < 2 || members.iter().any(|index| dropped.contains(index)) {
-            continue;
-        }
-        dropped.extend(members.iter().copied());
-        let mut arms: Vec<ConditionalGuard> = members
-            .iter()
-            .filter_map(|&index| guards.get(index).cloned())
-            .collect();
-        arms.extend(
-            wildcard_collections
-                .iter()
-                .map(|path| ConditionalGuard::Truthy { path: path.clone() }),
-        );
-        arms.sort();
-        arms.dedup();
-        replacements.push(ConditionalGuard::AnyOf(arms.into()));
-    }
-    if dropped.is_empty() {
-        return guards;
-    }
-    let mut out: Vec<ConditionalGuard> = guards
-        .into_iter()
-        .enumerate()
-        .filter(|(index, _)| !dropped.contains(index))
-        .map(|(_, guard)| guard)
-        .collect();
-    out.extend(replacements);
-    out.sort();
-    out.dedup();
-    out
-}
-
-fn layered_guard_suffix(
-    path: &helm_schema_core::ValuesPath,
-    layer: &helm_schema_core::ValuesPath,
-) -> Option<String> {
-    if !path.is_descendant_of(layer) {
-        return None;
-    }
-    Some(
-        helm_schema_core::ValuesPath::from_segments(path.segments().skip(layer.segments().len()))
-            .encode(),
-    )
-}
-
-/// The maximal lowerable SUBSET of the row conditions, at whole-conjunct
-/// granularity. Only gate consumers that tolerate dropped conjuncts may
-/// use it: each kept guard is an exact decode of one conjunct, so the
-/// subset holds in every state the full conjunction holds — a gated arm
-/// never goes silent on a live render — while a dropped conjunct leaves
-/// the arm firing in some states the render never reaches (widen-only
-/// for gates, unsound for fail-requirement conditions).
-pub(super) fn lowerable_conditional_guard_subset(
-    contract_use: &ContractUse,
-    predicates: &[Predicate],
-    queries: &mut RowGuardQueries,
-) -> Vec<ConditionalGuard> {
-    let source_path = contract_use.source_expr.clone();
-    let source_expr = source_path.encode();
-    let key_equals_ranges: BTreeSet<&helm_schema_core::ValuesPath> = predicates
-        .iter()
-        .filter_map(|predicate| match predicate.kind() {
-            helm_schema_core::PredicateKind::Guard(Guard::RangeKeyEquals { path, .. }) => {
-                Some(path)
-            }
-            _ => None,
-        })
-        .collect();
-    let mut guards = Vec::new();
-    for predicate in predicates {
-        // The row's own iteration is how the row fires, not a foreign
-        // condition — the same skip as the full-set decode.
-        if matches!(
-            predicate.kind(),
-            helm_schema_core::PredicateKind::Guard(Guard::Range { path })
-                if path == &source_path
-                    || range_guard_is_iteration_ancestor(&source_expr, path)
-                    || key_equals_ranges.contains(path)
-        ) {
-            continue;
-        }
-        let mut lowered = Vec::new();
-        if extend_lowerable_predicate(predicate, &source_path, &mut lowered, queries).is_some() {
-            guards.extend(lowered);
-        }
-    }
-    guards.extend(
-        contract_use
-            .validity
-            .iter()
-            .cloned()
-            .map(ConditionalGuard::Validity),
-    );
-    ConditionalGuard::canonicalize_conjunction(&mut guards);
-    guards
 }
 
 pub(super) fn provider_schema_use(
@@ -457,7 +246,7 @@ fn project_guard(
     guard
 }
 
-pub(super) fn extend_lowerable_predicate(
+fn extend_lowerable_predicate(
     predicate: &Predicate,
     target: &ValuesPath,
     out: &mut Vec<ConditionalGuard>,

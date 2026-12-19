@@ -37,9 +37,7 @@ pub use contract_signals::{
     ContractValuePathFacts, FailValueRequirement, GuardedValuesDefaultSource, MetadataFieldKind,
     RangeDomain, RequirementPattern, ResourceObservation, ValuesDefaultSource,
 };
-pub use contract_use::{
-    ContractUse, MergeLayer, MergeLayerTransform, MergeLayersUse, MergeProjection, SplitSegmentUse,
-};
+pub use contract_use::{ContractUse, MergeProjection, SplitSegmentUse};
 pub use guard::{CollectionDomain, CollectionQuantifier, Guard, GuardValue};
 pub use guard_conjunction::{CanonicalGuardComponents, GuardConjunction, GuardIter, GuardPrefix};
 pub use guard_dnf::GuardDnf;

@@ -12,7 +12,8 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 pub(crate) struct RelationshipUse<'a> {
-    pub(crate) member_selection: Option<helm_schema_core::ConditionalGuard>,
+    /// The merged map this layer's members reach, judged as a whole.
+    pub(crate) merged: Option<Rc<super::merged::MergedMember>>,
     pub(crate) condition: Predicate,
     pub(crate) source: Cow<'a, ValuesPath>,
     pub(crate) output_path: Vec<String>,
@@ -62,7 +63,7 @@ impl<'a> Relationship<'a> {
         );
         let mut transfer = Transfer {
             result: RelationshipUse {
-                member_selection: None,
+                merged: None,
                 condition,
                 source,
                 output_path,
@@ -104,7 +105,7 @@ impl<'a> Relationship<'a> {
         if capture.is_some() && result.capture.is_none() && !capture_bound {
             return Err(lost!(pullback TextCapture));
         }
-        if result.member_selection.is_some()
+        if result.merged.is_some()
             && (result.kind != crate::ValueKind::YamlSerialized
                 || result.text_preimage.is_some()
                 || result.capture.is_some()
@@ -121,7 +122,8 @@ impl<'a> Relationship<'a> {
     }
 }
 
-fn member_guard(predicate: &Predicate) -> Option<helm_schema_core::ConditionalGuard> {
+/// The selection of a merged layer as a guard over member wildcard paths, when every atom lowers.
+pub(crate) fn member_guard(predicate: &Predicate) -> Option<helm_schema_core::ConditionalGuard> {
     let mut memo = ahash::AHashMap::new();
     member_guard_memo(predicate, &mut memo)
 }
@@ -175,11 +177,11 @@ impl<'a> Transfer<'a> {
             return Err(lost!(pullback Split));
         }
         match step {
-            Preimage::SelectedMember(guard) => {
+            Preimage::Merged(member) => {
                 if !self.serialized || self.decoder.is_some() || self.result.stringified {
                     return Err(lost!(LayeredMap));
                 }
-                self.result.member_selection = Some(member_guard(guard).ok_or(lost!(LayeredMap))?);
+                self.result.merged = Some(Rc::clone(member));
             }
             Preimage::TemplateSource(_) => {
                 self.result.kind = crate::ValueKind::TemplatedYamlSerialized;
@@ -443,7 +445,7 @@ impl<'a> Transfer<'a> {
 impl RelationshipUse<'_> {
     pub(crate) fn same_payload(&self, other: &Self) -> bool {
         let Self {
-            member_selection,
+            merged,
             condition: _,
             source,
             output_path,
@@ -459,7 +461,7 @@ impl RelationshipUse<'_> {
             capture,
         } = self;
         let Self {
-            member_selection: other_member_selection,
+            merged: other_merged,
             condition: _,
             source: other_source,
             output_path: other_output_path,
@@ -474,7 +476,12 @@ impl RelationshipUse<'_> {
             split_segment: other_split_segment,
             capture: other_capture,
         } = other;
-        member_selection == other_member_selection
+        let same_merge = match (merged, other_merged) {
+            (None, None) => true,
+            (Some(left), Some(right)) => Rc::ptr_eq(left, right),
+            (Some(_), None) | (None, Some(_)) => false,
+        };
+        same_merge
             && source == other_source
             && output_path == other_output_path
             && omitted_members == other_omitted_members
@@ -498,15 +505,20 @@ impl RelationshipUse<'_> {
     }
 
     pub(crate) fn unchanged_condition(&self) -> Predicate {
+        self.unchanged_condition_at(self.source.as_ref())
+    }
+
+    /// Where this use's transforms leave the input at `source` unchanged.
+    pub(crate) fn unchanged_condition_at(&self, source: &ValuesPath) -> Predicate {
         if self.kind != crate::ValueKind::TemplatedYamlSerialized && !self.strip_marker {
             return Predicate::True;
         }
         Predicate::Or(vec![
             Predicate::from(Guard::Absent {
-                path: self.source.as_ref().clone(),
+                path: source.clone(),
             }),
             Predicate::from(Guard::MatchesValue {
-                path: self.source.as_ref().clone(),
+                path: source.clone(),
                 pattern: if self.kind == crate::ValueKind::TemplatedYamlSerialized {
                     ValuePattern::TemplateFree
                 } else {
@@ -517,15 +529,7 @@ impl RelationshipUse<'_> {
         ])
     }
     pub(crate) fn flow_condition(&self) -> Predicate {
-        Predicate::Or(vec![
-            Predicate::from(Guard::Absent {
-                path: self.source.as_ref().clone(),
-            }),
-            Predicate::from(Guard::MatchesValue {
-                path: self.source.as_ref().clone(),
-                pattern: ValuePattern::YamlFlowStable.into(),
-            }),
-        ])
+        flow_condition_at(self.source.as_ref())
     }
     pub(crate) fn scalar_condition(&self) -> Predicate {
         Predicate::Or(
@@ -541,6 +545,19 @@ impl RelationshipUse<'_> {
         )
         .negated()
     }
+}
+
+/// Where every string and key of the input at `source` keeps its spelling in a YAML flow node.
+pub(crate) fn flow_condition_at(source: &ValuesPath) -> Predicate {
+    Predicate::Or(vec![
+        Predicate::from(Guard::Absent {
+            path: source.clone(),
+        }),
+        Predicate::from(Guard::MatchesValue {
+            path: source.clone(),
+            pattern: ValuePattern::YamlFlowStable.into(),
+        }),
+    ])
 }
 
 fn decoded_shape(
@@ -719,7 +736,7 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
                 result: _,
             } => false,
         },
-        Preimage::TemplateSource(_) | Preimage::SelectedMember(_) => false,
+        Preimage::TemplateSource(_) | Preimage::Merged(_) => false,
     })
 }
 

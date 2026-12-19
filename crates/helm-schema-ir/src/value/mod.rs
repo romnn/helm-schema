@@ -27,6 +27,7 @@ pub(crate) mod kinds;
 mod layers;
 mod lexical;
 mod loops;
+pub(crate) mod merged;
 mod namespace;
 mod operations;
 mod ordering;

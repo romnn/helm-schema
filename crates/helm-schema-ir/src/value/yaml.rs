@@ -22,6 +22,7 @@ use helm_schema_syntax::{
 };
 
 use super::guard::RuntimeGuard;
+use super::merged::Bounds;
 use super::output::FailureProof;
 use super::quoted::{self, LexicalState, States};
 use super::relationship::TextFormat;
@@ -7684,18 +7685,17 @@ impl SerializedPosition {
         }
     }
 
-    fn invalid(self, payload: &impl PayloadFacts) -> Predicate {
+    fn invalid(self, payload: &impl PayloadFacts) -> Bounds {
         if let Some(decoding) = self.decoding {
             let accepted = match decoding {
                 SerializedDecoding::Annotations => payload.string_map(),
                 SerializedDecoding::String => payload.type_is("string"),
                 SerializedDecoding::Document => payload.type_is("object"),
             };
-            return Predicate::Or(vec![payload.absent(), payload.type_is("null"), accepted])
-                .negated();
+            return !Bounds::any(vec![payload.absent(), payload.type_is("null"), accepted]);
         }
         let nonempty = |schema_type: &str, bound| {
-            Predicate::all(vec![
+            Bounds::all(vec![
                 payload.type_is(schema_type),
                 if schema_type == "array" {
                     payload.truthy()
@@ -7705,7 +7705,7 @@ impl SerializedPosition {
             ])
         };
         if self.sequence {
-            return nonempty("array", 1).negated();
+            return !nonempty("array", 1);
         }
         let mut invalid = vec![
             nonempty("array", 1),
@@ -7721,74 +7721,138 @@ impl SerializedPosition {
         if self.flow.is_some() {
             invalid.push(payload.line_break());
         }
-        Predicate::Or(invalid)
+        Bounds::any(invalid)
     }
 }
 
 /// What a serialization site's rules ask of one payload arm: guards over the input region it
-/// serializes, or the decided facts of a constant arm's exact value.
+/// serializes, the decided facts of a constant arm's exact value, or bounds on a merged map.
 trait PayloadFacts {
-    fn type_is(&self, schema_type: &str) -> Predicate;
-    fn min_members(&self, bound: i64) -> Predicate;
-    fn truthy(&self) -> Predicate;
-    fn absent(&self) -> Predicate;
-    fn string_map(&self) -> Predicate;
-    fn line_break(&self) -> Predicate;
-    fn scalar(&self) -> Predicate;
-    fn flow_stable(&self) -> Predicate;
-    fn unchanged(&self) -> Predicate;
+    fn type_is(&self, schema_type: &str) -> Bounds;
+    fn min_members(&self, bound: i64) -> Bounds;
+    fn truthy(&self) -> Bounds;
+    fn absent(&self) -> Bounds;
+    fn string_map(&self) -> Bounds;
+    fn line_break(&self) -> Bounds;
+    fn scalar(&self) -> Bounds;
+    fn flow_stable(&self) -> Bounds;
+    fn unchanged(&self) -> Bounds;
     fn flow_node(&self) -> bool;
     fn templated(&self) -> bool;
 }
 
 impl PayloadFacts for super::use_policy::RelationshipUse<'_> {
-    fn type_is(&self, schema_type: &str) -> Predicate {
-        Predicate::from(Guard::TypeIs {
+    fn type_is(&self, schema_type: &str) -> Bounds {
+        Bounds::exact(Predicate::from(Guard::TypeIs {
             path: self.source.as_ref().clone(),
             schema_type: schema_type.to_owned(),
-        })
+        }))
     }
-    fn min_members(&self, bound: i64) -> Predicate {
-        Predicate::from(Guard::MinMembers {
+    fn min_members(&self, bound: i64) -> Bounds {
+        Bounds::exact(Predicate::from(Guard::MinMembers {
             path: self.source.as_ref().clone(),
             bound,
-        })
+        }))
     }
-    fn truthy(&self) -> Predicate {
-        Predicate::truthy_path(self.source.encode())
+    fn truthy(&self) -> Bounds {
+        Bounds::exact(Predicate::truthy_path(self.source.encode()))
     }
-    fn absent(&self) -> Predicate {
-        Predicate::from(Guard::Absent {
+    fn absent(&self) -> Bounds {
+        Bounds::exact(Predicate::from(Guard::Absent {
             path: self.source.as_ref().clone(),
-        })
+        }))
     }
-    fn string_map(&self) -> Predicate {
-        Predicate::from(Guard::MatchesValue {
+    fn string_map(&self) -> Bounds {
+        Bounds::exact(Predicate::from(Guard::MatchesValue {
             path: self.source.as_ref().clone(),
             pattern: helm_schema_core::ValuePattern::StringMap.into(),
-        })
+        }))
     }
-    fn line_break(&self) -> Predicate {
-        Predicate::from(Guard::MatchesPattern {
+    fn line_break(&self) -> Bounds {
+        Bounds::exact(Predicate::from(Guard::MatchesPattern {
             path: self.source.as_ref().clone(),
             pattern: "\n".to_owned(),
             templated: false,
-        })
+        }))
     }
-    fn scalar(&self) -> Predicate {
-        self.scalar_condition()
+    fn scalar(&self) -> Bounds {
+        Bounds::exact(self.scalar_condition())
     }
-    fn flow_stable(&self) -> Predicate {
-        self.flow_condition()
+    fn flow_stable(&self) -> Bounds {
+        Bounds::exact(self.flow_condition())
     }
-    fn unchanged(&self) -> Predicate {
-        self.unchanged_condition()
+    fn unchanged(&self) -> Bounds {
+        Bounds::exact(self.unchanged_condition())
     }
     fn flow_node(&self) -> bool {
         self.flow_node
     }
     fn templated(&self) -> bool {
         self.kind == crate::ValueKind::TemplatedYamlSerialized
+    }
+}
+
+/// A merged map judged as a whole: every layer arm of one merge answers through it.
+struct MergedPayload<'p, 'a> {
+    merged: &'p super::merged::MergedMember,
+    arm: &'p super::use_policy::RelationshipUse<'a>,
+}
+
+impl MergedPayload<'_, '_> {
+    /// Some member is present in the merged map.
+    fn nonempty(&self) -> Bounds {
+        self.merged
+            .some(|member| member.is_in(super::merged::Classes::PRESENT))
+    }
+
+    /// A property every layer has; members and deep merges of such maps keep it.
+    fn every_layer(&self, condition: impl Fn(&ValuesPath) -> Predicate) -> Bounds {
+        Bounds {
+            must: Predicate::all(self.merged.layer_paths().map(condition).collect()),
+            may: Predicate::True,
+        }
+    }
+}
+
+impl PayloadFacts for MergedPayload<'_, '_> {
+    fn type_is(&self, schema_type: &str) -> Bounds {
+        Bounds::decided(schema_type == "object")
+    }
+    fn min_members(&self, bound: i64) -> Bounds {
+        match bound {
+            ..=0 => Bounds::decided(true),
+            1 => self.nonempty(),
+            // Counting members across layers needs the same-key relation no schema states.
+            _ => Bounds::unknown(),
+        }
+    }
+    fn truthy(&self) -> Bounds {
+        self.nonempty()
+    }
+    fn absent(&self) -> Bounds {
+        Bounds::decided(false)
+    }
+    fn string_map(&self) -> Bounds {
+        self.merged
+            .every(|member| member.is_in(super::merged::Classes::STRING_OR_NULL))
+    }
+    fn line_break(&self) -> Bounds {
+        Bounds::decided(false)
+    }
+    fn scalar(&self) -> Bounds {
+        Bounds::decided(false)
+    }
+    fn flow_stable(&self) -> Bounds {
+        self.every_layer(super::use_policy::flow_condition_at)
+    }
+    fn unchanged(&self) -> Bounds {
+        self.every_layer(|source| self.arm.unchanged_condition_at(source))
+    }
+    fn flow_node(&self) -> bool {
+        self.arm.flow_node
+    }
+    fn templated(&self) -> bool {
+        self.arm.kind == crate::ValueKind::TemplatedYamlSerialized
     }
 }
 
@@ -7800,8 +7864,8 @@ struct ConstantArm {
 }
 
 impl PayloadFacts for ConstantArm {
-    fn type_is(&self, schema_type: &str) -> Predicate {
-        decided(match schema_type {
+    fn type_is(&self, schema_type: &str) -> Bounds {
+        Bounds::decided(match schema_type {
             "object" => self.value.is_object(),
             "array" => self.value.is_array(),
             "string" => self.value.is_string(),
@@ -7813,13 +7877,13 @@ impl PayloadFacts for ConstantArm {
             _ => false,
         })
     }
-    fn min_members(&self, bound: i64) -> Predicate {
-        decided(self.value.as_object().is_some_and(|fields| {
+    fn min_members(&self, bound: i64) -> Bounds {
+        Bounds::decided(self.value.as_object().is_some_and(|fields| {
             usize::try_from(bound).map_or(true, |bound| fields.len() >= bound)
         }))
     }
-    fn truthy(&self) -> Predicate {
-        decided(match &self.value {
+    fn truthy(&self) -> Bounds {
+        Bounds::decided(match &self.value {
             serde_json::Value::Null => false,
             serde_json::Value::Bool(value) => *value,
             serde_json::Value::Number(number) => {
@@ -7830,23 +7894,27 @@ impl PayloadFacts for ConstantArm {
             serde_json::Value::Object(fields) => !fields.is_empty(),
         })
     }
-    fn absent(&self) -> Predicate {
-        Predicate::False
+    fn absent(&self) -> Bounds {
+        Bounds::decided(false)
     }
-    fn string_map(&self) -> Predicate {
-        decided(helm_schema_core::ValuePattern::StringMap.matches(&self.value) == Some(true))
+    fn string_map(&self) -> Bounds {
+        Bounds::decided(
+            helm_schema_core::ValuePattern::StringMap.matches(&self.value) == Some(true),
+        )
     }
-    fn line_break(&self) -> Predicate {
-        decided(self.value.as_str().is_some_and(|text| text.contains('\n')))
+    fn line_break(&self) -> Bounds {
+        Bounds::decided(self.value.as_str().is_some_and(|text| text.contains('\n')))
     }
-    fn scalar(&self) -> Predicate {
-        decided(!self.value.is_object() && !self.value.is_array())
+    fn scalar(&self) -> Bounds {
+        Bounds::decided(!self.value.is_object() && !self.value.is_array())
     }
-    fn flow_stable(&self) -> Predicate {
-        decided(helm_schema_core::ValuePattern::YamlFlowStable.matches(&self.value) == Some(true))
+    fn flow_stable(&self) -> Bounds {
+        Bounds::decided(
+            helm_schema_core::ValuePattern::YamlFlowStable.matches(&self.value) == Some(true),
+        )
     }
-    fn unchanged(&self) -> Predicate {
-        Predicate::True
+    fn unchanged(&self) -> Bounds {
+        Bounds::decided(true)
     }
     fn flow_node(&self) -> bool {
         self.flow_node
@@ -8410,10 +8478,9 @@ fn serialization_transfer(
                 continue;
             }
             let coverage = Predicate::all(vec![guard.clone(), payload.condition.clone()]);
-            site.judge(
+            site.judge_arm(
                 &payload,
                 coverage,
-                !payload.omitted_members.is_empty(),
                 &sequence_continuation,
                 &scalar_conflicts,
                 &mut judged,
@@ -8431,7 +8498,7 @@ fn serialization_transfer(
             let coverage = Predicate::all(vec![guard.clone(), arm]);
             judged.preserved.push(Predicate::all(vec![
                 coverage,
-                site.preservation(&ConstantArm { value, flow_node }),
+                site.preservation(&ConstantArm { value, flow_node }).must,
             ]));
         }
         if let Some((starts_line, required)) = untemplated {
@@ -8452,7 +8519,11 @@ fn serialization_transfer(
         }
     }
     lexical.remaining = lexical.remaining.saturating_sub(query.work());
-    let Judged { preserved, invalid } = judged;
+    let Judged {
+        preserved,
+        invalid,
+        merged: _,
+    } = judged;
     if preserved.is_empty() {
         return None;
     }
@@ -8542,10 +8613,53 @@ fn constant_arm_failure(
 struct Judged {
     preserved: Vec<Predicate>,
     invalid: Vec<Predicate>,
+    /// The merged maps already judged, with their coverage.
+    merged: Vec<(*const super::merged::MergedMember, Predicate)>,
 }
 
 impl SerializationSite {
-    /// Judges one payload arm placed under `coverage`.
+    /// Judges one relationship arm. Every layer arm of one merge answers for the same merged map,
+    /// which is judged once as a whole.
+    fn judge_arm(
+        &self,
+        payload: &super::use_policy::RelationshipUse<'_>,
+        coverage: Predicate,
+        sequence_continuation: &Predicate,
+        scalar_conflicts: &Predicate,
+        judged: &mut Judged,
+    ) {
+        let Some(merged) = &payload.merged else {
+            self.judge(
+                payload,
+                coverage,
+                !payload.omitted_members.is_empty(),
+                sequence_continuation,
+                scalar_conflicts,
+                judged,
+            );
+            return;
+        };
+        let key = (Rc::as_ptr(merged), coverage);
+        if judged.merged.contains(&key) {
+            return;
+        }
+        let coverage = key.1.clone();
+        judged.merged.push(key);
+        self.judge(
+            &MergedPayload {
+                merged,
+                arm: payload,
+            },
+            coverage,
+            false,
+            sequence_continuation,
+            scalar_conflicts,
+            judged,
+        );
+    }
+
+    /// Judges one payload arm placed under `coverage`. Both the preserved and the invalid claim
+    /// are acted on, so each takes its lower bound.
     fn judge(
         &self,
         payload: &impl PayloadFacts,
@@ -8559,7 +8673,7 @@ impl SerializationSite {
         let boundary = self.preservation(payload);
         judged
             .preserved
-            .push(Predicate::all(vec![coverage.clone(), boundary]));
+            .push(Predicate::all(vec![coverage.clone(), boundary.must]));
         if omitted_members {
             return;
         }
@@ -8568,48 +8682,49 @@ impl SerializationSite {
         {
             self.position.invalid(payload)
         } else {
-            Predicate::False
+            Bounds::decided(false)
         };
         judged.invalid.push(Predicate::all(vec![
             coverage.clone(),
-            unchanged.clone(),
-            bad_node,
+            Bounds::all(vec![unchanged.clone(), bad_node]).must,
         ]));
         if self.member_splice {
             let incompatible_peers = if self.position.sequence {
                 // A following item can fold into a scalar until its bytes force a YAML error.
-                Predicate::Or(vec![
-                    scalar_conflicts.clone(),
-                    Predicate::all(vec![self.peers.clone(), payload.scalar().negated()]),
+                Bounds::any(vec![
+                    Bounds::exact(scalar_conflicts.clone()),
+                    Bounds::all(vec![Bounds::exact(self.peers.clone()), !payload.scalar()]),
                 ])
             } else {
-                self.peers.clone()
+                Bounds::exact(self.peers.clone())
             };
             judged.invalid.push(Predicate::all(vec![
                 coverage,
-                unchanged,
-                incompatible_peers,
-                if payload.flow_node() {
-                    Predicate::True
-                } else {
-                    Predicate::Or(vec![
-                        self.structural(payload),
-                        // An indentless sequence can continue where this mapping spelling
-                        // starts a sibling key.
-                        Predicate::all(vec![
-                            sequence_continuation.clone(),
-                            payload.type_is("array"),
-                            payload.truthy(),
-                        ]),
-                    ])
-                    .negated()
-                },
+                Bounds::all(vec![
+                    unchanged,
+                    incompatible_peers,
+                    if payload.flow_node() {
+                        Bounds::decided(true)
+                    } else {
+                        !Bounds::any(vec![
+                            self.structural(payload),
+                            // An indentless sequence can continue where this mapping spelling
+                            // starts a sibling key.
+                            Bounds::all(vec![
+                                Bounds::exact(sequence_continuation.clone()),
+                                payload.type_is("array"),
+                                payload.truthy(),
+                            ]),
+                        ])
+                    },
+                ])
+                .must,
             ]));
         }
     }
 
-    fn structural(&self, payload: &impl PayloadFacts) -> Predicate {
-        Predicate::all(vec![
+    fn structural(&self, payload: &impl PayloadFacts) -> Bounds {
+        Bounds::all(vec![
             payload.type_is(if self.position.sequence {
                 "array"
             } else {
@@ -8623,25 +8738,25 @@ impl SerializationSite {
         ])
     }
 
-    fn preservation(&self, payload: &impl PayloadFacts) -> Predicate {
+    fn preservation(&self, payload: &impl PayloadFacts) -> Bounds {
         let unchanged = payload.unchanged();
         let structural = self.structural(payload);
         let whole = if payload.flow_node() || self.block_node && !self.position.inline {
             if payload.templated() {
                 unchanged.clone()
             } else {
-                Predicate::True
+                Bounds::decided(true)
             }
         } else {
-            Predicate::all(vec![payload.scalar(), payload.flow_stable()])
+            Bounds::all(vec![payload.scalar(), payload.flow_stable()])
         };
         if self.member_splice {
-            Predicate::Or(vec![
-                Predicate::all(vec![self.peers.negated(), whole]),
-                Predicate::all(vec![
-                    self.peers.clone(),
-                    structural.clone(),
-                    unchanged.clone(),
+            Bounds::any(vec![
+                Bounds::all(vec![Bounds::exact(self.peers.negated()), whole]),
+                Bounds::all(vec![
+                    Bounds::exact(self.peers.clone()),
+                    structural,
+                    unchanged,
                 ]),
             ])
         } else {

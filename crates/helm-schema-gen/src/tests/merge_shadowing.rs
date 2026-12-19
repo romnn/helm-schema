@@ -282,10 +282,28 @@ fn fresh_dict_merge_layers_type_dynamic_members_with_shadow_refinement() {
         // Helm 4.2.3 renders the annotation `foo: 7` and Kubernetes v1.29
         // rejects it (transfer/helm-receipts/testfix/
         // fresh_dict_merge_layers_type_dynamic_members_with_shadow_refinement/c5.txt).
+        // Rejecting it relates the group's `foo` to the rule's own `foo`. For
+        // this one literal name a finite schema could say so (require
+        // `MyAlert.foo` wherever `mygroup.foo` is a number), but the chart
+        // reads arbitrary names and gives no structural reason to single out
+        // `foo`; the merged-member projection states only what holds of every
+        // key alike, and for an arbitrary key no finite schema relates the two
+        // layers (`merged_payload_facts::the_same_key_relation_across_two_layers_is_accepted`).
+        // So the schema accepts it.
         (
             serde_json::json!({
                 "additionalRuleGroupAnnotations": { "mygroup": { "foo": 7 } },
                 "additionalRuleAnnotations": { "MyAlert": { "bar": "x" } }
+            }),
+            true,
+        ),
+        // A rule member that is not a string reaches the annotations whatever
+        // the group holds: Helm 4.2.3 aborts on the list (cells k1, k2 of
+        // transfer/merge-facts-receipts/).
+        (
+            serde_json::json!({
+                "additionalRuleGroupAnnotations": { "g": { "foo": "x" } },
+                "additionalRuleAnnotations": { "MyAlert": { "bar": [1] } }
             }),
             false,
         ),

@@ -2685,26 +2685,12 @@ pub struct ContractValuePathFacts {
     /// Whether any use consumes the value rather than merely testing it in a
     /// positive control-flow header.
     pub has_non_control_use: bool,
-    /// Whether a non-control consumer observes the value outside an ordered
-    /// merge layer. Such a consumer keeps the resolved base beside synthesized
-    /// merge-layer arms.
-    pub has_unlayered_non_control_use: bool,
     /// Whether a rendering sink consumes the path without a branch guard.
     pub has_unconditional_render_use: bool,
     /// Whether any rendering sink is guarded by this path's own truthiness.
     pub has_self_guarded_render_use: bool,
     /// Whether every rendering sink is guarded by this path's own truthiness.
     pub all_render_uses_self_guarded: AllUses,
-    /// A render consumed this path as one layer of an ordered merge: the
-    /// generator synthesizes the layer's typing as root arms, and the
-    /// layer's synthetic self-truthiness guard must not drive base
-    /// classification (a declared `{}` default stays an open map — the
-    /// merged sink renders any user-supplied members).
-    pub has_merge_layered_use: bool,
-    /// A merge layer passes through Helm's map-only YAML decoder. Provider
-    /// typing applies to mapping inputs, while non-mapping source shapes are
-    /// discarded and therefore must remain open in the base schema.
-    pub has_parsed_map_layered_use: bool,
     /// Every render use either sits behind the path's own truthy selection or
     /// cannot reject a Helm-falsy value at all: a `merge` operand's strict
     /// map contract rides its requirement implication (which keys on the call's live
@@ -2740,12 +2726,9 @@ impl Default for ContractValuePathFacts {
             is_partial_scalar_value_path: false,
             has_render_use: false,
             has_non_control_use: false,
-            has_unlayered_non_control_use: false,
             has_unconditional_render_use: false,
             has_self_guarded_render_use: false,
             all_render_uses_self_guarded: AllUses::default(),
-            has_merge_layered_use: false,
-            has_parsed_map_layered_use: false,
             all_render_uses_falsy_tolerant: AllUses::default(),
             has_self_range_guard_render_use: false,
             is_nullable: false,
@@ -2793,12 +2776,9 @@ impl ContractValuePathFacts {
             is_partial_scalar_value_path: _,
             has_render_use,
             has_non_control_use: _,
-            has_unlayered_non_control_use: _,
             has_unconditional_render_use,
             has_self_guarded_render_use,
             all_render_uses_self_guarded,
-            has_merge_layered_use,
-            has_parsed_map_layered_use,
             all_render_uses_falsy_tolerant,
             has_self_range_guard_render_use,
             is_nullable: _,
@@ -2813,8 +2793,6 @@ impl ContractValuePathFacts {
         self.has_render_use = true;
         self.has_unconditional_render_use |= has_unconditional_render_use;
         self.has_self_guarded_render_use |= has_self_guarded_render_use;
-        self.has_merge_layered_use |= has_merge_layered_use;
-        self.has_parsed_map_layered_use |= has_parsed_map_layered_use;
         self.has_self_range_guard_render_use |= has_self_range_guard_render_use;
         self.all_render_uses_self_guarded &= all_render_uses_self_guarded;
         self.all_render_uses_falsy_tolerant &= all_render_uses_falsy_tolerant;

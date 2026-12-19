@@ -14,6 +14,7 @@ use std::rc::Rc;
 use ahash::AHashMap;
 use helm_schema_core::{Guard, Predicate, ValuesPath};
 
+use super::merged::Bounds;
 use super::{
     Coverage, Datum, Field, FrozenTest, FrozenValue, Leaf, MapType, Multiplicity, ObjectData,
     ObjectId, ObjectVersion, Remainder, State, TypeCoverage, UnknownValue, Value, ValueNode,
@@ -893,8 +894,10 @@ impl State {
             {
                 Field::Present(value.clone())
             }
-            (Field::Unknown, Field::Unknown | Field::Present(_))
-            | (Field::Absent | Field::Present(_), Field::Unknown)
+            // An unknown earlier member decides nothing `mergeOverwrite` writes over; an unknown
+            // final member decides the key.
+            (Field::Unknown, Field::Present(_)) if !overwrite => Field::Unknown,
+            (Field::Absent | Field::Present(_) | Field::Unknown, Field::Unknown)
             | (Field::Select { .. }, _)
             | (_, Field::Select { .. }) => Field::Unknown,
             (destination, Field::Present(source)) => {
@@ -1021,6 +1024,7 @@ impl State {
         let destination_value = match &destination {
             Field::Present(value) => Some(value.clone()),
             Field::Absent => None,
+            Field::Unknown if overwrite => return self.overwrite_unknown(source, payload),
             Field::Unknown
             | Field::Select {
                 decision: _,
@@ -1095,11 +1099,11 @@ impl State {
             assigned
         };
         // A recursive merge retains the destination object's identity but changes its contents.
-        let recursive = if payload {
-            Field::Unknown
+        let recursive = Field::Present(if payload {
+            merged_map_member()
         } else {
-            Field::Present(dst_map)
-        };
+            dst_map
+        });
         let merged = Field::select(
             dst_is_map,
             Field::select(src_is_map, recursive, map_src_nonmap),
@@ -1111,6 +1115,26 @@ impl State {
             self.nil_test(source)
         };
         Field::select(skipped, kept, merged)
+    }
+
+    /// `mergeOverwrite` of one source leaf over an unknown destination member: it stays unknown
+    /// where the source lacks the key; whatever it holds, a present non-map source member
+    /// replaces it, and a map source member merges into a map or replaces a non-map, a map
+    /// either way.
+    fn overwrite_unknown(&self, source: &Value, payload: bool) -> Field {
+        let (map, assigned) = if payload {
+            (Field::Present(merged_map_member()), source.clone())
+        } else {
+            (
+                Field::Unknown,
+                self.split_leaf(source).unwrap_or_else(|| source.clone()),
+            )
+        };
+        Field::select(
+            self.absent_test(source),
+            Field::Unknown,
+            Field::select(self.map_test(source), map, Field::Present(assigned)),
+        )
     }
 
     fn apply_merge_layer(
@@ -1238,10 +1262,12 @@ impl State {
                         .arena
                         .decision(nil.clone(), nil.negated(), Coverage::Exact)
                 }
+                // A value of a Go map type, a nested merge's member among them, is never the nil
+                // interface, like a known map.
+                (None, TypeCoverage::Map(_)) => self.constant_test(false),
                 (
                     _,
                     TypeCoverage::Unresolved
-                    | TypeCoverage::Map(_)
                     | TypeCoverage::InputNonMap
                     | TypeCoverage::Scalar(_)
                     | TypeCoverage::Sequence,
@@ -1262,7 +1288,9 @@ impl State {
         }
     }
 
-    /// Whether a source member is absent: its key is not in the source map.
+    /// Whether a source member is absent: its key is not in the source map. A present null is a
+    /// member mergo writes, so a literal key tests key presence; a member wildcard keeps the
+    /// absence atom, which the merged member table reads as the absent class.
     fn absent_test(&self, value: &Value) -> Rc<FrozenTest> {
         let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
             return self.unknown_test();
@@ -1272,20 +1300,33 @@ impl State {
                 go_type: super::ScalarType::Invalid,
                 content: _,
             } => self.constant_test(true),
-            Datum::Unknown(UnknownValue {
-                types: _,
-                aliases: _,
-            }) => {
+            Datum::Unknown(UnknownValue { types, aliases: _ }) => {
+                // A decoded member, or a value of a Go map type outside the inputs such as a
+                // nested merge's member, is present wherever it is read.
                 if matches!(
                     origin.derivation.as_ref().map(|d| &d.operation),
                     Some(super::relationship::ValueOperation::DecodedMember(_))
-                ) {
+                ) || (origin.identity.is_none() && matches!(types, TypeCoverage::Map(_)))
+                {
                     return self.constant_test(false);
                 }
                 origin.identity.as_ref().map_or_else(
                     || self.unknown_test(),
                     |path| {
-                        let absent = Predicate::from(Guard::Absent { path: path.clone() });
+                        let key = path
+                            .segments()
+                            .next_back()
+                            .and_then(helm_schema_core::Segment::literal);
+                        let absent = match (path.parent(), key) {
+                            (Some(parent), Some(key)) => Predicate::from(Guard::HasKey {
+                                path: parent,
+                                key: key.to_owned(),
+                            })
+                            .negated(),
+                            (None, _) | (_, None) => {
+                                Predicate::from(Guard::Absent { path: path.clone() })
+                            }
+                        };
                         self.heap
                             .arena
                             .decision(absent.clone(), absent.negated(), Coverage::Exact)
@@ -4800,6 +4841,7 @@ impl State {
     /// The truthiness of a map whose unwritten keys read through layers: it is non-empty when
     /// its base or an applied layer is. A merge never removes a key, so a non-empty destination
     /// stays non-empty. A source contributes a key unless empty or, for ordinary merge, all nil.
+    /// Where the layers bound it without deciding it, the decision covers the proved subsets.
     pub(super) fn layered_truth(&self, object: &ObjectId) -> Option<Rc<FrozenTest>> {
         let storage = self.heap.version.object(object)?;
         let ObjectData::Map {
@@ -4820,121 +4862,315 @@ impl State {
         if !fields.is_empty() {
             return None;
         }
-        let Layers {
-            base,
-            merges,
-            alias_reach: _,
-        } = layers.as_ref();
-        let base = match base {
-            Base::Closed => Predicate::False,
-            Base::Unknown(_, _)
-            | Base::DecodedText {
-                decoder: _,
-                source: _,
-            }
-            | Base::Select {
-                decision: _,
-                yes: _,
-                no: _,
-                unknown_inputs: _,
-            } => return None,
-            Base::Input => Predicate::from(Guard::Truthy {
-                path: self.heap.version.input_paths.get(object)?.clone(),
-            }),
-            Base::Copy { source, depth: _ } => map_truth(source, true)?,
-            Base::DecodedInput(path) => Predicate::from(Guard::Truthy { path: path.clone() }),
+        let memo = &self.heap.arena.predicate_memo;
+        let mut walk = LayeredTruthWalk {
+            predicates: memo,
+            budget: MAX_MERGE_WORK,
+            exhausted: false,
+            memo: AHashMap::new(),
         };
-        let mut must_nonempty = vec![base.clone()];
-        let mut may_nonempty = vec![base];
-        for MergeLayer {
+        let Bounds { must, may } = layers_truth(
+            layers,
+            self.heap.version.input_paths.get(object),
+            true,
+            0,
+            &mut walk,
+        )?;
+        if walk.exhausted {
+            return None;
+        }
+        let when_true = memo.normalize(must);
+        let when_false = memo.normalize(memo.normalize(may).negated());
+        if when_true.contains_approximation() || when_false.contains_approximation() {
+            return None;
+        }
+        let coverage = if memo.normalize(Predicate::Or(vec![when_true.clone(), when_false.clone()]))
+            == Predicate::True
+        {
+            Coverage::Exact
+        } else if when_true == Predicate::False || when_false == Predicate::False {
+            // One proved subset is no better than the generic truth of the map.
+            return None;
+        } else {
+            Coverage::CertifiedPartial
+        };
+        Some(self.heap.arena.decision(when_true, when_false, coverage))
+    }
+}
+
+/// Shared work budget and node memo for one [`State::layered_truth`] query.
+struct LayeredTruthWalk<'a> {
+    predicates: &'a helm_schema_core::PredicateMemo,
+    budget: usize,
+    exhausted: bool,
+    memo: AHashMap<(u64, u64, bool), Option<Bounds>>,
+}
+
+impl LayeredTruthWalk<'_> {
+    fn charge(&mut self) -> bool {
+        if self.exhausted {
+            return false;
+        }
+        let Some(remaining) = self.budget.checked_sub(1) else {
+            self.exhausted = true;
+            return false;
+        };
+        self.budget = remaining;
+        true
+    }
+}
+
+/// Bounds on whether a layered map holds a member, or with `include_nil` unset a non-nil one.
+/// A merge keeps a non-nil member non-nil unless an overwrite layer writes nil at its key.
+fn layers_truth(
+    layers: &Layers,
+    input_path: Option<&ValuesPath>,
+    include_nil: bool,
+    depth: usize,
+    walk: &mut LayeredTruthWalk<'_>,
+) -> Option<Bounds> {
+    if depth > MAX_MERGE_DEPTH || !walk.charge() {
+        return None;
+    }
+    let Layers {
+        base,
+        merges,
+        alias_reach: _,
+    } = layers;
+    let base = match base {
+        Base::Closed => Bounds::decided(false),
+        Base::Unknown(_, _)
+        | Base::DecodedText {
+            decoder: _,
+            source: _,
+        }
+        | Base::Select {
+            decision: _,
+            yes: _,
+            no: _,
+            unknown_inputs: _,
+        } => return None,
+        Base::Input => Bounds::exact(input_map_truth(input_path?.clone(), include_nil)),
+        Base::Copy { source, depth: _ } => map_truth(source, include_nil, depth + 1, walk)?,
+        Base::DecodedInput(path) => Bounds::exact(input_map_truth(path.clone(), include_nil)),
+    };
+    // Where no later overwrite layer writes nil, an earlier non-nil member stays non-nil.
+    let null_free = merges
+        .iter()
+        .map(|layer| {
+            if layer.overwrite {
+                null_free(&layer.source)
+            } else {
+                Some(Predicate::True)
+            }
+        })
+        .collect::<Vec<_>>();
+    let survives_from = |from: usize| {
+        if include_nil {
+            return Some(Predicate::True);
+        }
+        null_free
+            .get(from..)?
+            .iter()
+            .cloned()
+            .collect::<Option<Vec<_>>>()
+            .map(Predicate::all)
+    };
+    let mut must = Vec::new();
+    let mut may = vec![base.may];
+    if let Some(survives) = survives_from(0) {
+        must.push(Predicate::all(vec![base.must, survives]));
+    }
+    for (
+        index,
+        MergeLayer {
             source,
             overwrite,
             explicit,
             guard,
-        } in merges
-        {
-            let mut must_applies = Vec::new();
-            let mut may_applies = Vec::new();
-            let mut exact_guard = explicit.is_empty();
-            for (decision, taken) in guard.iter() {
-                if let Some([when_true, when_false]) = decision.certified_guards() {
-                    let (holds, absent) = if *taken {
-                        (when_true, when_false)
-                    } else {
-                        (when_false, when_true)
-                    };
-                    if *holds == Predicate::False {
-                        exact_guard = false;
-                    } else {
-                        must_applies.push(holds.clone());
-                    }
-                    if *absent != Predicate::False {
-                        may_applies.push(absent.negated());
-                    }
-                } else {
-                    exact_guard = false;
-                }
-            }
-            if let Some(source_truth) = map_truth(source, *overwrite) {
-                may_applies.push(source_truth.clone());
-                if exact_guard {
-                    must_applies.push(source_truth);
-                    must_nonempty.push(Predicate::all(must_applies));
-                }
-            }
-            may_nonempty.push(Predicate::all(may_applies));
-        }
-        let memo = &self.heap.arena.predicate_memo;
-        let when_true = memo.normalize(Predicate::Or(must_nonempty));
-        let may = memo.normalize(Predicate::Or(may_nonempty));
-        let when_false = memo.normalize(may.negated());
-        if when_true.contains_approximation()
-            || when_false.contains_approximation()
-            || memo.normalize(Predicate::Or(vec![when_true.clone(), when_false.clone()]))
-                != Predicate::True
-        {
+        },
+    ) in merges.iter().enumerate()
+    {
+        if walk.exhausted {
             return None;
         }
-        Some(
-            self.heap
-                .arena
-                .decision(when_true, when_false, Coverage::Exact),
-        )
+        let (mut must_applies, mut may_applies, exact_guard) =
+            layer_guard_bounds(guard, explicit.is_empty());
+        if let Some(contributes) = map_truth(source, *overwrite && include_nil, depth + 1, walk) {
+            may_applies.push(contributes.may);
+            if exact_guard && let Some(survives) = survives_from(index + 1) {
+                must_applies.extend([contributes.must, survives]);
+                must.push(Predicate::all(must_applies));
+            }
+        }
+        if walk.exhausted {
+            return None;
+        }
+        may.push(Predicate::all(may_applies));
+    }
+    Some(Bounds {
+        must: walk.predicates.normalize(Predicate::Or(must)),
+        may: walk.predicates.normalize(Predicate::Or(may)),
+    })
+}
+
+/// Lower/upper guard conjuncts for one merge layer and whether the layer has no uncertified guard
+/// or explicit-key overrides.
+fn layer_guard_bounds(
+    guard: &Outcomes,
+    no_explicit: bool,
+) -> (Vec<Predicate>, Vec<Predicate>, bool) {
+    let mut must_applies = Vec::new();
+    let mut may_applies = Vec::new();
+    let mut exact_guard = no_explicit;
+    for (decision, taken) in guard.iter() {
+        if let Some([when_true, when_false]) = decision.certified_guards() {
+            let (holds, absent) = if *taken {
+                (when_true, when_false)
+            } else {
+                (when_false, when_true)
+            };
+            if *holds == Predicate::False {
+                exact_guard = false;
+            } else {
+                must_applies.push(holds.clone());
+            }
+            if *absent != Predicate::False {
+                may_applies.push(absent.negated());
+            }
+        } else {
+            exact_guard = false;
+        }
+    }
+    (must_applies, may_applies, exact_guard)
+}
+
+/// Bounds on whether a merge source or copied map holds a member (with `include_nil` unset, a
+/// non-nil one), when it is a plain input, a nil map or itself a layered map.
+fn map_truth(
+    source: &FrozenValue,
+    include_nil: bool,
+    depth: usize,
+    walk: &mut LayeredTruthWalk<'_>,
+) -> Option<Bounds> {
+    if !walk.charge() {
+        return None;
+    }
+    if let Some(plain) = plain_input(source) {
+        return Some(match plain {
+            PlainMap::Empty => Bounds::decided(false),
+            PlainMap::Input(path) => Bounds::exact(input_map_truth(path, include_nil)),
+        });
+    }
+    let id = source_object(source)?;
+    let key = (source.heap.id.ordinal, id.ordinal, include_nil);
+    if let Some(cached) = walk.memo.get(&key) {
+        return cached.clone();
+    }
+    let storage = source.heap.borrowed_object(&id)?;
+    let ObjectData::Map {
+        fields,
+        remainder: Remainder::Layered(layers),
+    } = &storage.data
+    else {
+        return None;
+    };
+    if !fields.is_empty() {
+        return None;
+    }
+    let bounds = layers_truth(
+        layers,
+        source.heap.input_paths.get(&id),
+        include_nil,
+        depth,
+        walk,
+    );
+    if !walk.exhausted {
+        walk.memo.insert(key, bounds.clone());
+    }
+    bounds
+}
+
+/// Where the merge source `source` holds no nil member, when it is a plain input or a nil map.
+fn null_free(source: &FrozenValue) -> Option<Predicate> {
+    let PlainMap::Input(path) = plain_input(source)? else {
+        return Some(Predicate::True);
+    };
+    Some(Predicate::Or(vec![
+        Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: "object".to_owned(),
+        })
+        .negated(),
+        Predicate::from(Guard::MatchesValue {
+            path,
+            pattern: helm_schema_core::ValuePattern::Object {
+                keys: Box::new(helm_schema_core::ValuePattern::Any),
+                values: Box::new(helm_schema_core::ValuePattern::Not(Box::new(
+                    helm_schema_core::ValuePattern::Null,
+                ))),
+            }
+            .into(),
+        }),
+    ]))
+}
+
+/// The object a merge source or copied map reads, when it is allocated at the source's heap.
+fn source_object(source: &FrozenValue) -> Option<ObjectId> {
+    let ValueNode::Leaf(Leaf { datum, origin }) = source.value.node.as_ref() else {
+        return None;
+    };
+    match datum {
+        Datum::Map {
+            target: Some(id),
+            view: _,
+        } => Some(id.clone()),
+        Datum::Unknown(UnknownValue {
+            types: TypeCoverage::Unresolved | TypeCoverage::Map(_),
+            aliases: _,
+        }) => {
+            let path = origin.identity.as_ref()?;
+            let arena = source.heap.arena.upgrade()?;
+            let backing = arena.input_objects.borrow().get(path)?.object.clone();
+            source
+                .heap
+                .has_allocated_object(&backing)
+                .then_some(backing)
+        }
+        _ => None,
     }
 }
 
-/// The truthiness of a merge source or copied map, when it is a plain input or a nil map.
-fn map_truth(source: &FrozenValue, include_nil: bool) -> Option<Predicate> {
-    let input_map = |id| {
-        let storage = source.heap.borrowed_object(id)?;
+/// A merge source or copied map that holds nothing or reads one input map unchanged.
+enum PlainMap {
+    Empty,
+    Input(ValuesPath),
+}
+
+/// What a merge source or copied map reads, when it is no layered or written map.
+fn plain_input(source: &FrozenValue) -> Option<PlainMap> {
+    if let Some(id) = source_object(source) {
+        let storage = source.heap.borrowed_object(&id)?;
         let ObjectData::Map { fields, remainder } = &storage.data else {
             return None;
         };
         if !fields.is_empty() {
             return None;
         }
-        match remainder {
-            Remainder::Closed => Some(None),
-            Remainder::Input => Some(Some(source.heap.input_paths.get(id)?.clone())),
+        return match remainder {
+            Remainder::Closed => Some(PlainMap::Empty),
+            Remainder::Input => Some(PlainMap::Input(source.heap.input_paths.get(&id)?.clone())),
             _ => None,
-        }
-    };
-    let path = match source.value.node.as_ref() {
+        };
+    }
+    match source.value.node.as_ref() {
         ValueNode::Leaf(Leaf {
             datum: Datum::Map {
                 target: None,
                 view: _,
             },
             origin: _,
-        }) => return Some(Predicate::False),
-        ValueNode::Leaf(Leaf {
-            datum:
-                Datum::Map {
-                    target: Some(id),
-                    view: _,
-                },
-            origin: _,
-        }) => input_map(id)?,
+        }) => Some(PlainMap::Empty),
         ValueNode::Leaf(Leaf {
             datum:
                 Datum::Unknown(UnknownValue {
@@ -4942,25 +5178,16 @@ fn map_truth(source: &FrozenValue, include_nil: bool) -> Option<Predicate> {
                     aliases: _,
                 }),
             origin,
-        }) => {
-            let path = origin.identity.as_ref()?;
-            let arena = source.heap.arena.upgrade()?;
-            let inputs = arena.input_objects.borrow();
-            match inputs.get(path) {
-                Some(backing) if source.heap.has_allocated_object(&backing.object) => {
-                    input_map(&backing.object)?
-                }
-                _ => Some(path.clone()),
-            }
-        }
-        _ => return None,
-    };
-    let Some(path) = path else {
-        return Some(Predicate::False);
-    };
+        }) => Some(PlainMap::Input(origin.identity.clone()?)),
+        _ => None,
+    }
+}
+
+/// Whether the input map at `path` holds a member, or with `include_nil` unset a non-nil one.
+fn input_map_truth(path: ValuesPath, include_nil: bool) -> Predicate {
     let nonempty = Predicate::from(Guard::Truthy { path: path.clone() });
     if include_nil {
-        return Some(nonempty);
+        return nonempty;
     }
     let all_nil = Predicate::from(Guard::MatchesValue {
         path,
@@ -4970,7 +5197,7 @@ fn map_truth(source: &FrozenValue, include_nil: bool) -> Option<Predicate> {
         }
         .into(),
     });
-    Some(Predicate::all(vec![nonempty, all_nil.negated()]))
+    Predicate::all(vec![nonempty, all_nil.negated()])
 }
 
 /// A member as a value: absent is no member, an unknown member reads unknown at every key, and
@@ -4992,6 +5219,15 @@ fn field_as_value_with_unknown(field: Field, unknown: &Value) -> Option<Value> {
                 .unwrap_or_else(Value::invalid),
         )),
     }
+}
+
+/// The member at a wildcard key where two maps merged (`merge.go:118-132` recurses into the
+/// destination): a map whose members are not read here, no layer's own member.
+fn merged_map_member() -> Value {
+    Value::leaf(Datum::Unknown(UnknownValue {
+        types: TypeCoverage::Map(MapType::Interface),
+        aliases: super::Reach::Top,
+    }))
 }
 
 /// Alternatives one merged member keeps; past it the member reads unknown (ADR 0072 §10).

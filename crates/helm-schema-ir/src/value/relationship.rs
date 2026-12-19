@@ -396,7 +396,7 @@ pub(super) enum Preimage<'a> {
     Operation(&'a Derivation),
     Text(&'a super::text::FrozenText),
     TemplateSource(&'a FrozenValue),
-    SelectedMember(Predicate),
+    Merged(Rc<super::merged::MergedMember>),
 }
 
 /// A surviving input region at a relative output path.
@@ -814,7 +814,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     text.term(),
                     super::text::TextTerm::Json { .. } | super::text::TextTerm::Yaml { .. }
                 ),
-                Preimage::TemplateSource(_) | Preimage::SelectedMember(_) => false,
+                Preimage::TemplateSource(_) | Preimage::Merged(_) => false,
             });
             if !preserves_slots || !structural_preimage(&arm.preimage) {
                 continue;
@@ -1423,45 +1423,33 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         let Some(member) = super::State::selected_payload_member(heap, id) else {
             return;
         };
-        let mut pending = vec![(Predicate::True, &member)];
-        let mut sources = BTreeMap::<ValuesPath, Vec<Predicate>>::new();
-        while let Some((guard, value)) = pending.pop() {
-            if !self.charge(1) {
-                break;
-            }
-            match value.node.as_ref() {
-                ValueNode::Select { decision, yes, no } => {
-                    if let Some([on, off]) = decision.certified_guards() {
-                        for (arm, outcome) in [(yes, on), (no, off)] {
-                            let condition = self
-                                .predicates
-                                .normalize(Predicate::all(vec![guard.clone(), outcome.clone()]));
-                            if condition != Predicate::False {
-                                pending.push((condition, arm));
-                            }
-                        }
-                    }
-                }
-                ValueNode::Leaf(_) => {
-                    if let Some(source) = value.identity().and_then(ValuesPath::item_parent) {
-                        sources.entry(source).or_default().push(guard);
-                    }
-                }
-            }
+        // The walk and the pristine checks share this query's remaining work.
+        let budget = std::cell::Cell::new(self.remaining);
+        let charge = || {
+            let rest = budget.get().checked_sub(1);
+            budget.set(rest.unwrap_or(0));
+            rest.is_some()
+        };
+        let predicates = self.predicates;
+        let merged = Rc::new(super::merged::MergedMember::new(
+            member,
+            |predicate| predicates.normalize(predicate),
+            charge,
+            |source| heap.input_children_pristine(source, charge),
+        ));
+        self.remaining = budget.get();
+        if self.remaining == 0 {
+            return;
         }
-        for (source, conditions) in sources {
-            if heap.input_children_pristine(&source, || self.charge(1)) {
-                view.known.push(Relationship {
-                    source: Cow::Owned(source),
-                    condition: Predicate::True,
-                    output_path: Vec::new(),
-                    omitted_members: BTreeSet::new(),
-                    capture: None,
-                    preimage: vec![Preimage::SelectedMember(
-                        self.predicates.normalize(Predicate::Or(conditions)),
-                    )],
-                });
-            }
+        for source in merged.sources() {
+            view.known.push(Relationship {
+                source: Cow::Owned(source.clone()),
+                condition: Predicate::True,
+                output_path: Vec::new(),
+                omitted_members: BTreeSet::new(),
+                capture: None,
+                preimage: vec![Preimage::Merged(Rc::clone(&merged))],
+            });
         }
     }
 
@@ -3049,7 +3037,7 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
     let mut decode = None;
     for step in preimage {
         match step {
-            Preimage::TemplateSource(_) | Preimage::SelectedMember(_) => return false,
+            Preimage::TemplateSource(_) | Preimage::Merged(_) => return false,
             Preimage::Operation(derivation) => match &derivation.operation {
                 ValueOperation::Decode(format)
                 | ValueOperation::DecodeCapture {

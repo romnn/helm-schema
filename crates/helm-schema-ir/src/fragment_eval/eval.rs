@@ -465,7 +465,7 @@ impl<'a> Projection<'a, '_> {
             });
             for (guard, value) in alternatives {
                 for arm in self.payload(value) {
-                    if arm.member_selection.is_some()
+                    if arm.merged.is_some()
                         || arm.capture.is_some()
                         || !arm.output_path.is_empty()
                         || arm.flow_node
@@ -484,7 +484,7 @@ impl<'a> Projection<'a, '_> {
                         arm.condition.clone(),
                         arm.unchanged_condition(),
                     ]);
-                    let row = serialized_row(arm, &path, condition);
+                    let row = serialized_row(&arm, &path, condition, None);
                     rows.extend(self.stamped_items(row, term, *node, &Predicate::True));
                 }
             }
@@ -558,7 +558,7 @@ impl<'a> Projection<'a, '_> {
                         .or_insert((graph, condition));
                     continue;
                 }
-                if arm.member_selection.is_some()
+                if arm.merged.is_some()
                     && (placement.shape == PayloadShape::Scalar
                         || (self.document.flow_context(node) && !arm.flow_node))
                 {
@@ -572,11 +572,9 @@ impl<'a> Projection<'a, '_> {
                     arm.condition.clone(),
                     destination.clone(),
                 ];
-                if arm.member_selection.is_some() && arm.strip_marker {
-                    conditions.push(Predicate::from(helm_schema_core::Guard::MatchesValue {
-                        path: helm_schema_core::ValuesPath::default(),
-                        pattern: helm_schema_core::ValuePattern::MarkerFree.into(),
-                    }));
+                if let Some(merged) = &arm.merged {
+                    rows.extend(self.merged_rows(&arm, merged, conditions, path, &placement, node));
+                    continue;
                 }
                 if !member && self.document.flow_context(node) && !arm.flow_node {
                     if !arm.omitted_members.is_empty() {
@@ -591,9 +589,10 @@ impl<'a> Projection<'a, '_> {
                     }
                 }
                 let row = serialized_row(
-                    arm,
+                    &arm,
                     path,
                     self.db.guard_condition(Predicate::all(conditions)),
+                    None,
                 );
                 rows.extend(self.stamped_serialized(row, &placement, node));
             }
@@ -602,6 +601,49 @@ impl<'a> Projection<'a, '_> {
             rows.extend(self.captured(graph, term, node, &YamlPath(target), &omitted, &condition));
         }
         rows.retain(|row| !row.condition.is_never());
+        rows
+    }
+
+    /// The rows of one layer of a merged map: the whole layer types the sink exactly where the
+    /// merged map is that layer, and declared members are typed per key where this layer
+    /// supplies them.
+    fn merged_rows(
+        &self,
+        arm: &crate::value::use_policy::RelationshipUse<'_>,
+        merged: &crate::value::merged::MergedMember,
+        mut conditions: Vec<Predicate>,
+        path: &YamlPath,
+        placement: &PlacedSerialization<'_>,
+        node: NodeIx,
+    ) -> Vec<ContractUse> {
+        let whole = Predicate::all(
+            conditions
+                .iter()
+                .cloned()
+                .chain([merged.is_layer(arm.source.as_ref()).must])
+                .collect(),
+        );
+        let row = serialized_row(arm, path, self.db.guard_condition(whole), None);
+        let mut rows = self.stamped_serialized(row, placement, node);
+        let Some(member) = merged
+            .selection(arm.source.as_ref())
+            .and_then(crate::value::use_policy::member_guard)
+        else {
+            return rows;
+        };
+        if arm.strip_marker {
+            conditions.push(Predicate::from(helm_schema_core::Guard::MatchesValue {
+                path: helm_schema_core::ValuesPath::default(),
+                pattern: helm_schema_core::ValuePattern::MarkerFree.into(),
+            }));
+        }
+        let row = serialized_row(
+            arm,
+            path,
+            self.db.guard_condition(Predicate::all(conditions)),
+            Some(helm_schema_core::MergeProjection::Selected { member }),
+        );
+        rows.extend(self.stamped_serialized(row, placement, node));
         rows
     }
 
@@ -1053,9 +1095,10 @@ impl<'a> Projection<'a, '_> {
 }
 
 fn serialized_row(
-    arm: crate::value::use_policy::RelationshipUse<'_>,
+    arm: &crate::value::use_policy::RelationshipUse<'_>,
     path: &YamlPath,
     condition: GuardDnf,
+    merge_layers: Option<helm_schema_core::MergeProjection>,
 ) -> ContractUse {
     let mut row = ContractUse::with_condition_and_provenances(
         arm.source.as_ref().clone(),
@@ -1065,17 +1108,15 @@ fn serialized_row(
         None,
         std::iter::empty(),
     );
-    row.merge_layers = arm
-        .member_selection
-        .map(|member| helm_schema_core::MergeProjection::Selected { member });
+    row.merge_layers = merge_layers;
     row.strip_marker = arm.strip_marker;
     row.stringified = arm.stringified;
     row.nil_omitting = arm.nil_omitting;
     row.digest = arm.digest;
     row.omitted_members = arm
         .omitted_members
-        .into_iter()
-        .map(|key| (key, Vec::new()))
+        .iter()
+        .map(|key| (key.clone(), Vec::new()))
         .collect();
     row
 }

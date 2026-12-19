@@ -249,11 +249,8 @@ impl ContractPathAccumulator {
             return;
         }
         self.facts.record_facts(facts.path);
-        // A parsed-map merge may render unconditionally, but this source
-        // supplies sink members only on its mapping-input partition.
         let row_forms_overlay_branch = facts.branch.has_render_use
-            && (!facts.branch.has_unconditional_render_use
-                || facts.branch.has_parsed_map_layered_use)
+            && !facts.branch.has_unconditional_render_use
             && lowerable_guards
                 .as_ref()
                 .is_some_and(|guards| !guards.is_empty());
@@ -265,8 +262,7 @@ impl ContractPathAccumulator {
         }
         if facts.branch.has_render_use {
             let path_is_unconditional = facts.path.has_render_use
-                && ((facts.path.has_unconditional_render_use
-                    && !facts.path.has_parsed_map_layered_use)
+                && (facts.path.has_unconditional_render_use
                     || lowerable_guards.as_ref().is_some_and(Vec::is_empty));
             if path_is_unconditional {
                 // All predicates were the row's own structural range

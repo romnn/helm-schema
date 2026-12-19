@@ -2,11 +2,10 @@ use super::{
     AHashMap, ApproximationRole, BTreeMap, BTreeSet, ConditionalGuard, ConditionalOverlayEvidence,
     ContractRequirednessEvidence, ContractRequirementImplication, ContractUse,
     ContractValuePathFacts, Guard, GuardDnf, MetadataFieldKind, Predicate, ProviderSchemaUse,
-    RangeDomain, SourceUseFactSplit, ValueKind, ValuesPath, collapse_layered_truthy_gates,
-    extend_lowerable_predicate, hard_negation_paths, lowerable_conditional_guard_set,
-    lowerable_conditional_guard_subset, path_accumulator, path_contains_wildcard,
-    predicate_is_structural_ancestor_guard, predicate_to_guard, provider_schema_use,
-    range_guard_is_iteration_ancestor, ranged_member_parent,
+    RangeDomain, SourceUseFactSplit, ValueKind, ValuesPath, lowerable_conditional_guard_set,
+    path_accumulator, path_contains_wildcard, predicate_is_structural_ancestor_guard,
+    predicate_to_guard, provider_schema_use, range_guard_is_iteration_ancestor,
+    ranged_member_parent,
 };
 
 use super::conditional_overlays::{RowGuardEvidence, RowGuardQueries};
@@ -122,12 +121,9 @@ impl PathSchemaFactsAccumulator {
             is_partial_scalar_value_path,
             has_render_use: _,
             has_non_control_use,
-            has_unlayered_non_control_use,
             has_unconditional_render_use: _,
             has_self_guarded_render_use: _,
             all_render_uses_self_guarded: _,
-            has_merge_layered_use: _,
-            has_parsed_map_layered_use: _,
             all_render_uses_falsy_tolerant: _,
             has_self_range_guard_render_use: _,
             is_nullable,
@@ -143,7 +139,6 @@ impl PathSchemaFactsAccumulator {
             accepted_dependency_values_root_fragment;
         self.facts.is_partial_scalar_value_path |= is_partial_scalar_value_path;
         self.facts.has_non_control_use |= has_non_control_use;
-        self.facts.has_unlayered_non_control_use |= has_unlayered_non_control_use;
         self.facts.is_nullable |= is_nullable;
     }
 
@@ -309,31 +304,6 @@ pub(super) fn record_contract_use(
         {
             continue;
         }
-        // A merged sink's `with` gate marks the row with every layer's
-        // truthiness, but a layer's keys reach the render exactly when the
-        // LAYER itself is truthy: a sibling layer's marker would file this
-        // layer's typing under the wrong path's truthiness (the velero
-        // securityContext guard inversion), so those markers are dropped
-        // before lowering.
-        let predicates: Vec<Predicate> = if let Some(merge) = contract_use
-            .merge_layers
-            .as_ref()
-            .and_then(helm_schema_core::MergeProjection::ordered)
-        {
-            predicates
-                .into_iter()
-                .filter(|predicate| {
-                    !matches!(
-                        predicate.kind(),
-                        helm_schema_core::PredicateKind::Guard(Guard::Truthy { path } | Guard::With { path })
-                            if path != &source_path
-                                && merge.layers().iter().any(|layer| &layer.path == path)
-                    )
-                })
-                .collect()
-        } else {
-            predicates
-        };
         // Audited positive-evidence subsets replace their approximate
         // conjunct before recording. The first-iteration collection bound is
         // structural. Other CONTROL subsets apply where a source reaches a
@@ -647,88 +617,6 @@ pub(super) fn record_contract_use_conjunction(
                     guards
                 })
         });
-    // A merge layer's sink typing rides its OWN truthiness: whichever layer
-    // made the `with` gate truthy, this layer's keys render exactly when
-    // the layer itself is (its falsy states contribute nothing). The
-    // ORIGINAL decoded gates still scope the synthesized layer arms — a
-    // dormant render gate must silence them — so they travel on the
-    // provider use itself.
-    let merge_layered = contract_use
-        .merge_layers
-        .as_ref()
-        .and_then(helm_schema_core::MergeProjection::ordered)
-        .filter(|merge| merge.own_path_is(&contract_use.source_expr))
-        // Binding-carried layer facts reroute only when the merge involves
-        // a structural transform: there the member typing must scope to the
-        // states each layer actually supplies. Shadowed members stay open,
-        // nil-scrubbed members null-relax, and parsed-map layers type only
-        // mapping inputs.
-        // Ordinary binding-carried merges keep the pre-layered routing:
-        // their sibling dispatch arms (bitnami's `tplvalues.render` string
-        // lane) rely on the branch alternatives the rerouting suppresses.
-        .filter(|merge| !merge.via_binding() || merge.has_transformed_layer())
-        // Positive row conditions the ungated arm drops only widen its
-        // firing states within the render's own selection facts (the
-        // documented member-local-wildcard widening). A dropped HARD
-        // NEGATION is different: the row renders only while some OTHER
-        // candidate family is dormant, and an arm that fires regardless
-        // rejects states whose renders never consume this row (airflow's
-        // deprecated `securityContext` fallback behind a live
-        // `securityContexts.pod`). Rows whose unlowerable conditions
-        // negate foreign-family selections keep the pre-layered routing,
-        // whose ambient approximates abstain instead of narrowing.
-        .filter(|merge| {
-            lowerable_guards.is_some()
-                || predicates.iter().all(|predicate| {
-                    let mut guards = Vec::new();
-                    if extend_lowerable_predicate(predicate, &source_path, &mut guards, row_guards)
-                        .is_some()
-                    {
-                        return true;
-                    }
-                    let mut negated_paths = BTreeSet::new();
-                    hard_negation_paths(predicate, &mut negated_paths);
-                    negated_paths.iter().all(|path| {
-                        let path = helm_schema_core::ValuesPath::parse(path);
-                        merge.layers().iter().any(|layer| {
-                            path == layer.path
-                                || path.is_descendant_of(&layer.path)
-                                || layer.path.is_descendant_of(&path)
-                        })
-                    })
-                })
-        });
-    // The synthesized layer arms tolerate a PARTIAL gate: every lowered
-    // conjunct is an exact decode of one row condition, so a live render
-    // satisfies the subset and the arms still fire; dropped conjuncts only
-    // leave the arms firing in some dormant states (the documented
-    // member-local-wildcard widening, now shrunk to the genuinely
-    // unlowerable conjuncts). The full-set decode stays preferred so an
-    // exactly-decodable row keeps its complete gate. Either way the
-    // per-layer spellings of one MERGED read (the historic all-paths
-    // conjunction) must not gate conjunctively — the merged value is
-    // truthy when ANY layer supplies it, so the conjunction silences the
-    // arm on live renders (airflow's `workers.waitForMigrations.enabled`
-    // read of the celery-merged map, absent from the celery defaults).
-    let merge_outer_guards = merge_layered.map(|merge| {
-        let guards = lowerable_guards.clone().unwrap_or_else(|| {
-            lowerable_conditional_guard_subset(contract_use, predicates, row_guards)
-        });
-        collapse_layered_truthy_gates(guards, merge.layers().iter().map(|layer| &layer.path))
-    });
-    let lowerable_guards = merge_layered.map_or(lowerable_guards, |merge| {
-        let guard = match merge.own_transform() {
-            helm_schema_core::MergeLayerTransform::ParsedMap => ConditionalGuard::TypeIs {
-                path: contract_use.source_expr.clone(),
-                schema_type: "object".to_string(),
-            },
-            helm_schema_core::MergeLayerTransform::Identity
-            | helm_schema_core::MergeLayerTransform::NilScrubbed => ConditionalGuard::Truthy {
-                path: contract_use.source_expr.clone(),
-            },
-        };
-        Some(vec![guard])
-    });
     if ranged_member_parent(&source_expr).is_some()
         && (contract_use.validity.is_some()
             || predicates.iter().any(|predicate| {
@@ -869,9 +757,6 @@ pub(super) fn record_contract_use_conjunction(
                     | ValueKind::YamlSerialized
                     | ValueKind::TemplatedYamlSerialized
             ) && path_is_empty,
-            has_parsed_map_layered_use: merge_layered.is_some_and(|merge| {
-                merge.own_transform() == helm_schema_core::MergeLayerTransform::ParsedMap
-            }),
             is_partial_scalar_value_path: contract_use.kind == ValueKind::PartialScalar,
             is_nullable: !path_is_empty
                 || self_range_guarded
@@ -888,8 +773,7 @@ pub(super) fn record_contract_use_conjunction(
             // Merge operands and digest rows do not consume a falsy input at
             // this use. Textual placement alone does not prove that: strict
             // formatters such as `%s` still abort on empty maps and arrays.
-            let falsy_tolerant_use =
-                merge_layered.is_some() || contract_use.digest || contract_use.merge_operand;
+            let falsy_tolerant_use = contract_use.digest || contract_use.merge_operand;
             facts.record_render_use(
                 self_range_guarded,
                 Some(has_matching_self_guard),
@@ -919,7 +803,6 @@ pub(super) fn record_contract_use_conjunction(
         // not render the source value into the resource. Other pathless
         // kinds carry actual fragment/text output.
         facts.has_non_control_use = !path_is_empty || contract_use.kind != ValueKind::Scalar;
-        facts.has_unlayered_non_control_use = facts.has_non_control_use && merge_layered.is_none();
         let acc = path_accumulator(paths, &source_path);
         acc.requiredness.is_positive_header |= positive_header;
         // Serialized payloads retain the input preimage under every proved type partition.
@@ -984,62 +867,7 @@ pub(super) fn record_contract_use_conjunction(
             || structural_dispatch_arm
             || formatted_projection)
             .then(|| provider_schema_use(contract_use, self_range_guarded, source_null_tolerant))
-            .flatten()
-            // A row whose layer facts stay UN-rerouted (binding-carried,
-            // no structural transform involved) types through the ordinary
-            // branch/base lanes; its use must not also seed synthesized
-            // layer arms.
-            // Rows whose position mismatches their own path (member
-            // projections of a layered parent) keep the info — their
-            // synthesized member arms are exactly round 18's ungated lanes.
-            .map(|mut provider_use| {
-                let keeps_layer_arms = provider_use
-                    .merge_layers
-                    .as_ref()
-                    .and_then(helm_schema_core::MergeProjection::ordered)
-                    .is_some_and(|merge| !merge.via_binding() || merge.has_transformed_layer());
-                if !keeps_layer_arms {
-                    provider_use.merge_layers = None;
-                }
-                provider_use
-            });
-        // A merge layer's provider typing is synthesized by the generator
-        // from the path-level use: the preferred layer becomes a whole-
-        // payload arm under its own truthiness, and a SHADOWED layer
-        // becomes per-key arms scoped to keys the earlier layers lack.
-        // Neither shape fits the branch/base lanes here.
-        let (branch_provider_use, merge_layer_provider_use) = if merge_layered.is_some() {
-            (None, provider_use)
-        } else {
-            (provider_use, None)
-        };
-        let layer_arms_carry_sink_typing = merge_layer_provider_use.is_some();
-        if let Some(mut layered) = merge_layer_provider_use {
-            // Decoded render gates scope the synthesized layer arms — a
-            // dormant gate must silence them (KPS's `defaultRules.create:
-            // false`, airflow's empty worker-set range). Conjuncts that
-            // cannot lower (member-local wildcard conditions on airflow's
-            // per-set rows) drop from the gate individually, keeping the
-            // arms live wherever the render is; their exact encoding is
-            // the F80 existential member-guard residual.
-            layered.outer_guards = merge_outer_guards.unwrap_or_default();
-            acc.facts.facts.has_merge_layered_use = true;
-            acc.facts.record_provider_schema_use(layered);
-        }
-        // The sink's metadata field kind is layer-scoped the same way: a
-        // shadowed layer's member reaches the rendered map only where the
-        // earlier layers leave it visible, so the string-map typing rides
-        // the synthesized layer arms, never the base lanes (KPS's
-        // group-level rule annotations beneath the per-alert layer).
-        // Suppression presupposes the synthesized arms exist: a layered row
-        // whose resource never resolved has no provider use to carry the
-        // typing (minio's ternary-kinded workload), so its string-map kind
-        // keeps typing the base lanes as an unlayered row would.
-        let metadata_field_kind = if merge_layered.is_some() && layer_arms_carry_sink_typing {
-            None
-        } else {
-            metadata_field_kind
-        };
+            .flatten();
         // A structural dispatch arm splits its facts: the PATH keeps only the
         // dispatch tolerance (the arm must not hard-type the whole domain its
         // partition merely selects from), while the BRANCH keeps the real
@@ -1062,24 +890,16 @@ pub(super) fn record_contract_use_conjunction(
         } else {
             (facts, facts)
         };
-        if layer_arms_carry_sink_typing {
-            // The self-selection guard routes merge arms; it is not an
-            // independent sink branch whose declared default may be typed.
-            acc.referenced = true;
-            acc.facts.record_facts(path_facts);
-            acc.facts.record_nullable_observation(source_null_tolerant);
-        } else {
-            acc.record_source_use(
-                &SourceUseFactSplit {
-                    path: path_facts,
-                    branch: branch_facts,
-                },
-                source_null_tolerant,
-                lowerable_guards,
-                branch_provider_use,
-                metadata_field_kind,
-            );
-        }
+        acc.record_source_use(
+            &SourceUseFactSplit {
+                path: path_facts,
+                branch: branch_facts,
+            },
+            source_null_tolerant,
+            lowerable_guards,
+            provider_use,
+            metadata_field_kind,
+        );
     }
 
     for predicate in predicates {

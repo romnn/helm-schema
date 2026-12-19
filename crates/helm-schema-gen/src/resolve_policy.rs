@@ -153,7 +153,6 @@ impl ValuePathSchemaFacts {
     fn empty_map_placeholder_has_structural_object_use(self, provider_schema: &Value) -> bool {
         self.values_yaml.is_empty_map
             && !self.contract.used_as_serialized
-            && !self.contract.has_parsed_map_layered_use
             && (self.contract.has_self_range_guard_render_use
                 || self.contract.used_as_yaml_serialized
                 || (schema_allows_type(provider_schema, "object")
@@ -719,22 +718,7 @@ impl ResolvePolicy {
             rules.push(PolicyRule::ExplicitNullUnconstrained);
             empty_schema()
         } else if facts.empty_map_placeholder_has_structural_object_use(&merged) {
-            rules.push(PolicyRule::EmptyMapPlaceholder {
-                merge_layered_open_map: facts.contract.has_merge_layered_use,
-            });
-            // A merge-layered render proves any user-supplied map renders
-            // here — its member typing rides the synthesized layer arms —
-            // so the declared `{}` keeps an open-map lane, and the layer's
-            // SYNTHETIC self-truthiness guard must not pin the exact
-            // off-state against the other (templated-string) evidence.
-            let merged = if facts.contract.has_merge_layered_use {
-                crate::merge::union_schema_list(vec![
-                    merged,
-                    serde_json::json!({ "additionalProperties": {}, "type": "object" }),
-                ])
-            } else {
-                merged
-            };
+            rules.push(PolicyRule::EmptyMapPlaceholder);
             merge_explicit_empty_placeholder(
                 merged,
                 facts.values_yaml.is_empty_map,
@@ -746,8 +730,7 @@ impl ResolvePolicy {
                 // off-state (cluster-autoscaler `extraEnvConfigMaps`).
                 facts.contract.has_structured_item_descendants,
                 facts.contract.has_render_use
-                    && facts.contract.all_render_uses_self_guarded.holds()
-                    && !facts.contract.has_merge_layered_use,
+                    && facts.contract.all_render_uses_self_guarded.holds(),
                 facts.contract.used_as_fragment,
             )
         } else if facts.contract.used_as_serialized

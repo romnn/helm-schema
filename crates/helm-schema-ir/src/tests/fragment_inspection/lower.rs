@@ -149,9 +149,9 @@ pub(crate) fn lower_serialized_payload(
         text_preimage: _,
         split_segment: _,
         omitted_members,
-        member_selection,
+        merged,
     } = payload;
-    if member_selection.is_some() {
+    if merged.is_some() {
         return Guarded { arms: Vec::new() };
     }
     Guarded {
