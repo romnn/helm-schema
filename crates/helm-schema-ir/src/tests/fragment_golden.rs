@@ -205,9 +205,11 @@ fn shared_container_advances_through_wide_control_chain() -> eyre::Result<()> {
                       scalar [text{{"fixed"}}]
     "#, guards.join(" && ")};
     for index in 0..128 {
-        writeln!(expected, r#"          key "child{index}":"#)?;
-        writeln!(expected, "            when always:")?;
-        writeln!(expected, r#"              scalar [text{{"fixed"}}]"#)?;
+        writedoc! {expected, r#"
+            {pad}key "child{index}":
+            {pad}  when always:
+            {pad}    scalar [text{{"fixed"}}]
+        "#, pad = " ".repeat(10)}?;
     }
     expected.push_str("reads:\n");
     for index in 0..64 {
@@ -900,12 +902,14 @@ fn adjacent_embedded_controls_use_independent_crossing_sets() -> eyre::Result<()
             {{{{- else }}}}
             {{{{- end }}}}
         "}?;
-        writeln!(expected, r#"          key "item{index}":"#)?;
-        writeln!(expected, "            when truthy(g{index}):")?;
-        writeln!(expected, "              mapping:")?;
-        writeln!(expected, r#"                key "leaf{index}":"#)?;
-        writeln!(expected, "                  when always:")?;
-        writeln!(expected, r#"                    scalar [text{{"fixed"}}]"#)?;
+        writedoc! {expected, r#"
+            {pad}key "item{index}":
+            {pad}  when truthy(g{index}):
+            {pad}    mapping:
+            {pad}      key "leaf{index}":
+            {pad}        when always:
+            {pad}          scalar [text{{"fixed"}}]
+        "#, pad = " ".repeat(10)}?;
         writeln!(reads, "  g{index} [truthy(g{index})]")?;
     }
     expected.push_str(&reads);

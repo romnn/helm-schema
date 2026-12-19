@@ -752,12 +752,11 @@ fn navigated_hosts_must_exist_in_the_coalesced_document() {
 /// Ten independently gated reads of one host.
 fn gated_host_reads() -> String {
     (1..=10)
-        .flat_map(|index| {
-            [
-                format!("  {{{{- if .Values.g{index} }}}}"),
-                format!("  g{index}: {{{{ .Values.host.leaf | quote }}}}"),
-                "  {{- end }}".to_owned(),
-            ]
+        .map(|index| {
+            formatdoc! {"
+                {pad}{{{{- if .Values.g{index} }}}}
+                {pad}g{index}: {{{{ .Values.host.leaf | quote }}}}
+                {pad}{{{{- end }}}}", pad = "  "}
         })
         .collect::<Vec<_>>()
         .join("\n")

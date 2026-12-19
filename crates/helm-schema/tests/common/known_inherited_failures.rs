@@ -10,7 +10,6 @@ use super::HelmAdjudicationCoverage;
 use super::known_false_acceptances::{
     Baseline, ContextSelector, ContextTransport, Probe, Rejection,
 };
-use test_util::prelude::sim_assert_eq;
 
 pub(crate) enum FailureSelector {
     Context(ContextSelector),
@@ -118,7 +117,10 @@ pub(crate) fn lint_diagnostics_sha256(evidence: &std::path::Path) -> eyre::Resul
                 directory.join(format!("lint-{stage}.stderr")),
             )?);
             let class = classify_lint(code, &log);
-            assert!(
+            // Invalid saved evidence is an error `validate_inherited_failures` returns, which
+            // tests expect.
+            // ast-grep-ignore: no-eyre-ensure-in-test-files
+            eyre::ensure!(
                 !matches!(class, LintClassification::Unresolved(_)),
                 "unresolved inherited lint evidence: {class:?}"
             );
@@ -175,7 +177,10 @@ fn schema_diagnostics(
         if depth < indent {
             break;
         }
-        sim_assert_eq!(have: depth, want: indent, "invalid lint diagnostic indentation");
+        // Invalid saved evidence is an error `validate_inherited_failures` returns, which
+        // tests expect.
+        // ast-grep-ignore: no-eyre-ensure-in-test-files
+        eyre::ensure!(depth == indent, "invalid lint diagnostic indentation");
         let line = lines.next().ok_or_eyre("missing lint diagnostic")?;
         let mut children = Vec::new();
         if let Some(next) = lines.peek() {
@@ -224,7 +229,10 @@ fn normalize_lint_errors(
             for diagnostic in schema_diagnostics(&mut segment, indent)? {
                 diagnostic.append_lines(&mut output);
             }
-            assert!(segment.peek().is_none(), "unparsed schema diagnostics");
+            // Invalid saved evidence is an error `validate_inherited_failures` returns, which
+            // tests expect.
+            // ast-grep-ignore: no-eyre-ensure-in-test-files
+            eyre::ensure!(segment.peek().is_none(), "unparsed schema diagnostics");
         } else {
             output.push(line);
         }

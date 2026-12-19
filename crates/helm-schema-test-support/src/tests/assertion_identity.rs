@@ -48,9 +48,20 @@ fn execution_failure_check_descends_into_aggregate_and_property_name_errors() ->
     // The validator reports an unfinished match only when the verdict depends on its outcome:
     // with two other branches valid, `oneOf` fails whatever the pattern does.
     let decided = json!({"oneOf": [pattern, {"type": "string"}, {"minLength": 1}]});
-    for error in jsonschema::validator_for(&decided)?.iter_errors(&json!(text)) {
-        verify_execution(&error)?;
-    }
+    let decided = jsonschema::validator_for(&decided)?;
+    let instance = json!(text);
+    let errors: Vec<_> = decided.iter_errors(&instance).collect();
+    let [error] = errors.as_slice() else {
+        panic!("expected one oneOf error: {errors:?}");
+    };
+    assert!(
+        matches!(
+            error.kind(),
+            jsonschema::error::ValidationErrorKind::OneOfMultipleValid { .. }
+        ),
+        "{error:?}"
+    );
+    verify_execution(error)?;
     Ok(())
 }
 
