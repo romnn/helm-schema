@@ -119,8 +119,8 @@ fn kubernetes_cases() -> Vec<Case> {
     vec![
         Case {
             version: K8S_VERSION,
-            resource: ResourceRef::concrete("v1".to_string(), "Con\"fig".to_string()),
-            entry: "default/v1.29.0-standalone-strict/con\"fig-v1.json",
+            resource: ResourceRef::concrete("v1".to_string(), r#"Con"fig"#.to_string()),
+            entry: r#"default/v1.29.0-standalone-strict/con"fig-v1.json"#,
             reason: r#"component "con\"fig-v1.json" contains '"', outside the portable set [a-z0-9._-]"#,
         },
         Case {
@@ -188,7 +188,7 @@ fn kubernetes_cache_skips_non_portable_names_and_continues_as_a_miss() -> eyre::
 
 #[test]
 fn crd_catalog_cache_skips_non_portable_names_and_continues_as_a_miss() -> eyre::Result<()> {
-    let resource = ResourceRef::concrete("example.com/v1".to_string(), "Wid\"get".to_string());
+    let resource = ResourceRef::concrete("example.com/v1".to_string(), r#"Wid"get"#.to_string());
     let twin_resource = ResourceRef::concrete("example.com/v1".to_string(), "Widget".to_string());
     for response in [
         MockResponse::Body(schema_body().to_string().into_bytes()),
@@ -213,7 +213,7 @@ fn crd_catalog_cache_skips_non_portable_names_and_continues_as_a_miss() -> eyre:
         let want_diagnostics = match response {
             MockResponse::Body(_) => vec![skipped(
                 cache.path(),
-                "default/example.com/wid\"get_v1.json",
+                r#"default/example.com/wid"get_v1.json"#,
                 r#"component "wid\"get_v1.json" contains '"', outside the portable set [a-z0-9._-]"#,
             )],
             MockResponse::NotFound | MockResponse::Transport(_) | MockResponse::NetworkDisabled => {
@@ -232,7 +232,7 @@ fn crd_catalog_cache_skips_non_portable_names_and_continues_as_a_miss() -> eyre:
 fn skipped_cache_write_renders_as_a_warning() {
     let diagnostic = skipped(
         Path::new("/cache"),
-        "default/v1.29.0-standalone-strict/con\"fig-v1.json",
+        r#"default/v1.29.0-standalone-strict/con"fig-v1.json"#,
         r#"component "con\"fig-v1.json" contains '"', outside the portable set [a-z0-9._-]"#,
     );
 

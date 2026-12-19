@@ -37,11 +37,21 @@ fn tree_sitter_yaml_parses_on_the_workspace_runtime() -> eyre::Result<()> {
 #[test]
 fn grammar_scalar_kinds_follow_yaml_1_2_not_helm() -> eyre::Result<()> {
     sim_assert_eq!(
-        have: sexp("y: y\nyes: yes\non: on\noctal: 010\n")?,
+        have: sexp(indoc! {"
+            y: y
+            yes: yes
+            on: on
+            octal: 010
+        "})?,
         want: "(stream (document (block_node (block_mapping (block_mapping_pair key: (flow_node (plain_scalar (string_scalar))) value: (flow_node (plain_scalar (string_scalar)))) (block_mapping_pair key: (flow_node (plain_scalar (string_scalar))) value: (flow_node (plain_scalar (string_scalar)))) (block_mapping_pair key: (flow_node (plain_scalar (string_scalar))) value: (flow_node (plain_scalar (string_scalar)))) (block_mapping_pair key: (flow_node (plain_scalar (string_scalar))) value: (flow_node (plain_scalar (integer_scalar))))))))"
     );
     sim_assert_eq!(
-        have: sexp("s: !!str 1\nb: &x {c: 1}\nd:\n  <<: *x\n")?,
+        have: sexp(indoc! {"
+            s: !!str 1
+            b: &x {c: 1}
+            d:
+              <<: *x
+        "})?,
         want: "(stream (document (block_node (block_mapping (block_mapping_pair key: (flow_node (plain_scalar (string_scalar))) value: (flow_node (tag) (plain_scalar (integer_scalar)))) (block_mapping_pair key: (flow_node (plain_scalar (string_scalar))) value: (flow_node (anchor (anchor_name)) (flow_mapping (flow_pair key: (flow_node (plain_scalar (string_scalar))) value: (flow_node (plain_scalar (integer_scalar))))))) (block_mapping_pair key: (flow_node (plain_scalar (string_scalar))) value: (block_node (block_mapping (block_mapping_pair key: (flow_node (plain_scalar (string_scalar))) value: (flow_node (alias (alias_name)))))))))))"
     );
     Ok(())
@@ -473,18 +483,28 @@ fn possibly_empty_output_must_preserve_structure() -> eyre::Result<()> {
 #[test]
 fn tags_aliases_and_parse_errors_are_uncertain() -> eyre::Result<()> {
     sim_assert_eq!(
-        have: layouts("a: !!str 1\nb: &x {c: 1}\nd: *x\n", &UnknownShapes)?,
+        have: layouts(indoc! {"
+            a: !!str 1
+            b: &x {c: 1}
+            d: *x
+        "}, &UnknownShapes)?,
         want: indoc! {r#"
             arm [p0] "a: !!str 1\nb: &x {c: 1}\nd: *x\n"
               uncertain TagOrAlias
         "#}
     );
-    sim_assert_eq!(have: layouts("a: [1,\nb: 2\n", &UnknownShapes)?, want: indoc! {r#"
+    sim_assert_eq!(have: layouts(indoc! {"
+        a: [1,
+        b: 2
+    "}, &UnknownShapes)?, want: indoc! {r#"
         arm [p0] "a: [1,\nb: 2\n"
           uncertain Parse
     "#});
     // A tagged block scalar abstains like a tagged plain one.
-    sim_assert_eq!(have: layouts("a: !!str |-\n  1\n", &UnknownShapes)?, want: indoc! {r#"
+    sim_assert_eq!(have: layouts(indoc! {"
+        a: !!str |-
+          1
+    "}, &UnknownShapes)?, want: indoc! {r#"
         arm [p0] "a: !!str |-\n  1\n"
           uncertain TagOrAlias
     "#});

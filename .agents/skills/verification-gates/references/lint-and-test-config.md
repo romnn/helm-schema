@@ -66,23 +66,24 @@ Since `disallowed_macros` is a clippy `style` lint and the workspace denies `cli
 - Changing the matrix itself is a design task (the `cargo-fc-matrix-design` skill, if available),
   not a gate fix.
 
-## ast-grep (`task lint:ast-grep`, also run by `lint`, `lint:fc`, `lint:fix`)
+## ast-grep (`task lint:ast`, also run by `lint`, `lint:fc`, `lint:fix`)
 
-`ast-grep test --config sgconfig.yaml --skip-snapshot-tests` (rule unit tests in
-`.ast-grep/tests/`; `sim-assert-needs-labels` has none), then `ast-grep scan`. All rules are
-`severity: warning`: findings print, exit stays 0.
+`ast-grep test --skip-snapshot-tests` (rule unit tests in `.ast-grep/tests/`), then
+`ast-grep scan`. The scan loads the shared `rust` rule pack from `.ast-grep/shared/` (indoc and
+formatdoc for multiline strings, raw strings for escaped quotes, lowercase error messages, and
+more; each rule's `note` says why) and this repo's own rules from `.ast-grep/rules/`:
 
-| Rule | Flags | Not flagged (built-in escape hatches) |
-|---|---|---|
-| `multiline-string-use-indoc` | string/raw-string literal containing a real newline | literals inside any macro token tree (`indoc!{…}`, `json!`, `println!`, …), attributes (`#[doc = …]`), match patterns, `if let`/`let … else` patterns; trailing-backslash continuations (no newline in the value) |
-| `escaped-newline-string-use-indoc` | literal with a `\n` escape that is not only the final character | byte strings (`b"…"`), same macro/attribute/pattern contexts, a single trailing `\n`, escaped backslash `\\n` |
-| `multiline-format-use-formatdoc` | `format!`/`std::format!` whose format literal contains a real newline | — use `formatdoc!` |
-| `sim-assert-needs-labels` | `sim_assert_eq!` without a leading `label:` argument | — write `sim_assert_eq!(have: a, want: b)` |
+| Rule | Flags |
+|---|---|
+| `sim-assert-needs-labels` | `sim_assert_eq!` without a leading `label:` argument; write `sim_assert_eq!(have: a, want: b)` |
+| `test-scratch-not-system-temp` | `std::env::temp_dir` in test code; use `test_util::scratch::ScratchDir` |
 
-AGENTS.md "Multiline Rust strings" says when a direct literal is required (attributes, patterns,
-`$literal` macro arguments); the rule exclusions mirror it. ast-grep also honors a
-`// ast-grep-ignore: <rule-id>` comment on the preceding line, but the repo currently has none;
-prefer restructuring the literal, and justify any suppression like a lint suppression.
+Rules of `error` severity fail the scan; `warning` and `hint` findings print and exit 0, but every
+finding is fixed. `.ast-grep/shared/` is a committed copy that mise's postinstall hook writes from
+the release `mise.lock` pins; never edit it by hand. `task ast-grep:shared:check` (run by the CI
+lint job) fails when the copy differs from that release. A single finding is suppressed with an
+`// ast-grep-ignore: <rule-id>` comment, its reason on the line above, only where the fix would
+change what the code does.
 
 ## typos (`task typos`, alias `spellcheck`; CI job `spellcheck`)
 

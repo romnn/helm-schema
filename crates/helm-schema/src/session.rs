@@ -1,6 +1,7 @@
+use parking_lot::Mutex;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use helm_schema_core::{
     ConditionalGuard, ContractSchemaSignals, ContractUse, ContractValuePathFacts, MetadataFieldKind,
@@ -180,7 +181,9 @@ pub(crate) struct InitializingPhases(Mutex<HashMap<std::thread::ThreadId, Vec<Se
 
 impl InitializingPhases {
     fn check(&self, requested: SessionPhase) -> EngineResult<()> {
-        let initializing = lock(&self.0)
+        let initializing = self
+            .0
+            .lock()
             .get(&std::thread::current().id())
             .and_then(|phases| phases.last().copied());
         match initializing {
@@ -195,7 +198,8 @@ impl InitializingPhases {
     }
 
     fn enter(&self, phase: SessionPhase) -> InitializingPhase<'_> {
-        lock(&self.0)
+        self.0
+            .lock()
             .entry(std::thread::current().id())
             .or_default()
             .push(phase);
@@ -209,7 +213,7 @@ struct InitializingPhase<'a>(&'a InitializingPhases);
 
 impl Drop for InitializingPhase<'_> {
     fn drop(&mut self) {
-        let mut phases = lock(&self.0.0);
+        let mut phases = self.0.0.lock();
         let thread = std::thread::current().id();
         if let Some(stack) = phases.get_mut(&thread) {
             stack.pop();
@@ -243,7 +247,7 @@ impl<T> SessionCache<T> {
         init: impl FnOnce() -> EngineResult<T>,
     ) -> EngineResult<Arc<T>> {
         initializing.check(self.phase)?;
-        let mut guard = lock(&self.value);
+        let mut guard = self.value.lock();
         if let Some(value) = guard.as_ref() {
             return Ok(Arc::clone(value));
         }
@@ -255,12 +259,6 @@ impl<T> SessionCache<T> {
         *guard = Some(Arc::clone(&value));
         Ok(value)
     }
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 impl AnalysisSession {

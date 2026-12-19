@@ -339,6 +339,9 @@ impl Overrides {
                     .wrap_err_with(|| format!("read {}", path.display()))?;
                 let values: Value = serde_yaml::from_str(&source)
                     .wrap_err_with(|| format!("parse {}", path.display()))?;
+                // The registration check records this error as a problem, so it stays a
+                // returned error.
+                // ast-grep-ignore: no-eyre-ensure-in-test-files
                 eyre::ensure!(values.is_object(), "{} is not a map", path.display());
                 Ok(values)
             }
@@ -886,7 +889,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
             kubernetes_version: "1.29.0",
             overrides: Overrides::ValuesFile("F9/cilium-extra-config-string.yaml"),
             oracle: OracleExpectation::Aborts {
-                diagnostic: "Error: template: cilium/templates/validate.yaml:165:9: executing \"cilium/templates/validate.yaml\" at <index .Values.extraConfig \"allow-unsafe-policy-skb-usage\">: error calling index: cannot index slice/array with type string",
+                diagnostic: r#"Error: template: cilium/templates/validate.yaml:165:9: executing "cilium/templates/validate.yaml" at <index .Values.extraConfig "allow-unsafe-policy-skb-usage">: error calling index: cannot index slice/array with type string"#,
             },
             schema: SchemaExpectation::KnownFalseAcceptance,
             adjudicated: "7c6bac5f9751aabf",
@@ -1155,7 +1158,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 kubernetes_version: "1.29.0",
                 overrides: Overrides::ValuesFile("F19/nats-config-leafnodes-null.yaml"),
                 oracle: OracleExpectation::Aborts {
-                    diagnostic: "Error: template: nats/templates/stateful-set.yaml:3:4 … gotpl:8:47: executing \"gotpl\" at <$configProtocol.enabled>: can't evaluate field enabled in type string",
+                    diagnostic: r#"Error: template: nats/templates/stateful-set.yaml:3:4 … gotpl:8:47: executing "gotpl" at <$configProtocol.enabled>: can't evaluate field enabled in type string"#,
                 },
                 schema: SchemaExpectation::KnownFalseAcceptance,
                 adjudicated: "df632397293ca7fc",
@@ -1166,7 +1169,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 kubernetes_version: "1.29.0",
                 overrides: Overrides::ValuesFile("F19/nats-config-monitor-null.yaml"),
                 oracle: OracleExpectation::Aborts {
-                    diagnostic: "Error: template: nats/templates/stateful-set.yaml:3:4 … gotpl:8:47: executing \"gotpl\" at <$configProtocol.enabled>: can't evaluate field enabled in type string",
+                    diagnostic: r#"Error: template: nats/templates/stateful-set.yaml:3:4 … gotpl:8:47: executing "gotpl" at <$configProtocol.enabled>: can't evaluate field enabled in type string"#,
                 },
                 schema: SchemaExpectation::KnownFalseAcceptance,
                 adjudicated: "57cc6076898993ad",
@@ -1177,7 +1180,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 kubernetes_version: "1.29.0",
                 overrides: Overrides::ValuesFile("F19/nats-container-ports-nats-null.yaml"),
                 oracle: OracleExpectation::Aborts {
-                    diagnostic: "Error: template: nats/templates/stateful-set.yaml:3:4 … gotpl:9:72: executing \"gotpl\" at <$containerPort>: wrong type for value; expected map[string]interface {}; got string",
+                    diagnostic: r#"Error: template: nats/templates/stateful-set.yaml:3:4 … gotpl:9:72: executing "gotpl" at <$containerPort>: wrong type for value; expected map[string]interface {}; got string"#,
                 },
                 schema: SchemaExpectation::KnownFalseAcceptance,
                 adjudicated: "d3c80034c4461046",
@@ -1395,7 +1398,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 kubernetes_version: "1.29.0",
                 overrides: Overrides::ValuesFile("F28/consul-datadog-otlp-protocol-bogus.yaml"),
                 oracle: OracleExpectation::Aborts {
-                    diagnostic: "Error: execution error at (consul/templates/_helpers.tpl:627:2): Valid values for global.metrics.datadog.otlp.protocol must be one of either \"http\" or \"grpc\".",
+                    diagnostic: r#"Error: execution error at (consul/templates/_helpers.tpl:627:2): Valid values for global.metrics.datadog.otlp.protocol must be one of either "http" or "grpc"."#,
                 },
                 schema: SchemaExpectation::KnownFalseAcceptance,
                 adjudicated: "5bcb8f8a71939484",
@@ -1559,7 +1562,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 kubernetes_version: "1.29.0",
                 overrides: Overrides::ValuesFile("F33/falco-falco-plugins-null.yaml"),
                 oracle: OracleExpectation::Aborts {
-                    diagnostic: "Error: template: falco/templates/falcoctl-configmap.yaml:12:8: executing \"falco/templates/falcoctl-configmap.yaml\" at <include \"falco.containerPlugin\" .>: error calling include: template: falco/templates/_helpers.tpl:435:17: executing \"falco.containerPlugin\" at <append .Values.falco.plugins $pluginConfig>: error calling append: runtime error: invalid memory address or nil pointer dereference",
+                    diagnostic: r#"Error: template: falco/templates/falcoctl-configmap.yaml:12:8: executing "falco/templates/falcoctl-configmap.yaml" at <include "falco.containerPlugin" .>: error calling include: template: falco/templates/_helpers.tpl:435:17: executing "falco.containerPlugin" at <append .Values.falco.plugins $pluginConfig>: error calling append: runtime error: invalid memory address or nil pointer dereference"#,
                 },
                 schema: SchemaExpectation::KnownFalseAcceptance,
                 adjudicated: "a0a91f9cb8ff96fc",
@@ -2169,7 +2172,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                     },
                 ]),
                 oracle: OracleExpectation::Aborts {
-                    diagnostic: "Error: template: promtail/templates/networkpolicy.yaml:59:13: executing \"promtail/templates/networkpolicy.yaml\" at <len .Values.networkPolicy.k8sApi.cidrs>: error calling len: len of type int64",
+                    diagnostic: r#"Error: template: promtail/templates/networkpolicy.yaml:59:13: executing "promtail/templates/networkpolicy.yaml" at <len .Values.networkPolicy.k8sApi.cidrs>: error calling len: len of type int64"#,
                 },
                 schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "b8370fcf212fb354",
@@ -2189,7 +2192,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                     },
                 ]),
                 oracle: OracleExpectation::Aborts {
-                    diagnostic: "Error: template: promtail/templates/networkpolicy.yaml:59:13: executing \"promtail/templates/networkpolicy.yaml\" at <len .Values.networkPolicy.k8sApi.cidrs>: error calling len: len of type bool",
+                    diagnostic: r#"Error: template: promtail/templates/networkpolicy.yaml:59:13: executing "promtail/templates/networkpolicy.yaml" at <len .Values.networkPolicy.k8sApi.cidrs>: error calling len: len of type bool"#,
                 },
                 schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "30089c54688ba952", // spellcheck:ignore-line
@@ -2220,7 +2223,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 kubernetes_version: "1.29.0",
                 overrides: Overrides::ValuesFile("F54/promtail-values-cidrs-null.yaml"),
                 oracle: OracleExpectation::Aborts {
-                    diagnostic: "Error: template: promtail/templates/networkpolicy.yaml:59:13: executing \"promtail/templates/networkpolicy.yaml\" at <len .Values.networkPolicy.k8sApi.cidrs>: error calling len: len of nil pointer",
+                    diagnostic: r#"Error: template: promtail/templates/networkpolicy.yaml:59:13: executing "promtail/templates/networkpolicy.yaml" at <len .Values.networkPolicy.k8sApi.cidrs>: error calling len: len of nil pointer"#,
                 },
                 schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "ca54e909aa3ea830",
@@ -2548,7 +2551,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
         }],
         size_obligations: &[],
         unfrozen: &[
-            "milvus `ingress.tls: [\"a\"]` is rejected only by the D3 arms that reject the milvus defaults, and oncall's fixture is refused by Helm under Go regexp; no unmasked witness exists in the corpus.",
+            r#"milvus `ingress.tls: ["a"]` is rejected only by the D3 arms that reject the milvus defaults, and oncall's fixture is refused by Helm under Go regexp; no unmasked witness exists in the corpus."#,
         ],
     },
     FamilyWitnesses {

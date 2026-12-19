@@ -21,6 +21,7 @@ use crate::helm::adjudication::PinnedHelmChart;
 use crate::helm::invocation::HelmRunner;
 use crate::registry::BUNDLE_K8S_VERSION;
 use crate::source_digest::sha256_hex;
+use indoc::formatdoc;
 
 /// The suite's directory under the workspace `testdata/`.
 pub const SUITE_DIR: &str = "w1-admission";
@@ -589,8 +590,9 @@ pub fn record_helm_coalesced(
     let roster = suite.roster_mismatches();
     eyre::ensure!(
         roster.is_empty(),
-        "the cells differ from roster.tsv:\n{}",
-        roster.join("\n")
+        formatdoc! {"
+            the cells differ from roster.tsv:
+            {}", roster.join("\n")}
     );
     let runner: &'static HelmRunner = Box::leak(Box::new(HelmRunner::with_program_within(
         &scratch.join("helm"),
@@ -710,8 +712,9 @@ pub fn refresh(root: &Path, matrices: &[PathBuf]) -> eyre::Result<()> {
     );
     eyre::ensure!(
         refusals.is_empty(),
-        "refusing to re-record:\n{}",
-        refusals.join("\n")
+        formatdoc! {"
+            refusing to re-record:
+            {}", refusals.join("\n")}
     );
     // Written only once every cell was measured and admitted, so a refusal changes nothing.
     for (path, out) in rewritten {

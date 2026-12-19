@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use color_eyre::eyre::{self, WrapErr as _};
+use indoc::formatdoc;
 use serde_json::Value;
 use test_util::scratch::ScratchDir;
 
@@ -161,10 +162,10 @@ fn run_helm_command(mut command: Command, label: &str) -> eyre::Result<()> {
     if output.status.success() {
         return Ok(());
     }
-    Err(eyre::Report::msg(format!(
-        "{label} failed with status {}:\nstdout:\n{}\nstderr:\n{}",
-        output.status,
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr),
-    )))
+    Err(eyre::Report::msg(formatdoc! {"
+        {label} failed with status {}:
+        stdout:
+        {}
+        stderr:
+        {}", output.status, String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr)}))
 }

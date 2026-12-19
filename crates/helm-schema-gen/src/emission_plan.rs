@@ -551,37 +551,38 @@ impl LoweredEmissionPlan {
     pub(crate) fn insert_shared_definitions(
         mut materialized: MaterializedTree,
     ) -> MaterializedTree {
-        let truthy_span = tracing::info_span!("helm_truthy_scan").entered();
-        if value_references_helm_truthy(&materialized.schema)
-            || materialized
-                .provider_definitions
-                .values()
-                .any(value_references_helm_truthy)
         {
-            materialized.provider_definitions.insert(
-                HELM_TRUTHY_DEFINITION_NAME.to_string(),
-                helm_truthy_definition_schema(),
-            );
-        }
-        for style in [
-            helm_schema_core::QuotedScalarStyle::Double,
-            helm_schema_core::QuotedScalarStyle::Single,
-        ] {
-            if crate::quoted_serialization::value_references(&materialized.schema, style)
+            let _span = tracing::info_span!("helm_truthy_scan").entered();
+            if value_references_helm_truthy(&materialized.schema)
                 || materialized
                     .provider_definitions
                     .values()
-                    .any(|definition| {
-                        crate::quoted_serialization::value_references(definition, style)
-                    })
+                    .any(value_references_helm_truthy)
             {
                 materialized.provider_definitions.insert(
-                    crate::quoted_serialization::definition_name(style).to_string(),
-                    crate::quoted_serialization::definition_schema(style),
+                    HELM_TRUTHY_DEFINITION_NAME.to_string(),
+                    helm_truthy_definition_schema(),
                 );
             }
+            for style in [
+                helm_schema_core::QuotedScalarStyle::Double,
+                helm_schema_core::QuotedScalarStyle::Single,
+            ] {
+                if crate::quoted_serialization::value_references(&materialized.schema, style)
+                    || materialized
+                        .provider_definitions
+                        .values()
+                        .any(|definition| {
+                            crate::quoted_serialization::value_references(definition, style)
+                        })
+                {
+                    materialized.provider_definitions.insert(
+                        crate::quoted_serialization::definition_name(style).to_string(),
+                        crate::quoted_serialization::definition_schema(style),
+                    );
+                }
+            }
         }
-        drop(truthy_span);
         insert_definitions_into_root(
             &mut materialized.schema,
             std::mem::take(&mut materialized.provider_definitions),
@@ -756,7 +757,7 @@ fn materialize_base_document(
     let mut document = SchemaDocument::new_root_object(authoring_policy.root);
     let mut insertion_abstentions = 0;
     let mut base_owners = BTreeMap::new();
-    let base_span = tracing::info_span!("base_path_insertion").entered();
+    let _span = tracing::info_span!("base_path_insertion").entered();
     for resolved_path in resolved_paths {
         let decision = classify_base(
             resolved_path,
@@ -805,7 +806,6 @@ fn materialize_base_document(
             &materialized_member_schema,
         );
     }
-    drop(base_span);
     (document, insertion_abstentions, base_owners)
 }
 

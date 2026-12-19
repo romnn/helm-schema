@@ -117,6 +117,9 @@ pub(crate) fn lint_diagnostics_sha256(evidence: &std::path::Path) -> eyre::Resul
                 directory.join(format!("lint-{stage}.stderr")),
             )?);
             let class = classify_lint(code, &log);
+            // Invalid saved evidence is an error `validate_inherited_failures` returns, which
+            // tests expect.
+            // ast-grep-ignore: no-eyre-ensure-in-test-files
             eyre::ensure!(
                 !matches!(class, LintClassification::Unresolved(_)),
                 "unresolved inherited lint evidence: {class:?}"
@@ -174,6 +177,9 @@ fn schema_diagnostics(
         if depth < indent {
             break;
         }
+        // Invalid saved evidence is an error `validate_inherited_failures` returns, which
+        // tests expect.
+        // ast-grep-ignore: no-eyre-ensure-in-test-files
         eyre::ensure!(depth == indent, "invalid lint diagnostic indentation");
         let line = lines.next().ok_or_eyre("missing lint diagnostic")?;
         let mut children = Vec::new();
@@ -223,6 +229,9 @@ fn normalize_lint_errors(
             for diagnostic in schema_diagnostics(&mut segment, indent)? {
                 diagnostic.append_lines(&mut output);
             }
+            // Invalid saved evidence is an error `validate_inherited_failures` returns, which
+            // tests expect.
+            // ast-grep-ignore: no-eyre-ensure-in-test-files
             eyre::ensure!(segment.peek().is_none(), "unparsed schema diagnostics");
         } else {
             output.push(line);
@@ -291,6 +300,8 @@ pub(crate) fn validate_inherited_failures(
     let mut identities = std::collections::BTreeSet::new();
     for row in rows {
         let case = row.selector.case(row.chart)?;
+        // Tests expect this error, so it stays a returned error.
+        // ast-grep-ignore: no-eyre-ensure-in-test-files
         eyre::ensure!(
             identities.insert((
                 case.clone(),
@@ -299,6 +310,8 @@ pub(crate) fn validate_inherited_failures(
             )),
             "duplicate inherited failure: {case}"
         );
+        // Tests expect this error, so it stays a returned error.
+        // ast-grep-ignore: no-eyre-ensure-in-test-files
         eyre::ensure!(
             !row.owner.is_empty() && !row.observed_on.is_empty(),
             "inherited failure has no owner or observation: {case}"
@@ -343,6 +356,8 @@ pub(crate) fn validate_inherited_failures(
             oracle_false_acceptances += 1;
         }
     }
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(problems.is_empty(), "{}", problems.join("\n"));
     Ok(oracle_false_acceptances)
 }

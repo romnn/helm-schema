@@ -15,7 +15,7 @@ fn reason(source_id: &str, dir: &str, file: &str) -> Option<NonPortableCacheName
 /// which no Windows checkout could create.
 #[test]
 fn refuses_the_historical_quote_records() {
-    for file in ["certificate-\".json", "issuer-\".json"] {
+    for file in [r#"certificate-".json"#, r#"issuer-".json"#] {
         sim_assert_eq!(
             have: reason("default", "v1.29.0-standalone-strict", file),
             want: Some(NonPortableCacheName::Character {

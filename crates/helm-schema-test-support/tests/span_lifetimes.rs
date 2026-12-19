@@ -1,8 +1,9 @@
 //! Audits span lifetimes for thread-local, strictly nested profiling scopes.
 //! Set `HELM_SCHEMA_SPAN_CHECK_FIVE_CHARTS` to audit the five heavy corpus recipes.
 
+use parking_lot::Mutex;
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::thread::ThreadId;
 
 use color_eyre::eyre::{self, WrapErr as _};
@@ -54,7 +55,7 @@ where
         if let Some(span) = context.span(id) {
             span.extensions_mut().insert(CreatedOn { thread });
         }
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = self.state.lock();
         state.opened += 1;
         state.stacks.entry(thread).or_default().push(OpenSpan {
             id: id.clone(),
@@ -70,7 +71,7 @@ where
         let Some(created) = extensions.get::<CreatedOn>() else {
             return;
         };
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = self.state.lock();
         if created.thread != std::thread::current().id() {
             *state
                 .violations
@@ -141,7 +142,7 @@ fn corpus_spans_close_in_thread_local_stack_order() -> eyre::Result<()> {
             std::fs::read(test_util::workspace_root().join(fixture)).wrap_err("read fixture")?;
         sim_assert_eq!(have: actual, want: expected, "{}", entry.file);
     }
-    let state = layer.state.lock().unwrap_or_else(PoisonError::into_inner);
+    let state = layer.state.lock();
     assert!(state.opened > 0, "the chart audit must observe spans");
     let unclosed = state.stacks.values().map(Vec::len).sum::<usize>();
     eprintln!(
@@ -161,15 +162,20 @@ fn checker_detects_non_lifo_and_cross_thread_closes() {
         // Unentered siblings do not retain each other through parent references.
         let first = tracing::info_span!("first");
         let second = tracing::info_span!("second");
+        // Closing `first` before `second` is the non-LIFO order under test.
+        // ast-grep-ignore: no-explicit-drop
         drop(first);
+        // ast-grep-ignore: no-explicit-drop
         drop(second);
 
         let moved = tracing::info_span!("moved");
         std::thread::scope(|scope| {
+            // Closing `moved` on another thread is the cross-thread close under test.
+            // ast-grep-ignore: no-explicit-drop
             scope.spawn(move || drop(moved));
         });
     });
-    let state = layer.state.lock().unwrap_or_else(PoisonError::into_inner);
+    let state = layer.state.lock();
     sim_assert_eq!(have: state.violations.values().sum::<usize>(), want: 2);
     assert!(
         state

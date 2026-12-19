@@ -26,7 +26,7 @@ pub(crate) fn reference_schema(style: QuotedScalarStyle, templated: bool) -> Val
         json!({
             "anyOf": [
                 reference,
-                { "type": "string", "pattern": "\\{\\{" },
+                { "type": "string", "pattern": r"\{\{" },
             ]
         })
     } else {

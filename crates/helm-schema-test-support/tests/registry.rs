@@ -6,6 +6,7 @@ use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
 use helm_schema_test_support::registry::{
     self, ArtifactId, ArtifactKind, ArtifactSpec, ArtifactTarget, ChartId,
 };
+use indoc::formatdoc;
 use test_util::prelude::sim_assert_eq;
 
 #[test]
@@ -47,13 +48,16 @@ fn validate_names_every_broken_rule() -> eyre::Result<()> {
     for expected in [
         "duplicate id Chart(SignozPostgresql)",
         "duplicate file name helm-schema.cli.chart-corpus.airflow.schema.json",
-        "unsafe fixture path \"../outside.schema.json\"",
+        r#"unsafe fixture path "../outside.schema.json""#,
         "template fixtures: 3, expected 20",
         "chart fixtures: 158, expected 157",
     ] {
-        eyre::ensure!(
+        assert!(
             message.contains(expected),
-            "missing {expected:?} in:\n{message}"
+            "{}",
+            formatdoc! {"
+                missing {expected:?} in:
+                {message}"}
         );
     }
     Ok(())
@@ -67,7 +71,7 @@ fn safe_paths_are_plain_relative_components() {
         "../a.json",
         "a/./b.json",
         "",
-        "a\\b.json",
+        r"a\b.json",
     ]
     .map(registry::is_safe_relative_path);
     sim_assert_eq!(have: verdicts, want: [true, false, false, false, false, false]);

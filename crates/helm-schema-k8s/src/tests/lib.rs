@@ -45,7 +45,7 @@ fn candidate_filenames_for_k8s_io_group_prefer_group_prefix() {
 #[test]
 fn candidate_filenames_for_malformed_api_versions_are_empty() {
     for api_version in [
-        "\"",
+        r#"""#,
         "autoscaling/",
         "Cert-Manager.io/v1",
         "apps/v1/Deployment",

@@ -24,14 +24,14 @@ fn if_header(condition: &str) -> eyre::Result<TemplateHeader> {
 #[test]
 fn decode_header_guard_recognises_capability_has() -> eyre::Result<()> {
     sim_assert_eq!(
-        have: decode_header_guard(&if_header(".Capabilities.APIVersions.Has \"policy/v1\"")?),
+        have: decode_header_guard(&if_header(r#".Capabilities.APIVersions.Has "policy/v1""#)?),
         want: CapabilityGuard::Has {
             api: "policy/v1".to_string(),
         }
     );
     sim_assert_eq!(
         have: decode_header_guard(&if_header(
-            "$.Capabilities.APIVersions.Has \"networking.k8s.io/v1/Ingress\""
+            r#"$.Capabilities.APIVersions.Has "networking.k8s.io/v1/Ingress""#
         )?),
         want: CapabilityGuard::Has {
             api: "networking.k8s.io/v1/Ingress".to_string(),
@@ -44,7 +44,7 @@ fn decode_header_guard_recognises_capability_has() -> eyre::Result<()> {
 fn decode_header_guard_recognises_negated_capability_has() -> eyre::Result<()> {
     sim_assert_eq!(
         have: decode_header_guard(&if_header(
-            "not .Capabilities.APIVersions.Has \"extensions/v1beta1\""
+            r#"not .Capabilities.APIVersions.Has "extensions/v1beta1""#
         )?),
         want: CapabilityGuard::NotHas {
             api: "extensions/v1beta1".to_string(),
@@ -78,10 +78,10 @@ fn core_query_parser_understands_resource_literals() {
 #[test]
 fn compound_capability_conditions_remain_opaque() -> eyre::Result<()> {
     for condition in [
-        "and (.Capabilities.APIVersions.Has \"autoscaling/v2beta2\") (semverCompare \"<1.23-0\" .Capabilities.KubeVersion.GitVersion)",
-        "or (.Capabilities.APIVersions.Has \"policy/v1\") .Values.enabled",
-        "not (and (.Capabilities.APIVersions.Has \"policy/v1\") .Values.enabled)",
-        ".Capabilities.APIVersions.Has \"policy/v1\" | eq false",
+        r#"and (.Capabilities.APIVersions.Has "autoscaling/v2beta2") (semverCompare "<1.23-0" .Capabilities.KubeVersion.GitVersion)"#,
+        r#"or (.Capabilities.APIVersions.Has "policy/v1") .Values.enabled"#,
+        r#"not (and (.Capabilities.APIVersions.Has "policy/v1") .Values.enabled)"#,
+        r#".Capabilities.APIVersions.Has "policy/v1" | eq false"#,
     ] {
         sim_assert_eq!(
             have: decode_header_guard(&if_header(condition)?),

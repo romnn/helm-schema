@@ -39,7 +39,7 @@ fn condition_cache_separates_selected_values_documents() -> eyre::Result<()> {
     );
 
     sim_assert_eq!(have: guarded_fragments, want: expected_guarded);
-    eyre::ensure!(
+    assert!(
         base_fragments != guarded_fragments,
         "distinct values documents must produce distinct cached fragments"
     );

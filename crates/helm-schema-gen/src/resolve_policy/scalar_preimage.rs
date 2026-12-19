@@ -32,9 +32,9 @@ pub(crate) fn split_segment_pattern(
     }
     let separator = helm_schema_core::escape_regex_literal(&segment.separator);
     Some(if segment.last {
-        format!("^([\\s\\S]*{separator})?[+-]?[0-9]+$")
+        format!(r"^([\s\S]*{separator})?[+-]?[0-9]+$")
     } else {
-        format!("^[+-]?[0-9]+({separator}[\\s\\S]*)?$")
+        format!(r"^[+-]?[0-9]+({separator}[\s\S]*)?$")
     })
 }
 
@@ -155,12 +155,12 @@ fn plain_scalar_provider_preimage_with(
 pub(crate) fn plain_scalar_structural_exclusions(token_initial: bool) -> Vec<Value> {
     let mut exclusions = Vec::new();
     if token_initial {
-        exclusions.push(serde_json::json!({ "not": { "pattern": "^[!&*#{}\\[\\],|>@`%]" } }));
-        exclusions.push(serde_json::json!({ "not": { "pattern": "^[-?:]([ \\t]|$)" } }));
+        exclusions.push(serde_json::json!({ "not": { "pattern": r"^[!&*#{}\[\],|>@`%]" } }));
+        exclusions.push(serde_json::json!({ "not": { "pattern": r"^[-?:]([ \t]|$)" } }));
     }
-    exclusions.push(serde_json::json!({ "not": { "pattern": ":[ \\t]|:$" } }));
-    exclusions.push(serde_json::json!({ "not": { "pattern": "[ \\t]#" } }));
-    exclusions.push(serde_json::json!({ "not": { "pattern": "[\\r\\n]" } }));
+    exclusions.push(serde_json::json!({ "not": { "pattern": r":[ \t]|:$" } }));
+    exclusions.push(serde_json::json!({ "not": { "pattern": r"[ \t]#" } }));
+    exclusions.push(serde_json::json!({ "not": { "pattern": r"[\r\n]" } }));
     exclusions
 }
 
@@ -169,16 +169,16 @@ pub(crate) fn plain_scalar_safe_comment_string_schema() -> Value {
         "type": "string",
         "allOf": [
             {
-                "pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"
+                "pattern": r"^[A-Za-z_][A-Za-z0-9_.+/\-]*[ \t]+#"
             },
             {
                 "not": {
-                    "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \\t]+#"
+                    "pattern": r"^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \t]+#"
                 }
             },
             {
                 "not": {
-                    "pattern": "^(null|Null|NULL)[ \\t]+#"
+                    "pattern": r"^(null|Null|NULL)[ \t]+#"
                 }
             }
         ]
@@ -361,15 +361,15 @@ pub(super) fn scalar_null_preimage(schema: Value) -> Value {
         "anyOf": [
             {
                 "type": "string",
-                "pattern": "^[ \\t]*(#.*)?$"
+                "pattern": r"^[ \t]*(#.*)?$"
             },
             {
                 "type": "string",
-                "pattern": "^(~|null|Null|NULL)([ \\t]+#.*)?$"
+                "pattern": r"^(~|null|Null|NULL)([ \t]+#.*)?$"
             },
             {
                 "type": "string",
-                "pattern": "^&[A-Za-z0-9_-]+[ \\t]*(#.*)?$"
+                "pattern": r"^&[A-Za-z0-9_-]+[ \t]*(#.*)?$"
             },
         ]
     });
@@ -450,7 +450,7 @@ pub(super) fn templated_yaml_provider_preimage(mut schema: Value) -> Value {
         if schema_allows_type(schema, "string") {
             *schema = union_schema_list(vec![
                 std::mem::take(schema),
-                serde_json::json!({ "type": "string", "pattern": "\\{\\{" }),
+                serde_json::json!({ "type": "string", "pattern": r"\{\{" }),
             ]);
         }
     }

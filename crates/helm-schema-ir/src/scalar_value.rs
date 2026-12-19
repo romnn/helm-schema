@@ -245,7 +245,7 @@ impl ScalarValueDispatch {
         }
         vec![helm_schema_core::Guard::MatchesPattern {
             path: path.clone(),
-            pattern: format!("^[\\s\\S]{{{minimum},}}$"),
+            pattern: format!(r"^[\s\S]{{{minimum},}}$"),
             templated: false,
         }]
     }

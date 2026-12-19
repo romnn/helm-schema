@@ -12,7 +12,7 @@ use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_syntax::{
     HelmYamlDocument, HelmYamlError, HelmYamlKey, helm_yaml_documents, helm_yaml_key,
 };
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
@@ -109,7 +109,7 @@ fn expected(document: GoDocument) -> eyre::Result<HelmYamlDocument> {
             }
         }
         Expected::Rejected => {
-            let error = error.ok_or_eyre("Go must reject a reader-rejected document")?;
+            let error = error.ok_or_eyre("the Go parser must reject a reader-rejected document")?;
             assert_ne!(error, "nondeterministic");
             HelmYamlDocument::Failed(HelmYamlError::Rejected)
         }
@@ -218,7 +218,7 @@ fn keys_read_as_helm_reads_them() {
         |
          x"};
     let keys = [
-        "on", "N", "010", "+1", "'yes'", "\"<<\"", "<<", "1.5", "~", "!!str x", "[a]", block,
+        "on", "N", "010", "+1", "'yes'", r#""<<""#, "<<", "1.5", "~", "!!str x", "[a]", block,
         "[!a,]",
     ];
     sim_assert_eq!(
@@ -341,7 +341,11 @@ fn tag_lookalikes_before_commas_decode_in_linear_time() {
     let count = 50_000;
     let text = "!a, ".repeat(count);
     let quoted = format!("a: \"{text}\"\n");
-    let commented = format!("a: 1 # {text}\nb: [x, # {text}\n  z]\n");
+    let commented = formatdoc! {"
+        a: 1 # {text}
+        b: [x, # {text}
+          z]
+    "};
     let started = std::time::Instant::now();
     sim_assert_eq!(
         have: helm_yaml_documents(&quoted),

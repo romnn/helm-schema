@@ -23,7 +23,7 @@ fn execution_failure_check_descends_into_aggregate_and_property_name_errors() ->
     for schema in [
         json!({"anyOf": [pattern, {"type": "integer"}]}),
         json!({"oneOf": [pattern, {"type": "integer"}]}),
-        json!({"oneOf": [pattern, {"type": "string"}, {"minLength": 1}]}),
+        json!({"oneOf": [pattern, {"type": "string"}]}),
         json!({"anyOf": [{"oneOf": [pattern, {"type": "integer"}]}]}),
     ] {
         for document in [json!(text), json!({text.clone(): 0})] {
@@ -34,7 +34,7 @@ fn execution_failure_check_descends_into_aggregate_and_property_name_errors() ->
             };
             let wrapped = jsonschema::validator_for(&schema)?;
             let errors: Vec<_> = wrapped.iter_errors(&document).collect();
-            eyre::ensure!(!errors.is_empty(), "missing execution failure control");
+            assert!(!errors.is_empty(), "missing execution failure control");
             for error in errors {
                 assert!(verify_execution(&error).is_err(), "{error:?}");
             }
@@ -45,6 +45,23 @@ fn execution_failure_check_descends_into_aggregate_and_property_name_errors() ->
     {
         verify_execution(&error)?;
     }
+    // The validator reports an unfinished match only when the verdict depends on its outcome:
+    // with two other branches valid, `oneOf` fails whatever the pattern does.
+    let decided = json!({"oneOf": [pattern, {"type": "string"}, {"minLength": 1}]});
+    let decided = jsonschema::validator_for(&decided)?;
+    let instance = json!(text);
+    let errors: Vec<_> = decided.iter_errors(&instance).collect();
+    let [error] = errors.as_slice() else {
+        panic!("expected one oneOf error: {errors:?}");
+    };
+    assert!(
+        matches!(
+            error.kind(),
+            jsonschema::error::ValidationErrorKind::OneOfMultipleValid { .. }
+        ),
+        "{error:?}"
+    );
+    verify_execution(error)?;
     Ok(())
 }
 
@@ -52,7 +69,7 @@ fn execution_failure_check_descends_into_aggregate_and_property_name_errors() ->
 fn pinned_bundle_assertion_provenance_audit() -> eyre::Result<()> {
     let bundle = test_util::workspace_testdata().join("provider-bundle");
     let files = pinned_schema_files(&bundle)?;
-    eyre::ensure!(!files.is_empty(), "pinned schema audit selected nothing");
+    assert!(!files.is_empty(), "pinned schema audit selected nothing");
     let mut digest = Sha256::new();
     let mut nodes = 0;
     let mut keywords = BTreeMap::<String, usize>::new();
@@ -80,7 +97,7 @@ fn pinned_bundle_assertion_provenance_audit() -> eyre::Result<()> {
         let schema: Value = serde_json::from_slice(&bytes)?;
         let base = "https://helm-schema.invalid/resource";
         verify_registry_integrity(&schema, Draft::Draft7, base)?;
-        let survey = survey_schema(&schema, relative, &mut keywords)?;
+        let survey = survey_schema(&schema, relative, &mut keywords);
         nodes += survey.nodes;
         let compiled = match ResourceSchema::compile(&schema, Draft::Draft7) {
             Ok(compiled) => compiled,
@@ -105,9 +122,9 @@ fn pinned_bundle_assertion_provenance_audit() -> eyre::Result<()> {
             pattern_pairs_checked += compiled.verify_pattern_execution(&document)?;
             for error in compiled.validator.iter_errors(&document) {
                 canonical_schema_location(&compiled.registry, base, &error)?;
-                eyre::ensure!(
-                    document.pointer(error.instance_path().as_str())
-                        == Some(error.instance().as_ref()),
+                sim_assert_eq!(
+                    have: document.pointer(error.instance_path().as_str()),
+                    want: Some(error.instance().as_ref()),
                     "reported instance mismatch in {}",
                     relative.display()
                 );
@@ -115,7 +132,7 @@ fn pinned_bundle_assertion_provenance_audit() -> eyre::Result<()> {
             }
         }
     }
-    eyre::ensure!(
+    assert!(
         kubernetes > 0 && crds > 0 && errors_checked > 0,
         "vacuous provenance audit"
     );
@@ -176,7 +193,7 @@ fn survey_schema<'a>(
     schema: &'a Value,
     relative: &Path,
     keywords: &mut BTreeMap<String, usize>,
-) -> eyre::Result<SchemaSurvey<'a>> {
+) -> SchemaSurvey<'a> {
     let mut schemas = vec![schema];
     let mut survey = SchemaSurvey {
         nodes: 0,
@@ -204,7 +221,7 @@ fn survey_schema<'a>(
             "$dynamicRef",
             "$recursiveRef",
         ] {
-            eyre::ensure!(
+            assert!(
                 node.get(keyword).is_none(),
                 "{} contains {keyword}",
                 relative.display()
@@ -213,7 +230,7 @@ fn survey_schema<'a>(
         for child in Draft::Draft7.subresources_of(node) {
             if child == &Value::Bool(false) {
                 // Named/patterned forbidden properties have exact member diagnostics.
-                eyre::ensure!(
+                assert!(
                     node.get("additionalProperties")
                         .is_some_and(|value| std::ptr::eq(value, child))
                         && ["properties", "patternProperties"]
@@ -230,7 +247,7 @@ fn survey_schema<'a>(
             }
         }
     }
-    Ok(survey)
+    survey
 }
 
 fn pinned_schema_files(bundle: &Path) -> eyre::Result<Vec<PathBuf>> {

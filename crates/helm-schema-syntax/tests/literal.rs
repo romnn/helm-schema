@@ -88,7 +88,10 @@ fn block_scalars_read_as_in_their_document() -> eyre::Result<()> {
     sim_assert_eq!(
         have: values,
         want: vec![
-            Some(json!({"clip": "a\nb\n", "strip": "a", "folded": "a b\n"})),
+            Some(json!({"clip": indoc! {"
+                a
+                b
+            "}, "strip": "a", "folded": "a b\n"})),
             None,
             None,
         ]

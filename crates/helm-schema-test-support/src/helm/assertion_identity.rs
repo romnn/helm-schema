@@ -219,7 +219,6 @@ pub(crate) fn verify_execution(error: &jsonschema::ValidationError<'_>) -> eyre:
 
     match error.kind() {
         ValidationErrorKind::BacktrackLimitExceeded { .. }
-        | ValidationErrorKind::RegexEngineFailure { .. }
         | ValidationErrorKind::Referencing(_) => {
             eyre::bail!("unresolved validator execution failure: {error}");
         }

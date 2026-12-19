@@ -7,6 +7,7 @@ use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_test_support::helm::invocation::{HelmRunner, find_helmsweep};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use test_util::prelude::sim_assert_eq;
 
 #[derive(Debug, Serialize)]
 pub(super) struct Operations {
@@ -82,7 +83,7 @@ impl Engine {
             .env("GOMAXPROCS", "1")
             .stdin(Stdio::from(fs::File::open(input)?));
         let output = command.output()?;
-        eyre::ensure!(
+        assert!(
             output.status.success(),
             "helmsweep: {}",
             String::from_utf8_lossy(&output.stderr)
@@ -95,11 +96,11 @@ impl Engine {
         for response in serde_json::Deserializer::from_slice(&output.stdout).into_iter::<Response>()
         {
             let response = response?;
-            eyre::ensure!(response.error.is_none(), "helmsweep: {:?}", response.error);
+            assert!(response.error.is_none(), "helmsweep: {:?}", response.error);
             let code = response
                 .exit_code
                 .ok_or_eyre("helmsweep omitted exit code")?;
-            eyre::ensure!([0, 1].contains(&code), "abnormal Helm exit {code}");
+            assert!([0, 1].contains(&code), "abnormal Helm exit {code}");
             match response.id {
                 1 => operations.lint = code,
                 2 => operations.template = code,
@@ -107,7 +108,7 @@ impl Engine {
             }
             count += 1;
         }
-        eyre::ensure!(count == 2, "expected two Helm responses, got {count}");
+        sim_assert_eq!(have: count, want: 2, "expected two Helm responses, got {count}");
         Ok(operations)
     }
 }

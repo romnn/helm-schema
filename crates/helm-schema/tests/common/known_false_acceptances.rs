@@ -407,11 +407,11 @@ pub(crate) enum ContextTransport {
 impl ContextSelector {
     pub(crate) fn case(&self, chart: &str) -> eyre::Result<String> {
         let overlay: serde_json::Value = serde_json::from_str(self.overlay)?;
-        eyre::ensure!(
+        assert!(
             overlay.is_object(),
             "context selector overlay is not an object"
         );
-        eyre::ensure!(
+        assert!(
             !self.kubernetes_version.is_empty(),
             "context selector has no Kubernetes version"
         );

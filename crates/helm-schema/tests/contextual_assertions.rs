@@ -893,11 +893,46 @@ fn registry_collisions_reject_even_valid_documents() -> eyre::Result<()> {
     Ok(())
 }
 
+/// Without `properties`, `additionalProperties: false` still names each forbidden member, so
+/// an inherited member and a newly added one stay separate assertions in both lanes.
+#[test]
+fn bare_forbidden_members_resolve_each_member_in_both_lanes() -> eyre::Result<()> {
+    let root = ScratchDir::new("bare-forbidden-members")?;
+    let cache = ScratchDir::new("bare-forbidden-members")?;
+    write_chart(root.path(), &json!({"data": {"first": 0}}), DATA_TEMPLATE)?;
+    write_schema(
+        cache.path(),
+        &json!({"properties": {"data": {"additionalProperties": false}}}),
+    )?;
+    let chart = PinnedHelmChart::prepare(HelmRunner::shared()?, root.path())?;
+    let validator = OfflineKubernetesValidator::new(cache.path(), KUBERNETES_RELEASE)?;
+    let overlay = json!({"data": {"second": 0}});
+    let defaults = chart.adjudicate(&json!({}))?;
+    let checked = validator.check_controls(&chart, &defaults, &[&defaults])?;
+    let payload = chart.adjudicate(&overlay)?;
+    let mut comparisons = validator.compare_with_controls(&chart, &payload, &checked)?;
+    let payload = chart.adjudicate(&overlay)?;
+    comparisons.push(validator.compare_with_defaults(&chart, &payload)?);
+
+    sim_assert_eq!(have: comparisons.len(), want: 2);
+    for comparison in &comparisons {
+        sim_assert_eq!(
+            have: comparison.new_violations.iter().map(|violation| violation.instance_path.as_str()).collect::<Vec<_>>(),
+            want: vec!["/data/second"],
+        );
+        sim_assert_eq!(
+            have: comparison.inherited_violations.iter().map(|violation| violation.instance_path.as_str()).collect::<Vec<_>>(),
+            want: vec!["/data/first"],
+        );
+        sim_assert_eq!(have: comparison.uncertain, want: [] as [String; 0]);
+    }
+    Ok(())
+}
+
 #[test]
 fn incomplete_keyword_routes_fail_in_both_lanes() -> eyre::Result<()> {
     for constraint in [
         json!({"propertyNames": false}),
-        json!({"additionalProperties": false}),
         json!({"dependentRequired": {"first": ["token"], "second": ["token"]}}),
         json!({"dependencies": {"first": ["token"], "second": ["token"]}}),
     ] {

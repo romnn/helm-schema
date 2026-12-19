@@ -2,10 +2,11 @@
 //! lane, the document lane with its controls, and the declared-types policy
 //! attribution.
 
+use parking_lot::Mutex;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
 use serde::{Deserialize, Serialize};
@@ -151,10 +152,7 @@ impl<'a> GroupObservations<'a> {
         } else {
             &self.fresh_controls
         };
-        let mut controls = controls
-            .inputs
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut controls = controls.inputs.lock();
         Arc::clone(
             controls
                 .entry(ControlInput {
@@ -167,15 +165,16 @@ impl<'a> GroupObservations<'a> {
 
     fn rendered(&mut self, bytes: &[u8], directory: &std::path::Path) -> eyre::Result<HelmProbe> {
         let input = self.input(bytes);
-        let mut input = input.lock().unwrap_or_else(PoisonError::into_inner);
-        let evidence = if let Some(evidence) = &input.rendered {
-            evidence.clone()
-        } else {
-            let observed = self.chart.adjudicate_file(bytes, self.kubernetes_version)?;
-            input.rendered = Some(observed.evidence_dir.clone());
-            observed.evidence_dir
+        let evidence = {
+            let mut input = input.lock();
+            if let Some(evidence) = &input.rendered {
+                evidence.clone()
+            } else {
+                let observed = self.chart.adjudicate_file(bytes, self.kubernetes_version)?;
+                input.rendered = Some(observed.evidence_dir.clone());
+                observed.evidence_dir
+            }
         };
-        drop(input);
         let mut observed = HelmProbe::read(&evidence)?;
         copy_execution_evidence(&observed.evidence_dir, directory)?;
         // Decoding writes below the probe's directory, so every document needs its own copy.
@@ -189,17 +188,18 @@ impl<'a> GroupObservations<'a> {
         directory: &std::path::Path,
     ) -> eyre::Result<LintClassification> {
         let input = self.input(bytes);
-        let mut input = input.lock().unwrap_or_else(PoisonError::into_inner);
-        let evidence = if let Some(evidence) = &input.lint {
-            evidence.clone()
-        } else {
-            let observed = self
-                .chart
-                .adjudicate_schema_free_lint(bytes, self.kubernetes_version)?;
-            input.lint = Some(observed.evidence_dir.clone());
-            observed.evidence_dir
+        let evidence = {
+            let mut input = input.lock();
+            if let Some(evidence) = &input.lint {
+                evidence.clone()
+            } else {
+                let observed = self
+                    .chart
+                    .adjudicate_schema_free_lint(bytes, self.kubernetes_version)?;
+                input.lint = Some(observed.evidence_dir.clone());
+                observed.evidence_dir
+            }
         };
-        drop(input);
         copy_execution_evidence(&evidence, directory)?;
         classified(&HelmExecution::read(&evidence, "lint-schema-free")?)
     }
@@ -360,7 +360,7 @@ fn judge(
             || schema_accepts(&candidate_lint, document.kind) != after)
     {
         Err(eyre::eyre!(
-            "Rust screening disagrees with the corresponding real lint rule"
+            "the Rust screening disagrees with the corresponding real lint rule"
         ))
     } else if before == after && !new_rejection && (!document.lint_control || after) {
         Ok(HelmFlipVerdict::Collapsed)
@@ -676,6 +676,7 @@ fn judge_kubernetes(
 /// A document group's shared observations, or why they could not be made.
 pub type LintObservation<'a> = Result<GroupObservations<'a>, String>;
 
+/// Adjudicates the screened flips `flips` of `live`, sharing one Helm observation per document input.
 #[tracing::instrument(
     target = "helm_schema::acceptance",
     skip_all,
@@ -685,7 +686,6 @@ pub type LintObservation<'a> = Result<GroupObservations<'a>, String>;
         document_group = flips.first().and_then(|flip| live.flips.get(*flip)).is_some_and(|probe| probe.document.is_some())
     )
 )]
-/// Adjudicates the screened flips `flips` of `live`, sharing one Helm observation per document input.
 pub fn adjudicate_probe_group(
     live: &LiveChart,
     flips: &[usize],
@@ -816,8 +816,8 @@ pub fn adjudicate_probe(
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
 /// Helm's and Kubernetes's verdict on one screened flip.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HelmFlipVerdict {
     /// Helm's coalesced document shows no transition.
     Collapsed,
@@ -1152,13 +1152,13 @@ pub fn declared_types_attribution(
 
 /// Adjudicates `overlay` with Helm and Kubernetes, returning the verdict and
 /// the probe's evidence directory.
+/// # Errors
+///
+/// Returns an error when Helm cannot run or the flip cannot be judged; an [`OracleFinding`] says what it means.
 #[expect(
     clippy::too_many_lines,
     reason = "the verdict chain reads as one decision over Helm, Kubernetes and the authoring policy"
 )]
-/// # Errors
-///
-/// Returns an error when Helm cannot run or the flip cannot be judged; an [`OracleFinding`] says what it means.
 pub fn adjudicate_flip(
     chart: &PinnedHelmChart,
     overlay: &serde_json::Value,
@@ -1320,8 +1320,8 @@ impl FailureInput {
     }
 }
 
-#[derive(Debug, Serialize)]
 /// An adjudication that reached no verdict, as reported.
+#[derive(Debug, Serialize)]
 pub struct ObservedFailure {
     /// `chart: probe` of the flip.
     pub case: String,

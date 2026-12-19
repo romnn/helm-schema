@@ -14,9 +14,10 @@ use helm_schema_test_support::generate::generate_options_at;
 use helm_schema_test_support::registry::ChartRecipe;
 use serde::{Deserialize as _, Serialize};
 use serde_json::{Value, json};
+use strum::VariantArray as _;
 use test_util::scratch::ScratchDir;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, strum::VariantArray)]
 pub enum DefaultValue {
     Absent,
     Null,
@@ -24,8 +25,6 @@ pub enum DefaultValue {
 }
 
 impl DefaultValue {
-    pub const ALL: [Self; 3] = [Self::Absent, Self::Null, Self::Set];
-
     fn value(self) -> Option<Value> {
         match self {
             Self::Absent => None,
@@ -68,12 +67,17 @@ pub enum Transport {
     Chart,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, strum::VariantArray)]
 pub enum Override {
     Absent,
     Partial,
     Delete,
     Set,
+}
+
+impl Override {
+    /// Every override but `Delete`, which null-deletes the provider's key.
+    pub const WITHOUT_NULL_DELETION: [Self; 3] = [Self::Absent, Self::Partial, Self::Set];
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -120,12 +124,7 @@ impl Matrix {
 
     pub fn check_configuration(&mut self, cell: Cell) -> eyre::Result<()> {
         for transport in [Transport::File, Transport::Chart] {
-            for overlay in [
-                Override::Absent,
-                Override::Partial,
-                Override::Delete,
-                Override::Set,
-            ] {
+            for &overlay in Override::VARIANTS {
                 self.check(Cell {
                     transport,
                     overlay,
@@ -401,7 +400,7 @@ fn generate(chart: &Path, guarded: bool, frozen: Option<&Path>) -> eyre::Result<
             command.args(["--open-root", "--declared-types", "annotate"]);
         }
         let output = command.output()?;
-        eyre::ensure!(
+        assert!(
             output.status.success(),
             "frozen generator: {}",
             String::from_utf8_lossy(&output.stderr)

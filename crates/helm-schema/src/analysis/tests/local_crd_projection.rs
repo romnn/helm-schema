@@ -513,7 +513,7 @@ fn templated_colliding_mapping_keys_do_not_keep_a_stale_schema() {
           {{ .Values.key }}: {{ .Values.replacement }}
     "};
     // Every dynamic key form can render as `versions` and replace the literal schema.
-    let quoted = source.replace("{{ .Values.key }}:", "\"{{ .Values.key }}\":");
+    let quoted = source.replace("{{ .Values.key }}:", r#""{{ .Values.key }}":"#);
     let open = source.replace(
         "{{ .Values.key }}: {{ .Values.replacement }}",
         indoc! {"

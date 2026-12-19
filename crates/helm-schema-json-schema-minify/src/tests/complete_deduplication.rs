@@ -136,7 +136,7 @@ fn nested_pointer_addresses_survive_definition_minimization() -> eyre::Result<()
         "allOf": [{"$ref": "#/$defs/a~1b~0c/allOf/1/properties/value"}]
     });
     let minimized = minimize(schema.clone());
-    eyre::ensure!(
+    assert!(
         minimized
             .pointer("/$defs/a~1b~0c/allOf/1/properties/value")
             .is_some()

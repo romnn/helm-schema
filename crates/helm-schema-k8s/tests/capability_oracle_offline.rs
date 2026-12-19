@@ -74,7 +74,7 @@ fn offline_partial_cache_capability_probe_returns_none_when_target_absent() -> e
     sim_assert_eq!(
         have: positive,
         want: Some(true),
-        "the planted ConfigMap at v1 must be discoverable as Has(\"v1\"); got {positive:?}"
+        r#"the planted ConfigMap at v1 must be discoverable as Has("v1"); got {positive:?}"#
     );
     Ok(())
 }

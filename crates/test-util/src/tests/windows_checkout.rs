@@ -106,7 +106,7 @@ fn tracked_paths() -> eyre::Result<Vec<String>> {
         .args(["ls-files", "-z"])
         .output()
         .wrap_err_with(|| format!("run git ls-files in {}", root.display()))?;
-    eyre::ensure!(
+    assert!(
         output.status.success(),
         "git ls-files failed in {}: {}",
         root.display(),
@@ -118,7 +118,7 @@ fn tracked_paths() -> eyre::Result<Vec<String>> {
         .filter(|path| !path.is_empty())
         .map(str::to_string)
         .collect::<Vec<_>>();
-    eyre::ensure!(!paths.is_empty(), "git ls-files listed no paths");
+    assert!(!paths.is_empty(), "git ls-files listed no paths");
     Ok(paths)
 }
 
@@ -135,7 +135,7 @@ fn checker_rejects_every_windows_checkout_failure() {
     let paths = [
         r#"testdata/provider-bundle/kubernetes-json-schema-cache/default/v1.29.0-standalone-strict/certificate-".json.not-found"#,
         "a/b<c",
-        "a/b\\c",
+        r"a/b\c",
         "a/tab\there",
         "a/trailing-dot.",
         "a/trailing-space ",
@@ -163,7 +163,7 @@ fn checker_rejects_every_windows_checkout_failure() {
             r#""a/NUL.json": component "NUL.json" is the reserved device name "nul""#.to_string(),
             r#""a/com1": component "com1" is the reserved device name "com1""#.to_string(),
             format!(
-                "\"c/{}\": 201 bytes, over the 200-byte limit",
+                r#""c/{}": 201 bytes, over the 200-byte limit"#,
                 "x".repeat(MAX_TRACKED_PATH_BYTES - 1)
             ),
             r#"case-insensitive collision between ["a/Readme.md", "a/readme.md"]"#.to_string(),

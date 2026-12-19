@@ -6,11 +6,12 @@ use color_eyre::eyre::{self, WrapErr as _};
 use helm_schema_test_support::generate;
 use helm_schema_test_support::registry::{ArtifactId, ArtifactTarget, IrId};
 use serde_json::Value;
+use strum::VariantArray as _;
 use test_util::prelude::sim_assert_eq;
 
 #[test]
 fn ir_corpus_fixtures_match() -> eyre::Result<()> {
-    for id in IrId::ALL {
+    for id in IrId::VARIANTS {
         let actual = generate::ir_document(&id.case().recipe)?;
         let spec = ArtifactId::Ir(*id).spec();
         let ArtifactTarget::Fixture(fixture) = &spec.target else {

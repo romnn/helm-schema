@@ -606,7 +606,13 @@ fn plain_string_provider_preimage_rejects_yaml_unsafe_spellings() {
             true,
             "float overflow stays a string",
         ),
-        (serde_json::json!("line\nbreak"), false, "line break"),
+        (
+            serde_json::json!(indoc! {"
+            line
+            break"}),
+            false,
+            "line break",
+        ),
     ] {
         let instance = serde_json::json!({ "value": value });
         assert!(
@@ -1119,7 +1125,9 @@ fn ternary_type_selector_partitions_helper_output_candidates() {
         ),
         (
             serde_json::json!({
-                "extraEnvVars": "- name: AUDIT\n  value: ok",
+                "extraEnvVars": indoc! {"
+                    - name: AUDIT
+                      value: ok"},
             }),
             true,
             "templated string input",
@@ -1231,7 +1239,9 @@ fn provider_subset_does_not_activate_unresolved_helper_fallback_typing() {
         ),
         (
             serde_json::json!({
-                "extraEnvVars": "- name: AUDIT\n  value: ok",
+                "extraEnvVars": indoc! {"
+                    - name: AUDIT
+                      value: ok"},
             }),
             "templated string input",
         ),
@@ -3448,7 +3458,7 @@ impl ResourceSchemaOracle for HostnamesProvider {
             ProviderSchemaFragment::new(serde_json::json!({
                 "items": {
                     "minLength": 1,
-                    "pattern": "^(\\*\\.)?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+                    "pattern": r"^(\*\.)?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
                     "type": "string"
                 },
                 "maxItems": 16,
@@ -3791,7 +3801,7 @@ fn tpl_rendered_slots_keep_the_raw_program_open() {
 
     for (instance, want, label) in [
         (
-            serde_json::json!({ "objectName": "{{ include \"repro.name\" . }}" }),
+            serde_json::json!({ "objectName": r#"{{ include "repro.name" . }}"# }),
             true,
             "a raw template program renders through tpl",
         ),
@@ -4503,7 +4513,7 @@ fn expected_nested_fragment_control_schema() -> serde_json::Value {
                                     "properties": {
                                         "name": {
                                             "anyOf": [
-                                                { "pattern": "\\{\\{", "type": "string" },
+                                                { "pattern": r"\{\{", "type": "string" },
                                                 { "type": "string" },
                                             ],
                                         },

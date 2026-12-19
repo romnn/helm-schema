@@ -18,13 +18,14 @@
 //! by an atomic rename after syncing every file and, on Unix, directory metadata.
 //! Readers verify the request and output hashes; an incomplete or corrupt entry is a miss.
 
+use parking_lot::Mutex;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Output, Stdio};
-use std::sync::{Mutex, OnceLock, PoisonError, mpsc};
+use std::sync::{OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
@@ -390,10 +391,10 @@ struct FileStamp {
 impl FileStamp {
     fn of(path: &Path) -> eyre::Result<Self> {
         let metadata = fs::metadata(path)?;
-        #[cfg(unix)]
-        let inode = std::os::unix::fs::MetadataExt::ino(&metadata);
-        #[cfg(not(unix))]
-        let inode = 0;
+        let inode = cfg_select! {
+            unix => std::os::unix::fs::MetadataExt::ino(&metadata),
+            _ => 0,
+        };
         Ok(Self {
             size: metadata.len(),
             modified: metadata.modified()?,
@@ -526,7 +527,7 @@ impl HelmRunner {
             program_version: version,
             resident: Some(ResidentPool {
                 idle: Mutex::new(Vec::new()),
-                memory_bytes: crate::machine::Machine::detect().helm_memory_budget()?,
+                memory_bytes: crate::machine::Machine::helm_memory_budget()?,
             }),
             timeout,
             ..runner
@@ -873,7 +874,7 @@ impl HelmRunner {
             if started.elapsed() > timeout {
                 kill_process_group(&mut child);
                 eyre::bail!(
-                    "Helm {stage} timed out after {:?}; evidence={}",
+                    "helm {stage} timed out after {:?}; evidence={}",
                     timeout,
                     preserve_failure(case).display()
                 );
@@ -883,7 +884,7 @@ impl HelmRunner {
         let elapsed_ms = elapsed_ms(started);
         let Some(exit_code @ (0 | 1)) = usage.status.code() else {
             eyre::bail!(
-                "Helm {stage} ended abnormally ({}); evidence={}",
+                "helm {stage} ended abnormally ({}); evidence={}",
                 usage.status,
                 preserve_failure(case).display()
             );
@@ -911,7 +912,7 @@ impl HelmRunner {
         }
         eyre::ensure!(
             hex(&Sha256::digest(fs::read(&self.program)?)) == self.program_sha256,
-            "Helm executable {} changed during the run",
+            "helm executable {} changed during the run",
             self.program.display()
         );
         Ok(())
@@ -1060,7 +1061,7 @@ impl ResidentPool {
         stage: &str,
         timeout: Duration,
     ) -> eyre::Result<(StoredResult, Vec<u8>, Vec<u8>, u64)> {
-        let idle = lock(&self.idle).pop();
+        let idle = self.idle.lock().pop();
         let mut resident = match idle {
             Some(resident) => resident,
             None => Resident::start(runner)?,
@@ -1079,7 +1080,7 @@ impl ResidentPool {
         let elapsed_ms = elapsed_ms(started);
         if let Some(error) = answer.error {
             eyre::bail!(
-                "Helm {stage} ended abnormally in helmsweep ({error}); evidence={}",
+                "helm {stage} ended abnormally in helmsweep ({error}); evidence={}",
                 preserve_failure(case).display()
             );
         }
@@ -1092,7 +1093,7 @@ impl ResidentPool {
         };
         resident.held_bytes = answer.held_bytes;
         if resident.held_bytes <= self.memory_bytes {
-            let mut idle = lock(&self.idle);
+            let mut idle = self.idle.lock();
             let mut held: u64 = idle.iter().map(|server| server.held_bytes).sum();
             while held > self.memory_bytes - resident.held_bytes {
                 let evicted = idle.remove(0);
@@ -1208,10 +1209,6 @@ impl Drop for Resident {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The verified outputs of the entry at `entry` for exactly `request`, or
@@ -1437,10 +1434,14 @@ pub fn output_within(command: &mut Command, timeout: Duration, what: &str) -> ey
 
 /// Makes `command` start its own process group, so [`kill_process_group`] reaches its descendants.
 fn own_process_group(command: &mut Command) {
-    #[cfg(unix)]
-    std::os::unix::process::CommandExt::process_group(command, 0);
-    #[cfg(not(unix))]
-    let _ = command;
+    cfg_select! {
+        unix => {
+            std::os::unix::process::CommandExt::process_group(command, 0);
+        }
+        _ => {
+            let _ = command;
+        }
+    }
 }
 
 /// Kills `child`'s process group (on Unix; elsewhere the child alone) and reaps the child.

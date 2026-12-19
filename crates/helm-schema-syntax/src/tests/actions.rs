@@ -1,3 +1,4 @@
+use indoc::indoc;
 use test_util::prelude::sim_assert_eq;
 
 use crate::{ActionKind, TemplatedDocument};
@@ -6,11 +7,11 @@ use crate::{ActionKind, TemplatedDocument};
 /// `{{` before the literal `-3`, unlike the trimming `{{- 3}}`.
 #[test]
 fn actions_retain_both_delimiter_kinds() {
-    let source = concat!(
-        "a: {{- .x -}} {{-3}} {{- 3}}\n",
-        "b: {{ template \"t\" . -}}{{- break }}\n",
-        "{{- if .y }}z{{- else -}}w{{ end -}}\n",
-    );
+    let source = indoc! {r#"
+        a: {{- .x -}} {{-3}} {{- 3}}
+        b: {{ template "t" . -}}{{- break }}
+        {{- if .y }}z{{- else -}}w{{ end -}}
+    "#};
     let document = TemplatedDocument::parse(source);
     let have: Vec<(&str, bool, bool)> = document
         .actions()
@@ -29,7 +30,7 @@ fn actions_retain_both_delimiter_kinds() {
             ("{{- .x -}}", true, true),
             ("{{-3}}", false, false),
             ("{{- 3}}", true, false),
-            ("{{ template \"t\" . -}}", false, true),
+            (r#"{{ template "t" . -}}"#, false, true),
             ("{{- break }}", true, false),
             ("{{- if .y }}", true, false),
             ("{{- else -}}", true, true),

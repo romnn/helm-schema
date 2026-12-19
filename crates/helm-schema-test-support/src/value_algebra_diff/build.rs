@@ -17,6 +17,7 @@ use super::DiffError;
 use super::history::write_new;
 use crate::manifest::BuildProvenance;
 use crate::source_digest::sha256_hex;
+use indoc::formatdoc;
 
 /// The binaries a capture builds, by their name in the capture's `bin/`.
 pub const BINARIES: [&str; 4] = [
@@ -311,11 +312,11 @@ fn run_cargo(
             .current_dir(checkout)
             .output()
             .map_err(|error| io(checkout, &error))?;
-        let mut record = format!(
-            "$ {}\nstatus: {}\n--- stderr\n",
-            command.join(" "),
-            output.status
-        )
+        let mut record = formatdoc! {"
+            $ {}
+            status: {}
+            --- stderr
+        ", command.join(" "), output.status}
         .into_bytes();
         record.extend_from_slice(&output.stderr);
         append(log, &record)?;

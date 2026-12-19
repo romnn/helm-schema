@@ -308,7 +308,7 @@ fn benchmark_validators(
     let started = Instant::now();
     let full = jsonschema::validator_for(full_schema)
         .map_err(|error| eyre::eyre!("compile full validator: {error}"))?;
-    eyre::ensure!(full.is_valid(defaults), "full validator rejects defaults");
+    assert!(full.is_valid(defaults), "full validator rejects defaults");
     let mut reports = serde_json::Map::from_iter([(
         "full".to_string(),
         json!({ "compile_ms": duration_ms(started.elapsed()) }),
@@ -321,7 +321,7 @@ fn benchmark_validators(
         let started = Instant::now();
         let validator = jsonschema::validator_for(schema)
             .map_err(|error| eyre::eyre!("compile {name} validator: {error}"))?;
-        eyre::ensure!(
+        assert!(
             validator.is_valid(defaults),
             "{name} validator rejects defaults"
         );
@@ -329,9 +329,7 @@ fn benchmark_validators(
             name.to_string(),
             json!({ "compile_ms": duration_ms(started.elapsed()) }),
         );
-        drop(validator);
     }
-    drop(full);
     Ok((Value::Object(reports), high_water_memory_kib()))
 }
 
@@ -512,14 +510,13 @@ fn sha256_file(path: &Path) -> eyre::Result<String> {
     Ok(encoded)
 }
 
-#[cfg(target_os = "linux")]
 fn high_water_memory_kib() -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    let line = status.lines().find(|line| line.starts_with("VmHWM:"))?;
-    line.split_ascii_whitespace().nth(1)?.parse().ok()
-}
-
-#[cfg(not(target_os = "linux"))]
-fn high_water_memory_kib() -> Option<u64> {
-    None
+    cfg_select! {
+        target_os = "linux" => {
+            let status = std::fs::read_to_string("/proc/self/status").ok()?;
+            let line = status.lines().find(|line| line.starts_with("VmHWM:"))?;
+            line.split_ascii_whitespace().nth(1)?.parse().ok()
+        }
+        _ => None,
+    }
 }

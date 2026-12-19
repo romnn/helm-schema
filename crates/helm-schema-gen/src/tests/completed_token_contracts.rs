@@ -153,26 +153,26 @@ fn double_quoted_splice_excludes_invalid_quoted_content() {
     for (instance, want) in [
         // Unescaped quote breaks the token
         (
-            serde_json::json!({ "image": { "registry": "bad\"quote" } }),
+            serde_json::json!({ "image": { "registry": r#"bad"quote"# } }),
             false,
         ),
         // Lone backslash starts an invalid escape
         (
-            serde_json::json!({ "image": { "registry": "back\\slash" } }),
+            serde_json::json!({ "image": { "registry": r"back\slash" } }),
             false,
         ),
         // Dangling trailing backslash
         (
-            serde_json::json!({ "image": { "registry": "trail\\" } }),
+            serde_json::json!({ "image": { "registry": r"trail\" } }),
             false,
         ),
         // Escaped quote and doubled backslash are valid YAML escapes
         (
-            serde_json::json!({ "image": { "registry": "esc\\\"ok" } }),
+            serde_json::json!({ "image": { "registry": r#"esc\"ok"# } }),
             true,
         ),
         (
-            serde_json::json!({ "image": { "registry": "esc\\\\ok" } }),
+            serde_json::json!({ "image": { "registry": r"esc\\ok" } }),
             true,
         ),
         (
@@ -181,7 +181,7 @@ fn double_quoted_splice_excludes_invalid_quoted_content() {
         ),
         (serde_json::json!({ "image": { "registry": 7 } }), true),
         (
-            serde_json::json!({ "image": { "tag": "no\"quotes\"allowed" } }),
+            serde_json::json!({ "image": { "tag": r#"no"quotes"allowed"# } }),
             false,
         ),
     ] {
@@ -281,7 +281,7 @@ fn double_quoted_tpl_constrains_only_action_free_input() {
 
     for (repository, want) in [
         ("quay.io/example", true),
-        ("bad\"quote", false),
+        (r#"bad"quote"#, false),
         (r"{{ .Values.registry }}", true),
     ] {
         sim_assert_eq!(
@@ -339,11 +339,11 @@ fn double_quoted_tpl_of_to_string_keeps_its_serialization_preimage() {
 
     for (endpoint, want) in [
         (serde_json::json!("https://example.com"), true),
-        (serde_json::json!("bad\"quote"), false),
+        (serde_json::json!(r#"bad"quote"#), false),
         (serde_json::json!(r"{{ .Values.endpointOverride }}"), true),
         (serde_json::json!(7), true),
         (serde_json::json!({ "host": "example.com" }), true),
-        (serde_json::json!({ "host": "bad\"quote" }), false),
+        (serde_json::json!({ "host": r#"bad"quote"# }), false),
     ] {
         sim_assert_eq!(
             have: schema_accepts_instance(
@@ -475,14 +475,14 @@ fn conditionally_rendered_double_quoted_tpl_keeps_its_placement_language() {
     for (instance, want) in [
         (
             serde_json::json!({
-                "endpoint": "bad\"quote",
+                "endpoint": r#"bad"quote"#,
                 "volumes": [],
             }),
             false,
         ),
         (
             serde_json::json!({
-                "endpoint": "bad\"quote",
+                "endpoint": r#"bad"quote"#,
                 "volumes": ["home"],
             }),
             true,
@@ -656,7 +656,7 @@ fn flow_style_quoted_splice_keeps_the_quoted_contract() {
     "#};
     let schema = schema_for_values_yaml(parse_ir(src), Some("domain: mesh.cilium.io\n"));
     for (instance, want) in [
-        (serde_json::json!({ "domain": "a\"b" }), false),
+        (serde_json::json!({ "domain": r#"a"b"# }), false),
         (serde_json::json!({ "domain": "mesh.cilium.io" }), true),
     ] {
         assert!(
@@ -693,9 +693,9 @@ fn double_quoted_splice_before_inline_region_keeps_the_contract() {
         "}),
     );
     for (instance, want) in [
-        (serde_json::json!({ "folder": "a\"b" }), false),
-        (serde_json::json!({ "folder": "a\\qb" }), false),
-        (serde_json::json!({ "folder": "a\\\"b" }), true),
+        (serde_json::json!({ "folder": r#"a"b"# }), false),
+        (serde_json::json!({ "folder": r"a\qb" }), false),
+        (serde_json::json!({ "folder": r#"a\"b"# }), true),
         (serde_json::json!({ "folder": "/tmp/dashboards" }), true),
     ] {
         assert!(
@@ -733,11 +733,11 @@ fn flow_quoted_splice_after_range_variable_keeps_the_contract() {
     );
     for (instance, want) in [
         (
-            serde_json::json!({ "clusters": [{ "name": "c1" }], "domain": "a\"b" }),
+            serde_json::json!({ "clusters": [{ "name": "c1" }], "domain": r#"a"b"# }),
             false,
         ),
         (
-            serde_json::json!({ "clusters": [{ "name": "a\"b" }], "domain": "mesh.cilium.io" }),
+            serde_json::json!({ "clusters": [{ "name": r#"a"b"# }], "domain": "mesh.cilium.io" }),
             false,
         ),
         (
@@ -779,7 +779,9 @@ fn same_line_yaml_serialized_value_rejects_structured_members() {
             true,
         ),
         (
-            serde_json::json!({ "zoneFiles": [{ "filename": "db.local", "contents": "multi\nline" }] }),
+            serde_json::json!({ "zoneFiles": [{ "filename": "db.local", "contents": indoc! {"
+                multi
+                line"} }] }),
             true,
         ),
         (
@@ -825,25 +827,25 @@ fn double_quoted_splice_composites_require_safe_nested_strings() {
     for (instance, want) in [
         // A nested unescaped quote embeds raw and breaks the token.
         (
-            serde_json::json!({ "image": { "registry": { "x": "a\"b" } } }),
+            serde_json::json!({ "image": { "registry": { "x": r#"a"b"# } } }),
             false,
         ),
         (
-            serde_json::json!({ "image": { "registry": ["a\"b"] } }),
+            serde_json::json!({ "image": { "registry": [r#"a"b"#] } }),
             false,
         ),
         // Mapping keys embed raw too.
         (
-            serde_json::json!({ "image": { "registry": { "a\"b": "v" } } }),
+            serde_json::json!({ "image": { "registry": { r#"a"b"#: "v" } } }),
             false,
         ),
         // Depth does not launder the string.
         (
-            serde_json::json!({ "image": { "registry": { "x": { "y": "a\"b" } } } }),
+            serde_json::json!({ "image": { "registry": { "x": { "y": r#"a"b"# } } } }),
             false,
         ),
         (
-            serde_json::json!({ "image": { "registry": { "x": ["a\"b"] } } }),
+            serde_json::json!({ "image": { "registry": { "x": [r#"a"b"#] } } }),
             false,
         ),
         // Safe nested content renders a parseable (if odd) quoted scalar.

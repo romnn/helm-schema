@@ -140,7 +140,6 @@ fn export_one(
     key: &str,
     recipe: &registry::ChartRecipe,
 ) -> Result<ExportEntry, String> {
-    let session = AnalysisSession::new(generate_options(recipe));
     let write = |suffix: &str, bytes: &[u8]| -> Result<ExportFile, String> {
         let file = format!("{index:04}.{suffix}.json");
         std::fs::write(out.join(&file), bytes).map_err(|error| format!("{file}: {error}"))?;
@@ -149,16 +148,20 @@ fn export_one(
             sha256: sha256_hex(bytes),
         })
     };
-    // Release the owned contract projection before schema lowering allocates its projection.
-    let contract = {
-        let document = session
-            .contract_document()
-            .map_err(|error| format!("contract document: {error}"))?;
-        let bytes = serde_json::to_vec_pretty(&document).map_err(|error| error.to_string())?;
-        write("contract", &bytes)?
+    // The session is released before the schema is serialized.
+    let (contract, schema) = {
+        let session = AnalysisSession::new(generate_options(recipe));
+        // Release the owned contract projection before schema lowering allocates its projection.
+        let contract = {
+            let document = session
+                .contract_document()
+                .map_err(|error| format!("contract document: {error}"))?;
+            let bytes = serde_json::to_vec_pretty(&document).map_err(|error| error.to_string())?;
+            write("contract", &bytes)?
+        };
+        let schema = session_schema(&session, recipe).map_err(|error| format!("{error:#}"))?;
+        (contract, schema)
     };
-    let schema = session_schema(&session, recipe).map_err(|error| format!("{error:#}"))?;
-    drop(session);
     let mut bytes = serde_json::to_vec_pretty(&schema).map_err(|error| error.to_string())?;
     bytes.push(b'\n');
     Ok(ExportEntry {

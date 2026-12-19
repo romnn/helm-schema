@@ -29,6 +29,7 @@ use crate::helm::adjudication::KUBERNETES_RELEASE;
 use crate::manifest::BuildProvenance;
 use crate::registry::{self, GenerationRecipe, PROVIDER_BUNDLE, PolicyRecipe};
 use crate::source_digest::sha256_hex;
+use indoc::formatdoc;
 
 /// The capture scope this version writes and reads.
 pub const SCOPE: &str = "construction-v1";
@@ -215,12 +216,10 @@ pub(crate) fn run(
         .current_dir(cwd)
         .output()
         .map_err(|error| io(program, &error))?;
-    let mut record = format!(
-        "$ {} {}\nstatus: {}\n",
-        program.display(),
-        args.join(" "),
-        output.status
-    )
+    let mut record = formatdoc! {"
+        $ {} {}
+        status: {}
+    ", program.display(), args.join(" "), output.status}
     .into_bytes();
     record.extend_from_slice(b"--- stdout\n");
     record.extend_from_slice(&output.stdout);
@@ -301,10 +300,9 @@ fn checked_head(
     let tree = run(git, &["rev-parse", "HEAD^{tree}"], checkout, log)?;
     let status = run(git, &["status", "--porcelain"], checkout, log)?;
     if !status.is_empty() && !synthetic {
-        return Err(DiffError::Identity(format!(
-            "{} has uncommitted changes:\n{status}",
-            checkout.display()
-        )));
+        return Err(DiffError::Identity(formatdoc! {"
+            {} has uncommitted changes:
+            {status}", checkout.display()}));
     }
     Ok((tree, status))
 }

@@ -12,6 +12,7 @@ use std::io::Read;
 use color_eyre::eyre::{self, WrapErr as _};
 use helm_schema::AnalysisSession;
 use helm_schema_cli::{GenerateOptions, ProviderOptions, SchemaProfile};
+use indoc::formatdoc;
 use serde_json::Value;
 use vfs::VfsPath;
 
@@ -93,7 +94,10 @@ fn infer_required_skips_synthetic_top_level_value_keys() -> eyre::Result<()> {
     let offenders: Vec<&String> = required.iter().filter(|p| seeded.contains(*p)).collect();
     assert!(
         offenders.is_empty(),
-        "root `required` includes seeded top-level keys: {offenders:?}\nfull required list: {required:?}",
+        "{}",
+        formatdoc! {"
+            root `required` includes seeded top-level keys: {offenders:?}
+            full required list: {required:?}"}
     );
 
     Ok(())

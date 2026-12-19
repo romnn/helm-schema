@@ -72,7 +72,7 @@ fn set_indices_and_empty_values() -> eyre::Result<()> {
     };
     sim_assert_eq!(have: empty_json.merge_values()?, want: json!({"x": null}));
     let Err(ValuesError::NotValidated(reason)) = set(&["x"]).merge_values() else {
-        eyre::bail!("Helm rejects a key without a value");
+        eyre::bail!("helm rejects a key without a value");
     };
     sim_assert_eq!(have: reason, want: r#"failed parsing --set data: key "x" has no value"#);
     Ok(())
@@ -195,7 +195,7 @@ fn charts_helm_cannot_load_are_not_validated() -> eyre::Result<()> {
         let Err(ValuesError::NotValidated(have)) =
             acceptance_values(chart.path(), Value::Null, AcceptanceDocument::Template)
         else {
-            eyre::bail!("Helm refuses to load the chart: {reason}");
+            eyre::bail!("helm refuses to load the chart: {reason}");
         };
         sim_assert_eq!(have: have, want: reason);
     }

@@ -479,8 +479,8 @@ pub(crate) fn ecma_compatible_pattern(pattern: &str) -> Option<String> {
         || pattern.contains("(?s")
         || pattern.contains("(?U")
         || pattern.contains("(?P<")
-        || pattern.contains("\\A")
-        || pattern.contains("\\z")
+        || pattern.contains(r"\A")
+        || pattern.contains(r"\z")
         || pattern.contains("[[:")
     {
         return None;
@@ -488,7 +488,7 @@ pub(crate) fn ecma_compatible_pattern(pattern: &str) -> Option<String> {
     let characters: Vec<char> = pattern.chars().collect();
     let mut out = String::with_capacity(pattern.len());
     if multiline_start_anchor {
-        out.push_str("(?:^|\\n)");
+        out.push_str(r"(?:^|\n)");
     }
     let mut in_class = false;
     let mut previous_was_class_escape = false;
@@ -519,7 +519,7 @@ pub(crate) fn ecma_compatible_pattern(pattern: &str) -> Option<String> {
             // In-class `-` adjacent to a class escape (`[\w-\.]`) is a
             // literal in RE2 but an invalid range in strict ECMA parsers.
             '-' if in_class && (previous_was_class_escape || is_class_escape(index + 1)) => {
-                out.push_str("\\-");
+                out.push_str(r"\-");
             }
             '[' if !in_class => {
                 in_class = true;
@@ -549,10 +549,10 @@ pub(crate) fn ecma_compatible_pattern(pattern: &str) -> Option<String> {
                     }
                     index = end;
                 } else {
-                    out.push_str("\\{");
+                    out.push_str(r"\{");
                 }
             }
-            '}' if !in_class => out.push_str("\\}"),
+            '}' if !in_class => out.push_str(r"\}"),
             _ => out.push(character),
         }
         index += 1;
@@ -576,7 +576,7 @@ fn plain_scalar_safe_schema(token_initial: bool, templated: bool) -> Value {
     }
     let mut arms = vec![safe, serde_json::json!({ "not": { "type": "string" } })];
     if templated {
-        arms.push(serde_json::json!({ "type": "string", "pattern": "\\{\\{" }));
+        arms.push(serde_json::json!({ "type": "string", "pattern": r"\{\{" }));
     }
     serde_json::json!({ "anyOf": arms })
 }

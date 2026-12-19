@@ -15,6 +15,7 @@ use super::lint_probes::{
 };
 use helm_schema_test_support::helm::invocation::tree_sha256;
 use helm_schema_test_support::source_digest::sha256_hex;
+use strum::VariantArray as _;
 
 fn corpus_chart(name: &str) -> PathBuf {
     test_util::workspace_testdata().join("charts").join(name)
@@ -50,11 +51,7 @@ fn document_group_chart(source: &Path) -> eyre::Result<super::LiveChart> {
     let overlay = json!({"enabled": true});
     let inputs = AcceptanceInputs::load(source)?;
     let mut flips = Vec::new();
-    for kind in [
-        AcceptanceDocument::Template,
-        AcceptanceDocument::LintRaw,
-        AcceptanceDocument::LintCoalescedTwice,
-    ] {
+    for &kind in AcceptanceDocument::VARIANTS {
         flips.push(super::ScreenedProbe {
             name: format!("document={kind:?}"),
             overlay: overlay.clone(),
@@ -408,7 +405,7 @@ fn repeated_deterministic_documents_keep_fresh_decode_evidence() -> eyre::Result
     let template = source.path().join("templates/config.yaml");
     fs::write(
         &template,
-        fs::read_to_string(&template)?.replace("{{ randAlphaNum 8 | quote }}", "\"fixed\""),
+        fs::read_to_string(&template)?.replace("{{ randAlphaNum 8 | quote }}", r#""fixed""#),
     )?;
     let probe = live.flips.first_mut().ok_or_eyre("document absent")?;
     probe
@@ -1216,7 +1213,7 @@ fn context_probe_verdict(
     let source = null_chart()?;
     fs::write(
         source.path().join("values.yaml"),
-        "{\"gate\":false,\"payload\":0}",
+        r#"{"gate":false,"payload":0}"#,
     )?;
     fs::write(source.path().join("templates/config.yaml"), template)?;
     let schemas = LintSchemas::compile(
@@ -1297,7 +1294,7 @@ fn screened_contexts_verdict(
 
 #[test]
 fn context_render_abort_cannot_justify_a_payload_tightening() -> eyre::Result<()> {
-    let template = "{{ if .Values.gate }}{{ fail \"activation blocked\" }}{{ end }}";
+    let template = r#"{{ if .Values.gate }}{{ fail "activation blocked" }}{{ end }}"#;
     let error = context_probe_verdict(template, json!({"gate":true}))?
         .err()
         .ok_or_eyre("unusable context certified a payload tightening")?;
@@ -1945,7 +1942,7 @@ fn landing_lint_activation_is_screened_and_adjudicated() -> eyre::Result<()> {
         .as_ref()
         .ok_or_eyre("screened raw document absent")?;
     let template = acceptance_values(&chart_path, overlay.clone(), AcceptanceDocument::Template)?;
-    eyre::ensure!(
+    assert!(
         !schemas.profiles.screen_document(&template.root),
         "historical activation also flips the template document; this is not the missed lint-only witness"
     );
@@ -1974,7 +1971,7 @@ fn landing_lint_activation_is_screened_and_adjudicated() -> eyre::Result<()> {
         .err()
         .ok_or_eyre("historical false rejection was accepted")?;
     eprintln!("HISTORICAL_LINT_ADJUDICATION {error:#}");
-    eyre::ensure!(
+    assert!(
         error
             .to_string()
             .contains("tightening rejects a lint document"),
@@ -2235,7 +2232,7 @@ fn partial_override_audits_unchanged_rejection_and_balances_document_coverage() 
         .as_ref()
         .ok_or_eyre("partial document absent")?;
     sim_assert_eq!(have: document.kind, want: AcceptanceDocument::LintRaw);
-    sim_assert_eq!(have: &document.origins, want: &vec!["dependency:[\"child\"]:PartialOverride".to_string()]);
+    sim_assert_eq!(have: &document.origins, want: &vec![r#"dependency:["child"]:PartialOverride"#.to_string()]);
     sim_assert_eq!(have: &document.control_overlays, want: &vec![json!({})]);
     sim_assert_eq!(have: schemas.profiles.document_verdicts(&document.values), want: (false, false));
     assert!(document.lint_control);
@@ -2308,7 +2305,7 @@ fn schema_only_defers_a_forced_audit_only_for_byte_identical_schemas() -> eyre::
     sim_assert_eq!(
         have: lint.deferred_live_audits,
         want: vec![
-            "document=LintRaw transport=values-file kube=1.29.0 overlay={\"child\":{\"first\":1}}"
+            r#"document=LintRaw transport=values-file kube=1.29.0 overlay={"child":{"first":1}}"#
                 .to_string()
         ]
     );

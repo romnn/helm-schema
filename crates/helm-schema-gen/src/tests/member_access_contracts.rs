@@ -753,10 +753,10 @@ fn navigated_hosts_must_exist_in_the_coalesced_document() {
 fn gated_host_reads() -> String {
     (1..=10)
         .map(|index| {
-            format!(
-                "  {{{{- if .Values.g{index} }}}}\n  \
-                 g{index}: {{{{ .Values.host.leaf | quote }}}}\n  {{{{- end }}}}"
-            )
+            formatdoc! {"
+                {pad}{{{{- if .Values.g{index} }}}}
+                {pad}g{index}: {{{{ .Values.host.leaf | quote }}}}
+                {pad}{{{{- end }}}}", pad = "  "}
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -779,9 +779,7 @@ fn redundant_branch_refinements_keep_one_host_claim() {
           base: {{{{ .Values.host.leaf | quote }}}}
         {gated}
         {{{{- end }}}}
-    ",
-        gated = gated_host_reads()
-    };
+    ", gated = gated_host_reads()};
     let values_yaml = indoc! {"
         componentEnabled: true
         host:
@@ -825,9 +823,7 @@ fn member_access_host_claims_are_monotonic_as_guard_arms_grow() {
           name: test
         data:
         {gated}
-    ",
-        gated = gated_host_reads()
-    };
+    ", gated = gated_host_reads()};
     let values_yaml = indoc! {"
         host:
           leaf: v

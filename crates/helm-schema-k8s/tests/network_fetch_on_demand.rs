@@ -176,6 +176,6 @@ fn dot_k8s_io_suffix_groups_resolve_against_the_live_catalog() -> eyre::Result<(
         "VerticalPodAutoscaler".to_string(),
     );
     root_schema(&provider, &resource)
-        .ok_or_eyre("VerticalPodAutoscaler must resolve through the CRD catalog")?;
+        .ok_or_eyre("the VerticalPodAutoscaler CRD must resolve through the CRD catalog")?;
     Ok(())
 }

@@ -25,7 +25,7 @@ fn command() -> Command {
 
 fn run(command: &mut Command) -> eyre::Result<Output> {
     let output = command.output()?;
-    eyre::ensure!(
+    assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)

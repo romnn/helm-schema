@@ -20,7 +20,7 @@ pub(super) fn copy_public(source: &Path, destination: &Path) -> eyre::Result<()>
         if kind.is_dir() {
             copy_public(&entry.path(), &target)?;
         } else {
-            eyre::ensure!(
+            assert!(
                 kind.is_file(),
                 "non-file chart entry {}",
                 entry.path().display()
@@ -266,21 +266,25 @@ fn template(cell: Cell) -> String {
             );
         }
         Feature::Library => {
-            template = indoc::formatdoc!("{{{{ define \"kid.pod\" }}}}\n{template}{{{{ end }}}}\n");
+            template = indoc::formatdoc! {r#"
+                {{{{ define "kid.pod" }}}}
+                {template}{{{{ end }}}}
+            "#};
         }
         Feature::Required | Feature::RequiredDefaulted => {
-            template = indoc::formatdoc!(
-                "{{{{ $_ := required \"token must be set\" .Values.token }}}}\n{template}"
-            );
+            template = indoc::formatdoc! {r#"
+                {{{{ $_ := required "token must be set" .Values.token }}}}
+                {template}"#};
         }
         Feature::Fail | Feature::FailDefaulted => {
-            template = indoc::formatdoc!(
-                "{{{{ if not .Values.token }}}}{{{{ fail \"token must be set\" }}}}{{{{ end }}}}\n{template}"
-            );
+            template = indoc::formatdoc! {r#"
+                {{{{ if not .Values.token }}}}{{{{ fail "token must be set" }}}}{{{{ end }}}}
+                {template}"#};
         }
         Feature::Condition | Feature::Tags => {
-            template =
-                indoc::formatdoc!("{{{{ fail \"disabled dependency rendered\" }}}}\n{template}");
+            template = indoc::formatdoc! {r#"
+                {{{{ fail "disabled dependency rendered" }}}}
+                {template}"#};
         }
         Feature::Plain
         | Feature::Alias
@@ -313,7 +317,10 @@ fn write_root_template(chart: &Path, cell: Cell) -> eyre::Result<()> {
                       image: busybox:1.37
             "};
             if matches!(cell.feature, Feature::ImportParent) {
-                indoc::formatdoc!("{{{{ with .Values.imported }}}}\n{body}{{{{ end }}}}\n")
+                indoc::formatdoc! {"
+                    {{{{ with .Values.imported }}}}
+                    {body}{{{{ end }}}}
+                "}
             } else {
                 body
             }

@@ -143,7 +143,9 @@ fn identically_rendering_branches_are_one_arm() -> eyre::Result<()> {
 #[test]
 fn range_and_recovery_bodies_are_uncertain() -> eyre::Result<()> {
     sim_assert_eq!(
-        have: dump("{{ range .Values.l }}- {{ . }}\n{{ end }}")?,
+        have: dump(indoc! {"
+            {{ range .Values.l }}- {{ . }}
+            {{ end }}"})?,
         want: indoc! {r#"
             p0 text "- "
             p1 hole a1 Unknown
@@ -165,7 +167,7 @@ fn chain(branches: usize) -> String {
     for branch in 1..branches - 1 {
         let _ = writeln!(
             source,
-            "{{{{ else if eq .Values.x \"b{branch}\" }}}}k: b{branch}"
+            r#"{{{{ else if eq .Values.x "b{branch}" }}}}k: b{branch}"#
         );
     }
     let _ = writeln!(source, "{{{{ else }}}}k: last");

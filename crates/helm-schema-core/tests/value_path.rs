@@ -14,7 +14,7 @@ fn path_construction_and_navigation_are_structural() {
         want: vec![
             &Segment::Literal("service".to_string()),
             &Segment::Literal("annotations".to_string()),
-            &Segment::Literal("prometheus.io\\path".to_string()),
+            &Segment::Literal(r"prometheus.io\path".to_string()),
             &Segment::EachMember,
         ]
     );
@@ -33,7 +33,7 @@ fn path_construction_and_navigation_are_structural() {
     assert!(!item_parent.is_descendant_of(&item_parent));
 
     let mut rebuilt = ValuesPath::from_segments(["service", "annotations"]);
-    rebuilt.push("prometheus.io\\path");
+    rebuilt.push(r"prometheus.io\path");
     rebuilt.push("");
     rebuilt.push_each_member();
     sim_assert_eq!(have: rebuilt, want: parsed);
@@ -45,7 +45,7 @@ fn parse_and_encode_preserve_legacy_canonical_spelling() {
         ("", vec![], ""),
         (".a..b.", vec!["a", "b"], "a.b"),
         (r"a\.b.c", vec!["a.b", "c"], r"a\.b.c"),
-        (r"a\\b.c", vec!["a\\b", "c"], r"a\\b.c"),
+        (r"a\\b.c", vec![r"a\b", "c"], r"a\\b.c"),
         (r"a\qb", vec![r"a\qb"], r"a\\qb"),
     ] {
         let path = ValuesPath::parse(encoded);

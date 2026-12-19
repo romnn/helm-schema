@@ -21,19 +21,13 @@ Useful read-only helpers: `cooldown config` (resolved policy and which layer set
 Exit codes: 0 clean/nothing to do; 1 `check` violation or incomplete mutation; 2 usage/config
 error; **3 no tool detected**; 4 stale/absent lock, registry unreachable, or a tool failed.
 
-## This repo's policy (`cooldown.toml`)
+## This repo's policy
 
-- `min-age = "14d"` for everything.
-- `[global] exclude-folders = ["/docs", "/grammars", "/testdata"]`: patterns are
-  `.gitignore`-style and a leading `/` anchors to the repo root. `/docs` holds only the Hugo
-  theme's Go module; `/testdata` holds vendored third-party charts. There is no root-level
-  `grammars/`, so the nested npm project under `crates/helm-schema-template-grammar/grammars/`
-  **is** managed (cargo + npm are the detected tools).
-- `[tool.go] exclude-folders = ["/tools/helmsweep"]`: helmsweep's go.mod must stay exactly Helm's
-  release requirement set (see `helmsweep.md`); a cooldown bump would make it diverge from the
-  real Helm CLI. Move it only with the full Helm re-pin procedure.
-- Consequence: no Go project is in scope. `cooldown … --tool go` prints
-  `no supported tool detected under .` and exits 3. That is by design, not a breakage.
+`cooldown.toml` holds the minimum release age and the excluded folders, with the reason for each
+exclusion beside it. Exclusion patterns are `.gitignore`-style, and a leading `/` anchors to the
+repo root. Every Go project is excluded: helmsweep must stay exactly Helm's release requirement set
+(see `helmsweep.md`), and crdcheck keeps the Kubernetes modules of its reference environment. So
+`cooldown … --tool go` prints `no supported tool detected under .` and exits 3, by design.
 
 ## Per-package rules (when you need to hold or relax one dependency)
 

@@ -9,7 +9,7 @@ use helm_schema_test_support::admission::{
     Admission, Suite, Verdict, classify, compose, document_sha256, inputs_sha256, read_suite,
     refresh,
 };
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use serde_json::{Value, json};
 use test_util::helm_values::coalesce_chart_values;
 use test_util::prelude::sim_assert_eq;
@@ -96,8 +96,9 @@ fn obligations_must_be_exactly_the_cells_main_gets_wrong() -> eyre::Result<()> {
         want: vec!["lane.ok.0: listed in obligations.tsv, but main agrees with Helm".to_string()],
     );
     let stale = "lane.bad.0\tlane\tannotate\treject\treject\tfalse-reject\tR1-R3\n";
-    eyre::ensure!(
-        suite(root, CELLS, stale)?.obligation_mismatches().len() == 1,
+    sim_assert_eq!(
+        have: suite(root, CELLS, stale)?.obligation_mismatches().len(),
+        want: 1,
         "a stale row restating another verdict is a mismatch"
     );
     Ok(())
@@ -133,14 +134,14 @@ fn the_cells_must_be_exactly_the_frozen_roster() -> eyre::Result<()> {
     fs::write(root.join("cells-assert.tsv"), header)?;
     fs::write(root.join("roster.tsv"), "cell_id\tdeclared_types\n")?;
     let empty_roster = read_suite(root)?;
-    eyre::ensure!(
+    assert!(
         empty
             .roster_mismatches()
             .contains(&"cells.tsv holds no cells".to_string()),
         "an empty table is refused: {:?}",
         empty.roster_mismatches()
     );
-    eyre::ensure!(
+    assert!(
         empty_roster
             .roster_mismatches()
             .contains(&"the suite holds no cells".to_string()),
@@ -184,7 +185,7 @@ fn composed_documents_are_bound_to_helms_recorded_document() -> eyre::Result<()>
     sim_assert_eq!(have: suite.coalesced_mismatches()?, want: Vec::<String>::new());
 
     fs::write(root.join("charts/c/values.yaml"), "a: 2\n")?;
-    eyre::ensure!(
+    assert!(
         compose(&suite, bad, &work).is_err(),
         "changed chart defaults fail"
     );
@@ -192,13 +193,14 @@ fn composed_documents_are_bound_to_helms_recorded_document() -> eyre::Result<()>
 
     fs::create_dir_all(root.join("coalesced"))?;
     fs::write(root.join("coalesced/lane.bad.0.json"), "{\"a\": 3}\n")?;
-    eyre::ensure!(
+    assert!(
         compose(&suite, bad, &work).is_err(),
         "a tampered snapshot fails"
     );
     fs::write(root.join("coalesced/lane.gone.0.json"), "{}\n")?;
-    eyre::ensure!(
-        suite.coalesced_mismatches()?.len() == 1,
+    sim_assert_eq!(
+        have: suite.coalesced_mismatches()?.len(),
+        want: 1,
         "a snapshot naming no cell is a mismatch"
     );
     fs::remove_dir_all(root.join("coalesced"))?;
@@ -210,7 +212,7 @@ fn composed_documents_are_bound_to_helms_recorded_document() -> eyre::Result<()>
     );
     fs::write(root.join("coalesced.tsv"), &table)?;
     let diverging = read_suite(&root)?;
-    eyre::ensure!(
+    assert!(
         compose(&diverging, bad, &work).is_err(),
         "a diverging port fails"
     );
@@ -226,7 +228,10 @@ fn composed_documents_are_bound_to_helms_recorded_document() -> eyre::Result<()>
 
 fn matrix(root: &Path, rows: &[&str]) -> eyre::Result<std::path::PathBuf> {
     let path = root.join("matrix.tsv");
-    let mut text = format!("# cell_matrix v1\n{MATRIX_HEADER}\n");
+    let mut text = formatdoc! {"
+        # cell_matrix v1
+        {MATRIX_HEADER}
+    "};
     for row in rows {
         text.push_str(row);
         text.push('\n');
@@ -291,7 +296,7 @@ fn refresh_refuses_to_bless_a_regression() -> eyre::Result<()> {
         ("missing cell", vec![bad_kept, STRICT_KEPT]),
     ] {
         let table = matrix(scratch.path(), &rows)?;
-        eyre::ensure!(
+        assert!(
             refresh(&root, std::slice::from_ref(&table)).is_err(),
             "{case} is refused"
         );
@@ -313,7 +318,7 @@ fn refresh_refuses_to_bless_a_regression() -> eyre::Result<()> {
             STRICT_KEPT,
         ],
     )?;
-    eyre::ensure!(
+    assert!(
         refresh(&root, std::slice::from_ref(&table)).is_err(),
         "a cell missing from the roster is refused"
     );
@@ -322,7 +327,7 @@ fn refresh_refuses_to_bless_a_regression() -> eyre::Result<()> {
         format!("{ROSTER}lane.new.0\tannotate\n"),
     )?;
     refresh(&root, std::slice::from_ref(&table))?;
-    eyre::ensure!(
+    assert!(
         fs::read_to_string(root.join("obligations.tsv"))?
             .contains("lane.new.0\tlane\tannotate\tpass\treject\tfalse-reject\tR1-R3"),
         "a new cell listed in the roster takes what was measured"

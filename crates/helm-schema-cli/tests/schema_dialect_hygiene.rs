@@ -142,7 +142,7 @@ fn emitted_schema_patterns_compile_under_go() -> eyre::Result<()> {
         .env("MISE_OFFLINE", "true")
         .output()
         .wrap_err("mise is required to resolve the installed HELMSWEEP_GO toolchain")?;
-    eyre::ensure!(
+    assert!(
         installed.status.success(),
         "install go@{version} with mise before running the pattern gate: {}",
         String::from_utf8_lossy(&installed.stderr)
@@ -152,7 +152,7 @@ fn emitted_schema_patterns_compile_under_go() -> eyre::Result<()> {
         .join(format!("go{}", std::env::consts::EXE_SUFFIX));
     let build = test_util::scratch::target_dir().join("helmsweep-build");
     for required in ["go.mod", "schema_test.go", "third_party/helm-v4.2.3/go.mod"] {
-        eyre::ensure!(
+        assert!(
             build.join(required).is_file(),
             "missing {}; run task build:helmsweep before the pattern gate",
             build.join(required).display()
@@ -181,7 +181,7 @@ fn emitted_schema_patterns_compile_under_go() -> eyre::Result<()> {
         .args(["env", "GOVERSION"])
         .output()
         .wrap_err_with(|| format!("cannot run installed go@{version} at {}", go.display()))?;
-    eyre::ensure!(
+    assert!(
         actual_version.status.success()
             && std::str::from_utf8(&actual_version.stdout)?.trim() == format!("go{version}"),
         "pattern gate requires go{version}; installed tool reports {}{}",

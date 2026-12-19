@@ -121,19 +121,19 @@ fn content_key_names_equal_content_under_any_root() -> eyre::Result<()> {
         }
     }
     sim_assert_eq!(have: moved.content_key()?, want: base.content_key()?);
-    eyre::ensure!(
+    assert!(
         moved.key()? != base.key()?,
         "store keys still bind the root"
     );
     let mut prefix_only = base.clone();
     prefix_only.inputs[0].0 = "/storefront/trees/chart".to_string();
-    eyre::ensure!(
+    assert!(
         prefix_only.content_key()? != base.content_key()?,
         "a sibling path is not below the root"
     );
     let mut content = base.clone();
     content.inputs[0].1 = "other chart".to_string();
-    eyre::ensure!(
+    assert!(
         content.content_key()? != base.content_key()?,
         "content decides the content key"
     );
@@ -169,7 +169,7 @@ fn content_key_uses_portable_paths_below_a_native_root() -> eyre::Result<()> {
     // On Windows these paths include a drive and native backslashes.
     // Their content identity matches the portable request while the store key binds the root.
     sim_assert_eq!(have: native.content_key()?, want: base.content_key()?);
-    eyre::ensure!(
+    assert!(
         native.key()? != base.key()?,
         "store keys still bind the native root"
     );
@@ -352,7 +352,7 @@ fn identical_invocations_replay_and_changed_inputs_execute() -> eyre::Result<()>
     for changed in [&changed_values, &changed_version, &changed_chart] {
         sim_assert_eq!(have: &changed.outcome, want: &Outcome::Executed);
     }
-    eyre::ensure!(
+    assert!(
         String::from_utf8_lossy(&changed_version.stdout).contains("v1.33.0"),
         "the Kubernetes version reaches the render"
     );
@@ -386,7 +386,7 @@ fn failures_replay_and_bypassed_or_private_invocations_execute() -> eyre::Result
     )?;
     sim_assert_eq!(have: (failed.success, failed_again.success), want: (false, false));
     sim_assert_eq!(have: failed_again.stderr, want: failed.stderr.clone());
-    eyre::ensure!(
+    assert!(
         String::from_utf8_lossy(&failed.stderr).contains("requested abort"),
         "the failure diagnostic is kept"
     );
@@ -462,7 +462,7 @@ fn killed_writers_and_corrupt_entries_are_misses() -> eyre::Result<()> {
             let result = fs::read_to_string(entry.join("result.json"))?;
             fs::write(
                 entry.join("result.json"),
-                result.replace("\"exit_code\": 0", "\"exit_code\": 1"),
+                result.replace(r#""exit_code": 0"#, r#""exit_code": 1"#),
             )
         }),
         ("missing manifest", &|entry| {
@@ -579,7 +579,7 @@ fn nondeterministic_template_calls_bypass_render_replay() -> eyre::Result<()> {
     let deterministic = [
         (
             "_helpers.tpl",
-            "{{- define \"name\" -}}{{ .Chart.Name | trunc 63 }}{{- end -}}",
+            r#"{{- define "name" -}}{{ .Chart.Name | trunc 63 }}{{- end -}}"#,
         ),
         (
             "static.yaml",
@@ -589,12 +589,12 @@ fn nondeterministic_template_calls_bypass_render_replay() -> eyre::Result<()> {
         ),
     ];
     sim_assert_eq!(
-        have: cacheability_of(&deterministic, &[("config.yaml", "a: {{ include \"name\" . }}")])?,
+        have: cacheability_of(&deterministic, &[("config.yaml", r#"a: {{ include "name" . }}"#)])?,
         want: Replay::Cacheable,
     );
     sim_assert_eq!(
         have: cacheability_of(
-            &[("secret.yaml", "{{ $s := lookup \"v1\" \"Secret\" \"ns\" \"n\" }}")],
+            &[("secret.yaml", r#"{{ $s := lookup "v1" "Secret" "ns" "n" }}"#)],
             &[],
         )?,
         want: Replay::ClientOnly,
@@ -609,12 +609,12 @@ fn nondeterministic_template_calls_bypass_render_replay() -> eyre::Result<()> {
             vec![],
             vec![(
                 "_helpers.tpl",
-                "{{- define \"pw\" -}}{{ randAlphaNum 10 }}{{- end -}}",
+                r#"{{- define "pw" -}}{{ randAlphaNum 10 }}{{- end -}}"#,
             )],
             "charts/child.tgz:child/templates/_helpers.tpl: calls randAlphaNum",
         ),
         (
-            vec![("cert.yaml", "{{ $ca := genCA \"ca\" 365 }}")],
+            vec![("cert.yaml", r#"{{ $ca := genCA "ca" 365 }}"#)],
             vec![],
             "templates/cert.yaml: calls genCA",
         ),
@@ -627,13 +627,13 @@ fn nondeterministic_template_calls_bypass_render_replay() -> eyre::Result<()> {
         (
             vec![(
                 "assembled.yaml",
-                "a: {{ tpl (printf \"%s%s\" \"{{ randAl\" \"phaNum 6 }}\") . }}",
+                r#"a: {{ tpl (printf "%s%s" "{{ randAl" "phaNum 6 }}") . }}"#,
             )],
             vec![],
             "templates/assembled.yaml: calls tpl",
         ),
         (
-            vec![("order.yaml", "a: {{ keys .Values | join \",\" }}")],
+            vec![("order.yaml", r#"a: {{ keys .Values | join "," }}"#)],
             vec![],
             "templates/order.yaml: calls keys",
         ),
@@ -641,7 +641,7 @@ fn nondeterministic_template_calls_bypass_render_replay() -> eyre::Result<()> {
             vec![
                 (
                     "secret.yaml",
-                    "{{ $s := lookup \"v1\" \"Secret\" \"ns\" \"n\" }}",
+                    r#"{{ $s := lookup "v1" "Secret" "ns" "n" }}"#,
                 ),
                 ("order.yaml", "a: {{ values .Values | toJson }}"),
             ],
@@ -665,7 +665,11 @@ fn fake_helm(directory: &Path, body: &str) -> eyre::Result<std::path::PathBuf> {
     let program = directory.join(format!("helm-{}", body.len()));
     fs::write(
         &program,
-        format!("#!/bin/sh\nif [ \"$1\" = version ]; then printf v4.2.3; exit 0; fi\n{body}\n"),
+        indoc::formatdoc! {r#"
+            #!/bin/sh
+            if [ "$1" = version ]; then printf v4.2.3; exit 0; fi
+            {body}
+        "#},
     )?;
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755))?;
     Ok(program)
@@ -706,7 +710,7 @@ fn abnormal_executions_are_harness_failures() -> eyre::Result<()> {
             ) else {
                 eyre::bail!("{body}: an abnormal execution became a Helm verdict");
             };
-            eyre::ensure!(
+            assert!(
                 format!("{error:?}").contains(expected),
                 "{body}: unexpected failure {error:?}"
             );
@@ -729,7 +733,7 @@ fn check_preserved_bundle(case: &Path, error: &str, values: &[u8]) -> eyre::Resu
         .strip_prefix(test_util::scratch::root().canonicalize()?)?
         .to_path_buf();
     let bundle = test_util::scratch::evidence_root().join(relative);
-    eyre::ensure!(
+    assert!(
         error.contains(&format!("evidence={}", bundle.display())),
         "the failure does not report the preserved bundle {}: {error}",
         bundle.display()
@@ -759,7 +763,7 @@ fn check_preserved_bundle(case: &Path, error: &str, values: &[u8]) -> eyre::Resu
 /// Results come back in ordinal order whatever order the jobs complete in,
 /// submitted jobs included, and the worker and memory bounds hold.
 #[test]
-fn pool_results_follow_ordinals_not_completion_order() -> eyre::Result<()> {
+fn pool_results_follow_ordinals_not_completion_order() {
     use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
     #[derive(Debug)]
@@ -821,12 +825,12 @@ fn pool_results_follow_ordinals_not_completion_order() -> eyre::Result<()> {
                 (ordinal, outcome)
             },
         );
-        eyre::ensure!(
+        assert!(
             max_running.load(Ordering::SeqCst) <= limits.workers,
             "worker bound"
         );
         sim_assert_eq!(have: over_budget.load(Ordering::SeqCst), want: 0);
-        eyre::ensure!(peaks.running <= limits.workers, "reported worker bound");
+        assert!(peaks.running <= limits.workers, "reported worker bound");
         for (ordinal, (seen, _)) in &results {
             sim_assert_eq!(have: ordinal, want: seen);
         }
@@ -847,7 +851,6 @@ fn pool_results_follow_ordinals_not_completion_order() -> eyre::Result<()> {
     for outcomes in observed {
         sim_assert_eq!(have: outcomes, want: expected.clone());
     }
-    Ok(())
 }
 
 /// The process's runner checks the pinned Helm release once and is shared.
@@ -858,7 +861,7 @@ fn the_shared_runner_is_made_once() -> eyre::Result<()> {
     assert!(std::ptr::eq(first, second));
     let limits = PoolLimits::from_env()?;
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
-    eyre::ensure!(
+    assert!(
         limits.workers >= 1 && limits.workers <= cores.saturating_sub(2).max(1),
         "worker count {} leaves two cores free",
         limits.workers
@@ -899,7 +902,7 @@ fn a_changed_helm_executable_is_a_harness_failure() -> eyre::Result<()> {
     ) else {
         eyre::bail!("a replaced Helm executable ran under the old identity");
     };
-    eyre::ensure!(
+    assert!(
         format!("{error:?}").contains("changed during the run"),
         "unexpected failure {error:?}"
     );
@@ -916,7 +919,7 @@ fn lookup_charts_replay_only_as_client_only_templates() -> eyre::Result<()> {
     write_chart(&staged, "value: default\n")?;
     fs::write(
         staged.join("templates/secret.yaml"),
-        "{{ $s := lookup \"v1\" \"Secret\" \"ns\" \"n\" }}",
+        r#"{{ $s := lookup "v1" "Secret" "ns" "n" }}"#,
     )?;
     let chart = runner.publish_tree(&staged)?;
     let values = r#"{"value": "a"}"#;
@@ -931,7 +934,7 @@ fn lookup_charts_replay_only_as_client_only_templates() -> eyre::Result<()> {
             have: linted.record.outcome,
             want: Outcome::Bypassed("calls lookup outside a client-only template".to_string()),
         );
-        eyre::ensure!(linted.record.key != again.key, "lint reused a template key");
+        assert!(linted.record.key != again.key, "lint reused a template key");
     }
     let after_lint = render(&runner, &chart, values, "1.29.0", "render", &client_only)?;
     sim_assert_eq!(have: after_lint.outcome, want: Outcome::Replayed);
@@ -939,7 +942,7 @@ fn lookup_charts_replay_only_as_client_only_templates() -> eyre::Result<()> {
     let mut request = base_request();
     let client = request.key()?;
     request.client_only = false;
-    eyre::ensure!(
+    assert!(
         request.key()? != client,
         "client-only mode is part of the key"
     );
@@ -1038,7 +1041,7 @@ fn the_resident_server_runs_both_operations_exactly_as_the_cli() -> eyre::Result
             have: (have.success, have.stdout, have.stderr),
             want: (want.success, want.stdout, want.stderr),
         );
-        eyre::ensure!(have.key != want.key, "the engine is part of the key");
+        assert!(have.key != want.key, "the engine is part of the key");
         let policy = render_cacheability(chart.path())?;
         let want = lint(&cli, chart, values, kubernetes_version, "lint", &policy)?;
         let have = lint(
@@ -1050,7 +1053,7 @@ fn the_resident_server_runs_both_operations_exactly_as_the_cli() -> eyre::Result
             &policy,
         )?;
         if values == r#"{"sub": "not a table"}"# {
-            eyre::ensure!(
+            assert!(
                 String::from_utf8_lossy(&want.stderr)
                     .contains("cannot overwrite table with non table"),
                 "the coalescing case did not produce its diagnostic"
@@ -1060,7 +1063,7 @@ fn the_resident_server_runs_both_operations_exactly_as_the_cli() -> eyre::Result
             have: (have.exit_code, have.stdout, have.stderr),
             want: (want.exit_code, want.stdout, want.stderr),
         );
-        eyre::ensure!(
+        assert!(
             have.record.key != want.record.key,
             "lint must retain the selected engine's identity"
         );
@@ -1126,7 +1129,7 @@ fn resident_lint_schema_rules_and_repeated_warnings_match_the_cli() -> eyre::Res
             want: (raw_error, template_error, warnings),
         );
         sim_assert_eq!(have: have.record.outcome, want: Outcome::Executed);
-        eyre::ensure!(
+        assert!(
             have.record.key != want.record.key,
             "lint engine key collision"
         );
@@ -1165,7 +1168,7 @@ fn resident_lint_and_template_keep_separate_replay_entries() -> eyre::Result<()>
     let render_again = runner.template(&request, case.path(), "render-again", &policy)?;
     let lint_again = runner.lint(&request, case.path(), "lint-again", &policy)?;
     sim_assert_eq!(have: (rendered.exit_code, linted.exit_code), want: (0, 1));
-    eyre::ensure!(
+    assert!(
         rendered.record.key != linted.record.key,
         "operation key collision"
     );
@@ -1225,12 +1228,12 @@ fn resident_nondeterministic_lint_and_template_calls_stay_fresh() -> eyre::Resul
     sim_assert_eq!(have: &first.record.key, want: &again.record.key);
     for execution in [&first, &again] {
         sim_assert_eq!(have: &execution.record.outcome, want: &Outcome::Bypassed(reason.clone()));
-        eyre::ensure!(
+        assert!(
             String::from_utf8_lossy(&execution.stderr).contains("fresh-"),
             "lint did not expose the random diagnostic"
         );
     }
-    eyre::ensure!(
+    assert!(
         first.stderr != again.stderr,
         "lint reused a random diagnostic"
     );
@@ -1241,7 +1244,7 @@ fn resident_nondeterministic_lint_and_template_calls_stay_fresh() -> eyre::Resul
     for execution in [&first, &again] {
         sim_assert_eq!(have: &execution.outcome, want: &Outcome::Bypassed(reason.clone()));
     }
-    eyre::ensure!(
+    assert!(
         first.stderr != again.stderr,
         "template reused a random diagnostic"
     );
@@ -1256,9 +1259,11 @@ fn fake_helmsweep(directory: &Path, name: &str, body: &str) -> eyre::Result<std:
     let program = directory.join(name);
     fs::write(
         &program,
-        format!(
-            "#!/bin/sh\nif [ \"$1\" = version ]; then printf 'build x\\nhelm.sh/helm/v4 v4.2.3 => ./third_party/helm-v4.2.3\\nhelm-build v4.2.3 43e8b7feece8beb0fcba47059ec9b522fd929a64 clean go1.26.5\\n'; exit 0; fi\n{body}\n"
-        ),
+        indoc::formatdoc! {r#"
+            #!/bin/sh
+            if [ "$1" = version ]; then printf 'build x\nhelm.sh/helm/v4 v4.2.3 => ./third_party/helm-v4.2.3\nhelm-build v4.2.3 43e8b7feece8beb0fcba47059ec9b522fd929a64 clean go1.26.5\n'; exit 0; fi
+            {body}
+        "#},
     )?;
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755))?;
     Ok(program)
@@ -1273,7 +1278,7 @@ fn fake_helmsweep(directory: &Path, name: &str, body: &str) -> eyre::Result<std:
 #[test]
 fn resident_protocol_failures_are_harness_failures() -> eyre::Result<()> {
     let programs = ScratchDir::new("helm_invocation")?;
-    let answer = |line: &str| format!("while read -r request; do printf '%s\\n' '{line}'; done");
+    let answer = |line: &str| format!(r"while read -r request; do printf '%s\n' '{line}'; done");
     for (name, body, expected) in [
         // Consume the request so the client observes EOF while reading the reply.
         (
@@ -1339,7 +1344,7 @@ fn resident_protocol_failures_are_harness_failures() -> eyre::Result<()> {
                 check_preserved_bundle(case.path(), &format!("{err:?}"), request.values)?;
                 failures.push(format!("{err:?}"));
             }
-            eyre::ensure!(
+            assert!(
                 failures
                     .iter()
                     .all(|failure| failure.contains(expected) && failure.contains("helmsweep")),
@@ -1405,7 +1410,7 @@ fn templates_see_the_release_capabilities_in_both_engines() -> eyre::Result<()> 
             &render_cacheability(chart.path())?,
         )?;
         let want_text = String::from_utf8(want.stdout)?;
-        eyre::ensure!(
+        assert!(
             want.success
                 && want_text
                     .contains(r#"\"git_commit\":\"43e8b7feece8beb0fcba47059ec9b522fd929a64\""#),
@@ -1425,17 +1430,14 @@ fn large_idle_resident_servers_are_retired() -> eyre::Result<()> {
     let budget = PoolLimits::from_env()?.memory_bytes;
     for (held, servers) in [(1_u64, 1_usize), (budget, 1), (budget + 1, 4)] {
         let starts = programs.path().join(format!("starts-{held}"));
-        let body = indoc::formatdoc!(
-            r#"
+        let body = indoc::formatdoc! {r#"
             echo $$ >> '{starts}'
             while read -r request; do
               id=$(printf '%s' "$request" | sed -E 's/.*"id":([0-9]+).*/\1/')
               : > "$(printf '%s' "$request" | sed -E 's/.*"stdout_path":"([^"]*)".*/\1/')"
               : > "$(printf '%s' "$request" | sed -E 's/.*"stderr_path":"([^"]*)".*/\1/')"
               printf '{{"id":%s,"exit_code":0,"peak_bytes":1,"held_bytes":{held},"max_rss_bytes":1}}\n' "$id"
-            done"#,
-            starts = starts.display()
-        );
+            done"#, starts = starts.display()};
         let root = ScratchDir::new("helm_invocation")?;
         let program = fake_helmsweep(programs.path(), &format!("held-{held}"), &body)?;
         let runner = HelmRunner::with_helmsweep(root.path(), false, program, RENDER_TIMEOUT)?;
@@ -1472,8 +1474,7 @@ fn resident_idle_memory_is_bounded_across_servers() -> eyre::Result<()> {
     let budget = PoolLimits::from_env()?.memory_bytes;
     let held = budget / 2 + 1;
     let starts = programs.path().join("starts");
-    let body = indoc::formatdoc!(
-        r#"
+    let body = indoc::formatdoc! {r#"
         echo $$ >> '{starts}'
         while read -r request; do
           id=$(printf '%s' "$request" | sed -E 's/.*"id":([0-9]+).*/\1/')
@@ -1488,10 +1489,7 @@ fn resident_idle_memory_is_bounded_across_servers() -> eyre::Result<()> {
           : > "$(printf '%s' "$request" | sed -E 's/.*"stdout_path":"([^"]*)".*/\1/')"
           : > "$(printf '%s' "$request" | sed -E 's/.*"stderr_path":"([^"]*)".*/\1/')"
           printf '{{"id":%s,"exit_code":0,"peak_bytes":1,"held_bytes":{held},"max_rss_bytes":1}}\n' "$id"
-        done"#,
-        starts = starts.display(),
-        coordination = programs.path().display(),
-    );
+        done"#, starts = starts.display(), coordination = programs.path().display()};
     let program = fake_helmsweep(programs.path(), "aggregate-memory", &body)?;
     let root = ScratchDir::new("helm_invocation")?;
     let runner = HelmRunner::with_helmsweep(root.path(), false, program, RENDER_TIMEOUT)?;
@@ -1516,7 +1514,7 @@ fn resident_idle_memory_is_bounded_across_servers() -> eyre::Result<()> {
                     {
                         return Ok(());
                     }
-                    eyre::ensure!(
+                    assert!(
                         std::time::Instant::now() < deadline,
                         "resident commands did not overlap in round {round}"
                     );

@@ -596,7 +596,7 @@ fn helper_value_expression_uses_shared_expression_eval() {
     );
 
     sim_assert_eq!(
-        have: eval_expr(&expr(".ctx.config.name | default \"x\""), &env)
+        have: eval_expr(&expr(r#".ctx.config.name | default "x""#), &env)
             .value
             .map(|value| value.to_context_value()),
         want: Some(AbstractValue::FirstTruthy(vec![

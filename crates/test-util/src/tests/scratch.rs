@@ -58,6 +58,8 @@ fn a_sweep_during_registration_waits_and_keeps_the_new_owner() -> eyre::Result<(
     // stays blocked, so the outcome never depends on this wait.
     let swept_in_the_gap = finished.recv_timeout(Duration::from_millis(200)).is_ok();
     lock.try_lock()?;
+    // Releasing the root lock is what lets the blocked sweeper run now.
+    // ast-grep-ignore: no-explicit-drop
     drop(registering);
     sweeper
         .join()
@@ -84,9 +86,10 @@ fn a_reused_pid_is_a_different_owner() -> eyre::Result<()> {
     let dead_dir = marked_dir(&root.join("pkg"), &format!("a-{dead}-0"), dead)?;
     let live_dir = marked_dir(&root.join("pkg"), &format!("b-{live}-0"), live)?;
 
-    let guard = lock_root(&root)?;
-    sweep(&root, SWEEPER);
-    drop(guard);
+    {
+        let _guard = lock_root(&root)?;
+        sweep(&root, SWEEPER);
+    }
 
     sim_assert_eq!(
         have: (dead_dir.is_dir(), dead_lock.is_file(), live_dir.is_dir(), live_lock.is_file()),
@@ -124,9 +127,10 @@ fn the_sweep_deletes_only_marked_real_directories() -> eyre::Result<()> {
     std::os::unix::fs::symlink(outside.path(), root.join("linked-pkg"))?;
     let malformed = marked_dir(&pkg, "malformed", "7-aa")?;
 
-    let guard = lock_root(&root)?;
-    sweep(&root, SWEEPER);
-    drop(guard);
+    {
+        let _guard = lock_root(&root)?;
+        sweep(&root, SWEEPER);
+    }
 
     sim_assert_eq!(
         have: [
@@ -160,9 +164,10 @@ fn malformed_markers_authorize_no_deletion() -> eyre::Result<()> {
     fs::write(marker(&pkg, "important"), dead)?;
     let mismatched = marked_dir(&pkg, &format!("mismatch-{dead}-0"), other)?;
 
-    let guard = lock_root(&root)?;
-    sweep(&root, SWEEPER);
-    drop(guard);
+    {
+        let _guard = lock_root(&root)?;
+        sweep(&root, SWEEPER);
+    }
 
     sim_assert_eq!(
         have: [pkg.is_dir(), root.is_dir(), important.is_dir(), mismatched.is_dir()],
@@ -184,9 +189,10 @@ fn a_marker_whose_directory_became_a_file_touches_only_the_marker() -> eyre::Res
     fs::remove_dir(&replaced)?;
     fs::write(&replaced, "not scratch")?;
 
-    let guard = lock_root(&root)?;
-    sweep(&root, SWEEPER);
-    drop(guard);
+    {
+        let _guard = lock_root(&root)?;
+        sweep(&root, SWEEPER);
+    }
 
     sim_assert_eq!(
         have: (replaced.is_file(), marker(&pkg, &name).exists()),
@@ -213,12 +219,14 @@ fn a_failed_removal_keeps_its_marker_and_is_reclaimed_later() -> eyre::Result<()
     fs::write(locked.join("file"), "")?;
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o555))?;
 
-    let guard = lock_root(&root)?;
-    sweep(&root, SWEEPER);
-    let kept = (stuck.is_dir(), marker(&pkg, &name).is_file());
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755))?;
-    sweep(&root, SWEEPER);
-    drop(guard);
+    let kept = {
+        let _guard = lock_root(&root)?;
+        sweep(&root, SWEEPER);
+        let kept = (stuck.is_dir(), marker(&pkg, &name).is_file());
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755))?;
+        sweep(&root, SWEEPER);
+        kept
+    };
     let reclaimed = (stuck.exists(), marker(&pkg, &name).exists());
 
     let dropped = ScratchDir::new("drop-retry")?;
@@ -228,6 +236,8 @@ fn a_failed_removal_keeps_its_marker_and_is_reclaimed_later() -> eyre::Result<()
     fs::set_permissions(&dropped_locked, fs::Permissions::from_mode(0o555))?;
     let dropped_path = dropped.path().to_path_buf();
     let dropped_marker = PathBuf::from(format!("{}{MARKER_SUFFIX}", dropped_path.display()));
+    // Dropping the scratch directory is the removal under test.
+    // ast-grep-ignore: no-explicit-drop
     drop(dropped);
     let drop_kept = (dropped_path.is_dir(), dropped_marker.is_file());
     fs::set_permissions(&dropped_locked, fs::Permissions::from_mode(0o755))?;

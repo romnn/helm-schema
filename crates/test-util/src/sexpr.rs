@@ -5,64 +5,29 @@ use std::fmt;
 use std::str::FromStr;
 
 /// Describes why a tree-sitter S-expression fixture could not be parsed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ParseError {
     /// The input is not syntactically valid as an S-expression.
-    Parse(lexpr::parse::Error),
+    #[error("{0}")]
+    Parse(#[from] lexpr::parse::Error),
     /// The root value is neither a list nor the empty expression.
+    #[error("expected an s-expression list or NULL, but found: {0:?}")]
     InvalidExpression(Value),
     /// A node's kind is not represented by a symbol.
+    #[error("expected node kind to be a symbol, found {0:?}")]
     InvalidNodeKind(Value),
     /// A node declares a text attribute without a following value.
+    #[error("node `{0}` is missing a :text attribute")]
     MissingTextAttribute(String),
     /// A node's text keyword is not followed by any value.
+    #[error(":text keyword for node `{0}` is not followed by a string value")]
     TextAttributeWithoutString(String),
     /// A node's text attribute contains a non-string value.
+    #[error(":text value for node `{0}` must be a string")]
     NonStringTextAttribute(String),
     /// The expression contains no node kind.
+    #[error("s-expression cannot be empty")]
     Empty,
-}
-
-impl From<lexpr::parse::Error> for ParseError {
-    fn from(value: lexpr::parse::Error) -> Self {
-        Self::Parse(value)
-    }
-}
-
-impl fmt::Display for ParseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ParseError::Parse(e) => write!(f, "{e}"),
-            ParseError::InvalidExpression(v) => {
-                write!(f, "expected an s-expression list or NULL, but found: {v:?}")
-            }
-            ParseError::InvalidNodeKind(v) => {
-                write!(f, "expected node kind to be a symbol, found {v:?}")
-            }
-            ParseError::MissingTextAttribute(kind) => {
-                write!(f, "node `{kind}` is missing a :text attribute")
-            }
-            ParseError::TextAttributeWithoutString(kind) => {
-                write!(
-                    f,
-                    ":text keyword for node `{kind}` is not followed by a string value"
-                )
-            }
-            ParseError::NonStringTextAttribute(kind) => {
-                write!(f, ":text value for node `{kind}` must be a string")
-            }
-            ParseError::Empty => write!(f, "s-expression cannot be empty"),
-        }
-    }
-}
-
-impl std::error::Error for ParseError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            ParseError::Parse(e) => Some(e),
-            _ => None,
-        }
-    }
 }
 
 /// Represents the relevant structure of a tree-sitter S-expression.

@@ -427,7 +427,7 @@ fn multi_arm_object_union_abstains_from_ambiguous_default_backfill() -> eyre::Re
     let validator = jsonschema::validator_for(&schema)
         .map_err(|error| eyre::eyre!("compile multi-arm schema: {error}"))?;
 
-    eyre::ensure!(
+    assert!(
         validator.is_valid(&json!({
             "value": { "member": 1, "variant": "integer" },
         })),

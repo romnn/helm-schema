@@ -5,6 +5,7 @@
 use std::process::{Command, Stdio};
 
 use color_eyre::eyre::{self, WrapErr as _};
+use indoc::formatdoc;
 
 /// Cargo builds the binary before running this test and points
 /// `CARGO_BIN_EXE_helm-schema` at it, with the platform's executable
@@ -33,7 +34,10 @@ fn cli_diag_format_text_is_default() -> eyre::Result<()> {
             .all(|l| l.trim_start().starts_with('{'));
         assert!(
             !all_json,
-            "text mode (default) must not emit JSON objects per line; got:\n{stderr}"
+            "{}",
+            formatdoc! {"
+                text mode (default) must not emit JSON objects per line; got:
+                {stderr}"}
         );
     }
     Ok(())

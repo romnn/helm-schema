@@ -139,10 +139,10 @@ impl PortableEscapes {
             LiteralKind::HexFixed(ast::HexLiteralKind::UnicodeShort)
         ) && literal.c <= '\u{FF}'
         {
-            format!("\\x{:02X}", u32::from(literal.c))
+            format!(r"\x{:02X}", u32::from(literal.c))
         } else if escaped && !unicode_mode_escapable {
             if in_class && matches!(literal.c, '&' | '~') {
-                format!("\\x{:02X}", u32::from(literal.c))
+                format!(r"\x{:02X}", u32::from(literal.c))
             } else {
                 literal.c.to_string()
             }

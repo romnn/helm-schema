@@ -1,6 +1,7 @@
 use test_util::prelude::sim_assert_eq;
 
 use super::*;
+use indoc::formatdoc;
 
 #[test]
 fn exact_bound_helper_yaml_body_propagates_paths_from_with_bound_dot_arg() {
@@ -515,10 +516,11 @@ fn assigned_fragment_variable_with_empty_defaults_keeps_open_string_map() {
 
 #[test]
 fn helper_built_matchlabels_keeps_name_override_scalar() {
-    let helpers = format!(
-        "{}\n{}",
-        bitnami_tplvalues_helpers(),
-        indoc! {r#"
+    let helpers = formatdoc! {"
+        {}
+        {}",
+    bitnami_tplvalues_helpers(),
+    indoc! {r#"
             {{- define "common.names.name" -}}
             {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
             {{- end -}}
@@ -531,8 +533,7 @@ fn helper_built_matchlabels_keeps_name_override_scalar() {
             app.kubernetes.io/instance: {{ .Release.Name }}
             {{- end -}}
             {{- end -}}
-        "#}
-    );
+        "#}};
     let src = indoc! {r#"
         apiVersion: networking.k8s.io/v1
         kind: NetworkPolicy
@@ -664,10 +665,11 @@ fn omitted_merge_members_do_not_regain_declared_types() {
 
 #[test]
 fn bitnami_standard_labels_merge_keeps_name_override_scalar() {
-    let helpers = format!(
-        "{}\n{}",
-        bitnami_tplvalues_helpers(),
-        indoc! {r#"
+    let helpers = formatdoc! {"
+        {}
+        {}",
+    bitnami_tplvalues_helpers(),
+    indoc! {r#"
             {{- define "common.names.name" -}}
             {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
             {{- end -}}
@@ -682,8 +684,7 @@ fn bitnami_standard_labels_merge_keeps_name_override_scalar() {
             app.kubernetes.io/name: {{ include "common.names.name" . }}
             {{- end -}}
             {{- end -}}
-        "#}
-    );
+        "#}};
     let src = indoc! {r#"
         apiVersion: v1
         kind: Secret

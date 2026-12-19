@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 use test_util::scratch::ScratchDir;
@@ -152,10 +152,12 @@ fn replay_semantic_controls_against_helm_and_provider() -> eyre::Result<()> {
             ));
         }
     }
-    eyre::ensure!(
+    assert!(
         failures.is_empty(),
-        "live semantic control failures:\n{}",
-        failures.join("\n")
+        "{}",
+        formatdoc! {"
+            live semantic control failures:
+            {}", failures.join("\n")}
     );
     Ok(())
 }
@@ -173,14 +175,14 @@ fn replay_unconditional_fail_against_helm() -> eyre::Result<()> {
         .output()
         .wrap_err("render unconditional-fail control")?;
 
-    eyre::ensure!(
+    assert!(
         !output.status.success(),
         "the unconditional-fail chart unexpectedly rendered"
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
-    eyre::ensure!(
+    assert!(
         stderr.contains("schema emission unconditional fail"),
-        "Helm failure did not come from the control: {stderr}"
+        "helm failure did not come from the control: {stderr}"
     );
     Ok(())
 }
@@ -231,8 +233,9 @@ fn replay_structural_helper_widening_matrix_against_helm() -> eyre::Result<()> {
     for (name, transport, expected) in controls {
         let rendered = render_control(&chart, &transport)
             .wrap_err_with(|| format!("render structural-widening {name}"))?;
-        eyre::ensure!(
-            rendered.status.success() == expected,
+        sim_assert_eq!(
+            have: rendered.status.success(),
+            want: expected,
             "structural-widening {name}: Helm success={}, expected {expected}; {}",
             rendered.status.success(),
             String::from_utf8_lossy(&rendered.stderr)
@@ -262,9 +265,14 @@ fn replay_call_and_pipeline_invocation_families_against_helm() -> eyre::Result<(
         for (syntax, expression) in [("call", family.direct), ("pipeline", family.pipeline)] {
             std::fs::write(
                 chart.path().join("templates/current.yaml"),
-                format!(
-                    "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: invocation-families\ndata:\n  value: {{{{ ({expression}) | quote }}}}\n"
-                ),
+                formatdoc! {"
+                    apiVersion: v1
+                    kind: ConfigMap
+                    metadata:
+                      name: invocation-families
+                    data:
+                      value: {{{{ ({expression}) | quote }}}}
+                "},
             )?;
             for (state, value, renders) in [
                 ("deleted", "null", family.deleted_renders),
@@ -286,8 +294,9 @@ fn replay_call_and_pipeline_invocation_families_against_helm() -> eyre::Result<(
                     .arg(values_path)
                     .output()
                     .wrap_err("render invocation-family control")?;
-                eyre::ensure!(
-                    output.status.success() == renders,
+                sim_assert_eq!(
+                    have: output.status.success(),
+                    want: renders,
                     "{} {syntax} {state}: renders={}; want={renders}; stderr={}",
                     family.name,
                     output.status.success(),
@@ -357,8 +366,9 @@ fn replay_else_with_successor_against_helm() -> eyre::Result<()> {
         let output = command
             .output()
             .wrap_err("render else-with successor control")?;
-        eyre::ensure!(
-            output.status.success() == renders,
+        sim_assert_eq!(
+            have: output.status.success(),
+            want: renders,
             "else-with successor polarity mismatch for {set_value:?}: {}",
             String::from_utf8_lossy(&output.stderr)
         );
@@ -415,8 +425,9 @@ fn replay_chained_default_printf_against_helm() -> eyre::Result<()> {
             .arg(set_values)
             .output()
             .wrap_err("render chained-default control")?;
-        eyre::ensure!(
-            output.status.success() == renders,
+        sim_assert_eq!(
+            have: output.status.success(),
+            want: renders,
             "chained-default polarity mismatch for {set_values}: {}",
             String::from_utf8_lossy(&output.stderr)
         );
@@ -513,9 +524,14 @@ fn replay_opaque_formatter_expression(
 ) -> eyre::Result<()> {
     std::fs::write(
         chart.join("templates/configmap.yaml"),
-        format!(
-            "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: opaque-formatter-default\ndata:\n  token: {{{{ {expression} }}}}\n"
-        ),
+        formatdoc! {"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: opaque-formatter-default
+            data:
+              token: {{{{ {expression} }}}}
+        "},
     )?;
     for (string_overrides, typed_overrides, renders, label) in [
         (None, Some("omega=null"), true, "deleted dormant fallback"),
@@ -555,8 +571,9 @@ fn replay_opaque_formatter_expression(
         let output = command
             .output()
             .wrap_err("render opaque formatter default control")?;
-        eyre::ensure!(
-            output.status.success() == renders,
+        sim_assert_eq!(
+            have: output.status.success(),
+            want: renders,
             "opaque fallback {label}: expression={expression}; renders={}; want={renders}; stderr={}",
             output.status.success(),
             String::from_utf8_lossy(&output.stderr)
@@ -589,16 +606,21 @@ fn replay_literal_default_primary_reachability_against_helm() -> eyre::Result<()
     )?;
 
     for (primary, selected) in [
-        ("\"\"", true),
-        ("\"x\"", false),
+        (r#""""#, true),
+        (r#""x""#, false),
         (r#"ternary "" "" .Values.choose"#, true),
         (r#"ternary "x" "y" .Values.choose"#, false),
     ] {
         std::fs::write(
             chart.path().join("templates/configmap.yaml"),
-            format!(
-                "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: literal-default-primary\ndata:\n  token: {{{{ ({primary}) | default .Values.omega | b64enc }}}}\n"
-            ),
+            formatdoc! {"
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: literal-default-primary
+                data:
+                  token: {{{{ ({primary}) | default .Values.omega | b64enc }}}}
+            "},
         )?;
         for (set_values, renders, label) in [
             ("omega=null", !selected, "deleted fallback"),
@@ -613,8 +635,9 @@ fn replay_literal_default_primary_reachability_against_helm() -> eyre::Result<()
                 .args(["--set", set_values])
                 .output()
                 .wrap_err("render literal default control")?;
-            eyre::ensure!(
-                output.status.success() == renders,
+            sim_assert_eq!(
+                have: output.status.success(),
+                want: renders,
                 "literal primary {primary} {label}: renders={}; want={renders}; stderr={}",
                 output.status.success(),
                 String::from_utf8_lossy(&output.stderr)
@@ -645,8 +668,9 @@ fn replay_literal_default_primary_reachability_against_helm() -> eyre::Result<()
             .args(["--set", set_values])
             .output()
             .wrap_err("render eager literal-default fallback control")?;
-        eyre::ensure!(
-            output.status.success() == renders,
+        sim_assert_eq!(
+            have: output.status.success(),
+            want: renders,
             "literal primary {label}: renders={}; want={renders}; stderr={}",
             output.status.success(),
             String::from_utf8_lossy(&output.stderr)
@@ -679,8 +703,9 @@ fn replay_oauth2_proxy_tpl_default_eagerness_against_helm() -> eyre::Result<()> 
             .args(["--set", &format!("global.imageRegistry={global_registry}")])
             .output()
             .wrap_err("render oauth2-proxy tpl default control")?;
-        eyre::ensure!(
-            output.status.success() == renders,
+        sim_assert_eq!(
+            have: output.status.success(),
+            want: renders,
             "oauth2-proxy {label}: renders={}; want={renders}; stderr={}",
             output.status.success(),
             String::from_utf8_lossy(&output.stderr)
@@ -717,7 +742,7 @@ fn replay_yaml_boolean_key_composition_against_helm() -> eyre::Result<()> {
                 .to_string(),
         );
     }
-    eyre::ensure!(
+    assert!(
         mixed_winners
             .iter()
             .all(|winner| matches!(winner.as_str(), "legacy" | "quoted")),
@@ -774,9 +799,9 @@ fn replay_selector_independent_ranged_provider_use_against_helm() -> eyre::Resul
         let output = command
             .output()
             .wrap_err("render selector-independent ranged provider control")?;
-        eyre::ensure!(
+        assert!(
             output.status.success(),
-            "Helm rejected ranged provider control {set_arg:?}: {}",
+            "helm rejected ranged provider control {set_arg:?}: {}",
             String::from_utf8_lossy(&output.stderr)
         );
     }
@@ -825,10 +850,12 @@ fn replay_round68_corpus_loosenings_against_helm() -> eyre::Result<()> {
             ));
         }
     }
-    eyre::ensure!(
+    assert!(
         failures.is_empty(),
-        "Round 68 corpus loosening failures:\n{}",
-        failures.join("\n")
+        "{}",
+        formatdoc! {"
+            round 68 corpus loosening failures:
+            {}", failures.join("\n")}
     );
     Ok(())
 }
@@ -992,10 +1019,12 @@ fn helm_embedded_validator_matches_rust_for_touched_constructs() -> eyre::Result
             ));
         }
     }
-    eyre::ensure!(
+    assert!(
         failures.is_empty(),
-        "validator parity failures:\n{}",
-        failures.join("\n")
+        "{}",
+        formatdoc! {"
+            validator parity failures:
+            {}", failures.join("\n")}
     );
     Ok(())
 }
@@ -1006,10 +1035,11 @@ fn assert_helm_version() -> eyre::Result<()> {
         .args(["version", "--template", "{{.Version}}"])
         .output()
         .wrap_err("run helm version")?;
-    eyre::ensure!(output.status.success(), "helm version failed");
+    assert!(output.status.success(), "helm version failed");
     let have = String::from_utf8(output.stdout).wrap_err("decode helm version")?;
-    eyre::ensure!(
-        have.trim() == HELM_VERSION,
+    sim_assert_eq!(
+        have: have.trim(),
+        want: HELM_VERSION,
         "live lane requires Helm {HELM_VERSION}, found {}",
         have.trim()
     );
@@ -1036,7 +1066,7 @@ fn render_yaml_boolean_key_chart(
     let output = command
         .output()
         .wrap_err("render YAML boolean-key control")?;
-    eyre::ensure!(
+    assert!(
         output.status.success(),
         "YAML boolean-key control failed: {}",
         String::from_utf8_lossy(&output.stderr)

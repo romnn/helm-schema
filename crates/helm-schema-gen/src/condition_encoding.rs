@@ -618,7 +618,7 @@ pub(crate) fn int_region_string_preimage(greater: bool, bound: i64) -> IntString
         // bound < 0: only a successful parse of a magnitude STRICTLY
         // beyond |bound| escapes the region.
         let escape = parse_magnitude_reaching(bound.unsigned_abs());
-        IntStringPreimage::Excluding(format!("^-({escape})(\\.0*)?$"))
+        IntStringPreimage::Excluding(format!(r"^-({escape})(\.0*)?$"))
     } else {
         if let Some(pattern) = decimal_strings_below(bound) {
             return IntStringPreimage::Within(pattern);
@@ -626,7 +626,7 @@ pub(crate) fn int_region_string_preimage(greater: bool, bound: i64) -> IntString
         // bound > 0: only a successful unsigned parse reaching the bound
         // escapes the region.
         let escape = parse_magnitude_reaching(bound.unsigned_abs());
-        IntStringPreimage::Excluding(format!("^\\+?({escape})(\\.0*)?$"))
+        IntStringPreimage::Excluding(format!(r"^\+?({escape})(\.0*)?$"))
     }
 }
 
@@ -804,7 +804,7 @@ pub(crate) fn decimal_strings_above(bound: i64) -> Option<String> {
     if alternates.is_empty() {
         return None;
     }
-    Some(format!("^\\+?({})$", alternates.join("|")))
+    Some(format!(r"^\+?({})$", alternates.join("|")))
 }
 
 /// String spellings certainly parsing strictly below `bound`; only

@@ -74,7 +74,7 @@ fn datadog_active_member_hosts_reject_scalars() -> eyre::Result<()> {
     let Err(ValuesError::NotValidated(abort)) =
         acceptance_values(&chart, operator.clone(), AcceptanceDocument::Template)
     else {
-        eyre::bail!("Helm aborts on a scalar dependency scope");
+        eyre::bail!("helm aborts on a scalar dependency scope");
     };
     sim_assert_eq!(have: abort, want: "Helm aborts: type mismatch on operator");
     let lint_raw = acceptance_values(&chart, operator, AcceptanceDocument::LintRaw)?.root;

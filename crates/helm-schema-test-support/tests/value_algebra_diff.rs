@@ -1036,7 +1036,7 @@ fn the_tree_digest_covers_links_edits_and_untracked_files() -> eyre::Result<()> 
             .args(args)
             .current_dir(root)
             .status()?;
-        eyre::ensure!(status.success(), "git {args:?}");
+        assert!(status.success(), "git {args:?}");
         Ok(())
     };
     git(&["init", "-q"])?;

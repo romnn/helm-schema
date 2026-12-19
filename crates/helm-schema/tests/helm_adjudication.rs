@@ -23,6 +23,7 @@ use helm_schema_test_support::helm::kubernetes_version::chart_kubernetes_version
 
 use helm_adjudication::{KubernetesVerdict, OfflineKubernetesValidator, PinnedHelmChart};
 use helm_invocation::{Outcome, stage_totals};
+use strum::VariantArray as _;
 
 fn write_chart(root: &Path, name: &str, values: &str) -> eyre::Result<()> {
     fs::create_dir_all(root.join("templates"))?;
@@ -116,7 +117,7 @@ fn every_helm_child_is_recorded_under_its_stage() -> eyre::Result<()> {
             ("render".to_string(), 1),
         ],
     );
-    eyre::ensure!(
+    assert!(
         records.iter().all(|record| record.max_rss_bytes > 0),
         "every child reports its own peak memory: {records:?}"
     );
@@ -124,7 +125,7 @@ fn every_helm_child_is_recorded_under_its_stage() -> eyre::Result<()> {
         have: chart.peak_child_rss(),
         want: records.iter().map(|record| record.max_rss_bytes).max().unwrap_or(0),
     );
-    eyre::ensure!(
+    assert!(
         probe.evidence_dir.join("render.invocation.json").is_file()
             && probe
                 .evidence_dir
@@ -352,7 +353,7 @@ fn contextual_assertion_counts_preserve_multiplicity_without_scalar_identity() -
         write_chart(
             root.path(),
             "assertions",
-            &format!("{{\"copies\":{defaults_count},\"token\":0}}"),
+            &format!(r#"{{"copies":{defaults_count},"token":0}}"#),
         )?;
         fs::write(
             root.path().join("templates/resources.yaml"),
@@ -541,7 +542,7 @@ fn coalescence_preserves_null_ownership_before_render_mutation() -> eyre::Result
     let expected = json!({"absent": null, "child": {"absent": null, "global": {}}});
     let probe = chart.adjudicate(&overlay)?;
     sim_assert_eq!(have: probe.values.as_ref().ok_or_eyre("Helm aborted coalescence")?.as_json(), want: &expected);
-    eyre::ensure!(
+    assert!(
         probe.rendered.success(),
         "{}",
         String::from_utf8_lossy(&probe.rendered.stderr)
@@ -571,7 +572,7 @@ fn helm_validates_the_three_documents_the_port_composes() -> eyre::Result<()> {
         documents.insert(kind, document?);
     }
     let distinct: BTreeSet<String> = documents.values().map(ToString::to_string).collect();
-    sim_assert_eq!(have: distinct.len(), want: AcceptanceDocument::ALL.len());
+    sim_assert_eq!(have: distinct.len(), want: AcceptanceDocument::VARIANTS.len());
     for (kind, document) in &documents {
         sim_assert_eq!(
             have: helm_schema_acceptance(&source, &overlay, &json!({"const": document}))?,
@@ -596,7 +597,10 @@ fn helm_schema_acceptance(
     fs::write(copy.join("values.schema.json"), serde_json::to_vec(schema)?)?;
     let values = work.path().join("values.json");
     fs::write(&values, serde_json::to_vec(overlay)?)?;
-    let mut accepted = BTreeSet::from(AcceptanceDocument::ALL);
+    let mut accepted = AcceptanceDocument::VARIANTS
+        .iter()
+        .copied()
+        .collect::<BTreeSet<_>>();
 
     let lint = Command::new("helm")
         .envs(test_util::scratch::temp_env()?)
@@ -611,8 +615,11 @@ fn helm_schema_acceptance(
             accepted.remove(&AcceptanceDocument::LintRaw);
         } else if line.starts_with("[ERROR] templates/: values don't meet the specifications") {
             accepted.remove(&AcceptanceDocument::LintCoalescedTwice);
-        } else if line.starts_with("[ERROR]") {
-            eyre::bail!("helm lint failed for another reason: {report}");
+        } else {
+            assert!(
+                !line.starts_with("[ERROR]"),
+                "helm lint failed for another reason: {report}"
+            );
         }
     }
 
@@ -625,7 +632,7 @@ fn helm_schema_acceptance(
         .output()?;
     if !template.status.success() {
         let stderr = String::from_utf8_lossy(&template.stderr);
-        eyre::ensure!(
+        assert!(
             stderr.contains("values don't meet the specifications"),
             "helm template failed for another reason: {stderr}"
         );
@@ -660,7 +667,7 @@ fn packed_dependencies_are_sanitized_recursively_without_changing_sources() -> e
     fs::create_dir_all(root.path().join("templates/tests"))?;
     fs::write(
         root.path().join("templates/tests/fail.yaml"),
-        "{{ fail \"excluded root test\" }}",
+        r#"{{ fail "excluded root test" }}"#,
     )?;
 
     let child = ScratchDir::new("helm_adjudication")?;
@@ -669,7 +676,7 @@ fn packed_dependencies_are_sanitized_recursively_without_changing_sources() -> e
     fs::create_dir_all(child.path().join("templates/tests"))?;
     fs::write(
         child.path().join("templates/tests/fail.yaml"),
-        "{{ fail \"excluded child test\" }}",
+        r#"{{ fail "excluded child test" }}"#,
     )?;
     let grandchild = ScratchDir::new("helm_adjudication")?;
     write_chart(grandchild.path(), "grandchild", "leaf: 4\n")?;
@@ -685,7 +692,7 @@ fn packed_dependencies_are_sanitized_recursively_without_changing_sources() -> e
 
     let chart = PinnedHelmChart::prepare(helm_invocation::HelmRunner::shared()?, root.path())?;
     let probe = chart.adjudicate(&json!({}))?;
-    eyre::ensure!(
+    assert!(
         probe.rendered.success(),
         "{}",
         String::from_utf8_lossy(&probe.rendered.stderr)
@@ -799,7 +806,7 @@ fn render_abort_keeps_the_exact_document_and_evidence() -> eyre::Result<()> {
     write_chart(root.path(), "aborting", "{}")?;
     fs::write(
         root.path().join("templates/fail.yaml"),
-        "{{ fail \"intentional abort\" }}",
+        r#"{{ fail "intentional abort" }}"#,
     )?;
     let chart = PinnedHelmChart::prepare(helm_invocation::HelmRunner::shared()?, root.path())?;
     let probe = chart.adjudicate(&json!({"unknown": null}))?;
@@ -835,7 +842,7 @@ fn offline_validator_distinguishes_invalid_resources_from_missing_schemas() -> e
     else {
         eyre::bail!("wrongly typed ConfigMap name was not rejected");
     };
-    eyre::ensure!(
+    assert!(
         errors.len() == 1
             && errors
                 .iter()
@@ -874,7 +881,7 @@ fn unresolved_schema_references_do_not_fetch_or_prove_validity() -> eyre::Result
     else {
         eyre::bail!("missing reference was treated as a resource verdict");
     };
-    eyre::ensure!(
+    assert!(
         errors.iter().any(
             |error| error.contains("original resource schema did not compile")
                 && error.contains("not-cached.json")
@@ -888,7 +895,10 @@ fn unresolved_schema_references_do_not_fetch_or_prove_validity() -> eyre::Result
 fn helm_yaml_decoding_preserves_boolean_keys_octal_scalars_and_unicode_boundaries()
 -> eyre::Result<()> {
     let cache = ScratchDir::new("helm_adjudication")?;
-    let expected = json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "café"}, "data": {"true": 10, "plain": true, "quoted": "on", "config": "---\nyes\n"}});
+    let expected = json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "café"}, "data": {"true": 10, "plain": true, "quoted": "on", "config": indoc! {"
+        ---
+        yes
+    "}}});
     // An exact schema makes every decoded scalar and key part of the assertion.
     write_cached_schema(
         cache.path(),
@@ -928,7 +938,7 @@ fn helm_yaml_decoding_preserves_boolean_keys_octal_scalars_and_unicode_boundarie
     else {
         eyre::bail!("YAML 1.1 boolean name was not rejected");
     };
-    eyre::ensure!(
+    assert!(
         errors.len() == 1 && errors.iter().all(|error| error.location == "document 1"),
         "unexpected evidence: {errors:?}"
     );
@@ -947,7 +957,7 @@ fn helm_yaml_decoder_errors_remain_uncertain() -> eyre::Result<()> {
     else {
         eyre::bail!("unsupported YAML document was treated as a resource verdict");
     };
-    eyre::ensure!(
+    assert!(
         errors
             .iter()
             .any(|error| error.contains("Helm fromYaml reported an error")),
@@ -959,7 +969,10 @@ fn helm_yaml_decoder_errors_remain_uncertain() -> eyre::Result<()> {
 #[test]
 fn raw_document_transport_preserves_unicode_line_breaks() -> eyre::Result<()> {
     let cache = ScratchDir::new("helm_adjudication")?;
-    let expected = json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "transport"}, "data": {"nel": "before\nafter\n", "ls": "before\u{2028}after\n", "ps": "before\u{2029}after\n"}});
+    let expected = json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "transport"}, "data": {"nel": indoc! {"
+        before
+        after
+    "}, "ls": "before\u{2028}after\n", "ps": "before\u{2029}after\n"}});
     write_cached_schema(
         cache.path(),
         "configmap-v1.json",
@@ -1010,7 +1023,7 @@ fn kubernetes_document_framing_preserves_unicode_yaml_and_physical_boundaries() 
         helm_invocation::HelmRunner::shared()?,
         lines.join("\n").as_bytes(),
     )?;
-    eyre::ensure!(
+    assert!(
         matches!(invalid, KubernetesVerdict::Invalid(_)),
         "control must reject"
     );
@@ -1049,7 +1062,7 @@ fn kubernetes_document_framing_preserves_unicode_yaml_and_physical_boundaries() 
     else {
         eyre::bail!("physical separator hid the second resource");
     };
-    eyre::ensure!(
+    assert!(
         errors.iter().all(|error| error.location == "document 1"),
         "{errors:?}"
     );
@@ -1213,14 +1226,14 @@ fn packed_dependencies_preserve_the_parent_ignore_boundary() -> eyre::Result<()>
         .arg(root.path())
         .args(["--kube-version", "1.29.0"])
         .output()?;
-    eyre::ensure!(
+    assert!(
         original.status.success(),
         "{}",
         String::from_utf8_lossy(&original.stderr)
     );
     let chart = PinnedHelmChart::prepare(helm_invocation::HelmRunner::shared()?, root.path())?;
     let probe = chart.adjudicate(&json!({}))?;
-    eyre::ensure!(
+    assert!(
         probe.rendered.success(),
         "{}",
         String::from_utf8_lossy(&probe.rendered.stderr)
@@ -1255,7 +1268,7 @@ fn template_exclusions_only_apply_to_actual_chart_roots() -> eyre::Result<()> {
     )?;
     let chart = PinnedHelmChart::prepare(helm_invocation::HelmRunner::shared()?, root.path())?;
     let probe = chart.adjudicate(&json!({}))?;
-    eyre::ensure!(
+    assert!(
         probe.rendered.success(),
         "{}",
         String::from_utf8_lossy(&probe.rendered.stderr)
@@ -1442,7 +1455,7 @@ fn rendered_kubernetes_version(kube_version: Option<&str>) -> eyre::Result<Strin
     )?;
     let probe = PinnedHelmChart::prepare(helm_invocation::HelmRunner::shared()?, root.path())?
         .adjudicate(&json!({}))?;
-    eyre::ensure!(
+    assert!(
         probe.rendered.success(),
         "{}",
         String::from_utf8_lossy(&probe.rendered.stderr)
@@ -1503,7 +1516,7 @@ fn an_undecided_constraint_is_refused() -> eyre::Result<()> {
     sim_assert_eq!(
         have: error.to_string(),
         want: format!(
-            "{}: kubeVersion \">=1.22.x-0\" is outside the supported constraint syntax",
+            r#"{}: kubeVersion ">=1.22.x-0" is outside the supported constraint syntax"#,
             root.path().join("Chart.yaml").display()
         ),
     );
@@ -1525,7 +1538,7 @@ fn a_constraint_no_pinned_version_satisfies_is_refused() -> eyre::Result<()> {
         kubeVersion: "<1.20.0-0"
     "#},
     )?;
-    eyre::ensure!(
+    assert!(
         PinnedHelmChart::prepare(helm_invocation::HelmRunner::shared()?, root.path()).is_err(),
         "prepared a chart Helm refuses"
     );
@@ -1535,7 +1548,7 @@ fn a_constraint_no_pinned_version_satisfies_is_refused() -> eyre::Result<()> {
     sim_assert_eq!(
         have: error.to_string(),
         want: format!(
-            "{}: no pinned Kubernetes version satisfies kubeVersion \"<1.20.0-0\"",
+            r#"{}: no pinned Kubernetes version satisfies kubeVersion "<1.20.0-0""#,
             root.path().join("Chart.yaml").display()
         ),
     );
@@ -1555,7 +1568,7 @@ fn okteto_defaults_render_under_the_version_its_manifest_admits() -> eyre::Resul
         have: (probe.values.is_some(), String::from_utf8_lossy(&probe.rendered.stderr).into_owned()),
         want: (true, String::new()),
     );
-    eyre::ensure!(probe.rendered.success(), "{}", probe.evidence_dir.display());
+    assert!(probe.rendered.success(), "{}", probe.evidence_dir.display());
     Ok(())
 }
 
@@ -1625,7 +1638,7 @@ fn a_failed_yaml_decoding_preserves_a_complete_bundle() -> eyre::Result<()> {
     let relative = case.path().join("decode").canonicalize()?;
     let relative = relative.strip_prefix(test_util::scratch::root().canonicalize()?)?;
     let bundle = test_util::scratch::evidence_root().join(relative);
-    eyre::ensure!(
+    assert!(
         failure.contains(&format!("evidence={}", bundle.display()))
             && failure.contains("injected decoder failure"),
         "the failure does not report the bundle {}: {failure}",

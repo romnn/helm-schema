@@ -28,6 +28,7 @@ use crate::registry::{
     TemplateProvider, TemplateRecipe,
 };
 use crate::source_digest::sha256_hex;
+use indoc::formatdoc;
 
 /// The directory of a chart given relative to `testdata/charts`.
 #[must_use]
@@ -451,10 +452,9 @@ pub fn produce_entries(
     }
     eyre::ensure!(
         failures.is_empty() && entries.len() == specs.len(),
-        "{} of {} artifacts failed:\n{}",
-        specs.len() - entries.len(),
-        specs.len(),
-        failures.join("\n")
+        formatdoc! {"
+            {} of {} artifacts failed:
+            {}", specs.len() - entries.len(), specs.len(), failures.join("\n")}
     );
     Ok(entries)
 }

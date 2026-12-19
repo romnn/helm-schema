@@ -149,7 +149,7 @@ fn run(args: &[&str]) -> eyre::Result<std::process::Output> {
         .args(args)
         .output()
         .wrap_err("run helm-schema")?;
-    eyre::ensure!(
+    assert!(
         output.status.success(),
         "helm-schema {args:?} failed: {}",
         String::from_utf8_lossy(&output.stderr)

@@ -4,14 +4,15 @@ mod lint_required_support;
 
 use color_eyre::eyre;
 use lint_required_support::{Cell, DefaultValue, Feature, Matrix, Override, Transport};
+use strum::VariantArray as _;
 use test_util::prelude::sim_assert_eq;
 
 #[test]
 fn dependency_presence_matches_pinned_helm_across_the_matrix() -> eyre::Result<()> {
     let mut matrix = Matrix::new()?;
     for depth in [1, 2] {
-        for child in DefaultValue::ALL {
-            for parent in DefaultValue::ALL {
+        for &child in DefaultValue::VARIANTS {
+            for &parent in DefaultValue::VARIANTS {
                 matrix.check_configuration(Cell {
                     depth,
                     child,
@@ -24,7 +25,7 @@ fn dependency_presence_matches_pinned_helm_across_the_matrix() -> eyre::Result<(
             }
         }
     }
-    for feature in [
+    let dependency_features = [
         Feature::Alias,
         Feature::Condition,
         Feature::Tags,
@@ -32,7 +33,8 @@ fn dependency_presence_matches_pinned_helm_across_the_matrix() -> eyre::Result<(
         Feature::ImportChild,
         Feature::ImportParent,
         Feature::Library,
-    ] {
+    ];
+    for feature in dependency_features {
         matrix.check_configuration(Cell {
             depth: 1,
             child: DefaultValue::Set,
@@ -47,7 +49,7 @@ fn dependency_presence_matches_pinned_helm_across_the_matrix() -> eyre::Result<(
     for depth in [1, 2] {
         for parent in [DefaultValue::Absent, DefaultValue::Set] {
             for transport in [Transport::File, Transport::Chart] {
-                for overlay in [Override::Absent, Override::Partial, Override::Set] {
+                for overlay in Override::WITHOUT_NULL_DELETION {
                     matrix.check(Cell {
                         depth,
                         child: DefaultValue::Set,
@@ -84,17 +86,18 @@ fn unguarded_partial_overrides_match_pinned_helm_for_every_feature_path() -> eyr
         paths.push((2, feature));
     }
     // Import and library cells select the root's direct dependency.
-    for feature in [
+    let direct = [
         Feature::ImportChild,
         Feature::ImportParent,
         Feature::Library,
-    ] {
+    ];
+    for feature in direct {
         paths.push((1, feature));
     }
     for (depth, feature) in paths {
         for parent in [DefaultValue::Absent, DefaultValue::Set] {
             for transport in [Transport::File, Transport::Chart] {
-                for overlay in [Override::Absent, Override::Partial, Override::Set] {
+                for overlay in Override::WITHOUT_NULL_DELETION {
                     matrix.check(Cell {
                         depth,
                         child: DefaultValue::Set,

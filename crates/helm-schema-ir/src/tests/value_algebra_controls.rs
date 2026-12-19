@@ -746,7 +746,12 @@ fn static_alias_boolean_is_exact() -> eyre::Result<()> {
 #[test]
 fn yaml_one_one_ambiguous_scalars_are_gaps() -> eyre::Result<()> {
     for scalar in ["yes", "on", "012", "1:30", "True"] {
-        let template = format!("apiVersion: v1\nkind: ConfigMap\ndata:\n  v: {scalar}\n");
+        let template = formatdoc! {"
+            apiVersion: v1
+            kind: ConfigMap
+            data:
+              v: {scalar}
+        "};
         let files = [CHART, ("templates/cm.yaml", template.as_str())];
         let have = run(&files, &output_query("/data/v"))?;
         sim_assert_eq!(

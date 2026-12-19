@@ -9,10 +9,11 @@ use common::cases;
 use helm_schema_k8s::{Chain, Diagnostic, DiagnosticSink};
 use helm_schema_test_support::TemplateId;
 use helm_schema_test_support::generate;
+use strum::VariantArray as _;
 
 #[test]
 fn schema_fixtures_match() -> eyre::Result<()> {
-    for id in TemplateId::ALL {
+    for id in TemplateId::VARIANTS {
         common::assert_schema_fixture(*id)?;
     }
     Ok(())
@@ -20,7 +21,7 @@ fn schema_fixtures_match() -> eyre::Result<()> {
 
 #[test]
 fn values_yaml_validates_against_generated_schemas() -> eyre::Result<()> {
-    for id in TemplateId::ALL {
+    for id in TemplateId::VARIANTS {
         common::assert_values_yaml_validates(*id)?;
     }
     Ok(())

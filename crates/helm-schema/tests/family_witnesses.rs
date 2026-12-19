@@ -25,7 +25,7 @@ use helm_schema::output::{
 };
 use helm_schema_test_support::helm::kubernetes_version;
 use helm_schema_test_support::{generate, registry};
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use test_util::prelude::sim_assert_eq;
@@ -166,7 +166,8 @@ mod frozen {
         helm_schema_test_support::init_perfetto_from_env()?;
         let layout = Layout::corpus();
         let run = run_fixture_gate(FAMILY_WITNESSES, &layout)?;
-        assert_gate(&run)
+        assert_gate(&run);
+        Ok(())
     }
 }
 
@@ -183,18 +184,19 @@ mod live {
         let layout = Layout::corpus();
         let run = run_gate(FAMILY_WITNESSES, &layout)?;
         println!("{}", family_report(FAMILY_WITNESSES, &run)?);
-        assert_gate(&run)
+        assert_gate(&run);
+        Ok(())
     }
 }
 
-fn assert_gate(run: &GateRun) -> eyre::Result<()> {
+fn assert_gate(run: &GateRun) {
     let failures = report_failures(run);
-    eyre::ensure!(
-        failures == 0,
+    sim_assert_eq!(
+        have: failures,
+        want: 0,
         "{failures} witness rows failed; each diff above shows the observed outcome \
          (have) against the catalog row (want)"
     );
-    Ok(())
 }
 
 /// Prints one diff per failing row and returns how many failed.
@@ -557,10 +559,13 @@ fn evaluate_size(
 
 fn check_registration(catalog: &[FamilyWitnesses], layout: &Layout) -> eyre::Result<()> {
     let problems = registration_problems(catalog, layout)?;
+    // Tests expect this error, so it stays a returned error.
+    // ast-grep-ignore: no-eyre-ensure-in-test-files
     eyre::ensure!(
         problems.is_empty(),
-        "the witness catalog is malformed:\n{}",
-        problems.join("\n")
+        formatdoc! {"
+            the witness catalog is malformed:
+            {}", problems.join("\n")}
     );
     Ok(())
 }
@@ -644,7 +649,9 @@ fn registration_problems(
                 problems.push(format!("{id}: never adjudicated"));
             }
             if let Ok(text) = overrides_text(&witness.overrides, layout) {
-                let key = format!("{} {}\n{text}", witness.chart, witness.kubernetes_version);
+                let key = formatdoc! {"
+                    {} {}
+                    {text}", witness.chart, witness.kubernetes_version};
                 if let Some(first) = inputs.insert(key, id) {
                     problems.push(format!("{id}: the same inputs as {first}"));
                 }

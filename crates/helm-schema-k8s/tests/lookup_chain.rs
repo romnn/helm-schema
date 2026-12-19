@@ -330,12 +330,6 @@ fn chain_schema_fragment_for_use_speculative_misses_do_not_leak_diagnostics() {
             }
         }
     }
-    let crd = FakeProvider::new(
-        ProviderOrigin::DefaultCatalog,
-        FakeBehaviour::Found(Value::String("policy/v1beta1-schema".to_string())),
-    );
-    drop(crd);
-
     let diagnostics = DiagnosticSink::new();
     let chain = Chain::new(vec![Box::new(OnlyAnswersFor {
         wants: "policy/v1beta1",

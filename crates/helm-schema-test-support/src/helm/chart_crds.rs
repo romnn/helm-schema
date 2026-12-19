@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
 use super::invocation::{hex, output_within};
+use indoc::formatdoc;
 
 const PROTOCOL: &str = "helm-schema/crdcheck/v3";
 const POLICY: &str = "helm-schema/chart-crds/v4";
@@ -115,7 +116,10 @@ impl Checker {
     }
 
     pub(crate) fn identity(&self) -> String {
-        format!("{POLICY}\n{PROTOCOL}\n{}", self.binary_sha256)
+        formatdoc! {"
+            {POLICY}
+            {PROTOCOL}
+            {}", self.binary_sha256}
     }
 
     fn check(&self, declaration: &Value, resource: &Value, context: &Value) -> eyre::Result<Value> {
@@ -296,7 +300,10 @@ impl Installation {
         };
         let declarations: Vec<_> = declarations.into_values().cloned().collect();
         // Original installation and invocation identities bind all sources, hooks and policy.
-        let context = json!({"mode":"helm-4.2.3-ssa-create-strict","reference_environment":"fresh-kubernetes-1.29.0-no-admission","release_namespace":self.namespace,"created_namespaces":created_namespaces,"declarations":declarations,"identity":format!("{}\n{identity}\n{}",checker.identity(),serde_json::to_string(self)?)});
+        let context = json!({"mode":"helm-4.2.3-ssa-create-strict","reference_environment":"fresh-kubernetes-1.29.0-no-admission","release_namespace":self.namespace,"created_namespaces":created_namespaces,"declarations":declarations,"identity":formatdoc! {"
+            {}
+            {identity}
+            {}",checker.identity(),serde_json::to_string(self)?}});
         let response = checker.check(selected, resource, &context)?;
         match response.get("verdict").and_then(Value::as_str) {
             Some("Accepted") => Ok(Decision::Accepted),
