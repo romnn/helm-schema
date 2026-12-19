@@ -939,7 +939,8 @@ fn value_patterns_conjunction_and_contains_keep_their_empty_set_semantics() -> e
     )?;
     check_value_pattern(
         &ValuePattern::Contains(Box::new(ValuePattern::Any)),
-        &json!({"type": "array", "contains": true}),
+        // A nonempty array, spelled with a keyword every Draft-07 consumer evaluates.
+        &json!({"type": "array", "minItems": 1}),
         &[
             ValuePatternSample {
                 value: json!([]),

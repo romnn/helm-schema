@@ -3327,9 +3327,12 @@ fn value_pattern_schema(
         ValuePattern::AllOf(patterns) => {
             serde_json::json!({"allOf": patterns.iter().map(&mut child_schema).collect::<Option<Vec<_>>>()?})
         }
-        ValuePattern::Contains(pattern) => {
-            serde_json::json!({"type": "array", "contains": child_schema(pattern)?})
-        }
+        // An array containing any item is a nonempty array; `minItems` says so
+        // with a keyword every Draft-07 consumer evaluates.
+        ValuePattern::Contains(pattern) => match child_schema(pattern)? {
+            Value::Bool(true) => serde_json::json!({"type": "array", "minItems": 1}),
+            item => serde_json::json!({"type": "array", "contains": item}),
+        },
         ValuePattern::AnyOf(patterns) if patterns.is_empty() => Value::Bool(false),
         ValuePattern::AnyOf(patterns) => {
             serde_json::json!({"anyOf": patterns.iter().map(&mut child_schema).collect::<Option<Vec<_>>>()?})
