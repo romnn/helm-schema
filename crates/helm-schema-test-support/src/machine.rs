@@ -17,28 +17,27 @@ const GIB: u64 = 1024 * 1024 * 1024;
 pub struct Machine {
     /// Logical cores this process may use, respecting CPU quotas.
     pub cores: usize,
-    /// Physical memory in bytes, capped by a cgroup memory limit when one applies.
+    /// Physical memory in bytes, capped by a cgroup memory limit when one applies; zero when
+    /// the platform cannot report it, which sizes every memory-bound default to one job.
     pub memory_bytes: u64,
 }
 
 impl Machine {
     /// Measures the host.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the platform cannot report its memory.
-    pub fn detect() -> eyre::Result<Self> {
+    #[must_use]
+    pub fn detect() -> Self {
         let cores = std::thread::available_parallelism().map_or(1, NonZero::get);
-        let mut system = sysinfo::System::new().wrap_err("measure the host's memory")?;
-        system.refresh_memory_specifics(sysinfo::MemoryRefreshKind::nothing().with_ram());
-        let mut memory_bytes = system.total_memory();
-        if let Some(limits) = system.cgroup_limits() {
-            memory_bytes = memory_bytes.min(limits.total_memory);
-        }
-        Ok(Self {
+        let memory_bytes = sysinfo::System::new().map_or(0, |mut system| {
+            system.refresh_memory_specifics(sysinfo::MemoryRefreshKind::nothing().with_ram());
+            let total = system.total_memory();
+            system
+                .cgroup_limits()
+                .map_or(total, |limits| total.min(limits.total_memory))
+        });
+        Self {
             cores,
             memory_bytes,
-        })
+        }
     }
 
     /// Concurrent chart generations for the corpus producer.
@@ -61,19 +60,20 @@ impl Machine {
         self.memory_bytes / 3
     }
 
-    /// The configured Helm memory budget, defaulting to the host-sized budget.
+    /// The configured Helm memory budget, defaulting to the host-sized budget, which only
+    /// then measures the host.
     ///
     /// # Errors
     ///
     /// Returns an error if `SCHEMA_HELM_MEMORY_MIB` is not a representable byte count.
-    pub fn helm_memory_budget(&self) -> eyre::Result<u64> {
+    pub fn helm_memory_budget() -> eyre::Result<u64> {
         match std::env::var("SCHEMA_HELM_MEMORY_MIB") {
             Ok(memory) => memory
                 .parse::<u64>()
                 .wrap_err("SCHEMA_HELM_MEMORY_MIB")?
                 .checked_mul(1024 * 1024)
                 .ok_or_eyre("SCHEMA_HELM_MEMORY_MIB exceeds a representable byte count"),
-            Err(_) => Ok(self.helm_memory_bytes()),
+            Err(_) => Ok(Self::detect().helm_memory_bytes()),
         }
     }
 

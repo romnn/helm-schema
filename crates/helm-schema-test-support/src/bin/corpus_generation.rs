@@ -31,7 +31,7 @@ fn main() -> eyre::Result<()> {
     let mut verify = None;
     let mut only = Vec::new();
     let mut helm_ready = false;
-    let mut jobs = machine::Machine::detect()?.corpus_jobs();
+    let mut jobs = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or_eyre(USAGE);
@@ -39,7 +39,7 @@ fn main() -> eyre::Result<()> {
             "--out" => out = Some(PathBuf::from(value()?)),
             "--verify" => verify = Some(PathBuf::from(value()?)),
             "--only" => only.push(value()?),
-            "--jobs" => jobs = value()?.parse().wrap_err("parse --jobs")?,
+            "--jobs" => jobs = Some(value()?.parse().wrap_err("parse --jobs")?),
             "--helm-ready" => helm_ready = true,
             other => eyre::bail!("unknown argument {other:?}; {USAGE}"),
         }
@@ -56,6 +56,7 @@ fn main() -> eyre::Result<()> {
         return Ok(());
     }
     let out = out.ok_or_eyre(USAGE)?;
+    let jobs = jobs.unwrap_or_else(|| machine::Machine::detect().corpus_jobs());
     if !only.is_empty() {
         let specs = registry::registry()
             .into_iter()

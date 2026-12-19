@@ -37,15 +37,13 @@ impl PoolLimits {
     ///
     /// # Errors
     ///
-    /// Returns an error when either variable is not a number, or when the host's memory
-    /// cannot be measured.
+    /// Returns an error when either variable is not a number.
     pub fn from_env() -> eyre::Result<Self> {
-        let machine = crate::machine::Machine::detect()?;
         let workers: usize = match std::env::var(WORKERS_VAR) {
             Ok(workers) => workers.parse().wrap_err(WORKERS_VAR)?,
-            Err(_) => machine.helm_workers(),
+            Err(_) => crate::machine::Machine::detect().helm_workers(),
         };
-        let memory_bytes = machine.helm_memory_budget()?;
+        let memory_bytes = crate::machine::Machine::helm_memory_budget()?;
         let cores = std::thread::available_parallelism().map_or(1, usize::from);
         Ok(Self {
             workers: workers.min(cores.saturating_sub(2)).max(1),

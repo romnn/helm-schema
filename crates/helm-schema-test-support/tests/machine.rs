@@ -1,7 +1,6 @@
 //! Host-sized concurrency defaults: calibrated on the reference laptop and
 //! scaled with memory and cores elsewhere.
 
-use color_eyre::eyre;
 use helm_schema_test_support::machine::Machine;
 use test_util::prelude::sim_assert_eq;
 
@@ -51,9 +50,8 @@ fn a_tiny_host_runs_one_at_a_time() {
 }
 
 #[test]
-fn detection_reports_a_usable_host() -> eyre::Result<()> {
-    let host = Machine::detect()?;
+fn detection_reports_a_usable_host() {
+    let host = Machine::detect();
     assert!(host.cores >= 1, "{host:?}");
     assert!(host.memory_bytes > 0, "{host:?}");
-    Ok(())
 }

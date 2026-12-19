@@ -527,7 +527,7 @@ impl HelmRunner {
             program_version: version,
             resident: Some(ResidentPool {
                 idle: Mutex::new(Vec::new()),
-                memory_bytes: crate::machine::Machine::detect()?.helm_memory_budget()?,
+                memory_bytes: crate::machine::Machine::helm_memory_budget()?,
             }),
             timeout,
             ..runner
