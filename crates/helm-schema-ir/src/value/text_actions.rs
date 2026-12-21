@@ -1236,6 +1236,9 @@ impl<'a> Query<'a> {
             TextTransform::Truncate(_)
             | TextTransform::TrimPrefix(_)
             | TextTransform::TrimSuffix(_)
+            | TextTransform::TrimAll(_)
+            | TextTransform::PathBase
+            | TextTransform::PathDir
             | TextTransform::Cut(_) => {
                 // Taking a contiguous substring can destroy an opener, but cannot create one.
                 // In particular, byte truncation may split UTF-8 or cut between the two braces.
@@ -2528,6 +2531,9 @@ impl<'a> Query<'a> {
                     TextTransform::Truncate(_)
                     | TextTransform::TrimPrefix(_)
                     | TextTransform::TrimSuffix(_)
+                    | TextTransform::TrimAll(_)
+                    | TextTransform::PathBase
+                    | TextTransform::PathDir
                     | TextTransform::Cut(_),
                 ) => {
                     let inner = self.has_marker(&derivation.source, depth + 1, true);
@@ -2648,6 +2654,9 @@ impl<'a> Query<'a> {
                     TextTransform::Truncate(_)
                     | TextTransform::TrimPrefix(_)
                     | TextTransform::TrimSuffix(_)
+                    | TextTransform::TrimAll(_)
+                    | TextTransform::PathBase
+                    | TextTransform::PathDir
                     | TextTransform::Cut(_),
                 ) => {
                     let inner = self.has_marker(&derivation.source, depth + 1, true);
@@ -3123,6 +3132,9 @@ impl<'a> Query<'a> {
                     TextTransform::Truncate(_)
                     | TextTransform::TrimPrefix(_)
                     | TextTransform::TrimSuffix(_)
+                    | TextTransform::TrimAll(_)
+                    | TextTransform::PathBase
+                    | TextTransform::PathDir
                     | TextTransform::Cut(_) => self.only_false(&source),
                     TextTransform::Replace { from: _, to }
                     | TextTransform::RegexReplace {

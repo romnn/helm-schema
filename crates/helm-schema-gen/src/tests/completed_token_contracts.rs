@@ -826,3 +826,385 @@ fn quoted_tpl_oracles_include_comment_termination_and_invalid_unicode() {
         sim_assert_eq!(have: schema_accepts_instance(&schema, &serde_json::json!({"value":value})), want: want, "{expression}");
     }
 }
+
+/// Census §6.2 law (argo-workflows B2): a double-quoted edited scalar (`trunc 63 | trimSuffix "-"`)
+/// keeps its prefix-closed double-quoted token language so later Kubernetes placements survive
+/// without rejecting backslash or non-ASCII inputs.
+#[test]
+fn double_quoted_trunc_and_trim_suffix_keep_later_placements_under_safe_ascii_guard() {
+    let src = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: test
+        spec:
+          containers:
+            - name: controller
+              args:
+                - "{{ .Values.name | trunc 63 | trimSuffix "-" }}"
+              resources:
+                {{- toYaml .Values.resources | nindent 8 }}
+    "#};
+    let schema = schema_for_values_yaml(
+        parse_ir(src),
+        Some(indoc! {"
+            name: app
+            resources: {}
+        "}),
+    );
+    for (instance, want, label) in [
+        (
+            serde_json::json!({ "name": "app", "resources": 0 }),
+            false,
+            "safe ASCII name rejects non-object resources",
+        ),
+        (
+            serde_json::json!({ "name": "app", "resources": {} }),
+            true,
+            "safe ASCII name accepts object resources",
+        ),
+        (
+            serde_json::json!({ "name": "", "resources": 0 }),
+            false,
+            "empty edited scalar stays one double-quoted token",
+        ),
+        (
+            serde_json::json!({ "name": "-", "resources": 0 }),
+            false,
+            "full trimSuffix to empty stays one double-quoted token",
+        ),
+        (
+            serde_json::json!({ "name": r"a\b", "resources": {} }),
+            true,
+            "backslash must not cause a false rejection",
+        ),
+        (
+            serde_json::json!({ "name": "éé", "resources": {} }),
+            true,
+            "non-ASCII must not cause a false rejection",
+        ),
+        (
+            serde_json::json!({ "name": r"a\b", "resources": 0 }),
+            true,
+            "backslash is excluded from the double-quoted prefix-closed guard",
+        ),
+    ] {
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: want,
+            "{label}: instance={instance}"
+        );
+    }
+}
+
+/// Design-check caveat (Astra §4): `trunc` cutting a multi-byte UTF-8 rune can be repaired by
+/// `quote` or `toYaml`, so non-ASCII inputs through `trunc | quote` or `trunc | toYaml` must stay
+/// accepted while safe ASCII inputs keep downstream Kubernetes placements.
+#[test]
+fn truncated_utf8_repaired_by_quote_or_to_yaml_is_never_falsely_rejected() {
+    let quoted_src = indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: test
+        spec:
+          containers:
+            - name: c
+              env:
+                - name: A
+                  value: {{ .Values.x | trunc 3 | quote }}
+          automountServiceAccountToken: {{ .Values.b }}
+    "};
+    let quoted_schema = schema_for_values_yaml(
+        parse_ir(quoted_src),
+        Some(indoc! {"
+            x: ok
+            b: true
+        "}),
+    );
+    for (instance, want, label) in [
+        (
+            serde_json::json!({ "x": "éé", "b": true }),
+            true,
+            "repaired invalid UTF-8 through trunc | quote accepts",
+        ),
+        (
+            serde_json::json!({ "x": "ok", "b": "3" }),
+            false,
+            "safe ASCII input through trunc | quote rejects bad boolean field",
+        ),
+    ] {
+        sim_assert_eq!(
+            have: schema_accepts_instance(&quoted_schema, &instance),
+            want: want,
+            "{label}: instance={instance}"
+        );
+    }
+
+    let yaml_src = indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: test
+        spec:
+          containers:
+            - name: c
+              env:
+                - name: B
+                  value: {{ .Values.y | trunc 3 | toYaml }}
+          automountServiceAccountToken: {{ .Values.b }}
+    "};
+    let yaml_schema = schema_for_values_yaml(
+        parse_ir(yaml_src),
+        Some(indoc! {"
+            y: ok
+            b: true
+        "}),
+    );
+    sim_assert_eq!(
+        have: schema_accepts_instance(&yaml_schema, &serde_json::json!({ "y": "éé", "b": true })),
+        want: true,
+        "repaired invalid UTF-8 through trunc | toYaml accepts"
+    );
+}
+
+/// Representative x509-certificate-exporter B2 law: single-quoted `trim` keeps its substring-closed
+/// single-quoted token language (including backslashes and empty-to-trimmed whitespace) so later
+/// placements stay live.
+#[test]
+fn single_quoted_trim_keeps_later_placements_under_safe_single_quoted_guard() {
+    let src = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: test
+        spec:
+          containers:
+            - name: c
+              args:
+                - '{{ printf "%s %s" .Values.prefix "SourceErrors" | trim }}'
+          automountServiceAccountToken: {{ .Values.b }}
+    "#};
+    let schema = schema_for_values_yaml(
+        parse_ir(src),
+        Some(indoc! {r#"
+            prefix: ""
+            b: true
+        "#}),
+    );
+    for (instance, want, label) in [
+        (
+            serde_json::json!({ "prefix": "", "b": "3" }),
+            false,
+            "empty prefix with trim rejects bad boolean field",
+        ),
+        (
+            serde_json::json!({ "prefix": "prod", "b": "3" }),
+            false,
+            "word prefix with trim rejects bad boolean field",
+        ),
+        (
+            serde_json::json!({ "prefix": "", "b": true }),
+            true,
+            "empty prefix with valid boolean accepts",
+        ),
+        (
+            serde_json::json!({ "prefix": r"a\b", "b": "3" }),
+            false,
+            "backslash is literal inside single quotes",
+        ),
+        (
+            serde_json::json!({ "prefix": "a''b", "b": true }),
+            true,
+            "doubled single quote must not cause a false rejection",
+        ),
+    ] {
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: want,
+            "{label}: instance={instance}"
+        );
+    }
+}
+
+/// Chained edits across character-mapping and whole-text transforms (`trunc | trimSuffix | upper`),
+/// flow-plain edited scalars, `trimPrefix`, and negative `trunc` all keep later placements alive.
+#[test]
+fn chained_edits_flow_plain_trim_prefix_and_negative_trunc_keep_later_placements() {
+    let src = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: {{ .Values.name | trunc 63 | trimSuffix "-" | upper }}
+        spec:
+          containers:
+            - name: c
+              command: [{{ .Values.cmd | trunc 63 | trimSuffix "-" }}]
+              args:
+                - "{{ .Values.tag | trimPrefix "v" }}"
+                - "{{ .Values.tail | trunc -8 }}"
+          automountServiceAccountToken: {{ .Values.b }}
+    "#};
+    let schema = schema_for_values_yaml(
+        parse_ir(src),
+        Some(indoc! {"
+            name: app-
+            cmd: run-
+            tag: v1.2
+            tail: abcdef0123
+            b: true
+        "}),
+    );
+    for (instance, want, label) in [
+        (
+            serde_json::json!({
+                "name": "app-",
+                "cmd": "run-",
+                "tag": "v1.2",
+                "tail": "abcdef0123",
+                "b": "3"
+            }),
+            false,
+            "safe inputs across chained edits reject bad boolean field",
+        ),
+        (
+            serde_json::json!({
+                "name": "app-",
+                "cmd": "run-",
+                "tag": "v1.2",
+                "tail": "abcdef0123",
+                "b": true
+            }),
+            true,
+            "safe inputs with valid boolean accept",
+        ),
+    ] {
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: want,
+            "{label}: instance={instance}"
+        );
+    }
+}
+
+/// Representative kured B2 law: `base` and `dir` path edits preserve plain scalar tokens so later
+/// placements stay live without falsely rejecting unrooted dot-dot paths.
+#[test]
+fn path_base_and_dir_edits_keep_later_placements() {
+    let src = indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: test
+        spec:
+          containers:
+            - name: kured
+              args:
+                - --reboot-sentinel=/sentinel/{{ base .Values.rebootSentinel }}
+          volumes:
+            - name: sentinel
+              hostPath:
+                path: {{ dir .Values.rebootSentinel }}
+                type: Directory
+          automountServiceAccountToken: {{ .Values.b }}
+    "};
+    let schema = schema_for_values_yaml(
+        parse_ir(src),
+        Some(indoc! {"
+            rebootSentinel: /var/run/reboot-required
+            b: true
+        "}),
+    );
+    for (instance, want, label) in [
+        (
+            serde_json::json!({ "rebootSentinel": "/var/run/reboot-required", "b": "3" }),
+            false,
+            "rooted path rejects bad boolean field",
+        ),
+        (
+            serde_json::json!({ "rebootSentinel": "/var/run/reboot-required", "b": true }),
+            true,
+            "rooted path with valid boolean accepts",
+        ),
+        (
+            serde_json::json!({ "rebootSentinel": "a/../---/c", "b": true }),
+            true,
+            "unrooted dot-dot path must not cause a false rejection",
+        ),
+        (
+            serde_json::json!({ "rebootSentinel": "a/../---/c", "b": "3" }),
+            true,
+            "unrooted path with dash stays uncertified for plain-start dir",
+        ),
+    ] {
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: want,
+            "{label}: instance={instance}"
+        );
+    }
+}
+
+/// Regression law for harbor's `topologySpreadConstraints` + `extraEnvVars` pattern:
+/// `{{ . | toYaml | indent 8 | trim }}` inside `range .Values.spread` lifts its direct
+/// collection member guard to `spread` without leaking a wildcard `Segment::EachMember`
+/// into the document prefix, so downstream `extraEnv` terminal failures stay alive.
+#[test]
+fn trimmed_to_yaml_range_member_keeps_later_terminal_failures_live() {
+    let src = indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: test
+        spec:
+          {{- with .Values.spread }}
+          topologySpreadConstraints:
+            {{- range . }}
+            - {{ . | toYaml | indent 8 | trim }}
+            {{- end }}
+          {{- end }}
+          containers:
+            - name: c
+              env:
+                - name: BASE
+                  value: ok
+              {{- with .Values.extraEnv }}
+              {{- toYaml . | nindent 8 }}
+              {{- end }}
+    "};
+    let schema = schema_for_values_yaml(
+        parse_ir(src),
+        Some(indoc! {"
+            spread: []
+            extraEnv: []
+        "}),
+    );
+    for (instance, want, label) in [
+        (
+            serde_json::json!({ "spread": [], "extraEnv": [] }),
+            true,
+            "default empty lists accept",
+        ),
+        (
+            serde_json::json!({ "spread": [], "extraEnv": "3" }),
+            false,
+            "scalar extraEnv breaks YAML sequence and must be rejected",
+        ),
+        (
+            serde_json::json!({ "spread": [], "extraEnv": true }),
+            false,
+            "boolean extraEnv breaks YAML sequence and must be rejected",
+        ),
+        (
+            serde_json::json!({ "spread": [], "extraEnv": { "unknown": true } }),
+            false,
+            "mapping extraEnv breaks YAML sequence and must be rejected",
+        ),
+    ] {
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: want,
+            "{label}: instance={instance}"
+        );
+    }
+}

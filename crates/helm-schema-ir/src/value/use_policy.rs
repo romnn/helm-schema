@@ -825,6 +825,9 @@ fn text_transform_identity_guard(
         }
         TextTransform::Upper
         | TextTransform::Lower
+        | TextTransform::TrimAll(_)
+        | TextTransform::PathBase
+        | TextTransform::PathDir
         | TextTransform::CodecRoundTrip
         | TextTransform::RegexReplace {
             pattern: _,

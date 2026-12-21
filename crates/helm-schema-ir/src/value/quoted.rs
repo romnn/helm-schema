@@ -61,8 +61,44 @@ pub(super) enum LexicalState {
     FlowPlainColon,
     FlowPlainDash,
     FlowPlainDashes,
+    DoubleSafe,
+    SingleSafe,
     TruncatableStart,
     TruncatableWord,
+    FlowTruncatableStart,
+    FlowTruncatableWord,
+    TrimPlainStart,
+    FlowTrimPlainStart,
+    SuffixWordStart,
+    SuffixWord,
+    RootedPlainStart,
+    FlowRootedPlainStart,
+}
+
+/// A whole-text scalar edit whose output stays in a closed token sublanguage.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum EditedOp<'a> {
+    Text(&'a TextTransform),
+    Trim,
+    Substring,
+}
+
+/// One closed-sublanguage proof plan for an edited scalar starting in a lexical state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct EditedPlan {
+    pub(super) source_start: LexicalState,
+    pub(super) source_end: LexicalState,
+    pub(super) target_end: LexicalState,
+}
+
+#[derive(Clone, Copy)]
+struct PlainStartFamily {
+    trunc_start: LexicalState,
+    trunc_word: LexicalState,
+    trim_start: LexicalState,
+    rooted_start: LexicalState,
+    target: LexicalState,
+    real_yaml_start: bool,
 }
 
 impl LexicalState {
@@ -74,17 +110,71 @@ impl LexicalState {
         if self.is_absorbing() {
             return Some(self);
         }
-        if matches!(self, Self::TruncatableStart | Self::TruncatableWord) {
-            // Every nonempty byte prefix must leave the same plain-word state.
-            let plain = if self == Self::TruncatableStart {
-                Self::PlainStart
-            } else {
-                Self::Plain
-            };
-            return (character.is_ascii()
-                && (self != Self::TruncatableStart || character.is_ascii_alphanumeric())
-                && plain.step_char(character, safe_lt) == Some(Self::Plain))
-            .then_some(Self::TruncatableWord);
+        match self {
+            Self::DoubleSafe => {
+                return (character.is_ascii()
+                    && matches!(character, '\t' | ' '..='~')
+                    && !matches!(character, '"' | '\\' | '<'))
+                .then_some(Self::DoubleSafe);
+            }
+            Self::SingleSafe => {
+                return (character.is_ascii()
+                    && matches!(character, '\t' | ' '..='~')
+                    && !matches!(character, '\'' | '<'))
+                .then_some(Self::SingleSafe);
+            }
+            Self::TruncatableStart | Self::TruncatableWord => {
+                // Every nonempty byte prefix must leave the same plain-word state.
+                let plain = if self == Self::TruncatableStart {
+                    Self::PlainStart
+                } else {
+                    Self::Plain
+                };
+                return (character.is_ascii()
+                    && (self != Self::TruncatableStart || character.is_ascii_alphanumeric())
+                    && plain.step_char(character, safe_lt) == Some(Self::Plain))
+                .then_some(Self::TruncatableWord);
+            }
+            Self::FlowTruncatableStart | Self::FlowTruncatableWord => {
+                let plain = if self == Self::FlowTruncatableStart {
+                    Self::FlowPlainStart
+                } else {
+                    Self::FlowPlain
+                };
+                return (character.is_ascii()
+                    && (self != Self::FlowTruncatableStart || character.is_ascii_alphanumeric())
+                    && plain.step_char(character, false) == Some(Self::FlowPlain))
+                .then_some(Self::FlowTruncatableWord);
+            }
+            Self::TrimPlainStart => {
+                return if character == ' ' {
+                    Some(Self::TrimPlainStart)
+                } else if character.is_ascii_alphanumeric() {
+                    Some(Self::TruncatableWord)
+                } else {
+                    None
+                };
+            }
+            Self::FlowTrimPlainStart => {
+                return if character == ' ' {
+                    Some(Self::FlowTrimPlainStart)
+                } else if character.is_ascii_alphanumeric() {
+                    Some(Self::FlowTruncatableWord)
+                } else {
+                    None
+                };
+            }
+            Self::SuffixWordStart | Self::SuffixWord => {
+                return (character.is_ascii_alphanumeric() || matches!(character, '_' | '/'))
+                    .then_some(Self::SuffixWord);
+            }
+            Self::RootedPlainStart => {
+                return (character == '/').then_some(Self::TruncatableWord);
+            }
+            Self::FlowRootedPlainStart => {
+                return (character == '/').then_some(Self::FlowTruncatableWord);
+            }
+            _ => {}
         }
         if helm_schema_syntax::is_yaml_line_break(character) {
             return self.line_break();
@@ -163,8 +253,18 @@ impl LexicalState {
             | FlowPlainColon
             | FlowPlainDash
             | FlowPlainDashes
+            | Self::DoubleSafe
+            | Self::SingleSafe
             | Self::TruncatableStart
-            | Self::TruncatableWord => {
+            | Self::TruncatableWord
+            | Self::FlowTruncatableStart
+            | Self::FlowTruncatableWord
+            | Self::TrimPlainStart
+            | Self::FlowTrimPlainStart
+            | Self::SuffixWordStart
+            | Self::SuffixWord
+            | Self::RootedPlainStart
+            | Self::FlowRootedPlainStart => {
                 return None;
             }
             Double => match character {
@@ -207,21 +307,8 @@ impl LexicalState {
                 ']' | '}' | ',' | '#' => return None,
                 _ => CollectionInvalid,
             },
-            Escape => escape(character),
-            Hex1 => hexadecimal(character, Double),
-            Hex2 => hexadecimal(character, Hex1),
-            Hex3 => hexadecimal(character, Hex2),
-            Unicode4 if matches!(character, 'd' | 'D') => Surrogate3,
-            Hex4 | Unicode4 => hexadecimal(character, Hex3),
-            Unicode5 if character == '0' => Unicode4,
-            Unicode5 => hexadecimal(character, Hex4),
-            Unicode5Max if character == '0' => Hex4,
-            Unicode6 if character == '0' => Unicode5,
-            Unicode6 if character == '1' => Unicode5Max,
-            Unicode7 if character == '0' => Unicode6,
-            Unicode8 if character == '0' => Unicode7,
-            Surrogate3 if matches!(character, '0'..='7') => Hex2,
-            Unicode5Max | Unicode6 | Unicode7 | Unicode8 | Surrogate3 => Invalid,
+            Escape | Hex1 | Hex2 | Hex3 | Hex4 | Unicode4 | Unicode5 | Unicode5Max | Unicode6
+            | Unicode7 | Unicode8 | Surrogate3 => step_escape_state(self, character),
             BlockInvalid | CollectionInvalid | DirectiveInvalid | Invalid | LineInvalid => self,
         })
     }
@@ -277,34 +364,351 @@ impl LexicalState {
         )
     }
 
-    /// State certified for a prefix-preserving edit of a truncatable word.
-    pub(super) fn edited_word_end(self, transform: &TextTransform) -> Option<Self> {
-        let preserves_word = match transform {
-            TextTransform::Truncate(width) => *width > 0,
-            TextTransform::TrimPrefix(affix) | TextTransform::TrimSuffix(affix) => {
-                // This affix cannot erase the entire word.
-                affix
+    pub(super) fn is_closed_sublanguage(self) -> bool {
+        matches!(
+            self,
+            Self::DoubleSafe
+                | Self::SingleSafe
+                | Self::TruncatableStart
+                | Self::TruncatableWord
+                | Self::FlowTruncatableStart
+                | Self::FlowTruncatableWord
+                | Self::TrimPlainStart
+                | Self::FlowTrimPlainStart
+                | Self::SuffixWordStart
+                | Self::SuffixWord
+                | Self::RootedPlainStart
+                | Self::FlowRootedPlainStart
+        )
+    }
+
+    /// Closed-sublanguage plans certifying `op` (optionally followed by character-mapping `after`)
+    /// from `self`. Every closed sublanguage is strictly ASCII, so byte-level `trunc` never cuts a
+    /// multi-byte UTF-8 rune on certified inputs.
+    pub(super) fn edited_plans(self, op: EditedOp<'_>, after: &[TextTransform]) -> Vec<EditedPlan> {
+        let mut plans = self.raw_edited_plans(op);
+        if after.is_empty() {
+            return plans;
+        }
+        if !after.iter().all(TextTransform::maps_characters) {
+            return Vec::new();
+        }
+        let preserves_nonempty = after
+            .iter()
+            .all(|transform| matches!(transform, TextTransform::Upper | TextTransform::Lower));
+        let inserts_path_punct = matches!(
+            op,
+            EditedOp::Text(TextTransform::PathBase | TextTransform::PathDir)
+        );
+        plans.retain(|plan| {
+            let allows_empty = plan.source_start == plan.source_end;
+            if !allows_empty && !preserves_nonempty {
+                return false;
+            }
+            if inserts_path_punct {
+                for punct in ['.', '/'] {
+                    let ok = mapped_character(punct, after)
+                        .and_then(|text| text.chars().try_fold(plan.source_end, Self::step))
+                        == Some(plan.source_end);
+                    if !ok {
+                        return false;
+                    }
+                }
+            }
+            true
+        });
+        plans
+    }
+
+    fn raw_edited_plans(self, op: EditedOp<'_>) -> Vec<EditedPlan> {
+        if let Some(plans) = self.substring_closed_plans(op) {
+            return plans;
+        }
+        if let Some(plans) = self.word_or_rooted_edited_plans(op) {
+            return plans;
+        }
+        self.plain_start_edited_plans(op)
+    }
+
+    /// 1-state substring-closed contexts where empty output stays in the same token state.
+    fn substring_closed_plans(self, op: EditedOp<'_>) -> Option<Vec<EditedPlan>> {
+        if let Some((safe, target)) = match self {
+            Self::Double => Some((Self::DoubleSafe, Self::Double)),
+            Self::DoubleSafe => Some((Self::DoubleSafe, Self::DoubleSafe)),
+            Self::Single => Some((Self::SingleSafe, Self::Single)),
+            Self::SingleSafe => Some((Self::SingleSafe, Self::SingleSafe)),
+            Self::Plain => Some((Self::TruncatableWord, Self::Plain)),
+            Self::TruncatableWord => Some((Self::TruncatableWord, Self::TruncatableWord)),
+            Self::FlowPlain => Some((Self::FlowTruncatableWord, Self::FlowPlain)),
+            Self::FlowTruncatableWord => {
+                Some((Self::FlowTruncatableWord, Self::FlowTruncatableWord))
+            }
+            _ => None,
+        } {
+            let supported = match op {
+                EditedOp::Trim | EditedOp::Substring => true,
+                EditedOp::Text(transform) => matches!(
+                    transform,
+                    TextTransform::Truncate(_)
+                        | TextTransform::TrimPrefix(_)
+                        | TextTransform::TrimSuffix(_)
+                        | TextTransform::TrimAll(_)
+                        | TextTransform::Cut(_)
+                        | TextTransform::PathBase
+                        | TextTransform::PathDir
+                ),
+            };
+            return Some(if supported {
+                vec![EditedPlan {
+                    source_start: safe,
+                    source_end: safe,
+                    target_end: target,
+                }]
+            } else {
+                Vec::new()
+            });
+        }
+        if self == Self::SuffixWord {
+            let supported = match op {
+                EditedOp::Trim | EditedOp::Substring => true,
+                // `PathBase`/`PathDir` can introduce `.`, which `SuffixWord` excludes.
+                EditedOp::Text(transform) => matches!(
+                    transform,
+                    TextTransform::Truncate(_)
+                        | TextTransform::TrimPrefix(_)
+                        | TextTransform::TrimSuffix(_)
+                        | TextTransform::TrimAll(_)
+                        | TextTransform::Cut(_)
+                ),
+            };
+            return Some(if supported {
+                vec![EditedPlan {
+                    source_start: Self::SuffixWord,
+                    source_end: Self::SuffixWord,
+                    target_end: Self::SuffixWord,
+                }]
+            } else {
+                Vec::new()
+            });
+        }
+        None
+    }
+
+    fn word_or_rooted_edited_plans(self, op: EditedOp<'_>) -> Option<Vec<EditedPlan>> {
+        if self == Self::SuffixWordStart {
+            let preserves = match op {
+                EditedOp::Trim => true,
+                EditedOp::Text(TextTransform::Truncate(width)) => *width != 0,
+                EditedOp::Text(
+                    TextTransform::TrimPrefix(affix)
+                    | TextTransform::TrimSuffix(affix)
+                    | TextTransform::Cut(affix),
+                ) => {
+                    affix.is_empty()
+                        || affix
+                            .chars()
+                            .any(|character| Self::SuffixWord.step(character).is_none())
+                }
+                EditedOp::Text(TextTransform::TrimAll(cutset)) => cutset
+                    .chars()
+                    .all(|character| Self::SuffixWord.step(character).is_none()),
+                EditedOp::Substring
+                | EditedOp::Text(
+                    TextTransform::PathBase
+                    | TextTransform::PathDir
+                    | TextTransform::Upper
+                    | TextTransform::Lower
+                    | TextTransform::Replace { from: _, to: _ }
+                    | TextTransform::RegexReplace {
+                        pattern: _,
+                        replacement: _,
+                    }
+                    | TextTransform::CodecRoundTrip,
+                ) => false,
+            };
+            return Some(if preserves {
+                vec![EditedPlan {
+                    source_start: Self::SuffixWordStart,
+                    source_end: Self::SuffixWord,
+                    target_end: Self::SuffixWord,
+                }]
+            } else {
+                Vec::new()
+            });
+        }
+        let word = match self {
+            Self::RootedPlainStart => Self::TruncatableWord,
+            Self::FlowRootedPlainStart => Self::FlowTruncatableWord,
+            _ => return None,
+        };
+        let preserves = match op {
+            EditedOp::Trim | EditedOp::Text(TextTransform::PathDir) => true,
+            EditedOp::Text(TextTransform::Truncate(width)) => *width > 0,
+            EditedOp::Text(
+                TextTransform::TrimPrefix(affix)
+                | TextTransform::TrimSuffix(affix)
+                | TextTransform::Cut(affix),
+            ) => !affix.starts_with('/'),
+            EditedOp::Text(TextTransform::TrimAll(cutset)) => !cutset.contains('/'),
+            EditedOp::Substring
+            | EditedOp::Text(
+                TextTransform::PathBase
+                | TextTransform::Upper
+                | TextTransform::Lower
+                | TextTransform::Replace { from: _, to: _ }
+                | TextTransform::RegexReplace {
+                    pattern: _,
+                    replacement: _,
+                }
+                | TextTransform::CodecRoundTrip,
+            ) => false,
+        };
+        Some(if preserves {
+            vec![EditedPlan {
+                source_start: self,
+                source_end: word,
+                target_end: word,
+            }]
+        } else {
+            Vec::new()
+        })
+    }
+
+    fn plain_start_family(self) -> Option<PlainStartFamily> {
+        match self {
+            Self::PlainStart | Self::PlainDash | Self::PlainDashes | Self::PlainColon => {
+                Some(PlainStartFamily {
+                    trunc_start: Self::TruncatableStart,
+                    trunc_word: Self::TruncatableWord,
+                    trim_start: Self::TrimPlainStart,
+                    rooted_start: Self::RootedPlainStart,
+                    target: Self::Plain,
+                    real_yaml_start: true,
+                })
+            }
+            Self::TruncatableStart | Self::TrimPlainStart => Some(PlainStartFamily {
+                trunc_start: Self::TruncatableStart,
+                trunc_word: Self::TruncatableWord,
+                trim_start: Self::TrimPlainStart,
+                rooted_start: Self::RootedPlainStart,
+                target: Self::TruncatableWord,
+                real_yaml_start: false,
+            }),
+            Self::FlowPlainStart
+            | Self::FlowPlainDash
+            | Self::FlowPlainDashes
+            | Self::FlowPlainColon => Some(PlainStartFamily {
+                trunc_start: Self::FlowTruncatableStart,
+                trunc_word: Self::FlowTruncatableWord,
+                trim_start: Self::FlowTrimPlainStart,
+                rooted_start: Self::FlowRootedPlainStart,
+                target: Self::FlowPlain,
+                real_yaml_start: true,
+            }),
+            Self::FlowTruncatableStart | Self::FlowTrimPlainStart => Some(PlainStartFamily {
+                trunc_start: Self::FlowTruncatableStart,
+                trunc_word: Self::FlowTruncatableWord,
+                trim_start: Self::FlowTrimPlainStart,
+                rooted_start: Self::FlowRootedPlainStart,
+                target: Self::FlowTruncatableWord,
+                real_yaml_start: false,
+            }),
+            _ => None,
+        }
+    }
+
+    fn plain_start_edited_plans(self, op: EditedOp<'_>) -> Vec<EditedPlan> {
+        let Some(PlainStartFamily {
+            trunc_start,
+            trunc_word,
+            trim_start,
+            rooted_start,
+            target,
+            real_yaml_start,
+        }) = self.plain_start_family()
+        else {
+            return Vec::new();
+        };
+        let plan = |source_start, source_end, target_end| {
+            vec![EditedPlan {
+                source_start,
+                source_end,
+                target_end,
+            }]
+        };
+        match op {
+            EditedOp::Trim => plan(trim_start, trunc_word, target),
+            EditedOp::Text(TextTransform::Truncate(width)) if *width > 0 => {
+                plan(trunc_start, trunc_word, target)
+            }
+            EditedOp::Text(TextTransform::Truncate(width)) if *width < 0 => {
+                plan(Self::SuffixWordStart, Self::SuffixWord, target)
+            }
+            EditedOp::Text(TextTransform::TrimSuffix(affix) | TextTransform::Cut(affix))
+                if affix
                     .chars()
                     .next()
-                    .is_none_or(|first| Self::TruncatableStart.step(first).is_none())
+                    .is_none_or(|first| !first.is_ascii_alphanumeric()) =>
+            {
+                plan(trunc_start, trunc_word, target)
             }
-            TextTransform::Upper
-            | TextTransform::Lower
-            | TextTransform::Replace { from: _, to: _ }
-            | TextTransform::Cut(_)
-            | TextTransform::RegexReplace {
-                pattern: _,
-                replacement: _,
+            EditedOp::Text(TextTransform::TrimPrefix(affix)) => {
+                if affix
+                    .chars()
+                    .next()
+                    .is_none_or(|first| !first.is_ascii_alphanumeric())
+                {
+                    plan(trunc_start, trunc_word, target)
+                } else if affix
+                    .chars()
+                    .any(|character| Self::SuffixWord.step(character).is_none())
+                {
+                    // An affix containing a character outside `SuffixWord` cannot match any word
+                    // in `SuffixWordStart -> SuffixWord`.
+                    plan(Self::SuffixWordStart, Self::SuffixWord, target)
+                } else {
+                    Vec::new()
+                }
             }
-            | TextTransform::CodecRoundTrip => false,
-        };
-        if !preserves_word {
-            return None;
-        }
-        match self {
-            Self::PlainStart | Self::Plain => Some(Self::Plain),
-            Self::TruncatableStart | Self::TruncatableWord => Some(Self::TruncatableWord),
-            _ => None,
+            EditedOp::Text(TextTransform::TrimAll(cutset))
+                if cutset
+                    .chars()
+                    .all(|character| !character.is_ascii_alphanumeric()) =>
+            {
+                plan(trunc_start, trunc_word, target)
+            }
+            EditedOp::Text(TextTransform::PathBase) if real_yaml_start => {
+                plan(Self::SuffixWord, Self::SuffixWord, target)
+            }
+            EditedOp::Text(TextTransform::PathDir) if real_yaml_start => vec![
+                EditedPlan {
+                    source_start: rooted_start,
+                    source_end: trunc_word,
+                    target_end: target,
+                },
+                EditedPlan {
+                    source_start: Self::SuffixWord,
+                    source_end: Self::SuffixWord,
+                    target_end: target,
+                },
+            ],
+            EditedOp::Substring
+            | EditedOp::Text(
+                TextTransform::Truncate(_)
+                | TextTransform::TrimSuffix(_)
+                | TextTransform::TrimAll(_)
+                | TextTransform::Cut(_)
+                | TextTransform::PathBase
+                | TextTransform::PathDir
+                | TextTransform::Upper
+                | TextTransform::Lower
+                | TextTransform::Replace { from: _, to: _ }
+                | TextTransform::RegexReplace {
+                    pattern: _,
+                    replacement: _,
+                }
+                | TextTransform::CodecRoundTrip,
+            ) => Vec::new(),
         }
     }
 
@@ -338,8 +742,18 @@ impl LexicalState {
             | Self::CollectionInvalid
             | Self::BlockInvalid
             | Self::Invalid
+            | Self::DoubleSafe
+            | Self::SingleSafe
             | Self::TruncatableStart
-            | Self::TruncatableWord => false,
+            | Self::TruncatableWord
+            | Self::FlowTruncatableStart
+            | Self::FlowTruncatableWord
+            | Self::TrimPlainStart
+            | Self::FlowTrimPlainStart
+            | Self::SuffixWordStart
+            | Self::SuffixWord
+            | Self::RootedPlainStart
+            | Self::FlowRootedPlainStart => false,
             Self::Double
             | Self::FlowEmptyStart
             | Self::FlowMappingStart
@@ -359,6 +773,30 @@ impl LexicalState {
             | Self::Unicode8
             | Self::Surrogate3 => true,
         }
+    }
+}
+
+fn step_escape_state(state: LexicalState, character: char) -> LexicalState {
+    use LexicalState::{
+        Double, Escape, Hex1, Hex2, Hex3, Hex4, Invalid, Surrogate3, Unicode4, Unicode5,
+        Unicode5Max, Unicode6, Unicode7, Unicode8,
+    };
+    match state {
+        Escape => escape(character),
+        Hex1 => hexadecimal(character, Double),
+        Hex2 => hexadecimal(character, Hex1),
+        Hex3 => hexadecimal(character, Hex2),
+        Unicode4 if matches!(character, 'd' | 'D') => Surrogate3,
+        Hex4 | Unicode4 => hexadecimal(character, Hex3),
+        Unicode5 if character == '0' => Unicode4,
+        Unicode5 => hexadecimal(character, Hex4),
+        Unicode5Max if character == '0' => Hex4,
+        Unicode6 if character == '0' => Unicode5,
+        Unicode6 if character == '1' => Unicode5Max,
+        Unicode7 if character == '0' => Unicode6,
+        Unicode8 if character == '0' => Unicode7,
+        Surrogate3 if matches!(character, '0'..='7') => Hex2,
+        _ => Invalid,
     }
 }
 
@@ -415,9 +853,34 @@ static STATES: std::sync::LazyLock<Vec<LexicalState>> = std::sync::LazyLock::new
 
 fn lexical_states(start: LexicalState) -> &'static [LexicalState] {
     match start {
-        LexicalState::TruncatableStart | LexicalState::TruncatableWord => &[
+        LexicalState::DoubleSafe => &[LexicalState::DoubleSafe],
+        LexicalState::SingleSafe => &[LexicalState::SingleSafe],
+        LexicalState::TruncatableStart => &[
             LexicalState::TruncatableStart,
             LexicalState::TruncatableWord,
+        ],
+        LexicalState::TruncatableWord => &[LexicalState::TruncatableWord],
+        LexicalState::FlowTruncatableStart => &[
+            LexicalState::FlowTruncatableStart,
+            LexicalState::FlowTruncatableWord,
+        ],
+        LexicalState::FlowTruncatableWord => &[LexicalState::FlowTruncatableWord],
+        LexicalState::TrimPlainStart => {
+            &[LexicalState::TruncatableWord, LexicalState::TrimPlainStart]
+        }
+        LexicalState::FlowTrimPlainStart => &[
+            LexicalState::FlowTruncatableWord,
+            LexicalState::FlowTrimPlainStart,
+        ],
+        LexicalState::SuffixWordStart => &[LexicalState::SuffixWordStart, LexicalState::SuffixWord],
+        LexicalState::SuffixWord => &[LexicalState::SuffixWord],
+        LexicalState::RootedPlainStart => &[
+            LexicalState::TruncatableWord,
+            LexicalState::RootedPlainStart,
+        ],
+        LexicalState::FlowRootedPlainStart => &[
+            LexicalState::FlowTruncatableWord,
+            LexicalState::FlowRootedPlainStart,
         ],
         _ => &STATES,
     }
@@ -549,7 +1012,11 @@ pub(super) fn range_key(
     path: &ValuesPath,
     transforms: &[TextTransform],
 ) -> States {
-    if !transforms.iter().all(TextTransform::maps_characters) {
+    if !transforms.iter().all(TextTransform::maps_characters)
+        || path
+            .segments()
+            .any(helm_schema_core::Segment::is_each_member)
+    {
         return States::new();
     }
     mapped_languages(start, &[""], transforms)
@@ -649,6 +1116,11 @@ fn build_formatted(
             memo,
         );
     }
+    if state.is_closed_sublanguage() {
+        // Closed sublanguages certify edited scalar tokens; formatted Go collection literals
+        // (`[]`, `map[...]`) are left unknown instead of injecting non-exact `MatchesValue` guards.
+        return result;
+    }
     for (domain, depth) in [
         (Domain::Map, 3),
         (Domain::SingletonMap, 0),
@@ -702,18 +1174,22 @@ fn scalar_boundary(state: LexicalState) -> Option<LexicalState> {
         }
         LexicalState::Double | LexicalState::FoldedDouble => Some(LexicalState::Double),
         LexicalState::Single => Some(LexicalState::Single),
+        LexicalState::DoubleSafe
+        | LexicalState::SingleSafe
+        | LexicalState::TruncatableWord
+        | LexicalState::FlowTruncatableWord
+        | LexicalState::Comment
+        | LexicalState::Invalid
+        | LexicalState::LineInvalid
+        | LexicalState::BlockInvalid
+        | LexicalState::CollectionInvalid
+        | LexicalState::DirectiveInvalid => Some(state),
         LexicalState::SingleEnd | LexicalState::Closed | LexicalState::Separated => {
             Some(LexicalState::Invalid)
         }
         LexicalState::ClosedCollection | LexicalState::FlowEnd => {
             Some(LexicalState::CollectionInvalid)
         }
-        LexicalState::Comment
-        | LexicalState::Invalid
-        | LexicalState::LineInvalid
-        | LexicalState::BlockInvalid
-        | LexicalState::CollectionInvalid
-        | LexicalState::DirectiveInvalid => Some(state),
         // A negative number after two dashes may spell Helm's document separator.
         LexicalState::PlainDashes
         | LexicalState::FlowPlainDashes
@@ -734,7 +1210,13 @@ fn scalar_boundary(state: LexicalState) -> Option<LexicalState> {
         | LexicalState::Unicode8
         | LexicalState::Surrogate3
         | LexicalState::TruncatableStart
-        | LexicalState::TruncatableWord => None,
+        | LexicalState::FlowTruncatableStart
+        | LexicalState::TrimPlainStart
+        | LexicalState::FlowTrimPlainStart
+        | LexicalState::SuffixWordStart
+        | LexicalState::SuffixWord
+        | LexicalState::RootedPlainStart
+        | LexicalState::FlowRootedPlainStart => None,
     }
 }
 
@@ -993,16 +1475,29 @@ pub(super) fn merge(
 static BASE_TRANSITIONS: std::sync::LazyLock<Option<Vec<helm_schema_core::RegularTransition>>> =
     std::sync::LazyLock::new(|| build_transitions(&STATES, &[]));
 
-static TRUNCATABLE_TRANSITIONS: std::sync::LazyLock<
-    Option<Vec<helm_schema_core::RegularTransition>>,
+static CLOSED_TRANSITIONS: std::sync::LazyLock<
+    BTreeMap<LexicalState, Vec<helm_schema_core::RegularTransition>>,
 > = std::sync::LazyLock::new(|| {
-    build_transitions(
-        &[
-            LexicalState::TruncatableStart,
-            LexicalState::TruncatableWord,
-        ],
-        &[],
-    )
+    [
+        LexicalState::DoubleSafe,
+        LexicalState::SingleSafe,
+        LexicalState::TruncatableStart,
+        LexicalState::TruncatableWord,
+        LexicalState::FlowTruncatableStart,
+        LexicalState::FlowTruncatableWord,
+        LexicalState::TrimPlainStart,
+        LexicalState::FlowTrimPlainStart,
+        LexicalState::SuffixWordStart,
+        LexicalState::SuffixWord,
+        LexicalState::RootedPlainStart,
+        LexicalState::FlowRootedPlainStart,
+    ]
+    .into_iter()
+    .filter_map(|start| {
+        let transitions = build_transitions(lexical_states(start), &[])?;
+        Some((start, transitions))
+    })
+    .collect()
 });
 
 fn build_transitions(
@@ -1060,11 +1555,10 @@ fn preimage_languages(
     };
     let dynamic_transitions;
     let transitions: &[helm_schema_core::RegularTransition] = if transforms.is_empty() {
-        let cached = match start {
-            LexicalState::TruncatableStart | LexicalState::TruncatableWord => {
-                TRUNCATABLE_TRANSITIONS.as_deref()
-            }
-            _ => BASE_TRANSITIONS.as_deref(),
+        let cached = if start.is_closed_sublanguage() {
+            CLOSED_TRANSITIONS.get(&start).map(Vec::as_slice)
+        } else {
+            BASE_TRANSITIONS.as_deref()
         };
         let Some(cached) = cached else {
             return Languages::new();
@@ -1130,6 +1624,19 @@ pub(super) fn serialized_input(
     let Some(path) = value.identity() else {
         return result;
     };
+    if let Some(collection) = direct_collection_member(path) {
+        return compose(
+            states,
+            |state| each_member_serialized(&collection, state, memo),
+            memo,
+        );
+    }
+    if path
+        .segments()
+        .any(helm_schema_core::Segment::is_each_member)
+    {
+        return result;
+    }
     let typed = |condition: &Predicate, schema_type: &str| {
         Predicate::all(vec![
             condition.clone(),
@@ -1152,6 +1659,82 @@ pub(super) fn serialized_input(
         if let Some(end) = scalar_boundary(state) {
             merge(&mut result, end, typed(&condition, "number"), memo);
         }
+    }
+    result
+}
+
+/// Lifts a non-absorbing per-member serialized transfer (`toYaml` / `toJson`) of `collection.*`
+/// to a collection-level universal `ValuePattern` guard on `collection`, avoiding unlowerable
+/// wildcard `TypeIs` predicates on downstream placements and terminal failures.
+fn each_member_serialized(
+    collection: &ValuesPath,
+    state: LexicalState,
+    memo: &PredicateMemo,
+) -> States {
+    if state.is_absorbing() {
+        return States::from([(state, Predicate::True)]);
+    }
+    let literal_end = |spelling: &str| {
+        let mut states = literal(BTreeMap::from([(state, Predicate::True)]), spelling, memo);
+        (states.len() == 1)
+            .then(|| states.pop_first().map(|(end, _)| end))
+            .flatten()
+            .filter(|end| !end.is_absorbing())
+    };
+    let bool_end = literal_end("false").filter(|end| literal_end("true") == Some(*end));
+    let null_end = literal_end("null");
+    let num_end = scalar_boundary(state).filter(|end| !end.is_absorbing());
+    let mut arms = BTreeMap::<LexicalState, Vec<ValuePattern>>::new();
+    if let Some(end) = num_end
+        && bool_end == Some(end)
+        && null_end == Some(end)
+    {
+        arms.entry(end).or_default().push(ValuePattern::Scalar);
+    } else {
+        if let Some(end) = null_end {
+            arms.entry(end).or_default().push(ValuePattern::Null);
+        }
+        if let Some(end) = bool_end {
+            arms.entry(end).or_default().push(ValuePattern::Literal(
+                helm_schema_core::ValueLiteral::Scalar(helm_schema_core::GuardValue::Bool(false)),
+            ));
+            arms.entry(end).or_default().push(ValuePattern::Literal(
+                helm_schema_core::ValueLiteral::Scalar(helm_schema_core::GuardValue::Bool(true)),
+            ));
+        }
+        if let Some(end) = num_end {
+            arms.entry(end).or_default().push(ValuePattern::AllOf(vec![
+                ValuePattern::Scalar,
+                ValuePattern::Not(Box::new(ValuePattern::Null)),
+                ValuePattern::Not(Box::new(ValuePattern::Literal(
+                    helm_schema_core::ValueLiteral::Scalar(helm_schema_core::GuardValue::Bool(
+                        false,
+                    )),
+                ))),
+                ValuePattern::Not(Box::new(ValuePattern::Literal(
+                    helm_schema_core::ValueLiteral::Scalar(helm_schema_core::GuardValue::Bool(
+                        true,
+                    )),
+                ))),
+            ]));
+        }
+    }
+    let mut result = States::new();
+    for (end, mut patterns) in arms {
+        let member = if patterns.len() == 1 {
+            let Some(single) = patterns.pop() else {
+                continue;
+            };
+            single
+        } else {
+            ValuePattern::AnyOf(patterns)
+        };
+        merge(
+            &mut result,
+            end,
+            all_members_guard(collection, member),
+            memo,
+        );
     }
     result
 }

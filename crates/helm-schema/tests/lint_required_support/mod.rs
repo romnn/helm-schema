@@ -10,6 +10,10 @@ use std::process::Command;
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
 use helm_schema::AnalysisSession;
 use helm_schema::generation::{AuthoringPolicy, DeclaredTypes, RootPolicy, SchemaProfile};
+use helm_schema::output::{
+    DefinitionNames, EmitRequest, OutputPipelineOptions, ReferencePolicy,
+    serialize_default_schema_json,
+};
 use helm_schema_test_support::generate::generate_options_at;
 use helm_schema_test_support::registry::ChartRecipe;
 use serde::{Deserialize as _, Serialize};
@@ -143,7 +147,7 @@ impl Matrix {
         write_json(&directory.join("override.yaml"), &json!({}))?;
         let schema = generate(&chart, false, self.generator.as_deref())?;
         let control = self.engine.run(&directory, &chart, "control")?;
-        write_json(&chart.join("values.schema.json"), &schema)?;
+        write_schema(&chart.join("values.schema.json"), &schema)?;
         let generated = self.engine.run(&directory, &chart, "generated")?;
         if control.lint != 0
             || control.template != 0
@@ -408,9 +412,21 @@ fn generate(chart: &Path, guarded: bool, frozen: Option<&Path>) -> eyre::Result<
         );
         return Ok(serde_json::from_slice(&output.stdout)?);
     }
-    Ok(AnalysisSession::new(generate_options_at(chart, &recipe))
-        .generated_schema()?
-        .schema)
+    Ok(
+        AnalysisSession::new(generate_options_at(chart, &recipe)).into_emit(EmitRequest {
+            reference_policy: ReferencePolicy::SelfContained,
+            output: OutputPipelineOptions {
+                strip_descriptions: false,
+                minimize: true,
+                definition_names: DefinitionNames::Source,
+            },
+        })?,
+    )
+}
+
+fn write_schema(path: &Path, value: &Value) -> eyre::Result<()> {
+    let output = serialize_default_schema_json(value)?;
+    fs::write(path, output.bytes).wrap_err_with(|| format!("write {}", path.display()))
 }
 
 fn write_json(path: &Path, value: &Value) -> eyre::Result<()> {

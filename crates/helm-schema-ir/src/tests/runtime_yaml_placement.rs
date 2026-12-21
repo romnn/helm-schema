@@ -816,14 +816,14 @@ fn a_manifest_failure_survives_an_uncertain_later_manifest() -> eyre::Result<()>
 
 #[test]
 fn an_unknown_body_keeps_resource_diagnostics_without_inventing_placed_fields() {
-    let source = indoc::indoc! {r"
+    let source = indoc::indoc! {r#"
         apiVersion: autoscaling/v2beta1
         kind: HorizontalPodAutoscaler
         metadata:
-          name: {{ .Values.name | trunc -63 }}
+          name: {{ .Values.name | replace "ab" ": " }}
         spec:
           replicas: {{ .Values.replicas }}
-    "};
+    "#};
     let defines = DefineIndex::new();
     let contract = crate::SymbolicIrContext::new(&defines)
         .generate_contract_ir(source)
@@ -831,12 +831,12 @@ fn an_unknown_body_keeps_resource_diagnostics_without_inventing_placed_fields() 
     sim_assert_eq!(have: contract.schema_signals().observed_resources(), want: &BTreeSet::from([
         helm_schema_core::ResourceObservation {
             resource: helm_schema_core::ResourceRef::concrete("autoscaling/v2beta1".to_owned(), "HorizontalPodAutoscaler".to_owned()),
-            // `trunc` survives only a string name; that check does not activate the resource
+            // `replace` survives only a string name; that check does not activate the resource
             // (ADR 0072 §2).
             activation: Some(Vec::new()),
         }
     ]));
-    // A suffix of arbitrary text has no certified initial token state, so it
+    // Multi-character replacement has no closed-sublanguage transfer, so it
     // cannot establish placement of the later field.
     let placed = contract
         .uses()

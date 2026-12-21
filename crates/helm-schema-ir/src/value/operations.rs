@@ -221,7 +221,9 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         "upper" | "lower" | "trim" | "toString" => Ok(transfer_string_transform(input, state)),
         "print" | "println" => Ok(transfer_print(input, state)),
         "printf" => Ok(transfer_printf(input, state)),
-        "trunc" | "trimSuffix" | "trimPrefix" | "replace" => Ok(transfer_text_edit(input, state)),
+        "trunc" | "trimSuffix" | "trimPrefix" | "trimAll" | "replace" | "base" | "dir" => {
+            Ok(transfer_text_edit(input, state))
+        }
         "sub" | "add1" => Ok(transfer_integer_arithmetic(input, state)),
         "regexReplaceAll"
         | "regexReplaceAllLiteral"
@@ -3865,14 +3867,14 @@ pub(super) fn preserves_selected_text(invocation: &super::Invocation, state: &St
             matches!(width.value.constant(), Some(GuardValue::Int(w)) if (0..=4096).contains(w))
         }
         ("trunc", [width, _]) => matches!(width.value.constant(), Some(GuardValue::Int(_))),
-        ("trimSuffix" | "trimPrefix", [arg, _]) => {
+        ("trimSuffix" | "trimPrefix" | "trimAll", [arg, _]) => {
             matches!(arg.value.constant(), Some(GuardValue::String(_)))
         }
         ("replace", [from, to, _]) => {
             matches!(from.value.constant(), Some(GuardValue::String(_)))
                 && matches!(to.value.constant(), Some(GuardValue::String(_)))
         }
-        ("upper" | "lower" | "trim" | "toString", [_]) => {
+        ("base" | "dir" | "upper" | "lower" | "trim" | "toString", [_]) => {
             let _ = state;
             true
         }
@@ -4287,6 +4289,9 @@ fn transfer_text_edit(input: TransferInput<'_>, state: &State) -> Value {
         ("trimPrefix", Some(GuardValue::String(prefix))) => {
             TextTransform::TrimPrefix(prefix.clone())
         }
+        ("trimAll", Some(GuardValue::String(cutset))) => TextTransform::TrimAll(cutset.clone()),
+        ("base", _) => TextTransform::PathBase,
+        ("dir", _) => TextTransform::PathDir,
         ("replace", Some(GuardValue::String(from))) => {
             let Some(GuardValue::String(to)) = input.arguments.get(1).and_then(Value::constant)
             else {
@@ -4299,9 +4304,7 @@ fn transfer_text_edit(input: TransferInput<'_>, state: &State) -> Value {
         }
         _ => return Value::influenced(input.influences, lost!(flat TextEdit)),
     };
-    let Some(ascii_transform) = text_edit_ascii_transform(&transform) else {
-        return Value::influenced(input.influences, lost!(flat TextEdit));
-    };
+    let ascii_transform = text_edit_ascii_transform(&transform);
     let arg_influences = input
         .arguments
         .iter()
@@ -4381,6 +4384,9 @@ fn text_edit_ascii_transform(
         }
         TextTransform::Upper
         | TextTransform::Lower
+        | TextTransform::TrimAll(_)
+        | TextTransform::PathBase
+        | TextTransform::PathDir
         | TextTransform::Cut(_)
         | TextTransform::RegexReplace {
             pattern: _,
@@ -4393,7 +4399,7 @@ fn text_edit_ascii_transform(
 fn apply_text_edit_leaf(
     leaf: &Value,
     transform: &super::relationship::TextTransform,
-    ascii_transform: helm_schema_core::AsciiStringTransform<'_>,
+    ascii_transform: Option<helm_schema_core::AsciiStringTransform<'_>>,
     arg_influences: &BTreeSet<helm_schema_core::ValuesPath>,
     state: &State,
 ) -> (Value, bool) {
@@ -4410,7 +4416,8 @@ fn apply_text_edit_leaf(
         return (kept, true);
     }
     let domain = if text.is_none() {
-        transform_leaf_string_domain(leaf, ascii_transform)
+        ascii_transform
+            .and_then(|ascii_transform| transform_leaf_string_domain(leaf, ascii_transform))
     } else {
         None
     };
@@ -4457,8 +4464,11 @@ fn edit_keeps_every_spelling(
         TextTransform::TrimSuffix(affix) => {
             affix.is_empty() || lacks_affix(value, affix, TextEnd::End, &mut budget)
         }
+        TextTransform::TrimAll(cutset) => cutset.is_empty(),
         TextTransform::Upper
         | TextTransform::Lower
+        | TextTransform::PathBase
+        | TextTransform::PathDir
         | TextTransform::Replace { from: _, to: _ }
         | TextTransform::Cut(_)
         | TextTransform::RegexReplace {
@@ -4567,12 +4577,15 @@ fn derivation_max_bytes(
         }
         super::relationship::ValueOperation::Text(
             super::relationship::TextTransform::TrimPrefix(_)
-            | super::relationship::TextTransform::TrimSuffix(_),
+            | super::relationship::TextTransform::TrimSuffix(_)
+            | super::relationship::TextTransform::TrimAll(_),
         )
         | super::relationship::ValueOperation::Trim => max_bytes(&derivation.source.value, budget),
         super::relationship::ValueOperation::Text(
             super::relationship::TextTransform::Upper
             | super::relationship::TextTransform::Lower
+            | super::relationship::TextTransform::PathBase
+            | super::relationship::TextTransform::PathDir
             | super::relationship::TextTransform::Replace { from: _, to: _ }
             | super::relationship::TextTransform::Cut(_)
             | super::relationship::TextTransform::RegexReplace {

@@ -55,6 +55,9 @@ pub(super) enum TextTransform {
     Truncate(i64),
     TrimPrefix(String),
     TrimSuffix(String),
+    TrimAll(String),
+    PathBase,
+    PathDir,
     Upper,
     Lower,
     Replace {
@@ -86,6 +89,9 @@ impl TextTransform {
             Self::Truncate(_)
             | Self::TrimPrefix(_)
             | Self::TrimSuffix(_)
+            | Self::TrimAll(_)
+            | Self::PathBase
+            | Self::PathDir
             | Self::Cut(_)
             | Self::RegexReplace {
                 pattern: _,
@@ -133,11 +139,72 @@ impl TextTransform {
             }
             Self::TrimPrefix(prefix) => text.strip_prefix(prefix).unwrap_or(text).to_owned(),
             Self::TrimSuffix(suffix) => text.strip_suffix(suffix).unwrap_or(text).to_owned(),
+            Self::TrimAll(cutset) => text
+                .trim_matches(|character| cutset.contains(character))
+                .to_owned(),
+            Self::PathBase => posix_path_base(text),
+            Self::PathDir => posix_path_dir(text),
             Self::Replace { from, to } => super::text::bounded_replace(text, from, to, limit)?,
             Self::Cut(separator) if separator.is_empty() => return None,
             Self::Cut(separator) => text.split(separator.as_str()).next()?.to_owned(),
         };
         (output.len() <= limit).then_some(output)
+    }
+}
+
+/// Go `path.Base` semantics over slash-separated paths (Sprig `base`).
+fn posix_path_base(path: &str) -> String {
+    if path.is_empty() {
+        return ".".to_owned();
+    }
+    let stripped = path.trim_end_matches('/');
+    if stripped.is_empty() {
+        return "/".to_owned();
+    }
+    stripped
+        .rsplit_once('/')
+        .map_or(stripped, |(_, base)| base)
+        .to_owned()
+}
+
+/// Go `path.Dir` semantics over slash-separated paths (Sprig `dir`).
+fn posix_path_dir(path: &str) -> String {
+    let dir = path
+        .rfind('/')
+        .and_then(|index| path.get(..=index))
+        .unwrap_or("");
+    posix_path_clean(dir)
+}
+
+/// Go `path.Clean` semantics over slash-separated paths.
+fn posix_path_clean(path: &str) -> String {
+    if path.is_empty() {
+        return ".".to_owned();
+    }
+    let rooted = path.starts_with('/');
+    let mut parts: Vec<&str> = Vec::new();
+    for segment in path.split('/') {
+        if segment.is_empty() || segment == "." {
+            continue;
+        }
+        if segment == ".." {
+            if let Some(last) = parts.last()
+                && *last != ".."
+            {
+                parts.pop();
+            } else if !rooted {
+                parts.push("..");
+            }
+        } else {
+            parts.push(segment);
+        }
+    }
+    if rooted {
+        format!("/{}", parts.join("/"))
+    } else if parts.is_empty() {
+        ".".to_owned()
+    } else {
+        parts.join("/")
     }
 }
 

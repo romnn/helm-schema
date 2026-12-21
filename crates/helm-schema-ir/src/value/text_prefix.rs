@@ -89,6 +89,9 @@ impl Prefix {
                     pattern: _,
                     replacement: _,
                 }
+                | TextTransform::TrimAll(_)
+                | TextTransform::PathBase
+                | TextTransform::PathDir
                 | TextTransform::CodecRoundTrip => return Self::unknown(),
                 TextTransform::Upper
                 | TextTransform::Lower

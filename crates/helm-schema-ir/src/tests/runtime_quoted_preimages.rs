@@ -395,3 +395,83 @@ fn flow_end_before_colon_marks_block_invalid() {
     }
     sim_assert_eq!(have: LexicalState::ClosedCollection.step(':'), want: None);
 }
+
+#[test]
+fn serialized_input_lifts_direct_collection_members_and_abstains_on_nested_wildcards()
+-> eyre::Result<()> {
+    let state = crate::value::State::new(crate::value::Value::nil());
+    let memo = PredicateMemo::new();
+
+    let mut direct_path = ValuesPath::parse("spread");
+    direct_path.push_each_member();
+    let direct_value = state.heap.freeze(&crate::value::Value::input(direct_path));
+    let lifted = serialized_input(
+        States::from([(LexicalState::TrimPlainStart, Predicate::True)]),
+        &direct_value,
+        &memo,
+    );
+    let guard = lifted
+        .get(&LexicalState::TruncatableWord)
+        .ok_or_eyre("TrimPlainStart should lift boolean/null serialized members")?;
+    assert!(
+        guard.value_paths().iter().all(|path| !path
+            .segments()
+            .any(helm_schema_core::Segment::is_each_member)),
+        "lifted serialized_input guard must not leak Segment::EachMember: {guard:?}"
+    );
+    assert!(
+        guard.value_paths().contains(&ValuesPath::parse("spread")),
+        "lifted serialized_input guard must target parent collection: {guard:?}"
+    );
+
+    let mut nested_path = ValuesPath::parse("items");
+    nested_path.push_each_member();
+    nested_path.push("name");
+    let nested_value = state.heap.freeze(&crate::value::Value::input(nested_path));
+    let nested = serialized_input(
+        States::from([(LexicalState::DoubleSafe, Predicate::True)]),
+        &nested_value,
+        &memo,
+    );
+    sim_assert_eq!(have: nested, want: States::new());
+    Ok(())
+}
+
+#[test]
+fn closed_sublanguages_enforce_ascii_and_delimiters_for_whole_text_edits() {
+    let run = |start: LexicalState, text: &str| text.chars().try_fold(start, LexicalState::step);
+    sim_assert_eq!(
+        have: run(LexicalState::DoubleSafe, "argo-workflow_1:2"),
+        want: Some(LexicalState::DoubleSafe)
+    );
+    sim_assert_eq!(have: run(LexicalState::DoubleSafe, r"a\b"), want: None);
+    sim_assert_eq!(have: run(LexicalState::DoubleSafe, "a\"b"), want: None);
+    sim_assert_eq!(have: run(LexicalState::DoubleSafe, "é"), want: None);
+
+    sim_assert_eq!(
+        have: run(LexicalState::SingleSafe, r"a\b"),
+        want: Some(LexicalState::SingleSafe)
+    );
+    sim_assert_eq!(have: run(LexicalState::SingleSafe, "a'b"), want: None);
+    sim_assert_eq!(have: run(LexicalState::SingleSafe, "é"), want: None);
+
+    sim_assert_eq!(
+        have: run(LexicalState::TrimPlainStart, "   abc-123  "),
+        want: Some(LexicalState::TruncatableWord)
+    );
+    sim_assert_eq!(have: run(LexicalState::TrimPlainStart, "   -flag"), want: None);
+
+    sim_assert_eq!(
+        have: run(LexicalState::RootedPlainStart, "/var/run/reboot-required"),
+        want: Some(LexicalState::TruncatableWord)
+    );
+    sim_assert_eq!(
+        have: run(LexicalState::RootedPlainStart, "var/run/reboot-required"),
+        want: None
+    );
+    sim_assert_eq!(
+        have: run(LexicalState::SuffixWordStart, "abc"),
+        want: Some(LexicalState::SuffixWord)
+    );
+    sim_assert_eq!(have: run(LexicalState::SuffixWordStart, "a-b"), want: None);
+}

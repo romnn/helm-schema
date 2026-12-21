@@ -94,6 +94,8 @@ pub(crate) enum LossSite {
     OutputBound,
     /// The heap widened an object past an allocation bound.
     HeapBound,
+    /// The lexical transfer could not prove a scalar token preserved its boundaries.
+    UnpreservedScalar,
     /// A placed relationship whose transform no destination demand can be pulled back through.
     NoPullback(FlatOp),
 }
@@ -639,7 +641,8 @@ impl fmt::Display for LossSite {
             | Self::LayoutLocalDegradation
             | Self::LayoutLocalOverwrite
             | Self::OutputBound
-            | Self::HeapBound => write!(formatter, "{self:?}"),
+            | Self::HeapBound
+            | Self::UnpreservedScalar => write!(formatter, "{self:?}"),
         }
     }
 }

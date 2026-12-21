@@ -5499,6 +5499,13 @@ fn lexical_range_key(node: &ValueNode) -> Option<&ValuesPath> {
     Some(path)
 }
 
+fn guard_has_each_member(predicate: &Predicate) -> bool {
+    predicate.value_paths().iter().any(|path| {
+        path.segments()
+            .any(helm_schema_core::Segment::is_each_member)
+    })
+}
+
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct BufferContext {
     graph: *const TextBuffer,
@@ -5642,20 +5649,12 @@ impl<'a> LexicalTransfers<'a> {
         memo: &PredicateMemo,
     ) -> States {
         match &derivation.operation {
-            super::relationship::ValueOperation::Text(transform) => {
-                let source = &derivation.source;
-                let mut states =
-                    self.transformed(source, state, std::slice::from_ref(transform), memo);
-                if let Some(end) = state.edited_word_end(transform)
-                    && states.get(&end) != Some(&Predicate::True)
-                    && let Some(preserved) = self
-                        .value(source, LexicalState::TruncatableStart, memo)
-                        .remove(&LexicalState::TruncatableWord)
-                {
-                    quoted::merge(&mut states, end, preserved, memo);
-                }
-                states
-            }
+            super::relationship::ValueOperation::Text(transform) => self.transformed(
+                &derivation.source,
+                state,
+                std::slice::from_ref(transform),
+                memo,
+            ),
             super::relationship::ValueOperation::Format(
                 format @ (TextFormat::Value | TextFormat::String),
             ) => self.stringified(&derivation.source, *format, state, memo),
@@ -5663,39 +5662,39 @@ impl<'a> LexicalTransfers<'a> {
                 if matches!(
                     state,
                     LexicalState::Double
+                        | LexicalState::DoubleSafe
                         | LexicalState::Single
+                        | LexicalState::SingleSafe
                         | LexicalState::PlainStart
                         | LexicalState::Plain
                         | LexicalState::PlainColon
                         | LexicalState::FlowPlainStart
                         | LexicalState::FlowPlain
                         | LexicalState::FlowPlainColon
+                        | LexicalState::TruncatableWord
+                        | LexicalState::FlowTruncatableWord
                 ) {
                     quoted::literal(BTreeMap::from([(state, Predicate::True)]), "0", memo)
                 } else {
                     States::new()
                 }
             }
-            super::relationship::ValueOperation::Trim => {
-                // `TruncatableWord` starts with ASCII alphanumeric (never whitespace), so Go
-                // `strings.TrimSpace` can only trim trailing spaces and leaves a nonempty prefix.
-                let end = match state {
-                    LexicalState::PlainStart | LexicalState::Plain => Some(LexicalState::Plain),
-                    LexicalState::TruncatableStart | LexicalState::TruncatableWord => {
-                        Some(LexicalState::TruncatableWord)
-                    }
-                    _ => None,
-                };
-                let mut states = States::new();
-                if let Some(end) = end
-                    && let Some(preserved) = self
-                        .value(&derivation.source, LexicalState::TruncatableStart, memo)
-                        .remove(&LexicalState::TruncatableWord)
-                {
-                    quoted::merge(&mut states, end, preserved, memo);
-                }
-                states
-            }
+            super::relationship::ValueOperation::Trim => self.edited_value(
+                &derivation.source,
+                state,
+                quoted::EditedOp::Trim,
+                &[],
+                &[],
+                memo,
+            ),
+            super::relationship::ValueOperation::SplitSegment(_) => self.edited_value(
+                &derivation.source,
+                state,
+                quoted::EditedOp::Substring,
+                &[],
+                &[],
+                memo,
+            ),
             super::relationship::ValueOperation::Decode(_)
             | super::relationship::ValueOperation::DecodeCapture {
                 decoder: _,
@@ -5707,7 +5706,6 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::SplitLiteral { separator: _ }
             | super::relationship::ValueOperation::Join { separator: _ }
             | super::relationship::ValueOperation::DecodedMember(_)
-            | super::relationship::ValueOperation::SplitSegment(_)
             | super::relationship::ValueOperation::Numeric(_)
             | super::relationship::ValueOperation::Descriptor { kind_only: _ }
             | super::relationship::ValueOperation::Item(_)
@@ -5842,6 +5840,44 @@ impl<'a> LexicalTransfers<'a> {
         result
     }
 
+    fn edited_value(
+        &mut self,
+        value: &FrozenValue,
+        state: LexicalState,
+        op: quoted::EditedOp<'_>,
+        before: &[super::relationship::TextTransform],
+        after: &[super::relationship::TextTransform],
+        memo: &PredicateMemo,
+    ) -> States {
+        let mut states = States::new();
+        let plans = state.edited_plans(op, after);
+        if plans.is_empty() {
+            return states;
+        }
+        let mut inner = before.to_vec();
+        inner.extend_from_slice(after);
+        for plan in plans {
+            if states.get(&plan.target_end) == Some(&Predicate::True) {
+                continue;
+            }
+            let sub = if inner.is_empty() {
+                if let Some(path) = value.identity() {
+                    quoted::transformed_input(plan.source_start, path, &[], memo)
+                } else {
+                    self.value(value, plan.source_start, memo)
+                }
+            } else {
+                self.transformed(value, plan.source_start, &inner, memo)
+            };
+            if let Some(guard) = sub.get(&plan.source_end)
+                && !guard_has_each_member(guard)
+            {
+                quoted::merge(&mut states, plan.target_end, guard.clone(), memo);
+            }
+        }
+        states
+    }
+
     fn transformed_uncached(
         &mut self,
         value: &FrozenValue,
@@ -5849,11 +5885,8 @@ impl<'a> LexicalTransfers<'a> {
         transforms: &[super::relationship::TextTransform],
         memo: &PredicateMemo,
     ) -> States {
-        // `TruncatableStart`/`TruncatableWord` never transition into an absorbing failure state.
-        if !matches!(
-            state,
-            LexicalState::TruncatableStart | LexicalState::TruncatableWord
-        ) {
+        // Closed sublanguages never transition into an absorbing failure state.
+        if !state.is_closed_sublanguage() {
             let prefix = super::text_actions::prefix(value, transforms, &mut self.remaining);
             let proved = quoted::literal(BTreeMap::from([(state, Predicate::True)]), &prefix, memo);
             if proved.keys().any(|state| state.is_absorbing()) {
@@ -5868,6 +5901,57 @@ impl<'a> LexicalTransfers<'a> {
                 quoted::literal(BTreeMap::from([(state, Predicate::True)]), &text, memo)
             });
         }
+        if let Some(derivation) = value.value.operation_preimage()
+            && let super::relationship::ValueOperation::Text(transform) = &derivation.operation
+        {
+            let mut composed = vec![transform.clone()];
+            composed.extend_from_slice(transforms);
+            return self.transformed(&derivation.source, state, &composed, memo);
+        }
+        if let ValueNode::Select { decision, yes, no } = value.value.node.as_ref() {
+            let branches = [yes, no].map(|branch| {
+                self.transformed(
+                    &FrozenValue::at(Rc::clone(&value.heap), branch.clone()),
+                    state,
+                    transforms,
+                    memo,
+                )
+            });
+            return Self::choice(decision, branches, memo);
+        }
+        if let Some(split) = transforms
+            .iter()
+            .rposition(|transform| !transform.maps_characters())
+            && let Some(edit) = transforms.get(split)
+        {
+            let before = transforms.get(..split).unwrap_or_default();
+            let after = transforms.get(split + 1..).unwrap_or_default();
+            let mut states = if !state.is_closed_sublanguage()
+                && let ValueNode::Leaf(Leaf {
+                    datum: Datum::Text(text),
+                    origin: _,
+                }) = value.value.node.as_ref()
+                && let super::text::TextTerm::Capture {
+                    graph,
+                    strip_marker: false,
+                } = text.term()
+            {
+                self.leading_buffer(graph, state, transforms, memo)
+            } else {
+                States::new()
+            };
+            for (end, guard) in self.edited_value(
+                value,
+                state,
+                quoted::EditedOp::Text(edit),
+                before,
+                after,
+                memo,
+            ) {
+                quoted::merge(&mut states, end, guard, memo);
+            }
+            return states;
+        }
         if let Some(path) = lexical_range_key(&value.value.node) {
             return quoted::range_key(state, path, transforms);
         }
@@ -5878,25 +5962,9 @@ impl<'a> LexicalTransfers<'a> {
             return states;
         }
         if let Some(derivation) = value.value.operation_preimage() {
-            if let super::relationship::ValueOperation::Text(transform) = &derivation.operation {
-                let mut composed = vec![transform.clone()];
-                composed.extend_from_slice(transforms);
-                return self.transformed(&derivation.source, state, &composed, memo);
-            }
-            return States::new();
+            return self.transformed_derivation(derivation, state, transforms, memo);
         }
         match value.value.node.as_ref() {
-            ValueNode::Select { decision, yes, no } => {
-                let branches = [yes, no].map(|branch| {
-                    self.transformed(
-                        &FrozenValue::at(Rc::clone(&value.heap), branch.clone()),
-                        state,
-                        transforms,
-                        memo,
-                    )
-                });
-                Self::choice(decision, branches, memo)
-            }
             ValueNode::Leaf(Leaf {
                 datum: Datum::Text(text),
                 origin: _,
@@ -5907,7 +5975,74 @@ impl<'a> LexicalTransfers<'a> {
                 } => self.transfer_buffer(graph, state, transforms, memo),
                 _ => States::new(),
             },
-            ValueNode::Leaf(_) => States::new(),
+            ValueNode::Select {
+                decision: _,
+                yes: _,
+                no: _,
+            }
+            | ValueNode::Leaf(_) => States::new(),
+        }
+    }
+
+    fn transformed_derivation(
+        &mut self,
+        derivation: &super::relationship::Derivation,
+        state: LexicalState,
+        transforms: &[super::relationship::TextTransform],
+        memo: &PredicateMemo,
+    ) -> States {
+        match &derivation.operation {
+            super::relationship::ValueOperation::Trim => self.edited_value(
+                &derivation.source,
+                state,
+                quoted::EditedOp::Trim,
+                &[],
+                transforms,
+                memo,
+            ),
+            super::relationship::ValueOperation::SplitSegment(_) => self.edited_value(
+                &derivation.source,
+                state,
+                quoted::EditedOp::Substring,
+                &[],
+                transforms,
+                memo,
+            ),
+            super::relationship::ValueOperation::Text(_)
+            | super::relationship::ValueOperation::Format(_)
+            | super::relationship::ValueOperation::DecodedNumber
+            | super::relationship::ValueOperation::Decode(_)
+            | super::relationship::ValueOperation::DecodeCapture {
+                decoder: _,
+                sealed: _,
+            }
+            | super::relationship::ValueOperation::Capability { decision: _ }
+            | super::relationship::ValueOperation::Length { nonempty: _ }
+            | super::relationship::ValueOperation::IntProgression { nonempty: _ }
+            | super::relationship::ValueOperation::SplitLiteral { separator: _ }
+            | super::relationship::ValueOperation::Join { separator: _ }
+            | super::relationship::ValueOperation::DecodedMember(_)
+            | super::relationship::ValueOperation::Numeric(_)
+            | super::relationship::ValueOperation::Descriptor { kind_only: _ }
+            | super::relationship::ValueOperation::Item(_)
+            | super::relationship::ValueOperation::Member(_)
+            | super::relationship::ValueOperation::Copy
+            | super::relationship::ValueOperation::Pick(_)
+            | super::relationship::ValueOperation::Merge { overwrite: _ }
+            | super::relationship::ValueOperation::SequenceParts
+            | super::relationship::ValueOperation::MergedParts { post_heap: _ }
+            | super::relationship::ValueOperation::JoinedParts {
+                join_id: _,
+                unknown_writes: _,
+                input_path: _,
+                layers: _,
+            }
+            | super::relationship::ValueOperation::LoopActionFree {
+                guard: _,
+                unknown_writes: _,
+                preserved_collections: _,
+                yaml_escape_free: _,
+            } => States::new(),
         }
     }
 
@@ -6043,6 +6178,63 @@ impl<'a> LexicalTransfers<'a> {
         result
     }
 
+    fn encoded_text(
+        alphabet: crate::function_semantics::OutputAlphabet,
+        state: LexicalState,
+        initial: States,
+        memo: &PredicateMemo,
+    ) -> States {
+        match alphabet {
+            crate::function_semantics::OutputAlphabet::Hexadecimal
+            | crate::function_semantics::OutputAlphabet::Decimal => {
+                if matches!(
+                    state,
+                    LexicalState::Double
+                        | LexicalState::DoubleSafe
+                        | LexicalState::Single
+                        | LexicalState::SingleSafe
+                        | LexicalState::PlainStart
+                        | LexicalState::Plain
+                        | LexicalState::PlainColon
+                        | LexicalState::PlainDash
+                        | LexicalState::PlainDashes
+                        | LexicalState::FlowPlainStart
+                        | LexicalState::FlowPlain
+                        | LexicalState::FlowPlainColon
+                        | LexicalState::FlowPlainDash
+                        | LexicalState::FlowPlainDashes
+                        | LexicalState::TruncatableStart
+                        | LexicalState::TruncatableWord
+                        | LexicalState::FlowTruncatableStart
+                        | LexicalState::FlowTruncatableWord
+                        | LexicalState::TrimPlainStart
+                        | LexicalState::FlowTrimPlainStart
+                        | LexicalState::SuffixWordStart
+                        | LexicalState::SuffixWord
+                ) {
+                    quoted::literal(initial, "0", memo)
+                } else {
+                    States::new()
+                }
+            }
+            crate::function_semantics::OutputAlphabet::Base64 => {
+                if matches!(
+                    state,
+                    LexicalState::Double
+                        | LexicalState::DoubleSafe
+                        | LexicalState::Single
+                        | LexicalState::SingleSafe
+                        | LexicalState::TruncatableWord
+                        | LexicalState::FlowTruncatableWord
+                ) {
+                    initial
+                } else {
+                    States::new()
+                }
+            }
+        }
+    }
+
     fn text(
         &mut self,
         text: &super::text::FrozenText,
@@ -6061,39 +6253,9 @@ impl<'a> LexicalTransfers<'a> {
                 // Retained paths contain no marker start before an irreparable invalid prefix.
                 self.buffer(graph, state, memo)
             }
-            super::text::TextTerm::Encoded { value: _, alphabet } => match alphabet {
-                crate::function_semantics::OutputAlphabet::Hexadecimal
-                | crate::function_semantics::OutputAlphabet::Decimal => {
-                    if matches!(
-                        state,
-                        LexicalState::Double
-                            | LexicalState::Single
-                            | LexicalState::PlainStart
-                            | LexicalState::Plain
-                            | LexicalState::PlainColon
-                            | LexicalState::PlainDash
-                            | LexicalState::PlainDashes
-                            | LexicalState::FlowPlainStart
-                            | LexicalState::FlowPlain
-                            | LexicalState::FlowPlainColon
-                            | LexicalState::FlowPlainDash
-                            | LexicalState::FlowPlainDashes
-                            | LexicalState::TruncatableStart
-                            | LexicalState::TruncatableWord
-                    ) {
-                        quoted::literal(initial, "0", memo)
-                    } else {
-                        States::new()
-                    }
-                }
-                crate::function_semantics::OutputAlphabet::Base64 => {
-                    if matches!(state, LexicalState::Double | LexicalState::Single) {
-                        initial
-                    } else {
-                        States::new()
-                    }
-                }
-            },
+            super::text::TextTerm::Encoded { value: _, alphabet } => {
+                Self::encoded_text(*alphabet, state, initial, memo)
+            }
             super::text::TextTerm::Quote { value } => Self::quote_text(value, state, memo),
             super::text::TextTerm::Indent {
                 value,
@@ -6328,17 +6490,6 @@ impl<'a> LexicalTransfers<'a> {
         transforms: &[super::relationship::TextTransform],
         memo: &PredicateMemo,
     ) -> States {
-        let maps_chars = transforms
-            .iter()
-            .all(super::relationship::TextTransform::maps_characters);
-        if !maps_chars
-            && matches!(
-                state,
-                LexicalState::TruncatableStart | LexicalState::TruncatableWord
-            )
-        {
-            return States::new();
-        }
         let key = BufferContext {
             graph: Rc::as_ptr(buffer),
             state,
@@ -6347,7 +6498,36 @@ impl<'a> LexicalTransfers<'a> {
         if let Some((_, result)) = self.buffers.get(&key) {
             return result.clone();
         }
-        let states = if maps_chars {
+        let states = if let Some(split) = transforms
+            .iter()
+            .rposition(|transform| !transform.maps_characters())
+            && let Some(edit) = transforms.get(split)
+        {
+            let before = transforms.get(..split).unwrap_or_default();
+            let after = transforms.get(split + 1..).unwrap_or_default();
+            let mut states = if state.is_closed_sublanguage() {
+                States::new()
+            } else {
+                self.leading_buffer(buffer, state, transforms, memo)
+            };
+            let plans = state.edited_plans(quoted::EditedOp::Text(edit), after);
+            if !plans.is_empty() {
+                let mut inner = before.to_vec();
+                inner.extend_from_slice(after);
+                for plan in plans {
+                    if states.get(&plan.target_end) == Some(&Predicate::True) {
+                        continue;
+                    }
+                    let sub = self.transfer_buffer(buffer, plan.source_start, &inner, memo);
+                    if let Some(guard) = sub.get(&plan.source_end)
+                        && !guard_has_each_member(guard)
+                    {
+                        quoted::merge(&mut states, plan.target_end, guard.clone(), memo);
+                    }
+                }
+            }
+            states
+        } else {
             let mut states = BTreeMap::from([(state, Predicate::True)]);
             for node in &buffer.parts {
                 if self.remaining == 0 {
@@ -6362,8 +6542,6 @@ impl<'a> LexicalTransfers<'a> {
                 );
             }
             states
-        } else {
-            self.leading_buffer(buffer, state, transforms, memo)
         };
         if self.remaining > 0 {
             self.buffers
@@ -6374,7 +6552,7 @@ impl<'a> LexicalTransfers<'a> {
 
     /// A whole-text edit (`trunc`, a trim) of a buffer: the whole text starts with the buffer's
     /// first part, so an invalid edited prefix of that unfinished part proves the token invalid;
-    /// nothing else is certified, and later parts are not read.
+    /// preservation is certified separately through the closed sublanguage in [`transfer_buffer`].
     fn leading_buffer(
         &mut self,
         buffer: &TextBuffer,
@@ -6382,10 +6560,7 @@ impl<'a> LexicalTransfers<'a> {
         transforms: &[super::relationship::TextTransform],
         memo: &PredicateMemo,
     ) -> States {
-        if matches!(
-            state,
-            LexicalState::TruncatableStart | LexicalState::TruncatableWord
-        ) {
+        if state.is_closed_sublanguage() {
             return States::new();
         }
         let Some(rest) = self.remaining.checked_sub(1) else {
@@ -6422,10 +6597,7 @@ impl<'a> LexicalTransfers<'a> {
         transforms: &[super::relationship::TextTransform],
         memo: &PredicateMemo,
     ) -> States {
-        if matches!(
-            state,
-            LexicalState::TruncatableStart | LexicalState::TruncatableWord
-        ) {
+        if state.is_closed_sublanguage() {
             return States::new();
         }
         let key = TransformedValueContext {
@@ -6527,7 +6699,9 @@ fn scalar_type_states(
         super::ScalarType::Uint8 | super::ScalarType::Uint64 | super::ScalarType::Bool => matches!(
             state,
             LexicalState::Double
+                | LexicalState::DoubleSafe
                 | LexicalState::Single
+                | LexicalState::SingleSafe
                 | LexicalState::PlainStart
                 | LexicalState::Plain
                 | LexicalState::PlainColon
@@ -6540,17 +6714,27 @@ fn scalar_type_states(
                 | LexicalState::FlowPlainDashes
                 | LexicalState::TruncatableStart
                 | LexicalState::TruncatableWord
+                | LexicalState::FlowTruncatableStart
+                | LexicalState::FlowTruncatableWord
+                | LexicalState::TrimPlainStart
+                | LexicalState::FlowTrimPlainStart
+                | LexicalState::SuffixWordStart
+                | LexicalState::SuffixWord
         ),
         super::ScalarType::Int | super::ScalarType::Int64 => matches!(
             state,
             LexicalState::Double
+                | LexicalState::DoubleSafe
                 | LexicalState::Single
+                | LexicalState::SingleSafe
                 | LexicalState::PlainStart
                 | LexicalState::Plain
                 | LexicalState::PlainColon
                 | LexicalState::FlowPlainStart
                 | LexicalState::FlowPlain
                 | LexicalState::FlowPlainColon
+                | LexicalState::TruncatableWord
+                | LexicalState::FlowTruncatableWord
         ),
         super::ScalarType::Invalid
         | super::ScalarType::Nil
@@ -6675,6 +6859,32 @@ fn push_quoted_failure(
 type QuotedCursor = (usize, usize);
 type QuotedState = (Predicate, Vec<PrefixBoundary>, Vec<QuotedFailure>);
 
+fn prefix_implies(prefix: &Predicate, consequent: &Predicate, memo: &PredicateMemo) -> bool {
+    if *consequent == Predicate::True || prefix == consequent {
+        return true;
+    }
+    if *consequent == Predicate::False {
+        return *prefix == Predicate::False;
+    }
+    let helm_schema_core::PredicateKind::And(parts) = prefix.kind() else {
+        return memo.exactly_implies(prefix, consequent);
+    };
+    if parts.iter().any(|part| part == consequent) {
+        return true;
+    }
+    let target_paths = consequent.value_paths();
+    let relevant: Vec<Predicate> = parts
+        .iter()
+        .filter(|part| {
+            part.value_paths()
+                .iter()
+                .any(|path| target_paths.contains(path))
+        })
+        .cloned()
+        .collect();
+    !relevant.is_empty() && memo.exactly_implies(&Predicate::all(relevant), consequent)
+}
+
 fn close_quoted_boundary(
     segments: &[SkeletonSegment],
     span: Span,
@@ -6687,10 +6897,13 @@ fn close_quoted_boundary(
     let (seg_idx, consumed) = cursor;
     let (prefix, boundaries, _) = state;
     if preserved != Predicate::True && *active != Predicate::False {
-        *prefix = memo.normalize(Predicate::all(vec![
-            prefix.clone(),
-            Predicate::Or(vec![active.negated(), preserved]),
-        ]));
+        let inactive = active.negated();
+        if !prefix_implies(prefix, &inactive, memo) && !prefix_implies(prefix, &preserved, memo) {
+            *prefix = memo.normalize(Predicate::all(vec![
+                prefix.clone(),
+                Predicate::Or(vec![inactive, preserved]),
+            ]));
+        }
     }
     boundaries.push(PrefixBoundary {
         span,
@@ -6731,6 +6944,23 @@ fn process_quoted_scalar(
         let _ = token_failures(owned, node, &mut states);
     }
     let preserved = token_preservation(&mut states, style, closed);
+    if crate::losses::enabled()
+        && active != Predicate::False
+        && memo.normalize(preserved.clone()) == Predicate::False
+    {
+        crate::losses::record_with(lost!(UnpreservedScalar), || {
+            let mut inputs = BTreeSet::new();
+            for segment in segments_in(&owned.skeleton, node.span) {
+                if segment.placeholder
+                    && let Some(term) = terms.get(segment.piece)
+                    && let Some(output_node) = term.node()
+                {
+                    inputs.extend(output_node.inputs());
+                }
+            }
+            inputs
+        });
+    }
     close_quoted_boundary(
         &owned.skeleton.segments,
         node.span,

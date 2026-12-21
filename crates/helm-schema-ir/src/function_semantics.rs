@@ -362,7 +362,9 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "adler32sum" => encoded(OutputAlphabet::Decimal),
         "sha1sum" | "sha256sum" | "sha512sum" => encoded(OutputAlphabet::Hexadecimal),
         "and" | "coalesce" | "or" => UNKNOWN.selected(&[], Some(Unknown)),
-        "b64dec" | "clean" | "lower" | "trim" | "upper" => TRANSFORM.fixed(&[Text], Text),
+        "b64dec" | "base" | "clean" | "dir" | "lower" | "trim" | "upper" => {
+            TRANSFORM.fixed(&[Text], Text)
+        }
         "b64enc" => encoded(OutputAlphabet::Base64),
         "chunk" | "mustChunk" => UNKNOWN.selected(&[Int, Unknown], None),
         "concat" => STRICT.variadic(&[], Unknown, Slice),
@@ -515,8 +517,8 @@ fn collection_semantics(function: &str) -> FunctionSemantics {
         "bcrypt" | "genPrivateKey" | "getHostByName" => {
             UNKNOWN.fixed(&[Text], Text).nondeterministic()
         }
-        "b32dec" | "b32enc" | "base" | "camelcase" | "dir" | "ext" | "initials" | "kebabcase"
-        | "nospace" | "osBase" | "osClean" | "osDir" | "osExt" | "regexQuoteMeta" | "snakecase"
+        "b32dec" | "b32enc" | "camelcase" | "ext" | "initials" | "kebabcase" | "nospace"
+        | "osBase" | "osClean" | "osDir" | "osExt" | "regexQuoteMeta" | "snakecase"
         | "swapcase" | "untitle" => UNKNOWN.fixed(&[Text], Text),
         "isAbs" | "osIsAbs" => UNKNOWN.fixed(&[Text], Bool),
         "hello" => UNKNOWN.fixed(&[], Text),
