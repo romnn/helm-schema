@@ -768,6 +768,30 @@
             "type": "any_of"
           },
           {
+            "alternatives": [
+              [
+                {
+                  "path": "serviceAnnotations",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "serviceAnnotations",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "serviceAnnotations",
+                  "pattern": "contained",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
             "path": "nameOverride",
             "schema_type": "string",
             "type": "type_is"
@@ -1226,6 +1250,30 @@
                     ]
                   ],
                   "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "serviceAnnotations",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "serviceAnnotations",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "serviceAnnotations",
+                  "pattern": "contained",
+                  "type": "matches_value"
                 }
               ]
             ],

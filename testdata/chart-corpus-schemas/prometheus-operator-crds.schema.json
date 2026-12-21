@@ -13,12 +13,12 @@
         "type": "object"
       }
     },
-    "constrains/annotations+annotations:helm-marker-free+annotations=null": {
+    "constrains/annotations+annotations:helm-yaml-contained+annotations=null": {
       "anyOf": [
         {
           "properties": {
             "annotations": {
-              "$ref": "#/definitions/helm-marker-free"
+              "$ref": "#/definitions/helm-yaml-contained"
             }
           },
           "required": [
@@ -77,15 +77,16 @@
       ],
       "type": "object"
     },
-    "helm-marker-free": {
+    "helm-yaml-contained": {
       "anyOf": [
         {
           "additionalProperties": {
-            "$ref": "#/definitions/helm-marker-free"
+            "$ref": "#/definitions/helm-yaml-contained"
           },
           "propertyNames": {
+            "maxLength": 170,
             "not": {
-              "pattern": "^<<$|<no value>"
+              "pattern": "^<<$|<no value>|[-  ￾￿]|^\\n|^ [^\\n]*\\n"
             }
           },
           "type": "object"
@@ -98,16 +99,16 @@
           ]
         },
         {
-          "items": {
-            "$ref": "#/definitions/helm-marker-free"
-          },
-          "type": "array"
-        },
-        {
           "not": {
-            "pattern": "<no value>"
+            "pattern": "<no value>|[-  ￾￿]|^\\n|^ [^\\n]*\\n"
           },
           "type": "string"
+        },
+        {
+          "items": {
+            "$ref": "#/definitions/helm-yaml-contained"
+          },
+          "type": "array"
         }
       ]
     },
@@ -155,7 +156,7 @@
                 "anyOf": [
                   {
                     "not": {
-                      "$ref": "#/definitions/helm-marker-free"
+                      "$ref": "#/definitions/helm-yaml-contained"
                     }
                   },
                   {
@@ -300,7 +301,7 @@
                       {
                         "allOf": [
                           {
-                            "$ref": "#/definitions/constrains~1annotations+annotations:helm-marker-free+annotations=null"
+                            "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
                           },
                           {
                             "not": {
@@ -336,7 +337,7 @@
                       {
                         "allOf": [
                           {
-                            "$ref": "#/definitions/constrains~1annotations+annotations:helm-marker-free+annotations=null"
+                            "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
                           },
                           {
                             "not": {

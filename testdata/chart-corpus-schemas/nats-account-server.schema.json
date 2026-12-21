@@ -1657,6 +1657,347 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
+          },
+          {
+            "anyOf": [
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1object"
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20@2"
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1accountserver+accountserver.pullPolicy@2"
+                  },
+                  {
+                    "properties": {
+                      "accountserver": {
+                        "properties": {
+                          "pullPolicy": {
+                            "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1object"
+                          }
+                        },
+                        "required": [
+                          "pullPolicy"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "accountserver"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20"
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "enum": [
+                          true
+                        ]
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1accountserver.pullPolicy"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20@3"
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "accountserver": {
+                    "properties": {
+                      "pullPolicy": {
+                        "enum": [
+                          false
+                        ]
+                      }
+                    },
+                    "required": [
+                      "pullPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accountserver"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "accountserver": {
+            "additionalProperties": {},
+            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
+            "properties": {
+              "resources": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/helm-yaml-contained"
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "ResourceRequirements describes the compute resource requirements.",
+                    "properties": {
+                      "claims": {
+                        "description": "Claims lists the names of resources, defined in spec.resourceClaims, that are used by this container.\n\nThis is an alpha field and requires enabling the DynamicResourceAllocation feature gate.\n\nThis field is immutable. It can only be set for containers.",
+                        "items": {
+                          "additionalProperties": false,
+                          "description": "ResourceClaim references one entry in PodSpec.ResourceClaims.",
+                          "properties": {
+                            "name": {
+                              "description": "Name must match the name of one entry in pod.spec.resourceClaims of the Pod where this field is used. It makes that resource available inside a container.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "type": [
+                          "array",
+                          "null"
+                        ],
+                        "x-kubernetes-list-map-keys": [
+                          "name"
+                        ],
+                        "x-kubernetes-list-type": "map"
+                      },
+                      "limits": {
+                        "additionalProperties": {
+                          "oneOf": [
+                            {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          ]
+                        },
+                        "description": "Limits describes the maximum amount of compute resources allowed. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "requests": {
+                        "additionalProperties": {
+                          "oneOf": [
+                            {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          ]
+                        },
+                        "description": "Requests describes the minimum amount of compute resources required. If Requests is omitted for a container, it defaults to Limits if that is explicitly specified, otherwise to an implementation-defined value. Requests cannot exceed Limits. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -2696,347 +3037,6 @@
             "properties": {
               "systemaccountjwt": {
                 "$ref": "#/definitions/constrains~1configMap.name"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1store+store.file+store.file.storageSize+store.file.storageSize=false+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nats+nats.credentials+nats.credentials.secret+nats.credentials.secret.name+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more"
-          },
-          {
-            "anyOf": [
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1object"
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20@2"
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1accountserver+accountserver.pullPolicy@2"
-                  },
-                  {
-                    "properties": {
-                      "accountserver": {
-                        "properties": {
-                          "pullPolicy": {
-                            "$ref": "#/definitions/constrains~1accountserver+accountserver.image~1object"
-                          }
-                        },
-                        "required": [
-                          "pullPolicy"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "accountserver"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20"
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "enum": [
-                          true
-                        ]
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1accountserver.pullPolicy"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more~1string;pattern-x20@3"
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "type": "null"
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "type": "number"
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "accountserver": {
-                    "properties": {
-                      "pullPolicy": {
-                        "enum": [
-                          false
-                        ]
-                      }
-                    },
-                    "required": [
-                      "pullPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "accountserver"
-                ],
-                "type": "object"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt:t+operator.systemaccountjwt+7more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1accountserver+accountserver.image+accountserver.image=false+2more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1operator+operator.operatorjwt+operator.operatorjwt.configMap+7more@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "accountserver": {
-            "additionalProperties": {},
-            "description": "Copyright 2020 The NATS Authors\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\nhttp://www.apache.org/licenses/LICENSE-2.0\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.",
-            "properties": {
-              "resources": {
-                "anyOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/helm-marker-free"
-                    }
-                  },
-                  {
-                    "additionalProperties": false,
-                    "description": "ResourceRequirements describes the compute resource requirements.",
-                    "properties": {
-                      "claims": {
-                        "description": "Claims lists the names of resources, defined in spec.resourceClaims, that are used by this container.\n\nThis is an alpha field and requires enabling the DynamicResourceAllocation feature gate.\n\nThis field is immutable. It can only be set for containers.",
-                        "items": {
-                          "additionalProperties": false,
-                          "description": "ResourceClaim references one entry in PodSpec.ResourceClaims.",
-                          "properties": {
-                            "name": {
-                              "description": "Name must match the name of one entry in pod.spec.resourceClaims of the Pod where this field is used. It makes that resource available inside a container.",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "name"
-                          ],
-                          "type": [
-                            "object",
-                            "null"
-                          ]
-                        },
-                        "type": [
-                          "array",
-                          "null"
-                        ],
-                        "x-kubernetes-list-map-keys": [
-                          "name"
-                        ],
-                        "x-kubernetes-list-type": "map"
-                      },
-                      "limits": {
-                        "additionalProperties": {
-                          "oneOf": [
-                            {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
-                          ]
-                        },
-                        "description": "Limits describes the maximum amount of compute resources allowed. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
-                        "type": [
-                          "object",
-                          "null"
-                        ]
-                      },
-                      "requests": {
-                        "additionalProperties": {
-                          "oneOf": [
-                            {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
-                          ]
-                        },
-                        "description": "Requests describes the minimum amount of compute resources required. If Requests is omitted for a container, it defaults to Limits if that is explicitly specified, otherwise to an implementation-defined value. Requests cannot exceed Limits. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
-                        "type": [
-                          "object",
-                          "null"
-                        ]
-                      }
-                    },
-                    "type": [
-                      "object",
-                      "null"
-                    ]
-                  }
-                ]
               }
             }
           }
@@ -7930,15 +7930,16 @@
       ],
       "type": "object"
     },
-    "helm-marker-free": {
+    "helm-yaml-contained": {
       "anyOf": [
         {
           "additionalProperties": {
-            "$ref": "#/definitions/helm-marker-free"
+            "$ref": "#/definitions/helm-yaml-contained"
           },
           "propertyNames": {
+            "maxLength": 170,
             "not": {
-              "pattern": "^<<$|<no value>"
+              "pattern": "^<<$|<no value>|[-  ￾￿]|^\\n|^ [^\\n]*\\n"
             }
           },
           "type": "object"
@@ -7951,16 +7952,16 @@
           ]
         },
         {
-          "items": {
-            "$ref": "#/definitions/helm-marker-free"
-          },
-          "type": "array"
-        },
-        {
           "not": {
-            "pattern": "<no value>"
+            "pattern": "<no value>|[-  ￾￿]|^\\n|^ [^\\n]*\\n"
           },
           "type": "string"
+        },
+        {
+          "items": {
+            "$ref": "#/definitions/helm-yaml-contained"
+          },
+          "type": "array"
         }
       ]
     },

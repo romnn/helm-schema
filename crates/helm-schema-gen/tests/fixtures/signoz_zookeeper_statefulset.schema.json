@@ -978,6 +978,19 @@
       }
     },
     "helm-condition-18": {
+      "not": {
+        "properties": {
+          "podAnnotations": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "podAnnotations"
+        ],
+        "type": "object"
+      }
+    },
+    "helm-condition-19": {
       "allOf": [
         {
           "properties": {
@@ -991,31 +1004,9 @@
           "type": "object"
         },
         {
-          "properties": {
-            "podAnnotations": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "podAnnotations"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/helm-condition-18"
         }
       ]
-    },
-    "helm-condition-19": {
-      "not": {
-        "properties": {
-          "podAnnotations": {
-            "pattern": "\\{\\{",
-            "type": "string"
-          }
-        },
-        "required": [
-          "podAnnotations"
-        ],
-        "type": "object"
-      }
     },
     "helm-condition-2": {
       "allOf": [
@@ -1043,19 +1034,6 @@
         }
       ]
     },
-    "helm-condition-21": {
-      "not": {
-        "properties": {
-          "podAnnotations": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "podAnnotations"
-        ],
-        "type": "object"
-      }
-    },
     "helm-condition-22": {
       "allOf": [
         {
@@ -1070,9 +1048,31 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-21"
+          "properties": {
+            "podAnnotations": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "podAnnotations"
+          ],
+          "type": "object"
         }
       ]
+    },
+    "helm-condition-23": {
+      "not": {
+        "properties": {
+          "podAnnotations": {
+            "pattern": "\\{\\{",
+            "type": "string"
+          }
+        },
+        "required": [
+          "podAnnotations"
+        ],
+        "type": "object"
+      }
     },
     "helm-condition-27": {
       "else": false,
@@ -2368,19 +2368,7 @@
       "anyOf": [
         {
           "not": {
-            "$ref": "#/definitions/helm-condition-18"
-          }
-        },
-        {
-          "$ref": "#/definitions/helm-condition-19"
-        }
-      ]
-    },
-    "helm-validity-atom-5": {
-      "anyOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/helm-condition-22"
+            "$ref": "#/definitions/helm-condition-19"
           }
         },
         {
@@ -2421,6 +2409,18 @@
             "podAnnotations"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "helm-validity-atom-5": {
+      "anyOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/helm-condition-22"
+          }
+        },
+        {
+          "$ref": "#/definitions/helm-condition-23"
         }
       ]
     },
