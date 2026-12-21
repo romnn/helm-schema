@@ -98,9 +98,8 @@ pub(super) fn text_preimage(transform: &TextTransform, output: &ValuePattern) ->
             pattern,
             replacement,
         } => {
-            let pattern = helm_schema_core::re2_to_ecma_pattern(pattern)?;
             if replacement.is_empty()
-                && let Some(token) = erased_line_tail(&pattern)
+                && let Some(token) = erased_line_tail(pattern)
             {
                 // Go erases from the first token after the LAST newline (`"a#b\nc#d"` keeps
                 // `"a#b\nc"`), while the cut shape takes the first token overall. The two agree on
@@ -111,6 +110,7 @@ pub(super) fn text_preimage(transform: &TextTransform, output: &ValuePattern) ->
                     ..cut_preimage(&token, r"[^\n]*$", Some(single_line), &output)
                 });
             }
+            let pattern = helm_schema_core::re2_to_ecma_pattern(pattern)?;
             Some(Lexical::subset(unchanged(searched(pattern))))
         }
         TextTransform::Replace { from: _, to: _ }
@@ -962,6 +962,9 @@ fn cut_preimage(
     let (Some(separator), None) = (characters.next(), characters.next()) else {
         return Lexical::subset(unchanged);
     };
+    if !separator.is_ascii() {
+        return Lexical::subset(unchanged);
+    }
     let Some(prefixed) = shifted(output, &Shift::Cut { separator, tail }) else {
         return Lexical::subset(unchanged);
     };
@@ -1155,12 +1158,16 @@ fn language_may_contain(pattern: &str, character: char) -> bool {
 
 /// A character escaped for use inside a negated class.
 fn class_escape(character: char) -> String {
-    if character.is_ascii_alphanumeric() {
-        character.to_string()
-    } else if character.is_ascii() {
-        format!("\\{character}")
-    } else {
-        format!("\\u{{{:04X}}}", u32::from(character))
+    match character {
+        '\n' => r"\n".to_owned(),
+        '\r' => r"\r".to_owned(),
+        '\t' => r"\t".to_owned(),
+        '\x0C' => r"\f".to_owned(),
+        '\x0B' => r"\v".to_owned(),
+        _ if character.is_ascii_alphanumeric() => character.to_string(),
+        _ if character.is_ascii() && !character.is_ascii_control() => format!("\\{character}"),
+        _ if character.is_ascii() => format!("\\x{:02X}", u32::from(character)),
+        _ => format!("\\u{{{:04X}}}", u32::from(character)),
     }
 }
 

@@ -55,7 +55,7 @@ impl RequirementGuard {
             }
             let cost = test.scoped_requirement_encoding_cost(member)?;
             bytes = bytes.checked_add(cost)?;
-            if bytes > 65_536 {
+            if bytes > 131_072 {
                 return None;
             }
             *remaining = remaining.checked_sub(cost / 16 + 1)?;

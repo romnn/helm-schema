@@ -845,23 +845,21 @@ impl ConditionalGuard {
                 (path, 0)
             }
             Self::MatchesValue { path, pattern } => {
-                let ValuePattern::Object { keys, values } = pattern.as_ref() else {
-                    return None;
-                };
-                let (ValuePattern::StringEnum(keys), ValuePattern::Any) =
-                    (keys.as_ref(), values.as_ref())
-                else {
-                    return None;
-                };
-                let size = keys.iter().try_fold(32_usize, |size, key| {
-                    size.checked_add(key.len().checked_add(8)?)
-                })?;
-                return Self::requirement_path_encoding_cost(path, None, size);
+                let size = value_pattern_exact_encoding_cost(pattern, depth)?;
+                return Self::requirement_path_encoding_cost_with_cap(path, None, size, 1, 32_768);
             }
             Self::MatchesPattern { path, pattern }
-                if crate::re2_to_ecma_pattern(pattern).is_some() =>
+                if crate::re2_to_ecma_pattern(pattern)
+                    .and_then(|ecma| crate::compiled_regex(&ecma))
+                    .is_some() =>
             {
-                (path, pattern.len())
+                return Self::requirement_path_encoding_cost_with_cap(
+                    path,
+                    member,
+                    pattern.len(),
+                    1,
+                    32_768,
+                );
             }
             Self::Absent { path } if path.segments().next().is_some() => (path, 0),
             Self::TypeIs { path, schema_type }
@@ -900,7 +898,7 @@ impl ConditionalGuard {
                 return inner
                     .exact_requirement_encoding_cost_at_depth(member, depth)?
                     .checked_add(64)
-                    .filter(|cost| *cost <= 8192);
+                    .filter(|cost| *cost <= 32_768);
             }
             Self::AllOf(parts) | Self::AnyOf(parts) => {
                 if parts.len() > 64 {
@@ -909,7 +907,7 @@ impl ConditionalGuard {
                 let cost = parts.iter().try_fold(128_usize, |cost, part| {
                     cost.checked_add(part.exact_requirement_encoding_cost_at_depth(member, depth)?)
                 })?;
-                return (cost <= 8192).then_some(cost);
+                return (cost <= 32_768).then_some(cost);
             }
             Self::Absent { .. }
             | Self::TypeIs { .. }
@@ -934,7 +932,20 @@ impl ConditionalGuard {
         member: Option<&ValuesPath>,
         payload: usize,
     ) -> Option<usize> {
-        let mut cost = 256_usize.checked_add(payload.checked_mul(8)?)?;
+        Self::requirement_path_encoding_cost_with_cap(path, member, payload, 8, 8192)
+    }
+
+    fn requirement_path_encoding_cost_with_cap(
+        path: &ValuesPath,
+        member: Option<&ValuesPath>,
+        payload: usize,
+        payload_weight: usize,
+        cap: usize,
+    ) -> Option<usize> {
+        let mut cost = 256_usize.checked_add(payload.checked_mul(payload_weight)?)?;
+        if cost > cap {
+            return None;
+        }
         let member_index = member
             .filter(|member| path == *member || path.is_descendant_of(member))
             .and_then(|member| member.segments().len().checked_sub(1));
@@ -948,7 +959,7 @@ impl ConditionalGuard {
                 crate::Segment::EachMember => return None,
             };
             cost = cost.checked_add(96 + length.checked_mul(12)?)?;
-            if cost > 8192 {
+            if cost > cap {
                 return None;
             }
         }
@@ -2145,12 +2156,102 @@ pub enum FailValueRequirement {
         /// executes, but it must not decide ownership of the path's base.
         complete_domain: bool,
     },
+    /// The value must match this exact structural JSON pattern (e.g. parser
+    /// grammars, transformed lexical preimages, or typed collection items).
+    MatchesValue(Arc<ValuePattern>),
     /// The value is iterated by `range`: collections and nil render, and
     /// integer counts iterate when the loop body has no member structure.
     Iterable {
         /// Whether Helm's integer-count range form remains accepted.
         allow_integer: bool,
     },
+}
+
+fn value_pattern_exact_encoding_cost(pattern: &ValuePattern, depth: usize) -> Option<usize> {
+    let depth = depth.checked_sub(1)?;
+    match pattern {
+        ValuePattern::Any | ValuePattern::Null | ValuePattern::Scalar => Some(32),
+        ValuePattern::TemplateFree
+        | ValuePattern::TemplateActionFree
+        | ValuePattern::MarkerFree
+        | ValuePattern::YamlFlowStable
+        | ValuePattern::StringMap => None,
+        ValuePattern::String { pattern } => {
+            let ecma = crate::re2_to_ecma_pattern(pattern)?;
+            crate::compiled_regex(&ecma)?;
+            crate::compiled_regex(pattern)?;
+            32_usize.checked_add(pattern.len())
+        }
+        ValuePattern::StringEnum(values) => {
+            if values.len() > 256 {
+                return None;
+            }
+            values.iter().try_fold(32_usize, |size, value| {
+                size.checked_add(value.len().checked_add(8)?)
+            })
+        }
+        ValuePattern::Array { prefix, items } => {
+            if prefix.len() > 64 {
+                return None;
+            }
+            let mut size = 32_usize;
+            for item in prefix {
+                size = size.checked_add(value_pattern_exact_encoding_cost(item, depth)?)?;
+            }
+            if let Some(items) = items {
+                size = size.checked_add(value_pattern_exact_encoding_cost(items, depth)?)?;
+            }
+            Some(size)
+        }
+        ValuePattern::Object { keys, values } => 32_usize
+            .checked_add(value_pattern_exact_encoding_cost(keys, depth)?)?
+            .checked_add(value_pattern_exact_encoding_cost(values, depth)?),
+        ValuePattern::Literal(literal) => value_literal_exact_encoding_cost(literal, depth),
+        ValuePattern::Not(inner) | ValuePattern::Contains(inner) => {
+            32_usize.checked_add(value_pattern_exact_encoding_cost(inner, depth)?)
+        }
+        ValuePattern::AllOf(parts) | ValuePattern::AnyOf(parts) => {
+            if parts.len() > 64 {
+                return None;
+            }
+            parts.iter().try_fold(32_usize, |size, part| {
+                size.checked_add(value_pattern_exact_encoding_cost(part, depth)?)
+            })
+        }
+    }
+}
+
+fn value_literal_exact_encoding_cost(literal: &crate::ValueLiteral, depth: usize) -> Option<usize> {
+    let depth = depth.checked_sub(1)?;
+    match literal {
+        crate::ValueLiteral::Scalar(GuardValue::String(text)) => 16_usize.checked_add(text.len()),
+        crate::ValueLiteral::Scalar(GuardValue::Float(text)) => {
+            if text.len() > 64 || !text.parse::<f64>().ok()?.is_finite() {
+                return None;
+            }
+            16_usize.checked_add(text.len())
+        }
+        crate::ValueLiteral::Scalar(
+            GuardValue::Null | GuardValue::Bool(_) | GuardValue::Int(_),
+        ) => Some(32),
+        crate::ValueLiteral::Array(items) => {
+            if items.len() > 64 {
+                return None;
+            }
+            items.iter().try_fold(32_usize, |size, item| {
+                size.checked_add(value_literal_exact_encoding_cost(item, depth)?)
+            })
+        }
+        crate::ValueLiteral::Object(fields) => {
+            if fields.len() > 64 {
+                return None;
+            }
+            fields.iter().try_fold(32_usize, |size, (key, value)| {
+                size.checked_add(key.len().checked_add(8)?)?
+                    .checked_add(value_literal_exact_encoding_cost(value, depth)?)
+            })
+        }
+    }
 }
 
 impl ContractPathSchemaEvidence {

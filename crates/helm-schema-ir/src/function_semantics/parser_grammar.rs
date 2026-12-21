@@ -115,29 +115,49 @@ macro_rules! ipv6_pattern {
 }
 
 /// Raw host-legal bytes (Go's unescaped host set: `[` forbidden, `]`
-/// legal, non-ASCII free) beside the host escapes `%25` and non-ASCII
-/// byte encodings.
-macro_rules! url_host_char {
+/// legal, non-ASCII free) as one negated ASCII class so Kleene-factored
+/// runs pass Go/ECMA-262 surrogate portability.
+macro_rules! url_host_raw {
     () => {
-        concat!(
-            "(?:[A-Za-z0-9._~!$&'()*+,;=\\]<>\"\\-]",
-            r"|[^\u0000-\u007F]",
-            "|%25|%[89A-Fa-f][0-9A-Fa-f])"
-        )
+        r"[^\x00-\x20#%/:?@\[\\^\x60{-}\x7F]"
+    };
+}
+/// Same as [`url_host_raw`] plus `:` for multi-colon hosts under the
+/// pre-Go-1.26 last-colon port rule.
+macro_rules! url_host_raw_colon {
+    () => {
+        r"[^\x00-\x20#%/?@\[\\^\x60{-}\x7F]"
+    };
+}
+/// Host escapes accepted by Go `url.Parse`: `%25` and non-ASCII byte
+/// encodings.
+macro_rules! url_host_esc {
+    () => {
+        "(?:%25|%[89A-Fa-f][0-9A-Fa-f])"
+    };
+}
+/// Path body with validated escapes (Kleene-factored for surrogate safety).
+macro_rules! url_path_tail {
+    () => {
+        r"[^\x00-\x1F\x7F%?#]*(?:%[0-9A-Fa-f]{2}[^\x00-\x1F\x7F%?#]*)*"
     };
 }
 /// Query (raw text) and fragment (escapes validated, control bytes legal
 /// — Go splits the fragment off before its control-character check).
 macro_rules! url_query_fragment {
     () => {
-        r"(?:\?[^\u0000-\u001F\u007F#]*)?(?:#(?:[^%]|%[0-9A-Fa-f]{2})*)?"
+        r"(?:\?[^\x00-\x1F\x7F#]*)?(?:#[^%]*(?:%[0-9A-Fa-f]{2}[^%]*)*)?"
     };
 }
 /// A rooted single-slash path: the body must not begin with a second `/`
 /// (that spelling is the authority form). Escapes validate.
 macro_rules! url_rooted {
     () => {
-        r"/(?:(?:[^\u0000-\u001F\u007F%/?#]|%[0-9A-Fa-f]{2})(?:[^\u0000-\u001F\u007F%?#]|%[0-9A-Fa-f]{2})*)?"
+        concat!(
+            r"/(?:(?:[^\x00-\x1F\x7F%/?#]+|%[0-9A-Fa-f]{2})",
+            url_path_tail!(),
+            ")?"
+        )
     };
 }
 /// Userinfo, then a bracketed IPv6 (optional `%25` zone) or a plain host
@@ -149,39 +169,40 @@ macro_rules! url_authority {
             r"(?:(?:[A-Za-z0-9._~!$&'()*+,;=:@\-]|%[0-9A-Fa-f]{2})*@)?",
             r"(?:\[(?:",
             ipv6_pattern!(),
-            r")(?:%25(?:[^\u0000-\u001F\u007F%/?#\]]|%[0-9A-Fa-f]{2})+)?\](?::[0-9]*)?",
-            "|(?:(?:",
-            url_host_char!(),
-            "|:)*:[0-9]*|",
-            url_host_char!(),
-            "*))"
+            r")(?:%25(?:[^\x00-\x1F\x7F%/?#\]]+|%[0-9A-Fa-f]{2}[^\x00-\x1F\x7F%/?#\]]*)(?:%[0-9A-Fa-f]{2}[^\x00-\x1F\x7F%/?#\]]*)*)?\](?::[0-9]*)?",
+            "|(?:",
+            url_host_raw_colon!(),
+            "*(?:",
+            url_host_esc!(),
+            url_host_raw_colon!(),
+            "*)*:[0-9]*|",
+            url_host_raw!(),
+            "*(?:",
+            url_host_esc!(),
+            url_host_raw!(),
+            "*)*))"
         )
     };
 }
 /// The optional path/query/fragment after an authority.
 macro_rules! url_authority_tail {
     () => {
-        concat!(
-            r"(?:/(?:[^\u0000-\u001F\u007F%?#]|%[0-9A-Fa-f]{2})*)?",
-            url_query_fragment!()
-        )
+        concat!("(?:/", url_path_tail!(), ")?", url_query_fragment!())
     };
 }
 
 const URL_PARSE_PATTERN: &str = concat!(
     "^(?:",
-    r"[A-Za-z][A-Za-z0-9+.\-]*://",
+    r"(?:[A-Za-z][A-Za-z0-9+.\-]*:)?//",
     url_authority!(),
     url_authority_tail!(),
-    "|//",
-    url_authority!(),
-    url_authority_tail!(),
-    r"|[A-Za-z][A-Za-z0-9+.\-]*:(?:[^\u0000-\u001F\u007F/?#][^\u0000-\u001F\u007F?#]*)?",
-    url_query_fragment!(),
-    r"|[A-Za-z][A-Za-z0-9+.\-]*:",
+    r"|[A-Za-z][A-Za-z0-9+.\-]*:(?:[^\x00-\x1F\x7F/?#]+[^\x00-\x1F\x7F?#]*|",
     url_rooted!(),
+    ")?",
     url_query_fragment!(),
-    r"|(?:[^\u0000-\u001F\u007F%:/?#]|%[0-9A-Fa-f]{2})+(?:/(?:[^\u0000-\u001F\u007F%?#]|%[0-9A-Fa-f]{2})*)?",
+    r"|(?:[^\x00-\x1F\x7F%:/?#]+|%[0-9A-Fa-f]{2}[^\x00-\x1F\x7F%:/?#]*)(?:%[0-9A-Fa-f]{2}[^\x00-\x1F\x7F%:/?#]*)*(?:/",
+    url_path_tail!(),
+    ")?",
     url_query_fragment!(),
     "|",
     url_rooted!(),

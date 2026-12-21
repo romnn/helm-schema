@@ -1493,7 +1493,7 @@ fn semver_gated_member_access_keeps_its_host_claim() {
 #[test]
 #[expect(
     clippy::too_many_lines,
-    reason = "the complete fixture scenario is clearest as one contiguous test"
+    reason = "the complete fixture scenario and its Helm-verified verdicts read as one contiguous test"
 )]
 fn tilde_semver_guard_scopes_member_host_shape_exactly() {
     let src = indoc! {r#"
@@ -1595,6 +1595,94 @@ fn tilde_semver_guard_scopes_member_host_shape_exactly() {
             }),
             true,
         ),
+        // Helm 4.2.3 (both -f and --set): `semverCompare` aborts on unparsable,
+        // u64-overflowing, or >256-byte versions only while `component.enabled`
+        // is truthy; 256-byte valid versions render, prereleases stay outside
+        // `~3.0.0`, and matching versions require an object `component.host`.
+        (
+            serde_json::json!({
+                "version": "garbage",
+                "component": { "enabled": true, "host": {} },
+            }),
+            false,
+        ),
+        (
+            serde_json::json!({
+                "version": "garbage",
+                "component": { "enabled": false, "host": {} },
+            }),
+            true,
+        ),
+        (
+            serde_json::json!({
+                "version": "99999999999999999999.0.0",
+                "component": { "enabled": true, "host": {} },
+            }),
+            false,
+        ),
+        (
+            serde_json::json!({
+                "version": "3.0.99999999999999999999",
+                "component": { "enabled": true, "host": {} },
+            }),
+            false,
+        ),
+        (
+            serde_json::json!({
+                "version": format!("3.0.0+{}", "a".repeat(251)),
+                "component": { "enabled": true, "host": {} },
+            }),
+            false,
+        ),
+        (
+            serde_json::json!({
+                "version": format!("3.0.0+{}", "a".repeat(250)),
+                "component": { "enabled": true, "host": {} },
+            }),
+            true,
+        ),
+        (
+            serde_json::json!({
+                "version": "3.0.0-rc.1",
+                "component": { "enabled": true, "host": 7 },
+            }),
+            true,
+        ),
+        (
+            serde_json::json!({
+                "version": "v3.0.5",
+                "component": { "enabled": true, "host": 7 },
+            }),
+            false,
+        ),
+        (
+            serde_json::json!({
+                "version": "3.0.0",
+                "component": { "enabled": true, "host": null },
+            }),
+            false,
+        ),
+        (
+            serde_json::json!({
+                "version": "3.0.0",
+                "component": { "enabled": true },
+            }),
+            false,
+        ),
+        (
+            serde_json::json!({
+                "version": "3.1.0",
+                "component": { "enabled": true, "host": null },
+            }),
+            true,
+        ),
+        (
+            serde_json::json!({
+                "version": "3.0.0",
+                "component": 7,
+            }),
+            false,
+        ),
     ] {
         sim_assert_eq!(
             have: schema_accepts_instance(&schema, &instance),
@@ -1602,162 +1690,6 @@ fn tilde_semver_guard_scopes_member_host_shape_exactly() {
             "instance={instance}; schema={schema}",
         );
     }
-
-    let mut properties = serde_json::Map::new();
-    properties.insert(
-        "component".to_string(),
-        serde_json::json!({
-            "additionalProperties": {},
-            "properties": {
-                "enabled": {},
-                "host": {
-                    "additionalProperties": {},
-                    "properties": {
-                        "member": {},
-                    },
-                },
-            },
-            "type": "object",
-        }),
-    );
-    properties.insert("version".to_string(), serde_json::json!({}));
-    let enabled = serde_json::json!({
-        "properties": {
-            "component": {
-                "properties": {
-                    "enabled": {
-                        "$ref": "#/definitions/t",
-                    },
-                },
-                "required": ["enabled"],
-                "type": "object",
-            },
-        },
-        "required": ["component"],
-        "type": "object",
-    });
-    let version_pattern = r"^v?(?:0*3\.0*0\.(?:0*0|0*(?:[1-9][0-9]{1,}|[1-9]))|0*3\.0*0|0*3)(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$";
-    let matching_version = serde_json::json!({
-        "properties": {
-            "version": {
-                "pattern": version_pattern,
-                "type": "string",
-            },
-        },
-        "required": ["version"],
-        "type": "object",
-    });
-    let missing_host = serde_json::json!({
-        "anyOf": [
-            {
-                "not": {
-                    "properties": {
-                        "component": {
-                            "properties": { "host": {} },
-                            "required": ["host"],
-                            "type": "object",
-                        },
-                    },
-                    "required": ["component"],
-                    "type": "object",
-                },
-            },
-            {
-                "properties": {
-                    "component": {
-                        "properties": { "host": { "enum": [null] } },
-                        "required": ["host"],
-                        "type": "object",
-                    },
-                },
-                "required": ["component"],
-                "type": "object",
-            },
-        ],
-    });
-    let expected = expected_values_schema(
-        properties,
-        vec![
-            serde_json::json!({
-                "if": {
-                    "allOf": [
-                        enabled.clone(),
-                        matching_version.clone(),
-                    ],
-                },
-                "then": root_property_schema(
-                    "component",
-                    serde_json::json!({
-                        "additionalProperties": {},
-                        "properties": {
-                            "host": { "type": "object" },
-                        },
-                    }),
-                ),
-            }),
-            serde_json::json!({
-                "if": enabled.clone(),
-                "then": {
-                    "allOf": [
-                        root_property_schema(
-                            "version",
-                            serde_json::json!({
-                                "pattern": r"^v?(0*[0-9]{1,20})(\.0*[0-9]{1,20})?(\.0*[0-9]{1,20})?(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\+([0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*))?$",
-                                "type": "string",
-                            }),
-                        ),
-                        root_property_schema(
-                            "version",
-                            serde_json::json!({
-                                "type": ["null", "string"],
-                            }),
-                        ),
-                    ],
-                },
-            }),
-            serde_json::json!({
-                "if": {
-                    "allOf": [
-                        enabled.clone(),
-                        missing_host,
-                        matching_version,
-                    ],
-                },
-                "then": false,
-            }),
-            serde_json::json!({
-                "if": {
-                    "allOf": [
-                        enabled,
-                        {
-                            "anyOf": [
-                                {
-                                    "not": {
-                                        "properties": {
-                                            "version": {},
-                                        },
-                                        "required": ["version"],
-                                        "type": "object",
-                                    },
-                                },
-                                {
-                                    "properties": {
-                                        "version": { "enum": [null] },
-                                    },
-                                    "required": ["version"],
-                                    "type": "object",
-                                },
-                            ],
-                        },
-                    ],
-                },
-                "then": false,
-            }),
-            navigated_host_clause(&["component"]),
-        ],
-        true,
-    );
-    sim_assert_eq!(have: schema, want: expected);
 }
 
 /// A pure-literal helper is evaluated under the call's actual dot before

@@ -436,6 +436,13 @@ fn fail_value_requirement_schema(
                 );
                 parts.push(crate::schema_model::type_union_schema(types));
             }
+            FailValueRequirement::MatchesValue(pattern) => {
+                if let Some(schema) =
+                    crate::condition_encoding::encode_value_pattern_schema(pattern)
+                {
+                    parts.push(schema);
+                }
+            }
             FailValueRequirement::Iterable { allow_integer } => {
                 parts.push(crate::runtime_iterable_schema(*allow_integer));
             }

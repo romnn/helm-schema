@@ -2071,7 +2071,6 @@ fn minio_executes_base_path_template_partials() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): sealed secrets helper propagates semver domain; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn sealed_secrets_helper_propagates_semver_domain() -> eyre::Result<()> {
     assert_chart_cases(
         "sealed-secrets",
@@ -2090,7 +2089,6 @@ fn sealed_secrets_helper_propagates_semver_domain() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): cilium duration parser keeps its lexical domain; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn cilium_duration_parser_keeps_its_lexical_domain() -> eyre::Result<()> {
     assert_chart_cases(
         "cilium",
@@ -2109,7 +2107,6 @@ fn cilium_duration_parser_keeps_its_lexical_domain() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): traefik helper propagates semver domain; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn traefik_helper_propagates_semver_domain() -> eyre::Result<()> {
     assert_chart_cases(
         "traefik",
@@ -2853,7 +2850,6 @@ fn flux2_controller_tags_require_substr_string_subjects() -> eyre::Result<()> {
 /// selects the literal fallback and renders, while a truthy non-semver
 /// input still terminates inside the parser.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): cilium upgrade compatibility keeps helm empty inputs open; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn cilium_upgrade_compatibility_keeps_helm_empty_inputs_open() -> eyre::Result<()> {
     assert_chart_cases(
         "cilium",
@@ -3104,7 +3100,6 @@ fn datadog_cluster_agent_latest_tag_survives_the_version_check() -> eyre::Result
 /// `otelAgentGateway.image.tag` renders (helm-verified) and only a truthy
 /// non-version string reaches the parser and aborts.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): datadog otel gateway empty tag selects the agent version fallback; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn datadog_otel_gateway_empty_tag_selects_the_agent_version_fallback() -> eyre::Result<()> {
     assert_chart_cases(
         "datadog",

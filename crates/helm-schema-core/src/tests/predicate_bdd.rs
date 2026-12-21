@@ -1002,6 +1002,62 @@ fn requirement_fold_eliminates_atoms_without_exact_encodings() -> eyre::Result<(
 }
 
 #[test]
+fn requirement_fold_retains_portable_matches_value_and_drops_non_portable() -> eyre::Result<()> {
+    let long_portable = format!("^(?:{})$", ["[0-9]{1,3}"; 180].join("|"));
+    assert!(long_portable.len() > 1000);
+    let kept = Guard::MatchesValue {
+        path: ValuesPath::parse("version"),
+        pattern: std::sync::Arc::new(crate::ValuePattern::AllOf(vec![
+            crate::ValuePattern::String {
+                pattern: long_portable,
+            },
+            crate::ValuePattern::String {
+                pattern: "^[0-9]{1,256}$".to_owned(),
+            },
+        ])),
+    };
+    let atoms = vec![crate::RequirementAtom::Value(kept.clone())];
+    let mut work = 16_384;
+    let mut bdd =
+        crate::RequirementBdd::new(&atoms, &mut work).ok_or_eyre("inventory exhausted")?;
+    let root = bdd
+        .atom(atoms.first().ok_or_eyre("atom missing")?)
+        .ok_or_eyre("atom exhausted")?;
+    let projected = bdd.finish(root).ok_or_eyre("projection exhausted")?;
+    sim_assert_eq!(
+        have: projected.predicate().normalize_boolean(),
+        want: Predicate::from(kept)
+    );
+
+    for dropped in [
+        Guard::MatchesValue {
+            path: ValuesPath::parse("text"),
+            pattern: std::sync::Arc::new(crate::ValuePattern::TemplateFree),
+        },
+        Guard::MatchesValue {
+            path: ValuesPath::parse("text"),
+            pattern: std::sync::Arc::new(crate::ValuePattern::String {
+                pattern: "(?P<name>foo)".to_owned(),
+            }),
+        },
+    ] {
+        let atoms = vec![crate::RequirementAtom::Value(dropped)];
+        let mut work = 16_384;
+        let mut bdd =
+            crate::RequirementBdd::new(&atoms, &mut work).ok_or_eyre("inventory exhausted")?;
+        let root = bdd
+            .atom(atoms.first().ok_or_eyre("atom missing")?)
+            .ok_or_eyre("atom exhausted")?;
+        let projected = bdd.finish(root).ok_or_eyre("projection exhausted")?;
+        sim_assert_eq!(
+            have: projected.predicate().normalize_boolean(),
+            want: Predicate::False
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn requirement_export_depth_and_bytes_have_positive_caps() {
     let mut graph = crate::RequirementGuard {
         decisions: Vec::new(),

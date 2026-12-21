@@ -630,9 +630,281 @@ fn record_parser_failures(function: &str, arguments: &[Value], state: &mut State
             continue;
         };
         if let Some(preimage) = lexical_preimage(state, operand, &pattern) {
-            state.record_failure(&preimage.unmatched);
+            record_lexical_failure(state, &preimage.unmatched);
         }
     }
+}
+
+/// Records a lexical preimage failure on its target input path when the failure constrains one
+/// values path, falling back to a root `KnownFailure` for multi-path or constant aborts.
+pub(super) fn record_lexical_failure(state: &mut State, unmatched: &Predicate) {
+    if unmatched == &Predicate::False {
+        return;
+    }
+    if let Some((path, required, requires_presence)) = single_path_required_value_pattern(unmatched)
+        && path
+            .segments()
+            .filter(|segment| segment.is_each_member())
+            .count()
+            <= 1
+    {
+        let condition = super::output::RuntimeCondition::at_requirement(state);
+        let binder = state.body_loops();
+        state.record_consumption(
+            path,
+            super::ConsumptionDomain::Known {
+                preimage: helm_schema_core::FailValueRequirement::MatchesValue(
+                    std::sync::Arc::new(required),
+                ),
+                requires_presence,
+            },
+            &[],
+            &Predicate::True,
+            &condition,
+            &binder,
+        );
+        return;
+    }
+    state.record_failure(unmatched);
+}
+
+fn single_path_required_value_pattern(
+    unmatched: &Predicate,
+) -> Option<(ValuesPath, ValuePattern, bool)> {
+    let paths = unmatched.value_paths();
+    if paths.len() != 1 {
+        return None;
+    }
+    let path = paths.into_iter().next()?;
+    path.segments().next()?;
+    let (present_bad, absent_bad) = predicate_to_path_pattern(unmatched, &path, 64)?;
+    let required = negate_value_pattern(present_bad);
+    Some((path, required, absent_bad))
+}
+
+fn negate_value_pattern(pattern: ValuePattern) -> ValuePattern {
+    match pattern {
+        ValuePattern::Not(inner) => *inner,
+        ValuePattern::Any => ValuePattern::AnyOf(Vec::new()),
+        ValuePattern::AnyOf(parts) if parts.is_empty() => ValuePattern::Any,
+        ValuePattern::AllOf(parts) if parts.is_empty() => ValuePattern::AnyOf(Vec::new()),
+        ValuePattern::AnyOf(parts) => {
+            ValuePattern::AllOf(parts.into_iter().map(negate_value_pattern).collect())
+        }
+        ValuePattern::AllOf(parts) => {
+            ValuePattern::AnyOf(parts.into_iter().map(negate_value_pattern).collect())
+        }
+        other => ValuePattern::Not(Box::new(other)),
+    }
+}
+
+fn helm_falsy_value_pattern() -> ValuePattern {
+    ValuePattern::AnyOf(vec![
+        ValuePattern::Null,
+        ValuePattern::Literal(helm_schema_core::ValueLiteral::Scalar(GuardValue::Bool(
+            false,
+        ))),
+        ValuePattern::Literal(helm_schema_core::ValueLiteral::Scalar(GuardValue::Int(0))),
+        ValuePattern::String {
+            pattern: "^$".to_owned(),
+        },
+        ValuePattern::Array {
+            prefix: Vec::new(),
+            items: None,
+        },
+        ValuePattern::Object {
+            keys: Box::new(ValuePattern::AnyOf(Vec::new())),
+            values: Box::new(ValuePattern::Any),
+        },
+    ])
+}
+
+fn number_value_pattern() -> ValuePattern {
+    ValuePattern::AllOf(vec![
+        ValuePattern::Scalar,
+        ValuePattern::Not(Box::new(ValuePattern::Null)),
+        ValuePattern::Not(Box::new(ValuePattern::Literal(
+            helm_schema_core::ValueLiteral::Scalar(GuardValue::Bool(true)),
+        ))),
+        ValuePattern::Not(Box::new(ValuePattern::Literal(
+            helm_schema_core::ValueLiteral::Scalar(GuardValue::Bool(false)),
+        ))),
+    ])
+}
+
+fn predicate_to_path_pattern(
+    predicate: &Predicate,
+    path: &ValuesPath,
+    depth: usize,
+) -> Option<(ValuePattern, bool)> {
+    let depth = depth.checked_sub(1)?;
+    match predicate.kind() {
+        helm_schema_core::PredicateKind::True => Some((ValuePattern::Any, true)),
+        helm_schema_core::PredicateKind::False => Some((ValuePattern::AnyOf(Vec::new()), false)),
+        helm_schema_core::PredicateKind::Not(inner) => {
+            let (present, absent) = predicate_to_path_pattern(inner, path, depth)?;
+            Some((negate_value_pattern(present), !absent))
+        }
+        helm_schema_core::PredicateKind::And(parts) => {
+            let mut present = Vec::with_capacity(parts.len());
+            let mut present_false = false;
+            let mut absent = true;
+            for part in parts {
+                let (part_present, part_absent) = predicate_to_path_pattern(part, path, depth)?;
+                absent &= part_absent;
+                if matches!(&part_present, ValuePattern::AnyOf(items) if items.is_empty()) {
+                    present_false = true;
+                } else if !present_false && part_present != ValuePattern::Any {
+                    present.push(part_present);
+                }
+            }
+            let combined = if present_false {
+                ValuePattern::AnyOf(Vec::new())
+            } else {
+                match present.len() {
+                    0 => ValuePattern::Any,
+                    1 => present.remove(0),
+                    _ => ValuePattern::AllOf(present),
+                }
+            };
+            Some((combined, absent))
+        }
+        helm_schema_core::PredicateKind::Or(parts) => {
+            let mut present = Vec::with_capacity(parts.len());
+            let mut present_true = false;
+            let mut absent = false;
+            for part in parts {
+                let (part_present, part_absent) = predicate_to_path_pattern(part, path, depth)?;
+                absent |= part_absent;
+                if part_present == ValuePattern::Any {
+                    present_true = true;
+                } else if !present_true
+                    && !matches!(&part_present, ValuePattern::AnyOf(items) if items.is_empty())
+                {
+                    present.push(part_present);
+                }
+            }
+            let combined = if present_true {
+                ValuePattern::Any
+            } else {
+                match present.len() {
+                    0 => ValuePattern::AnyOf(Vec::new()),
+                    1 => present.remove(0),
+                    _ => ValuePattern::AnyOf(present),
+                }
+            };
+            Some((combined, absent))
+        }
+        helm_schema_core::PredicateKind::Guard(guard) => guard_to_path_pattern(guard, path),
+        helm_schema_core::PredicateKind::Approximate { .. } => None,
+    }
+}
+
+fn guard_to_path_pattern(guard: &Guard, path: &ValuesPath) -> Option<(ValuePattern, bool)> {
+    match guard {
+        Guard::MatchesValue {
+            path: target,
+            pattern,
+        } if target == path => Some((pattern.as_ref().clone(), false)),
+        Guard::MatchesPattern {
+            path: target,
+            pattern,
+            templated: false,
+        } if target == path => Some((
+            ValuePattern::String {
+                pattern: pattern.clone(),
+            },
+            false,
+        )),
+        Guard::NotMatchesPattern {
+            path: target,
+            pattern,
+        } if target == path => Some((
+            ValuePattern::AllOf(vec![
+                ValuePattern::String {
+                    pattern: String::new(),
+                },
+                ValuePattern::Not(Box::new(ValuePattern::String {
+                    pattern: pattern.clone(),
+                })),
+            ]),
+            false,
+        )),
+        Guard::Absent { path: target } if target == path => Some((ValuePattern::Null, true)),
+        Guard::Truthy { path: target } | Guard::With { path: target } if target == path => Some((
+            ValuePattern::Not(Box::new(helm_falsy_value_pattern())),
+            false,
+        )),
+        Guard::Not { path: target } if target == path => Some((helm_falsy_value_pattern(), true)),
+        Guard::Eq {
+            path: target,
+            value,
+        } if target == path => {
+            let absent = matches!(value, GuardValue::Null);
+            let pattern = if absent {
+                ValuePattern::Null
+            } else {
+                ValuePattern::Literal(helm_schema_core::ValueLiteral::Scalar(value.clone()))
+            };
+            Some((pattern, absent))
+        }
+        Guard::NotEq {
+            path: target,
+            value,
+        } if target == path => {
+            let is_null = matches!(value, GuardValue::Null);
+            let pattern = if is_null {
+                ValuePattern::Not(Box::new(ValuePattern::Null))
+            } else {
+                ValuePattern::Not(Box::new(ValuePattern::Literal(
+                    helm_schema_core::ValueLiteral::Scalar(value.clone()),
+                )))
+            };
+            Some((pattern, !is_null))
+        }
+        Guard::TypeIs {
+            path: target,
+            schema_type,
+        } if target == path => Some((
+            schema_type_value_pattern(schema_type)?,
+            schema_type == "null",
+        )),
+        Guard::NotTypeIs {
+            path: target,
+            schema_type,
+        } if target == path => Some((
+            negate_value_pattern(schema_type_value_pattern(schema_type)?),
+            schema_type != "null",
+        )),
+        _ => None,
+    }
+}
+
+fn schema_type_value_pattern(schema_type: &str) -> Option<ValuePattern> {
+    Some(match schema_type {
+        "null" => ValuePattern::Null,
+        "boolean" => ValuePattern::AnyOf(vec![
+            ValuePattern::Literal(helm_schema_core::ValueLiteral::Scalar(GuardValue::Bool(
+                true,
+            ))),
+            ValuePattern::Literal(helm_schema_core::ValueLiteral::Scalar(GuardValue::Bool(
+                false,
+            ))),
+        ]),
+        "number" => number_value_pattern(),
+        "string" => ValuePattern::String {
+            pattern: String::new(),
+        },
+        "array" => ValuePattern::Array {
+            prefix: Vec::new(),
+            items: Some(Box::new(ValuePattern::Any)),
+        },
+        "object" => ValuePattern::Object {
+            keys: Box::new(ValuePattern::Any),
+            values: Box::new(ValuePattern::Any),
+        },
+        _ => return None,
+    })
 }
 
 pub(super) fn lexical_preimage(

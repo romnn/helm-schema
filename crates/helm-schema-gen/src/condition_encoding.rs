@@ -3267,6 +3267,10 @@ pub(crate) fn evaluate_guard_on_known_values(
     evaluate_known_guard_on_values(guard, values_yaml_doc, &mut cache, false)
 }
 
+pub(crate) fn encode_value_pattern_schema(pattern: &ValuePattern) -> Option<Value> {
+    value_pattern_schema(pattern, encode_value_pattern_schema)
+}
+
 fn value_pattern_schema(
     pattern: &ValuePattern,
     mut child_schema: impl FnMut(&ValuePattern) -> Option<Value>,
@@ -3290,6 +3294,9 @@ fn value_pattern_schema(
             serde_json::json!({"$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(crate::resolve_policy::scalar_preimage::YAML_FLOW_STABLE_DEFINITION_NAME)})
         }
         ValuePattern::StringMap => crate::path_resolver::serialized_string_map_schema(),
+        ValuePattern::String { pattern } if pattern.is_empty() => {
+            serde_json::json!({"type": "string"})
+        }
         ValuePattern::String { pattern } => {
             serde_json::json!({"type": "string", "pattern": helm_schema_core::re2_to_ecma_pattern(pattern)?})
         }

@@ -843,7 +843,6 @@ fn certificate_signatures_constrain_nested_list_members() {
 /// `semverCompare` first parses its version operand, so the accepted string
 /// domain is narrower than an arbitrary Go string under the live call guard.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): semver parser binds lexical operand contract; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn semver_parser_binds_lexical_operand_contract() {
     let src = indoc! {r#"
         apiVersion: v1
@@ -1197,7 +1196,6 @@ fn split_prefix_member_exempts_digest_suffixes_from_the_parser_domain() {
 /// pattern by the same tokens instead of projecting the final language onto
 /// raw inputs (traefik's `traefik.proxyVersion`).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): helper replace chain keeps escape qualified identity at the consumer; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn helper_replace_chain_keeps_escape_qualified_identity_at_the_consumer() {
     let src = indoc! {r#"
         {{- $version := include "repro.proxyVersion" $ }}
@@ -1322,7 +1320,6 @@ fn semver_parser_abstains_across_unpartitioned_local_choices() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): ternary selected semver local keeps candidate partitions; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn ternary_selected_semver_local_keeps_candidate_partitions() {
     let src = indoc! {r#"
         {{- $version := ternary .Values.primaryVersion .Values.fallbackVersion .Values.usePrimary }}
@@ -1379,7 +1376,6 @@ fn ternary_selected_semver_local_keeps_candidate_partitions() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): duration and url parsers bind lexical domains; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn duration_and_url_parsers_bind_lexical_domains() {
     let src = indoc! {r"
         {{- if .Values.enabled }}
@@ -1443,7 +1439,6 @@ fn duration_and_url_parsers_bind_lexical_domains() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): semver parser projects through identity helper output; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn semver_parser_projects_through_identity_helper_output() {
     let src = indoc! {r#"
         {{- if semverCompare ">=1.20.0" (include "app.version" .) }}
@@ -2344,7 +2339,6 @@ fn ranged_member_field_contract_survives_foreign_key_selected_range() {
 /// so the parser exempts `@`-suffixed and `v`-prefixed spellings while an
 /// untouched non-version still terminates (cilium's Hubble UI tag check).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): regex strip and trim prefix carry the parser preimage; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn regex_strip_and_trim_prefix_carry_the_parser_preimage() {
     let src = indoc! {r#"
         {{- if regexReplaceAll "@.*$" .Values.ui.backend.tag "" | trimPrefix "v" | semverCompare "<0.9.0" }}
@@ -2452,7 +2446,6 @@ fn comparison_operands_accept_missing_and_null_members() {
 /// `harbor.ingress.kubeVersion` helper feeding its ingress apiVersion
 /// switch).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): helper returned default keeps falsy parser operands open; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn helper_returned_default_keeps_falsy_parser_operands_open() {
     let helpers = indoc! {r#"
         {{- define "repro.kubeVersion" -}}

@@ -121,19 +121,23 @@ fn matches(pattern: &ValuePattern, text: &str) -> eyre::Result<bool> {
 
 #[test]
 fn preimages_are_sound_and_exact_ones_are_complete() -> eyre::Result<()> {
+    let transforms = transforms();
+    let outputs = output_patterns();
+    let mut produced = 0_usize;
     let mut exact = 0_usize;
-    for transform in transforms() {
-        for output in output_patterns() {
+    for transform in &transforms {
+        for output in &outputs {
             let Some(Lexical {
                 pattern,
                 exact: complete,
-            }) = text_preimage(&transform, &output)
+            }) = text_preimage(transform, output)
             else {
                 continue;
             };
+            produced += 1;
             exact += usize::from(complete);
             for sample in SAMPLES {
-                let image = matches(&output, &executed(&transform, sample)?)?;
+                let image = matches(output, &executed(transform, sample)?)?;
                 let preimage = matches(&pattern, sample)?;
                 assert!(
                     !preimage || image,
@@ -145,6 +149,8 @@ fn preimages_are_sound_and_exact_ones_are_complete() -> eyre::Result<()> {
             }
         }
     }
+    // Every catalogued transform produces a sound preimage, including Go's `@.*$` line-tail form.
+    sim_assert_eq!(have: produced, want: transforms.len() * outputs.len());
     // The line-tail regex erasure is a subset: multi-line sources with an erased tail stay undecided.
     sim_assert_eq!(have: exact, want: 21);
     Ok(())

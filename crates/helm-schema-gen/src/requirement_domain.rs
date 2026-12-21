@@ -110,6 +110,7 @@ fn requirement_admits_kind(
                     .iter()
                     .any(|handled| json_value_kinds_for_schema_type(handled).contains(&kind))
         }
+        FailValueRequirement::MatchesValue(pattern) => value_pattern_may_match_kind(pattern, kind),
         FailValueRequirement::Iterable { allow_integer } => {
             matches!(
                 kind,
@@ -188,6 +189,13 @@ fn requirement_integer_range_constraint(
                 IntegerRangeConstraint::Maximum(0)
             },
         ),
+        FailValueRequirement::MatchesValue(pattern) => Some(
+            if value_pattern_may_match_kind(pattern, JsonValueKind::Integer) {
+                IntegerRangeConstraint::Any
+            } else {
+                IntegerRangeConstraint::Maximum(0)
+            },
+        ),
         FailValueRequirement::Iterable { allow_integer } => Some(if *allow_integer {
             IntegerRangeConstraint::Any
         } else {
@@ -244,5 +252,99 @@ fn union_integer_constraints(
         (IntegerRangeConstraint::Maximum(left), IntegerRangeConstraint::Maximum(right)) => {
             IntegerRangeConstraint::Maximum(left.max(right))
         }
+    }
+}
+
+fn value_pattern_may_match_kind(
+    pattern: &helm_schema_core::ValuePattern,
+    kind: JsonValueKind,
+) -> bool {
+    use helm_schema_core::{ValueLiteral, ValuePattern};
+    match pattern {
+        ValuePattern::Any
+        | ValuePattern::TemplateFree
+        | ValuePattern::TemplateActionFree
+        | ValuePattern::MarkerFree
+        | ValuePattern::YamlFlowStable => true,
+        ValuePattern::Null => kind == JsonValueKind::Null,
+        ValuePattern::Scalar => matches!(
+            kind,
+            JsonValueKind::Null
+                | JsonValueKind::Boolean
+                | JsonValueKind::Integer
+                | JsonValueKind::NonIntegerNumber
+        ),
+        ValuePattern::StringMap => matches!(kind, JsonValueKind::Null | JsonValueKind::Object),
+        ValuePattern::String { .. } | ValuePattern::StringEnum(_) => kind == JsonValueKind::String,
+        ValuePattern::Array { .. } | ValuePattern::Contains(_) => kind == JsonValueKind::Array,
+        ValuePattern::Object { .. } => kind == JsonValueKind::Object,
+        ValuePattern::Literal(literal) => match literal {
+            ValueLiteral::Scalar(GuardValue::Null) => kind == JsonValueKind::Null,
+            ValueLiteral::Scalar(GuardValue::Bool(_)) => kind == JsonValueKind::Boolean,
+            ValueLiteral::Scalar(GuardValue::Int(_)) => kind == JsonValueKind::Integer,
+            ValueLiteral::Scalar(GuardValue::Float(text)) => {
+                text.parse::<f64>().ok().is_none_or(|number| {
+                    if number.fract() == 0.0 {
+                        kind == JsonValueKind::Integer
+                    } else {
+                        kind == JsonValueKind::NonIntegerNumber
+                    }
+                })
+            }
+            ValueLiteral::Scalar(GuardValue::String(_)) => kind == JsonValueKind::String,
+            ValueLiteral::Array(_) => kind == JsonValueKind::Array,
+            ValueLiteral::Object(_) => kind == JsonValueKind::Object,
+        },
+        ValuePattern::Not(inner) => !value_pattern_covers_entire_kind(inner, kind),
+        ValuePattern::AllOf(parts) => parts
+            .iter()
+            .all(|part| value_pattern_may_match_kind(part, kind)),
+        ValuePattern::AnyOf(parts) => parts
+            .iter()
+            .any(|part| value_pattern_may_match_kind(part, kind)),
+    }
+}
+
+fn value_pattern_covers_entire_kind(
+    pattern: &helm_schema_core::ValuePattern,
+    kind: JsonValueKind,
+) -> bool {
+    use helm_schema_core::ValuePattern;
+    match pattern {
+        ValuePattern::Any => true,
+        ValuePattern::Null => kind == JsonValueKind::Null,
+        ValuePattern::Scalar => matches!(
+            kind,
+            JsonValueKind::Null
+                | JsonValueKind::Boolean
+                | JsonValueKind::Integer
+                | JsonValueKind::NonIntegerNumber
+        ),
+        ValuePattern::String { pattern } => pattern.is_empty() && kind == JsonValueKind::String,
+        ValuePattern::Array { prefix, items } => {
+            kind == JsonValueKind::Array
+                && prefix.is_empty()
+                && matches!(items.as_deref(), Some(ValuePattern::Any))
+        }
+        ValuePattern::Object { keys, values } => {
+            kind == JsonValueKind::Object
+                && matches!(keys.as_ref(), ValuePattern::Any)
+                && matches!(values.as_ref(), ValuePattern::Any)
+        }
+        ValuePattern::Not(inner) => !value_pattern_may_match_kind(inner, kind),
+        ValuePattern::AllOf(parts) => parts
+            .iter()
+            .all(|part| value_pattern_covers_entire_kind(part, kind)),
+        ValuePattern::AnyOf(parts) => parts
+            .iter()
+            .any(|part| value_pattern_covers_entire_kind(part, kind)),
+        ValuePattern::TemplateFree
+        | ValuePattern::TemplateActionFree
+        | ValuePattern::MarkerFree
+        | ValuePattern::YamlFlowStable
+        | ValuePattern::StringMap
+        | ValuePattern::StringEnum(_)
+        | ValuePattern::Literal(_)
+        | ValuePattern::Contains(_) => false,
     }
 }

@@ -723,6 +723,26 @@ impl FrozenConsumption {
                 | FailValueRequirement::SchemaTypeEvenNull(kind) => {
                     RequirementAtom::charge_text_inventory(kind, remaining, comparisons)
                 }
+                FailValueRequirement::MatchesValue(pattern) => {
+                    RequirementAtom::charge_value_inventory(
+                        &Guard::MatchesValue {
+                            path: ValuesPath::default(),
+                            pattern: std::sync::Arc::clone(pattern),
+                        },
+                        remaining,
+                        comparisons,
+                    )
+                }
+                FailValueRequirement::MatchesPattern {
+                    pattern,
+                    templated: _,
+                }
+                | FailValueRequirement::NotMatchesPattern { pattern } => match pattern {
+                    helm_schema_core::RequirementPattern::Go(text)
+                    | helm_schema_core::RequirementPattern::Ecma(text) => {
+                        RequirementAtom::charge_text_inventory(text, remaining, comparisons)
+                    }
+                },
                 FailValueRequirement::Iterable { allow_integer: _ } => Some(()),
                 // Other preimages need an explicit grouping-cost transfer before export.
                 _ => None,
@@ -1342,6 +1362,7 @@ fn preimage_read_scope(preimage: &FailValueRequirement) -> ConsumptionReadScope 
             .flat_map(|branch| branch.iter().map(preimage_read_scope))
             .max()
             .unwrap_or(ConsumptionReadScope::Header),
+        FailValueRequirement::MatchesValue(pattern) => value_pattern_read_scope(pattern),
         FailValueRequirement::AtIndex { .. }
         | FailValueRequirement::AtField { .. }
         | FailValueRequirement::FieldHelmFalsy { .. }
@@ -1350,6 +1371,37 @@ fn preimage_read_scope(preimage: &FailValueRequirement) -> ConsumptionReadScope 
         | FailValueRequirement::FieldHelmTruthy { .. }
         | FailValueRequirement::When { .. }
         | FailValueRequirement::FieldNotEquals { .. } => ConsumptionReadScope::Deep,
+    }
+}
+
+fn value_pattern_read_scope(pattern: &helm_schema_core::ValuePattern) -> ConsumptionReadScope {
+    use helm_schema_core::ValuePattern;
+    match pattern {
+        ValuePattern::Any
+        | ValuePattern::Null
+        | ValuePattern::Scalar
+        | ValuePattern::String { .. }
+        | ValuePattern::StringEnum(_)
+        | ValuePattern::Literal(helm_schema_core::ValueLiteral::Scalar(_)) => {
+            ConsumptionReadScope::Header
+        }
+        ValuePattern::Not(inner) => value_pattern_read_scope(inner),
+        ValuePattern::AllOf(parts) | ValuePattern::AnyOf(parts) => parts
+            .iter()
+            .map(value_pattern_read_scope)
+            .max()
+            .unwrap_or(ConsumptionReadScope::Header),
+        ValuePattern::TemplateFree
+        | ValuePattern::TemplateActionFree
+        | ValuePattern::MarkerFree
+        | ValuePattern::YamlFlowStable
+        | ValuePattern::StringMap
+        | ValuePattern::Array { .. }
+        | ValuePattern::Object { .. }
+        | ValuePattern::Contains(_)
+        | ValuePattern::Literal(
+            helm_schema_core::ValueLiteral::Array(_) | helm_schema_core::ValueLiteral::Object(_),
+        ) => ConsumptionReadScope::Deep,
     }
 }
 

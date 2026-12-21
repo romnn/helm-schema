@@ -16,6 +16,18 @@ fn url_parse_pattern_matches_the_go_verdicts() {
     let (index, pattern) = strict_parser_operand_pattern(function_semantics("urlParse"), 1)
         .expect("urlParse pattern catalogued");
     sim_assert_eq!(have: index, want: 0, "urlParse subject is the first operand");
+    let helm_schema_core::ValuePattern::String {
+        pattern: ref source,
+    } = pattern
+    else {
+        panic!("urlParse grammar must be a string pattern");
+    };
+    let ecma = helm_schema_core::re2_to_ecma_pattern(source)
+        .expect("urlParse grammar must fit the portable Go/ECMA-262 dialect");
+    assert!(
+        helm_schema_core::compiled_regex(&ecma).is_some(),
+        "urlParse ECMA pattern must compile"
+    );
 
     for (candidate, accepted) in [
         ("", true),

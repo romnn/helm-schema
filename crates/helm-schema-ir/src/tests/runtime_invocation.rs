@@ -299,13 +299,15 @@ fn unresolved_go_string_bytes_keep_type_without_inventing_content() {
     }
 }
 
-/// Symbolic versions keep S1's string consumption without guessing a version range.
+/// Symbolic versions keep their string and semver parser consumptions without guessing a version range.
 #[test]
 fn symbolic_semver_uses_the_canonical_string_consumption() {
     use crate::value::ConsumptionDomain;
     use helm_schema_core::FailValueRequirement;
     use std::collections::BTreeSet;
+    use std::sync::Arc;
 
+    let semver_pattern = Arc::new(helm_schema_ast::semver_version_pattern().clone());
     for constraint in [">1.2", "<=1.2", "~0.0.0"] {
         let source = format!(
             "{{{{ if .Values.enabled }}}}{{{{ $_ := semverCompare {constraint:?} .Values.version }}}}{{{{ end }}}}"
@@ -320,10 +322,16 @@ fn symbolic_semver_uses_the_canonical_string_consumption() {
             .collect::<BTreeSet<_>>();
         sim_assert_eq!(
             have: domains,
-            want: BTreeSet::from([ConsumptionDomain::Known {
-                preimage: FailValueRequirement::SchemaTypeEvenNull("string".to_owned()),
-                requires_presence: true,
-            }]),
+            want: BTreeSet::from([
+                ConsumptionDomain::Known {
+                    preimage: FailValueRequirement::SchemaTypeEvenNull("string".to_owned()),
+                    requires_presence: true,
+                },
+                ConsumptionDomain::Known {
+                    preimage: FailValueRequirement::MatchesValue(Arc::clone(&semver_pattern)),
+                    requires_presence: true,
+                },
+            ]),
             "constraint={constraint}"
         );
     }

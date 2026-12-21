@@ -10,7 +10,9 @@ use crate::function_semantics::{function_semantics, strict_collection_item_patte
 fn ip_item_pattern_is_the_parse_ip_language() {
     let pattern = strict_collection_item_pattern(function_semantics("genSignedCert"), 1)
         .expect("ip item pattern catalogued");
-    let regex = regex::Regex::new(pattern).expect("valid regex");
+    let ecma = helm_schema_core::re2_to_ecma_pattern(pattern)
+        .expect("ip item pattern must fit the portable Go/ECMA-262 dialect");
+    let regex = regex::Regex::new(&ecma).expect("valid regex");
 
     let accepted = [
         // IPv4 without leading zeros.
