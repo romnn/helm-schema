@@ -399,6 +399,15 @@ fn build_skeleton(
     Ok(Skeleton { text, segments })
 }
 
+/// Failure while recovering YAML ownership, with go-yaml's 1-based error line when known.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OwnershipError {
+    /// Why ownership could not be recovered.
+    pub uncertainty: LayoutUncertainty,
+    /// Displayed 1-based line number from go-yaml, when the reader reported one.
+    pub line: Option<usize>,
+}
+
 /// Parses a skeleton and maps its structural nodes to pieces.
 ///
 /// Ownership describes these bytes only; callers must prove that substitutions preserve it.
@@ -417,6 +426,18 @@ pub fn skeleton_ownership(skeleton: Skeleton) -> Result<YamlOwnership, LayoutUnc
 /// Returns layout uncertainty when that document has parse errors or unsupported ownership.
 pub fn first_document_ownership(skeleton: Skeleton) -> Result<YamlOwnership, LayoutUncertainty> {
     ownership(skeleton, true)
+}
+
+/// Owns only the first document decoded from one Helm `SplitManifests` chunk, preserving
+/// go-yaml's 1-based diagnostic line when parsing fails.
+///
+/// # Errors
+///
+/// Returns [`OwnershipError`] with the layout uncertainty and go-yaml's error line when known.
+pub fn first_document_ownership_with_error_line(
+    skeleton: Skeleton,
+) -> Result<YamlOwnership, OwnershipError> {
+    ownership_with_error(skeleton, true)
 }
 
 /// Returns the first implicit block opener delivered before the input runs out.
@@ -515,8 +536,21 @@ impl Drop for OwnershipScratchGuard {
 ///
 /// `first_only` reads what Helm reads of one `SplitManifests` chunk: the first document.
 /// Otherwise each later document is read by a fresh reader from the previous document's end.
-#[tracing::instrument(skip_all)]
 fn ownership(skeleton: Skeleton, first_only: bool) -> Result<YamlOwnership, LayoutUncertainty> {
+    ownership_with_error(skeleton, first_only).map_err(|err| err.uncertainty)
+}
+
+/// Reads a skeleton with Helm's pinned go-yaml reader and maps its nodes to pieces, preserving
+/// go-yaml's 1-based error line on parse failure.
+#[tracing::instrument(skip_all)]
+fn ownership_with_error(
+    skeleton: Skeleton,
+    first_only: bool,
+) -> Result<YamlOwnership, OwnershipError> {
+    let no_line = |uncertainty| OwnershipError {
+        uncertainty,
+        line: None,
+    };
     // Reader marks count characters; ASCII text needs no table to turn them into bytes.
     let offsets: Vec<usize> = if skeleton.text.is_ascii() {
         Vec::new()
@@ -553,12 +587,14 @@ fn ownership(skeleton: Skeleton, first_only: bool) -> Result<YamlOwnership, Layo
         scratch.events.clear();
         read_first_document(rest, has_comments, &mut scratch.tokens, &mut scratch.events)?;
         let at = |mark: Mark| byte(base + mark.index);
-        let Some(end) = tree.document(
-            (&scratch.tokens, &scratch.events),
-            &at,
-            &skeleton.text,
-            has_comments,
-        )?
+        let Some(end) = tree
+            .document(
+                (&scratch.tokens, &scratch.events),
+                &at,
+                &skeleton.text,
+                has_comments,
+            )
+            .map_err(no_line)?
         else {
             break;
         };
@@ -571,9 +607,9 @@ fn ownership(skeleton: Skeleton, first_only: bool) -> Result<YamlOwnership, Layo
     let mut blocks = Vec::new();
     let flatten_result = tree.flatten(&skeleton, &mut nodes, &mut blocks, scratch);
     scratch.drafts = tree.drafts;
-    flatten_result?;
+    flatten_result.map_err(no_line)?;
     if may_form_merge_key(&nodes, &skeleton) {
-        return Err(LayoutUncertainty::MergeKey);
+        return Err(no_line(LayoutUncertainty::MergeKey));
     }
     Ok(YamlOwnership {
         skeleton,
@@ -663,7 +699,7 @@ fn read_first_document(
     collect_other_tokens: bool,
     tokens: &mut Vec<SlimToken>,
     events: &mut Vec<SlimEvent>,
-) -> Result<(), LayoutUncertainty> {
+) -> Result<(), OwnershipError> {
     let mut reader = Reader::syntax_only();
     let mut observe = |syntax: Syntax<'_>| {
         match syntax {
@@ -733,12 +769,14 @@ fn read_first_document(
         }
         Ok(())
     };
+    let parse_error = |err: helm_schema_goyaml::Error| OwnershipError {
+        uncertainty: LayoutUncertainty::Parse,
+        line: (err.line() > 0).then_some(err.line()),
+    };
     reader
         .push_str_syntax(text, &mut observe)
-        .map_err(|_| LayoutUncertainty::Parse)?;
-    reader
-        .finish_syntax(&mut observe)
-        .map_err(|_| LayoutUncertainty::Parse)?;
+        .map_err(parse_error)?;
+    reader.finish_syntax(&mut observe).map_err(parse_error)?;
     Ok(())
 }
 

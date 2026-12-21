@@ -44,6 +44,7 @@ mod dump;
 mod helm_yaml;
 mod lines;
 mod literal;
+mod neutral;
 mod parse;
 mod rendered;
 mod yaml;
@@ -63,16 +64,18 @@ pub use helm_yaml::{
     helm_yaml_document, helm_yaml_documents, helm_yaml_key, helm_yaml_mapping_key,
     transport_documents,
 };
+pub use neutral::{ManifestChunk, neutral, neutral_group_parent, neutral_manifest};
 pub use rendered::{
     BodyLayout, BranchChoice, HoleShape, HoleShapes, LayoutUncertainty, MAX_LAYOUT_STATES,
     Occurrence, PieceId, RenderedArm, RenderedBody, RenderedPiece, TextTrim, UnknownShapes,
     render_body, trim_text_span,
 };
 pub use yaml::{
-    ArmLayout, BlockHeader, BlockScalarOwnership, Chomping, MAX_SKELETON_BYTES, ScalarStyle,
-    Skeleton, SkeletonSegment, YamlNode, YamlNodeKind, YamlOwnership, arm_layout, arm_skeleton,
-    decoded_yaml_value, first_document_ownership, manifest_chunk_rejected,
-    manifest_chunk_rejection, parse_yaml, skeleton_ownership, yaml_block_start,
+    ArmLayout, BlockHeader, BlockScalarOwnership, Chomping, MAX_SKELETON_BYTES, OwnershipError,
+    ScalarStyle, Skeleton, SkeletonSegment, YamlNode, YamlNodeKind, YamlOwnership, arm_layout,
+    arm_skeleton, decoded_yaml_value, first_document_ownership,
+    first_document_ownership_with_error_line, manifest_chunk_rejected, manifest_chunk_rejection,
+    parse_yaml, skeleton_ownership, yaml_block_start,
 };
 pub use yaml_dialect::{DialectDivergence, YAML_1_1_BOOLEANS, plain_scalar_divergence};
 pub use yaml_scan::{parse_yaml_key, structural_mapping_colon, unquote_yaml_scalar};

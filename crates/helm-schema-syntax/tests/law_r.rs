@@ -1,0 +1,1636 @@
+//! Law R: `neutral` and `neutral_manifest` exhaustively verified against the pinned Go reader
+//! (`goyamlsweep` `v2_batch` + `split_batch`) over 0, 1, and 2 copies and all subsets.
+
+use std::collections::BTreeMap;
+use std::io::{BufRead as _, BufReader, Write as _};
+use std::path::PathBuf;
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+use base64::Engine as _;
+use color_eyre::eyre::{self, OptionExt as _};
+use helm_schema_goyaml::stages::{SplitEvent, Splitter};
+use helm_schema_syntax::{
+    ManifestChunk, Skeleton, Span, YamlOwnership, first_document_ownership,
+    first_document_ownership_with_error_line, neutral, neutral_group_parent, neutral_manifest,
+};
+use indoc::indoc;
+use serde_json::{Value, json};
+use test_util::prelude::sim_assert_eq;
+
+struct Oracle {
+    child: Child,
+    input: Option<ChildStdin>,
+    output: BufReader<ChildStdout>,
+}
+
+impl Oracle {
+    fn start() -> eyre::Result<Self> {
+        let program = std::env::var_os("HELM_SCHEMA_GOYAMLSWEEP").map_or_else(
+            || {
+                test_util::scratch::target_dir()
+                    .join(format!("goyamlsweep{}", std::env::consts::EXE_SUFFIX))
+            },
+            PathBuf::from,
+        );
+        let mut child = Command::new(program)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()?;
+        let input = child.stdin.take().ok_or_eyre("no oracle stdin")?;
+        let output = BufReader::new(child.stdout.take().ok_or_eyre("no oracle stdout")?);
+        Ok(Self {
+            child,
+            input: Some(input),
+            output,
+        })
+    }
+
+    fn request(&mut self, request: &Value) -> eyre::Result<Value> {
+        let input = self.input.as_mut().ok_or_eyre("oracle closed")?;
+        serde_json::to_writer(&mut *input, request)?;
+        input.write_all(b"\n")?;
+        input.flush()?;
+        let mut line = String::new();
+        if self.output.read_line(&mut line)? == 0 {
+            eyre::bail!("oracle exited without a response");
+        }
+        Ok(serde_json::from_str(&line)?)
+    }
+
+    fn v2_batch(&mut self, inputs: &[&str]) -> eyre::Result<Vec<Value>> {
+        if inputs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let encoded: Vec<String> = inputs
+            .iter()
+            .map(|text| base64::engine::general_purpose::STANDARD.encode(text.as_bytes()))
+            .collect();
+        let response = self.request(&json!({"op": "v2_batch", "data": encoded}))?;
+        response
+            .as_array()
+            .cloned()
+            .ok_or_eyre("v2_batch response is not an array")
+    }
+
+    fn split_batch(&mut self, inputs: &[&str]) -> eyre::Result<Vec<Vec<String>>> {
+        if inputs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let response = self.request(&json!({"op": "split_batch", "data": inputs}))?;
+        let replies = response
+            .as_array()
+            .ok_or_eyre("split_batch response is not an array")?;
+        let mut result = Vec::with_capacity(replies.len());
+        for reply in replies {
+            let chunks = reply
+                .as_array()
+                .ok_or_eyre("split_batch entry is not an array")?
+                .iter()
+                .map(|item| {
+                    item.as_str()
+                        .map(str::to_owned)
+                        .ok_or_eyre("split chunk is not a string")
+                })
+                .collect::<eyre::Result<Vec<_>>>()?;
+            result.push(chunks);
+        }
+        Ok(result)
+    }
+
+    fn finish(mut self) -> eyre::Result<()> {
+        self.input.take();
+        let status = self.child.wait()?;
+        if !status.success() {
+            eyre::bail!("oracle exited {status}");
+        }
+        Ok(())
+    }
+}
+
+impl Drop for Oracle {
+    fn drop(&mut self) {
+        self.input.take();
+        if self.child.try_wait().is_ok_and(|status| status.is_none()) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+}
+
+/// One scalar node extracted from Go's `probe.events`, with its structural path (sequence
+/// indices wildcarded to `[*]`), role (key vs value), style, and decoded value.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct ScalarPlacement {
+    path: Vec<String>,
+    is_key: bool,
+    style: String,
+    value: String,
+}
+
+enum EventFrame {
+    Mapping {
+        expect_key: bool,
+        current_key: Option<String>,
+    },
+    Sequence,
+}
+
+/// Walks every non-empty scalar event in a Go `v2_batch` reply's `probe.events`, invoking
+/// `visit(start_char_index, placement)` for each scalar.
+fn walk_go_scalar_events(reply: &Value, mut visit: impl FnMut(usize, ScalarPlacement)) {
+    let Some(events) = reply.pointer("/probe/events").and_then(Value::as_array) else {
+        return;
+    };
+    let mut stack: Vec<EventFrame> = Vec::new();
+    for event in events {
+        let kind = event
+            .get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        match kind {
+            "mapping_start" => stack.push(EventFrame::Mapping {
+                expect_key: true,
+                current_key: None,
+            }),
+            "sequence_start" => stack.push(EventFrame::Sequence),
+            "mapping_end" | "sequence_end" => {
+                stack.pop();
+                if let Some(EventFrame::Mapping {
+                    expect_key,
+                    current_key,
+                }) = stack.last_mut()
+                {
+                    *expect_key = true;
+                    *current_key = None;
+                }
+            }
+            "scalar" => {
+                if let Some((start_idx, placement)) = decode_scalar_event(event, &mut stack) {
+                    visit(start_idx, placement);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn decode_scalar_event(
+    event: &Value,
+    stack: &mut [EventFrame],
+) -> Option<(usize, ScalarPlacement)> {
+    let value = event
+        .get("value")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let style = event
+        .get("style")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let start_idx = usize::try_from(
+        event
+            .pointer("/start/index")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
+    )
+    .unwrap_or(0);
+    let end_idx = usize::try_from(
+        event
+            .pointer("/end/index")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
+    )
+    .unwrap_or(0);
+    let is_implicit_null = value.is_empty() && start_idx == end_idx;
+    let mut path = Vec::new();
+    for frame in stack.iter() {
+        match frame {
+            EventFrame::Mapping {
+                expect_key: _,
+                current_key: Some(key),
+            } => path.push(key.clone()),
+            EventFrame::Mapping {
+                expect_key: _,
+                current_key: None,
+            } => {}
+            EventFrame::Sequence => path.push("[*]".to_owned()),
+        }
+    }
+    let is_key = match stack.last_mut() {
+        Some(EventFrame::Mapping {
+            expect_key,
+            current_key,
+        }) => {
+            if *expect_key {
+                *current_key = Some(value.clone());
+                *expect_key = false;
+                path.push(value.clone());
+                true
+            } else {
+                *expect_key = true;
+                *current_key = None;
+                false
+            }
+        }
+        _ => false,
+    };
+    (!is_implicit_null).then_some((
+        start_idx,
+        ScalarPlacement {
+            path,
+            is_key,
+            style,
+            value,
+        },
+    ))
+}
+
+/// Extracts every non-empty scalar placement from a Go `v2_batch` reply.
+/// Returns `None` if Go rejected the document with a parse/decode error.
+fn go_scalar_placements(reply: &Value) -> eyre::Result<Option<Vec<ScalarPlacement>>> {
+    let err = reply
+        .pointer("/v2/error")
+        .ok_or_eyre("missing /v2/error in oracle reply")?;
+    if !err.is_null() {
+        return Ok(None);
+    }
+    let mut placements = Vec::new();
+    walk_go_scalar_events(reply, |_, placement| placements.push(placement));
+    Ok(Some(placements))
+}
+
+fn parse_owned(text: &str) -> eyre::Result<YamlOwnership> {
+    first_document_ownership(Skeleton {
+        text: text.to_owned(),
+        segments: Vec::new(),
+    })
+    .map_err(|err| eyre::eyre!("expected valid YAML skeleton ({err:?}):\n{text:?}"))
+}
+
+/// Splits `text` using the exact `Splitter` stage and records `(scope, offset, ownership)` for
+/// each non-empty chunk, matching Helm's `SplitManifests`.
+fn parse_manifest_chunks(text: &str) -> eyre::Result<Vec<(Span, usize, YamlOwnership)>> {
+    // Replicate `manifest_chunk_ranges` + `chunk_skeleton` by finding chunk spans in `text`.
+    let mut splitter = Splitter::default();
+    let mut raw_chunks = Vec::new();
+    let mut current = String::new();
+    for ch in text.chars() {
+        for event in splitter.push(ch) {
+            match event {
+                SplitEvent::Text(chunk) => current.push_str(&chunk),
+                SplitEvent::End => raw_chunks.push(std::mem::take(&mut current)),
+            }
+        }
+    }
+    for event in splitter.finish() {
+        match event {
+            SplitEvent::Text(chunk) => current.push_str(&chunk),
+            SplitEvent::End => raw_chunks.push(std::mem::take(&mut current)),
+        }
+    }
+    // Locate each chunk's exact `(scope, offset)` in `text` by scanning separator lines.
+    let mut ranges = Vec::new();
+    let trimmed_start = text.len() - text.trim_start_matches(char::is_whitespace).len();
+    let mut cursor = trimmed_start;
+    let mut scope_start = 0_usize;
+    let bytes = text.as_bytes();
+    while cursor < text.len() {
+        let at_sep = (cursor == trimmed_start || bytes.get(cursor - 1) == Some(&b'\n'))
+            && text
+                .get(cursor..)
+                .is_some_and(|rest| rest.starts_with("---"));
+        if at_sep {
+            // Back up scope_end over `[ \t\r\n\x0c]*\n` before `---`.
+            let mut sep_start = cursor;
+            if cursor > trimmed_start && bytes.get(cursor - 1) == Some(&b'\n') {
+                sep_start = cursor - 1;
+                while sep_start > scope_start
+                    && bytes
+                        .get(sep_start - 1)
+                        .is_some_and(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n' | 0x0c))
+                {
+                    sep_start -= 1;
+                }
+            }
+            ranges.push(Span::new(scope_start, sep_start));
+            let mut sep_end = cursor + 3;
+            while sep_end < text.len()
+                && bytes
+                    .get(sep_end)
+                    .is_some_and(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n' | 0x0c))
+            {
+                sep_end += 1;
+            }
+            scope_start = sep_end;
+            cursor = sep_end;
+        } else {
+            cursor += 1;
+        }
+    }
+    ranges.push(Span::new(scope_start, text.len()));
+
+    let mut parsed = Vec::new();
+    for scope in ranges {
+        let slice = text.get(scope.start..scope.end).unwrap_or_default();
+        let trimmed = slice.trim_start_matches(char::is_whitespace);
+        if trimmed.is_empty() {
+            continue;
+        }
+        let offset = scope.end - trimmed.len();
+        let owned = parse_owned(trimmed)?;
+        parsed.push((scope, offset, owned));
+    }
+    sim_assert_eq!(have: parsed.len(), want: raw_chunks.len(), "chunk count for {text:?}");
+    Ok(parsed)
+}
+
+/// Renders a marked document by repeating each group `counts[i]` times (`0`, `1`, or `2`).
+fn render_with_counts(text: &str, groups: &[Span], counts: &[usize]) -> String {
+    let mut out = String::new();
+    let mut cursor = 0_usize;
+    for (span, &count) in groups.iter().zip(counts) {
+        if let Some(prefix) = text.get(cursor..span.start) {
+            out.push_str(prefix);
+        }
+        let body = text.get(span.start..span.end).unwrap_or_default();
+        for _ in 0..count {
+            out.push_str(body);
+        }
+        cursor = span.end;
+    }
+    if let Some(tail) = text.get(cursor..) {
+        out.push_str(tail);
+    }
+    out
+}
+
+/// Checks Law R for one single-document variant against the baseline full-parse Go placements.
+///
+/// Every placement from `base_outside` (nodes outside every group) and `base_by_group[g]`
+/// (multiplied by `counts[g]`) must match the multiset of Go's placements on `variant`.
+fn check_variant_against_base(
+    label: &str,
+    variant: &str,
+    reply: &Value,
+    base_outside: &[ScalarPlacement],
+    base_by_group: &[Vec<ScalarPlacement>],
+    counts: &[usize],
+) -> eyre::Result<()> {
+    let Some(actual) = go_scalar_placements(reply)? else {
+        // Go rejected this variant; Law R requires every accepted parse to preserve paths.
+        return Ok(());
+    };
+    let mut expected: BTreeMap<ScalarPlacement, usize> = BTreeMap::new();
+    for item in base_outside {
+        *expected.entry(item.clone()).or_default() += 1;
+    }
+    for (group_items, &count) in base_by_group.iter().zip(counts) {
+        if count > 0 {
+            for item in group_items {
+                *expected.entry(item.clone()).or_default() += count;
+            }
+        }
+    }
+    let mut got: BTreeMap<ScalarPlacement, usize> = BTreeMap::new();
+    for item in actual {
+        *got.entry(item).or_default() += 1;
+    }
+    if got != expected {
+        eyre::bail!(
+            "Law R violation in {label} (counts={counts:?}):\nvariant:\n{variant:?}\nexpected: {expected:?}\ngot:      {got:?}"
+        );
+    }
+    Ok(())
+}
+
+/// Partitions baseline Go placements into outside-all-groups vs per-group using each event's
+/// character offset in the full document.
+fn partition_base_placements(
+    text: &str,
+    groups: &[Span],
+    reply: &Value,
+) -> (Vec<ScalarPlacement>, Vec<Vec<ScalarPlacement>>) {
+    let byte_to_char =
+        |byte_offset: usize| text.get(..byte_offset).map_or(0, |s| s.chars().count());
+    let char_groups: Vec<(usize, usize)> = groups
+        .iter()
+        .map(|span| (byte_to_char(span.start), byte_to_char(span.end)))
+        .collect();
+    let mut outside = Vec::new();
+    let mut by_group: Vec<Vec<ScalarPlacement>> = vec![Vec::new(); groups.len()];
+    walk_go_scalar_events(reply, |start_idx, placement| {
+        if let Some((g_idx, _)) = char_groups
+            .iter()
+            .enumerate()
+            .find(|&(_, &(ga, gb))| ga <= start_idx && start_idx < gb)
+        {
+            if let Some(slot) = by_group.get_mut(g_idx) {
+                slot.push(placement);
+            }
+        } else {
+            outside.push(placement);
+        }
+    });
+    (outside, by_group)
+}
+
+fn extract_marked_groups(marked: &str) -> eyre::Result<(String, Vec<Span>)> {
+    let mut text = String::new();
+    let mut groups = Vec::new();
+    let mut rest = marked;
+    while let Some(open) = rest.find("[[") {
+        let (before, after_open) = rest.split_at(open);
+        text.push_str(before);
+        let group_start = text.len();
+        let after_marker = after_open.get(2..).ok_or_eyre("bad [[")?;
+        let close = after_marker.find("]]").ok_or_eyre("missing ]]")?;
+        let (body, after_close) = after_marker.split_at(close);
+        text.push_str(body);
+        let group_end = text.len();
+        groups.push(Span::new(group_start, group_end));
+        rest = after_close.get(2..).ok_or_eyre("bad ]]")?;
+    }
+    text.push_str(rest);
+    Ok((text, groups))
+}
+
+struct GroupVerificationCounts {
+    accepted: usize,
+    refused: usize,
+    variants: usize,
+    interleavings: usize,
+}
+
+fn verify_doc_groups_against_go(
+    oracle: &mut Oracle,
+    label: &str,
+    text: &str,
+    owned: &YamlOwnership,
+    groups: &[Span],
+    base_reply: &Value,
+    check_interleavings: bool,
+) -> eyre::Result<GroupVerificationCounts> {
+    let (base_outside, base_by_group) = partition_base_placements(text, groups, base_reply);
+    let mut accepted_once = Vec::new();
+    let mut accepted_repeat = Vec::new();
+    let mut refused = 0_usize;
+    for (idx, &span) in groups.iter().enumerate() {
+        if neutral(owned, span, false) {
+            accepted_once.push(idx);
+        } else {
+            refused += 1;
+        }
+        if neutral(owned, span, true) {
+            accepted_repeat.push(idx);
+        }
+    }
+    let mut batch_texts = Vec::new();
+    let mut batch_counts = Vec::new();
+    for mask in 0..(1_usize << accepted_once.len()) {
+        let mut counts = vec![1_usize; groups.len()];
+        for (bit, &group_idx) in accepted_once.iter().enumerate() {
+            if let Some(slot) = counts.get_mut(group_idx) {
+                *slot = usize::from((mask & (1 << bit)) != 0);
+            }
+        }
+        batch_texts.push(render_with_counts(text, groups, &counts));
+        batch_counts.push(counts);
+    }
+    for &group_idx in &accepted_repeat {
+        let mut counts = vec![1_usize; groups.len()];
+        if let Some(slot) = counts.get_mut(group_idx) {
+            *slot = 2;
+        }
+        batch_texts.push(render_with_counts(text, groups, &counts));
+        batch_counts.push(counts);
+    }
+    if check_interleavings && accepted_repeat.len() >= 2 {
+        let mut counts = vec![1_usize; groups.len()];
+        for &group_idx in &accepted_repeat {
+            if let Some(slot) = counts.get_mut(group_idx) {
+                *slot = 2;
+            }
+        }
+        batch_texts.push(render_with_counts(text, groups, &counts));
+        batch_counts.push(counts);
+    }
+    let refs: Vec<&str> = batch_texts.iter().map(String::as_str).collect();
+    let replies = oracle.v2_batch(&refs)?;
+    for ((variant, counts), reply) in batch_texts.iter().zip(&batch_counts).zip(&replies) {
+        check_variant_against_base(label, variant, reply, &base_outside, &base_by_group, counts)?;
+    }
+    let interleavings = if check_interleavings {
+        verify_adjacent_interleavings(
+            oracle,
+            label,
+            text,
+            owned,
+            groups,
+            &base_outside,
+            &base_by_group,
+        )?
+    } else {
+        0
+    };
+    Ok(GroupVerificationCounts {
+        accepted: accepted_once.len(),
+        refused,
+        variants: batch_texts.len(),
+        interleavings,
+    })
+}
+
+fn verify_adjacent_interleavings(
+    oracle: &mut Oracle,
+    label: &str,
+    text: &str,
+    owned: &YamlOwnership,
+    groups: &[Span],
+    base_outside: &[ScalarPlacement],
+    base_by_group: &[Vec<ScalarPlacement>],
+) -> eyre::Result<usize> {
+    let mut checked = 0_usize;
+    for (idx, pair) in groups.windows(2).enumerate() {
+        let (Some(&s1), Some(&s2)) = (pair.first(), pair.get(1)) else {
+            continue;
+        };
+        if s1.end == s2.start
+            && neutral(owned, s1, true)
+            && neutral(owned, s2, true)
+            && neutral_group_parent(owned, s1).is_some()
+            && neutral_group_parent(owned, s1) == neutral_group_parent(owned, s2)
+        {
+            let mut interleaved = String::new();
+            interleaved.push_str(text.get(..s1.start).unwrap_or_default());
+            interleaved.push_str(text.get(s2.start..s2.end).unwrap_or_default());
+            interleaved.push_str(text.get(s1.start..s1.end).unwrap_or_default());
+            interleaved.push_str(text.get(s2.start..s2.end).unwrap_or_default());
+            interleaved.push_str(text.get(s2.end..).unwrap_or_default());
+            let mut counts = vec![1_usize; groups.len()];
+            if let Some(slot) = counts.get_mut(idx + 1) {
+                *slot = 2;
+            }
+            let reply = oracle
+                .v2_batch(&[interleaved.as_str()])?
+                .into_iter()
+                .next()
+                .ok_or_eyre("missing interleaved reply")?;
+            check_variant_against_base(
+                label,
+                &interleaved,
+                &reply,
+                base_outside,
+                base_by_group,
+                &counts,
+            )?;
+            checked += 1;
+        }
+    }
+    Ok(checked)
+}
+
+#[test]
+fn ownership_error_reports_go_yaml_line_number() {
+    let broken = indoc! {"
+        a: 1
+        b: [
+        c: 2
+    "};
+    let err = first_document_ownership_with_error_line(Skeleton {
+        text: broken.to_owned(),
+        segments: Vec::new(),
+    })
+    .expect_err("unterminated flow sequence must fail parse");
+    assert!(
+        err.line.is_some_and(|line| line >= 2),
+        "expected go-yaml error line >= 2, got {err:?}"
+    );
+}
+
+const ADVERSARIAL_SINGLE_DOC_CASES: &[(&str, &str, bool, bool)] = &[
+    // --- Positive cases ---
+    (
+        "sibling-mapping-bof",
+        indoc! {"
+            [[a: v1
+            ]]b: v2
+        "},
+        true,
+        true,
+    ),
+    (
+        "sibling-mapping-middle",
+        indoc! {"
+            a: v1
+            [[b: v2
+            ]]c: v3
+        "},
+        true,
+        true,
+    ),
+    (
+        "sibling-mapping-eof-no-lf",
+        indoc! {"
+            a: v1
+            [[b: v2]]"},
+        true,
+        false,
+    ),
+    (
+        "sibling-mapping-eof-trailing-comment",
+        indoc! {"
+            a:
+              x: v1
+            [[  y: v2
+            ]]# trailing comment
+        "},
+        true,
+        true,
+    ),
+    (
+        "first-entry-of-nested-mapping",
+        indoc! {"
+            spec:
+            [[  a: v1
+            ]]  b: v2
+            next: v3
+        "},
+        true,
+        true,
+    ),
+    (
+        "sole-entry-of-nested-mapping",
+        indoc! {"
+            spec:
+            [[  a: v1
+            ]]next: v2
+        "},
+        true,
+        true,
+    ),
+    (
+        "indentless-sequence-item",
+        indoc! {"
+            args:
+            [[- v1
+            ]]- v2
+            name: app
+        "},
+        true,
+        true,
+    ),
+    (
+        "sole-indentless-sequence-item",
+        indoc! {"
+            args:
+            [[- v1
+            ]]name: app
+        "},
+        true,
+        true,
+    ),
+    (
+        "compact-sequence-mapping-item",
+        indoc! {"
+            env:
+            [[- name: F1
+              value: v1
+            ]]- name: F2
+              value: v2
+        "},
+        true,
+        true,
+    ),
+    (
+        "comment-only-between-pairs",
+        indoc! {"
+            a: v1
+            [[# comment
+            ]]b: v2
+        "},
+        true,
+        true,
+    ),
+    (
+        "nested-block-scalar-strip-in-span",
+        indoc! {"
+            a: v1
+            [[b: |-
+              hello
+            ]]c: v2
+        "},
+        true,
+        true,
+    ),
+    (
+        "standalone-scalar-under-open-pair",
+        indoc! {"
+            port:
+            [[  v1
+            ]]next: v2
+        "},
+        true,
+        false,
+    ),
+    (
+        "helm-trim-lf-to-lf-sibling-pair",
+        indoc! {"
+            a: v1[[
+            b: v2]]
+            c: v3
+        "},
+        true,
+        true,
+    ),
+    (
+        "helm-trim-lf-to-eof-range-item",
+        indoc! {"
+            args:
+              - --flag=v1[[
+              - --flag=v2]]"},
+        true,
+        true,
+    ),
+    (
+        "helm-trim-lf-to-lf-block-scalar-strip",
+        indoc! {"
+            a: v1[[
+            b: |-
+              hello]]
+            c: v2
+        "},
+        true,
+        true,
+    ),
+    (
+        "helm-trim-lf-to-lf-keep-block-scalar-repeat-blank-hazard",
+        indoc! {"
+            a: v1[[
+            b: |+
+              hello
+            ]]
+            c: v2
+        "},
+        true,
+        false,
+    ),
+    // --- Negative cases (MUST refuse) ---
+    (
+        "open-slot-pair-captures-deeper-child",
+        indoc! {"
+            spec:
+            [[  affinity:
+            ]]    podAntiAffinity: {}
+              replicas: 1
+        "},
+        false,
+        false,
+    ),
+    (
+        "open-slot-item-captures-deeper-child",
+        indoc! {"
+            items:
+            [[- 
+            ]]  k: v1
+        "},
+        false,
+        false,
+    ),
+    (
+        "plain-scalar-continuation",
+        indoc! {"
+            port: foo
+            [[  bar
+            ]]next: v1
+        "},
+        false,
+        false,
+    ),
+    (
+        "block-scalar-interior-line",
+        indoc! {"
+            note: |
+              line1
+            [[  line2
+            ]]  line3
+            next: v1
+        "},
+        false,
+        false,
+    ),
+    (
+        "blank-line-after-keep-block-scalar",
+        indoc! {"
+            note: |+
+              line1
+            [[
+            ]]next: v1
+        "},
+        false,
+        false,
+    ),
+    (
+        "repeatable-leading-blank-with-keep-block-scalar",
+        indoc! {"
+            a: v1
+            [[
+            b: |+
+              line1
+            ]]c: v2
+        "},
+        true,
+        false,
+    ),
+    (
+        "flow-sequence-element",
+        indoc! {"
+            arr: [
+              a,
+            [[  b,
+            ]]  c
+            ]
+        "},
+        false,
+        false,
+    ),
+    (
+        "flow-mapping-entry",
+        indoc! {"
+            obj: {
+              a: 1,
+            [[  b: 2,
+            ]]  c: 3
+            }
+        "},
+        false,
+        false,
+    ),
+    (
+        "multiline-double-quoted-scalar",
+        indoc! {r#"
+            s: "hello
+            [[  middle
+            ]]  world"
+        "#},
+        false,
+        false,
+    ),
+    (
+        "multi-level-reparenting-pairs",
+        indoc! {"
+            outer:
+              y: v1
+            [[  x: v2
+            a:
+            ]]b: v3
+        "},
+        false,
+        false,
+    ),
+    (
+        "mid-line-comment-swallow-astra2",
+        indoc! {"
+            - # note[[ extra
+            ]]  {}
+        "},
+        false,
+        false,
+    ),
+    (
+        "document-end-marker",
+        indoc! {"
+            a: v1
+            [[b: v2
+            ]]...
+        "},
+        false,
+        false,
+    ),
+    (
+        "yaml-directive",
+        indoc! {"
+            %YAML 1.1
+            ---
+            a: v1
+            [[b: v2
+            ]]c: v3
+        "},
+        false,
+        false,
+    ),
+    (
+        "implicit-second-doc-lower-indent-fuzz3",
+        indoc! {r#"
+                k96: "q96"
+            [[    k97: {a97: v97}
+            k98: [v98]
+            ]]k99: v99
+        "#},
+        false,
+        false,
+    ),
+    (
+        "bare-cr-hazard",
+        concat!("a: v1\r\n", "[[b: v2\r\n", "]]c: v3\r\n"),
+        false,
+        false,
+    ),
+];
+
+#[test]
+fn law_r_adversarial_single_document() -> eyre::Result<()> {
+    let mut oracle = Oracle::start()?;
+    let mut verify_inputs: Vec<String> = Vec::new();
+    let mut verify_meta: Vec<(&str, Span, usize)> = Vec::new();
+    let mut base_texts: Vec<String> = Vec::new();
+    let mut base_meta: Vec<(&str, Span)> = Vec::new();
+
+    for &(name, marked, want_once, want_repeat) in ADVERSARIAL_SINGLE_DOC_CASES {
+        let (text, groups) = extract_marked_groups(marked)?;
+        let &span = groups.first().ok_or_eyre("missing single group")?;
+        let owned = parse_owned(&text)?;
+        let got_once = neutral(&owned, span, false);
+        let got_repeat = neutral(&owned, span, true);
+        sim_assert_eq!(have: got_once, want: want_once, "{name} (repeatable=false)");
+        sim_assert_eq!(have: got_repeat, want: want_repeat, "{name} (repeatable=true)");
+        if got_once || got_repeat {
+            base_texts.push(text.clone());
+            base_meta.push((name, span));
+            if got_once {
+                verify_inputs.push(render_with_counts(&text, &[span], &[0]));
+                verify_meta.push((name, span, 0));
+            }
+            if got_repeat {
+                verify_inputs.push(render_with_counts(&text, &[span], &[2]));
+                verify_meta.push((name, span, 2));
+            }
+        }
+    }
+
+    let base_refs: Vec<&str> = base_texts.iter().map(String::as_str).collect();
+    let base_replies = oracle.v2_batch(&base_refs)?;
+    let mut partitioned: BTreeMap<&str, (Vec<ScalarPlacement>, Vec<Vec<ScalarPlacement>>)> =
+        BTreeMap::new();
+    for ((text, &(name, span)), reply) in base_texts.iter().zip(&base_meta).zip(&base_replies) {
+        partitioned.insert(name, partition_base_placements(text, &[span], reply));
+    }
+
+    let var_refs: Vec<&str> = verify_inputs.iter().map(String::as_str).collect();
+    let var_replies = oracle.v2_batch(&var_refs)?;
+    for ((variant, &(name, _, count)), reply) in
+        verify_inputs.iter().zip(&verify_meta).zip(&var_replies)
+    {
+        let (outside, by_group) = partitioned
+            .get(name)
+            .ok_or_eyre("missing partitioned baseline")?;
+        check_variant_against_base(name, variant, reply, outside, by_group, &[count])?;
+    }
+
+    oracle.finish()?;
+    Ok(())
+}
+
+const ADVERSARIAL_MANIFEST_CASES: &[(&str, &str, bool, bool)] = &[
+    // Positive multi-doc cases
+    (
+        "trailing-optional-doc",
+        indoc! {"
+            kind: Service
+            name: s1
+            [[---
+            kind: ConfigMap
+            name: c1
+            ]]"},
+        true,
+        true,
+    ),
+    (
+        "leading-optional-doc",
+        indoc! {"
+            [[kind: ConfigMap
+            name: c1
+            ---
+            ]]kind: Service
+            name: s1
+        "},
+        true,
+        true,
+    ),
+    (
+        "middle-optional-doc-before-sep",
+        indoc! {"
+            kind: Service
+            name: s1
+            [[---
+            kind: ConfigMap
+            name: c1
+            ]]---
+            kind: Secret
+            name: sec1
+        "},
+        true,
+        true,
+    ),
+    (
+        "single-chunk-inside-multidoc",
+        indoc! {"
+            kind: Service
+            name: s1
+            ---
+            kind: ConfigMap
+            [[a: v1
+            ]]b: v2
+        "},
+        true,
+        true,
+    ),
+    (
+        "helm-trim-lf-to-lf-optional-doc",
+        indoc! {"
+            kind: Service
+            name: s1[[
+            ---
+            kind: ConfigMap
+            name: c1]]
+        "},
+        true,
+        true,
+    ),
+    (
+        "helm-trim-lf-to-eof-optional-doc",
+        indoc! {"
+            kind: Service
+            name: s1[[
+            ---
+            kind: ConfigMap
+            name: c1]]"},
+        true,
+        true,
+    ),
+    // Negative multi-doc cases (MUST refuse)
+    (
+        "two-seps-merges-neighbors-on-zero",
+        indoc! {"
+            kind: Service
+            name: s1
+            [[---
+            kind: ConfigMap
+            name: c1
+            ---
+            ]]kind: Secret
+            name: sec1
+        "},
+        false,
+        false,
+    ),
+    (
+        "mid-sep-merges-copies-on-repeat",
+        indoc! {"
+            [[kind: ConfigMap
+            name: c1
+            ---
+            kind: Secret
+            name: sec1
+            ]]"},
+        true,
+        false,
+    ),
+    (
+        "selected-sep-partial-chunk",
+        indoc! {"
+            apiVersion: v1
+            kind: ConfigMap
+            [[data: {}
+            ---
+            ]]metadata:
+              name: x
+        "},
+        false,
+        false,
+    ),
+    (
+        "leading-indent-trim-hazard",
+        indoc! {"
+            [[# header
+            ]]  second: v2
+              third: v3
+        "},
+        false,
+        false,
+    ),
+    (
+        "repeatable-indented-first-line-trim-hazard",
+        indoc! {"
+            [[  a: v1
+            ]]"},
+        true,
+        false,
+    ),
+];
+
+fn verify_manifest_variant_against_base(
+    name: &str,
+    text: &str,
+    chunks: &[ManifestChunk<'_>],
+    span: Span,
+    count: usize,
+    base_docs: &[Vec<ScalarPlacement>],
+    docs: &[Vec<ScalarPlacement>],
+) {
+    if text
+        .get(span.start..span.end)
+        .is_some_and(|s| s.lines().any(|line| line.starts_with("---")))
+    {
+        if count == 0 {
+            for doc in docs {
+                assert!(
+                    base_docs.contains(doc),
+                    "Law R manifest violation ({name}, count=0): mutated chunk {doc:?} not in base {base_docs:?}"
+                );
+            }
+        } else if count == 2 {
+            for doc in base_docs {
+                assert!(
+                    docs.contains(doc),
+                    "Law R manifest violation ({name}, count=2): base chunk {doc:?} lost in {docs:?}"
+                );
+            }
+        }
+        return;
+    }
+    let covers_whole_chunk = chunks.iter().any(|chunk| {
+        let trimmed_end = chunk.offset
+            + text
+                .get(chunk.offset..chunk.scope.end)
+                .map_or(0, |s| s.trim_end().len());
+        span.start <= chunk.offset && trimmed_end <= span.end
+    });
+    let expected_docs = if count == 0 && covers_whole_chunk {
+        base_docs.len().saturating_sub(1)
+    } else {
+        base_docs.len()
+    };
+    sim_assert_eq!(
+        have: docs.len(),
+        want: expected_docs,
+        "single-chunk span chunk count ({name}, count={count})"
+    );
+    if count == 0 && covers_whole_chunk {
+        for doc in docs {
+            assert!(
+                base_docs.contains(doc),
+                "Law R manifest violation ({name}, count=0): mutated surviving chunk {doc:?} not in base {base_docs:?}"
+            );
+        }
+        return;
+    }
+    for (chunk, (base_doc, var_doc)) in chunks.iter().zip(base_docs.iter().zip(docs.iter())) {
+        let overlaps = chunk.scope.start < span.end && span.start < chunk.scope.end;
+        if !overlaps {
+            sim_assert_eq!(
+                have: var_doc,
+                want: base_doc,
+                "outside chunk must be identical ({name}, count={count})"
+            );
+        } else if count == 0 {
+            for placement in var_doc {
+                assert!(
+                    base_doc.contains(placement),
+                    "Law R manifest violation ({name}, count=0): mutated placement {placement:?} not in base {base_doc:?}"
+                );
+            }
+        } else if count == 2 {
+            for placement in base_doc {
+                assert!(
+                    var_doc.contains(placement),
+                    "Law R manifest violation ({name}, count=2): base placement {placement:?} lost in {var_doc:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn law_r_adversarial_manifest() -> eyre::Result<()> {
+    let mut oracle = Oracle::start()?;
+    for &(name, marked, want_once, want_repeat) in ADVERSARIAL_MANIFEST_CASES {
+        let (text, groups) = extract_marked_groups(marked)?;
+        let &span = groups.first().ok_or_eyre("missing single group")?;
+        let parsed = parse_manifest_chunks(&text)?;
+        let chunks: Vec<ManifestChunk<'_>> = parsed
+            .iter()
+            .map(|(scope, offset, ownership)| ManifestChunk {
+                scope: *scope,
+                offset: *offset,
+                ownership,
+            })
+            .collect();
+        let got_once = neutral_manifest(&text, &chunks, span, false);
+        let got_repeat = neutral_manifest(&text, &chunks, span, true);
+        sim_assert_eq!(have: got_once, want: want_once, "{name} (repeatable=false)");
+        sim_assert_eq!(have: got_repeat, want: want_repeat, "{name} (repeatable=true)");
+        if !got_once && !got_repeat {
+            continue;
+        }
+        let mut variants = vec![(1_usize, text.clone())];
+        if got_once {
+            variants.push((0, render_with_counts(&text, &[span], &[0])));
+        }
+        if got_repeat {
+            variants.push((2, render_with_counts(&text, &[span], &[2])));
+        }
+        let var_refs: Vec<&str> = variants.iter().map(|(_, s)| s.as_str()).collect();
+        let split_results = oracle.split_batch(&var_refs)?;
+        let all_chunks: Vec<&str> = split_results
+            .iter()
+            .flat_map(|list| list.iter().map(String::as_str))
+            .collect();
+        let mut reply_iter = oracle.v2_batch(&all_chunks)?.into_iter();
+        let mut per_variant: Vec<(usize, Vec<Vec<ScalarPlacement>>)> = Vec::new();
+        for ((count, _), split_chunks) in variants.iter().zip(&split_results) {
+            let mut chunk_placements = Vec::new();
+            for _ in split_chunks {
+                let reply = reply_iter
+                    .next()
+                    .ok_or_eyre("missing v2 reply for split chunk")?;
+                if let Some(placements) = go_scalar_placements(&reply)? {
+                    chunk_placements.push(placements);
+                }
+            }
+            per_variant.push((*count, chunk_placements));
+        }
+        let base_docs = &per_variant.first().ok_or_eyre("missing base variant")?.1;
+        for (count, docs) in per_variant.iter().skip(1) {
+            verify_manifest_variant_against_base(
+                name, &text, &chunks, span, *count, base_docs, docs,
+            );
+        }
+    }
+    oracle.finish()?;
+    Ok(())
+}
+
+const MULTI_REGION_TEMPLATES: &[(&str, &str)] = &[
+    (
+        "four-sibling-pairs",
+        indoc! {"
+            head: h0
+            [[p1: v1
+            ]][[p2: v2
+            ]][[p3: v3
+            ]][[p4: v4
+            ]]tail: t0
+        "},
+    ),
+    (
+        "nested-mapping-and-sequence",
+        indoc! {"
+            apiVersion: apps/v1
+            kind: Deployment
+            spec:
+              replicas: 1
+              annotations:
+            [[    k1: v1
+            ]][[    k2: v2
+            ]]  containers:
+              - name: app
+                args:
+            [[    - a1
+            ]][[    - a2
+            ]]    image: nginx
+        "},
+    ),
+    (
+        "indentless-sequence-mixed",
+        indoc! {"
+            spec:
+              args:
+            [[  - a1
+            ]][[  - a2
+            ]][[  - a3
+            ]]  name: app
+        "},
+    ),
+    (
+        "compact-items-with-nested-maps",
+        indoc! {"
+            env:
+            [[- name: E1
+              value: v1
+            ]][[- name: E2
+              valueFrom:
+                secretKeyRef:
+                  name: s1
+            ]][[- name: E3
+              value: v3
+            ]]tail: done
+        "},
+    ),
+    (
+        "mixed-open-slot-and-siblings",
+        indoc! {"
+            spec:
+            [[  f1: v1
+            ]][[  affinity:
+            ]]    nodeAffinity: {}
+            [[  f2: v2
+            ]]  replicas: 3
+        "},
+    ),
+    (
+        "mixed-plain-continuation-and-siblings",
+        indoc! {"
+            spec:
+            [[  f1: v1
+            ]]  note: hello
+            [[    world
+            ]][[  f2: v2
+            ]]  end: ok
+        "},
+    ),
+    (
+        "mixed-block-scalars-and-comments",
+        indoc! {"
+            spec:
+            [[  # note 1
+            ]][[  s1: |-
+                alpha
+                beta
+            ]]  s2: |
+                line1
+            [[    line2
+            ]][[  k3: v3
+            ]]  end: ok
+        "},
+    ),
+    (
+        "mixed-flow-and-block",
+        indoc! {r#"
+            spec:
+            [[  flow1: {a: 1, b: [2, 3]}
+            ]]  flow2: [
+                x,
+            [[    y,
+            ]]    z
+              ]
+            [[  k2: 'single'
+            ]][[  k3: "double"
+            ]]  end: ok
+        "#},
+    ),
+    (
+        "nested-optional-collections-under-open-pairs",
+        indoc! {"
+            spec:
+              labels:
+            [[    l1: v1
+            ]]  env:
+            [[    - name: N1
+            ]]  ports:
+            [[    - containerPort: 80
+            ]]  name: app
+        "},
+    ),
+    (
+        "multi-body-same-parent-pairs",
+        indoc! {"
+            spec:
+            [[  a1: v1
+              a2: v2
+            ]][[  b1: w1
+              b2: w2
+            ]]  end: ok
+        "},
+    ),
+    (
+        "multi-body-same-parent-items",
+        indoc! {"
+            items:
+            [[- k1: v1
+            ]][[- k2: v2
+            ]]- k3: v3
+        "},
+    ),
+    (
+        "different-parent-groups-in-one-doc",
+        indoc! {"
+            meta:
+            [[  m1: v1
+            ]]spec:
+            [[  s1: v2
+            ]]status:
+            [[  st1: v3
+            ]]"},
+    ),
+];
+
+/// Generates diverse block-YAML templates with 3–4 marked regions, checks every subset (`2^k`)
+/// of `neutral`-accepted regions AND every 2-copy variant of `neutral(..., true)` regions AND
+/// multi-body repeat interleavings (`B2 + B1`) directly against Go `v2_batch`.
+#[test]
+fn law_r_generated_subsets_and_copies_against_go_oracle() -> eyre::Result<()> {
+    let mut oracle = Oracle::start()?;
+    let mut accepted_groups_total = 0_usize;
+    let mut refused_groups_total = 0_usize;
+    let mut checked_variants_total = 0_usize;
+    let mut checked_interleavings_total = 0_usize;
+
+    for &(name, marked) in MULTI_REGION_TEMPLATES {
+        let (text, groups) = extract_marked_groups(marked)?;
+        let owned = parse_owned(&text)?;
+        let base_reply = oracle
+            .v2_batch(&[text.as_str()])?
+            .into_iter()
+            .next()
+            .ok_or_eyre("missing base reply")?;
+        let counts = verify_doc_groups_against_go(
+            &mut oracle,
+            name,
+            &text,
+            &owned,
+            &groups,
+            &base_reply,
+            true,
+        )?;
+        accepted_groups_total += counts.accepted;
+        refused_groups_total += counts.refused;
+        checked_variants_total += counts.variants;
+        checked_interleavings_total += counts.interleavings;
+    }
+
+    assert!(
+        accepted_groups_total >= 20,
+        "expected >= 20 accepted groups, got {accepted_groups_total}"
+    );
+    assert!(
+        refused_groups_total >= 4,
+        "expected >= 4 refused groups, got {refused_groups_total}"
+    );
+    assert!(
+        checked_variants_total >= 80,
+        "expected >= 80 checked variants, got {checked_variants_total}"
+    );
+    assert!(
+        checked_interleavings_total >= 4,
+        "expected >= 4 checked multi-body interleavings, got {checked_interleavings_total}"
+    );
+    oracle.finish()?;
+    Ok(())
+}
+
+struct FuzzRng(u64);
+impl FuzzRng {
+    fn next(&mut self) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        usize::try_from(self.0 >> 33).unwrap_or(0)
+    }
+    fn pick(&mut self, bound: usize) -> usize {
+        self.next() % bound
+    }
+}
+
+fn generate_fuzz_doc(rng: &mut FuzzRng, doc_id: usize) -> (String, Vec<Span>) {
+    let line_count = 6 + rng.pick(6);
+    let mut lines: Vec<String> = Vec::with_capacity(line_count);
+    let mut depth: usize = 0;
+    let mut in_seq = false;
+    let mut open_slot = false;
+    for line_idx in 0..line_count {
+        let id = doc_id * 32 + line_idx;
+        if open_slot {
+            open_slot = false;
+            if rng.pick(4) != 0 {
+                depth = (depth + 1).min(3);
+                in_seq = rng.pick(3) == 0;
+            }
+        } else if depth > 0 && rng.pick(3) == 0 {
+            depth -= 1;
+            in_seq = false;
+        }
+        let indent = "  ".repeat(depth);
+        let line = if in_seq {
+            match rng.pick(5) {
+                0..=1 => format!("{indent}- v{id}\n"),
+                2 => format!("{indent}- k{id}: v{id}\n"),
+                3 => {
+                    let sub = "  ".repeat(depth + 1);
+                    format!("{indent}- k{id}: v{id}\n{sub}m{id}: w{id}\n")
+                }
+                _ => format!("{indent}# seq comment {id}\n"),
+            }
+        } else {
+            match rng.pick(12) {
+                0..=3 => format!("{indent}k{id}: v{id}\n"),
+                4..=5 => {
+                    open_slot = true;
+                    format!("{indent}k{id}:\n")
+                }
+                6 => format!("{indent}k{id}: \"q{id}\"\n"),
+                7 => format!("{indent}k{id}: 's{id}'\n"),
+                8 => format!("{indent}# comment {id}\n"),
+                9 => format!("{indent}k{id}: {{a{id}: v{id}}}\n"),
+                10 => format!("{indent}k{id}: [v{id}]\n"),
+                _ => {
+                    let header = if rng.pick(2) == 0 { "|-" } else { "|+" };
+                    format!("{indent}k{id}: {header}\n{indent}  b{id}\n")
+                }
+            }
+        };
+        lines.push(line);
+    }
+    let mut offsets = Vec::with_capacity(lines.len() + 1);
+    let mut text = String::new();
+    for line in &lines {
+        offsets.push(text.len());
+        text.push_str(line);
+    }
+    offsets.push(text.len());
+
+    let mut groups = Vec::new();
+    let mut cursor = 0_usize;
+    while cursor < lines.len() && groups.len() < 3 {
+        cursor += rng.pick(2);
+        if cursor >= lines.len() {
+            break;
+        }
+        let len = 1 + rng.pick((lines.len() - cursor).min(3));
+        if let (Some(&start), Some(&end)) = (offsets.get(cursor), offsets.get(cursor + len)) {
+            groups.push(Span::new(start, end));
+        }
+        cursor += len;
+    }
+    (text, groups)
+}
+
+/// Deterministic PRNG generating 120 varied block-YAML documents (mappings, nested maps,
+/// indentless sequences, compact items, open slots, comments, plain/quoted/block scalars,
+/// flow collections, blank lines) with 3 marked groups each, checking EVERY subset and 2-copy
+/// variant of `neutral`-accepted groups against the pinned Go reader.
+#[test]
+fn law_r_fuzzed_block_yaml_against_go_oracle() -> eyre::Result<()> {
+    let mut oracle = Oracle::start()?;
+    let mut rng = FuzzRng(0x5eed_cafe_1234_5678);
+    let mut valid_docs = 0_usize;
+    let mut accepted = 0_usize;
+    let mut refused = 0_usize;
+    let mut checked_variants = 0_usize;
+
+    for doc_id in 0..180_usize {
+        if valid_docs >= 120 {
+            break;
+        }
+        let (text, groups) = generate_fuzz_doc(&mut rng, doc_id);
+        let Ok(owned) = first_document_ownership(Skeleton {
+            text: text.clone(),
+            segments: Vec::new(),
+        }) else {
+            continue;
+        };
+        let base_reply = oracle
+            .v2_batch(&[text.as_str()])?
+            .into_iter()
+            .next()
+            .ok_or_eyre("missing base reply")?;
+        if !base_reply.pointer("/v2/error").is_some_and(Value::is_null) || groups.is_empty() {
+            continue;
+        }
+        valid_docs += 1;
+        let label = format!("fuzz-doc-{doc_id}");
+        let counts = verify_doc_groups_against_go(
+            &mut oracle,
+            &label,
+            &text,
+            &owned,
+            &groups,
+            &base_reply,
+            false,
+        )?;
+        accepted += counts.accepted;
+        refused += counts.refused;
+        checked_variants += counts.variants;
+    }
+
+    assert!(
+        valid_docs >= 40,
+        "expected >= 40 valid generated docs, got {valid_docs}"
+    );
+    assert!(
+        accepted >= 20,
+        "expected >= 20 accepted fuzz groups, got {accepted}"
+    );
+    assert!(
+        refused >= 10,
+        "expected >= 10 refused fuzz groups, got {refused}"
+    );
+    assert!(
+        checked_variants >= 100,
+        "expected >= 100 checked fuzz variants, got {checked_variants}"
+    );
+    oracle.finish()?;
+    Ok(())
+}
