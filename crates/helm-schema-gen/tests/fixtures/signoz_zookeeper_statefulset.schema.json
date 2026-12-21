@@ -777,10 +777,10 @@
             ]
           },
           {
-            "$ref": "#/definitions/helm-condition-61"
+            "$ref": "#/definitions/helm-condition-69"
           },
           {
-            "$ref": "#/definitions/helm-condition-68"
+            "$ref": "#/definitions/helm-condition-76"
           },
           {
             "allOf": [
@@ -1617,8 +1617,46 @@
         }
       ]
     },
-    "helm-condition-49": {
+    "helm-condition-5": {
+      "not": {
+        "properties": {
+          "commonLabels": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "commonLabels"
+        ],
+        "type": "object"
+      }
+    },
+    "helm-condition-55": {
       "else": false,
+      "if": {
+        "properties": {
+          "global": {
+            "properties": {
+              "kubeVersion": {
+                "$ref": "#/definitions/helm-value-pattern-6"
+              }
+            },
+            "required": [
+              "kubeVersion"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "global"
+        ],
+        "type": "object"
+      },
+      "then": true
+    },
+    "helm-condition-56": {
+      "else": {
+        "$ref": "#/definitions/helm-condition-55"
+      },
       "if": {
         "properties": {
           "global": {
@@ -1640,22 +1678,9 @@
       },
       "then": true
     },
-    "helm-condition-5": {
-      "not": {
-        "properties": {
-          "commonLabels": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "commonLabels"
-        ],
-        "type": "object"
-      }
-    },
-    "helm-condition-50": {
+    "helm-condition-57": {
       "else": {
-        "$ref": "#/definitions/helm-condition-49"
+        "$ref": "#/definitions/helm-condition-56"
       },
       "if": {
         "properties": {
@@ -1678,9 +1703,9 @@
       },
       "then": true
     },
-    "helm-condition-51": {
+    "helm-condition-58": {
       "else": {
-        "$ref": "#/definitions/helm-condition-50"
+        "$ref": "#/definitions/helm-condition-57"
       },
       "if": {
         "properties": {
@@ -1703,239 +1728,55 @@
       },
       "then": true
     },
-    "helm-condition-52": {
-      "else": {
-        "$ref": "#/definitions/helm-condition-51"
-      },
-      "if": {
-        "anyOf": [
-          {
-            "not": {
-              "properties": {
-                "global": {
-                  "properties": {
-                    "kubeVersion": {}
-                  },
-                  "required": [
-                    "kubeVersion"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "global"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "properties": {
-              "global": {
-                "properties": {
-                  "kubeVersion": {
-                    "enum": [
-                      null
-                    ]
-                  }
-                },
-                "required": [
-                  "kubeVersion"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "global"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": true
-    },
-    "helm-condition-53": {
-      "else": {
-        "$ref": "#/definitions/helm-condition-52"
-      },
-      "if": {
-        "anyOf": [
-          {
-            "not": {
-              "properties": {
-                "global": {
-                  "properties": {
-                    "kubeVersion": {}
-                  },
-                  "required": [
-                    "kubeVersion"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "global"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "properties": {
-              "global": {
-                "properties": {
-                  "kubeVersion": {
-                    "enum": [
-                      null
-                    ]
-                  }
-                },
-                "required": [
-                  "kubeVersion"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "global"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": true
-    },
-    "helm-condition-54": {
-      "else": false,
-      "if": {
-        "properties": {
-          "kubeVersion": {
-            "type": "object"
-          }
-        },
-        "required": [
-          "kubeVersion"
-        ],
-        "type": "object"
-      },
-      "then": true
-    },
-    "helm-condition-55": {
-      "else": {
-        "$ref": "#/definitions/helm-condition-54"
-      },
-      "if": {
-        "properties": {
-          "kubeVersion": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "kubeVersion"
-        ],
-        "type": "object"
-      },
-      "then": true
-    },
-    "helm-condition-56": {
-      "else": {
-        "$ref": "#/definitions/helm-condition-55"
-      },
-      "if": {
-        "properties": {
-          "kubeVersion": {
-            "type": "array"
-          }
-        },
-        "required": [
-          "kubeVersion"
-        ],
-        "type": "object"
-      },
-      "then": true
-    },
-    "helm-condition-57": {
-      "else": {
-        "$ref": "#/definitions/helm-condition-56"
-      },
-      "if": {
-        "anyOf": [
-          {
-            "not": {
-              "properties": {
-                "kubeVersion": {}
-              },
-              "required": [
-                "kubeVersion"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "properties": {
-              "kubeVersion": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "kubeVersion"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": true
-    },
-    "helm-condition-58": {
-      "else": {
-        "$ref": "#/definitions/helm-condition-57"
-      },
-      "if": {
-        "anyOf": [
-          {
-            "not": {
-              "properties": {
-                "kubeVersion": {}
-              },
-              "required": [
-                "kubeVersion"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "properties": {
-              "kubeVersion": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "kubeVersion"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": true
-    },
     "helm-condition-59": {
-      "else": false,
-      "if": {
-        "properties": {
-          "kubeVersion": {
-            "$ref": "#/definitions/t"
-          }
-        },
-        "required": [
-          "kubeVersion"
-        ],
-        "type": "object"
-      },
-      "then": {
+      "else": {
         "$ref": "#/definitions/helm-condition-58"
-      }
+      },
+      "if": {
+        "anyOf": [
+          {
+            "not": {
+              "properties": {
+                "global": {
+                  "properties": {
+                    "kubeVersion": {}
+                  },
+                  "required": [
+                    "kubeVersion"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "global"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "properties": {
+              "global": {
+                "properties": {
+                  "kubeVersion": {
+                    "enum": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "kubeVersion"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "global"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": true
     },
     "helm-condition-6": {
       "allOf": [
@@ -1960,6 +1801,207 @@
         "$ref": "#/definitions/helm-condition-59"
       },
       "if": {
+        "anyOf": [
+          {
+            "not": {
+              "properties": {
+                "global": {
+                  "properties": {
+                    "kubeVersion": {}
+                  },
+                  "required": [
+                    "kubeVersion"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "global"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "properties": {
+              "global": {
+                "properties": {
+                  "kubeVersion": {
+                    "enum": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "kubeVersion"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "global"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": true
+    },
+    "helm-condition-61": {
+      "else": false,
+      "if": {
+        "properties": {
+          "kubeVersion": {
+            "$ref": "#/definitions/helm-value-pattern-6"
+          }
+        },
+        "required": [
+          "kubeVersion"
+        ],
+        "type": "object"
+      },
+      "then": true
+    },
+    "helm-condition-62": {
+      "else": {
+        "$ref": "#/definitions/helm-condition-61"
+      },
+      "if": {
+        "properties": {
+          "kubeVersion": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "kubeVersion"
+        ],
+        "type": "object"
+      },
+      "then": true
+    },
+    "helm-condition-63": {
+      "else": {
+        "$ref": "#/definitions/helm-condition-62"
+      },
+      "if": {
+        "properties": {
+          "kubeVersion": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kubeVersion"
+        ],
+        "type": "object"
+      },
+      "then": true
+    },
+    "helm-condition-64": {
+      "else": {
+        "$ref": "#/definitions/helm-condition-63"
+      },
+      "if": {
+        "properties": {
+          "kubeVersion": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "kubeVersion"
+        ],
+        "type": "object"
+      },
+      "then": true
+    },
+    "helm-condition-65": {
+      "else": {
+        "$ref": "#/definitions/helm-condition-64"
+      },
+      "if": {
+        "anyOf": [
+          {
+            "not": {
+              "properties": {
+                "kubeVersion": {}
+              },
+              "required": [
+                "kubeVersion"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "properties": {
+              "kubeVersion": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "kubeVersion"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": true
+    },
+    "helm-condition-66": {
+      "else": {
+        "$ref": "#/definitions/helm-condition-65"
+      },
+      "if": {
+        "anyOf": [
+          {
+            "not": {
+              "properties": {
+                "kubeVersion": {}
+              },
+              "required": [
+                "kubeVersion"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "properties": {
+              "kubeVersion": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "kubeVersion"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": true
+    },
+    "helm-condition-67": {
+      "else": false,
+      "if": {
+        "properties": {
+          "kubeVersion": {
+            "$ref": "#/definitions/t"
+          }
+        },
+        "required": [
+          "kubeVersion"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-66"
+      }
+    },
+    "helm-condition-68": {
+      "else": {
+        "$ref": "#/definitions/helm-condition-67"
+      },
+      "if": {
         "properties": {
           "global": {
             "properties": {
@@ -1979,12 +2021,12 @@
         "type": "object"
       },
       "then": {
-        "$ref": "#/definitions/helm-condition-53"
+        "$ref": "#/definitions/helm-condition-60"
       }
     },
-    "helm-condition-61": {
+    "helm-condition-69": {
       "else": {
-        "$ref": "#/definitions/helm-condition-59"
+        "$ref": "#/definitions/helm-condition-67"
       },
       "if": {
         "properties": {
@@ -1998,10 +2040,10 @@
         "type": "object"
       },
       "then": {
-        "$ref": "#/definitions/helm-condition-60"
+        "$ref": "#/definitions/helm-condition-68"
       }
     },
-    "helm-condition-62": {
+    "helm-condition-70": {
       "not": {
         "properties": {
           "nameOverride": {
@@ -2014,7 +2056,7 @@
         "type": "object"
       }
     },
-    "helm-condition-63": {
+    "helm-condition-71": {
       "allOf": [
         {
           "properties": {
@@ -2050,11 +2092,11 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-62"
+          "$ref": "#/definitions/helm-condition-70"
         }
       ]
     },
-    "helm-condition-64": {
+    "helm-condition-72": {
       "not": {
         "properties": {
           "fullnameOverride": {
@@ -2067,7 +2109,7 @@
         "type": "object"
       }
     },
-    "helm-condition-65": {
+    "helm-condition-73": {
       "allOf": [
         {
           "properties": {
@@ -2081,11 +2123,11 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-64"
+          "$ref": "#/definitions/helm-condition-72"
         }
       ]
     },
-    "helm-condition-66": {
+    "helm-condition-74": {
       "not": {
         "properties": {
           "fullnameOverride": {
@@ -2098,7 +2140,7 @@
         "type": "object"
       }
     },
-    "helm-condition-67": {
+    "helm-condition-75": {
       "allOf": [
         {
           "properties": {
@@ -2112,23 +2154,23 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-66"
+          "$ref": "#/definitions/helm-condition-74"
         },
         {
-          "$ref": "#/definitions/helm-condition-62"
+          "$ref": "#/definitions/helm-condition-70"
         }
       ]
     },
-    "helm-condition-68": {
+    "helm-condition-76": {
       "anyOf": [
         {
-          "$ref": "#/definitions/helm-condition-63"
+          "$ref": "#/definitions/helm-condition-71"
         },
         {
-          "$ref": "#/definitions/helm-condition-65"
+          "$ref": "#/definitions/helm-condition-73"
         },
         {
-          "$ref": "#/definitions/helm-condition-67"
+          "$ref": "#/definitions/helm-condition-75"
         }
       ]
     },
@@ -2379,6 +2421,42 @@
             "podAnnotations"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "helm-value-pattern-1": {
+      "type": "string"
+    },
+    "helm-value-pattern-2": {
+      "pattern": "^v?(?:0*(?:0|[1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|1844674407370955[0-0][0-9]{3}|18446744073709551[0-5][0-9]{2}|184467440737095516[0-0][0-9]|1844674407370955161[0-4])|0*18446744073709551615)(?:\\.(?:0*(?:0|[1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|1844674407370955[0-0][0-9]{3}|18446744073709551[0-5][0-9]{2}|184467440737095516[0-0][0-9]|1844674407370955161[0-4])|0*18446744073709551615)){0,2}(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$",
+      "type": "string"
+    },
+    "helm-value-pattern-3": {
+      "pattern": "^[0-9A-Za-z.+-]{1,256}$",
+      "type": "string"
+    },
+    "helm-value-pattern-4": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/helm-value-pattern-2"
+        },
+        {
+          "$ref": "#/definitions/helm-value-pattern-3"
+        }
+      ]
+    },
+    "helm-value-pattern-5": {
+      "not": {
+        "$ref": "#/definitions/helm-value-pattern-4"
+      }
+    },
+    "helm-value-pattern-6": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/helm-value-pattern-1"
+        },
+        {
+          "$ref": "#/definitions/helm-value-pattern-5"
         }
       ]
     },

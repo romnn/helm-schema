@@ -962,7 +962,7 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@2"
+                    "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more"
                   },
                   {
                     "$ref": "#/definitions/constrains~1esIndexCleaner+esIndexCleaner.image+esLookback+esLookback.image+esRollover+15more"
@@ -1007,6 +1007,26 @@
           },
           {
             "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1storage"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+spark+spark.enabled:t+spark.image+2more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1esIndexCleaner+esIndexCleaner.image+esLookback+esLookback.image+esRollover+16more"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+spark+spark.enabled:t+spark.image+2more@2"
+              },
               {
                 "anyOf": [
                   {
@@ -1138,48 +1158,6 @@
                         ]
                       }
                     ]
-                  },
-                  {
-                    "else": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1spark.enabled:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1storage+storage.type"
-                        }
-                      ]
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1jaeger+jaeger.httproute.enabled:t"
-                    },
-                    "then": {
-                      "anyOf": [
-                        {
-                          "else": {
-                            "$ref": "#/definitions/constrains~1jaeger+jaeger.httproute"
-                          },
-                          "if": {
-                            "$ref": "#/definitions/constrains~1spark.enabled:t"
-                          },
-                          "then": {
-                            "anyOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1jaeger+jaeger.httproute"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1storage+storage.type"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1jaeger.httproute.parentRefs:t"
-                          }
-                        }
-                      ]
-                    }
                   },
                   {
                     "allOf": [
@@ -1817,6 +1795,48 @@
                     ]
                   },
                   {
+                    "else": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1spark.enabled:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1storage+storage.type"
+                        }
+                      ]
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1jaeger+jaeger.httproute.enabled:t"
+                    },
+                    "then": {
+                      "anyOf": [
+                        {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1jaeger.httproute.parentRefs:t"
+                          }
+                        },
+                        {
+                          "else": {
+                            "$ref": "#/definitions/constrains~1jaeger+jaeger.httproute"
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1spark.enabled:t"
+                          },
+                          "then": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1jaeger+jaeger.httproute"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1storage+storage.type"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
                     "allOf": [
                       {
                         "anyOf": [
@@ -1911,553 +1931,6 @@
                     }
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+spark+spark.enabled:t+spark.image+2more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1storage"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+spark+spark.enabled:t+spark.image+2more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1esIndexCleaner+esIndexCleaner.image+esLookback+esLookback.image+esRollover+16more"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.args+jaeger.httproute+9more"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1esRollover+esRollover.initHook+esRollover.serviceAccount"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "not": {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1esRollover.enabled+esRollover.serviceAccount.create:t"
-                                    },
-                                    {
-                                      "anyOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t"
-                                        },
-                                        {
-                                          "allOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations:t"
-                                            },
-                                            {
-                                              "not": {
-                                                "anyOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations"
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations"
-                                                  }
-                                                ]
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "not": {
-                                      "$ref": "#/definitions/constrains~1esRollover.enabled:t"
-                                    }
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "not": {
-                                              "$ref": "#/definitions/constrains~1esRollover.serviceAccount.create:t"
-                                            }
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1esRollover+esRollover.serviceAccount+esRollover.serviceAccount.name+8more"
-                                              },
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t@2"
-                                                      },
-                                                      {
-                                                        "anyOf": [
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1esRollover.serviceAccount.automountServiceAccountToken"
-                                                              },
-                                                              {
-                                                                "not": {
-                                                                  "allOf": [
-                                                                    {
-                                                                      "$ref": "#/definitions/constrains~1esRollover.enabled+esRollover.serviceAccount.create:t"
-                                                                    },
-                                                                    {
-                                                                      "not": {
-                                                                        "allOf": [
-                                                                          {
-                                                                            "$ref": "#/definitions/constrains~1esRollover.serviceAccount.automountServiceAccountToken"
-                                                                          },
-                                                                          {
-                                                                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+commonLabels+esRollover+11more"
-                                                                          }
-                                                                        ]
-                                                                      }
-                                                                    }
-                                                                  ]
-                                                                }
-                                                              }
-                                                            ]
-                                                          },
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1esRollover+esRollover.serviceAccount+1more"
-                                                              },
-                                                              {
-                                                                "not": {
-                                                                  "allOf": [
-                                                                    {
-                                                                      "$ref": "#/definitions/constrains~1esRollover.enabled+esRollover.serviceAccount.create:t"
-                                                                    },
-                                                                    {
-                                                                      "not": {
-                                                                        "allOf": [
-                                                                          {
-                                                                            "$ref": "#/definitions/constrains~1esRollover+esRollover.serviceAccount+1more"
-                                                                          },
-                                                                          {
-                                                                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+commonLabels+esRollover+11more"
-                                                                          }
-                                                                        ]
-                                                                      }
-                                                                    }
-                                                                  ]
-                                                                }
-                                                              }
-                                                            ]
-                                                          },
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "not": {
-                                                                  "allOf": [
-                                                                    {
-                                                                      "$ref": "#/definitions/constrains~1esRollover.enabled+esRollover.serviceAccount.create:t"
-                                                                    },
-                                                                    {
-                                                                      "not": {
-                                                                        "allOf": [
-                                                                          {
-                                                                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+commonLabels+esRollover+11more"
-                                                                          },
-                                                                          false
-                                                                        ]
-                                                                      }
-                                                                    }
-                                                                  ]
-                                                                }
-                                                              },
-                                                              false
-                                                            ]
-                                                          },
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "not": {
-                                                                  "$ref": "#/definitions/constrains~1esRollover.enabled+esRollover.serviceAccount.create:t"
-                                                                }
-                                                              },
-                                                              {
-                                                                "anyOf": [
-                                                                  {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations+1more@2"
-                                                                      },
-                                                                      {
-                                                                        "anyOf": [
-                                                                          {
-                                                                            "allOf": [
-                                                                              {
-                                                                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+commonAnnotations:t"
-                                                                              },
-                                                                              {
-                                                                                "anyOf": [
-                                                                                  {
-                                                                                    "not": {
-                                                                                      "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations:t"
-                                                                                    }
-                                                                                  },
-                                                                                  {
-                                                                                    "allOf": [
-                                                                                      {
-                                                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations:t"
-                                                                                      },
-                                                                                      {
-                                                                                        "$ref": "#/definitions/constrains~1esRollover+esRollover.serviceAccount+esRollover.serviceAccount.annotations"
-                                                                                      }
-                                                                                    ]
-                                                                                  }
-                                                                                ]
-                                                                              }
-                                                                            ]
-                                                                          },
-                                                                          {
-                                                                            "allOf": [
-                                                                              {
-                                                                                "$ref": "#/definitions/constrains~1commonAnnotations:t"
-                                                                              },
-                                                                              {
-                                                                                "anyOf": [
-                                                                                  {
-                                                                                    "allOf": [
-                                                                                      {
-                                                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations:t"
-                                                                                      },
-                                                                                      {
-                                                                                        "anyOf": [
-                                                                                          {
-                                                                                            "allOf": [
-                                                                                              {
-                                                                                                "anyOf": [
-                                                                                                  {
-                                                                                                    "allOf": [
-                                                                                                      {
-                                                                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations"
-                                                                                                      },
-                                                                                                      {
-                                                                                                        "anyOf": [
-                                                                                                          {
-                                                                                                            "allOf": [
-                                                                                                              {
-                                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations@4"
-                                                                                                              },
-                                                                                                              {
-                                                                                                                "anyOf": [
-                                                                                                                  {
-                                                                                                                    "allOf": [
-                                                                                                                      {
-                                                                                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations@*!=''"
-                                                                                                                      },
-                                                                                                                      {
-                                                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations+esRollover.serviceAccount.annotations"
-                                                                                                                      },
-                                                                                                                      {
-                                                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free@3"
-                                                                                                                      }
-                                                                                                                    ]
-                                                                                                                  },
-                                                                                                                  {
-                                                                                                                    "allOf": [
-                                                                                                                      {
-                                                                                                                        "not": {
-                                                                                                                          "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations@*!=''"
-                                                                                                                        }
-                                                                                                                      },
-                                                                                                                      {
-                                                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+6more"
-                                                                                                                      }
-                                                                                                                    ]
-                                                                                                                  }
-                                                                                                                ]
-                                                                                                              }
-                                                                                                            ]
-                                                                                                          },
-                                                                                                          {
-                                                                                                            "allOf": [
-                                                                                                              {
-                                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations@5"
-                                                                                                              },
-                                                                                                              {
-                                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+6more"
-                                                                                                              }
-                                                                                                            ]
-                                                                                                          },
-                                                                                                          {
-                                                                                                            "allOf": [
-                                                                                                              {
-                                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations@6"
-                                                                                                              },
-                                                                                                              {
-                                                                                                                "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations@2"
-                                                                                                              },
-                                                                                                              {
-                                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free@3"
-                                                                                                              }
-                                                                                                            ]
-                                                                                                          }
-                                                                                                        ]
-                                                                                                      }
-                                                                                                    ]
-                                                                                                  },
-                                                                                                  {
-                                                                                                    "allOf": [
-                                                                                                      {
-                                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations"
-                                                                                                      },
-                                                                                                      {
-                                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free@3"
-                                                                                                      },
-                                                                                                      {
-                                                                                                        "not": {
-                                                                                                          "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations"
-                                                                                                        }
-                                                                                                      }
-                                                                                                    ]
-                                                                                                  }
-                                                                                                ]
-                                                                                              },
-                                                                                              {
-                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations@8"
-                                                                                              }
-                                                                                            ]
-                                                                                          },
-                                                                                          {
-                                                                                            "allOf": [
-                                                                                              {
-                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free@2"
-                                                                                              },
-                                                                                              {
-                                                                                                "$ref": "#/definitions/constrains~1esRollover+esRollover.serviceAccount+esRollover.serviceAccount.annotations"
-                                                                                              }
-                                                                                            ]
-                                                                                          }
-                                                                                        ]
-                                                                                      }
-                                                                                    ]
-                                                                                  },
-                                                                                  {
-                                                                                    "allOf": [
-                                                                                      {
-                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free@3"
-                                                                                      },
-                                                                                      {
-                                                                                        "not": {
-                                                                                          "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations:t"
-                                                                                        }
-                                                                                      },
-                                                                                      {
-                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations@2"
-                                                                                      }
-                                                                                    ]
-                                                                                  }
-                                                                                ]
-                                                                              }
-                                                                            ]
-                                                                          }
-                                                                        ]
-                                                                      }
-                                                                    ]
-                                                                  },
-                                                                  {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations"
-                                                                      },
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free@3"
-                                                                      },
-                                                                      {
-                                                                        "anyOf": [
-                                                                          {
-                                                                            "not": {
-                                                                              "$ref": "#/definitions/constrains~1commonAnnotations:t"
-                                                                            }
-                                                                          },
-                                                                          {
-                                                                            "allOf": [
-                                                                              {
-                                                                                "$ref": "#/definitions/constrains~1commonAnnotations:t"
-                                                                              },
-                                                                              {
-                                                                                "$ref": "#/definitions/constrains~1commonAnnotations@2"
-                                                                              }
-                                                                            ]
-                                                                          }
-                                                                        ]
-                                                                      }
-                                                                    ]
-                                                                  }
-                                                                ]
-                                                              }
-                                                            ]
-                                                          }
-                                                        ]
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "not": {
-                                                          "allOf": [
-                                                            {
-                                                              "not": {
-                                                                "allOf": [
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1esRollover+esRollover.serviceAccount+esRollover.serviceAccount.name+8more"
-                                                                  },
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+nameOverride+nameOverride:t"
-                                                                  }
-                                                                ]
-                                                              }
-                                                            },
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1esRollover.enabled+esRollover.serviceAccount.create:t"
-                                                            }
-                                                          ]
-                                                        }
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t"
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1esRollover.serviceAccount.name:t"
-                                                  },
-                                                  {
-                                                    "not": {
-                                                      "properties": {
-                                                        "esRollover": {
-                                                          "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
-                                                        }
-                                                      }
-                                                    }
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.name"
-                                                      },
-                                                      {
-                                                        "not": {
-                                                          "allOf": [
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.name"
-                                                            },
-                                                            {
-                                                              "properties": {
-                                                                "esRollover": {
-                                                                  "$ref": "#/definitions/constrains~1serviceAccount.name@14"
-                                                                }
-                                                              }
-                                                            }
-                                                          ]
-                                                        }
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1esRollover.serviceAccount.name:t@2"
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount.create:t"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1esRollover+esRollover.image+extraObjects+global+global.imagePullSecrets+jaeger+11more@4"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1esRollover+esRollover.image"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1storage.elasticsearch+storage.elasticsearch.tls"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1esRollover+esRollover.initHook+esRollover.serviceAccount"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1esRollover+esRollover.image+extraObjects+global+global.imagePullSecrets+jaeger+11more@3"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1storage+storage.elasticsearch"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1esRollover+esRollover.image"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1esRollover.enabled:t"
               }
             ]
           },
@@ -3404,99 +2877,57 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1esIndexCleaner"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1esLookback+esLookback.image+esRollover+esRollover.image+extraObjects+global+13more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1esIndexCleaner+esIndexCleaner.enabled+esIndexCleaner.image+18more"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1esRollover+esRollover.image+extraObjects+global+global.imagePullSecrets+jaeger+11more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1esRollover+esRollover.image+extraObjects+global+global.imagePullSecrets+jaeger+11more@5"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "esRollover": {
-                          "not": {
-                            "type": "null"
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "esRollover": false
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1jaeger+jaeger.ingress"
-              },
-              {
-                "$ref": "#/definitions/constrains~1esIndexCleaner+esIndexCleaner.enabled+esIndexCleaner.image+18more@4"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1esRollover+esRollover.initHook+esRollover.serviceAccount"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1esRollover+esRollover.image+extraObjects+global+global.imagePullSecrets+jaeger+11more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1esRollover+extraObjects+global+global.imagePullSecrets+jaeger+jaeger.args+10more"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1spark.enabled:t"
-              },
-              {
                 "anyOf": [
                   {
                     "allOf": [
                       {
+                        "not": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1spark.enabled:t+spark.serviceAccount.create"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations:t"
+                                    },
+                                    {
+                                      "not": {
+                                        "anyOf": [
+                                          {
+                                            "not": {
+                                              "$ref": "#/definitions/constrains~1spark.serviceAccount+spark.serviceAccount.annotations"
+                                            }
+                                          },
+                                          {
+                                            "properties": {
+                                              "spark": {
+                                                "$ref": "#/definitions/constrains~1serviceAccount.annotations@5"
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
                         "anyOf": [
                           {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1spark.enabled:t"
-                            }
-                          },
-                          {
                             "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
+                              },
                               {
                                 "anyOf": [
                                   {
@@ -3713,62 +3144,20 @@
                                     ]
                                   }
                                 ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
                               }
                             ]
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1spark.enabled:t"
+                            }
                           }
                         ]
-                      },
-                      {
-                        "not": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1spark.enabled:t+spark.serviceAccount.create"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations:t"
-                                    },
-                                    {
-                                      "not": {
-                                        "anyOf": [
-                                          {
-                                            "not": {
-                                              "$ref": "#/definitions/constrains~1spark.serviceAccount+spark.serviceAccount.annotations"
-                                            }
-                                          },
-                                          {
-                                            "properties": {
-                                              "spark": {
-                                                "$ref": "#/definitions/constrains~1serviceAccount.annotations@5"
-                                              }
-                                            }
-                                          }
-                                        ]
-                                      }
-                                    }
-                                  ]
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t"
-                                }
-                              ]
-                            }
-                          ]
-                        }
                       }
                     ]
                   },
                   {
                     "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+spark+spark.annotations+spark.enabled"
-                      },
                       {
                         "anyOf": [
                           {
@@ -3785,8 +3174,619 @@
                             ]
                           }
                         ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+spark+spark.annotations+spark.enabled"
                       }
                     ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1esIndexCleaner"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1esLookback+esLookback.image+esRollover+esRollover.image+extraObjects+global+13more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1esIndexCleaner+esIndexCleaner.enabled+esIndexCleaner.image+18more"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1esRollover+esRollover.image+extraObjects+global+global.imagePullSecrets+jaeger+11more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1esRollover+esRollover.image+extraObjects+global+global.imagePullSecrets+jaeger+11more@5"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "esRollover": {
+                          "not": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "esRollover": false
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1jaeger+jaeger.ingress"
+              },
+              {
+                "$ref": "#/definitions/constrains~1esIndexCleaner+esIndexCleaner.enabled+esIndexCleaner.image+18more@4"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1esRollover.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.args+jaeger.httproute+9more"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1esRollover+esRollover.initHook+esRollover.serviceAccount"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "not": {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1esRollover.enabled+esRollover.serviceAccount.create:t"
+                                    },
+                                    {
+                                      "anyOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t"
+                                        },
+                                        {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations:t"
+                                            },
+                                            {
+                                              "not": {
+                                                "anyOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations"
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations"
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount.create:t"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "not": {
+                                              "$ref": "#/definitions/constrains~1esRollover.serviceAccount.create:t"
+                                            }
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1esRollover.serviceAccount.name:t"
+                                                  },
+                                                  {
+                                                    "not": {
+                                                      "properties": {
+                                                        "esRollover": {
+                                                          "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
+                                                        }
+                                                      }
+                                                    }
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.name"
+                                                      },
+                                                      {
+                                                        "not": {
+                                                          "allOf": [
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.name"
+                                                            },
+                                                            {
+                                                              "properties": {
+                                                                "esRollover": {
+                                                                  "$ref": "#/definitions/constrains~1serviceAccount.name@14"
+                                                                }
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1esRollover.serviceAccount.name:t@2"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1esRollover+esRollover.serviceAccount+esRollover.serviceAccount.name+8more"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "not": {
+                                                          "allOf": [
+                                                            {
+                                                              "not": {
+                                                                "allOf": [
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1esRollover+esRollover.serviceAccount+esRollover.serviceAccount.name+8more"
+                                                                  },
+                                                                  {
+                                                                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+nameOverride+nameOverride:t"
+                                                                  }
+                                                                ]
+                                                              }
+                                                            },
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1esRollover.enabled+esRollover.serviceAccount.create:t"
+                                                            }
+                                                          ]
+                                                        }
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t"
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t@2"
+                                                      },
+                                                      {
+                                                        "anyOf": [
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1esRollover.serviceAccount.automountServiceAccountToken"
+                                                              },
+                                                              {
+                                                                "not": {
+                                                                  "allOf": [
+                                                                    {
+                                                                      "$ref": "#/definitions/constrains~1esRollover.enabled+esRollover.serviceAccount.create:t"
+                                                                    },
+                                                                    {
+                                                                      "not": {
+                                                                        "allOf": [
+                                                                          {
+                                                                            "$ref": "#/definitions/constrains~1esRollover.serviceAccount.automountServiceAccountToken"
+                                                                          },
+                                                                          {
+                                                                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+commonLabels+esRollover+11more"
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              }
+                                                            ]
+                                                          },
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1esRollover+esRollover.serviceAccount+1more"
+                                                              },
+                                                              {
+                                                                "not": {
+                                                                  "allOf": [
+                                                                    {
+                                                                      "$ref": "#/definitions/constrains~1esRollover.enabled+esRollover.serviceAccount.create:t"
+                                                                    },
+                                                                    {
+                                                                      "not": {
+                                                                        "allOf": [
+                                                                          {
+                                                                            "$ref": "#/definitions/constrains~1esRollover+esRollover.serviceAccount+1more"
+                                                                          },
+                                                                          {
+                                                                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+commonLabels+esRollover+11more"
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              }
+                                                            ]
+                                                          },
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "not": {
+                                                                  "$ref": "#/definitions/constrains~1esRollover.enabled+esRollover.serviceAccount.create:t"
+                                                                }
+                                                              },
+                                                              {
+                                                                "anyOf": [
+                                                                  {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations+1more@2"
+                                                                      },
+                                                                      {
+                                                                        "anyOf": [
+                                                                          {
+                                                                            "allOf": [
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+commonAnnotations:t"
+                                                                              },
+                                                                              {
+                                                                                "anyOf": [
+                                                                                  {
+                                                                                    "not": {
+                                                                                      "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations:t"
+                                                                                    }
+                                                                                  },
+                                                                                  {
+                                                                                    "allOf": [
+                                                                                      {
+                                                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations:t"
+                                                                                      },
+                                                                                      {
+                                                                                        "$ref": "#/definitions/constrains~1esRollover+esRollover.serviceAccount+esRollover.serviceAccount.annotations"
+                                                                                      }
+                                                                                    ]
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ]
+                                                                          },
+                                                                          {
+                                                                            "allOf": [
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                                                                              },
+                                                                              {
+                                                                                "anyOf": [
+                                                                                  {
+                                                                                    "allOf": [
+                                                                                      {
+                                                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations:t"
+                                                                                      },
+                                                                                      {
+                                                                                        "anyOf": [
+                                                                                          {
+                                                                                            "allOf": [
+                                                                                              {
+                                                                                                "anyOf": [
+                                                                                                  {
+                                                                                                    "allOf": [
+                                                                                                      {
+                                                                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations"
+                                                                                                      },
+                                                                                                      {
+                                                                                                        "anyOf": [
+                                                                                                          {
+                                                                                                            "allOf": [
+                                                                                                              {
+                                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations@4"
+                                                                                                              },
+                                                                                                              {
+                                                                                                                "anyOf": [
+                                                                                                                  {
+                                                                                                                    "allOf": [
+                                                                                                                      {
+                                                                                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations@*!=''"
+                                                                                                                      },
+                                                                                                                      {
+                                                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations+esRollover.serviceAccount.annotations"
+                                                                                                                      },
+                                                                                                                      {
+                                                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free@3"
+                                                                                                                      }
+                                                                                                                    ]
+                                                                                                                  },
+                                                                                                                  {
+                                                                                                                    "allOf": [
+                                                                                                                      {
+                                                                                                                        "not": {
+                                                                                                                          "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations@*!=''"
+                                                                                                                        }
+                                                                                                                      },
+                                                                                                                      {
+                                                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+6more"
+                                                                                                                      }
+                                                                                                                    ]
+                                                                                                                  }
+                                                                                                                ]
+                                                                                                              }
+                                                                                                            ]
+                                                                                                          },
+                                                                                                          {
+                                                                                                            "allOf": [
+                                                                                                              {
+                                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations@5"
+                                                                                                              },
+                                                                                                              {
+                                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+6more"
+                                                                                                              }
+                                                                                                            ]
+                                                                                                          },
+                                                                                                          {
+                                                                                                            "allOf": [
+                                                                                                              {
+                                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations@6"
+                                                                                                              },
+                                                                                                              {
+                                                                                                                "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations@2"
+                                                                                                              },
+                                                                                                              {
+                                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free@3"
+                                                                                                              }
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        ]
+                                                                                                      }
+                                                                                                    ]
+                                                                                                  },
+                                                                                                  {
+                                                                                                    "allOf": [
+                                                                                                      {
+                                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations"
+                                                                                                      },
+                                                                                                      {
+                                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free@3"
+                                                                                                      },
+                                                                                                      {
+                                                                                                        "not": {
+                                                                                                          "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations"
+                                                                                                        }
+                                                                                                      }
+                                                                                                    ]
+                                                                                                  }
+                                                                                                ]
+                                                                                              },
+                                                                                              {
+                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations@8"
+                                                                                              }
+                                                                                            ]
+                                                                                          },
+                                                                                          {
+                                                                                            "allOf": [
+                                                                                              {
+                                                                                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free@2"
+                                                                                              },
+                                                                                              {
+                                                                                                "$ref": "#/definitions/constrains~1esRollover+esRollover.serviceAccount+esRollover.serviceAccount.annotations"
+                                                                                              }
+                                                                                            ]
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    ]
+                                                                                  },
+                                                                                  {
+                                                                                    "allOf": [
+                                                                                      {
+                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free@3"
+                                                                                      },
+                                                                                      {
+                                                                                        "not": {
+                                                                                          "$ref": "#/definitions/constrains~1esRollover.serviceAccount.annotations:t"
+                                                                                        }
+                                                                                      },
+                                                                                      {
+                                                                                        "$ref": "#/definitions/constrains~1commonAnnotations@2"
+                                                                                      }
+                                                                                    ]
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ]
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  },
+                                                                  {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations"
+                                                                      },
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free@3"
+                                                                      },
+                                                                      {
+                                                                        "anyOf": [
+                                                                          {
+                                                                            "not": {
+                                                                              "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                                                                            }
+                                                                          },
+                                                                          {
+                                                                            "allOf": [
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                                                                              },
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1commonAnnotations@2"
+                                                                              }
+                                                                            ]
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            ]
+                                                          },
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "not": {
+                                                                  "allOf": [
+                                                                    {
+                                                                      "$ref": "#/definitions/constrains~1esRollover.enabled+esRollover.serviceAccount.create:t"
+                                                                    },
+                                                                    {
+                                                                      "not": {
+                                                                        "allOf": [
+                                                                          {
+                                                                            "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free+commonLabels+esRollover+11more"
+                                                                          },
+                                                                          false
+                                                                        ]
+                                                                      }
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              },
+                                                              false
+                                                            ]
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1esRollover.enabled:t"
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1esRollover+esRollover.image+extraObjects+global+global.imagePullSecrets+jaeger+11more@4"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1esRollover+esRollover.image"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1storage.elasticsearch+storage.elasticsearch.tls"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1esRollover+esRollover.initHook+esRollover.serviceAccount"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1esRollover+esRollover.image+extraObjects+global+global.imagePullSecrets+jaeger+11more@3"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1storage+storage.elasticsearch"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1esRollover+esRollover.image"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1esRollover+esRollover.initHook+esRollover.serviceAccount"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1esRollover+esRollover.image+extraObjects+global+global.imagePullSecrets+jaeger+11more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1esRollover+extraObjects+global+global.imagePullSecrets+jaeger+jaeger.args+10more"
                   }
                 ]
               }
@@ -4286,20 +4286,20 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1commonAnnotations:t"
+          },
+          {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+7more"
+                "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+spark+spark.enabled:t+spark.image+2more@2"
               },
               {
-                "$ref": "#/definitions/constrains~1esIndexCleaner+esLookback+esLookback.image+esRollover+esRollover.image+15more@3"
+                "$ref": "#/definitions/constrains~1esIndexCleaner+esLookback+esLookback.image+esRollover+esRollover.image+14more"
               },
               {
                 "$ref": "#/definitions/constrains~1esRollover+esRollover.enabled:t+esRollover.image+extraObjects+global+11more@2"
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1commonAnnotations:t"
           }
         ]
       },
@@ -7823,10 +7823,13 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+7more"
+                    "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+spark+spark.enabled:t+spark.image+2more@2"
                   },
                   {
                     "$ref": "#/definitions/constrains~1esIndexCleaner+esIndexCleaner.enabled+esIndexCleaner.image+18more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+7more"
                   },
                   {
                     "$ref": "#/definitions/constrains~1esRollover+esRollover.image+extraObjects+global+global.imagePullSecrets+jaeger+11more@2"
@@ -7877,23 +7880,17 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1global@2"
-          },
-          {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1spark.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1esIndexCleaner+esLookback+esLookback.image+esRollover+esRollover.image+15more@3"
+                "$ref": "#/definitions/constrains~1esIndexCleaner+esLookback+esLookback.image+esRollover+esRollover.image+14more"
               },
               {
                 "$ref": "#/definitions/constrains~1esRollover+esRollover.enabled:t+esRollover.image+extraObjects+global+11more@2"
               }
             ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1global@2"
           },
           {
             "not": {
@@ -7946,27 +7943,17 @@
       "if": {
         "anyOf": [
           {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1esIndexCleaner+esLookback+esLookback.image+esRollover+esRollover.image+15more@3"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1global@2"
-              }
-            ]
-          },
-          {
             "$ref": "#/definitions/constrains~1esRollover+esRollover.enabled:t+esRollover.image+extraObjects+global+11more"
           },
           {
-            "$ref": "#/definitions/constrains~1global+spark.enabled:t"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1esIndexCleaner+esLookback+esLookback.image+esRollover+esRollover.image+14more"
+              }
+            ]
           }
         ]
       },
@@ -8031,7 +8018,7 @@
                       {
                         "anyOf": [
                           {
-                            "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@2"
+                            "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more"
                           },
                           {
                             "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.enabled:t+8more@2"
@@ -8066,9 +8053,6 @@
                 "$ref": "#/definitions/constrains~1global@2"
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+spark.enabled:t"
           }
         ]
       },
@@ -8144,7 +8128,7 @@
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@3"
+            "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@2"
           },
           {
             "not": {
@@ -8479,9 +8463,6 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+jaeger+spark+spark.enabled:t+spark.image+2more"
-          },
-          {
             "allOf": [
               {
                 "not": {
@@ -8509,6 +8490,9 @@
                 "$ref": "#/definitions/constrains~1jaeger+jaeger.httproute.enabled:t"
               }
             ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+jaeger+spark+spark.enabled:t+spark.image+2more"
           }
         ]
       },
@@ -9120,7 +9104,7 @@
             "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+spark+spark.enabled:t+spark.image+2more@2"
           },
           {
-            "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@2"
+            "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more"
           },
           {
             "$ref": "#/definitions/constrains~1esIndexCleaner+esIndexCleaner.enabled+esIndexCleaner.image+18more@2"
@@ -9342,6 +9326,38 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+spark+spark.enabled:t+spark.image+2more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+7more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1esRollover+esRollover.image+extraObjects+global+global.imagePullSecrets+jaeger+11more@2"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+jaeger+jaeger.httproute+8more"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1esLookback+esLookback.image+esRollover+esRollover.image+extraObjects+global+13more"
               },
               {
@@ -9371,35 +9387,6 @@
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+7more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1esRollover+esRollover.image+extraObjects+global+global.imagePullSecrets+jaeger+11more@2"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+jaeger+jaeger.httproute+8more"
-                      }
-                    ]
-                  }
-                ]
               }
             ]
           },
@@ -11655,7 +11642,25 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-marker-free@3"
         },
         {
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+nameOverride+nameOverride:t@2"
+        },
+        {
           "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations+1more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations+1more@2"
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                  }
+                }
+              ]
+            },
             {
               "allOf": [
                 {
@@ -11663,6 +11668,21 @@
                 },
                 {
                   "anyOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations+1more@2"
+                        },
+                        {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1commonAnnotations@8"
+                          }
+                        }
+                      ]
+                    },
                     {
                       "allOf": [
                         {
@@ -11711,45 +11731,12 @@
                           ]
                         }
                       ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations+1more@2"
-                        },
-                        {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1commonAnnotations@8"
-                          }
-                        }
-                      ]
                     }
                   ]
                 }
               ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations+1more"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1esRollover.serviceAccount+esRollover.serviceAccount.annotations+1more@2"
-                },
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1commonAnnotations:t"
-                  }
-                }
-              ]
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+nameOverride+nameOverride:t@2"
         }
       ]
     },
@@ -12816,6 +12803,18 @@
             {
               "allOf": [
                 {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1esRollover.image.registry:t+global+global.imageRegistry"
+                  }
+                },
+                {
+                  "$ref": "#/definitions/constrains~1esRollover+esRollover.image+esRollover.image.digest+esRollover.image.digest:t+12more@2"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
                   "$ref": "#/definitions/constrains~1esRollover.image.registry:t+global+global.imageRegistry"
                 },
                 {
@@ -12827,6 +12826,18 @@
                         },
                         {
                           "anyOf": [
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1esRollover+esRollover.image+esRollover.image.digest+esRollover.image.digest:t+12more@5"
+                                },
+                                {
+                                  "not": {
+                                    "$ref": "#/definitions/constrains~1global.imageRegistry:t"
+                                  }
+                                }
+                              ]
+                            },
                             {
                               "allOf": [
                                 {
@@ -12928,18 +12939,6 @@
                                   "$ref": "#/definitions/constrains~1global.imageRegistry:t"
                                 }
                               ]
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1esRollover+esRollover.image+esRollover.image.digest+esRollover.image.digest:t+12more@5"
-                                },
-                                {
-                                  "not": {
-                                    "$ref": "#/definitions/constrains~1global.imageRegistry:t"
-                                  }
-                                }
-                              ]
                             }
                           ]
                         }
@@ -12956,18 +12955,6 @@
                       ]
                     }
                   ]
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1esRollover.image.registry:t+global+global.imageRegistry"
-                  }
-                },
-                {
-                  "$ref": "#/definitions/constrains~1esRollover+esRollover.image+esRollover.image.digest+esRollover.image.digest:t+12more@2"
                 }
               ]
             }
@@ -14871,7 +14858,7 @@
           "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+spark+spark.enabled:t+spark.image+2more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@2"
+          "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more"
         },
         {
           "$ref": "#/definitions/constrains~1esIndexCleaner+esIndexCleaner.enabled+esIndexCleaner.image+18more@2"
@@ -15253,6 +15240,19 @@
         ]
       }
     },
+    "constrains/esIndexCleaner+esLookback+esLookback.image+esRollover+esRollover.image+14more": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+7more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1esIndexCleaner+esLookback+esLookback.image+esRollover+esRollover.image+15more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1esLookback+esRollover+esRollover.image+extraObjects+global+13more@2"
+        }
+      ]
+    },
     "constrains/esIndexCleaner+esLookback+esLookback.image+esRollover+esRollover.image+15more": {
       "allOf": [
         {
@@ -15289,16 +15289,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1esLookback+esLookback.enabled:t+esLookback.image+esLookback.image.pullSecrets+1more"
-        }
-      ]
-    },
-    "constrains/esIndexCleaner+esLookback+esLookback.image+esRollover+esRollover.image+15more@3": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1esIndexCleaner+esLookback+esLookback.image+esRollover+esRollover.image+15more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1esLookback+esRollover+esRollover.image+extraObjects+global+13more@2"
         }
       ]
     },
@@ -18565,23 +18555,6 @@
           "$ref": "#/definitions/constrains~1esRollover.image.digest:t"
         },
         {
-          "not": {
-            "properties": {
-              "esRollover": {
-                "properties": {
-                  "image": {
-                    "properties": {
-                      "digest": {
-                        "$ref": "#/definitions/constrains~1esRollover+esRollover.image+esRollover.image.digest+esRollover.image.digest:t+9more~1not~1string;pattern-x20-x22"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        {
           "anyOf": [
             {
               "allOf": [
@@ -18709,6 +18682,23 @@
               ]
             }
           ]
+        },
+        {
+          "not": {
+            "properties": {
+              "esRollover": {
+                "properties": {
+                  "image": {
+                    "properties": {
+                      "digest": {
+                        "$ref": "#/definitions/constrains~1esRollover+esRollover.image+esRollover.image.digest+esRollover.image.digest:t+9more~1not~1string;pattern-x20-x22"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -19335,21 +19325,17 @@
                 {
                   "allOf": [
                     {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1esRollover+esRollover.image+esRollover.image.repository@3"
+                      }
+                    },
+                    {
                       "anyOf": [
                         {
+                          "$ref": "#/definitions/constrains~1esRollover.image.repository!='(5b)(5d)'"
+                        },
+                        {
                           "allOf": [
-                            {
-                              "not": {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1esRollover.image.repository!='(5b)(5d)'"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1esRollover.image+esRollover.image.repository"
-                                  }
-                                ]
-                              }
-                            },
                             {
                               "anyOf": [
                                 {
@@ -19390,18 +19376,22 @@
                                   }
                                 }
                               ]
+                            },
+                            {
+                              "not": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1esRollover.image.repository!='(5b)(5d)'"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1esRollover.image+esRollover.image.repository"
+                                  }
+                                ]
+                              }
                             }
                           ]
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1esRollover.image.repository!='(5b)(5d)'"
                         }
                       ]
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1esRollover+esRollover.image+esRollover.image.repository@3"
-                      }
                     }
                   ]
                 }
@@ -20749,7 +20739,7 @@
           "$ref": "#/definitions/constrains~1jaeger+jaeger.enabled:t+jaeger.image+jaeger.image.pullSecrets+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@3"
+          "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@2"
         }
       ]
     },
@@ -20764,34 +20754,28 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@3"
+          "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@2"
         }
       ]
     },
     "constrains/extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+7more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+spark+spark.enabled:t+spark.image+2more@2"
-        },
-        {
           "$ref": "#/definitions/constrains~1spark.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more"
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1jaeger.enabled:t"
+            }
+          ]
         }
       ]
     },
     "constrains/extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1jaeger.enabled:t"
-        }
-      ]
-    },
-    "constrains/extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@2": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@2"
@@ -20801,7 +20785,7 @@
         }
       ]
     },
-    "constrains/extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@3": {
+    "constrains/extraObjects+global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@2": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1global+global.imagePullSecrets+jaeger+jaeger.httproute+8more@2"
@@ -21491,16 +21475,6 @@
               }
             }
           }
-        }
-      ]
-    },
-    "constrains/global+spark.enabled:t": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1global@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1spark.enabled:t"
         }
       ]
     },
