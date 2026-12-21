@@ -12,7 +12,7 @@
           "anyOf": [
             {
               "not": {
-                "$ref": "#/definitions/helm-marker-free"
+                "$ref": "#/definitions/helm-yaml-contained"
               }
             },
             {
@@ -164,7 +164,7 @@
     }
   ],
   "definitions": {
-    "helm-marker-free": {
+    "helm-yaml-contained": {
       "anyOf": [
         {
           "type": [
@@ -176,24 +176,25 @@
         {
           "type": "string",
           "not": {
-            "pattern": "<no value>"
+            "pattern": "<no value>|[\u007f-\u009f\u2028\u2029\ufffe\uffff]|^\\n|^ [^\\n]*\\n"
           }
         },
         {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/helm-marker-free"
+            "$ref": "#/definitions/helm-yaml-contained"
           }
         },
         {
           "type": "object",
           "propertyNames": {
+            "maxLength": 170,
             "not": {
-              "pattern": "^<<$|<no value>"
+              "pattern": "^<<$|<no value>|[\u007f-\u009f\u2028\u2029\ufffe\uffff]|^\\n|^ [^\\n]*\\n"
             }
           },
           "additionalProperties": {
-            "$ref": "#/definitions/helm-marker-free"
+            "$ref": "#/definitions/helm-yaml-contained"
           }
         }
       ]

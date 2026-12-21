@@ -589,6 +589,22 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }
     }
 
+    pub(crate) fn serialized_payload_contained(
+        &self,
+        value: &FrozenValue,
+        templated: bool,
+        budget: usize,
+    ) -> Predicate {
+        let mut remaining = budget;
+        super::text_actions::serialized_payload_contained(
+            value,
+            templated,
+            self.inputs,
+            self.predicates,
+            &mut remaining,
+        )
+    }
+
     fn has_direct_input_path(&self, root: &Value) -> bool {
         let mut pending = vec![root];
         let mut seen = AHashSet::new();
@@ -2855,6 +2871,7 @@ impl super::json_query::Fact for Serializable<'_, '_, '_> {
         _path: &ValuesPath,
         decoded: bool,
         _heap: &HeapVersion,
+        _target: Option<&super::ObjectId>,
         _excluded: &BTreeSet<String>,
         _own_fields: &BTreeSet<String>,
     ) -> bool {
@@ -3396,7 +3413,9 @@ impl<'a> RelationshipQuery<'a, '_> {
                 return MemberPresence::unknown();
             };
             if marker
-                && (fields.keys().any(|key| key.contains("<no value>"))
+                && (fields
+                    .keys()
+                    .any(|key| !helm_schema_core::ValuePattern::is_contained_key(key))
                     || !rest.is_empty() && *remainder != Remainder::Closed)
             {
                 return MemberPresence::unknown();
@@ -3430,7 +3449,7 @@ impl<'a> RelationshipQuery<'a, '_> {
             let guard = if marker {
                 Predicate::from(helm_schema_core::Guard::MatchesValue {
                     path: root,
-                    pattern: helm_schema_core::ValuePattern::MarkerFree.into(),
+                    pattern: helm_schema_core::ValuePattern::Contained.into(),
                 })
             } else {
                 Predicate::True
@@ -3510,17 +3529,10 @@ impl<'a> RelationshipQuery<'a, '_> {
             }
             TextTerm::Json {
                 value,
-                escape_html,
+                escape_html: _,
                 pretty: _,
                 literal: _,
-            } => self.presence_node(
-                &value.value,
-                &value.heap,
-                members,
-                !escape_html,
-                false,
-                depth + 1,
-            ),
+            } => self.presence_node(&value.value, &value.heap, members, true, false, depth + 1),
             TextTerm::Indent {
                 value,
                 width: _,

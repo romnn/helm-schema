@@ -191,23 +191,30 @@ fn serialized_integer_preimage() -> eyre::Result<Value> {
         {"const": true}, {"type": "number", "not": {"const": 0}},
         {"type": "string", "minLength": 1}, {"type": "array", "minItems": 1}, {"type": "object", "minProperties": 1}
     ]});
-    let marker_free = json!({"anyOf": [
+    let contained = json!({"anyOf": [
         {"type": ["null", "boolean", "number"]},
-        {"type": "string", "not": {"pattern": "<no value>"}},
-        {"type": "array", "items": {"$ref": "#/definitions/helm-marker-free"}},
-        {"type": "object", "propertyNames": {"not": {"pattern": "^<<$|<no value>"}}, "additionalProperties": {"$ref": "#/definitions/helm-marker-free"}}
+        {"type": "string", "not": {"pattern": "<no value>|[\u{7f}-\u{9f}\u{2028}\u{2029}\u{fffe}\u{ffff}]|^\\n|^ [^\\n]*\\n"}},
+        {"type": "array", "items": {"$ref": "#/definitions/helm-yaml-contained"}},
+        {
+            "type": "object",
+            "propertyNames": {
+                "maxLength": 170,
+                "not": {"pattern": "^<<$|<no value>|[\u{7f}-\u{9f}\u{2028}\u{2029}\u{fffe}\u{ffff}]|^\\n|^ [^\\n]*\\n"}
+            },
+            "additionalProperties": {"$ref": "#/definitions/helm-yaml-contained"}
+        }
     ]});
     let mut expected = schema("{{ $_ := .Values.replicas }}");
     let expected_object = expected
         .as_object_mut()
         .ok_or_eyre("expected schema object")?;
     expected_object.insert("definitions".to_owned(), json!({
-        "t": truthy, "helm-marker-free": marker_free,
+        "t": truthy, "helm-yaml-contained": contained,
         "helm-condition-0": {"anyOf": [{"type": "array"}, {"type": "object"}]},
         "helm-condition-1": {"not": {"$ref": "#/definitions/helm-condition-0"}},
         "helm-condition-2": {"anyOf": [
             {"anyOf": [{"not": required(json!({}))}, required(json!({"enum": [null]}))]},
-            required(json!({"$ref": "#/definitions/helm-marker-free"}))
+            required(json!({"$ref": "#/definitions/helm-yaml-contained"}))
         ]},
         "helm-condition-3": {"allOf": [required(json!({"$ref": "#/definitions/t"})), required(json!({"type": "array"}))]},
         "helm-condition-4": {"allOf": [required(json!({"type": "object"})), required(json!({"type": "object", "minProperties": 1}))]},
@@ -221,7 +228,7 @@ fn serialized_integer_preimage() -> eyre::Result<Value> {
     properties.insert(
         "replicas".to_owned(),
         json!({"allOf": [{"if": {"$ref": "#/definitions/helm-condition-1"}, "then": {"anyOf": [
-            {"not": {"$ref": "#/definitions/helm-marker-free"}}, {"type": "integer"}
+            {"not": {"$ref": "#/definitions/helm-yaml-contained"}}, {"type": "integer"}
         ]}}]}),
     );
     Ok(expected)

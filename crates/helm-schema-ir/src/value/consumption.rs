@@ -1391,9 +1391,9 @@ fn value_pattern_read_scope(pattern: &helm_schema_core::ValuePattern) -> Consump
             .map(value_pattern_read_scope)
             .max()
             .unwrap_or(ConsumptionReadScope::Header),
-        ValuePattern::TemplateFree
+        ValuePattern::Contained
+        | ValuePattern::TemplateContained
         | ValuePattern::TemplateActionFree
-        | ValuePattern::MarkerFree
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap
         | ValuePattern::Array { .. }

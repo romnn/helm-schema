@@ -43,7 +43,7 @@
                   },
                   {
                     "not": {
-                      "$ref": "#/definitions/helm-marker-free"
+                      "$ref": "#/definitions/helm-yaml-contained"
                     }
                   },
                   {
@@ -82,7 +82,7 @@
                 "type": "object"
               },
               {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-marker-free+additionalLabels=null@3"
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@3"
               }
             ]
           },
@@ -182,7 +182,7 @@
         }
       ]
     },
-    "helm-marker-free": {
+    "helm-yaml-contained": {
       "anyOf": [
         {
           "type": [
@@ -194,24 +194,25 @@
         {
           "type": "string",
           "not": {
-            "pattern": "<no value>"
+            "pattern": "<no value>|[\u007f-\u009f\u2028\u2029\ufffe\uffff]|^\\n|^ [^\\n]*\\n"
           }
         },
         {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/helm-marker-free"
+            "$ref": "#/definitions/helm-yaml-contained"
           }
         },
         {
           "type": "object",
           "propertyNames": {
+            "maxLength": 170,
             "not": {
-              "pattern": "^<<$|<no value>"
+              "pattern": "^<<$|<no value>|[\u007f-\u009f\u2028\u2029\ufffe\uffff]|^\\n|^ [^\\n]*\\n"
             }
           },
           "additionalProperties": {
-            "$ref": "#/definitions/helm-marker-free"
+            "$ref": "#/definitions/helm-yaml-contained"
           }
         }
       ]
@@ -248,37 +249,37 @@
         "$ref": "#/definitions/constrains~1additionalLabels"
       }
     },
-    "constrains/additionalLabels+additionalLabels:helm-marker-free+additionalLabels=null": {
+    "constrains/additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1additionalLabels@2"
         },
         {
-          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-marker-free+additionalLabels=null@4"
+          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@4"
         }
       ]
     },
-    "constrains/additionalLabels+additionalLabels:helm-marker-free+additionalLabels=null@2": {
+    "constrains/additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels=null@2"
         },
         {
-          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-marker-free+additionalLabels=null@4"
+          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@4"
         }
       ]
     },
-    "constrains/additionalLabels+additionalLabels:helm-marker-free+additionalLabels=null@3": {
+    "constrains/additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-marker-free+additionalLabels=null"
+          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null"
         },
         {
-          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-marker-free+additionalLabels=null@2"
+          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2"
         }
       ]
     },
-    "constrains/additionalLabels+additionalLabels:helm-marker-free+additionalLabels=null@4": {
+    "constrains/additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@4": {
       "anyOf": [
         {
           "anyOf": [
@@ -311,7 +312,7 @@
         {
           "properties": {
             "additionalLabels": {
-              "$ref": "#/definitions/helm-marker-free"
+              "$ref": "#/definitions/helm-yaml-contained"
             }
           },
           "required": [

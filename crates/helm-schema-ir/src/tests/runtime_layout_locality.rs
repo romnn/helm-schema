@@ -32,7 +32,7 @@ fn deployment_rows<'a>(
 }
 
 #[test]
-fn sequence_to_yaml_host_keeps_following_sibling_placed() {
+fn sequence_to_yaml_host_keeps_following_sibling_placed() -> eyre::Result<()> {
     let source = indoc! {r"
         apiVersion: apps/v1
         kind: Deployment
@@ -85,13 +85,66 @@ fn sequence_to_yaml_host_keeps_following_sibling_placed() {
         "tolerations",
         &["spec", "template", "spec", "tolerations"],
     );
+    assert_placement_independent_of(
+        &rows,
+        &["c1", "c2", "c3", "c4", "c5", "c6"],
+        &[
+            (
+                serde_json::json!({"tolerations": [{"key": "k"}]}),
+                true,
+                "absent volumes",
+            ),
+            (
+                serde_json::json!({"config": false, "volumes": [{"name": "v"}], "tolerations": [{"key": "k"}]}),
+                true,
+                "volumes only (contained)",
+            ),
+            (
+                serde_json::json!({"config": true, "volumes": [{"name": "v"}], "c1": true, "c6": true, "tolerations": [{"key": "k"}]}),
+                true,
+                "config + array volumes (contained) with sibling branches",
+            ),
+            (
+                serde_json::json!({"config": false, "volumes": "a\u{2028}spec:", "tolerations": [{"key": "k"}]}),
+                false,
+                "uncontained volumes can break out of its block in Helm",
+            ),
+            (
+                serde_json::json!({"tolerations": []}),
+                false,
+                "falsy tolerations skipped by with",
+            ),
+        ],
+    )
+}
+
+fn assert_placement_independent_of(
+    rows: &[&ContractUse],
+    independent_paths: &[&str],
+    cases: &[(serde_json::Value, bool, &str)],
+) -> eyre::Result<()> {
     sim_assert_eq!(have: rows.len(), want: 1);
-    sim_assert_eq!(
-        have: rows[0].single_guard_conjunction(),
-        want: vec![Guard::Truthy {
-            path: ValuesPath::parse("tolerations"),
-        }]
-    );
+    let paths: std::collections::BTreeSet<String> = rows[0]
+        .condition
+        .disjuncts()
+        .iter()
+        .flatten()
+        .flat_map(|predicate| predicate.value_paths().into_iter().map(|p| p.encode()))
+        .collect();
+    for branch in independent_paths {
+        assert!(
+            !paths.contains(*branch),
+            "placement guard must not depend on independent branch {branch}: {paths:?}"
+        );
+    }
+    for (doc, want, label) in cases {
+        sim_assert_eq!(
+            have: any_row_holds(rows, doc)?,
+            want: *want,
+            "placement guard ({label}): {doc}"
+        );
+    }
+    Ok(())
 }
 
 #[test]
@@ -163,111 +216,127 @@ fn sequence_to_yaml_before_conditional_item_keeps_earlier_sibling_placed() {
     sim_assert_eq!(have: tol.len(), want: 1);
 }
 
+const CONTAINED_OVERFLOW_TEMPLATE: &str = indoc! {r"
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: demo
+    spec:
+      template:
+        spec:
+          serviceAccountName: default
+          containers:
+            - name: app
+              securityContext:
+                {{- toYaml .Values.securityContext | nindent 12 }}
+              extra:
+                base: 0
+              {{- if .Values.a1 }}
+                k1: 1
+              {{- else }}
+              m1:
+                s: 1
+              {{- end }}
+              extra2:
+                base: 0
+              {{- if .Values.a2 }}
+                k2: 1
+              {{- else }}
+              m2:
+                s: 1
+              {{- end }}
+              extra3:
+                base: 0
+              {{- if .Values.a3 }}
+                k3: 1
+              {{- else }}
+              m3:
+                s: 1
+              {{- end }}
+              extra4:
+                base: 0
+              {{- if .Values.a4 }}
+                k4: 1
+              {{- else }}
+              m4:
+                s: 1
+              {{- end }}
+              extra5:
+                base: 0
+              {{- if .Values.a5 }}
+                k5: 1
+              {{- else }}
+              m5:
+                s: 1
+              {{- end }}
+              extra6:
+                base: 0
+              {{- if .Values.a6 }}
+                k6: 1
+              {{- else }}
+              m6:
+                s: 1
+              {{- end }}
+              extra7:
+                base: 0
+              {{- if .Values.a7 }}
+                k7: 1
+              {{- else }}
+              m7:
+                s: 1
+              {{- end }}
+          {{- with .Values.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 8 }}
+          {{- end }}
+"};
+
 #[test]
-fn contained_overflow_degrades_locally_and_keeps_siblings_placed() {
+fn contained_overflow_degrades_locally_and_keeps_siblings_placed() -> eyre::Result<()> {
     // Seven non-merging valid-YAML branches inside `containers[0]` (each mixes a mapping key
     // at col 12 inside `envFrom`/`extra` vs a sibling mapping key at col 10, so `local_choices`
     // cannot merge them) exceed the 32-context cap (2^7 = 128). Every branch is strictly
     // contained inside `containers[0]` (column >= 10), so the established `spec.template.spec`
-    // sibling `tolerations:` (column 6) remains placed with exact guard `Truthy(tolerations)`.
-    let source = indoc! {r"
-        apiVersion: apps/v1
-        kind: Deployment
-        metadata:
-          name: demo
-        spec:
-          template:
-            spec:
-              serviceAccountName: default
-              containers:
-                - name: app
-                  securityContext:
-                    {{- toYaml .Values.securityContext | nindent 12 }}
-                  extra:
-                    base: 0
-                  {{- if .Values.a1 }}
-                    k1: 1
-                  {{- else }}
-                  m1:
-                    s: 1
-                  {{- end }}
-                  extra2:
-                    base: 0
-                  {{- if .Values.a2 }}
-                    k2: 1
-                  {{- else }}
-                  m2:
-                    s: 1
-                  {{- end }}
-                  extra3:
-                    base: 0
-                  {{- if .Values.a3 }}
-                    k3: 1
-                  {{- else }}
-                  m3:
-                    s: 1
-                  {{- end }}
-                  extra4:
-                    base: 0
-                  {{- if .Values.a4 }}
-                    k4: 1
-                  {{- else }}
-                  m4:
-                    s: 1
-                  {{- end }}
-                  extra5:
-                    base: 0
-                  {{- if .Values.a5 }}
-                    k5: 1
-                  {{- else }}
-                  m5:
-                    s: 1
-                  {{- end }}
-                  extra6:
-                    base: 0
-                  {{- if .Values.a6 }}
-                    k6: 1
-                  {{- else }}
-                  m6:
-                    s: 1
-                  {{- end }}
-                  extra7:
-                    base: 0
-                  {{- if .Values.a7 }}
-                    k7: 1
-                  {{- else }}
-                  m7:
-                    s: 1
-                  {{- end }}
-              {{- with .Values.tolerations }}
-              tolerations:
-                {{- toYaml . | nindent 8 }}
-              {{- end }}
-    "};
+    // sibling `tolerations:` (column 6) remains placed whenever `tolerations` is truthy and the
+    // earlier `toYaml .Values.securityContext` stays contained, independent of `a1..a7`.
     let defines = DefineIndex::new();
-    let (ir, losses) =
-        crate::losses::collect(|| SymbolicIrContext::new(&defines).generate_contract_ir(source));
+    let (ir, losses) = crate::losses::collect(|| {
+        SymbolicIrContext::new(&defines).generate_contract_ir(CONTAINED_OVERFLOW_TEMPLATE)
+    });
     let ir = ir.finalize();
     let tol = deployment_rows(
         ir.uses(),
         "tolerations",
         &["spec", "template", "spec", "tolerations"],
     );
-    assert!(
-        !tol.is_empty(),
-        "tolerations sibling after contained overflow must keep Deployment placement"
-    );
-    let has_unconditional_truthy = tol.iter().any(|row| {
-        row.single_guard_conjunction()
-            == vec![Guard::Truthy {
-                path: ValuesPath::parse("tolerations"),
-            }]
-    });
-    assert!(
-        has_unconditional_truthy,
-        "tolerations guard should not drop paths or depend on unrelated overflowed branches: {tol:#?}"
-    );
+    assert_placement_independent_of(
+        &tol,
+        &["a1", "a2", "a3", "a4", "a5", "a6", "a7"],
+        &[
+            (
+                serde_json::json!({"tolerations": [{"key": "k"}]}),
+                true,
+                "absent securityContext",
+            ),
+            (
+                serde_json::json!({"securityContext": {"runAsNonRoot": true}, "a1": true, "a7": true, "tolerations": [{"key": "k"}]}),
+                true,
+                "contained securityContext with overflowed branches active",
+            ),
+            (
+                serde_json::json!({"securityContext": "a\u{2028}spec:", "tolerations": [{"key": "k"}]}),
+                false,
+                "uncontained securityContext can break out of col 12 in Helm",
+            ),
+            (
+                serde_json::json!({"tolerations": []}),
+                false,
+                "falsy tolerations skipped by with",
+            ),
+        ],
+    )?;
     assert_local_overflow_losses(&losses);
+    Ok(())
 }
 
 fn assert_local_overflow_losses(losses: &crate::losses::LossReport) {

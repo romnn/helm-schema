@@ -1767,9 +1767,9 @@ fn hash_value_pattern_tree(pattern: &ValuePattern, hashes: &mut AHashMap<usize, 
         ValuePattern::Any => 1,
         ValuePattern::Null => 2,
         ValuePattern::Scalar => 3,
-        ValuePattern::TemplateFree => 4,
         ValuePattern::TemplateActionFree => 5,
-        ValuePattern::MarkerFree => 6,
+        ValuePattern::Contained => 18,
+        ValuePattern::TemplateContained => 19,
         ValuePattern::YamlFlowStable => 7,
         ValuePattern::StringMap => 8,
         ValuePattern::String { pattern } => mix_pattern_bytes(9, pattern.as_bytes()),
@@ -3079,9 +3079,9 @@ fn value_pattern_encodes_fully(pattern: &ValuePattern) -> bool {
         ValuePattern::Any
         | ValuePattern::Null
         | ValuePattern::Scalar
-        | ValuePattern::TemplateFree
         | ValuePattern::TemplateActionFree
-        | ValuePattern::MarkerFree
+        | ValuePattern::Contained
+        | ValuePattern::TemplateContained
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap
         | ValuePattern::StringEnum(_)
@@ -3279,17 +3279,19 @@ fn value_pattern_schema(
         ValuePattern::Any => Value::Bool(true),
         ValuePattern::Null => serde_json::json!({"type": "null"}),
         ValuePattern::Scalar => serde_json::json!({"type": ["null", "boolean", "number"]}),
-        ValuePattern::TemplateFree => serde_json::json!({
-            "$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(
-                crate::resolve_policy::scalar_preimage::TEMPLATED_MARKER_FREE_DEFINITION_NAME,
-            )
-        }),
         ValuePattern::TemplateActionFree => {
             serde_json::json!({"$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(crate::resolve_policy::scalar_preimage::NO_TEMPLATE_ACTIONS_DEFINITION_NAME)})
         }
-        ValuePattern::MarkerFree => {
-            serde_json::json!({"$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference("helm-marker-free")})
-        }
+        ValuePattern::Contained => serde_json::json!({
+            "$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(
+                crate::resolve_policy::scalar_preimage::CONTAINED_DEFINITION_NAME,
+            )
+        }),
+        ValuePattern::TemplateContained => serde_json::json!({
+            "$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(
+                crate::resolve_policy::scalar_preimage::TEMPLATE_CONTAINED_DEFINITION_NAME,
+            )
+        }),
         ValuePattern::YamlFlowStable => {
             serde_json::json!({"$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(crate::resolve_policy::scalar_preimage::YAML_FLOW_STABLE_DEFINITION_NAME)})
         }

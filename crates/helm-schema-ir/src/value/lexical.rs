@@ -306,9 +306,9 @@ fn unmatched_covers_container(pattern: &ValuePattern, kind: ContainerKind) -> bo
             .any(|part| unmatched_covers_container(part, kind)),
         ValuePattern::Null
         | ValuePattern::Scalar
-        | ValuePattern::TemplateFree
         | ValuePattern::TemplateActionFree
-        | ValuePattern::MarkerFree
+        | ValuePattern::Contained
+        | ValuePattern::TemplateContained
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap
         | ValuePattern::Array {
@@ -346,9 +346,9 @@ fn pattern_disjoint_container(pattern: &ValuePattern, kind: ContainerKind) -> bo
         | ValuePattern::Contains(_) => true,
         ValuePattern::Any
         | ValuePattern::Not(_)
-        | ValuePattern::TemplateFree
         | ValuePattern::TemplateActionFree
-        | ValuePattern::MarkerFree
+        | ValuePattern::Contained
+        | ValuePattern::TemplateContained
         | ValuePattern::YamlFlowStable
         | ValuePattern::Literal(_) => false,
     }
@@ -370,9 +370,9 @@ fn unmatched_covers_number(pattern: &ValuePattern) -> NumberDisjoint {
         ValuePattern::String { pattern: _ }
         | ValuePattern::Null
         | ValuePattern::Scalar
-        | ValuePattern::TemplateFree
         | ValuePattern::TemplateActionFree
-        | ValuePattern::MarkerFree
+        | ValuePattern::Contained
+        | ValuePattern::TemplateContained
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap
         | ValuePattern::Array {
@@ -426,9 +426,9 @@ fn pattern_disjoint_number(pattern: &ValuePattern) -> NumberDisjoint {
         | ValuePattern::Contains(_) => NumberDisjoint::All,
         ValuePattern::Any
         | ValuePattern::Not(_)
-        | ValuePattern::TemplateFree
         | ValuePattern::TemplateActionFree
-        | ValuePattern::MarkerFree
+        | ValuePattern::Contained
+        | ValuePattern::TemplateContained
         | ValuePattern::YamlFlowStable
         | ValuePattern::Literal(_) => NumberDisjoint::None,
     }
@@ -1033,9 +1033,9 @@ fn shifted(output: &ValuePattern, shift: &Shift<'_>) -> Option<ValuePattern> {
         ),
         ValuePattern::Null
         | ValuePattern::Scalar
-        | ValuePattern::TemplateFree
         | ValuePattern::TemplateActionFree
-        | ValuePattern::MarkerFree
+        | ValuePattern::Contained
+        | ValuePattern::TemplateContained
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap
         | ValuePattern::StringEnum(_)
@@ -1070,9 +1070,9 @@ fn on_text(pattern: &ValuePattern) -> Option<ValuePattern> {
         ValuePattern::AnyOf(patterns) => {
             ValuePattern::AnyOf(patterns.iter().map(on_text).collect::<Option<_>>()?)
         }
-        ValuePattern::TemplateFree
-        | ValuePattern::TemplateActionFree
-        | ValuePattern::MarkerFree
+        ValuePattern::TemplateActionFree
+        | ValuePattern::Contained
+        | ValuePattern::TemplateContained
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringEnum(_)
         | ValuePattern::Literal(_) => return None,

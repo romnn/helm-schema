@@ -1025,6 +1025,7 @@ field:value/yaml.rs:PlacedTerm.value	D	borrowed frozen value at an executed outp
 field:value/yaml.rs:PlacementSource.condition	R	borrowed capture placement activation	canonical execution guard accompanies the graph root	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
 field:value/yaml.rs:PlacementSource.graph	R	borrowed frozen capture output	same PlacedDocument constructor owns decoded and direct output	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
 field:value/yaml.rs:PrefixBoundary.preserved	D	positive lexical continuation domain at a boundary	missing coverage remains unknown rather than invalid	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
+field:value/yaml.rs:PrefixBoundary.self_preserved	D	positive lexical continuation domain for a boundary's own span when selected	site-local specialization without dead negated selection disjunct	keep		layout S3 r2 boundary preservation audit, 2026-12-21
 field:value/yaml.rs:QuotedFailure.condition	D	proven per-site YAML invalidation predicate under prefix and selection guards	derived lexical/serialization failure term grouped by site key	keep		opaque-tpl recovery lane, 2026-12-05	
 field:value/yaml.rs:QuotedFailure.key	D	local site invalidation predicate grouping matching sites across layouts	derived grouping key over quoted-token failure terms	keep		opaque-tpl recovery lane, 2026-12-05	
 field:value/yaml.rs:QuotedPrefix.boundaries	D	derived token-boundary coverage sequence	shared ownership and later placement queries reuse lexical proofs	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
@@ -1444,8 +1445,9 @@ alias:value/text_actions.rs:ContentObjectMemo	K	unified per-object content-walk 
 alias:value/text_actions.rs:ContentValueMemo	K	unified per-node content-walk memo keyed by mode	bounded text query	keep		rec5-1	""
 alias:value/text_actions.rs:CoveredContentEntry	K	per-node covered content-walk memo entry	bounded text query	keep		rec5-1	""
 alias:value/text_actions.rs:CoveredContentKey	K	unified per-node covered content-walk memo key	bounded text query	keep		rec5-1	""
-alias:value/text_actions.rs:DecodedOpenerMemo	K	per-decoder action-free memo	bounded text query	keep		rec5-1	""
-alias:value/text_actions.rs:MarkerMemo	K	per-node no-value marker memo	bounded text query	keep		rec5-1	""
+alias:value/text_actions.rs:DecodedContentsMemo	K	unified per-decoder contents-walk memo keyed by mode	bounded text query	keep		layout-s3	""
+alias:value/text_actions.rs:ScalarBufferMemo	K	unified per-buffer scalar check memo keyed by check	bounded text query	keep		layout-s3	""
+alias:value/text_actions.rs:ScalarCheckMemo	K	unified per-node scalar check memo keyed by check	bounded text query	keep		layout-s3	""
 alias:value/text_actions.rs:RepeatShapeMemo	K	per-repeat text shape memo	bounded text query	keep		rec5-1	""
 alias:value/text_actions.rs:UnchangedPathMemo	K	per-heap unchanged input path memo	bounded text query	keep		rec5-1	""
 alias:value/text_actions.rs:YamlBufferMemo	K	per-buffer YAML-escape memo	bounded text query	keep		rec5-1	""
@@ -1466,10 +1468,10 @@ field:value/text_actions.rs:Query.buffers	K	per-buffer text shape memo	bounded t
 field:value/text_actions.rs:Query.content_objects	K	unified per-object content-walk memo keyed by mode	bounded text query	keep		rec5-1	""
 field:value/text_actions.rs:Query.content_values	K	unified per-node content-walk memo keyed by mode	bounded text query	keep		rec5-1	""
 field:value/text_actions.rs:Query.covered_contents	K	unified per-node covered content-walk memo keyed by mode	bounded text query	keep		rec5-1	""
-field:value/text_actions.rs:Query.decoded_openers	K	per-decoder action-free memo	bounded text query	keep		rec5-1	""
+field:value/text_actions.rs:Query.decoded_contents	K	unified per-decoder contents-walk memo keyed by mode	bounded text query	keep		layout-s3	""
 field:value/layers.rs:NestedMergeWork.layered_influences	K	ephemeral merge-pass accumulator of source inputs for layered decoded-region writes	ephemeral nested merge work state	keep		rec5-1	""
-field:value/text_actions.rs:Query.marker_buffers	K	per-buffer no-value marker memo	bounded text query	keep		rec5-1	""
-field:value/text_actions.rs:Query.markers	K	per-node no-value marker memo	bounded text query	keep		rec5-1	""
+field:value/text_actions.rs:Query.scalar_buffers	K	unified per-buffer scalar check memo keyed by check	bounded text query	keep		layout-s3	""
+field:value/text_actions.rs:Query.scalar_checks	K	unified per-node scalar check memo keyed by check	bounded text query	keep		layout-s3	""
 field:value/text_actions.rs:Query.repeats	K	per-repeat text shape memo	bounded text query	keep		rec5-1	""
 field:value/text_actions.rs:Query.unchanged_paths	K	per-heap unchanged input path memo	bounded text query	keep		rec5-1	""
 field:value/text_actions.rs:Query.yaml_buffers	K	per-buffer YAML-escape memo	bounded text query	keep		rec5-1	""
@@ -1496,3 +1498,6 @@ field:value/yaml.rs:MergedPayload.merged	D	merged map judged as a whole	payload 
 field:value/yaml.rs:Judged.merged	D	merged maps a site already judged, with their coverage	transient dedupe inside serialization_transfer	keep		merge-facts lane (Fable design), 2026-12-18	
 variant:value/layers.rs:PlainMap::Input	D	operation-local view of a merge source or copied map that reads one input map unchanged	transient return of plain_input inside map_truth and null_free	keep		merge-facts r2, 2026-12-18	
 field:value/layers.rs:LayeredTruthWalk.memo	D	operation-local memo of recursive layered map truth bounds by snapshot and object id	transient dedupe inside one State::layered_truth query	keep		merge-facts r3, 2026-12-18	
+field:value/yaml.rs:UntemplatedQuery.inputs	K	borrowed canonical input-object index	untemplated serializer containment query borrows the arena index	keep		layout-s3	""
+field:value/yaml.rs:SerializationSiteContext.selections	K	borrowed active layout selections during serialization transfer	ephemeral call-site context over owned layout selections	keep		layout-s3	""
+field:value/yaml.rs:SerializationSiteContext.zero_width_guards	K	borrowed zero-width guard map during serialization transfer	ephemeral call-site context over owned zero-width hole guards	keep		layout-s3	""

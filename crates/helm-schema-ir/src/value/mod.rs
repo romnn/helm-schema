@@ -493,6 +493,9 @@ struct Arena {
     next_object: Cell<u64>,
     next_snapshot: Cell<u64>,
     next_decision: Cell<u64>,
+    /// Deterministic scope digest distinguishing exported `OutputBranch` decision markers across
+    /// independent render arenas.
+    decision_scope: Cell<u64>,
     next_call: Cell<u64>,
     next_program: Cell<u64>,
     next_namespace: Cell<u64>,

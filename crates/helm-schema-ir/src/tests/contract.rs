@@ -1014,3 +1014,77 @@ fn pathless_global_failure_projection_is_invariant_under_predicate_pointer_shari
     );
     sim_assert_eq!(have: unshared_clauses, want: shared_clauses);
 }
+
+#[test]
+fn separate_arenas_namespace_output_branch_decision_markers() {
+    use helm_schema_core::{ApproximationRole, PredicateKind};
+
+    fn collect_output_branch_markers(ir: ContractIr) -> std::collections::BTreeSet<String> {
+        fn visit(pred: &Predicate, out: &mut std::collections::BTreeSet<String>) {
+            match pred.kind() {
+                PredicateKind::Approximate {
+                    marker,
+                    paths: _,
+                    role: ApproximationRole::OutputBranch,
+                    sound_subset: None,
+                } => {
+                    out.insert(marker.to_owned());
+                }
+                PredicateKind::Not(inner) => visit(inner, out),
+                PredicateKind::And(items) | PredicateKind::Or(items) => {
+                    for item in items {
+                        visit(item, out);
+                    }
+                }
+                PredicateKind::True
+                | PredicateKind::False
+                | PredicateKind::Guard(_)
+                | PredicateKind::Approximate { .. } => {}
+            }
+        }
+        let mut out = std::collections::BTreeSet::new();
+        let finalized = ir.finalize();
+        for contract_use in finalized.uses() {
+            for conj in contract_use.condition.disjuncts() {
+                for lit in conj {
+                    visit(lit, &mut out);
+                }
+            }
+        }
+        out
+    }
+
+    let defines = DefineIndex::new();
+    let first = SymbolicIrContext::new(&defines).generate_contract_ir(indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: first
+          {{- if eq (sha256sum .Values.alpha) "1" }}
+          labels:
+          {{- else }}
+          annotations:
+          {{- end }}
+            k: {{ .Values.p }}
+    "#});
+    let second = SymbolicIrContext::new(&defines).generate_contract_ir(indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: second
+          {{- if eq (sha256sum .Values.beta) "2" }}
+          labels:
+          {{- else }}
+          annotations:
+          {{- end }}
+            k: {{ .Values.q }}
+    "#});
+    let first_markers = collect_output_branch_markers(first);
+    let second_markers = collect_output_branch_markers(second);
+    assert!(
+        !first_markers.is_empty() && !second_markers.is_empty(),
+        "both arenas must produce OutputBranch markers: first={first_markers:?}, second={second_markers:?}"
+    );
+    let overlap: Vec<_> = first_markers.intersection(&second_markers).collect();
+    sim_assert_eq!(have: overlap, want: Vec::<&String>::new());
+}

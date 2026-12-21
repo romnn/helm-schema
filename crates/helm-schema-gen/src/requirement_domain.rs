@@ -262,9 +262,9 @@ fn value_pattern_may_match_kind(
     use helm_schema_core::{ValueLiteral, ValuePattern};
     match pattern {
         ValuePattern::Any
-        | ValuePattern::TemplateFree
+        | ValuePattern::Contained
+        | ValuePattern::TemplateContained
         | ValuePattern::TemplateActionFree
-        | ValuePattern::MarkerFree
         | ValuePattern::YamlFlowStable => true,
         ValuePattern::Null => kind == JsonValueKind::Null,
         ValuePattern::Scalar => matches!(
@@ -338,9 +338,9 @@ fn value_pattern_covers_entire_kind(
         ValuePattern::AnyOf(parts) => parts
             .iter()
             .any(|part| value_pattern_covers_entire_kind(part, kind)),
-        ValuePattern::TemplateFree
+        ValuePattern::Contained
+        | ValuePattern::TemplateContained
         | ValuePattern::TemplateActionFree
-        | ValuePattern::MarkerFree
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap
         | ValuePattern::StringEnum(_)

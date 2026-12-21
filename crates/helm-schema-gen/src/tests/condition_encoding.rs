@@ -131,7 +131,7 @@ fn availability_guards() -> eyre::Result<Vec<ConditionalGuard>> {
                 path: path.clone(),
                 pattern: ValuePattern::Array {
                     prefix: vec![ValuePattern::Any],
-                    items: Some(Box::new(ValuePattern::TemplateFree)),
+                    items: Some(Box::new(ValuePattern::TemplateContained)),
                 }
                 .into(),
             },

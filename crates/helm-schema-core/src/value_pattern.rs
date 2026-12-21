@@ -65,14 +65,20 @@ pub enum ValuePattern {
     Null,
     /// A null, Boolean, or number.
     Scalar,
-    /// No string or mapping key contains a template action opener or Helm's removed marker,
-    /// and no mapping key is YAML 1.1's `<<` merge key.
-    TemplateFree,
     /// No string or mapping key contains a template action opener.
     TemplateActionFree,
-    /// No string or mapping key contains Helm's removed marker, and no mapping key is YAML 1.1's
-    /// `<<` merge key.
-    MarkerFree,
+    /// Helm's `toYaml` writes this value as itself, inside the block its call site opens: no
+    /// string or mapping key contains Helm's removed marker, a character the YAML reader
+    /// refuses or breaks a line on ([`ValuePattern::CONTAINED_FORBIDDEN_CHARACTERS`]), or an
+    /// explicit block-scalar indentation trigger
+    /// ([`ValuePattern::CONTAINED_EXPLICIT_BLOCK_INDENT_PATTERN`]), and no mapping key is
+    /// YAML 1.1's `<<` merge key or longer than
+    /// [`ValuePattern::CONTAINED_KEY_MAX_CHARACTERS`] characters. A sufficient condition, never
+    /// a necessary one.
+    Contained,
+    /// [`ValuePattern::Contained`] for text that `tpl` executes: additionally no string or
+    /// mapping key contains a template action opener.
+    TemplateContained,
     /// Every string and mapping key has a spelling stable in a YAML flow node.
     YamlFlowStable,
     /// A nullable map of nullable strings, as decoded by Helm's metadata reader.
@@ -116,6 +122,61 @@ impl ValuePattern {
     /// Characters that withdraw a proved YAML flow spelling.
     pub const YAML_FLOW_UNSTABLE_STRING_PATTERN: &str = "[^A-Za-z0-9_ ./-]";
 
+    /// Characters that keep `toYaml` from writing a value as itself inside its block: the
+    /// characters go-yaml v2's reader refuses (U+007F, U+0080 to U+0084, U+0086 to U+009F,
+    /// U+FFFE, U+FFFF), which make Helm's intermediate JSON-to-YAML step fail and the whole
+    /// serialization empty; NEL (U+0085), which that step folds into a space or a line break;
+    /// and LS and PS (U+2028, U+2029), which the emitter writes raw into a literal block and the
+    /// reader breaks the line on.
+    pub const CONTAINED_FORBIDDEN_CHARACTERS: &str =
+        "[\u{7f}-\u{9f}\u{2028}\u{2029}\u{fffe}\u{ffff}]";
+
+    /// Multiline strings for which `go-yaml v2` emits an explicit block-scalar indentation
+    /// indicator (`|2`, `|2-`, `|2+`) relative to root column 0: strings starting with `\n`, or
+    /// starting with ASCII space and containing `\n`. Under `nindent`, an explicit indicator
+    /// shifts decoded content and can swallow following siblings at a block-mapping splice.
+    pub const CONTAINED_EXPLICIT_BLOCK_INDENT_PATTERN: &str = r"^\n|^ [^\n]*\n";
+
+    /// The longest mapping key a contained value may have, in characters. Go's JSON encoder
+    /// writes a character as at most six bytes, and the intermediate YAML reader refuses a
+    /// simple key of more than 1024.
+    pub const CONTAINED_KEY_MAX_CHARACTERS: usize = 170;
+
+    /// Whether `character` is one of [`Self::CONTAINED_FORBIDDEN_CHARACTERS`].
+    #[must_use]
+    pub const fn is_contained_forbidden_char(character: char) -> bool {
+        matches!(
+            character,
+            '\u{7f}'..='\u{9f}' | '\u{2028}' | '\u{2029}' | '\u{fffe}' | '\u{ffff}'
+        )
+    }
+
+    /// Whether `go-yaml v2` emits an explicit block-scalar indentation indicator for `text`.
+    #[must_use]
+    pub fn has_explicit_block_indent(text: &str) -> bool {
+        text.starts_with('\n') || (text.starts_with(' ') && text.contains('\n'))
+    }
+
+    /// Whether `text` satisfies the string-leaf obligation of [`Self::Contained`]: no Helm
+    /// marker, no character in [`Self::CONTAINED_FORBIDDEN_CHARACTERS`], and no explicit
+    /// block-scalar indentation trigger ([`Self::has_explicit_block_indent`]).
+    #[must_use]
+    pub fn is_contained_string(text: &str) -> bool {
+        !text.contains("<no value>")
+            && !text.chars().any(Self::is_contained_forbidden_char)
+            && !Self::has_explicit_block_indent(text)
+    }
+
+    /// Whether `key` satisfies the mapping-key obligation of [`Self::Contained`]: not `<<`, at
+    /// most [`Self::CONTAINED_KEY_MAX_CHARACTERS`] characters, and
+    /// [`Self::is_contained_string`].
+    #[must_use]
+    pub fn is_contained_key(key: &str) -> bool {
+        key != "<<"
+            && key.chars().count() <= Self::CONTAINED_KEY_MAX_CHARACTERS
+            && Self::is_contained_string(key)
+    }
+
     /// Tests JSON membership, returning `None` when an invalid pattern prevents a verdict.
     #[must_use]
     pub fn matches(&self, value: &Value) -> Option<bool> {
@@ -126,11 +187,11 @@ impl ValuePattern {
                 value,
                 Value::Null | Value::Bool(_) | Value::Number(_)
             )),
-            Self::TemplateFree => Some(serialized_text_unchanged(value, true)),
             Self::TemplateActionFree => {
                 Some(serialized_texts_match(value, |text| !text.contains("{{")))
             }
-            Self::MarkerFree => Some(serialized_text_unchanged(value, false)),
+            Self::Contained => Some(serialized_text_contained(value, false)),
+            Self::TemplateContained => Some(serialized_text_contained(value, true)),
             Self::YamlFlowStable => {
                 static PATTERN: std::sync::LazyLock<Result<regex::Regex, regex::Error>> =
                     std::sync::LazyLock::new(|| {
@@ -250,10 +311,15 @@ fn quantify(
     (!unknown).then_some(!decisive)
 }
 
-fn serialized_text_unchanged(value: &Value, templated: bool) -> bool {
-    let preserved =
-        |text: &str| !text.contains("<no value>") && (!templated || !text.contains("{{"));
-    serialized_entries_match(value, |key| key != "<<" && preserved(key), preserved)
+fn serialized_text_contained(value: &Value, templated: bool) -> bool {
+    let preserved = |text: &str| {
+        ValuePattern::is_contained_string(text) && (!templated || !text.contains("{{"))
+    };
+    serialized_entries_match(
+        value,
+        |key| ValuePattern::is_contained_key(key) && (!templated || !key.contains("{{")),
+        preserved,
+    )
 }
 
 fn serialized_texts_match(value: &Value, preserved: impl Fn(&str) -> bool) -> bool {

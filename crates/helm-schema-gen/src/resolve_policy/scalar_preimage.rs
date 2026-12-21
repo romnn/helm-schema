@@ -451,31 +451,70 @@ pub(crate) fn templated_yaml_provider_preimage(schema: Value) -> Value {
     serialized_yaml_provider_preimage(schema, true)
 }
 
+/// The pullback of a destination demand through `toYaml`: the demand holds of the value only
+/// where the serialization is contained, so a value outside the contained domain is accepted.
 pub(crate) fn serialized_yaml_provider_preimage(schema: Value, templated: bool) -> Value {
     let name = if templated {
-        TEMPLATED_MARKER_FREE_DEFINITION_NAME
+        TEMPLATE_CONTAINED_DEFINITION_NAME
     } else {
-        "helm-marker-free"
+        CONTAINED_DEFINITION_NAME
     };
+    let uncontained = serde_json::json!({
+        "not": {"$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(name)}
+    });
+    if schema == Value::Bool(false) {
+        return uncontained;
+    }
     Value::Object(serde_json::Map::from_iter([(
         "anyOf".to_owned(),
-        Value::Array(vec![
-            serde_json::json!({"not": {"$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(name)}}),
-            schema,
-        ]),
+        Value::Array(vec![uncontained, schema]),
     )]))
 }
 
-pub(crate) const TEMPLATED_MARKER_FREE_DEFINITION_NAME: &str = "helm-template-marker-free";
+pub(crate) fn is_forbidden_serialized_preimage(schema: &Value) -> bool {
+    let Some(object) = schema.as_object() else {
+        return false;
+    };
+    if object.len() != 1 {
+        return false;
+    }
+    let Some(not_target) = object
+        .get("not")
+        .and_then(Value::as_object)
+        .filter(|inner| inner.len() == 1)
+        .and_then(|inner| inner.get("$ref"))
+        .and_then(Value::as_str)
+    else {
+        return false;
+    };
+    not_target
+        == helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(CONTAINED_DEFINITION_NAME)
+        || not_target
+            == helm_schema_json_schema_walk::GENERATED_DEFINITIONS
+                .reference(TEMPLATE_CONTAINED_DEFINITION_NAME)
+}
+
+pub(crate) const CONTAINED_DEFINITION_NAME: &str = "helm-yaml-contained";
+pub(crate) const TEMPLATE_CONTAINED_DEFINITION_NAME: &str = "helm-template-yaml-contained";
 
 pub(crate) const NO_TEMPLATE_ACTIONS_DEFINITION_NAME: &str = "helm-no-template-actions";
 pub(crate) const YAML_FLOW_STABLE_DEFINITION_NAME: &str = "helm-yaml-flow-stable";
 
-pub(crate) fn unchanged_serialized_schema(name: &str, templated: bool) -> Value {
+/// [`helm_schema_core::ValuePattern::Contained`] and its templated variant as a recursive
+/// definition.
+pub(crate) fn contained_serialized_schema(name: &str, templated: bool) -> Value {
+    let forbidden = helm_schema_core::ValuePattern::CONTAINED_FORBIDDEN_CHARACTERS;
+    let block_indent = helm_schema_core::ValuePattern::CONTAINED_EXPLICIT_BLOCK_INDENT_PATTERN;
     let (key_pattern, value_pattern) = if templated {
-        ("^<<$|\\{\\{|<no value>", "\\{\\{|<no value>")
+        (
+            format!("^<<$|\\{{\\{{|<no value>|{forbidden}|{block_indent}"),
+            format!("\\{{\\{{|<no value>|{forbidden}|{block_indent}"),
+        )
     } else {
-        ("^<<$|<no value>", "<no value>")
+        (
+            format!("^<<$|<no value>|{forbidden}|{block_indent}"),
+            format!("<no value>|{forbidden}|{block_indent}"),
+        )
     };
     let reference = helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(name);
     serde_json::json!({"anyOf": [
@@ -484,7 +523,10 @@ pub(crate) fn unchanged_serialized_schema(name: &str, templated: bool) -> Value 
         {"type": "array", "items": {"$ref": reference}},
         {
             "type": "object",
-            "propertyNames": {"not": {"pattern": key_pattern}},
+            "propertyNames": {
+                "maxLength": helm_schema_core::ValuePattern::CONTAINED_KEY_MAX_CHARACTERS,
+                "not": {"pattern": key_pattern}
+            },
             "additionalProperties": {"$ref": reference}
         }
     ]})
@@ -579,12 +621,12 @@ pub(crate) fn serialized_definition_bodies() -> std::collections::BTreeMap<Strin
     };
     [
         (
-            TEMPLATED_MARKER_FREE_DEFINITION_NAME,
-            unchanged_serialized_schema(TEMPLATED_MARKER_FREE_DEFINITION_NAME, true),
+            CONTAINED_DEFINITION_NAME,
+            contained_serialized_schema(CONTAINED_DEFINITION_NAME, false),
         ),
         (
-            "helm-marker-free",
-            unchanged_serialized_schema("helm-marker-free", false),
+            TEMPLATE_CONTAINED_DEFINITION_NAME,
+            contained_serialized_schema(TEMPLATE_CONTAINED_DEFINITION_NAME, true),
         ),
         (
             YAML_FLOW_STABLE_DEFINITION_NAME,

@@ -678,6 +678,12 @@ fn always_omitted_provider_member_yields_declared_typing_to_its_leaf() -> eyre::
             serde_json::json!({"enabled": true, "unsupported<no value>": true}),
             true,
         ),
+        // Helm 4.2.3's `toYaml` suppresses YAML marshal errors on U+007F and writes empty bytes,
+        // so `unsupported` never reaches the destination schema.
+        (
+            serde_json::json!({"enabled": true, "unsupported": true, "s": "\u{7f}"}),
+            true,
+        ),
     ] {
         sim_assert_eq!(
             have: schema_accepts_instance(&schema, &serde_json::json!({"securityContext": context})),

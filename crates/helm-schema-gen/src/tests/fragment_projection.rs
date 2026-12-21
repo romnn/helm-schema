@@ -422,34 +422,29 @@ fn tplvalues_render_of_omitted_probe_keeps_fragment_shape() {
     );
     for (overrides, want, label) in [
         (
-            serde_json::json!({
-                "livenessProbe": {
-                    "enabled": true,
-                    "probeCommandTimeout": "audit",
-                },
-            }),
+            serde_json::json!({"livenessProbe": {"enabled": true, "probeCommandTimeout": "audit"}}),
             true,
             "partial scalar interpolation observes rendered text, not the declared integer shape",
         ),
         (
-            serde_json::json!({
-                "livenessProbe": {
-                    "enabled": true,
-                    "probeCommandTimeout": "can't",
-                },
-            }),
+            serde_json::json!({"livenessProbe": {"enabled": true, "probeCommandTimeout": "can't"}}),
             false,
             "a live single-quoted interpolation rejects an unescaped apostrophe",
         ),
         (
-            serde_json::json!({
-                "livenessProbe": {
-                    "enabled": false,
-                    "probeCommandTimeout": "can't",
-                },
-            }),
+            serde_json::json!({"livenessProbe": {"enabled": false, "probeCommandTimeout": "can't"}}),
             true,
             "the interpolation contract is dormant with the probe disabled",
+        ),
+        (
+            serde_json::json!({"livenessProbe": {"enabled": true, "initialDelaySeconds": "bad"}}),
+            false,
+            "Probe fields reject invalid types when enabled",
+        ),
+        (
+            serde_json::json!({"livenessProbe": {"enabled": false, "initialDelaySeconds": "bad"}}),
+            true,
+            "Probe fields are dormant when disabled",
         ),
     ] {
         let instance = composed_instance(values_yaml, overrides);
@@ -470,10 +465,39 @@ fn tplvalues_render_of_omitted_probe_keeps_fragment_shape() {
     let guard = schema_variant_matching(probe, |variant| variant.get("if").is_some())
         .and_then(|variant| variant.get("if"))
         .expect("probe overlay guard present");
+    let resolved_guard = expand_definition_refs(guard, &schema);
     assert!(
-        guard.to_string().contains("enabled"),
-        "probe overlay must key on the enabled guard, got {guard}"
+        resolved_guard.to_string().contains("enabled"),
+        "probe overlay must key on the enabled guard, got {guard} (expanded: {resolved_guard})"
     );
+}
+
+fn expand_definition_refs(value: &Value, root: &Value) -> Value {
+    fn walk(value: &Value, root: &Value, seen: &mut std::collections::BTreeSet<String>) -> Value {
+        match value {
+            Value::Object(map) => {
+                if let Some(reference) = map.get("$ref").and_then(Value::as_str)
+                    && let Some(name) = reference.strip_prefix("#/definitions/")
+                    && let Some(target) = root.pointer(&format!("/definitions/{name}"))
+                    && seen.insert(name.to_owned())
+                {
+                    let expanded = walk(target, root, seen);
+                    seen.remove(name);
+                    return expanded;
+                }
+                Value::Object(
+                    map.iter()
+                        .map(|(k, v)| (k.clone(), walk(v, root, seen)))
+                        .collect(),
+                )
+            }
+            Value::Array(items) => {
+                Value::Array(items.iter().map(|item| walk(item, root, seen)).collect())
+            }
+            other => other.clone(),
+        }
+    }
+    walk(value, root, &mut std::collections::BTreeSet::new())
 }
 
 #[test]

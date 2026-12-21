@@ -2269,8 +2269,8 @@ impl State {
             }
             Some(ObjectData::Map {
                 fields: _,
-                remainder: super::Remainder::Decoded { decoder: _, source },
-            }) => (Some(source.inputs()), owner_reach()),
+                remainder: super::Remainder::Decoded { decoder, source },
+            }) => return super::heap::decoded_member_value(owner_reach(), *decoder, source),
             Some(ObjectData::Map {
                 fields: _,
                 remainder:

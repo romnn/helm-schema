@@ -829,6 +829,7 @@ fn capture_placement_keeps_layouts_completed_at_the_budget_boundary() -> eyre::R
                 super::PlacementSource {
                     graph: &graph,
                     condition: &Predicate::True,
+                    decision_scope: 0,
                 },
                 &state.heap.arena.predicate_memo,
                 crate::value::FileOutput::Manifest,
@@ -1369,4 +1370,73 @@ fn root_conditional_document_keeps_separate_layouts_without_cross_branch_range_p
             ),
         ],
     )
+}
+
+#[test]
+fn bare_cr_and_explicit_block_scalar_are_not_preserved_by_untemplated_serializer() {
+    use super::{
+        UntemplatedQuery, UntemplatedSite, untemplated_serializer_buffer_preservation,
+        untemplated_serializer_preservation,
+    };
+
+    let state = State::new(Value::invalid());
+    let inputs = BTreeMap::new();
+    let memo = PredicateMemo::new();
+    let site = UntemplatedSite {
+        flow_node: false,
+        starts_line: true,
+        required: 0,
+        exact_column: Some(8),
+        indentation: 8,
+    };
+    let check_const = |text: &str| {
+        let frozen = state.heap.freeze(&Value::string(text));
+        let mut remaining = 1024;
+        let mut query = UntemplatedQuery {
+            inputs: &inputs,
+            memo: &memo,
+            remaining: &mut remaining,
+        };
+        untemplated_serializer_preservation(&frozen, site, &mut query, 0)
+    };
+
+    // Review finding 6: bare `\r` escapes Sprig `nindent` to column 0 in go-yaml v2.
+    sim_assert_eq!(
+        have: check_const("a: \"1\"\rdata:\r  dump: |2-\r    x"),
+        want: Predicate::False,
+    );
+    // Review finding 4: explicit block-scalar header shifts indentation under `nindent`.
+    sim_assert_eq!(
+        have: check_const("a: |2-\n   x\n  y"),
+        want: Predicate::False,
+    );
+    // Benign indented mapping remains preserved.
+    sim_assert_eq!(
+        have: check_const("a: \"1\"\nb: \"2\""),
+        want: Predicate::True,
+    );
+
+    // Review finding 6: bare `\r` or `\t` inside a capture buffer before a serialized payload
+    // must not be treated as benign YAML indentation.
+    let yaml_payload = state.heap.freeze(&Value::string("a: \"1\""));
+    for prefix in ["\r", "\t"] {
+        let buffer = TextBuffer {
+            parts: vec![
+                OutputNode::from(TextPart::Bytes(prefix.to_owned())),
+                OutputNode::from(TextPart::Frozen(yaml_payload.clone())),
+            ]
+            .into(),
+            counter: None,
+        };
+        let mut remaining = 1024;
+        let mut query = UntemplatedQuery {
+            inputs: &inputs,
+            memo: &memo,
+            remaining: &mut remaining,
+        };
+        sim_assert_eq!(
+            have: untemplated_serializer_buffer_preservation(&buffer, site, &mut query, 0),
+            want: Predicate::False,
+        );
+    }
 }

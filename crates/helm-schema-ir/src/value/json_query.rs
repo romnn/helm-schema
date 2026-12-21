@@ -64,6 +64,7 @@ pub(super) trait Fact {
         path: &ValuesPath,
         decoded: bool,
         heap: &HeapVersion,
+        target: Option<&ObjectId>,
         excluded: &BTreeSet<String>,
         own_fields: &BTreeSet<String>,
     ) -> Self::Output;
@@ -268,11 +269,14 @@ pub(super) fn object<F: Fact>(
     let unwritten = match remainder {
         Remainder::Closed => None,
         Remainder::Input => Some(match heap.input_paths.get(target) {
-            Some(path) => fact.covered_input(path, false, heap, excluded, &own_fields),
+            Some(path) => {
+                fact.covered_input(path, false, heap, Some(target), excluded, &own_fields)
+            }
             None => fact.unknown(),
         }),
         Remainder::Layered(layers) => Some(layers.contents(
             &super::layers::MapContentsContext {
+                target: Some(target),
                 path: heap.input_paths.get(target),
                 heap,
                 excluded,

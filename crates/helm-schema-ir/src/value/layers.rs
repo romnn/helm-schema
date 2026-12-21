@@ -99,6 +99,7 @@ pub(super) struct Layers {
 
 /// Read-only context for walking a map's layered remainder.
 pub(super) struct MapContentsContext<'a> {
+    pub(super) target: Option<&'a ObjectId>,
     pub(super) path: Option<&'a ValuesPath>,
     pub(super) heap: &'a super::HeapVersion,
     pub(super) excluded: &'a BTreeSet<String>,
@@ -3834,6 +3835,7 @@ impl Layers {
             return fact.unknown();
         }
         let MapContentsContext {
+            target,
             path,
             heap,
             excluded,
@@ -3844,10 +3846,12 @@ impl Layers {
         let base = match &self.base {
             Base::Closed => fact.join(Vec::new()),
             Base::Input => match path {
-                Some(path) => fact.covered_input(path, false, heap, excluded, own_fields),
+                Some(path) => fact.covered_input(path, false, heap, target, excluded, own_fields),
                 None => fact.unknown(),
             },
-            Base::DecodedInput(path) => fact.covered_input(path, true, heap, excluded, own_fields),
+            Base::DecodedInput(path) => {
+                fact.covered_input(path, true, heap, None, excluded, own_fields)
+            }
             Base::DecodedText { decoder, source } => fact.decoded_text(*decoder, source, depth),
             Base::Copy {
                 source,

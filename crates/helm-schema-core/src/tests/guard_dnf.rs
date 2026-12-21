@@ -1051,3 +1051,78 @@ fn guard_dnf_cached_hash_and_singletons_match_structural_equality() {
     sim_assert_eq!(have: &resolved, want: &GuardDnf::unconditional());
     sim_assert_eq!(have: hash_of(&resolved), want: hash_of(&GuardDnf::unconditional()));
 }
+
+#[test]
+fn complementary_approximate_consensus_recovers_exact_guards() {
+    let approx = Predicate::Approximate(
+        "executed output choice 1".to_owned(),
+        BTreeSet::new(),
+        crate::ApproximationRole::OutputBranch,
+        None,
+    );
+    let p = truthy("p");
+    let q = truthy("q");
+
+    // `(A ∧ P) ∨ ¬A` yields exact disjunct `[P]` while absorbing `[A, P]`.
+    let mut asymmetric = GuardDnf::from_conjunction([approx.clone(), p.clone()]);
+    asymmetric.union_absorbing(GuardDnf::from_conjunction([approx.negated()]));
+    let exact: Vec<&BTreeSet<Predicate>> = asymmetric
+        .disjuncts()
+        .iter()
+        .filter(|conj| !conj.iter().any(Predicate::contains_approximation))
+        .collect();
+    sim_assert_eq!(have: exact, want: vec![&BTreeSet::from([p.clone()])]);
+
+    // `(A ∧ P) ∨ (¬A ∧ Q)` yields exact consensus `[P, Q]`.
+    let both_arms = GuardDnf::from_disjunction([
+        vec![approx.clone(), p.clone()],
+        vec![approx.negated(), q.clone()],
+    ]);
+    let exact_both: Vec<&BTreeSet<Predicate>> = both_arms
+        .disjuncts()
+        .iter()
+        .filter(|conj| !conj.iter().any(Predicate::contains_approximation))
+        .collect();
+    sim_assert_eq!(have: exact_both, want: vec![&BTreeSet::from([p.clone(), q.clone()])]);
+
+    // Single-sided `A ∧ P` without `¬A` keeps no exact disjunct.
+    let one_sided = GuardDnf::from_conjunction([approx, p.clone()]);
+    let exact_one: Vec<&BTreeSet<Predicate>> = one_sided
+        .disjuncts()
+        .iter()
+        .filter(|conj| !conj.iter().any(Predicate::contains_approximation))
+        .collect();
+    sim_assert_eq!(have: exact_one, want: Vec::<&BTreeSet<Predicate>>::new());
+
+    // Review finding 3: `Control` approximates and `OutputBranch` approximates carrying a
+    // `sound_subset` must never participate in complementary consensus.
+    let control_approx =
+        Predicate::approximate("member access execution", BTreeSet::from(["x".to_owned()]));
+    let control_dnf = GuardDnf::from_disjunction([
+        vec![control_approx.clone(), p.clone()],
+        vec![control_approx.negated(), q.clone()],
+    ]);
+    let exact_control: Vec<&BTreeSet<Predicate>> = control_dnf
+        .disjuncts()
+        .iter()
+        .filter(|conj| !conj.iter().any(Predicate::contains_approximation))
+        .collect();
+    sim_assert_eq!(have: exact_control, want: Vec::<&BTreeSet<Predicate>>::new());
+
+    let subset_approx = Predicate::Approximate(
+        "executed output 1 true".to_owned(),
+        BTreeSet::new(),
+        crate::ApproximationRole::OutputBranch,
+        Some(Box::new(truthy("s"))),
+    );
+    let subset_dnf = GuardDnf::from_disjunction([
+        vec![subset_approx.clone(), p],
+        vec![subset_approx.negated(), q],
+    ]);
+    let exact_subset: Vec<&BTreeSet<Predicate>> = subset_dnf
+        .disjuncts()
+        .iter()
+        .filter(|conj| !conj.iter().any(Predicate::contains_approximation))
+        .collect();
+    sim_assert_eq!(have: exact_subset, want: Vec::<&BTreeSet<Predicate>>::new());
+}

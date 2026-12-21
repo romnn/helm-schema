@@ -58,6 +58,19 @@ pub(super) enum MemberRead {
     Contents,
 }
 
+/// How writes in a heap version overlap a concrete input path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum InputWriteScope {
+    /// Only map mutations on the path itself (`PathOverlap::Same` with `ObjectData::Map`):
+    /// any non-object value at `path` (scalars and arrays) is unaffected.
+    SameMapOnly,
+    /// Only map mutations on `path` or descendants of `path` (no ancestor/unknown writes):
+    /// any scalar value at `path` is unaffected, while objects and arrays may be mutated.
+    SameOrDescendantMapOnly,
+    /// Ancestor, non-map, or unknown writes may affect `path`.
+    Other,
+}
+
 enum PathOverlap<'a> {
     Disjoint,
     Same {
@@ -240,6 +253,87 @@ impl HeapVersion {
         excluded: &BTreeSet<String>,
     ) -> bool {
         self.input_writes_overlap(path, excluded, |_, _| true)
+    }
+
+    /// Like [`Self::input_members_may_be_written`], except writes on `self_object` itself for
+    /// the exact literal `path` are ignored when `self_object` is still a map (because the
+    /// caller is already walking `self_object`'s own fields, layers, and copy children).
+    pub(super) fn input_members_may_be_written_excluding_object(
+        &self,
+        path: &ValuesPath,
+        excluded: &BTreeSet<String>,
+        self_object: Option<&ObjectId>,
+    ) -> bool {
+        self.input_writes_overlap(path, excluded, |original, object| {
+            !(self_object == Some(object)
+                && matches!(
+                    classify_path_overlap(original, path),
+                    PathOverlap::Same {
+                        literal_prefix: true
+                    }
+                )
+                && matches!(
+                    self.borrowed_object(object).map(|obj| &obj.data),
+                    Some(ObjectData::Map {
+                        fields: _,
+                        remainder: _,
+                    })
+                ))
+        })
+    }
+
+    /// Classifies all writes overlapping `path` (outside `excluded`) so callers can retain
+    /// containment for immutable non-object or scalar values at `path`.
+    pub(super) fn input_write_scope(
+        &self,
+        path: &ValuesPath,
+        excluded: &BTreeSet<String>,
+    ) -> InputWriteScope {
+        if self.store.has_unknown_write() {
+            return InputWriteScope::Other;
+        }
+        let mut scope = InputWriteScope::SameMapOnly;
+        self.input_paths.visit(|object, _| {
+            if scope == InputWriteScope::Other {
+                return;
+            }
+            let Some(ObjectVersion {
+                data,
+                multiplicity: _,
+                revision: _,
+            }) = self.borrowed_object(object)
+            else {
+                return;
+            };
+            for original in self.input_paths.original_paths(object) {
+                if !original_path_writes_members(original, path, excluded, data) {
+                    continue;
+                }
+                match (classify_path_overlap(original, path), data) {
+                    (
+                        PathOverlap::Same { .. },
+                        ObjectData::Map {
+                            fields: _,
+                            remainder: _,
+                        },
+                    ) => {}
+                    (
+                        PathOverlap::Descendant { .. },
+                        ObjectData::Map {
+                            fields: _,
+                            remainder: _,
+                        },
+                    ) => {
+                        scope = InputWriteScope::SameOrDescendantMapOnly;
+                    }
+                    _ => {
+                        scope = InputWriteScope::Other;
+                        return;
+                    }
+                }
+            }
+        });
+        scope
     }
 
     /// The input relationship query already checks canonical backing objects.

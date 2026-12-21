@@ -814,12 +814,44 @@ fn unknown_root_read_preserves_independent_provider_closure() {
         have: generate_values_schema(ValuesSchemaInput::new(&signals, &ClosedMapProvider)),
         want: serde_json::json!({
             "$schema": "http://json-schema.org/draft-07/schema#",
+            "definitions": {
+                "helm-yaml-contained": {
+                    "anyOf": [
+                        { "type": ["null", "boolean", "number"] },
+                        {
+                            "type": "string",
+                            "not": {
+                                "pattern": "<no value>|[\u{7f}-\u{9f}\u{2028}\u{2029}\u{fffe}\u{ffff}]|^\\n|^ [^\\n]*\\n"
+                            }
+                        },
+                        {
+                            "type": "array",
+                            "items": { "$ref": "#/definitions/helm-yaml-contained" }
+                        },
+                        {
+                            "type": "object",
+                            "propertyNames": {
+                                "maxLength": 170,
+                                "not": {
+                                    "pattern": "^<<$|<no value>|[\u{7f}-\u{9f}\u{2028}\u{2029}\u{fffe}\u{ffff}]|^\\n|^ [^\\n]*\\n"
+                                }
+                            },
+                            "additionalProperties": { "$ref": "#/definitions/helm-yaml-contained" }
+                        }
+                    ]
+                }
+            },
             "type": "object",
             "properties": {
                 "config": {
-                    "type": "object",
-                    "properties": { "known": { "type": "string" } },
-                    "additionalProperties": false
+                    "anyOf": [
+                        { "not": { "$ref": "#/definitions/helm-yaml-contained" } },
+                        {
+                            "type": "object",
+                            "properties": { "known": { "type": "string" } },
+                            "additionalProperties": false
+                        }
+                    ]
                 },
                 "global": {}
             },

@@ -205,7 +205,7 @@ impl GuardDnf {
             .flat_map(|condition| condition.0.disjuncts.iter())
             .map(|term| term.iter().cloned().collect())
             .collect();
-        Self::from_keys(minimize_disjunction_by(keys, predicates_are_complementary))
+        Self::from_keys(minimize_predicate_disjunction(keys))
     }
 
     fn from_keys(keys: Vec<Vec<Predicate>>) -> Self {
@@ -302,6 +302,7 @@ impl GuardDnf {
         }
         if other.0.disjuncts.len() == 1
             && let Some(incoming) = other.0.disjuncts.first()
+            && !incoming.iter().any(Predicate::contains_approximation)
             && !self
                 .0
                 .disjuncts
@@ -349,7 +350,7 @@ impl GuardDnf {
                 }
             })
             .collect::<Vec<_>>();
-        *self = Self::from_keys(minimize_disjunction_by(keys, predicates_are_complementary));
+        *self = Self::from_keys(minimize_predicate_disjunction(keys));
     }
 
     /// Rewrites every values path and re-normalizes the formula.
@@ -505,10 +506,101 @@ pub(crate) fn normalize_disjunction_reporting_drops(
             normalized
         })
         .collect::<Vec<_>>();
-    (
-        minimize_disjunction_by(keys, predicates_are_complementary),
-        dropped_any,
-    )
+    (minimize_predicate_disjunction(keys), dropped_any)
+}
+
+fn is_subset_sorted(subset: &[Predicate], superset: &[Predicate]) -> bool {
+    subset.len() <= superset.len()
+        && subset
+            .iter()
+            .all(|item| superset.binary_search(item).is_ok())
+}
+
+fn minimize_predicate_disjunction(keys: Vec<Vec<Predicate>>) -> Vec<Vec<Predicate>> {
+    const MAX_ROUNDS: usize = 8;
+    const MAX_CONSENSUS_DISJUNCTS: usize = 64;
+
+    let mut minimized = minimize_disjunction_by(keys, predicates_are_complementary);
+    if minimized.len() < 2
+        || !minimized
+            .iter()
+            .flatten()
+            .any(Predicate::contains_approximation)
+    {
+        return minimized;
+    }
+    // Consensus over complementary approximate literals
+    // (`(A ∧ X) ∨ (¬A ∧ Y) ≡ (A ∧ X) ∨ (¬A ∧ Y) ∨ (X ∧ Y)`):
+    // logically equivalent, and recovers exact guards that hold regardless of an inexact branch.
+    for _ in 0..MAX_ROUNDS {
+        let mut positives: BTreeSet<&Predicate> = BTreeSet::new();
+        let mut complementary: Vec<Predicate> = Vec::new();
+        for lit in minimized.iter().flatten() {
+            if matches!(
+                lit.kind(),
+                PredicateKind::Approximate {
+                    marker: _,
+                    paths: _,
+                    role: crate::ApproximationRole::OutputBranch,
+                    sound_subset: None,
+                }
+            ) {
+                positives.insert(lit);
+            }
+        }
+        for lit in minimized.iter().flatten() {
+            if let PredicateKind::Not(inner) = lit.kind()
+                && positives.contains(inner)
+            {
+                complementary.push(inner.clone());
+            }
+        }
+        complementary.sort();
+        complementary.dedup();
+        if complementary.is_empty() {
+            break;
+        }
+        let mut added = Vec::new();
+        'outer: for approx in &complementary {
+            let negated = approx.negated();
+            let pos_rows: Vec<&Vec<Predicate>> = minimized
+                .iter()
+                .filter(|row| row.binary_search(approx).is_ok())
+                .collect();
+            let neg_rows: Vec<&Vec<Predicate>> = minimized
+                .iter()
+                .filter(|row| row.binary_search(&negated).is_ok())
+                .collect();
+            for pos in &pos_rows {
+                for neg in &neg_rows {
+                    let combined = pos
+                        .iter()
+                        .filter(|lit| *lit != approx)
+                        .chain(neg.iter().filter(|lit| *lit != &negated))
+                        .cloned();
+                    let Some(resolved) = normalize_conjunction(combined) else {
+                        continue;
+                    };
+                    let already_covered = minimized
+                        .iter()
+                        .chain(added.iter())
+                        .any(|existing| is_subset_sorted(existing, &resolved));
+                    if !already_covered {
+                        added.push(resolved);
+                        if minimized.len() + added.len() >= MAX_CONSENSUS_DISJUNCTS {
+                            break 'outer;
+                        }
+                    }
+                }
+            }
+        }
+        if added.is_empty() {
+            break;
+        }
+        minimized.extend(added);
+        minimized = minimize_disjunction_by(minimized, predicates_are_complementary);
+    }
+    minimized
 }
 
 #[tracing::instrument(skip_all, level = "debug")]

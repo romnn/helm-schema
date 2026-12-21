@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use helm_schema_core::{
-    DYNAMIC_MAPPING_KEY_SEGMENT, DYNAMIC_MAPPING_VALUE_SEGMENT, GuardDnf, Predicate, PredicateKind,
-    ValuesPath, dynamic_mapping_value_path, sequence_item_path,
+    DYNAMIC_MAPPING_KEY_SEGMENT, DYNAMIC_MAPPING_VALUE_SEGMENT, Guard, GuardDnf, Predicate,
+    PredicateKind, ValuePattern, ValuesPath, dynamic_mapping_value_path, sequence_item_path,
 };
 use helm_schema_syntax::{ScalarStyle, YamlNodeKind};
 
@@ -531,6 +531,7 @@ impl<'a> Projection<'a, '_> {
         let mut rows = Vec::new();
         let mut captures = BTreeMap::new();
         for (guard, value) in alternatives {
+            let mut containment_cache = (None, None);
             for arm in self.payload(value) {
                 if let Some((graph, _capture)) = arm.capture {
                     let target = path
@@ -572,6 +573,11 @@ impl<'a> Projection<'a, '_> {
                     arm.condition.clone(),
                     destination.clone(),
                 ];
+                if let Some(contained) =
+                    self.serialized_containment_guard(&arm, value, &mut containment_cache)
+                {
+                    conditions.push(contained);
+                }
                 if let Some(merged) = &arm.merged {
                     rows.extend(self.merged_rows(&arm, merged, conditions, path, &placement, node));
                     continue;
@@ -604,6 +610,38 @@ impl<'a> Projection<'a, '_> {
         rows
     }
 
+    fn serialized_containment_guard(
+        &self,
+        arm: &crate::value::use_policy::RelationshipUse<'_>,
+        value: &crate::value::FrozenValue,
+        cache: &mut (Option<Predicate>, Option<Predicate>),
+    ) -> Option<Predicate> {
+        let row_pattern = match arm.kind {
+            ValueKind::YamlSerialized => ValuePattern::Contained,
+            ValueKind::TemplatedYamlSerialized => ValuePattern::TemplateContained,
+            _ => return None,
+        };
+        let templated = arm.kind == ValueKind::TemplatedYamlSerialized;
+        let slot = if templated {
+            &mut cache.1
+        } else {
+            &mut cache.0
+        };
+        let contained = slot.get_or_insert_with(|| {
+            self.query
+                .borrow()
+                .serialized_payload_contained(value, templated, PLACEMENT_ALLOWANCE)
+        });
+        // `resolve_policy` already wraps non-merged, non-text-preimage whole-payload rows in
+        // `MatchesValue(arm.source, row_pattern) => destination`; omit the extra guard only when
+        // that self-containment already implies whole-payload containment.
+        let redundant = arm.merged.is_none()
+            && arm.text_preimage.is_none()
+            && arm.output_path.is_empty()
+            && implied_by_self_containment(contained, &arm.source, &row_pattern);
+        (!redundant).then(|| contained.clone())
+    }
+
     /// The rows of one layer of a merged map: the whole layer types the sink exactly where the
     /// merged map is that layer, and declared members are typed per key where this layer
     /// supplies them.
@@ -611,7 +649,7 @@ impl<'a> Projection<'a, '_> {
         &self,
         arm: &crate::value::use_policy::RelationshipUse<'_>,
         merged: &crate::value::merged::MergedMember,
-        mut conditions: Vec<Predicate>,
+        conditions: Vec<Predicate>,
         path: &YamlPath,
         placement: &PlacedSerialization<'_>,
         node: NodeIx,
@@ -631,12 +669,6 @@ impl<'a> Projection<'a, '_> {
         else {
             return rows;
         };
-        if arm.strip_marker {
-            conditions.push(Predicate::from(helm_schema_core::Guard::MatchesValue {
-                path: helm_schema_core::ValuesPath::default(),
-                pattern: helm_schema_core::ValuePattern::MarkerFree.into(),
-            }));
-        }
         let row = serialized_row(
             arm,
             path,
@@ -1190,5 +1222,67 @@ fn scalar_placement(whole: bool, suppressed: bool, path: &YamlPath) -> (ValueKin
         (ValueKind::Scalar, path.clone())
     } else {
         (ValueKind::PartialScalar, path.clone())
+    }
+}
+
+fn pattern_implies(stronger: &ValuePattern, weaker: &ValuePattern) -> bool {
+    stronger == weaker
+        || (*stronger == ValuePattern::TemplateContained
+            && matches!(
+                weaker,
+                ValuePattern::Contained | ValuePattern::TemplateActionFree
+            ))
+}
+
+fn implied_by_self_containment(
+    predicate: &Predicate,
+    source: &ValuesPath,
+    row_pattern: &ValuePattern,
+) -> bool {
+    match predicate.kind() {
+        PredicateKind::True => true,
+        PredicateKind::Guard(Guard::MatchesValue { path, pattern }) => {
+            path == source && pattern_implies(row_pattern, pattern.as_ref())
+        }
+        PredicateKind::Or(items) => items
+            .iter()
+            .any(|item| implied_by_self_containment(item, source, row_pattern)),
+        PredicateKind::And(items) => items
+            .iter()
+            .all(|item| implied_by_self_containment(item, source, row_pattern)),
+        PredicateKind::Not(inner) => refuted_by_self_containment(inner, source, row_pattern),
+        PredicateKind::False
+        | PredicateKind::Approximate {
+            marker: _,
+            paths: _,
+            role: _,
+            sound_subset: _,
+        }
+        | PredicateKind::Guard(_) => false,
+    }
+}
+
+fn refuted_by_self_containment(
+    predicate: &Predicate,
+    source: &ValuesPath,
+    row_pattern: &ValuePattern,
+) -> bool {
+    match predicate.kind() {
+        PredicateKind::False => true,
+        PredicateKind::Not(inner) => implied_by_self_containment(inner, source, row_pattern),
+        PredicateKind::And(items) => items
+            .iter()
+            .any(|item| refuted_by_self_containment(item, source, row_pattern)),
+        PredicateKind::Or(items) => items
+            .iter()
+            .all(|item| refuted_by_self_containment(item, source, row_pattern)),
+        PredicateKind::True
+        | PredicateKind::Approximate {
+            marker: _,
+            paths: _,
+            role: _,
+            sound_subset: _,
+        }
+        | PredicateKind::Guard(_) => false,
     }
 }

@@ -504,15 +504,15 @@ impl RelationshipUse<'_> {
             }
     }
 
+    /// Where the serialization writes this payload as itself inside its block: absent, or
+    /// contained ([`ValuePattern::Contained`]; templated text also free of template actions).
     pub(crate) fn unchanged_condition(&self) -> Predicate {
         self.unchanged_condition_at(self.source.as_ref())
     }
 
-    /// Where this use's transforms leave the input at `source` unchanged.
+    /// Where this use's transforms write the input at `source` as itself inside its block: absent,
+    /// or contained ([`ValuePattern::Contained`]; templated text also free of template actions).
     pub(crate) fn unchanged_condition_at(&self, source: &ValuesPath) -> Predicate {
-        if self.kind != crate::ValueKind::TemplatedYamlSerialized && !self.strip_marker {
-            return Predicate::True;
-        }
         Predicate::Or(vec![
             Predicate::from(Guard::Absent {
                 path: source.clone(),
@@ -520,9 +520,9 @@ impl RelationshipUse<'_> {
             Predicate::from(Guard::MatchesValue {
                 path: source.clone(),
                 pattern: if self.kind == crate::ValueKind::TemplatedYamlSerialized {
-                    ValuePattern::TemplateFree
+                    ValuePattern::TemplateContained
                 } else {
-                    ValuePattern::MarkerFree
+                    ValuePattern::Contained
                 }
                 .into(),
             }),

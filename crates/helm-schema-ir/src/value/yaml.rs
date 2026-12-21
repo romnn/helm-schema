@@ -280,6 +280,7 @@ pub(crate) enum Piece<'a> {
 struct PrefixBoundary {
     span: Span,
     preserved: Predicate,
+    self_preserved: Predicate,
 }
 
 pub(crate) struct PlacedDocument<'a> {
@@ -877,19 +878,48 @@ impl<'a> PlacedDocument<'a> {
             .node
             .serializer
             .is_some_and(|spelling| spelling.shape == PayloadShape::Mapping && !spelling.flow_node)
-            && !sequence_hosts(self.ownership, node.0, &self.document.selections).is_empty()
             && let Some(pair) = self.span(node)
         {
-            // The mapping spelling may be a sequence at the preceding key.
-            // Require this spelling's preservation proof before using its destination.
-            let span = Span::new(pair.start, term.range.end);
-            let preserved = self
-                .document
-                .boundaries
-                .iter()
-                .find(|boundary| boundary.span == span)
-                .map_or(Predicate::False, |boundary| boundary.preserved.clone());
-            return Predicate::all(vec![ancestors, self.span_selection_guard(span), preserved]);
+            let host_guard = Predicate::Or(
+                sequence_hosts(
+                    self.ownership,
+                    node.0,
+                    &self.layout.terms,
+                    &self.document.selections,
+                    SequenceHostMode::Possible,
+                )
+                .into_iter()
+                .map(|(_, condition)| condition)
+                .collect(),
+            )
+            .normalize_boolean();
+            if host_guard != Predicate::False {
+                // Where a preceding key may host this mapping spelling as an indentless sequence,
+                // require this spelling's preservation proof before using its mapping destination.
+                let span = Span::new(pair.start, term.range.end);
+                let preserved = self
+                    .document
+                    .boundaries
+                    .iter()
+                    .find(|boundary| boundary.span == span)
+                    .map_or(Predicate::False, |boundary| boundary.self_preserved.clone());
+                let when_preserved = Predicate::all(vec![
+                    ancestors.clone(),
+                    self.span_selection_guard(span),
+                    preserved,
+                ]);
+                if host_guard == Predicate::True {
+                    return when_preserved;
+                }
+                return Predicate::Or(vec![
+                    Predicate::all(vec![
+                        host_guard.negated(),
+                        ancestors,
+                        self.span_placement_guard(term.range),
+                    ]),
+                    when_preserved,
+                ]);
+            }
         }
         Predicate::all(vec![ancestors, self.span_placement_guard(term.range)])
     }
@@ -904,9 +934,13 @@ impl<'a> PlacedDocument<'a> {
             if site.shape != PayloadShape::Mapping || self.parent(node) != Some(mapping) {
                 continue;
             }
-            for (host, condition) in
-                sequence_hosts(self.ownership, site.node, &self.document.selections)
-            {
+            for (host, condition) in sequence_hosts(
+                self.ownership,
+                site.node,
+                &self.layout.terms,
+                &self.document.selections,
+                SequenceHostMode::Certain,
+            ) {
                 let start = site.range.start;
                 let guard = Predicate::all(vec![
                     condition,
@@ -935,7 +969,7 @@ impl<'a> PlacedDocument<'a> {
                 }) {
                     guard
                 } else {
-                    boundary.preserved.clone()
+                    boundary.self_preserved.clone()
                 };
             }
             if boundary.span.end > span.start {
@@ -978,6 +1012,7 @@ struct MarkerProvenance {
 struct PlacementSource<'a> {
     graph: &'a Rc<TextBuffer>,
     condition: &'a Predicate,
+    decision_scope: u64,
 }
 
 impl OutputPlacement {
@@ -992,7 +1027,11 @@ impl OutputPlacement {
     ) -> Self {
         let mut remaining = 2048;
         Self::bounded(
-            PlacementSource { graph, condition },
+            PlacementSource {
+                graph,
+                condition,
+                decision_scope: 0,
+            },
             memo,
             output,
             syntax,
@@ -1023,7 +1062,11 @@ impl OutputPlacement {
         input_objects: &BTreeMap<ValuesPath, super::InputBacking>,
         remaining: &mut usize,
     ) -> Self {
-        let PlacementSource { graph, condition } = source;
+        let PlacementSource {
+            graph,
+            condition,
+            decision_scope,
+        } = source;
         let limit = (*remaining).min(2048);
         let mut build = LayoutBuilder {
             layouts: Vec::new(),
@@ -1033,6 +1076,7 @@ impl OutputPlacement {
             lexical: LexicalTransfers::new(input_paths, input_objects),
             root_condition: condition.clone(),
             output,
+            decision_scope,
             markers: MarkerProvenance::default(),
             memo,
             syntax,
@@ -1640,14 +1684,19 @@ fn seal_exit_placement(
         };
     }
     let memo = &exit.state.heap.arena.predicate_memo;
-    let mut placement = OutputPlacement::new(
-        &Rc::new(exit.state.output.clone()),
-        reached,
+    let mut remaining = 2048;
+    let mut placement = OutputPlacement::bounded(
+        PlacementSource {
+            graph: &Rc::new(exit.state.output.clone()),
+            condition: reached,
+            decision_scope: exit.state.heap.arena.decision_scope.get(),
+        },
         memo,
         output,
         syntax,
         &exit.state.heap.arena.input_paths.borrow(),
         &exit.state.heap.arena.input_objects.borrow(),
+        &mut remaining,
     );
     stamp_document_validities(exit, reached, &mut placement.layouts);
     // A surviving exit can own a header even when the opposite branch aborted.
@@ -1829,6 +1878,7 @@ fn record_document_unconditional_predicates(
     collector.record_unconditional_predicate(layout_local_unknown);
     for boundary in &document.boundaries {
         collector.record_unconditional_predicate(&boundary.preserved);
+        collector.record_unconditional_predicate(&boundary.self_preserved);
     }
     for selection in &document.selections {
         collector.record_unconditional_predicate(&selection.condition);
@@ -1887,7 +1937,9 @@ fn document_unconditional_summary(
         .predicate_summary(doc_cond)
         .join(cache.predicate_summary(layout_local_unknown));
     for boundary in &document.boundaries {
-        acc = acc.join(cache.predicate_summary(&boundary.preserved));
+        acc = acc
+            .join(cache.predicate_summary(&boundary.preserved))
+            .join(cache.predicate_summary(&boundary.self_preserved));
     }
     for selection in &document.selections {
         acc = acc.join(cache.predicate_summary(&selection.condition));
@@ -1908,7 +1960,9 @@ fn document_scope_summary(
 ) -> super::validity::ScopeSummary {
     let mut acc = layout_summary.join(cache.predicate_summary(&document.condition));
     for boundary in &document.boundaries {
-        acc = acc.join(cache.predicate_summary(&boundary.preserved));
+        acc = acc
+            .join(cache.predicate_summary(&boundary.preserved))
+            .join(cache.predicate_summary(&boundary.self_preserved));
     }
     for selection in &document.selections {
         acc = acc.join(cache.predicate_summary(&selection.condition));
@@ -2219,6 +2273,7 @@ struct LayoutBuilder<'a> {
     lexical: LexicalTransfers<'a>,
     root_condition: Predicate,
     output: FileOutput,
+    decision_scope: u64,
     markers: MarkerProvenance,
     memo: &'a PredicateMemo,
     syntax: &'a mut SyntaxContexts,
@@ -3309,9 +3364,9 @@ impl LayoutBuilder<'_> {
                 && *when_true == Predicate::False
                 && *when_false == Predicate::False
             {
-                // Both outcomes refer to the same unexportable decision.
+                // Both outcomes refer to the same unexportable decision in this render arena.
                 let choice = Predicate::Approximate(
-                    format!("executed output choice {id}"),
+                    format!("executed output choice {:016x}:{id}", self.decision_scope),
                     BTreeSet::new(),
                     helm_schema_core::ApproximationRole::OutputBranch,
                     None,
@@ -3319,7 +3374,7 @@ impl LayoutBuilder<'_> {
                 if taken { choice } else { choice.negated() }
             } else {
                 Predicate::approximate_with_sound_predicate(
-                    format!("executed output {id} {taken}"),
+                    format!("executed output {:016x}:{id} {taken}", self.decision_scope),
                     BTreeSet::new(),
                     guard.clone(),
                 )
@@ -6818,10 +6873,12 @@ fn advance_zero_width_holes(
             && last.span == segment.range
         {
             last.preserved = prefix.clone();
+            last.self_preserved = prefix.clone();
         } else {
             boundaries.push(PrefixBoundary {
                 span: segment.range,
                 preserved: prefix.clone(),
+                self_preserved: prefix.clone(),
             });
         }
         *consumed = (*consumed).max(segment.range.start);
@@ -6896,18 +6953,35 @@ fn close_quoted_boundary(
 ) {
     let (seg_idx, consumed) = cursor;
     let (prefix, boundaries, _) = state;
-    if preserved != Predicate::True && *active != Predicate::False {
+    let self_preserved = if preserved != Predicate::True && *active != Predicate::False {
+        let local = super::validity::under_approximate(&preserved);
         let inactive = active.negated();
-        if !prefix_implies(prefix, &inactive, memo) && !prefix_implies(prefix, &preserved, memo) {
-            *prefix = memo.normalize(Predicate::all(vec![
-                prefix.clone(),
-                Predicate::Or(vec![inactive, preserved]),
-            ]));
+        let skip_prefix =
+            prefix_implies(prefix, &inactive, memo) || prefix_implies(prefix, &preserved, memo);
+        let survival_raw = memo.normalize(Predicate::Or(vec![inactive, preserved]));
+        if survival_raw == Predicate::True {
+            prefix.clone()
+        } else {
+            let at_site = if prefix_implies(prefix, &local, memo) {
+                prefix.clone()
+            } else {
+                memo.normalize(Predicate::all(vec![prefix.clone(), local]))
+            };
+            if !skip_prefix {
+                let survival = super::validity::under_approximate(&survival_raw);
+                if !prefix_implies(prefix, &survival, memo) {
+                    *prefix = memo.normalize(Predicate::all(vec![prefix.clone(), survival]));
+                }
+            }
+            at_site
         }
-    }
+    } else {
+        prefix.clone()
+    };
     boundaries.push(PrefixBoundary {
         span,
         preserved: prefix.clone(),
+        self_preserved,
     });
     *consumed = span.end;
     skip_consumed_segments(segments, seg_idx, *consumed);
@@ -7032,19 +7106,32 @@ enum SerializationStep {
     Unmatched,
 }
 
+#[derive(Clone, Copy)]
+struct SerializationSiteContext<'a> {
+    zero_width_guards: &'a AHashMap<usize, Predicate>,
+    selections: &'a [SelectedSpan],
+    memo: &'a PredicateMemo,
+    is_manifest: bool,
+}
+
 fn process_serialization_site(
     owned: &YamlOwnership,
     node: &helm_schema_syntax::YamlNode,
     site: &SerializationSite,
     terms: &[NodeRef],
     lexical: &mut LexicalTransfers,
-    context: (&AHashMap<usize, Predicate>, &[SelectedSpan], &PredicateMemo),
+    context: SerializationSiteContext<'_>,
     progress: (&mut QuotedCursor, &mut QuotedState),
 ) -> SerializationStep {
-    let (zero_width_guards, selections, memo) = context;
+    let SerializationSiteContext {
+        zero_width_guards,
+        selections,
+        memo,
+        is_manifest: _,
+    } = context;
     let (cursor, state) = progress;
     let segments = &owned.skeleton.segments;
-    if let Some(transfer) = serialization_transfer(owned, site, terms, selections, memo, lexical) {
+    if let Some(transfer) = serialization_transfer(owned, site, terms, context, lexical) {
         return if process_quoted_transfer(
             segments,
             zero_width_guards,
@@ -7117,7 +7204,12 @@ fn quoted_tokens(
                 site,
                 terms,
                 lexical,
-                (zero_width_guards, selections, memo),
+                SerializationSiteContext {
+                    zero_width_guards,
+                    selections,
+                    memo,
+                    is_manifest: collect_scalar_failures,
+                },
                 (&mut cursor, &mut state),
             ) {
                 SerializationStep::Advanced => continue,
@@ -7126,27 +7218,16 @@ fn quoted_tokens(
             }
         }
         if node.kind == YamlNodeKind::BlockScalar {
-            if !advance_quoted_holes(
-                segments,
-                zero_width_guards,
-                memo,
-                node.span.start,
-                &mut cursor,
-                &mut state,
+            if !process_block_scalar_boundary(
+                owned,
+                node,
+                terms,
+                lexical,
+                (selections, zero_width_guards, memo),
+                (&mut cursor, &mut state),
             ) {
                 break;
             }
-            let guard = block_scalar_boundary(owned, node, terms, memo, &mut lexical.remaining);
-            let active = selection_guard(selections, node.span);
-            close_quoted_boundary(
-                segments,
-                node.span,
-                &active,
-                guard,
-                memo,
-                &mut cursor,
-                &mut state,
-            );
             continue;
         }
         let Some(style) = token_style(node.kind) else {
@@ -7195,6 +7276,33 @@ fn quoted_tokens(
         invalid,
         boundaries,
     }
+}
+
+fn process_block_scalar_boundary(
+    owned: &YamlOwnership,
+    node: &helm_schema_syntax::YamlNode,
+    terms: &[NodeRef],
+    lexical: &mut LexicalTransfers,
+    context: (&[SelectedSpan], &AHashMap<usize, Predicate>, &PredicateMemo),
+    progress: (&mut QuotedCursor, &mut QuotedState),
+) -> bool {
+    let (selections, zero_width_guards, memo) = context;
+    let (cursor, state) = progress;
+    let segments = &owned.skeleton.segments;
+    if !advance_quoted_holes(
+        segments,
+        zero_width_guards,
+        memo,
+        node.span.start,
+        cursor,
+        state,
+    ) {
+        return false;
+    }
+    let guard = block_scalar_boundary(owned, node, terms, memo, &mut lexical.remaining);
+    let active = selection_guard(selections, node.span);
+    close_quoted_boundary(segments, node.span, &active, guard, memo, cursor, state);
+    true
 }
 
 fn token_style(kind: YamlNodeKind) -> Option<ScalarStyle> {
@@ -7968,7 +8076,6 @@ trait PayloadFacts {
     fn flow_stable(&self) -> Bounds;
     fn unchanged(&self) -> Bounds;
     fn flow_node(&self) -> bool;
-    fn templated(&self) -> bool;
 }
 
 impl PayloadFacts for super::use_policy::RelationshipUse<'_> {
@@ -8016,9 +8123,6 @@ impl PayloadFacts for super::use_policy::RelationshipUse<'_> {
     }
     fn flow_node(&self) -> bool {
         self.flow_node
-    }
-    fn templated(&self) -> bool {
-        self.kind == crate::ValueKind::TemplatedYamlSerialized
     }
 }
 
@@ -8080,9 +8184,6 @@ impl PayloadFacts for MergedPayload<'_, '_> {
     }
     fn flow_node(&self) -> bool {
         self.arm.flow_node
-    }
-    fn templated(&self) -> bool {
-        self.arm.kind == crate::ValueKind::TemplatedYamlSerialized
     }
 }
 
@@ -8148,9 +8249,6 @@ impl PayloadFacts for ConstantArm {
     }
     fn flow_node(&self) -> bool {
         self.flow_node
-    }
-    fn templated(&self) -> bool {
-        false
     }
 }
 
@@ -8445,10 +8543,28 @@ impl<'a> PlacedDocument<'a> {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SequenceHostMode {
+    /// Over-approximates which preceding pairs can host the splice as an indentless sequence.
+    Possible,
+    /// Under-approximates which preceding pairs certainly host the splice as an indentless sequence.
+    Certain,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ValuePresenceMode {
+    /// Under-approximates presence (so `!present` over-approximates empty values).
+    Must,
+    /// Over-approximates presence (so `!present` under-approximates empty values).
+    May,
+}
+
 fn sequence_hosts(
     owned: &YamlOwnership,
     index: usize,
+    terms: &[NodeRef],
     selections: &[SelectedSpan],
+    mode: SequenceHostMode,
 ) -> Vec<(NodeIx, Predicate)> {
     let Some(node) = owned.nodes.get(index) else {
         return Vec::new();
@@ -8475,6 +8591,10 @@ fn sequence_hosts(
     let mut skipped = Predicate::True;
     let mut hosts = Vec::new();
     let mut end = index;
+    let (continue_mode, empty_key_mode) = match mode {
+        SequenceHostMode::Possible => (ValuePresenceMode::May, ValuePresenceMode::Must),
+        SequenceHostMode::Certain => (ValuePresenceMode::Must, ValuePresenceMode::May),
+    };
     for (previous, pair) in
         preceding.iter().enumerate().rev().filter(|(_, sibling)| {
             sibling.parent == node.parent && sibling.kind == YamlNodeKind::Pair
@@ -8489,20 +8609,24 @@ fn sequence_hosts(
         });
         // The splice continues a sequence value at its own column wherever that sequence renders,
         // and becomes the value of a key at its column wherever the key's value renders empty.
-        let (present, continued) = value
-            .and_then(|value| Some((value, owned.nodes.get(value)?)))
-            .map_or((Predicate::False, false), |(index, value)| {
-                (
-                    value_presence(owned, index, &guard_at),
-                    value.kind == YamlNodeKind::Sequence
-                        && column(value.span.start) == Some(splice_column),
-                )
-            });
+        let value_node = value.and_then(|value| Some((value, owned.nodes.get(value)?)));
         let mut host = Vec::new();
-        if continued {
-            host.push(present.clone());
+        if let Some((value_index, value)) = value_node
+            && value.kind == YamlNodeKind::Sequence
+            && column(value.span.start) == Some(splice_column)
+        {
+            host.push(value_presence(
+                owned,
+                value_index,
+                terms,
+                &guard_at,
+                continue_mode,
+            ));
         }
         if column(pair.span.start) == Some(splice_column) {
+            let present = value_node.map_or(Predicate::False, |(value_index, _)| {
+                value_presence(owned, value_index, terms, &guard_at, empty_key_mode)
+            });
             host.push(present.negated());
         }
         let host = Predicate::Or(host).normalize_boolean();
@@ -8522,15 +8646,22 @@ fn sequence_hosts(
     hosts
 }
 
-/// Where the value node at `index` renders any byte. A block collection renders exactly where one
-/// of its entries does; another value is taken as rendered, which never claims an empty key.
+/// Where the value node at `index` renders non-whitespace bytes, with polarity selected by `mode`:
+/// `Must` under-approximates presence (only static literals and provably non-whitespace
+/// placeholders count), while `May` over-approximates presence (never claiming an empty key when
+/// a hole may render bytes).
 fn value_presence(
     owned: &YamlOwnership,
     index: usize,
+    terms: &[NodeRef],
     guard_at: &impl Fn(usize) -> Predicate,
+    mode: ValuePresenceMode,
 ) -> Predicate {
     let Some(value) = owned.nodes.get(index) else {
-        return Predicate::True;
+        return match mode {
+            ValuePresenceMode::Must => Predicate::False,
+            ValuePresenceMode::May => Predicate::True,
+        };
     };
     let entry = match value.kind {
         YamlNodeKind::Sequence => YamlNodeKind::Item,
@@ -8544,7 +8675,12 @@ fn value_presence(
         | YamlNodeKind::FlowSequence
         | YamlNodeKind::Scalar(_)
         | YamlNodeKind::BlockScalar
-        | YamlNodeKind::Comment => return Predicate::True,
+        | YamlNodeKind::Comment => {
+            return match mode {
+                ValuePresenceMode::May => Predicate::True,
+                ValuePresenceMode::Must => span_non_whitespace(owned, value.span, terms, guard_at),
+            };
+        }
     };
     Predicate::Or(
         owned
@@ -8552,10 +8688,567 @@ fn value_presence(
             .iter()
             .skip(index + 1)
             .filter(|child| child.parent == Some(index) && child.kind == entry)
-            .map(|child| guard_at(child.span.start))
+            .map(|child| match mode {
+                ValuePresenceMode::May => guard_at(child.span.start),
+                ValuePresenceMode::Must => span_non_whitespace(owned, child.span, terms, guard_at),
+            })
             .collect(),
     )
     .normalize_boolean()
+}
+
+fn has_non_whitespace_after_marker(text: &str) -> bool {
+    text.replace(REMOVED_MARKER, "")
+        .bytes()
+        .any(|byte| !byte.is_ascii_whitespace())
+}
+
+fn has_unstrippable_non_whitespace(text: &str) -> bool {
+    text.bytes()
+        .any(|byte| !byte.is_ascii_whitespace() && !REMOVED_MARKER.as_bytes().contains(&byte))
+}
+
+fn span_non_whitespace(
+    owned: &YamlOwnership,
+    span: Span,
+    terms: &[NodeRef],
+    guard_at: &impl Fn(usize) -> Predicate,
+) -> Predicate {
+    let segments: Vec<_> = segments_in(&owned.skeleton, span).collect();
+    let multi_segment = segments.len() > 1;
+    let mut guards = Vec::new();
+    for segment in &segments {
+        if !segment.placeholder {
+            let start = segment.range.start.max(span.start);
+            let end = segment.range.end.min(span.end);
+            let Some(text) = owned.skeleton.text.get(start..end) else {
+                continue;
+            };
+            let ok = if multi_segment {
+                has_unstrippable_non_whitespace(text)
+            } else {
+                has_non_whitespace_after_marker(text)
+            };
+            if ok {
+                guards.push(guard_at(start));
+            }
+            continue;
+        }
+        if segment.range.start < span.start || segment.range.end > span.end {
+            continue;
+        }
+        let Some(node) = terms.get(segment.piece).and_then(NodeRef::node) else {
+            continue;
+        };
+        let seg_guard = guard_at(segment.range.start);
+        let marker_risk = segments.iter().any(|other| {
+            other.range != segment.range
+                && Predicate::all(vec![seg_guard.clone(), guard_at(other.range.start)])
+                    .normalize_boolean()
+                    != Predicate::False
+                && (other.placeholder
+                    || owned
+                        .skeleton
+                        .text
+                        .get(other.range.start.max(span.start)..other.range.end.min(span.end))
+                        .is_none_or(|text| text.contains('<') || text.contains('>')))
+        });
+        let present = part_non_whitespace(&node.part, marker_risk, 0);
+        if present != Predicate::False {
+            guards.push(Predicate::all(vec![seg_guard, present]));
+        }
+    }
+    Predicate::Or(guards).normalize_boolean()
+}
+
+fn drop_each_member_predicate(predicate: Predicate) -> Predicate {
+    if predicate.value_paths().iter().any(|path| {
+        path.segments()
+            .any(helm_schema_core::Segment::is_each_member)
+    }) {
+        Predicate::False
+    } else {
+        predicate
+    }
+}
+
+fn select_non_whitespace(decision: &FrozenTest, yes: Predicate, no: Predicate) -> Predicate {
+    if yes == no {
+        return yes;
+    }
+    let when_true =
+        drop_each_member_predicate(super::validity::under_approximate(&decision.when_true));
+    let when_false =
+        drop_each_member_predicate(super::validity::under_approximate(&decision.when_false));
+    Predicate::Or(vec![
+        Predicate::all(vec![yes.clone(), no.clone()]),
+        Predicate::all(vec![when_true, yes]),
+        Predicate::all(vec![when_false, no]),
+    ])
+    .normalize_boolean()
+}
+
+fn part_non_whitespace(part: &TextPart, marker_risk: bool, depth: usize) -> Predicate {
+    if depth >= 64 {
+        return Predicate::False;
+    }
+    match part {
+        TextPart::Bytes(text) => {
+            let ok = if marker_risk {
+                has_unstrippable_non_whitespace(text)
+            } else {
+                has_non_whitespace_after_marker(text)
+            };
+            if ok {
+                Predicate::True
+            } else {
+                Predicate::False
+            }
+        }
+        TextPart::Frozen(frozen) => value_non_whitespace(&frozen.value, marker_risk, depth + 1),
+        TextPart::Select { decision, yes, no } => select_non_whitespace(
+            decision,
+            buffer_non_whitespace(yes, marker_risk, depth + 1),
+            buffer_non_whitespace(no, marker_risk, depth + 1),
+        ),
+        TextPart::Repeat(_) | TextPart::Unknown(_) => Predicate::False,
+    }
+}
+
+fn buffer_non_whitespace(graph: &TextBuffer, outer_risk: bool, depth: usize) -> Predicate {
+    if depth >= 64 {
+        return Predicate::False;
+    }
+    if let Some(text) = graph.exact_text() {
+        let ok = if outer_risk {
+            has_unstrippable_non_whitespace(&text)
+        } else {
+            has_non_whitespace_after_marker(&text)
+        };
+        return if ok {
+            Predicate::True
+        } else {
+            Predicate::False
+        };
+    }
+    let mut dynamic_count = 0_usize;
+    let mut any_bytes_angle = false;
+    for node in &graph.parts {
+        match node.content() {
+            TextPart::Bytes(text) => {
+                any_bytes_angle |= text.contains('<') || text.contains('>');
+            }
+            TextPart::Frozen(_)
+            | TextPart::Select {
+                decision: _,
+                yes: _,
+                no: _,
+            }
+            | TextPart::Repeat(_)
+            | TextPart::Unknown(_) => dynamic_count += 1,
+        }
+    }
+    let mut guards = Vec::new();
+    for node in &graph.parts {
+        let part_risk = outer_risk
+            || any_bytes_angle
+            || dynamic_count > 1
+            || (dynamic_count == 1 && matches!(node.content(), TextPart::Bytes(_)));
+        let present = part_non_whitespace(node.content(), part_risk, depth + 1);
+        if present == Predicate::True {
+            return Predicate::True;
+        }
+        if present != Predicate::False {
+            guards.push(present);
+        }
+    }
+    Predicate::Or(guards).normalize_boolean()
+}
+
+fn value_non_whitespace(value: &super::Value, marker_risk: bool, depth: usize) -> Predicate {
+    use super::ScalarType;
+    use super::relationship::{TextTransform, ValueOperation};
+    use super::scalar_value::ScalarContent;
+
+    if depth >= 64 {
+        return Predicate::False;
+    }
+    let (datum, origin) = match value.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => {
+            return select_non_whitespace(
+                decision,
+                value_non_whitespace(yes, marker_risk, depth + 1),
+                value_non_whitespace(no, marker_risk, depth + 1),
+            );
+        }
+        ValueNode::Leaf(Leaf { datum, origin }) => (datum, origin),
+    };
+    match datum {
+        Datum::Scalar {
+            go_type:
+                ScalarType::Bool
+                | ScalarType::Int
+                | ScalarType::Int64
+                | ScalarType::Uint8
+                | ScalarType::Uint64
+                | ScalarType::Float64
+                | ScalarType::Complex128,
+            content: _,
+        } => Predicate::True,
+        Datum::Scalar {
+            go_type: ScalarType::String,
+            content,
+        } => match content {
+            Some(ScalarContent::Literal(helm_schema_core::GuardValue::String(text))) => {
+                let ok = if marker_risk {
+                    has_unstrippable_non_whitespace(text)
+                } else {
+                    has_non_whitespace_after_marker(text)
+                };
+                if ok {
+                    Predicate::True
+                } else {
+                    Predicate::False
+                }
+            }
+            Some(ScalarContent::StringDomain {
+                pattern,
+                min_bytes,
+                max_bytes: _,
+            }) if *min_bytes > 0 => {
+                let ok = if marker_risk {
+                    super::text_actions::hir_excludes(pattern, b" \t\r\n<no value>", false)
+                        || (*min_bytes >= REMOVED_MARKER.len()
+                            && super::text_actions::hir_excludes(pattern, b" \t\r\n<>", false))
+                } else {
+                    super::text_actions::hir_excludes(pattern, b" \t\r\n<>", false)
+                };
+                if ok {
+                    Predicate::True
+                } else {
+                    Predicate::False
+                }
+            }
+            _ => match origin
+                .derivation
+                .as_deref()
+                .map(|d| (&d.operation, &d.source))
+            {
+                Some((
+                    ValueOperation::Numeric(_)
+                    | ValueOperation::DecodedNumber
+                    | ValueOperation::Descriptor { kind_only: _ },
+                    _,
+                )) => Predicate::True,
+                Some((
+                    ValueOperation::Copy
+                    | ValueOperation::Format(TextFormat::Value | TextFormat::String)
+                    | ValueOperation::Text(TextTransform::Upper),
+                    source,
+                )) => value_non_whitespace(&source.value, marker_risk, depth + 1),
+                Some((
+                    ValueOperation::Text(TextTransform::Truncate(_) | TextTransform::TrimSuffix(_)),
+                    _,
+                )) if !marker_risk => value_first_byte_excludes(value, b" \t\r\n<>", depth + 1),
+                _ => Predicate::False,
+            },
+        },
+        Datum::Text(text) => text_term_non_whitespace(text.term(), marker_risk, depth + 1),
+        Datum::Scalar {
+            go_type: ScalarType::Invalid | ScalarType::Nil,
+            content: _,
+        }
+        | Datum::Map { target: _, view: _ }
+        | Datum::Sequence(_)
+        | Datum::Strings(_)
+        | Datum::Slot {
+            backing: _,
+            index: _,
+        }
+        | Datum::Unknown(_) => Predicate::False,
+    }
+}
+
+/// Proves that `value` renders at least one byte and its very first byte is not in `forbidden`.
+/// When `forbidden` contains `b" \t\r\n<>"` and no preceding part can supply `'<'`, byte 0 can
+/// neither be whitespace nor be removed by `<no value>` stripping.
+fn value_first_byte_excludes(value: &super::Value, forbidden: &[u8], depth: usize) -> Predicate {
+    use super::ScalarType;
+    use super::relationship::{TextTransform, ValueOperation};
+    use super::scalar_value::ScalarContent;
+
+    if depth >= 64 {
+        return Predicate::False;
+    }
+    let (datum, origin) = match value.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => {
+            return select_non_whitespace(
+                decision,
+                value_first_byte_excludes(yes, forbidden, depth + 1),
+                value_first_byte_excludes(no, forbidden, depth + 1),
+            );
+        }
+        ValueNode::Leaf(Leaf { datum, origin }) => (datum, origin),
+    };
+    match datum {
+        Datum::Scalar {
+            go_type: ScalarType::String,
+            content: Some(ScalarContent::Literal(helm_schema_core::GuardValue::String(text))),
+        } => {
+            if text
+                .as_bytes()
+                .first()
+                .is_some_and(|byte| !forbidden.contains(byte))
+            {
+                Predicate::True
+            } else {
+                Predicate::False
+            }
+        }
+        Datum::Scalar {
+            go_type: ScalarType::String,
+            content:
+                Some(ScalarContent::StringDomain {
+                    pattern,
+                    min_bytes,
+                    max_bytes: _,
+                }),
+        } if *min_bytes > 0 => {
+            if super::text_actions::hir_first_char_excludes(pattern, forbidden) {
+                Predicate::True
+            } else {
+                Predicate::False
+            }
+        }
+        Datum::Scalar {
+            go_type: ScalarType::String,
+            content: _,
+        } => match origin
+            .derivation
+            .as_deref()
+            .map(|d| (&d.operation, &d.source))
+        {
+            Some((ValueOperation::Text(TextTransform::Truncate(len)), source)) if *len > 0 => {
+                value_first_byte_excludes(&source.value, forbidden, depth + 1)
+            }
+            Some((ValueOperation::Text(TextTransform::TrimSuffix(suffix)), source)) => {
+                if let Some(&first) = suffix.as_bytes().first() {
+                    let mut extended = forbidden.to_vec();
+                    if !extended.contains(&first) {
+                        extended.push(first);
+                    }
+                    value_first_byte_excludes(&source.value, &extended, depth + 1)
+                } else {
+                    value_first_byte_excludes(&source.value, forbidden, depth + 1)
+                }
+            }
+            Some((
+                ValueOperation::Copy
+                | ValueOperation::Format(TextFormat::Value | TextFormat::String),
+                source,
+            )) => value_first_byte_excludes(&source.value, forbidden, depth + 1),
+            _ => Predicate::False,
+        },
+        Datum::Text(text) => text_term_first_byte_excludes(text.term(), forbidden, depth + 1),
+        Datum::Scalar {
+            go_type: _,
+            content: _,
+        }
+        | Datum::Map { target: _, view: _ }
+        | Datum::Sequence(_)
+        | Datum::Strings(_)
+        | Datum::Slot {
+            backing: _,
+            index: _,
+        }
+        | Datum::Unknown(_) => Predicate::False,
+    }
+}
+
+fn text_term_first_byte_excludes(
+    term: &super::text::TextTerm,
+    forbidden: &[u8],
+    depth: usize,
+) -> Predicate {
+    use super::text::TextTerm;
+
+    if depth >= 64 {
+        return Predicate::False;
+    }
+    match term {
+        TextTerm::Resolved {
+            term: _,
+            literal: helm_schema_core::GuardValue::String(literal),
+        } => {
+            if literal
+                .as_bytes()
+                .first()
+                .is_some_and(|byte| !forbidden.contains(byte))
+            {
+                Predicate::True
+            } else {
+                Predicate::False
+            }
+        }
+        TextTerm::Resolved { term, literal: _ } => {
+            text_term_first_byte_excludes(term, forbidden, depth + 1)
+        }
+        TextTerm::Encoded {
+            value: _,
+            alphabet: crate::function_semantics::OutputAlphabet::Hexadecimal,
+        } => {
+            if b"0123456789abcdef"
+                .iter()
+                .all(|byte| !forbidden.contains(byte))
+            {
+                Predicate::True
+            } else {
+                Predicate::False
+            }
+        }
+        TextTerm::Encoded {
+            value: _,
+            alphabet: crate::function_semantics::OutputAlphabet::Decimal,
+        } => {
+            if b"0123456789".iter().all(|byte| !forbidden.contains(byte)) {
+                Predicate::True
+            } else {
+                Predicate::False
+            }
+        }
+        TextTerm::Capture {
+            graph,
+            strip_marker: _,
+        } => buffer_first_byte_excludes(graph, forbidden, depth + 1),
+        TextTerm::Tpl { source: _, result } => {
+            value_first_byte_excludes(&result.value, forbidden, depth + 1)
+        }
+        TextTerm::Encoded {
+            value: _,
+            alphabet: crate::function_semantics::OutputAlphabet::Base64,
+        }
+        | TextTerm::Quote { value: _ }
+        | TextTerm::Yaml {
+            value: _,
+            pretty: _,
+        }
+        | TextTerm::Json {
+            value: _,
+            pretty: _,
+            escape_html: _,
+            literal: _,
+        }
+        | TextTerm::Indent {
+            value: _,
+            width: _,
+            newline: _,
+        } => Predicate::False,
+    }
+}
+
+fn buffer_first_byte_excludes(graph: &TextBuffer, forbidden: &[u8], depth: usize) -> Predicate {
+    if depth >= 64 {
+        return Predicate::False;
+    }
+    for node in &graph.parts {
+        match node.content() {
+            TextPart::Bytes(bytes) if bytes.is_empty() => {}
+            TextPart::Bytes(bytes) => {
+                return if bytes
+                    .as_bytes()
+                    .first()
+                    .is_some_and(|byte| !forbidden.contains(byte))
+                {
+                    Predicate::True
+                } else {
+                    Predicate::False
+                };
+            }
+            TextPart::Frozen(frozen) => {
+                return value_first_byte_excludes(&frozen.value, forbidden, depth + 1);
+            }
+            TextPart::Select { decision, yes, no } => {
+                return select_non_whitespace(
+                    decision,
+                    buffer_first_byte_excludes(yes, forbidden, depth + 1),
+                    buffer_first_byte_excludes(no, forbidden, depth + 1),
+                );
+            }
+            TextPart::Repeat(_) | TextPart::Unknown(_) => return Predicate::False,
+        }
+    }
+    Predicate::False
+}
+
+fn text_term_non_whitespace(
+    term: &super::text::TextTerm,
+    marker_risk: bool,
+    depth: usize,
+) -> Predicate {
+    use super::text::TextTerm;
+
+    if depth >= 64 {
+        return Predicate::False;
+    }
+    match term {
+        TextTerm::Resolved {
+            term: _,
+            literal: helm_schema_core::GuardValue::String(text),
+        } => {
+            let ok = if marker_risk {
+                has_unstrippable_non_whitespace(text)
+            } else {
+                has_non_whitespace_after_marker(text)
+            };
+            if ok {
+                Predicate::True
+            } else {
+                Predicate::False
+            }
+        }
+        TextTerm::Resolved { term, literal: _ } => {
+            text_term_non_whitespace(term, marker_risk, depth + 1)
+        }
+        TextTerm::Encoded {
+            value: _,
+            alphabet:
+                crate::function_semantics::OutputAlphabet::Hexadecimal
+                | crate::function_semantics::OutputAlphabet::Decimal,
+        } => Predicate::True,
+        TextTerm::Quote { value } => {
+            if super::text::quote_nil_condition(value) == Some(Predicate::False) {
+                Predicate::True
+            } else {
+                Predicate::False
+            }
+        }
+        TextTerm::Indent {
+            value,
+            width: _,
+            newline: _,
+        } => value_non_whitespace(&value.value, marker_risk, depth + 1),
+        TextTerm::Capture {
+            graph,
+            strip_marker: _,
+        } => buffer_non_whitespace(graph, marker_risk, depth + 1),
+        TextTerm::Tpl { source: _, result } => {
+            value_non_whitespace(&result.value, marker_risk, depth + 1)
+        }
+        TextTerm::Encoded {
+            value: _,
+            alphabet: crate::function_semantics::OutputAlphabet::Base64,
+        }
+        | TextTerm::Yaml {
+            value: _,
+            pretty: _,
+        }
+        | TextTerm::Json {
+            value: _,
+            pretty: _,
+            escape_html: _,
+            literal: _,
+        } => Predicate::False,
+    }
 }
 
 fn structural_peers(
@@ -8626,13 +9319,20 @@ fn scalar_conflict(
 fn serialization_conflicts(
     owned: &YamlOwnership,
     site: &SerializationSite,
+    terms: &[NodeRef],
     selections: &[SelectedSpan],
 ) -> (Predicate, Predicate) {
     let sequence_continuation = Predicate::Or(
-        sequence_hosts(owned, site.node, selections)
-            .into_iter()
-            .map(|(_, condition)| condition)
-            .collect(),
+        sequence_hosts(
+            owned,
+            site.node,
+            terms,
+            selections,
+            SequenceHostMode::Possible,
+        )
+        .into_iter()
+        .map(|(_, condition)| condition)
+        .collect(),
     );
     let scalar_conflicts = if site.position.sequence {
         Predicate::Or(
@@ -8652,15 +9352,75 @@ fn serialization_conflicts(
     (sequence_continuation, scalar_conflicts)
 }
 
+fn untemplated_site_for_transfer(
+    owned: &YamlOwnership,
+    site: &SerializationSite,
+    node: &helm_schema_syntax::YamlNode,
+    indentation: usize,
+    flow_node: bool,
+    is_manifest: bool,
+    sequence_continuation: &Predicate,
+) -> Option<(UntemplatedSite, Predicate)> {
+    if !site.member_splice && (flow_node || site.block_node && !site.position.inline) {
+        return untemplated_site_bounds(owned, site.range.start, node, indentation, flow_node).map(
+            |(starts_line, required)| {
+                (
+                    UntemplatedSite {
+                        flow_node,
+                        starts_line,
+                        required,
+                        exact_column: None,
+                        indentation,
+                    },
+                    Predicate::True,
+                )
+            },
+        );
+    }
+    if is_manifest
+        && site.member_splice
+        && !site.position.sequence
+        && site.block_node
+        && !site.position.inline
+        && node.kind == YamlNodeKind::Pair
+    {
+        return untemplated_mapping_splice_bounds(owned, site.range.start, node, indentation).map(
+            |(starts_line, required, site_column, has_parent_entry)| {
+                let extra_guard = if has_parent_entry {
+                    sequence_continuation.negated()
+                } else {
+                    Predicate::all(vec![site.peers.clone(), sequence_continuation.negated()])
+                };
+                (
+                    UntemplatedSite {
+                        flow_node: false,
+                        starts_line,
+                        required,
+                        exact_column: Some(site_column),
+                        indentation,
+                    },
+                    extra_guard,
+                )
+            },
+        );
+    }
+    None
+}
+
 #[tracing::instrument(skip_all)]
 fn serialization_transfer(
     owned: &YamlOwnership,
     site: &SerializationSite,
     terms: &[NodeRef],
-    selections: &[SelectedSpan],
-    memo: &PredicateMemo,
+    context: SerializationSiteContext<'_>,
     lexical: &mut LexicalTransfers,
 ) -> Option<SerializationTransfer> {
+    let SerializationSiteContext {
+        zero_width_guards: _,
+        selections,
+        memo,
+        is_manifest,
+    } = context;
     let node = owned.nodes.get(site.node)?;
     let term = PlacedTerm {
         range: site.range,
@@ -8669,23 +9429,20 @@ fn serialization_transfer(
     };
     let alternatives = term.frozen_alternatives()?;
     let (sequence_continuation, scalar_conflicts) =
-        serialization_conflicts(owned, site, selections);
+        serialization_conflicts(owned, site, terms, selections);
     let flow_node = term
         .node
         .serializer
         .is_some_and(|spelling| spelling.flow_node);
-    let untemplated = (!site.member_splice
-        && (flow_node || site.block_node && !site.position.inline))
-        .then(|| {
-            untemplated_site_bounds(
-                owned,
-                site.range.start,
-                node,
-                term.node.indentation,
-                flow_node,
-            )
-        })
-        .flatten();
+    let untemplated = untemplated_site_for_transfer(
+        owned,
+        site,
+        node,
+        term.node.indentation,
+        flow_node,
+        is_manifest,
+        &sequence_continuation,
+    );
     let mut query =
         super::relationship::RelationshipQuery::new(lexical.input_objects, memo, lexical.remaining);
     // Constant arms resolve under their own bound, so their work never widens other facts.
@@ -8718,33 +9475,26 @@ fn serialization_transfer(
         }
         // Payload facts prove lexical preservation; aborts require the completed output
         // stream, judged before its chunks are split and their syntax is recovered.
-        for (arm, text) in exact_arms(value, &mut arms) {
-            if text.contains(REMOVED_MARKER) {
-                continue;
-            }
-            let Some(value) = helm_schema_syntax::decoded_yaml_value(&text) else {
-                continue;
-            };
-            let coverage = Predicate::all(vec![guard.clone(), arm]);
-            judged.preserved.push(Predicate::all(vec![
-                coverage,
-                site.preservation(&ConstantArm { value, flow_node }).must,
-            ]));
-        }
-        if let Some((starts_line, required)) = untemplated {
+        judge_constant_arms(site, value, &guard, flow_node, &mut arms, &mut judged);
+        if let Some((untemplated_site, extra_guard)) = &untemplated
+            && *extra_guard != Predicate::False
+        {
             let preserved = untemplated_serializer_preservation(
                 value,
-                flow_node,
-                starts_line,
-                required,
-                memo,
-                &mut lexical.remaining,
+                *untemplated_site,
+                &mut UntemplatedQuery {
+                    inputs: lexical.input_objects,
+                    memo,
+                    remaining: &mut lexical.remaining,
+                },
                 0,
             );
             if preserved != Predicate::False {
-                judged
-                    .preserved
-                    .push(Predicate::all(vec![guard.clone(), preserved]));
+                judged.preserved.push(Predicate::all(vec![
+                    guard.clone(),
+                    extra_guard.clone(),
+                    preserved,
+                ]));
             }
         }
     }
@@ -8762,6 +9512,35 @@ fn serialization_transfer(
         preserved: memo.normalize(Predicate::Or(preserved)),
         invalid: memo.normalize(Predicate::Or(invalid)),
     })
+}
+
+fn judge_constant_arms(
+    site: &SerializationSite,
+    value: &FrozenValue,
+    guard: &Predicate,
+    flow_node: bool,
+    arms: &mut super::work::WorkBudget,
+    judged: &mut Judged,
+) {
+    for (arm, text) in exact_arms(value, arms) {
+        if text.contains(REMOVED_MARKER)
+            || text.contains('\r')
+            || text
+                .chars()
+                .any(helm_schema_core::ValuePattern::is_contained_forbidden_char)
+            || (!flow_node && text_has_explicit_block_scalar_header(&text))
+        {
+            continue;
+        }
+        let Some(value) = helm_schema_syntax::decoded_yaml_value(&text) else {
+            continue;
+        };
+        let coverage = Predicate::all(vec![guard.clone(), arm]);
+        judged.preserved.push(Predicate::all(vec![
+            coverage,
+            site.preservation(&ConstantArm { value, flow_node }).must,
+        ]));
+    }
 }
 
 fn indented_spelling(bytes: &str, indentation: usize) -> Cow<'_, str> {
@@ -8972,11 +9751,9 @@ impl SerializationSite {
         let unchanged = payload.unchanged();
         let structural = self.structural(payload);
         let whole = if payload.flow_node() || self.block_node && !self.position.inline {
-            if payload.templated() {
-                unchanged.clone()
-            } else {
-                Bounds::decided(true)
-            }
+            // Later siblings stay where the skeleton has them only where the payload's text
+            // stays inside its block.
+            unchanged.clone()
         } else {
             Bounds::all(vec![payload.scalar(), payload.flow_stable()])
         };
@@ -9040,7 +9817,11 @@ impl super::DocumentExecution {
             return None;
         }
         let placement = OutputPlacement::bounded(
-            PlacementSource { graph, condition },
+            PlacementSource {
+                graph,
+                condition,
+                decision_scope: exit.state.heap.arena.decision_scope.get(),
+            },
             &exit.state.heap.arena.predicate_memo,
             FileOutput::Manifest,
             &mut SyntaxContexts::default(),
@@ -9101,7 +9882,11 @@ impl OutputPlacement {
         remaining: &mut usize,
     ) -> Self {
         Self::bounded(
-            PlacementSource { graph, condition },
+            PlacementSource {
+                graph,
+                condition,
+                decision_scope: state.heap.arena.decision_scope.get(),
+            },
             &state.heap.arena.predicate_memo,
             FileOutput::YamlDocument,
             &mut SyntaxContexts::default(),
@@ -9149,90 +9934,104 @@ impl OutputPlacement {
     }
 }
 
-fn untemplated_serializer_preservation(
-    value: &FrozenValue,
+/// Where an untemplated serializer site sits: in a flow node, at a line start, how deep a
+/// block payload must stay to remain the site's value, and (for a manifest mapping member splice)
+/// the exact column its entries must start at.
+#[derive(Clone, Copy)]
+struct UntemplatedSite {
     flow_node: bool,
     starts_line: bool,
     required: usize,
-    memo: &PredicateMemo,
-    remaining: &mut usize,
+    exact_column: Option<usize>,
+    indentation: usize,
+}
+
+/// What an untemplated site's judgement asks of the analysis: input objects, predicate
+/// normalization, and the site's work allowance.
+struct UntemplatedQuery<'q> {
+    inputs: &'q BTreeMap<helm_schema_core::ValuesPath, super::InputBacking>,
+    memo: &'q PredicateMemo,
+    remaining: &'q mut usize,
+}
+
+fn untemplated_serializer_preservation(
+    value: &FrozenValue,
+    site: UntemplatedSite,
+    query: &mut UntemplatedQuery<'_>,
     depth: usize,
 ) -> Predicate {
     if depth >= 16 {
         return Predicate::False;
     }
-    let Some(next) = remaining.checked_sub(1) else {
+    let Some(next) = query.remaining.checked_sub(1) else {
         return Predicate::False;
     };
-    *remaining = next;
+    *query.remaining = next;
     match value.value.node.as_ref() {
         ValueNode::Select {
             decision: _,
             yes: _,
             no: _,
         } if let Some(text) = super::text::shared_capture_serialization(&value.value) => {
-            untemplated_serializer_term_preservation(
-                text.term(),
-                flow_node,
-                starts_line,
-                required,
-                memo,
-                remaining,
-                depth + 1,
-            )
+            untemplated_serializer_term_preservation(text.term(), site, query, depth + 1)
         }
         ValueNode::Select { decision, yes, no } => {
             let yes_val = FrozenValue::at(Rc::clone(&value.heap), yes.clone());
             let no_val = FrozenValue::at(Rc::clone(&value.heap), no.clone());
-            let yes_guard = untemplated_serializer_preservation(
-                &yes_val,
-                flow_node,
-                starts_line,
-                required,
-                memo,
-                remaining,
-                depth + 1,
-            );
-            let no_guard = untemplated_serializer_preservation(
-                &no_val,
-                flow_node,
-                starts_line,
-                required,
-                memo,
-                remaining,
-                depth + 1,
-            );
-            memo.normalize(combine_select_guards(decision, yes_guard, no_guard))
+            let yes_guard = untemplated_serializer_preservation(&yes_val, site, query, depth + 1);
+            let no_guard = untemplated_serializer_preservation(&no_val, site, query, depth + 1);
+            query
+                .memo
+                .normalize(combine_select_guards(decision, yes_guard, no_guard))
         }
         ValueNode::Leaf(Leaf {
             datum: Datum::Text(text),
             origin: _,
-        }) => untemplated_serializer_term_preservation(
-            text.term(),
-            flow_node,
-            starts_line,
-            required,
-            memo,
-            remaining,
-            depth + 1,
-        ),
+        }) => untemplated_serializer_term_preservation(text.term(), site, query, depth + 1),
         ValueNode::Leaf(_) => {
             let Some(helm_schema_core::GuardValue::String(text)) = value.value.constant() else {
                 return Predicate::False;
             };
-            if text.contains(REMOVED_MARKER)
-                || helm_schema_syntax::decoded_yaml_value(text).is_none()
+            let UntemplatedSite {
+                flow_node,
+                starts_line,
+                required,
+                exact_column,
+                indentation,
+            } = site;
+            if text.contains('\r')
+                || (!flow_node && text_has_explicit_block_scalar_header(text))
+                || !helm_schema_core::ValuePattern::is_contained_string(text)
             {
                 return Predicate::False;
             }
+            let Some(decoded) = helm_schema_syntax::decoded_yaml_value(text) else {
+                return Predicate::False;
+            };
             if flow_node {
-                if text.contains(['\n', '\r']) {
+                if text.contains('\n') {
                     Predicate::False
                 } else {
                     Predicate::True
                 }
-            } else if !starts_line && text.contains(['\n', '\r']) {
+            } else if !starts_line && text.contains('\n') {
                 Predicate::False
+            } else if let Some(column) = exact_column {
+                let mut non_empty = text.lines().filter(|line| !line.trim().is_empty());
+                if let Some(first) = non_empty.next() {
+                    let first_ok = indentation
+                        .saturating_add(first.bytes().take_while(|byte| *byte == b' ').count())
+                        == column;
+                    let rest_ok = non_empty.all(|line| {
+                        indentation
+                            .saturating_add(line.bytes().take_while(|byte| *byte == b' ').count())
+                            >= column
+                    });
+                    let mapping = decoded.as_object().is_some_and(|map| !map.is_empty());
+                    decided(starts_line && first_ok && rest_ok && mapping)
+                } else {
+                    decided(starts_line && text.bytes().all(|byte| matches!(byte, b' ' | b'\n')))
+                }
             } else if required == 0
                 || text
                     .lines()
@@ -9278,64 +10077,121 @@ fn untemplated_site_bounds(
     Some((starts_line, required))
 }
 
+fn untemplated_mapping_splice_bounds(
+    owned: &YamlOwnership,
+    site_start: usize,
+    node: &helm_schema_syntax::YamlNode,
+    indentation: usize,
+) -> Option<(bool, usize, usize, bool)> {
+    let starts_line = owned
+        .skeleton
+        .text
+        .get(..site_start)
+        .is_some_and(|prefix| prefix.is_empty() || prefix.ends_with('\n'));
+    let site_column = owned
+        .skeleton
+        .text
+        .get(..node.span.start)?
+        .rsplit('\n')
+        .next()
+        .map_or(0, str::len);
+    let mapping = node.parent.and_then(|parent| owned.nodes.get(parent))?;
+    if mapping.kind != YamlNodeKind::Mapping {
+        return None;
+    }
+    let parent_entry = mapping
+        .parent
+        .and_then(|parent| owned.nodes.get(parent))
+        .filter(|parent| matches!(parent.kind, YamlNodeKind::Pair | YamlNodeKind::Item));
+    if let Some(parent) = parent_entry {
+        let parent_col = owned
+            .skeleton
+            .text
+            .get(..parent.span.start)?
+            .rsplit('\n')
+            .next()
+            .map_or(0, str::len);
+        if site_column <= parent_col {
+            return None;
+        }
+    }
+    let required = site_column.saturating_sub(indentation);
+    Some((starts_line, required, site_column, parent_entry.is_some()))
+}
+
 fn untemplated_serializer_term_preservation(
     term: &super::text::TextTerm,
-    flow_node: bool,
-    starts_line: bool,
-    required: usize,
-    memo: &PredicateMemo,
-    remaining: &mut usize,
+    site: UntemplatedSite,
+    query: &mut UntemplatedQuery<'_>,
     depth: usize,
 ) -> Predicate {
     use super::text::TextTerm;
     if depth >= 16 {
         return Predicate::False;
     }
+    let UntemplatedSite {
+        flow_node,
+        starts_line,
+        required,
+        exact_column,
+        indentation,
+    } = site;
     match term {
+        // `toYaml` keeps a block payload inside its block only where the value is contained.
         TextTerm::Yaml {
-            value: _,
+            value,
             pretty: false,
-        } if flow_node || (starts_line && required == 0) => Predicate::True,
+        } if flow_node
+            || (starts_line
+                && required == 0
+                && exact_column.is_none_or(|column| indentation == column)) =>
+        {
+            super::text_actions::serialized_contained(
+                value,
+                query.inputs,
+                query.memo,
+                query.remaining,
+            )
+        }
         TextTerm::Json {
-            value: _,
+            value,
             pretty: false,
             escape_html: _,
             literal: _,
-        } if flow_node || required == 0 => Predicate::True,
-        TextTerm::Resolved { term, literal: _ } => untemplated_serializer_term_preservation(
-            term,
-            flow_node,
-            starts_line,
-            required,
-            memo,
-            remaining,
-            depth + 1,
-        ),
+        } if flow_node || (required == 0 && exact_column.is_none()) => {
+            super::text_actions::serialized_contained(
+                value,
+                query.inputs,
+                query.memo,
+                query.remaining,
+            )
+        }
+        TextTerm::Resolved { term, literal: _ } => {
+            untemplated_serializer_term_preservation(term, site, query, depth + 1)
+        }
         TextTerm::Indent {
             value,
             width,
             newline,
         } if !flow_node || (!*newline && *width == 0) => untemplated_serializer_preservation(
             value,
-            flow_node,
-            starts_line || *newline,
-            required.saturating_sub(*width),
-            memo,
-            remaining,
+            UntemplatedSite {
+                flow_node,
+                starts_line: starts_line || *newline,
+                required: required.saturating_sub(*width),
+                exact_column,
+                indentation: indentation.saturating_add(*width),
+            },
+            query,
             depth + 1,
         ),
         TextTerm::Capture {
             graph,
             strip_marker: _,
-        } => untemplated_serializer_buffer_preservation(
-            graph,
-            flow_node,
-            starts_line,
-            required,
-            memo,
-            remaining,
-            depth + 1,
-        ),
+        } => untemplated_serializer_buffer_preservation(graph, site, query, depth + 1),
+        TextTerm::Tpl { source, result } => {
+            untemplated_tpl_preservation(source, result, site, query, depth)
+        }
         TextTerm::Yaml {
             value: _,
             pretty: _,
@@ -9355,34 +10211,56 @@ fn untemplated_serializer_term_preservation(
             value: _,
             alphabet: _,
         }
-        | TextTerm::Quote { value: _ }
-        | TextTerm::Tpl {
-            source: _,
-            result: _,
-        } => Predicate::False,
+        | TextTerm::Quote { value: _ } => Predicate::False,
     }
+}
+
+fn untemplated_tpl_preservation(
+    source: &FrozenValue,
+    result: &FrozenValue,
+    site: UntemplatedSite,
+    query: &mut UntemplatedQuery<'_>,
+    depth: usize,
+) -> Predicate {
+    let from_result = untemplated_serializer_preservation(result, site, query, depth + 1);
+    let action_free =
+        super::text_actions::action_free(source, query.inputs, query.memo, query.remaining);
+    let from_source = if action_free == Predicate::False {
+        Predicate::False
+    } else {
+        let contained = untemplated_serializer_preservation(source, site, query, depth + 1);
+        Predicate::all(vec![action_free, contained])
+    };
+    query
+        .memo
+        .normalize(Predicate::Or(vec![from_result, from_source]))
 }
 
 fn untemplated_serializer_buffer_preservation(
     graph: &TextBuffer,
-    flow_node: bool,
-    mut starts_line: bool,
-    required: usize,
-    memo: &PredicateMemo,
-    remaining: &mut usize,
+    site: UntemplatedSite,
+    query: &mut UntemplatedQuery<'_>,
     depth: usize,
 ) -> Predicate {
     if depth >= 16 {
         return Predicate::False;
     }
-    let Some(next) = remaining.checked_sub(1) else {
+    let Some(next) = query.remaining.checked_sub(1) else {
         return Predicate::False;
     };
-    *remaining = next;
+    *query.remaining = next;
+    let orig_starts_line = site.starts_line;
+    let mut starts_line = site.starts_line;
+    let mut has_tab = false;
     let mut single: Option<&TextPart> = None;
     for part in &graph.parts {
         match part.content() {
-            TextPart::Bytes(bytes) if bytes.chars().all(char::is_whitespace) => {
+            TextPart::Bytes(bytes)
+                if bytes
+                    .bytes()
+                    .all(|byte| matches!(byte, b' ' | b'\t' | b'\n')) =>
+            {
+                has_tab |= bytes.as_bytes().contains(&b'\t');
                 if single.is_none() {
                     if bytes.ends_with('\n') {
                         starts_line = true;
@@ -9405,37 +10283,58 @@ fn untemplated_serializer_buffer_preservation(
             | TextPart::Repeat(_) => return Predicate::False,
         }
     }
+    if has_tab {
+        return Predicate::False;
+    }
+    let site = UntemplatedSite {
+        starts_line,
+        ..site
+    };
     match single {
-        Some(TextPart::Frozen(inner)) => untemplated_serializer_preservation(
-            inner,
-            flow_node,
-            starts_line,
-            required,
-            memo,
-            remaining,
-            depth + 1,
-        ),
+        None => decided(!site.flow_node && (site.exact_column.is_none() || orig_starts_line)),
+        Some(TextPart::Frozen(inner)) => {
+            untemplated_serializer_preservation(inner, site, query, depth + 1)
+        }
         Some(TextPart::Select { decision, yes, no }) => {
-            let yes_guard = untemplated_serializer_buffer_preservation(
-                yes,
-                flow_node,
-                starts_line,
-                required,
-                memo,
-                remaining,
-                depth + 1,
-            );
-            let no_guard = untemplated_serializer_buffer_preservation(
-                no,
-                flow_node,
-                starts_line,
-                required,
-                memo,
-                remaining,
-                depth + 1,
-            );
-            memo.normalize(combine_select_guards(decision, yes_guard, no_guard))
+            let yes_guard = untemplated_serializer_buffer_preservation(yes, site, query, depth + 1);
+            let no_guard = untemplated_serializer_buffer_preservation(no, site, query, depth + 1);
+            query
+                .memo
+                .normalize(combine_select_guards(decision, yes_guard, no_guard))
         }
         _ => Predicate::False,
     }
+}
+
+fn line_has_explicit_block_scalar_header(line: &str) -> bool {
+    let bytes = line.as_bytes();
+    let mut end = bytes.len();
+    for (idx, &byte) in bytes.iter().enumerate() {
+        if byte == b'#' && (idx == 0 || matches!(bytes.get(idx - 1), Some(b' ' | b'\t'))) {
+            end = idx;
+            break;
+        }
+    }
+    let code = line.get(..end).unwrap_or("").trim_end_matches([' ', '\t']);
+    let token_start = code.rfind([' ', '\t', ':', '-']).map_or(0, |idx| idx + 1);
+    let mut header = code.get(token_start..).unwrap_or("");
+    if !header.starts_with(['|', '>'])
+        && token_start > 0
+        && code.as_bytes().get(token_start - 1) == Some(&b'-')
+    {
+        let before = code.get(..token_start - 1).unwrap_or("");
+        let prev_start = before.rfind([' ', '\t', ':', '-']).map_or(0, |idx| idx + 1);
+        header = code.get(prev_start..).unwrap_or("");
+    }
+    let Some(rest) = header.strip_prefix(['|', '>']) else {
+        return false;
+    };
+    matches!(
+        rest.as_bytes(),
+        [b'1'..=b'9'] | [b'1'..=b'9', b'-' | b'+'] | [b'-' | b'+', b'1'..=b'9']
+    )
+}
+
+fn text_has_explicit_block_scalar_header(text: &str) -> bool {
+    text.split('\n').any(line_has_explicit_block_scalar_header)
 }

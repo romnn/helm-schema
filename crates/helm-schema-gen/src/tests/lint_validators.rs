@@ -148,7 +148,7 @@ fn captured_yaml_guard_can_judge_a_required_value_against_lint_defaults() {
     let conditions = BTreeMap::from([(
         "labels-preserved".to_owned(),
         json!({
-            "properties": { "labels": { "$ref": "#/definitions/helm-marker-free" } },
+            "properties": { "labels": { "$ref": "#/definitions/helm-yaml-contained" } },
         }),
     )]);
     let condition = json!({ "$ref": "#/definitions/labels-preserved" });

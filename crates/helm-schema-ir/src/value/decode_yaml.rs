@@ -268,8 +268,10 @@ impl DecodedOrigin<'_> {
         let nil_val = Value::nil().with_influences(inputs.clone(), lost!(flat Decode));
         let bool_val = Value::scalar(ScalarType::Bool, None)
             .with_influences(inputs.clone(), lost!(flat Decode));
-        let num_val = Value::scalar(ScalarType::Float64, None)
-            .with_influences(inputs.clone(), lost!(flat Decode));
+        let num_val = self.tag(
+            Value::scalar(ScalarType::Float64, None)
+                .with_influences(inputs.clone(), lost!(flat Decode)),
+        );
         let str_val = self.generic_string(inputs);
         Value::select(
             opaque(),
@@ -1124,10 +1126,10 @@ fn decode_plain_hole(
                     GuardValue::Null => Value::string("<no value>")
                         .with_influences(value.inputs(), lost!(flat Decode)),
                     GuardValue::Bool(flag) => Value::literal(GuardValue::Bool(*flag)),
-                    GuardValue::Int(_) | GuardValue::Float(_) => {
+                    GuardValue::Int(_) | GuardValue::Float(_) => origin.tag(
                         Value::scalar(ScalarType::Float64, None)
-                            .with_influences(value.inputs(), lost!(flat Decode))
-                    }
+                            .with_influences(value.inputs(), lost!(flat Decode)),
+                    ),
                     GuardValue::String(text) => {
                         match decode_scalar_literal(text, ScalarStyle::Plain) {
                             Some(parsed) => decode(&parsed, state),
@@ -1152,8 +1154,10 @@ fn decode_plain_hole(
                     | ScalarType::Int64
                     | ScalarType::Uint8
                     | ScalarType::Uint64
-                    | ScalarType::Float64 => Value::scalar(ScalarType::Float64, None)
-                        .with_influences(value.inputs(), lost!(flat Decode)),
+                    | ScalarType::Float64 => origin.tag(
+                        Value::scalar(ScalarType::Float64, None)
+                            .with_influences(value.inputs(), lost!(flat Decode)),
+                    ),
                     ScalarType::String | ScalarType::Complex128 => {
                         origin.unknown_scalar(state, value.inputs())
                     }
@@ -1161,50 +1165,55 @@ fn decode_plain_hole(
                 Datum::Unknown(UnknownValue {
                     types: TypeCoverage::Unresolved | TypeCoverage::InputNonMap,
                     aliases: _,
-                }) => {
-                    let Some(path) = value.identity() else {
-                        return origin.unknown_scalar(state, value.inputs());
-                    };
-                    let influences = BTreeSet::from([path.clone()]);
-                    let is_bool = state.input_decision(Guard::TypeIs {
-                        path: path.clone(),
-                        schema_type: "boolean".to_owned(),
-                    });
-                    let is_number = state.input_decision(Guard::TypeIs {
-                        path: path.clone(),
-                        schema_type: "number".to_owned(),
-                    });
-                    let nil_pred = super::kinds::input_nil_predicate(path);
-                    let is_nil = state.heap.arena.decision(
-                        nil_pred.clone(),
-                        nil_pred.negated(),
-                        Coverage::Exact,
-                    );
-                    let bool_val = Value::scalar(
-                        ScalarType::Bool,
-                        Some(ScalarContent::Identity(path.clone())),
-                    );
-                    let scalar_proxy = Value::scalar(
-                        ScalarType::Float64,
-                        Some(ScalarContent::Identity(path.clone())),
-                    );
-                    let num_val = Value::scalar(ScalarType::Float64, None).derived(
-                        state.heap.freeze(&scalar_proxy),
-                        ValueOperation::DecodedNumber,
-                    );
-                    let no_value = Value::string("<no value>")
-                        .with_influences(influences.clone(), lost!(flat Decode));
-                    let other = origin.unknown_scalar(state, influences);
-                    Value::select(
-                        is_bool,
-                        bool_val,
-                        Value::select(is_nil, no_value, Value::select(is_number, num_val, other)),
-                    )
-                }
+                }) => decode_plain_identity_hole(value, origin, state),
                 _ => origin.unknown_scalar(state, value.inputs()),
             }
         }
     }
+}
+
+fn decode_plain_identity_hole(
+    value: &Value,
+    origin: DecodedOrigin<'_>,
+    state: &mut State,
+) -> Value {
+    let Some(path) = value.identity() else {
+        return origin.unknown_scalar(state, value.inputs());
+    };
+    let influences = BTreeSet::from([path.clone()]);
+    let is_bool = state.input_decision(Guard::TypeIs {
+        path: path.clone(),
+        schema_type: "boolean".to_owned(),
+    });
+    let is_number = state.input_decision(Guard::TypeIs {
+        path: path.clone(),
+        schema_type: "number".to_owned(),
+    });
+    let nil_pred = super::kinds::input_nil_predicate(path);
+    let is_nil = state
+        .heap
+        .arena
+        .decision(nil_pred.clone(), nil_pred.negated(), Coverage::Exact);
+    let bool_val = Value::scalar(
+        ScalarType::Bool,
+        Some(ScalarContent::Identity(path.clone())),
+    );
+    let scalar_proxy = Value::scalar(
+        ScalarType::Float64,
+        Some(ScalarContent::Identity(path.clone())),
+    );
+    let num_val = Value::scalar(ScalarType::Float64, None).derived(
+        state.heap.freeze(&scalar_proxy),
+        ValueOperation::DecodedNumber,
+    );
+    let no_value =
+        Value::string("<no value>").with_influences(influences.clone(), lost!(flat Decode));
+    let other = origin.unknown_scalar(state, influences);
+    Value::select(
+        is_bool,
+        bool_val,
+        Value::select(is_nil, no_value, Value::select(is_number, num_val, other)),
+    )
 }
 
 /// Decodes `a: {{ expr | quote }}` in YAML: Sprig `quote` emits empty bytes on `nil` (YAML `null`)

@@ -109,6 +109,11 @@ fn execute_chart_files(
         return;
     }
     let mut state = initial_state(db, !charts.is_empty());
+    state
+        .heap
+        .arena
+        .decision_scope
+        .set(session_decision_scope(&sources, charts, db));
     if let Some(source) = sources.first() {
         state
             .heap
@@ -686,6 +691,52 @@ pub(super) fn clear_file(state: &mut State) {
     state.invocation_records_complete = true;
     state.calls.clear();
     state.loops.clear();
+}
+
+fn session_decision_scope(
+    sources: &[Rc<ParsedTemplateSource>],
+    charts: &[crate::SymbolicChart],
+    db: &IrAnalysisDb,
+) -> u64 {
+    const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const FNV_PRIME: u64 = 0x0100_0000_01b3;
+    let feed = |hash: &mut u64, bytes: &[u8]| {
+        for &byte in bytes {
+            *hash ^= u64::from(byte);
+            *hash = hash.wrapping_mul(FNV_PRIME);
+        }
+        *hash ^= 0xff;
+        *hash = hash.wrapping_mul(FNV_PRIME);
+    };
+    let mut hash = FNV_OFFSET;
+    let mut source_entries: Vec<_> = sources
+        .iter()
+        .map(|source| (source.name.as_str(), source.root.source()))
+        .collect();
+    source_entries.sort_unstable();
+    for (name, body) in source_entries {
+        feed(&mut hash, name.as_bytes());
+        feed(&mut hash, body.as_bytes());
+    }
+    let mut chart_entries: Vec<_> = charts
+        .iter()
+        .map(|chart| chart.namespace.as_str())
+        .collect();
+    chart_entries.sort_unstable();
+    for namespace in chart_entries {
+        feed(&mut hash, namespace.as_bytes());
+    }
+    let mut define_entries: Vec<_> = db
+        .template_sources()
+        .iter()
+        .map(|source| (source.name.as_str(), source.root.source()))
+        .collect();
+    define_entries.sort_unstable();
+    for (name, body) in define_entries {
+        feed(&mut hash, name.as_bytes());
+        feed(&mut hash, body.as_bytes());
+    }
+    hash
 }
 
 /// The render's initial heap. In a render graph every write to the one shared Release map is

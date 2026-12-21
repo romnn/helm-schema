@@ -166,14 +166,15 @@ fn decodes_as_root(path: &str, order: [RootDecoding; 4]) -> Value {
 /// The definitions the default-join clauses share, by their generated names.
 ///
 /// - `t`: Helm truthiness (`true`, a non-zero number, a non-empty string, list or map).
-/// - `helm-marker-free`: no `<no value>` in the serialized text, which Helm deletes after
-///   rendering; only such a payload reaches the manifest unchanged.
-/// - `<path>+<path>:helm-marker-free+<path>=null`: the payload of `path` reaches the manifest
+/// - `helm-yaml-contained`: no `<no value>`, control/line-separator characters, merge key, or
+///   long-key line-wrap hazard in the serialized text; only such a payload reaches the manifest
+///   unchanged.
+/// - `<path>+<path>:helm-yaml-contained+<path>=null`: the payload of `path` reaches the manifest
 ///   unchanged (missing and null serialize as `null`).
 fn shared_definitions() -> serde_json::Map<String, Value> {
     let unchanged = |path: &str| {
         json!({"anyOf": [
-            member(path, &definition("helm-marker-free")),
+            member(path, &definition("helm-yaml-contained")),
             missing(path),
             member(path, &json!({"enum": [null]}))
         ]})
@@ -191,16 +192,19 @@ fn shared_definitions() -> serde_json::Map<String, Value> {
             ]}),
         ),
         (
-            "helm-marker-free",
+            "helm-yaml-contained",
             json!({"anyOf": [
                 {
-                    "additionalProperties": definition("helm-marker-free"),
-                    "propertyNames": {"not": {"pattern": "^<<$|<no value>"}},
+                    "additionalProperties": definition("helm-yaml-contained"),
+                    "propertyNames": {
+                        "maxLength": 170,
+                        "not": {"pattern": "^<<$|<no value>|[\u{7f}-\u{9f}\u{2028}\u{2029}\u{fffe}\u{ffff}]|^\\n|^ [^\\n]*\\n"}
+                    },
                     "type": "object"
                 },
                 {"type": ["null", "boolean", "number"]},
-                {"items": definition("helm-marker-free"), "type": "array"},
-                {"not": {"pattern": "<no value>"}, "type": "string"}
+                {"not": {"pattern": "<no value>|[\u{7f}-\u{9f}\u{2028}\u{2029}\u{fffe}\u{ffff}]|^\\n|^ [^\\n]*\\n"}, "type": "string"},
+                {"items": definition("helm-yaml-contained"), "type": "array"}
             ]}),
         ),
         ("constrains/flag:t@2", member("flag", &definition("t"))),
@@ -210,11 +214,11 @@ fn shared_definitions() -> serde_json::Map<String, Value> {
         ),
         ("constrains/other:t", member("other", &definition("t"))),
         (
-            "constrains/other+other:helm-marker-free+other=null",
+            "constrains/other+other:helm-yaml-contained+other=null",
             unchanged("other"),
         ),
         (
-            "constrains/item+item:helm-marker-free+item=null",
+            "constrains/item+item:helm-yaml-contained+item=null",
             unchanged("item"),
         ),
     ] {
@@ -255,14 +259,14 @@ fn expected_default_join_schema() -> eyre::Result<Value> {
             ]}),
             // `other` splices in place of mapping members, so it must be a non-empty map.
             json!({"allOf": [
-                definition("constrains/other+other:helm-marker-free+other=null"),
+                definition("constrains/other+other:helm-yaml-contained+other=null"),
                 {"not": nonempty_map("other", false)},
                 definition("constrains/flag:t@2"),
                 definition("constrains/other:t")
             ]}),
             // The manifest root decodes as a mapping.
             json!({"allOf": [
-                definition("constrains/other+other:helm-marker-free+other=null"),
+                definition("constrains/other+other:helm-yaml-contained+other=null"),
                 {"not": decodes_as_root("other", MAP_SECOND)},
                 definition("constrains/flag:t@2"),
                 definition("constrains/other:t")
@@ -270,11 +274,11 @@ fn expected_default_join_schema() -> eyre::Result<Value> {
             json!({"allOf": [
                 definition("constrains/flag:t"),
                 {"not": nonempty_map("item", true)},
-                definition("constrains/item+item:helm-marker-free+item=null")
+                definition("constrains/item+item:helm-yaml-contained+item=null")
             ]}),
             json!({"allOf": [
                 definition("constrains/flag:t"),
-                definition("constrains/item+item:helm-marker-free+item=null"),
+                definition("constrains/item+item:helm-yaml-contained+item=null"),
                 {"not": decodes_as_root("item", MAP_LAST)}
             ]}),
         ],
@@ -312,38 +316,38 @@ fn expected_nested_default_join_schema() -> eyre::Result<Value> {
                 definition("constrains/flag:t@2")
             ]}),
             json!({"allOf": [
-                definition("constrains/other+other:helm-marker-free+other=null"),
+                definition("constrains/other+other:helm-yaml-contained+other=null"),
                 {"not": nonempty_map("other", false)},
                 definition("constrains/nested:t@2"),
                 definition("constrains/flag:t@2"),
                 definition("constrains/other:t")
             ]}),
             json!({"allOf": [
-                definition("constrains/other+other:helm-marker-free+other=null"),
+                definition("constrains/other+other:helm-yaml-contained+other=null"),
                 {"not": decodes_as_root("other", MAP_SECOND)},
                 definition("constrains/nested:t@2"),
                 definition("constrains/flag:t@2"),
                 definition("constrains/other:t")
             ]}),
             json!({"allOf": [
-                definition("constrains/item+item:helm-marker-free+item=null"),
+                definition("constrains/item+item:helm-yaml-contained+item=null"),
                 definition("constrains/item+item=null"),
                 definition("constrains/flag:t")
             ]}),
             json!({"allOf": [
                 definition("constrains/item"),
-                definition("constrains/item+item:helm-marker-free+item=null"),
+                definition("constrains/item+item:helm-yaml-contained+item=null"),
                 definition("constrains/flag:t")
             ]}),
             json!({"allOf": [
                 definition("constrains/nested:t"),
                 definition("constrains/item"),
-                definition("constrains/item+item:helm-marker-free+item=null"),
+                definition("constrains/item+item:helm-yaml-contained+item=null"),
                 definition("constrains/flag:t@2")
             ]}),
             json!({"allOf": [
                 definition("constrains/nested:t"),
-                definition("constrains/item+item:helm-marker-free+item=null"),
+                definition("constrains/item+item:helm-yaml-contained+item=null"),
                 definition("constrains/item+item=null"),
                 definition("constrains/flag:t@2")
             ]}),

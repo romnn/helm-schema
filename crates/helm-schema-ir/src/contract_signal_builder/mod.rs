@@ -200,7 +200,7 @@ fn under_approx_wildcard_ok(predicate: &Predicate) -> Option<(Predicate, bool)> 
             {
                 let value_pattern = match pattern.as_str() {
                     r"\{\{" => Some(helm_schema_core::ValuePattern::TemplateActionFree),
-                    "<no value>" => Some(helm_schema_core::ValuePattern::MarkerFree),
+                    "<no value>" => Some(helm_schema_core::ValuePattern::Contained),
                     r"\\|!" | r"\{\{|\\u007[bB]" => {
                         Some(helm_schema_core::ValuePattern::YamlFlowStable)
                     }
@@ -332,8 +332,8 @@ fn is_coalesce_preserved_free_pattern(pattern: &helm_schema_core::ValuePattern) 
     matches!(
         pattern,
         helm_schema_core::ValuePattern::TemplateActionFree
-            | helm_schema_core::ValuePattern::TemplateFree
-            | helm_schema_core::ValuePattern::MarkerFree
+            | helm_schema_core::ValuePattern::Contained
+            | helm_schema_core::ValuePattern::TemplateContained
             | helm_schema_core::ValuePattern::YamlFlowStable
     )
 }

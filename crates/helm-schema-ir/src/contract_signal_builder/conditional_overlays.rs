@@ -510,6 +510,7 @@ pub(super) fn guard_to_conditional_guard(
                             ..
                         }
                         | Guard::NotMatchesPattern { .. }
+                        | Guard::MatchesValue { .. }
                 )
             {
                 if values_path_contains_wildcard(&path) {

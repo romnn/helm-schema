@@ -207,7 +207,6 @@ struct MergedValuePathInputs {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct ProviderValueUsePolicy {
     kind: ValueKind,
-    strip_marker: bool,
     text_preimage: Option<helm_schema_core::TextPreimage>,
     stringified: bool,
     plain_scalar_placement: helm_schema_core::PlainScalarPlacement,
@@ -228,7 +227,6 @@ impl ProviderValueUsePolicy {
     ) -> Self {
         Self {
             kind,
-            strip_marker: false,
             text_preimage: None,
             stringified,
             plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
@@ -247,11 +245,6 @@ impl ProviderValueUsePolicy {
         self
     }
 
-    pub(crate) fn with_strip_marker(mut self, strip_marker: bool) -> Self {
-        self.strip_marker = strip_marker;
-        self
-    }
-
     pub(crate) fn with_plain_scalar_placement(
         mut self,
         placement: helm_schema_core::PlainScalarPlacement,
@@ -266,12 +259,15 @@ impl ResolvePolicy {
         schema: &Value,
         policy: &ProviderValueUsePolicy,
     ) -> Option<Value> {
-        // Go-formatted containers can change the YAML layout.
-        // Their preimage needs the same spelling bound even at a forbidden slot.
+        // Go-formatted containers and serialized YAML payloads can escape or empty the slot.
+        // Their preimage needs the same spelling/containment bound even at a forbidden slot.
         if schema == &Value::Bool(false)
             && !matches!(
                 policy.kind,
-                ValueKind::GoFormattedMap | ValueKind::GoFormattedSequence
+                ValueKind::GoFormattedMap
+                    | ValueKind::GoFormattedSequence
+                    | ValueKind::YamlSerialized
+                    | ValueKind::TemplatedYamlSerialized
             )
         {
             return Some(Value::Bool(false));
@@ -294,25 +290,20 @@ impl ResolvePolicy {
                     &policy.omitted_members,
                 )))
             }
-            // `toYaml` accepts every input kind but preserves that kind in
-            // the rendered YAML value, so a typed provider sink projects
-            // back through marker-preserving coverage. Opaque fragment output does not
-            // provide that identity guarantee; only a sequence placement is
-            // structurally load-bearing there.
-            ValueKind::YamlSerialized => {
-                let schema = subtract_omitted_members(
+            // `toYaml` accepts every input kind and preserves that kind in the rendered YAML
+            // value only where the serialization is contained, so a typed provider sink
+            // projects back through containment. Opaque fragment output does not provide that
+            // identity guarantee; only a sequence placement is structurally load-bearing there.
+            ValueKind::YamlSerialized => Some(scalar_preimage::serialized_yaml_provider_preimage(
+                subtract_omitted_members(
                     relax_template_supplied_required(
                         schema.clone(),
                         &policy.template_supplied_member_keys,
                     ),
                     &policy.omitted_members,
-                );
-                Some(if policy.strip_marker {
-                    scalar_preimage::serialized_yaml_provider_preimage(schema, false)
-                } else {
-                    schema
-                })
-            }
+                ),
+                false,
+            )),
             // A self-ranged FRAGMENT use renders loop-body ITEMS derived
             // from the members, so the slot's item schema types the
             // rendered items, never the source's members: rangeability
@@ -1088,6 +1079,7 @@ fn conditional_target_schema_inner(
 ) -> Value {
     // Only a resolved provider restriction can override the intent/default rescue.
     if branch_schema == Value::Bool(false)
+        || scalar_preimage::is_forbidden_serialized_preimage(&branch_schema)
         || has_formatted_provider_restriction(overlay, context.provider_resolutions)
     {
         return branch_schema;
