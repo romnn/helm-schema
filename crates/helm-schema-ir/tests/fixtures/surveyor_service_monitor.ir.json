@@ -54,41 +54,6 @@
             "type": "truthy"
           },
           {
-            "path": "global.labels",
-            "type": "truthy"
-          },
-          {
-            "path": "serviceMonitor.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "global",
-            "type": "not_eq",
-            "value": null
-          },
-          {
-            "path": "fullnameOverride",
-            "pattern": "^[\\x00-\\x7f]{0,63}$",
-            "templated": false,
-            "type": "matches_pattern"
-          },
-          {
-            "path": "fullnameOverride",
-            "pattern": "-$",
-            "type": "not_matches_pattern"
-          },
-          {
-            "path": "fullnameOverride",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ],
-        [
-          {
-            "path": "fullnameOverride",
-            "type": "truthy"
-          },
-          {
             "path": "serviceMonitor.enabled",
             "type": "truthy"
           },
@@ -102,30 +67,6 @@
             "path": "fullnameOverride",
             "pattern": "-$",
             "type": "not_matches_pattern"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "global.labels",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "global",
-                  "type": "eq",
-                  "value": null
-                }
-              ],
-              [
-                {
-                  "path": "global",
-                  "type": "absent"
-                }
-              ]
-            ],
-            "type": "any_of"
           },
           {
             "path": "fullnameOverride",

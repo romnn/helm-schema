@@ -234,40 +234,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -286,63 +261,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -384,14 +311,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -434,40 +362,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -486,40 +389,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -607,40 +485,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -721,13 +574,50 @@
             "alternatives": [
               [
                 {
-                  "path": "existingConfigmap",
+                  "path": "auth.client.existingSecret",
                   "type": "truthy"
                 }
               ],
               [
                 {
                   "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -757,40 +647,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -809,178 +674,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "d388845c0b2d71bd"
-    },
-    {
-      "condition": [
-        [
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "existingConfigmap",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
                   "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "existingConfigmap",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
                   "type": "not"
                 }
               ]
@@ -997,14 +699,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -1039,40 +742,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -1091,63 +769,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -1189,14 +819,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -1231,40 +862,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -1283,40 +889,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -1371,40 +952,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -1459,6 +1015,10 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
                 }
               ],
               [
@@ -1469,30 +1029,29 @@
               ]
             ],
             "type": "any_of"
-          },
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
           {
             "alternatives": [
               [
                 {
-                  "path": "auth.quorum.existingSecret",
+                  "path": "existingConfigmap",
                   "type": "truthy"
                 }
               ],
               [
                 {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "existingConfigmap",
                   "type": "not"
                 }
               ]
@@ -1579,34 +1138,6 @@
             "alternatives": [
               [
                 {
-                  "path": "existingConfigmap",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "auth",
-      "validity": "d388845c0b2d71bd"
-    },
-    {
-      "condition": [
-        [
-          {
-            "alternatives": [
-              [
-                {
                   "path": "auth.quorum.existingSecret",
                   "type": "truthy"
                 }
@@ -1615,40 +1146,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -1720,6 +1226,10 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
                 }
               ],
               [
@@ -1735,14 +1245,8 @@
             "alternatives": [
               [
                 {
-                  "path": "auth.quorum.existingSecret",
+                  "path": "existingConfigmap",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
                 }
               ],
               [
@@ -1750,16 +1254,21 @@
                   "path": "configuration",
                   "type": "not"
                 }
-              ],
-              [
-                {
-                  "path": "existingConfigmap",
-                  "type": "not"
-                }
               ]
             ],
             "type": "any_of"
-          },
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "auth",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
           {
             "alternatives": [
               [
@@ -1853,40 +1362,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -1941,40 +1425,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -2046,40 +1505,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -2320,40 +1754,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -2372,63 +1781,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -2470,14 +1831,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -2520,40 +1882,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -2572,40 +1909,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -2693,40 +2005,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -2792,13 +2079,50 @@
             "alternatives": [
               [
                 {
-                  "path": "existingConfigmap",
+                  "path": "auth.client.existingSecret",
                   "type": "truthy"
                 }
               ],
               [
                 {
                   "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -2828,40 +2152,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -2880,178 +2179,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonAnnotations",
-      "validity": "d388845c0b2d71bd"
-    },
-    {
-      "condition": [
-        [
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "existingConfigmap",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
                   "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "existingConfigmap",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
                   "type": "not"
                 }
               ]
@@ -3068,14 +2204,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -3110,40 +2247,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -3162,63 +2274,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -3260,14 +2324,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -3302,40 +2367,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -3354,40 +2394,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -3442,40 +2457,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -3530,6 +2520,10 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
                 }
               ],
               [
@@ -3540,30 +2534,29 @@
               ]
             ],
             "type": "any_of"
-          },
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonAnnotations",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
           {
             "alternatives": [
               [
                 {
-                  "path": "auth.quorum.existingSecret",
+                  "path": "existingConfigmap",
                   "type": "truthy"
                 }
               ],
               [
                 {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "existingConfigmap",
                   "type": "not"
                 }
               ]
@@ -3807,40 +2800,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -3859,63 +2827,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -3957,14 +2877,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -4007,40 +2928,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -4059,40 +2955,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -4180,40 +3051,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -4279,13 +3125,50 @@
             "alternatives": [
               [
                 {
-                  "path": "existingConfigmap",
+                  "path": "auth.client.existingSecret",
                   "type": "truthy"
                 }
               ],
               [
                 {
                   "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -4315,40 +3198,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -4367,178 +3225,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "d388845c0b2d71bd"
-    },
-    {
-      "condition": [
-        [
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "existingConfigmap",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
                   "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "existingConfigmap",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
                   "type": "not"
                 }
               ]
@@ -4555,14 +3250,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -4597,40 +3293,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -4649,63 +3320,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -4747,14 +3370,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -4789,40 +3413,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -4841,40 +3440,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -4929,40 +3503,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -5017,6 +3566,10 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
                 }
               ],
               [
@@ -5027,30 +3580,29 @@
               ]
             ],
             "type": "any_of"
-          },
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
           {
             "alternatives": [
               [
                 {
-                  "path": "auth.quorum.existingSecret",
+                  "path": "existingConfigmap",
                   "type": "truthy"
                 }
               ],
               [
                 {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "existingConfigmap",
                   "type": "not"
                 }
               ]
@@ -5711,40 +4263,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -5763,63 +4290,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -5861,14 +4340,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -5911,40 +4391,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -5963,40 +4418,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -6084,40 +4514,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -6198,13 +4603,50 @@
             "alternatives": [
               [
                 {
-                  "path": "existingConfigmap",
+                  "path": "auth.client.existingSecret",
                   "type": "truthy"
                 }
               ],
               [
                 {
                   "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -6234,40 +4676,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -6286,178 +4703,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "podAnnotations",
-      "validity": "d388845c0b2d71bd"
-    },
-    {
-      "condition": [
-        [
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "existingConfigmap",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
                   "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "existingConfigmap",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
                   "type": "not"
                 }
               ]
@@ -6474,14 +4728,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -6516,40 +4771,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -6568,63 +4798,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -6666,14 +4848,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -6708,40 +4891,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -6760,40 +4918,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -6848,40 +4981,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -6936,6 +5044,10 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
                 }
               ],
               [
@@ -6946,30 +5058,29 @@
               ]
             ],
             "type": "any_of"
-          },
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "podAnnotations",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
           {
             "alternatives": [
               [
                 {
-                  "path": "auth.quorum.existingSecret",
+                  "path": "existingConfigmap",
                   "type": "truthy"
                 }
               ],
               [
                 {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "existingConfigmap",
                   "type": "not"
                 }
               ]
@@ -7209,40 +5320,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -7261,40 +5347,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -7341,40 +5402,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -7393,63 +5429,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -7483,14 +5471,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -7525,40 +5514,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -7577,63 +5541,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -7692,14 +5608,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -7734,40 +5651,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -7786,40 +5678,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -7891,40 +5758,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -7943,40 +5785,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -8006,40 +5823,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -8058,40 +5850,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -8163,40 +5930,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -8215,40 +5957,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -8303,40 +6020,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -8355,63 +6047,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -8428,14 +6072,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -8470,40 +6115,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -8522,63 +6142,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -8637,14 +6209,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [
@@ -8679,40 +6252,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.client.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.client.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
                   "type": "not"
                 }
               ]
@@ -8731,63 +6279,15 @@
                 {
                   "path": "configuration",
                   "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "auth.quorum.existingSecret",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "auth.quorum.enabled",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
+                },
                 {
                   "path": "existingConfigmap",
                   "type": "not"
                 }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "configuration",
-                  "type": "truthy"
-                }
               ],
               [
                 {
-                  "path": "tls.client.passwordsSecretName",
-                  "type": "truthy"
-                }
-              ],
-              [
-                {
-                  "path": "tls.client.enabled",
+                  "path": "auth.quorum.enabled",
                   "type": "not"
                 }
               ]
@@ -8829,14 +6329,15 @@
               ],
               [
                 {
-                  "path": "configuration",
-                  "type": "not"
-                }
-              ],
-              [
-                {
                   "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
                 }
               ],
               [

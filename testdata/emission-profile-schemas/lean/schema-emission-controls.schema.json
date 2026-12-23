@@ -150,15 +150,8 @@
       },
       "type": "string"
     },
-    "values/replicas/string;pattern-r-n": {
-      "not": {
-        "pattern": "^[A-Za-z]+\\n[A-Za-z]+$"
-      },
-      "pattern": "[\\r\\n]",
-      "type": "string"
-    },
     "values/replicas/string;pattern-t-0": {
-      "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE][+-]?[0-9]{1,2})?|([+-]_*\\._*[0-9][0-9_]{0,50}|\\.[0-9]{1,50})[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$",
+      "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$",
       "type": "string"
     }
   },
@@ -224,11 +217,11 @@
       ],
       "anyOf": [
         {
-          "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
-          "type": "string"
+          "$ref": "#/definitions/values~1replicas~1string;pattern-t-0"
         },
         {
-          "$ref": "#/definitions/values~1replicas~1string;pattern-r-n"
+          "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+          "type": "string"
         },
         {
           "$ref": "#/definitions/values~1replicas~1integer:int32;number-of-desired-pods"
@@ -241,7 +234,8 @@
           "type": "string"
         },
         {
-          "$ref": "#/definitions/values~1replicas~1string;pattern-t-0"
+          "pattern": "[\\r\\n]",
+          "type": "string"
         },
         {
           "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
@@ -296,11 +290,11 @@
               "replicas": {
                 "anyOf": [
                   {
-                    "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
-                    "type": "string"
+                    "$ref": "#/definitions/values~1replicas~1string;pattern-t-0"
                   },
                   {
-                    "$ref": "#/definitions/values~1replicas~1string;pattern-r-n"
+                    "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+                    "type": "string"
                   },
                   {
                     "$ref": "#/definitions/values~1replicas~1integer:int32;number-of-desired-pods"
@@ -313,7 +307,8 @@
                     "type": "string"
                   },
                   {
-                    "$ref": "#/definitions/values~1replicas~1string;pattern-t-0"
+                    "pattern": "[\\r\\n]",
+                    "type": "string"
                   },
                   {
                     "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",

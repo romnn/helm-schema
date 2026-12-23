@@ -1082,6 +1082,56 @@
     },
     {
       "condition": [
+        [
+          {
+            "path": "fullnameOverride",
+            "type": "truthy"
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "^[\\x00-\\x7f]{0,63}$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "-$",
+            "type": "not_matches_pattern"
+          },
+          {
+            "path": "fullnameOverride",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "Scalar",
+      "path": [
+        "metadata",
+        "name"
+      ],
+      "plain_scalar_placement": "BlockValue",
+      "provenance": [
+        {
+          "helper_chain": [
+            "cert-manager.fullname"
+          ],
+          "span": {
+            "end": 497,
+            "start": 437
+          },
+          "template_path": "charts/cert-manager/templates/_helpers.tpl"
+        }
+      ],
+      "resource": {
+        "api_version": "apps/v1",
+        "kind": "Deployment"
+      },
+      "source_expr": "fullnameOverride",
+      "stringified": true
+    },
+    {
+      "condition": [
         []
       ],
       "kind": "Serialized",
@@ -3279,6 +3329,134 @@
     },
     {
       "condition": [
+        [
+          {
+            "path": "nameOverride",
+            "type": "truthy"
+          },
+          {
+            "path": "global.commonLabels",
+            "type": "not"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "^[\\x00-\\x7f]{0,63}$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "-$",
+            "type": "not_matches_pattern"
+          },
+          {
+            "path": "nameOverride",
+            "schema_type": "string",
+            "type": "type_is"
+          },
+          {
+            "type": "validity",
+            "validity": "50d27d45971333ba"
+          }
+        ]
+      ],
+      "kind": "Scalar",
+      "path": [
+        "metadata",
+        "labels",
+        "app"
+      ],
+      "plain_scalar_placement": "BlockValue",
+      "provenance": [
+        {
+          "helper_chain": [
+            "cert-manager.name"
+          ],
+          "span": {
+            "end": 189,
+            "start": 113
+          },
+          "template_path": "charts/cert-manager/templates/_helpers.tpl"
+        }
+      ],
+      "resource": {
+        "api_version": "apps/v1",
+        "kind": "Deployment"
+      },
+      "source_expr": "nameOverride",
+      "stringified": true
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "nameOverride",
+            "type": "truthy"
+          },
+          {
+            "path": "global.commonLabels",
+            "type": "not"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "^(?:[\\x30-\\x39\\x41-\\x5a\\x61-\\x7a](?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e])*)$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "^[\\x00-\\x7f]{0,63}$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "-$",
+            "type": "not_matches_pattern"
+          },
+          {
+            "path": "nameOverride",
+            "schema_type": "string",
+            "type": "type_is"
+          },
+          {
+            "type": "validity",
+            "validity": "50d27d45971333ba"
+          },
+          {
+            "type": "validity",
+            "validity": "8237bf812dac0fea"
+          }
+        ]
+      ],
+      "kind": "Scalar",
+      "path": [
+        "metadata",
+        "labels",
+        "app.kubernetes.io/name"
+      ],
+      "plain_scalar_placement": "BlockValue",
+      "provenance": [
+        {
+          "helper_chain": [
+            "cert-manager.name"
+          ],
+          "span": {
+            "end": 189,
+            "start": 113
+          },
+          "template_path": "charts/cert-manager/templates/_helpers.tpl"
+        }
+      ],
+      "resource": {
+        "api_version": "apps/v1",
+        "kind": "Deployment"
+      },
+      "source_expr": "nameOverride",
+      "stringified": true
+    },
+    {
+      "condition": [
         []
       ],
       "kind": "Serialized",
@@ -3307,6 +3485,118 @@
       "kind": "Scalar",
       "path": [],
       "resource": null,
+      "source_expr": "namespace"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "namespace",
+            "type": "truthy"
+          },
+          {
+            "type": "validity",
+            "validity": "0da5a0be3717b13d"
+          }
+        ]
+      ],
+      "kind": "Scalar",
+      "path": [
+        "metadata",
+        "namespace"
+      ],
+      "plain_scalar_placement": "BlockValue",
+      "provenance": [
+        {
+          "helper_chain": [
+            "cert-manager.namespace"
+          ],
+          "span": {
+            "end": 5420,
+            "start": 5368
+          },
+          "template_path": "charts/cert-manager/templates/_helpers.tpl"
+        }
+      ],
+      "resource": {
+        "api_version": "apps/v1",
+        "kind": "Deployment"
+      },
+      "source_expr": "namespace",
+      "stringified": true
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "namespace",
+            "type": "truthy"
+          },
+          {
+            "type": "validity",
+            "validity": "0da5a0be3717b13d"
+          }
+        ]
+      ],
+      "kind": "GoFormattedMap",
+      "path": [
+        "metadata",
+        "namespace"
+      ],
+      "plain_scalar_placement": "BlockValue",
+      "provenance": [
+        {
+          "helper_chain": [
+            "cert-manager.namespace"
+          ],
+          "span": {
+            "end": 5420,
+            "start": 5368
+          },
+          "template_path": "charts/cert-manager/templates/_helpers.tpl"
+        }
+      ],
+      "resource": {
+        "api_version": "apps/v1",
+        "kind": "Deployment"
+      },
+      "source_expr": "namespace"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "namespace",
+            "type": "truthy"
+          },
+          {
+            "type": "validity",
+            "validity": "0da5a0be3717b13d"
+          }
+        ]
+      ],
+      "kind": "GoFormattedSequence",
+      "path": [
+        "metadata",
+        "namespace"
+      ],
+      "plain_scalar_placement": "BlockValue",
+      "provenance": [
+        {
+          "helper_chain": [
+            "cert-manager.namespace"
+          ],
+          "span": {
+            "end": 5420,
+            "start": 5368
+          },
+          "template_path": "charts/cert-manager/templates/_helpers.tpl"
+        }
+      ],
+      "resource": {
+        "api_version": "apps/v1",
+        "kind": "Deployment"
+      },
       "source_expr": "namespace"
     },
     {

@@ -16,6 +16,96 @@
     "constrains/annotations+annotations:helm-yaml-contained+annotations=null": {
       "anyOf": [
         {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null@2"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "properties": {
+                      "annotations": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "annotations"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "annotations": {
+                        "minProperties": 1,
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "annotations"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null@2"
+            },
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "annotations": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "annotations"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "annotations": {
+                        "additionalProperties": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "annotations"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1annotations+annotations=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1annotations"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/annotations+annotations:helm-yaml-contained+annotations=null@2": {
+      "anyOf": [
+        {
           "properties": {
             "annotations": {
               "$ref": "#/definitions/helm-yaml-contained"
@@ -58,22 +148,69 @@
         }
       ]
     },
+    "constrains/annotations:t": {
+      "properties": {
+        "annotations": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "annotations"
+      ],
+      "type": "object"
+    },
+    "constrains/enabled:t": {
+      "properties": {
+        "enabled": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "constrains/podmonitors.enabled:t": {
+      "properties": {
+        "podmonitors": {
+          "$ref": "#/definitions/constrains~1enabled:t"
+        }
+      },
+      "required": [
+        "podmonitors"
+      ],
+      "type": "object"
+    },
+    "constrains/probes.enabled:t": {
+      "properties": {
+        "probes": {
+          "$ref": "#/definitions/constrains~1enabled:t"
+        }
+      },
+      "required": [
+        "probes"
+      ],
+      "type": "object"
+    },
     "constrains/prometheusrules.enabled:t": {
       "properties": {
         "prometheusrules": {
-          "properties": {
-            "enabled": {
-              "$ref": "#/definitions/t"
-            }
-          },
-          "required": [
-            "enabled"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1enabled:t"
         }
       },
       "required": [
         "prometheusrules"
+      ],
+      "type": "object"
+    },
+    "constrains/servicemonitors.enabled:t": {
+      "properties": {
+        "servicemonitors": {
+          "$ref": "#/definitions/constrains~1enabled:t"
+        }
+      },
+      "required": [
+        "servicemonitors"
       ],
       "type": "object"
     },
@@ -147,48 +284,20 @@
       "allOf": [
         {
           "if": {
-            "$ref": "#/definitions/constrains~1prometheusrules.enabled:t"
-          },
-          "then": {
-            "additionalProperties": {},
-            "properties": {
-              "annotations": {
-                "anyOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/helm-yaml-contained"
-                    }
-                  },
-                  {
-                    "additionalProperties": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "properties": {
-                      "controller-gen.kubebuilder.io/version": {},
-                      "operator.prometheus.io/version": {}
-                    },
-                    "type": [
-                      "object",
-                      "null"
-                    ]
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/t"
-                    }
-                  }
-                ],
-                "description": "annotations add additional annotations to all CRDs"
-              }
-            }
-          }
-        },
-        {
-          "if": {
             "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1annotations:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1probes.enabled:t"
+                  }
+                ]
+              },
               {
                 "allOf": [
                   {
@@ -297,105 +406,23 @@
               {
                 "allOf": [
                   {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
-                          },
-                          {
-                            "not": {
-                              "allOf": [
-                                {
-                                  "properties": {
-                                    "annotations": {
-                                      "type": "object"
-                                    }
-                                  },
-                                  "required": [
-                                    "annotations"
-                                  ],
-                                  "type": "object"
-                                },
-                                {
-                                  "properties": {
-                                    "annotations": {
-                                      "minProperties": 1,
-                                      "type": "object"
-                                    }
-                                  },
-                                  "required": [
-                                    "annotations"
-                                  ],
-                                  "type": "object"
-                                }
-                              ]
-                            }
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
-                          },
-                          {
-                            "not": {
-                              "anyOf": [
-                                {
-                                  "properties": {
-                                    "annotations": {
-                                      "type": "null"
-                                    }
-                                  },
-                                  "required": [
-                                    "annotations"
-                                  ],
-                                  "type": "object"
-                                },
-                                {
-                                  "properties": {
-                                    "annotations": {
-                                      "additionalProperties": {
-                                        "type": [
-                                          "string",
-                                          "null"
-                                        ]
-                                      },
-                                      "type": [
-                                        "object",
-                                        "null"
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "annotations"
-                                  ],
-                                  "type": "object"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1annotations+annotations=null"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1annotations"
-                                }
-                              ]
-                            }
-                          }
-                        ]
-                      }
-                    ]
+                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
                   },
                   {
-                    "properties": {
-                      "annotations": {
-                        "$ref": "#/definitions/t"
-                      }
-                    },
-                    "required": [
-                      "annotations"
-                    ],
-                    "type": "object"
+                    "$ref": "#/definitions/constrains~1annotations:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1podmonitors.enabled:t"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1annotations:t"
                   },
                   {
                     "$ref": "#/definitions/constrains~1prometheusrules.enabled:t"
@@ -545,6 +572,19 @@
               {
                 "allOf": [
                   {
+                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1annotations:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1servicemonitors.enabled:t"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
                     "type": "object"
                   },
                   {
@@ -650,6 +690,60 @@
             ]
           },
           "then": false
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1podmonitors.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1servicemonitors.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1prometheusrules.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1probes.enabled:t"
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "annotations": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/helm-yaml-contained"
+                    }
+                  },
+                  {
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "properties": {
+                      "controller-gen.kubebuilder.io/version": {},
+                      "operator.prometheus.io/version": {}
+                    },
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/t"
+                    }
+                  }
+                ],
+                "description": "annotations add additional annotations to all CRDs"
+              }
+            }
+          }
         }
       ],
       "description": "Settings for CRDs",

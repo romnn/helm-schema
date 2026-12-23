@@ -606,6 +606,57 @@
     },
     {
       "condition": [
+        [
+          {
+            "path": "fullnameOverride",
+            "type": "truthy"
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "^[\\x00-\\x7f]{0,63}$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "-$",
+            "type": "not_matches_pattern"
+          },
+          {
+            "path": "fullnameOverride",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "Scalar",
+      "path": [
+        "metadata",
+        "name"
+      ],
+      "plain_scalar_placement": "BlockValue",
+      "provenance": [
+        {
+          "helper_chain": [
+            "common.names.fullname"
+          ],
+          "span": {
+            "end": 778,
+            "start": 718
+          },
+          "template_path": "charts/signoz-signoz/charts/clickhouse/charts/zookeeper/charts/common/templates/_names.tpl"
+        }
+      ],
+      "resource": {
+        "api_version": "v1",
+        "kind": "Service"
+      },
+      "source_expr": "fullnameOverride",
+      "stringified": true,
+      "validity": "748b5c89ceb6a79e"
+    },
+    {
+      "condition": [
         []
       ],
       "kind": "Serialized",
@@ -699,6 +750,67 @@
     },
     {
       "condition": [
+        [
+          {
+            "path": "nameOverride",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "type": "not"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "^[\\x00-\\x7f]{0,63}$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "-$",
+            "type": "not_matches_pattern"
+          },
+          {
+            "path": "nameOverride",
+            "schema_type": "string",
+            "type": "type_is"
+          },
+          {
+            "type": "validity",
+            "validity": "597ff960ad6b7667"
+          }
+        ]
+      ],
+      "kind": "Scalar",
+      "path": [
+        "metadata",
+        "labels",
+        "app.kubernetes.io/name"
+      ],
+      "plain_scalar_placement": "BlockValue",
+      "provenance": [
+        {
+          "helper_chain": [
+            "common.labels.standard",
+            "common.names.name"
+          ],
+          "span": {
+            "end": 189,
+            "start": 113
+          },
+          "template_path": "charts/signoz-signoz/charts/clickhouse/charts/zookeeper/charts/common/templates/_names.tpl"
+        }
+      ],
+      "resource": {
+        "api_version": "v1",
+        "kind": "Service"
+      },
+      "source_expr": "nameOverride",
+      "stringified": true,
+      "validity": "748b5c89ceb6a79e"
+    },
+    {
+      "condition": [
         []
       ],
       "kind": "Serialized",
@@ -762,6 +874,121 @@
       "path": [],
       "resource": null,
       "source_expr": "namespaceOverride"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "namespaceOverride",
+            "type": "truthy"
+          },
+          {
+            "type": "validity",
+            "validity": "0da5a0be3717b13d"
+          }
+        ]
+      ],
+      "kind": "Scalar",
+      "path": [
+        "metadata",
+        "namespace"
+      ],
+      "plain_scalar_placement": "BlockValue",
+      "provenance": [
+        {
+          "helper_chain": [
+            "zookeeper.namespace"
+          ],
+          "span": {
+            "end": 1150,
+            "start": 1117
+          },
+          "template_path": "charts/signoz-signoz/charts/clickhouse/charts/zookeeper/templates/_helpers.tpl"
+        }
+      ],
+      "resource": {
+        "api_version": "v1",
+        "kind": "Service"
+      },
+      "source_expr": "namespaceOverride",
+      "stringified": true,
+      "validity": "748b5c89ceb6a79e"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "namespaceOverride",
+            "type": "truthy"
+          },
+          {
+            "type": "validity",
+            "validity": "0da5a0be3717b13d"
+          }
+        ]
+      ],
+      "kind": "GoFormattedMap",
+      "path": [
+        "metadata",
+        "namespace"
+      ],
+      "plain_scalar_placement": "BlockValue",
+      "provenance": [
+        {
+          "helper_chain": [
+            "zookeeper.namespace"
+          ],
+          "span": {
+            "end": 1150,
+            "start": 1117
+          },
+          "template_path": "charts/signoz-signoz/charts/clickhouse/charts/zookeeper/templates/_helpers.tpl"
+        }
+      ],
+      "resource": {
+        "api_version": "v1",
+        "kind": "Service"
+      },
+      "source_expr": "namespaceOverride",
+      "validity": "748b5c89ceb6a79e"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "namespaceOverride",
+            "type": "truthy"
+          },
+          {
+            "type": "validity",
+            "validity": "0da5a0be3717b13d"
+          }
+        ]
+      ],
+      "kind": "GoFormattedSequence",
+      "path": [
+        "metadata",
+        "namespace"
+      ],
+      "plain_scalar_placement": "BlockValue",
+      "provenance": [
+        {
+          "helper_chain": [
+            "zookeeper.namespace"
+          ],
+          "span": {
+            "end": 1150,
+            "start": 1117
+          },
+          "template_path": "charts/signoz-signoz/charts/clickhouse/charts/zookeeper/templates/_helpers.tpl"
+        }
+      ],
+      "resource": {
+        "api_version": "v1",
+        "kind": "Service"
+      },
+      "source_expr": "namespaceOverride",
+      "validity": "748b5c89ceb6a79e"
     },
     {
       "condition": [

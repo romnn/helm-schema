@@ -16,44 +16,6 @@
                     "properties": {
                       "networkPolicy": {
                         "properties": {
-                          "allowExternal": {
-                            "$ref": "#/definitions/t"
-                          }
-                        },
-                        "required": [
-                          "allowExternal"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "networkPolicy"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "networkPolicy": {
-                        "properties": {
-                          "allowExternalEgress": {
-                            "$ref": "#/definitions/t"
-                          }
-                        },
-                        "required": [
-                          "allowExternalEgress"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "networkPolicy"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "networkPolicy": {
-                        "properties": {
                           "enabled": {
                             "$ref": "#/definitions/t"
                           }
@@ -73,12 +35,39 @@
                     "properties": {
                       "networkPolicy": {
                         "properties": {
-                          "extraIngress": {
+                          "ingressNSMatchLabels": {
                             "$ref": "#/definitions/t"
                           }
                         },
                         "required": [
-                          "extraIngress"
+                          "ingressNSMatchLabels"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "networkPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "networkPolicy": {
+                        "properties": {
+                          "metrics": {
+                            "properties": {
+                              "ingressNSMatchLabels": {
+                                "$ref": "#/definitions/t"
+                              }
+                            },
+                            "required": [
+                              "ingressNSMatchLabels"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "metrics"
                         ],
                         "type": "object"
                       }
@@ -112,10 +101,10 @@
                     "type": "object"
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-58"
+                    "$ref": "#/definitions/helm-condition-65"
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-60"
+                    "$ref": "#/definitions/helm-condition-67"
                   }
                 ]
               },
@@ -125,12 +114,12 @@
                     "properties": {
                       "networkPolicy": {
                         "properties": {
-                          "allowExternalEgress": {
+                          "enabled": {
                             "$ref": "#/definitions/t"
                           }
                         },
                         "required": [
-                          "allowExternalEgress"
+                          "enabled"
                         ],
                         "type": "object"
                       }
@@ -140,6 +129,143 @@
                     ],
                     "type": "object"
                   },
+                  {
+                    "properties": {
+                      "networkPolicy": {
+                        "properties": {
+                          "ingressNSMatchLabels": {
+                            "$ref": "#/definitions/t"
+                          }
+                        },
+                        "required": [
+                          "ingressNSMatchLabels"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "networkPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "fullnameOverride": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "fullnameOverride"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "fullnameOverride": {
+                        "pattern": "^[\\x00-\\x7f]{0,63}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "fullnameOverride"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/helm-condition-68"
+                  },
+                  {
+                    "$ref": "#/definitions/helm-condition-74"
+                  },
+                  {
+                    "$ref": "#/definitions/helm-condition-67"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "properties": {
+                      "networkPolicy": {
+                        "properties": {
+                          "enabled": {
+                            "$ref": "#/definitions/t"
+                          }
+                        },
+                        "required": [
+                          "enabled"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "networkPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "networkPolicy": {
+                        "properties": {
+                          "metrics": {
+                            "properties": {
+                              "ingressNSMatchLabels": {
+                                "$ref": "#/definitions/t"
+                              }
+                            },
+                            "required": [
+                              "ingressNSMatchLabels"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "metrics"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "networkPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "fullnameOverride": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "fullnameOverride"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "fullnameOverride": {
+                        "pattern": "^[\\x00-\\x7f]{0,63}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "fullnameOverride"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/helm-condition-75"
+                  },
+                  {
+                    "$ref": "#/definitions/helm-condition-81"
+                  },
+                  {
+                    "$ref": "#/definitions/helm-condition-67"
+                  }
+                ]
+              },
+              {
+                "allOf": [
                   {
                     "properties": {
                       "networkPolicy": {
@@ -183,10 +309,16 @@
                     "type": "object"
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-61"
+                    "$ref": "#/definitions/helm-condition-75"
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-60"
+                    "$ref": "#/definitions/helm-condition-68"
+                  },
+                  {
+                    "$ref": "#/definitions/helm-condition-86"
+                  },
+                  {
+                    "$ref": "#/definitions/helm-condition-67"
                   }
                 ]
               }
@@ -307,12 +439,12 @@
                   },
                   {
                     "not": {
-                      "pattern": "^[ \\t]*([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \\t]+(#.*)?)?$"
+                      "pattern": "^[ \\t]*(([+-]_*)?[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \\t]+(#.*)?)?$"
                     }
                   },
                   {
                     "not": {
-                      "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE][+-]?[0-9]{1,2})?|([+-]_*\\._*[0-9][0-9_]{0,50}|\\.[0-9]{1,50})[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
+                      "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
                     }
                   },
                   {
@@ -330,14 +462,11 @@
                 }
               },
               {
-                "not": {
-                  "pattern": "^[A-Za-z]+\\n[A-Za-z]+$"
-                },
-                "pattern": "[\\r\\n]",
+                "pattern": "<no value>",
                 "type": "string"
               },
               {
-                "pattern": "<no value>",
+                "pattern": "[\\r\\n]",
                 "type": "string"
               },
               {
@@ -357,7 +486,7 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/helm-condition-63"
+            "$ref": "#/definitions/helm-condition-88"
           },
           {
             "allOf": [
@@ -365,7 +494,7 @@
                 "$ref": "#/definitions/helm-validity-6"
               },
               {
-                "$ref": "#/definitions/helm-condition-68"
+                "$ref": "#/definitions/helm-condition-93"
               }
             ]
           }
@@ -389,7 +518,7 @@
                 "$ref": "#/definitions/helm-validity-6"
               },
               {
-                "$ref": "#/definitions/helm-condition-62"
+                "$ref": "#/definitions/helm-condition-87"
               }
             ]
           },
@@ -399,12 +528,12 @@
                 "$ref": "#/definitions/helm-validity-3"
               },
               {
-                "$ref": "#/definitions/helm-condition-89"
+                "$ref": "#/definitions/helm-condition-114"
               }
             ]
           },
           {
-            "$ref": "#/definitions/helm-condition-100"
+            "$ref": "#/definitions/helm-condition-125"
           }
         ]
       },
@@ -500,7 +629,7 @@
                 "$ref": "#/definitions/helm-validity-8"
               },
               {
-                "$ref": "#/definitions/helm-condition-64"
+                "$ref": "#/definitions/helm-condition-89"
               }
             ]
           }
@@ -572,7 +701,7 @@
                 "$ref": "#/definitions/helm-validity-8"
               },
               {
-                "$ref": "#/definitions/helm-condition-62"
+                "$ref": "#/definitions/helm-condition-87"
               }
             ]
           }
@@ -591,7 +720,7 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/helm-condition-65"
+            "$ref": "#/definitions/helm-condition-90"
           },
           {
             "allOf": [
@@ -599,7 +728,7 @@
                 "$ref": "#/definitions/helm-validity-8"
               },
               {
-                "$ref": "#/definitions/helm-condition-69"
+                "$ref": "#/definitions/helm-condition-94"
               }
             ]
           },
@@ -609,7 +738,7 @@
                 "$ref": "#/definitions/helm-validity-6"
               },
               {
-                "$ref": "#/definitions/helm-condition-70"
+                "$ref": "#/definitions/helm-condition-95"
               }
             ]
           },
@@ -619,7 +748,7 @@
                 "$ref": "#/definitions/helm-validity-4"
               },
               {
-                "$ref": "#/definitions/helm-condition-90"
+                "$ref": "#/definitions/helm-condition-115"
               }
             ]
           }
@@ -636,7 +765,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/helm-condition-66"
+        "$ref": "#/definitions/helm-condition-91"
       },
       "then": {
         "additionalProperties": {},
@@ -651,7 +780,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/helm-condition-73"
+            "$ref": "#/definitions/helm-condition-98"
           },
           {
             "$ref": "#/definitions/helm-validity-8"
@@ -680,7 +809,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/helm-condition-76"
+            "$ref": "#/definitions/helm-condition-101"
           },
           {
             "$ref": "#/definitions/helm-validity-8"
@@ -709,7 +838,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/helm-condition-80"
+            "$ref": "#/definitions/helm-condition-105"
           },
           {
             "$ref": "#/definitions/helm-validity-8"
@@ -743,7 +872,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/helm-condition-84"
+            "$ref": "#/definitions/helm-condition-109"
           },
           {
             "$ref": "#/definitions/helm-validity-8"
@@ -782,7 +911,7 @@
                 "$ref": "#/definitions/helm-validity-6"
               },
               {
-                "$ref": "#/definitions/helm-condition-86"
+                "$ref": "#/definitions/helm-condition-111"
               }
             ]
           },
@@ -792,12 +921,12 @@
                 "$ref": "#/definitions/helm-validity-3"
               },
               {
-                "$ref": "#/definitions/helm-condition-93"
+                "$ref": "#/definitions/helm-condition-118"
               }
             ]
           },
           {
-            "$ref": "#/definitions/helm-condition-97"
+            "$ref": "#/definitions/helm-condition-122"
           }
         ]
       },
@@ -1079,10 +1208,10 @@
                     "type": "object"
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-94"
+                    "$ref": "#/definitions/helm-condition-119"
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-102"
+                    "$ref": "#/definitions/helm-condition-127"
                   }
                 ]
               }
@@ -1119,7 +1248,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/helm-condition-100"
+                "$ref": "#/definitions/helm-condition-125"
               }
             ]
           },
@@ -1170,7 +1299,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/helm-condition-100"
+                "$ref": "#/definitions/helm-condition-125"
               }
             ]
           },
@@ -1233,7 +1362,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/helm-condition-100"
+                "$ref": "#/definitions/helm-condition-125"
               }
             ]
           },
@@ -1284,7 +1413,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/helm-condition-97"
+                "$ref": "#/definitions/helm-condition-122"
               }
             ]
           },
@@ -1324,7 +1453,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-62"
+                    "$ref": "#/definitions/helm-condition-87"
                   }
                 ]
               }
@@ -1382,7 +1511,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-62"
+                    "$ref": "#/definitions/helm-condition-87"
                   }
                 ]
               }
@@ -1424,7 +1553,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-62"
+                    "$ref": "#/definitions/helm-condition-87"
                   }
                 ]
               }
@@ -1466,7 +1595,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-62"
+                    "$ref": "#/definitions/helm-condition-87"
                   }
                 ]
               }
@@ -1524,7 +1653,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-64"
+                    "$ref": "#/definitions/helm-condition-89"
                   }
                 ]
               }
@@ -1582,7 +1711,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-64"
+                    "$ref": "#/definitions/helm-condition-89"
                   }
                 ]
               }
@@ -1640,7 +1769,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-86"
+                    "$ref": "#/definitions/helm-condition-111"
                   }
                 ]
               }
@@ -1682,7 +1811,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-89"
+                    "$ref": "#/definitions/helm-condition-114"
                   }
                 ]
               }
@@ -1740,7 +1869,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-89"
+                    "$ref": "#/definitions/helm-condition-114"
                   }
                 ]
               }
@@ -1782,7 +1911,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-89"
+                    "$ref": "#/definitions/helm-condition-114"
                   }
                 ]
               }
@@ -1840,7 +1969,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/helm-condition-93"
+                    "$ref": "#/definitions/helm-condition-118"
                   }
                 ]
               }
@@ -1852,12 +1981,12 @@
                 "$ref": "#/definitions/helm-validity-3"
               },
               {
-                "$ref": "#/definitions/helm-condition-107"
+                "$ref": "#/definitions/helm-condition-132"
               }
             ]
           },
           {
-            "$ref": "#/definitions/helm-condition-120"
+            "$ref": "#/definitions/helm-condition-145"
           }
         ]
       },
@@ -1909,16 +2038,718 @@
       }
     },
     "helm-condition-100": {
-      "anyOf": [
+      "else": false,
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-99"
+      }
+    },
+    "helm-condition-101": {
+      "else": {
+        "$ref": "#/definitions/helm-condition-100"
+      },
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "allowExternal": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "allowExternal"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": false
+    },
+    "helm-condition-102": {
+      "else": false,
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "metrics": {
+                "properties": {
+                  "ingressNSMatchLabels": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "ingressNSMatchLabels"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "metrics"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": true
+    },
+    "helm-condition-103": {
+      "else": {
+        "$ref": "#/definitions/helm-condition-102"
+      },
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "metrics": {
+                "properties": {
+                  "allowExternal": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "allowExternal"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "metrics"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": false
+    },
+    "helm-condition-104": {
+      "else": false,
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-103"
+      }
+    },
+    "helm-condition-105": {
+      "else": false,
+      "if": {
+        "properties": {
+          "metrics": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "metrics"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-104"
+      }
+    },
+    "helm-condition-106": {
+      "else": false,
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "metrics": {
+                "properties": {
+                  "ingressNSPodMatchLabels": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "ingressNSPodMatchLabels"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "metrics"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": true
+    },
+    "helm-condition-107": {
+      "else": {
+        "$ref": "#/definitions/helm-condition-106"
+      },
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "metrics": {
+                "properties": {
+                  "allowExternal": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "allowExternal"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "metrics"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": false
+    },
+    "helm-condition-108": {
+      "else": false,
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-107"
+      }
+    },
+    "helm-condition-109": {
+      "else": false,
+      "if": {
+        "properties": {
+          "metrics": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "metrics"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-108"
+      }
+    },
+    "helm-condition-110": {
+      "else": false,
+      "if": {
+        "properties": {
+          "sentinel": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "sentinel"
+        ],
+        "type": "object"
+      },
+      "then": true
+    },
+    "helm-condition-111": {
+      "else": false,
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-110"
+      }
+    },
+    "helm-condition-112": {
+      "else": false,
+      "if": {
+        "properties": {
+          "architecture": {
+            "enum": [
+              "replication"
+            ]
+          }
+        },
+        "required": [
+          "architecture"
+        ],
+        "type": "object"
+      },
+      "then": true
+    },
+    "helm-condition-113": {
+      "else": false,
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-112"
+      }
+    },
+    "helm-condition-114": {
+      "else": {
+        "$ref": "#/definitions/helm-condition-113"
+      },
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "allowExternalEgress": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "allowExternalEgress"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": false
+    },
+    "helm-condition-115": {
+      "else": false,
+      "if": {
+        "properties": {
+          "nameOverride": {
+            "$ref": "#/definitions/t"
+          }
+        },
+        "required": [
+          "nameOverride"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-114"
+      }
+    },
+    "helm-condition-116": {
+      "else": false,
+      "if": {
+        "properties": {
+          "sentinel": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "sentinel"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-112"
+      }
+    },
+    "helm-condition-117": {
+      "else": false,
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-116"
+      }
+    },
+    "helm-condition-118": {
+      "else": {
+        "$ref": "#/definitions/helm-condition-117"
+      },
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "allowExternalEgress": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "allowExternalEgress"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": false
+    },
+    "helm-condition-119": {
+      "$ref": "#/definitions/helm-condition-23"
+    },
+    "helm-condition-12": {
+      "not": {
+        "anyOf": [
+          {
+            "not": {
+              "properties": {
+                "commonAnnotations": {}
+              },
+              "required": [
+                "commonAnnotations"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "properties": {
+              "commonAnnotations": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "commonAnnotations"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "helm-condition-120": {
+      "allOf": [
         {
-          "$ref": "#/definitions/helm-condition-98"
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-99"
+          "properties": {
+            "sentinel": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "sentinel"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "architecture": {
+              "enum": [
+                "replication"
+              ]
+            }
+          },
+          "required": [
+            "architecture"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-119"
+        },
+        {
+          "$ref": "#/definitions/helm-validity-3"
         }
       ]
     },
-    "helm-condition-101": {
+    "helm-condition-121": {
+      "allOf": [
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "sentinel": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "sentinel"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-validity-6"
+        }
+      ]
+    },
+    "helm-condition-122": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/helm-condition-120"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-121"
+        }
+      ]
+    },
+    "helm-condition-123": {
+      "allOf": [
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "architecture": {
+              "enum": [
+                "replication"
+              ]
+            }
+          },
+          "required": [
+            "architecture"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-119"
+        },
+        {
+          "$ref": "#/definitions/helm-validity-3"
+        }
+      ]
+    },
+    "helm-condition-124": {
+      "allOf": [
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-validity-6"
+        }
+      ]
+    },
+    "helm-condition-125": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/helm-condition-123"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-124"
+        }
+      ]
+    },
+    "helm-condition-126": {
       "anyOf": [
         {
           "anyOf": [
@@ -1989,12 +2820,12 @@
         }
       ]
     },
-    "helm-condition-102": {
+    "helm-condition-127": {
       "not": {
-        "$ref": "#/definitions/helm-condition-101"
+        "$ref": "#/definitions/helm-condition-126"
       }
     },
-    "helm-condition-103": {
+    "helm-condition-128": {
       "else": true,
       "if": {
         "properties": {
@@ -2009,9 +2840,9 @@
       },
       "then": false
     },
-    "helm-condition-104": {
+    "helm-condition-129": {
       "else": {
-        "$ref": "#/definitions/helm-condition-103"
+        "$ref": "#/definitions/helm-condition-128"
       },
       "if": {
         "anyOf": [
@@ -2043,9 +2874,22 @@
       },
       "then": false
     },
-    "helm-condition-105": {
+    "helm-condition-13": {
+      "not": {
+        "properties": {
+          "commonAnnotations": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "commonAnnotations"
+        ],
+        "type": "object"
+      }
+    },
+    "helm-condition-130": {
       "else": {
-        "$ref": "#/definitions/helm-condition-104"
+        "$ref": "#/definitions/helm-condition-129"
       },
       "if": {
         "anyOf": [
@@ -2077,7 +2921,7 @@
       },
       "then": false
     },
-    "helm-condition-106": {
+    "helm-condition-131": {
       "else": false,
       "if": {
         "properties": {
@@ -2099,12 +2943,12 @@
         "type": "object"
       },
       "then": {
-        "$ref": "#/definitions/helm-condition-105"
+        "$ref": "#/definitions/helm-condition-130"
       }
     },
-    "helm-condition-107": {
+    "helm-condition-132": {
       "else": {
-        "$ref": "#/definitions/helm-condition-106"
+        "$ref": "#/definitions/helm-condition-131"
       },
       "if": {
         "properties": {
@@ -2127,7 +2971,7 @@
       },
       "then": false
     },
-    "helm-condition-108": {
+    "helm-condition-133": {
       "not": {
         "properties": {
           "fullnameOverride": {
@@ -2140,7 +2984,7 @@
         "type": "object"
       }
     },
-    "helm-condition-109": {
+    "helm-condition-134": {
       "allOf": [
         {
           "properties": {
@@ -2173,11 +3017,11 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-108"
+          "$ref": "#/definitions/helm-condition-133"
         }
       ]
     },
-    "helm-condition-110": {
+    "helm-condition-135": {
       "not": {
         "properties": {
           "fullnameOverride": {
@@ -2190,7 +3034,7 @@
         "type": "object"
       }
     },
-    "helm-condition-111": {
+    "helm-condition-136": {
       "not": {
         "properties": {
           "nameOverride": {
@@ -2203,7 +3047,7 @@
         "type": "object"
       }
     },
-    "helm-condition-112": {
+    "helm-condition-137": {
       "anyOf": [
         {
           "properties": {
@@ -2217,16 +3061,16 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-111"
+          "$ref": "#/definitions/helm-condition-136"
         }
       ]
     },
-    "helm-condition-113": {
+    "helm-condition-138": {
       "not": {
-        "$ref": "#/definitions/helm-condition-112"
+        "$ref": "#/definitions/helm-condition-137"
       }
     },
-    "helm-condition-114": {
+    "helm-condition-139": {
       "allOf": [
         {
           "properties": {
@@ -2248,159 +3092,12 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-110"
+          "$ref": "#/definitions/helm-condition-135"
         },
         {
-          "$ref": "#/definitions/helm-condition-113"
+          "$ref": "#/definitions/helm-condition-138"
         }
       ]
-    },
-    "helm-condition-115": {
-      "allOf": [
-        {
-          "properties": {
-            "networkPolicy": {
-              "properties": {
-                "enabled": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "enabled"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "networkPolicy"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-113"
-        }
-      ]
-    },
-    "helm-condition-116": {
-      "not": {
-        "properties": {
-          "namespaceOverride": {
-            "$ref": "#/definitions/t"
-          }
-        },
-        "required": [
-          "namespaceOverride"
-        ],
-        "type": "object"
-      }
-    },
-    "helm-condition-117": {
-      "anyOf": [
-        {
-          "properties": {
-            "namespaceOverride": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "namespaceOverride"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-116"
-        }
-      ]
-    },
-    "helm-condition-118": {
-      "not": {
-        "$ref": "#/definitions/helm-condition-117"
-      }
-    },
-    "helm-condition-119": {
-      "allOf": [
-        {
-          "properties": {
-            "networkPolicy": {
-              "properties": {
-                "enabled": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "enabled"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "networkPolicy"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-118"
-        }
-      ]
-    },
-    "helm-condition-12": {
-      "not": {
-        "anyOf": [
-          {
-            "not": {
-              "properties": {
-                "commonAnnotations": {}
-              },
-              "required": [
-                "commonAnnotations"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "properties": {
-              "commonAnnotations": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "commonAnnotations"
-            ],
-            "type": "object"
-          }
-        ]
-      }
-    },
-    "helm-condition-120": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/helm-condition-109"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-114"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-115"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-119"
-        }
-      ]
-    },
-    "helm-condition-13": {
-      "not": {
-        "properties": {
-          "commonAnnotations": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "commonAnnotations"
-        ],
-        "type": "object"
-      }
     },
     "helm-condition-14": {
       "not": {
@@ -2414,6 +3111,110 @@
         ],
         "type": "object"
       }
+    },
+    "helm-condition-140": {
+      "allOf": [
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-138"
+        }
+      ]
+    },
+    "helm-condition-141": {
+      "not": {
+        "properties": {
+          "namespaceOverride": {
+            "$ref": "#/definitions/t"
+          }
+        },
+        "required": [
+          "namespaceOverride"
+        ],
+        "type": "object"
+      }
+    },
+    "helm-condition-142": {
+      "anyOf": [
+        {
+          "properties": {
+            "namespaceOverride": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "namespaceOverride"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-141"
+        }
+      ]
+    },
+    "helm-condition-143": {
+      "not": {
+        "$ref": "#/definitions/helm-condition-142"
+      }
+    },
+    "helm-condition-144": {
+      "allOf": [
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-143"
+        }
+      ]
+    },
+    "helm-condition-145": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/helm-condition-134"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-139"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-140"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-144"
+        }
+      ]
     },
     "helm-condition-15": {
       "allOf": [
@@ -3298,21 +4099,47 @@
       }
     },
     "helm-condition-58": {
-      "$ref": "#/definitions/helm-condition-48"
-    },
-    "helm-condition-59": {
       "not": {
         "properties": {
-          "fullnameOverride": {
-            "pattern": "-$",
+          "commonAnnotations": {
+            "pattern": "\r",
             "type": "string"
           }
         },
         "required": [
-          "fullnameOverride"
+          "commonAnnotations"
         ],
         "type": "object"
       }
+    },
+    "helm-condition-59": {
+      "allOf": [
+        {
+          "properties": {
+            "commonAnnotations": {
+              "$ref": "#/definitions/helm-no-template-actions"
+            }
+          },
+          "required": [
+            "commonAnnotations"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "commonAnnotations": {
+              "$ref": "#/definitions/helm-yaml-contained"
+            }
+          },
+          "required": [
+            "commonAnnotations"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-58"
+        }
+      ]
     },
     "helm-condition-6": {
       "allOf": [
@@ -3355,6 +4182,354 @@
       ]
     },
     "helm-condition-60": {
+      "not": {
+        "$ref": "#/definitions/helm-condition-59"
+      }
+    },
+    "helm-condition-61": {
+      "allOf": [
+        {
+          "properties": {
+            "commonAnnotations": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "commonAnnotations"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "ingressNSMatchLabels": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "ingressNSMatchLabels"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "metrics": {
+                  "properties": {
+                    "ingressNSMatchLabels": {
+                      "$ref": "#/definitions/t"
+                    }
+                  },
+                  "required": [
+                    "ingressNSMatchLabels"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "metrics"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "commonAnnotations": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "commonAnnotations"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-60"
+        }
+      ]
+    },
+    "helm-condition-62": {
+      "allOf": [
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraEgress": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "extraEgress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "ingressNSMatchLabels": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "ingressNSMatchLabels"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "metrics": {
+                  "properties": {
+                    "ingressNSMatchLabels": {
+                      "$ref": "#/definitions/t"
+                    }
+                  },
+                  "required": [
+                    "ingressNSMatchLabels"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "metrics"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraEgress": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "extraEgress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-23"
+        }
+      ]
+    },
+    "helm-condition-63": {
+      "allOf": [
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraIngress": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "extraIngress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "ingressNSMatchLabels": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "ingressNSMatchLabels"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "metrics": {
+                  "properties": {
+                    "ingressNSMatchLabels": {
+                      "$ref": "#/definitions/t"
+                    }
+                  },
+                  "required": [
+                    "ingressNSMatchLabels"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "metrics"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraIngress": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "extraIngress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "helm-condition-64": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/helm-condition-61"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-62"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-63"
+        }
+      ]
+    },
+    "helm-condition-65": {
+      "not": {
+        "$ref": "#/definitions/helm-condition-64"
+      }
+    },
+    "helm-condition-66": {
+      "not": {
+        "properties": {
+          "fullnameOverride": {
+            "pattern": "-$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fullnameOverride"
+        ],
+        "type": "object"
+      }
+    },
+    "helm-condition-67": {
       "allOf": [
         {
           "properties": {
@@ -3368,369 +4543,12 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-59"
+          "$ref": "#/definitions/helm-condition-66"
         }
       ]
     },
-    "helm-condition-61": {
-      "not": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "extraIngress": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "extraIngress"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      }
-    },
-    "helm-condition-62": {
-      "else": false,
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": true
-    },
-    "helm-condition-63": {
-      "else": false,
-      "if": {
-        "properties": {
-          "fullnameOverride": {
-            "$ref": "#/definitions/t"
-          }
-        },
-        "required": [
-          "fullnameOverride"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-62"
-      }
-    },
-    "helm-condition-64": {
-      "else": false,
-      "if": {
-        "properties": {
-          "metrics": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "metrics"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-62"
-      }
-    },
-    "helm-condition-65": {
-      "else": false,
-      "if": {
-        "properties": {
-          "nameOverride": {
-            "$ref": "#/definitions/t"
-          }
-        },
-        "required": [
-          "nameOverride"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-62"
-      }
-    },
-    "helm-condition-66": {
-      "else": false,
-      "if": {
-        "properties": {
-          "namespaceOverride": {
-            "$ref": "#/definitions/t"
-          }
-        },
-        "required": [
-          "namespaceOverride"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-62"
-      }
-    },
-    "helm-condition-67": {
-      "else": {
-        "$ref": "#/definitions/helm-condition-62"
-      },
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "allowExternal": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "allowExternal"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": false
-    },
     "helm-condition-68": {
-      "else": false,
-      "if": {
-        "properties": {
-          "fullnameOverride": {
-            "$ref": "#/definitions/t"
-          }
-        },
-        "required": [
-          "fullnameOverride"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-67"
-      }
-    },
-    "helm-condition-69": {
-      "else": false,
-      "if": {
-        "properties": {
-          "nameOverride": {
-            "$ref": "#/definitions/t"
-          }
-        },
-        "required": [
-          "nameOverride"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-67"
-      }
-    },
-    "helm-condition-7": {
       "not": {
-        "properties": {
-          "commonLabels": {
-            "pattern": "\\{\\{",
-            "type": "string"
-          }
-        },
-        "required": [
-          "commonLabels"
-        ],
-        "type": "object"
-      }
-    },
-    "helm-condition-70": {
-      "else": {
-        "$ref": "#/definitions/helm-condition-69"
-      },
-      "if": {
-        "properties": {
-          "fullnameOverride": {
-            "$ref": "#/definitions/t"
-          }
-        },
-        "required": [
-          "fullnameOverride"
-        ],
-        "type": "object"
-      },
-      "then": false
-    },
-    "helm-condition-71": {
-      "else": false,
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "ingressNSMatchLabels": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "ingressNSMatchLabels"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": true
-    },
-    "helm-condition-72": {
-      "else": false,
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-71"
-      }
-    },
-    "helm-condition-73": {
-      "else": {
-        "$ref": "#/definitions/helm-condition-72"
-      },
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "allowExternal": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "allowExternal"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": false
-    },
-    "helm-condition-74": {
-      "else": false,
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "ingressNSPodMatchLabels": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "ingressNSPodMatchLabels"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": true
-    },
-    "helm-condition-75": {
-      "else": false,
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-74"
-      }
-    },
-    "helm-condition-76": {
-      "else": {
-        "$ref": "#/definitions/helm-condition-75"
-      },
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "allowExternal": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "allowExternal"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": false
-    },
-    "helm-condition-77": {
-      "else": false,
-      "if": {
         "properties": {
           "networkPolicy": {
             "properties": {
@@ -3756,251 +4574,793 @@
           "networkPolicy"
         ],
         "type": "object"
-      },
-      "then": true
+      }
+    },
+    "helm-condition-69": {
+      "$ref": "#/definitions/helm-condition-68"
+    },
+    "helm-condition-7": {
+      "not": {
+        "properties": {
+          "commonLabels": {
+            "pattern": "\\{\\{",
+            "type": "string"
+          }
+        },
+        "required": [
+          "commonLabels"
+        ],
+        "type": "object"
+      }
+    },
+    "helm-condition-70": {
+      "allOf": [
+        {
+          "properties": {
+            "commonAnnotations": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "commonAnnotations"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "ingressNSMatchLabels": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "ingressNSMatchLabels"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "commonAnnotations": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "commonAnnotations"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-69"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-60"
+        }
+      ]
+    },
+    "helm-condition-71": {
+      "allOf": [
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraEgress": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "extraEgress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "ingressNSMatchLabels": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "ingressNSMatchLabels"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraEgress": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "extraEgress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-23"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-69"
+        }
+      ]
+    },
+    "helm-condition-72": {
+      "allOf": [
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraIngress": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "extraIngress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "ingressNSMatchLabels": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "ingressNSMatchLabels"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraIngress": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "extraIngress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-69"
+        }
+      ]
+    },
+    "helm-condition-73": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/helm-condition-70"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-71"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-72"
+        }
+      ]
+    },
+    "helm-condition-74": {
+      "not": {
+        "$ref": "#/definitions/helm-condition-73"
+      }
+    },
+    "helm-condition-75": {
+      "not": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "ingressNSMatchLabels": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "ingressNSMatchLabels"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      }
+    },
+    "helm-condition-76": {
+      "$ref": "#/definitions/helm-condition-75"
+    },
+    "helm-condition-77": {
+      "allOf": [
+        {
+          "properties": {
+            "commonAnnotations": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "commonAnnotations"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "metrics": {
+                  "properties": {
+                    "ingressNSMatchLabels": {
+                      "$ref": "#/definitions/t"
+                    }
+                  },
+                  "required": [
+                    "ingressNSMatchLabels"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "metrics"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "commonAnnotations": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "commonAnnotations"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-76"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-60"
+        }
+      ]
     },
     "helm-condition-78": {
-      "else": {
-        "$ref": "#/definitions/helm-condition-77"
-      },
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "metrics": {
-                "properties": {
-                  "allowExternal": {
-                    "$ref": "#/definitions/t"
-                  }
-                },
-                "required": [
-                  "allowExternal"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "metrics"
-            ],
-            "type": "object"
-          }
+      "allOf": [
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
         },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": false
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraEgress": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "extraEgress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "metrics": {
+                  "properties": {
+                    "ingressNSMatchLabels": {
+                      "$ref": "#/definitions/t"
+                    }
+                  },
+                  "required": [
+                    "ingressNSMatchLabels"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "metrics"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraEgress": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "extraEgress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-23"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-76"
+        }
+      ]
     },
     "helm-condition-79": {
-      "else": false,
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
+      "allOf": [
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
         },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-78"
-      }
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraIngress": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "extraIngress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "metrics": {
+                  "properties": {
+                    "ingressNSMatchLabels": {
+                      "$ref": "#/definitions/t"
+                    }
+                  },
+                  "required": [
+                    "ingressNSMatchLabels"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "metrics"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraIngress": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "extraIngress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-76"
+        }
+      ]
     },
     "helm-condition-80": {
-      "else": false,
-      "if": {
-        "properties": {
-          "metrics": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
+      "anyOf": [
+        {
+          "$ref": "#/definitions/helm-condition-77"
         },
-        "required": [
-          "metrics"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-79"
-      }
+        {
+          "$ref": "#/definitions/helm-condition-78"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-79"
+        }
+      ]
     },
     "helm-condition-81": {
-      "else": false,
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "metrics": {
-                "properties": {
-                  "ingressNSPodMatchLabels": {
-                    "$ref": "#/definitions/t"
-                  }
-                },
-                "required": [
-                  "ingressNSPodMatchLabels"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "metrics"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": true
+      "not": {
+        "$ref": "#/definitions/helm-condition-80"
+      }
     },
     "helm-condition-82": {
-      "else": {
-        "$ref": "#/definitions/helm-condition-81"
-      },
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "metrics": {
-                "properties": {
-                  "allowExternal": {
-                    "$ref": "#/definitions/t"
-                  }
-                },
-                "required": [
-                  "allowExternal"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "metrics"
-            ],
-            "type": "object"
-          }
+      "allOf": [
+        {
+          "properties": {
+            "commonAnnotations": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "commonAnnotations"
+          ],
+          "type": "object"
         },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": false
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "commonAnnotations": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "commonAnnotations"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-76"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-69"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-60"
+        }
+      ]
     },
     "helm-condition-83": {
-      "else": false,
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
+      "allOf": [
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
         },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-82"
-      }
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraEgress": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "extraEgress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraEgress": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "extraEgress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-23"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-76"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-69"
+        }
+      ]
     },
     "helm-condition-84": {
-      "else": false,
-      "if": {
-        "properties": {
-          "metrics": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
+      "allOf": [
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
         },
-        "required": [
-          "metrics"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-83"
-      }
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraIngress": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "extraIngress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "networkPolicy": {
+              "properties": {
+                "extraIngress": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "extraIngress"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "networkPolicy"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-76"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-69"
+        }
+      ]
     },
     "helm-condition-85": {
-      "else": false,
-      "if": {
-        "properties": {
-          "sentinel": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
+      "anyOf": [
+        {
+          "$ref": "#/definitions/helm-condition-82"
         },
-        "required": [
-          "sentinel"
-        ],
-        "type": "object"
-      },
-      "then": true
+        {
+          "$ref": "#/definitions/helm-condition-83"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-84"
+        }
+      ]
     },
     "helm-condition-86": {
-      "else": false,
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": {
+      "not": {
         "$ref": "#/definitions/helm-condition-85"
       }
     },
@@ -4008,14 +5368,20 @@
       "else": false,
       "if": {
         "properties": {
-          "architecture": {
-            "enum": [
-              "replication"
-            ]
+          "networkPolicy": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
           }
         },
         "required": [
-          "architecture"
+          "networkPolicy"
         ],
         "type": "object"
       },
@@ -4025,7 +5391,24 @@
       "else": false,
       "if": {
         "properties": {
-          "networkPolicy": {
+          "fullnameOverride": {
+            "$ref": "#/definitions/t"
+          }
+        },
+        "required": [
+          "fullnameOverride"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-87"
+      }
+    },
+    "helm-condition-89": {
+      "else": false,
+      "if": {
+        "properties": {
+          "metrics": {
             "properties": {
               "enabled": {
                 "$ref": "#/definitions/t"
@@ -4038,38 +5421,13 @@
           }
         },
         "required": [
-          "networkPolicy"
+          "metrics"
         ],
         "type": "object"
       },
       "then": {
         "$ref": "#/definitions/helm-condition-87"
       }
-    },
-    "helm-condition-89": {
-      "else": {
-        "$ref": "#/definitions/helm-condition-88"
-      },
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "allowExternalEgress": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "allowExternalEgress"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": false
     },
     "helm-condition-90": {
       "else": false,
@@ -4085,27 +5443,19 @@
         "type": "object"
       },
       "then": {
-        "$ref": "#/definitions/helm-condition-89"
+        "$ref": "#/definitions/helm-condition-87"
       }
     },
     "helm-condition-91": {
       "else": false,
       "if": {
         "properties": {
-          "sentinel": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
+          "namespaceOverride": {
+            "$ref": "#/definitions/t"
           }
         },
         "required": [
-          "sentinel"
+          "namespaceOverride"
         ],
         "type": "object"
       },
@@ -4114,44 +5464,19 @@
       }
     },
     "helm-condition-92": {
-      "else": false,
-      "if": {
-        "properties": {
-          "networkPolicy": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "networkPolicy"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-91"
-      }
-    },
-    "helm-condition-93": {
       "else": {
-        "$ref": "#/definitions/helm-condition-92"
+        "$ref": "#/definitions/helm-condition-87"
       },
       "if": {
         "properties": {
           "networkPolicy": {
             "properties": {
-              "allowExternalEgress": {
+              "allowExternal": {
                 "$ref": "#/definitions/t"
               }
             },
             "required": [
-              "allowExternalEgress"
+              "allowExternal"
             ],
             "type": "object"
           }
@@ -4163,192 +5488,152 @@
       },
       "then": false
     },
+    "helm-condition-93": {
+      "else": false,
+      "if": {
+        "properties": {
+          "fullnameOverride": {
+            "$ref": "#/definitions/t"
+          }
+        },
+        "required": [
+          "fullnameOverride"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-92"
+      }
+    },
     "helm-condition-94": {
-      "$ref": "#/definitions/helm-condition-23"
+      "else": false,
+      "if": {
+        "properties": {
+          "nameOverride": {
+            "$ref": "#/definitions/t"
+          }
+        },
+        "required": [
+          "nameOverride"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-92"
+      }
     },
     "helm-condition-95": {
-      "allOf": [
-        {
-          "properties": {
-            "networkPolicy": {
-              "properties": {
-                "enabled": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "enabled"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "networkPolicy"
-          ],
-          "type": "object"
+      "else": {
+        "$ref": "#/definitions/helm-condition-94"
+      },
+      "if": {
+        "properties": {
+          "fullnameOverride": {
+            "$ref": "#/definitions/t"
+          }
         },
-        {
-          "properties": {
-            "sentinel": {
-              "properties": {
-                "enabled": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "enabled"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "sentinel"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "architecture": {
-              "enum": [
-                "replication"
-              ]
-            }
-          },
-          "required": [
-            "architecture"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-94"
-        },
-        {
-          "$ref": "#/definitions/helm-validity-3"
-        }
-      ]
+        "required": [
+          "fullnameOverride"
+        ],
+        "type": "object"
+      },
+      "then": false
     },
     "helm-condition-96": {
-      "allOf": [
-        {
-          "properties": {
-            "networkPolicy": {
-              "properties": {
-                "enabled": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "enabled"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "networkPolicy"
-          ],
-          "type": "object"
+      "else": false,
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "ingressNSMatchLabels": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "ingressNSMatchLabels"
+            ],
+            "type": "object"
+          }
         },
-        {
-          "properties": {
-            "sentinel": {
-              "properties": {
-                "enabled": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "enabled"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "sentinel"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/helm-validity-6"
-        }
-      ]
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": true
     },
     "helm-condition-97": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/helm-condition-95"
+      "else": false,
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
         },
-        {
-          "$ref": "#/definitions/helm-condition-96"
-        }
-      ]
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/definitions/helm-condition-96"
+      }
     },
     "helm-condition-98": {
-      "allOf": [
-        {
-          "properties": {
-            "networkPolicy": {
-              "properties": {
-                "enabled": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "enabled"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "networkPolicy"
-          ],
-          "type": "object"
+      "else": {
+        "$ref": "#/definitions/helm-condition-97"
+      },
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "allowExternal": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "allowExternal"
+            ],
+            "type": "object"
+          }
         },
-        {
-          "properties": {
-            "architecture": {
-              "enum": [
-                "replication"
-              ]
-            }
-          },
-          "required": [
-            "architecture"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-94"
-        },
-        {
-          "$ref": "#/definitions/helm-validity-3"
-        }
-      ]
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": false
     },
     "helm-condition-99": {
-      "allOf": [
-        {
-          "properties": {
-            "networkPolicy": {
-              "properties": {
-                "enabled": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "enabled"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "networkPolicy"
-          ],
-          "type": "object"
+      "else": false,
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "ingressNSPodMatchLabels": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "ingressNSPodMatchLabels"
+            ],
+            "type": "object"
+          }
         },
-        {
-          "$ref": "#/definitions/helm-validity-6"
-        }
-      ]
+        "required": [
+          "networkPolicy"
+        ],
+        "type": "object"
+      },
+      "then": true
     },
     "helm-no-template-actions": {
       "anyOf": [
@@ -4800,6 +6085,41 @@
         },
         {
           "$ref": "#/definitions/helm-condition-7"
+        }
+      ]
+    },
+    "helm-yaml-contained": {
+      "anyOf": [
+        {
+          "type": [
+            "null",
+            "boolean",
+            "number"
+          ]
+        },
+        {
+          "not": {
+            "pattern": "<no value>|[-  ￾￿]|^\\n|^ [^\\n]*\\n"
+          },
+          "type": "string"
+        },
+        {
+          "items": {
+            "$ref": "#/definitions/helm-yaml-contained"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/helm-yaml-contained"
+          },
+          "propertyNames": {
+            "maxLength": 170,
+            "not": {
+              "pattern": "^<<$|<no value>|[-  ￾￿]|^\\n|^ [^\\n]*\\n"
+            }
+          },
+          "type": "object"
         }
       ]
     },
