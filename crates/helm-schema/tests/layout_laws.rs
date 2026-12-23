@@ -173,7 +173,6 @@ fn flags(defaults: Value) -> Value {
 }
 
 #[test]
-#[ignore = "red on line 539e8364 (receipt matrix-base-8f335fb0.tsv): the `range` continuation is spelled `00000000` glued behind the closing quote, the prefix stops parsing and every later region doubles the layouts; owner layout S1 (Repeat as a repeatable local span)"]
 fn law1_range_ending_in_a_quote_keeps_later_and_earlier_fields_placed() -> eyre::Result<()> {
     let template = formatdoc! {r#"
         {HEAD}        {{{{- range .Values.extra }}}}
@@ -204,7 +203,6 @@ fn law1_range_ending_in_a_quote_keeps_later_and_earlier_fields_placed() -> eyre:
 }
 
 #[test]
-#[ignore = "red on line 539e8364 (receipt matrix-base-8f335fb0.tsv): the optional payload has no hostable spelling and the completion search multiplies the layouts; owner layout S1 (one slot spelling per payload)"]
 fn law2_optional_payload_keeps_later_and_earlier_fields_placed() -> eyre::Result<()> {
     let template = formatdoc! {r"
         {HEAD}        {{{{- if .Values.extraArgs }}}}
@@ -223,6 +221,16 @@ fn law2_optional_payload_keeps_later_and_earlier_fields_placed() -> eyre::Result
         ),
         ("res0", json!({"resources": 0}), false),
         ("args-ok", json!({"extraArgs": ["--x"], "f2": "y"}), true),
+        (
+            "map-closes-seq-ok",
+            json!({"extraArgs": {"tty": true}}),
+            true,
+        ),
+        (
+            "map-before-item-aborts",
+            json!({"extraArgs": {"tty": true}, "f1": "v"}),
+            false,
+        ),
     ];
     let (have, want) = verdicts(&template, &defaults, &cases)?;
     sim_assert_eq!(have: have, want: want);
@@ -230,7 +238,6 @@ fn law2_optional_payload_keeps_later_and_earlier_fields_placed() -> eyre::Result
 }
 
 #[test]
-#[ignore = "red on line 539e8364 (receipt matrix-base-8f335fb0.tsv): exact inline choices are laid out as whole-file alternatives and pass the 32-layout bound; owner layout S1 (an inline Select as one term)"]
 fn law3_inline_choices_keep_later_and_earlier_fields_placed() -> eyre::Result<()> {
     let mut choices = String::new();
     for index in 1..=6 {
@@ -253,7 +260,6 @@ fn law3_inline_choices_keep_later_and_earlier_fields_placed() -> eyre::Result<()
 }
 
 #[test]
-#[ignore = "red on line 539e8364 (receipt matrix-base-8f335fb0.tsv): the `kindIs` payload and the `range` continuation multiply the layouts; owner layout S1"]
 fn law4_kind_dispatched_env_block_keeps_later_fields_placed() -> eyre::Result<()> {
     let env_regions = regions(6, |index| {
         format!("        - name: F{index}\n          value: \"{{{{ .Values.f{index} }}}}\"")
@@ -1619,6 +1625,2017 @@ fn s3_review3_decoded_scalar_quote_unbalancing_transforms_are_not_contained() ->
             sim_assert_eq!(have: have, want: want, "{label} ({mode_label})");
         }
     }
+    Ok(())
+}
+
+/// Design-check soundness law 1 (`chart1-nindent-scalar`): a mid-line `nindent` after a scalar
+/// hole fills the same scalar slot when the first hole renders empty or null-deleted
+/// (`containerPort: \n            80` decodes as `80` in Helm 4.2.3 + kubeconform strict).
+#[test]
+fn s1_soundness_chart1_nindent_scalar_accepts_empty_and_null_port() -> eyre::Result<()> {
+    let template = indoc! {r"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: x
+        spec:
+          replicas: 1
+          selector:
+            matchLabels:
+              app: x
+          template:
+            metadata:
+              labels:
+                app: x
+            spec:
+              containers:
+              - name: app
+                image: nginx
+                ports:
+                - containerPort: {{ .Values.port }}{{ .Values.extra | nindent 12 }}
+    "};
+    let defaults = json!({"port": 80, "extra": ""});
+    let schema = schema_with_crd(template, None, &defaults, DeclaredTypes::Assert)?;
+    let validator = jsonschema::validator_for(&schema).wrap_err("compile generated schema")?;
+    let cases = [
+        ("defaults", json!({"port": 80, "extra": ""}), true),
+        ("override-empty", json!({"port": "", "extra": "80"}), true),
+        ("override-null", json!({"port": null, "extra": "80"}), true),
+        // Helm null-deletion removes `port` from the coalesced document.
+        ("override-null-deleted", json!({"extra": "80"}), true),
+    ];
+    let have: Verdicts = cases
+        .iter()
+        .map(|(name, values, _)| ((*name).to_owned(), validator.is_valid(values)))
+        .collect();
+    let want: Verdicts = cases
+        .iter()
+        .map(|(name, _, helm)| ((*name).to_owned(), *helm))
+        .collect();
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+/// Design-check soundness law 2 (`chart2-line-start-opaque`): a conditional indented opaque
+/// scalar after an open `containerPort: {{ .Values.port }}` fills the empty `containerPort`
+/// slot (`port: "", extra: "80"` renders valid `containerPort: 80` in Helm 4.2.3 + kubeconform).
+#[test]
+fn s1_soundness_chart2_line_start_opaque_accepts_empty_port_with_extra() -> eyre::Result<()> {
+    let template = indoc! {r"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: x
+        spec:
+          replicas: 1
+          selector:
+            matchLabels:
+              app: x
+          template:
+            metadata:
+              labels:
+                app: x
+            spec:
+              containers:
+              - name: app
+                image: nginx
+                ports:
+                - containerPort: {{ .Values.port }}
+        {{ if .Values.extra -}}
+        {{ .Values.extra | indent 12 }}
+        {{- end }}
+    "};
+    let defaults = json!({"port": 80, "extra": ""});
+    let cases = [
+        ("defaults", json!({}), true),
+        ("bad-port-no-extra", json!({"port": "bad"}), false),
+        ("override-empty", json!({"port": "", "extra": "80"}), true),
+    ];
+    let (have, want) = verdicts_for(template, None, &defaults, DeclaredTypes::Assert, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+/// Design-check soundness law 3 (`chart2b-tpl-overwrite` and `chart2c-block-unknown-payload`):
+/// neither an opaque `tpl | indent` block nor a conditionally assembled variable payload may be
+/// dropped as zero-width without guarding earlier open slots or sibling keys.
+#[test]
+fn s1_soundness_chart2b_tpl_overwrite_and_chart2c_block_unknown_payload() -> eyre::Result<()> {
+    let tpl_overwrite = indoc! {r"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: x
+        spec:
+          replicas: {{ .Values.replicas }}
+        {{ if .Values.extra -}}
+        {{ tpl .Values.extra . | indent 2 }}
+        {{- end }}
+          selector:
+            matchLabels:
+              app: x
+          template:
+            metadata:
+              labels:
+                app: x
+            spec:
+              containers:
+              - name: app
+                image: nginx
+    "};
+    let (have, want) = verdicts_for(
+        tpl_overwrite,
+        None,
+        &json!({"replicas": 1, "extra": ""}),
+        DeclaredTypes::Assert,
+        &[
+            ("defaults", json!({}), true),
+            ("bad-replicas-no-extra", json!({"replicas": "bad"}), false),
+            (
+                "tpl-overwrites-replicas",
+                json!({"replicas": "not-an-int", "extra": "replicas: 1"}),
+                true,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "chart2b-tpl-overwrite");
+
+    let block_unknown = indoc! {r#"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: x
+        spec:
+          replicas: 1
+          selector:
+            matchLabels:
+              app: x
+          template:
+            metadata:
+              labels:
+                app: x
+            spec:
+              containers:
+              - name: app
+                image: nginx
+                ports:
+                - containerPort: {{ .Values.port }}
+        {{ if .Values.extra -}}
+        {{ $v := "" }}{{ if .Values.useYaml }}{{ $v = toYaml .Values.extra | nindent 12 }}{{ else }}{{ $v = .Values.extra | nindent 12 }}{{ end }}{{ $v }}
+        {{- end }}
+    "#};
+    let (have, want) = verdicts_for(
+        block_unknown,
+        None,
+        &json!({"port": 80, "extra": "", "useYaml": false}),
+        DeclaredTypes::Assert,
+        &[
+            ("defaults", json!({}), true),
+            ("bad-port-no-extra", json!({"port": "bad"}), false),
+            (
+                "override-block-unknown",
+                json!({"port": "", "extra": "80", "useYaml": false}),
+                true,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "chart2c-block-unknown-payload");
+    Ok(())
+}
+
+/// Design-check soundness law 4 (`chart3-classify-prefix`): a plain flow scalar containing a
+/// quote character (`name: a"b{{ if .Values.flag }}, tty: true{{ else }}x{{ end }}`) is NOT
+/// double-quoted, so the inline `if` arm injects a sibling `, tty: true` in the flow mapping
+/// that overwrites an earlier `tty: 123` (valid in Helm 4.2.3 + kubeconform strict).
+#[test]
+fn s1_soundness_chart3_classify_prefix_accepts_flow_overwrite() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: x
+        spec:
+          replicas: 1
+          selector:
+            matchLabels:
+              app: x
+          template:
+            metadata:
+              labels:
+                app: x
+            spec:
+              containers:
+              - {
+                  tty: {{ toYaml .Values.tty }},
+                  image: nginx,
+                  name: a"b{{ if .Values.flag }}, tty: true{{ else }}x{{ end }}
+                }
+    "#};
+    let defaults = json!({"tty": false, "flag": false});
+    let cases = [
+        ("defaults", json!({}), true),
+        (
+            "bad-tty-flag-false",
+            json!({"tty": 123, "flag": false}),
+            false,
+        ),
+        (
+            "flow-overwrite-flag-true",
+            json!({"tty": 123, "flag": true}),
+            true,
+        ),
+    ];
+    let (have, want) = verdicts_for(template, None, &defaults, DeclaredTypes::Assert, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+/// Design-check soundness law 5: a double-quoted mapping key containing an inline `if` selects
+/// distinct destination schemas per arm (`paused` boolean vs `replicas` integer), and an inline
+/// `if` after a multiline double-quoted scalar's closing quote never misclassifies its context.
+#[test]
+fn s1_soundness_quoted_mapping_key_and_multiline_closing_quote() -> eyre::Result<()> {
+    let quoted_key = indoc! {r#"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: x
+        spec:
+          "{{ if .Values.pause }}paused{{ else }}replicas{{ end }}": {{ .Values.val }}
+          selector:
+            matchLabels:
+              app: x
+          template:
+            metadata:
+              labels:
+                app: x
+            spec:
+              containers:
+              - name: app
+                image: nginx
+    "#};
+    let (have, want) = verdicts_for(
+        quoted_key,
+        None,
+        &json!({"pause": false, "val": 1}),
+        DeclaredTypes::Annotate,
+        &[
+            ("replicas-int-ok", json!({"pause": false, "val": 2}), true),
+            (
+                "replicas-bool-bad",
+                json!({"pause": false, "val": true}),
+                false,
+            ),
+            ("paused-bool-ok", json!({"pause": true, "val": true}), true),
+            ("paused-int-bad", json!({"pause": true, "val": 2}), false),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "quoted-mapping-key");
+
+    let multiline_quote = indoc! {r#"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: x
+          annotations:
+            note: "hello
+              world"{{ if .Values.flag }} # note{{ else }}   {{ end }}
+        spec:
+          replicas: {{ .Values.replicas }}
+          selector:
+            matchLabels:
+              app: x
+          template:
+            metadata:
+              labels:
+                app: x
+            spec:
+              containers:
+              - name: app
+                image: nginx
+    "#};
+    let (have, want) = verdicts_for(
+        multiline_quote,
+        None,
+        &json!({"flag": false, "replicas": 1}),
+        DeclaredTypes::Assert,
+        &[
+            ("flag-false-ok", json!({"flag": false, "replicas": 2}), true),
+            ("flag-true-ok", json!({"flag": true, "replicas": 2}), true),
+            (
+                "flag-false-bad",
+                json!({"flag": false, "replicas": "bad"}),
+                false,
+            ),
+            (
+                "flag-true-bad",
+                json!({"flag": true, "replicas": "bad"}),
+                false,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "multiline-closing-quote");
+    Ok(())
+}
+
+/// A `range` whose body emits no text (only updates local variables, as in `MailHog`'s argument
+/// builder) must emit no placeholder and keep both earlier and later fields typed.
+#[test]
+fn law1_empty_repeat_body_keeps_later_fields_placed() -> eyre::Result<()> {
+    let template = formatdoc! {r#"
+        {{{{- $acc := list }}}}
+        {{{{- range $k, $v := .Values.opts }}}}
+        {{{{- $acc = append $acc (printf "%s=%s" $k $v) }}}}
+        {{{{- end }}}}
+        {HEAD}{regions}{TAIL}"#,
+        regions = flag_regions(),
+    };
+    let defaults = flags(json!({"replicas": 1, "resources": {}, "opts": {}}));
+    let cases = [
+        ("defaults", json!({}), true),
+        ("res0", json!({"resources": 0}), false),
+        ("repx", json!({"replicas": "x"}), false),
+        (
+            "res0-with-opts",
+            json!({"resources": 0, "opts": {"a": "1", "b": "2"}}),
+            false,
+        ),
+        ("ok-with-opts", json!({"opts": {"a": "1", "b": "2"}}), true),
+    ];
+    let (have, want) = verdicts(&template, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+/// An inexact `tpl`/`toYaml` indentless block at a mapping's column (Logstash/OpenSearch
+/// `extraInitContainers` and `extraContainers`) keeps earlier mapping siblings typed when the
+/// block is dormant and never falsely rejects raw string `tpl` inputs.
+#[test]
+fn law2_inexact_indentless_tpl_or_toyaml_keeps_earlier_siblings_placed() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        apiVersion: apps/v1
+        kind: StatefulSet
+        metadata:
+          name: x
+        spec:
+          serviceName: x
+          selector:
+            matchLabels:
+              app: x
+          replicas: {{ .Values.replicas }}
+          template:
+            metadata:
+              labels:
+                app: x
+            spec:
+              securityContext:
+        {{ toYaml .Values.podSecurityContext | indent 8 }}
+              {{- if .Values.extraInitContainers }}
+              initContainers:
+              {{- if eq "string" (printf "%T" .Values.extraInitContainers) }}
+        {{ tpl .Values.extraInitContainers . | indent 6 }}
+              {{- else }}
+        {{ toYaml .Values.extraInitContainers | indent 6 }}
+              {{- end }}
+              {{- end }}
+              containers:
+              - name: app
+                image: nginx
+                livenessProbe:
+        {{ toYaml .Values.livenessProbe | indent 10 }}
+              {{- if .Values.extraContainers }}
+              {{- if eq "string" (printf "%T" .Values.extraContainers) }}
+        {{ tpl .Values.extraContainers . | indent 6 }}
+              {{- else }}
+        {{ toYaml .Values.extraContainers | indent 6 }}
+              {{- end }}
+              {{- end }}
+    "#};
+    let defaults = json!({
+        "replicas": 1,
+        "podSecurityContext": {"runAsUser": 1000},
+        "livenessProbe": {"initialDelaySeconds": 5},
+        "extraInitContainers": [],
+        "extraContainers": []
+    });
+    let cases = [
+        ("defaults", json!({}), true),
+        (
+            "bad-psc",
+            json!({"podSecurityContext": {"runAsUser": "bad"}}),
+            false,
+        ),
+        (
+            "bad-probe",
+            json!({"livenessProbe": {"initialDelaySeconds": "bad"}}),
+            false,
+        ),
+        (
+            "raw-tpl-init",
+            json!({"extraInitContainers": "- name: i\n  image: busybox"}),
+            true,
+        ),
+        (
+            "raw-tpl-sidecar",
+            json!({"extraContainers": "- name: s\n  image: busybox"}),
+            true,
+        ),
+    ];
+    let (have, want) = verdicts(template, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+/// An inline `Select` on `kind:` stays exact (each kind validates its own schema) and a
+/// standalone mapping-key `Select` stays uncollapsed rather than collapsing into a scalar.
+#[test]
+fn law3_inline_kind_and_mapping_key_select_stay_exact() -> eyre::Result<()> {
+    let template = indoc! {r"
+        apiVersion: apps/v1
+        kind: {{ if .Values.stateful }}StatefulSet{{ else }}Deployment{{ end }}
+        metadata:
+          name: x
+        spec:
+          {{- if .Values.stateful }}
+          serviceName: x
+          {{- end }}
+          replicas: {{ .Values.replicas }}
+          selector:
+            matchLabels:
+              app: x
+          template:
+            metadata:
+              labels:
+                app: x
+            spec:
+              containers:
+              - name: manager
+                image: nginx
+                resources:
+                  {{ if .Values.useLimits }}limits{{ else }}requests{{ end }}:
+                    cpu: {{ .Values.cpu | quote }}
+    "};
+    let defaults = json!({"stateful": false, "useLimits": false, "replicas": 1, "cpu": "100m"});
+    let cases = [
+        ("defaults", json!({}), true),
+        ("dep-bad-rep", json!({"replicas": "x"}), false),
+        ("sts-ok", json!({"stateful": true}), true),
+        (
+            "sts-bad-rep",
+            json!({"stateful": true, "replicas": "x"}),
+            false,
+        ),
+        ("limits-ok", json!({"useLimits": true}), true),
+    ];
+    let (have, want) = verdicts(template, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+/// Preceding optional blocks merge cleanly before a guarded open-slot parent key (`affinity:`)
+/// whose deeper child blocks (`podAntiAffinity` / `nodeAffinity`) are guarded by the same
+/// disjuncts (`OpenSearch` `StatefulSet` pattern).
+#[test]
+fn law4_guarded_open_slot_parent_keeps_preceding_blocks_merged() -> eyre::Result<()> {
+    let mut opt_blocks = String::new();
+    for index in 1..=6 {
+        writeln!(opt_blocks, "      {{{{- if .Values.f{index} }}}}")?;
+        writeln!(opt_blocks, "      schedulerName: s{index}")?;
+        writeln!(opt_blocks, "      {{{{- end }}}}")?;
+    }
+    let template = formatdoc! {r#"
+        apiVersion: apps/v1
+        kind: StatefulSet
+        metadata:
+          name: x
+        spec:
+          serviceName: x
+          replicas: {{{{ .Values.replicas }}}}
+          selector:
+            matchLabels:
+              app: x
+          template:
+            metadata:
+              labels:
+                app: x
+            spec:
+        {opt_blocks}      {{{{- if or (eq .Values.mode "a") (eq .Values.mode "b") }}}}
+              affinity:
+              {{{{- end }}}}
+              {{{{- if eq .Values.mode "a" }}}}
+                podAntiAffinity:
+                  requiredDuringSchedulingIgnoredDuringExecution: []
+              {{{{- else if eq .Values.mode "b" }}}}
+                nodeAffinity:
+                  preferredDuringSchedulingIgnoredDuringExecution: []
+              {{{{- end }}}}
+              terminationGracePeriodSeconds: {{{{ .Values.grace }}}}
+              containers:
+              - name: app
+                image: nginx
+                resources:
+                  {{{{- toYaml .Values.resources | nindent 10 }}}}
+    "#};
+    let defaults = flags(json!({
+        "replicas": 1,
+        "mode": "none",
+        "grace": 30,
+        "resources": {}
+    }));
+    let cases = [
+        ("defaults", json!({}), true),
+        ("bad-res", json!({"resources": 0}), false),
+        ("bad-grace", json!({"grace": "bad"}), false),
+        (
+            "mode-a-bad-res",
+            json!({"mode": "a", "resources": 0}),
+            false,
+        ),
+        ("mode-b-ok", json!({"mode": "b", "f1": "on"}), true),
+    ];
+    let (have, want) = verdicts(&template, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+const TPLRENDER_HELPER: &str = indoc! {r#"
+    {{- define "tplrender" -}}
+    {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) }}
+    {{- if contains "{{" (toJson .value) }}
+      {{- tpl $value .context }}
+    {{- else }}
+      {{- $value }}
+    {{- end }}
+    {{- end -}}
+"#};
+
+/// Partial serializers (`typeIs "string" .value | ternary .value (.value | toYaml)` as in
+/// Bitnami's `common.tplvalues.render` and `pgadmin.tplToMap`) keep many optional blocks in one
+/// layout without overflowing 32 pins, enforce K8s demands when absent/map/list, and never
+/// falsely reject a string arm (including plain-scalar continuation after an earlier key).
+#[test]
+fn s1_partial_serializer_tplvalues_render_keeps_one_layout_and_accepts_strings() -> eyre::Result<()>
+{
+    let deployment = formatdoc! {r#"
+        {TPLRENDER_HELPER}apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: x
+          {{{{- if .Values.ann1 }}}}
+          annotations:
+            {{{{- include "tplrender" (dict "value" .Values.ann1 "context" $) | nindent 4 }}}}
+          {{{{- end }}}}
+        spec:
+          replicas: {{{{ .Values.replicas }}}}
+          selector:
+            matchLabels:
+              app: x
+          template:
+            metadata:
+              labels:
+                app: x
+              {{{{- if .Values.podAnn }}}}
+              annotations:
+                {{{{- include "tplrender" (dict "value" .Values.podAnn "context" $) | nindent 8 }}}}
+              {{{{- end }}}}
+            spec:
+              {{{{- if .Values.nodeSelector }}}}
+              nodeSelector:
+                {{{{- include "tplrender" (dict "value" .Values.nodeSelector "context" $) | nindent 8 }}}}
+              {{{{- end }}}}
+              {{{{- if .Values.affinity }}}}
+              affinity:
+                {{{{- include "tplrender" (dict "value" .Values.affinity "context" $) | nindent 8 }}}}
+              {{{{- end }}}}
+              {{{{- if .Values.tolerations }}}}
+              tolerations:
+                {{{{- include "tplrender" (dict "value" .Values.tolerations "context" $) | nindent 8 }}}}
+              {{{{- end }}}}
+              {{{{- if .Values.podSecurityContext }}}}
+              securityContext:
+                {{{{- include "tplrender" (dict "value" .Values.podSecurityContext "context" $) | nindent 8 }}}}
+              {{{{- end }}}}
+              containers:
+              - name: app
+                image: nginx
+                {{{{- if .Values.resources }}}}
+                resources:
+                  {{{{- include "tplrender" (dict "value" .Values.resources "context" $) | nindent 10 }}}}
+                {{{{- end }}}}
+    "#};
+    let defaults = json!({
+        "replicas": 1,
+        "ann1": {},
+        "podAnn": {},
+        "nodeSelector": {},
+        "affinity": {},
+        "tolerations": [],
+        "podSecurityContext": {},
+        "resources": {}
+    });
+    let (have, want) = verdicts(
+        &deployment,
+        &defaults,
+        &[
+            ("defaults", json!({}), true),
+            ("bad-replicas", json!({"replicas": "x"}), false),
+            ("bad-resources", json!({"resources": 123}), false),
+            ("string-ann-ok", json!({"ann1": "foo: bar"}), true),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "partial-serializer deployment");
+
+    let continuation_cm = formatdoc! {r#"
+        {TPLRENDER_HELPER}apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: x
+        data:
+          k: {{{{ .Values.v }}}}
+          {{{{- if .Values.extra }}}}
+          {{{{- include "tplrender" (dict "value" .Values.extra "context" $) | nindent 2 }}}}
+          {{{{- end }}}}
+    "#};
+    let (have, want) = verdicts_for(
+        &continuation_cm,
+        None,
+        &json!({"v": "ok", "extra": {}}),
+        DeclaredTypes::Annotate,
+        &[
+            ("int-no-extra", json!({"v": 123, "extra": {}}), false),
+            (
+                "int-continued-by-string-extra",
+                json!({"v": 123, "extra": "  bar"}),
+                true,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "partial-serializer continuation");
+    Ok(())
+}
+
+/// Block-scalar interior `if`/`range`/partial-serializer regions stay neutral (Fable §4.3 item 1)
+/// even when the partial serializer's input is a string (`cfg: "maxmemory 100mb"`).
+#[test]
+fn s1_block_scalar_interior_repeat_and_if_stay_neutral() -> eyre::Result<()> {
+    let block_cm = formatdoc! {r#"
+        {TPLRENDER_HELPER}apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: x
+        immutable: {{{{ .Values.immutable }}}}
+        data:
+          redis.conf: |-
+            # header
+            {{{{- if .Values.cfg }}}}
+            {{{{- include "tplrender" (dict "value" .Values.cfg "context" $) | nindent 4 }}}}
+            {{{{- end }}}}
+            {{{{- if .Values.cmds }}}}
+            {{{{- range .Values.cmds }}}}
+            rename-command {{{{ . }}}} ""
+            {{{{- end }}}}
+            {{{{- end }}}}
+            # footer
+    "#};
+    let (have, want) = verdicts(
+        &block_cm,
+        &json!({"immutable": false, "cfg": "maxmemory 100mb", "cmds": []}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "bad-immutable-with-string-cfg",
+                json!({"immutable": "bad", "cmds": ["FLUSHALL"]}),
+                false,
+            ),
+            (
+                "ok-immutable-with-cmds",
+                json!({"immutable": true, "cmds": ["FLUSHALL"]}),
+                true,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "block-scalar interior regions");
+    Ok(())
+}
+
+/// Indentless sequence slots (`volumeMounts:` / `nameservers:` at the key's column with no
+/// later items) model both sequence items and sibling mapping splices, so invalid object keys
+/// (`{"unknown": true}`) are rejected while valid sibling mapping keys remain accepted.
+#[test]
+fn s1_pilot_indentless_splice_without_later_items() -> eyre::Result<()> {
+    let indentless = indoc! {r"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: x
+        spec:
+          selector:
+            matchLabels:
+              app: x
+          template:
+            metadata:
+              labels:
+                app: x
+            spec:
+              containers:
+              - name: app
+                image: nginx
+                volumeMounts:
+                - name: cfg
+                  mountPath: /etc/cfg
+                {{- with .Values.volumeMounts }}
+                  {{- toYaml . | nindent 8 }}
+                {{- end }}
+    "};
+    let (have, want) = verdicts(
+        indentless,
+        &json!({"volumeMounts": []}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "valid-mount",
+                json!({"volumeMounts": [{"name": "extra", "mountPath": "/tmp"}]}),
+                true,
+            ),
+            (
+                "valid-sibling-key",
+                json!({"volumeMounts": {"tty": true}}),
+                true,
+            ),
+            (
+                "invalid-sibling-key",
+                json!({"volumeMounts": {"unknown": true}}),
+                false,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "indentless-volumeMounts-splice");
+    Ok(())
+}
+
+/// 1. A mapping splice following a conditional `range` (`externalIPs` + `extraServiceSpec`) keeps
+///    its mapping constraint when the preceding `range` is inactive instead of leaking the
+///    repeat's approximation into `term_placement_guard`.
+/// 2. A `range` starting at the first content line of a `BlockScalar` stays neutral.
+#[test]
+fn s1_pilot_range_sibling_and_block_first_line() -> eyre::Result<()> {
+    let after_range = indoc! {r"
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: x
+        spec:
+          selector:
+            app: x
+          {{- if .Values.externalIPs }}
+          externalIPs:
+            {{- with .Values.externalIPs }}
+              {{- range . }}
+                - {{ . | quote }}
+              {{- end }}
+            {{- end }}
+          {{- end }}
+        {{- if .Values.extraServiceSpec }}
+        {{ toYaml .Values.extraServiceSpec | indent 2 }}
+        {{- end }}
+    "};
+    let (have, want) = verdicts(
+        after_range,
+        &json!({"externalIPs": [], "extraServiceSpec": {}}),
+        &[
+            ("defaults", json!({}), true),
+            ("bad-extra-scalar", json!({"extraServiceSpec": 3}), false),
+            (
+                "bad-extra-key",
+                json!({"extraServiceSpec": {"unknown": true}}),
+                false,
+            ),
+            (
+                "valid-extra-key",
+                json!({"extraServiceSpec": {"publishNotReadyAddresses": true}}),
+                true,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "splice-after-conditional-range");
+
+    let first_line_block = indoc! {r"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: x
+        immutable: {{ .Values.immutable }}
+        data:
+          adlists.list: |
+          {{- range .Values.adlists }}
+            {{ . }}
+          {{- end }}
+    "};
+    let (have, want) = verdicts(
+        first_line_block,
+        &json!({"immutable": false, "adlists": []}),
+        &[
+            ("defaults", json!({}), true),
+            ("bad-immutable", json!({"immutable": "bad"}), false),
+            (
+                "ok-with-adlists",
+                json!({"immutable": true, "adlists": ["a", "b"]}),
+                true,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "block-scalar-first-line-range");
+    Ok(())
+}
+
+/// Ranged `toYaml` placeholders (`trim` and `nindent` under a `range`) must strip unbound
+/// `EachMember` wildcards from document prefix boundaries and advance past leading `nindent`
+/// whitespace so later siblings (`hostNetwork`) remain constrained when the range is empty.
+#[test]
+fn s1_pilot_ranged_toyaml_keeps_later_siblings_constrained() -> eyre::Result<()> {
+    let ranged_toyaml = indoc! {r#"
+        apiVersion: apps/v1
+        kind: DaemonSet
+        metadata:
+          name: x
+        spec:
+          selector:
+            matchLabels:
+              app: x
+          template:
+            metadata:
+              labels:
+                app: x
+            spec:
+              containers:
+              - name: app
+                image: nginx
+              {{- range .Values.sidecars }}
+                {{- $merged := merge (dict "image" "nginx") . }}
+              - {{- toYaml $merged | nindent 8 }}
+              {{- end }}
+              {{- if .Values.pullSecrets }}
+              imagePullSecrets:
+                {{- range .Values.pullSecrets }}
+                  {{- if eq (typeOf .) "map[string]interface {}" }}
+                - {{ toYaml . | trim }}
+                  {{- else }}
+                - name: {{ . }}
+                  {{- end }}
+                {{- end }}
+              {{- end }}
+              hostNetwork: {{ .Values.hostNetwork }}
+    "#};
+    let (have, want) = verdicts(
+        ranged_toyaml,
+        &json!({"sidecars": [], "pullSecrets": [], "hostNetwork": false}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "bad-host-network",
+                json!({"hostNetwork": "not-a-bool"}),
+                false,
+            ),
+            ("ok-pull-secrets", json!({"pullSecrets": ["regcred"]}), true),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "ranged-toyaml-nindent-and-trim");
+    Ok(())
+}
+
+/// A capability branch inside Doc #1's list must not pollute Doc #2's resource identity
+/// (`capability_guards`) or strip Doc #2's Kubernetes schema.
+#[test]
+fn s1_pilot_capability_item_does_not_pollute_sibling_doc() -> eyre::Result<()> {
+    let cap_sibling = indoc! {r#"
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: MutatingWebhookConfiguration
+        metadata:
+          name: doc1
+        webhooks:
+          - name: a.example.com
+            admissionReviewVersions: ["v1"]
+            sideEffects: None
+            timeoutSeconds: {{ .Values.t1 }}
+            clientConfig:
+              service:
+                name: svc
+                namespace: default
+        {{- if or (.Capabilities.APIVersions.Has "example.com/v1") .Values.extra }}
+          - name: b.example.com
+            admissionReviewVersions: ["v1"]
+            sideEffects: None
+            clientConfig:
+              service:
+                name: svc
+                namespace: default
+        {{- end }}
+        ---
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingWebhookConfiguration
+        metadata:
+          name: doc2
+        webhooks:
+          - name: c.example.com
+            admissionReviewVersions: ["v1"]
+            sideEffects: None
+            timeoutSeconds: {{ .Values.t2 }}
+            clientConfig:
+              service:
+                name: svc
+                namespace: default
+    "#};
+    let (have, want) = verdicts(
+        cap_sibling,
+        &json!({"t1": 10, "t2": 10, "extra": false}),
+        &[
+            ("defaults", json!({}), true),
+            ("bad-t1", json!({"t1": false}), false),
+            ("bad-t2", json!({"t2": false}), false),
+            ("ok-extra", json!({"extra": true, "t2": 15}), true),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "capability-item-does-not-pollute-sibling-doc");
+    Ok(())
+}
+
+/// A conditional block scalar with a trailing blank line and an inline `range` inside quotes
+/// stay superposed without overflowing layout pinning.
+#[test]
+fn s1_pilot_block_scalar_trailing_blank_and_inline_repeat() -> eyre::Result<()> {
+    let block_and_inline = indoc! {r#"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: x
+        spec:
+          replicas: {{ .Values.replicas }}
+          selector:
+            matchLabels:
+              app: x
+          template:
+            metadata:
+              labels:
+                app: x
+            spec:
+              containers:
+              - name: app
+                {{- if .Values.plugins }}
+                command:
+                - sh
+                - -c
+                - |
+                  echo hi
+                {{- end }}
+
+                image: nginx
+                env:
+                - name: ROLES
+                  value: "{{- range .Values.roles }}{{ . }},{{- end }}"
+    "#};
+    let (have, want) = verdicts(
+        block_and_inline,
+        &json!({"replicas": 1, "plugins": false, "roles": ["master", "data"]}),
+        &[
+            ("defaults", json!({}), true),
+            ("bad-replicas", json!({"replicas": "x"}), false),
+            ("plugins-ok", json!({"plugins": true, "replicas": 2}), true),
+            (
+                "plugins-bad-replicas",
+                json!({"plugins": true, "replicas": "x"}),
+                false,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "block-scalar-trailing-blank-and-inline-repeat");
+    Ok(())
+}
+
+/// Partial `range` guard whose `when_true` is `False` and `when_false` is `!Range(sidecars)`
+/// must preserve `possible_layout_guard` on the superposed `SelectedSpan` so later siblings
+/// (`hostNetwork`) stay typed whenever `sidecars` is empty.
+#[test]
+fn partial_range_with_opaque_serializer_keeps_later_siblings_typed_when_empty() -> eyre::Result<()>
+{
+    let template = indoc! {r"
+        apiVersion: apps/v1
+        kind: DaemonSet
+        metadata:
+          name: app
+        spec:
+          selector:
+            matchLabels:
+              app: app
+          template:
+            metadata:
+              labels:
+                app: app
+            spec:
+              containers:
+                - name: main
+                  image: nginx
+                {{- range .Values.sidecars }}
+                  {{- $extra := fromYaml $.Values.extraYaml }}
+                - {{- toYaml (merge $extra .) | nindent 10 }}
+                {{- end }}
+              hostNetwork: {{ .Values.hostNetwork }}
+    "};
+    let (have, want) = verdicts(
+        template,
+        &json!({"sidecars": [], "extraYaml": "", "hostNetwork": false}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "bad-hostNetwork-empty-sidecars",
+                json!({"hostNetwork": "not-a-bool"}),
+                false,
+            ),
+            (
+                "non-empty-sidecars-ok",
+                json!({"sidecars": [{"name": "side", "image": "busybox"}], "hostNetwork": true}),
+                true,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(
+        have: have,
+        want: want,
+        "partial range arm keeps later siblings typed when range is provably empty"
+    );
+    Ok(())
+}
+
+/// Astra S1 v2 Finding 1: a serializer-vs-text `Select` inside a block scalar must NOT drop the
+/// non-serializer arm's `unknown_guard`; when `structured: false`, `raw: "nodeSelector:"` closes
+/// the block scalar and places `stdin` under `spec.nodeSelector` (string), not `containers[0].stdin`
+/// (boolean). Both Helm 4.2.3 and strict kubeconform pass on `structured: false, x: "oops"`.
+#[test]
+fn astra_f1_serializer_choice_in_block_scalar_keeps_branch_guard() -> eyre::Result<()> {
+    let template = indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+          - name: main
+            image: busybox
+            args:
+            - |-
+              run
+        {{ if .Values.structured }}{{ toYaml .Values.more | indent 6 }}{{ else }}{{ .Values.raw | indent 2 }}{{ end }}
+              # end
+            stdin: {{ .Values.x }}
+    "};
+    let (have, want) = verdicts(
+        template,
+        &json!({
+            "structured": false,
+            "more": "word",
+            "raw": "nodeSelector:",
+            "x": "oops",
+        }),
+        &[
+            ("structured-false-reparented-string", json!({}), true),
+            (
+                "structured-true-ok-bool",
+                json!({"structured": true, "x": true}),
+                true,
+            ),
+            (
+                "structured-true-bad-stdin",
+                json!({"structured": true, "x": "oops"}),
+                false,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(
+        have: have,
+        want: want,
+        "serializer-vs-text select inside block scalar retains unknown_guard"
+    );
+    Ok(())
+}
+
+/// Astra S1 v2 Finding 2: a comment attached to a mapping pair (`containers: # optional main`)
+/// must not be mistaken for the pair's semantic value, so an indentless sequence splice keeps
+/// both its sequence-continuation and empty-key interpretations valid.
+#[test]
+fn astra_f2_comment_on_pair_does_not_hide_indentless_sequence() -> eyre::Result<()> {
+    let template = indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: # optional main
+        {{ if .Values.main }}  - name: main
+            image: busybox
+        {{ end }}{{ toYaml .Values.extra | indent 2 }}
+    "};
+    let (have, want) = verdicts(
+        template,
+        &json!({
+            "main": false,
+            "extra": [{"name": "helper", "image": "busybox"}],
+        }),
+        &[
+            ("main-false-extra-seq", json!({}), true),
+            ("main-true-extra-seq", json!({"main": true}), true),
+            (
+                "main-false-bad-string",
+                json!({"extra": "not-a-seq"}),
+                false,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(
+        have: have,
+        want: want,
+        "pair_value skips comments so indentless sequence splice accepts valid arrays"
+    );
+    Ok(())
+}
+
+/// Astra S1 v2 Finding 3: exact serializer replay (`constant_arm_failure`) must keep the
+/// selected arm's surrounding literal whitespace (`\n  `) instead of dropping it into `data: key: word`.
+#[test]
+fn astra_f3_exact_serializer_replay_preserves_arm_whitespace() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+        data: {{ if .Values.builtin }}
+          {{ toYaml (dict "key" "word") }}{{ else }}{{ .Values.raw }}{{ end }}
+    "#};
+    let (have, want) = verdicts(
+        template,
+        &json!({"builtin": true, "raw": "{}"}),
+        &[
+            ("builtin-true-valid-mapping", json!({}), true),
+            ("builtin-false-raw-map", json!({"builtin": false}), true),
+        ],
+    )?;
+    sim_assert_eq!(
+        have: have,
+        want: want,
+        "exact serializer replay preserves arm leading newline and indentation"
+    );
+    Ok(())
+}
+
+/// Astra S1 v2 Finding 4: `neutral()` must reject an unfinished double-quoted scalar at EOF so
+/// an inactive branch does not trigger an irreversible quote failure on `use: false, x: 'a"b'`.
+#[test]
+fn astra_f4_eof_double_quoted_scalar_inactive_branch_not_falsely_rejected() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+        data:
+          msg:
+        {{ if .Values.use }}    "{{ .Values.x }}
+        {{ end }}    tail"
+    "#}
+    .trim_end_matches('\n');
+    let (have, want) = verdicts(
+        template,
+        &json!({"use": false, "x": "a\"b"}),
+        &[
+            ("use-false-plain-tail", json!({}), true),
+            (
+                "use-true-safe-quote",
+                json!({"use": true, "x": "hello"}),
+                true,
+            ),
+            (
+                "use-true-broken-quote",
+                json!({"use": true, "x": "a\"b"}),
+                false,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(
+        have: have,
+        want: want,
+        "unfinished EOF double-quoted scalar pins instead of falsely rejecting inactive arm"
+    );
+    Ok(())
+}
+
+/// Astra S1 v2 Finding 5b: `region_inside_block_scalar` must not accept deleting a block
+/// scalar's sole first content line when doing so exposes an indented `# end` comment that
+/// lowers inferred indentation and turns `# end` into the block scalar's decoded content.
+#[test]
+fn astra_f5_block_scalar_first_line_inside_if_does_not_swallow_comment() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- define "doc" }}
+        key: |
+        {{ if .Values.first }}    first
+        {{ end }}  # end
+        next: ok
+        {{- end }}
+        {{- $doc := fromYaml (include "doc" .) }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: main
+              image: busybox
+          hostNetwork: {{ if eq $doc.key "first\n" }}{{ .Values.x }}{{ else }}true{{ end }}
+    "#};
+    let (have, want) = verdicts(
+        template,
+        &json!({"first": false, "x": "oops"}),
+        &[
+            ("first-false-absorbs-comment", json!({}), true),
+            ("first-true-pod-ok", json!({"first": true, "x": true}), true),
+            (
+                "first-true-pod-bad-hostNetwork",
+                json!({"first": true, "x": "oops"}),
+                false,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(
+        have: have,
+        want: want,
+        "deleting sole first content line of block scalar pins instead of falsely rejecting"
+    );
+    Ok(())
+}
+
+/// Astra S1 v2 Finding 6: `neutral_manifest` must follow Helm's actual `SplitManifests` greedy
+/// separator semantics so `---apiVersion:` followed by an optional `---` pins when removal merges
+/// the next document into the preceding `ConfigMap`.
+#[test]
+fn astra_f6_inline_separator_prefix_pins_instead_of_dropping_merge() -> eyre::Result<()> {
+    let template = indoc! {r"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: a}
+        ---apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: b}
+        {{ if .Values.sep }}---
+        {{ end }}immutable: {{ .Values.x }}
+    "};
+    let (have, want) = verdicts(
+        template,
+        &json!({"sep": true, "x": "not-a-bool"}),
+        &[
+            ("sep-true-untyped-doc", json!({}), true),
+            (
+                "sep-false-merged-ok",
+                json!({"sep": false, "x": true}),
+                true,
+            ),
+            (
+                "sep-false-merged-bad-immutable",
+                json!({"sep": false, "x": "not-a-bool"}),
+                false,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(
+        have: have,
+        want: want,
+        "manifest neutrality follows Helm SplitManifests on ---prefix lines"
+    );
+    Ok(())
+}
+
+/// A partial-serializer slot nested inside a literal pair (`labels: {{- include ... | nindent 4 }}`)
+/// keeps earlier sibling constraints enforced for action-free, CR-free strings, while staying sound
+/// when a raw string carries `\r` (not indented by `nindent`) or when the non-serializer arm is not
+/// itself indented.
+#[test]
+fn nested_partial_serializer_slot_guards_cr_and_unindented_non_serializer_arms() -> eyre::Result<()>
+{
+    let indented = formatdoc! {r#"
+        {TPLRENDER_HELPER}apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: {{{{ .Values.name }}}}
+          {{{{- if .Values.labels }}}}
+          labels: {{{{- include "tplrender" (dict "value" .Values.labels "context" $) | nindent 4 }}}}
+          {{{{- end }}}}
+    "#};
+    let (have, want) = verdicts(
+        &indented,
+        &json!({"name": "my-sa", "labels": {}}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "bad-name-with-safe-string-labels",
+                json!({"name": 1.5, "labels": "foo: bar"}),
+                false,
+            ),
+            (
+                "cr-overwrites-earlier-name-in-nonstrict-yaml",
+                json!({"name": 1.5, "labels": "foo: bar\r  name: repaired"}),
+                true,
+            ),
+            (
+                "tpl-action-can-mutate-earlier-name",
+                json!({"name": 1.5, "labels": r#"{{ $_ := set .Values "name" "ok" }}foo: bar"#}),
+                true,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want, "nested indented partial-serializer slot");
+
+    let unindented_arm = indoc! {r#"
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: {{ .Values.name }}
+          {{- if .Values.labels }}
+          labels: {{- if kindIs "string" .Values.labels }}{{ .Values.labels }}{{- else }}{{ toYaml .Values.labels | nindent 4 }}{{- end }}
+          {{- end }}
+    "#};
+    let (have, want) = verdicts(
+        unindented_arm,
+        &json!({"name": "my-sa", "labels": {}}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "unindented-string-arm-can-overwrite-earlier-name",
+                json!({"name": 1.5, "labels": "\n  name: repaired"}),
+                true,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(
+        have: have,
+        want: want,
+        "unindented non-serializer arm must not claim prefix containment"
+    );
+    Ok(())
+}
+
+fn verdicts_for_chart_files(
+    files: &[(&str, &str)],
+    include_subchart_values: bool,
+    declared_types: DeclaredTypes,
+    defaults: &Value,
+    cases: &[(&str, Value, bool)],
+) -> eyre::Result<(Verdicts, Verdicts)> {
+    let chart_dir = VfsPath::new(MemoryFS::new());
+    for (path, content) in files {
+        test_util::write(&chart_dir.join(path)?, content)?;
+    }
+    let bundle = test_util::workspace_testdata().join("provider-bundle");
+    let session = AnalysisSession::new(GenerateOptions {
+        chart_source: chart_dir.into(),
+        include_tests: false,
+        include_subchart_values,
+        values_files: Vec::new(),
+        infer_required: false,
+        emission: SchemaProfile::Full.into(),
+        authoring: AuthoringPolicy {
+            declared_types,
+            ..Default::default()
+        },
+        provider: ProviderOptions {
+            k8s_versions: vec!["v1.29.0-standalone-strict".to_string()],
+            k8s_schema_cache_dir: Some(bundle.join("kubernetes-json-schema-cache")),
+            crd_catalog_cache_dir: Some(bundle.join("crds-catalog-cache")),
+            allow_net: false,
+            ..Default::default()
+        },
+    });
+    let schema = session.into_generated_schema()?.schema;
+    let validator = jsonschema::validator_for(&schema).wrap_err("compile generated schema")?;
+    let have = cases
+        .iter()
+        .map(|(name, over, _)| {
+            (
+                (*name).to_owned(),
+                validator.is_valid(&coalesced(defaults, over)),
+            )
+        })
+        .collect();
+    let want = cases
+        .iter()
+        .map(|(name, _, helm)| ((*name).to_owned(), *helm))
+        .collect();
+    Ok((have, want))
+}
+
+/// Bitnami `networkpolicy.yaml` pattern: an `egress:` block under `if allowExternalEgress` /
+/// `else` references `containerPorts.mysql`, adding `allowExternalEgress ∨ preserved(mysql)` to
+/// the superposed prefix guard of `ingress:`. When `allowExternalEgress` is true, omitting or
+/// nulling `containerPorts.mysql` still renders `port: null` in `ingress:` and must be rejected.
+#[test]
+fn s1_bitnami_networkpolicy_disjunctive_prefix_guard_requires_port() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- if .Values.networkPolicy.enabled }}
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        metadata:
+          name: demo
+        spec:
+          podSelector:
+            matchLabels:
+              app: demo
+          policyTypes:
+            - Ingress
+            - Egress
+          {{- if .Values.networkPolicy.allowExternalEgress }}
+          egress:
+            - {}
+          {{- else }}
+          egress:
+            - ports:
+                - port: {{ .Values.containerPorts.mysql }}
+          {{- end }}
+          ingress:
+            - ports:
+                - port: {{ .Values.containerPorts.mysql }}
+              {{- if not .Values.networkPolicy.allowExternal }}
+              from:
+                - podSelector:
+                    matchLabels:
+                      {{ .Values.labelKey }}-client: "true"
+              {{- end }}
+        {{- end }}
+    "#};
+    let np_on = json!({"enabled": true, "allowExternalEgress": true, "allowExternal": true});
+    let np_off = json!({"enabled": false, "allowExternalEgress": true, "allowExternal": true});
+    let defaults =
+        json!({"networkPolicy": np_on, "labelKey": "demo", "containerPorts": {"mysql": 3306}});
+    let schema = schema_with_crd(template, None, &defaults, DeclaredTypes::Assert)?;
+    let validator = jsonschema::validator_for(&schema).wrap_err("compile generated schema")?;
+    let cases = [
+        ("defaults-ok", defaults.clone(), true),
+        (
+            "null-mysql-port-rejected",
+            json!({"networkPolicy": np_on, "labelKey": "demo", "containerPorts": {"mysql": null}}),
+            false,
+        ),
+        (
+            "absent-mysql-port-rejected",
+            json!({"networkPolicy": np_on, "labelKey": "demo", "containerPorts": {}}),
+            false,
+        ),
+        (
+            "disabled-np-allows-null-port",
+            json!({"networkPolicy": np_off, "labelKey": "demo", "containerPorts": {"mysql": null}}),
+            true,
+        ),
+    ];
+    let have: Verdicts = cases
+        .iter()
+        .map(|(name, doc, _)| ((*name).to_owned(), validator.is_valid(doc)))
+        .collect();
+    let want: Verdicts = cases
+        .iter()
+        .map(|(name, _, helm)| ((*name).to_owned(), *helm))
+        .collect();
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+/// Multiple `tplvalues.render` literal-pair slots (`commonLabels`, `commonAnnotations`,
+/// `clusterRbac.rules`) in a chart with a subchart whose templates carry an active `tpl`
+/// validity atom must keep subchart validity reguarded under the template-action disjunction,
+/// rather than falling back to unconditional subchart validity when `Or([g1, g2, g3])` is
+/// combined.
+#[test]
+fn s1_multiple_tpl_literal_pair_slots_keep_subchart_validity_reguarded() -> eyre::Result<()> {
+    let clusterrole = formatdoc! {r#"
+        {TPLRENDER_HELPER}{{{{- if .Values.clusterRbac.create }}}}
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRole
+        metadata:
+          name: demo
+          labels: {{{{- include "tplrender" (dict "value" .Values.commonLabels "context" $) | nindent 4 }}}}
+          {{{{- if .Values.commonAnnotations }}}}
+          annotations: {{{{- include "tplrender" (dict "value" .Values.commonAnnotations "context" $) | nindent 4 }}}}
+          {{{{- end }}}}
+        {{{{- if .Values.clusterRbac.rules }}}}
+        rules: {{{{- include "tplrender" (dict "value" .Values.clusterRbac.rules "context" $) | nindent 2 }}}}
+        {{{{- end }}}}
+        {{{{- end }}}}
+    "#};
+    let files = [
+        (
+            "Chart.yaml",
+            indoc! {"
+                apiVersion: v2
+                name: parent
+                version: 1.0.0
+                dependencies:
+                  - name: sub
+                    version: 1.0.0
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc! {r#"
+                commonLabels: {}
+                commonAnnotations: {}
+                clusterRbac:
+                  create: true
+                  rules: []
+                sub:
+                  enabled: true
+                  extraDeploy:
+                    - "{{ .Release.Name }}"
+            "#},
+        ),
+        ("templates/clusterrole.yaml", clusterrole.as_str()),
+        (
+            "charts/sub/Chart.yaml",
+            indoc! {"
+                apiVersion: v2
+                name: sub
+                version: 1.0.0
+            "},
+        ),
+        (
+            "charts/sub/values.yaml",
+            indoc! {r#"
+                enabled: true
+                extraDeploy:
+                  - "{{ .Release.Name }}"
+            "#},
+        ),
+        (
+            "charts/sub/templates/extra.yaml",
+            indoc! {r"
+                {{- if .Values.enabled }}
+                {{- range .Values.extraDeploy }}
+                ---
+                {{ tpl . $ }}
+                {{- end }}
+                {{- end }}
+            "},
+        ),
+    ];
+    let defaults = json!({
+        "commonLabels": {},
+        "commonAnnotations": {},
+        "clusterRbac": {"create": true, "rules": []},
+        "sub": {"enabled": true, "extraDeploy": ["{{ .Release.Name }}"]}
+    });
+    let (have, want) = verdicts_for_chart_files(
+        &files,
+        true,
+        DeclaredTypes::Assert,
+        &defaults,
+        &[
+            ("defaults-ok", json!({}), true),
+            (
+                "valid-policy-rule",
+                json!({"clusterRbac": {"create": true, "rules": [{"apiGroups": [""], "resources": ["pods"], "verbs": ["get"]}]}}),
+                true,
+            ),
+            (
+                "invalid-policy-rule-rejected-despite-subchart-extraDeploy",
+                json!({"clusterRbac": {"create": true, "rules": [{"apiGroups": 123, "resources": ["pods"], "verbs": ["get"]}]}}),
+                false,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+/// Nested line-anchored block `Select` (`if/else if` with child `if`), multiline `indent 2`
+/// helpers ending in `\n  `, and opaque `nindent` after a completed mapping pair must not
+/// corrupt YAML layout or drop downstream placements.
+#[test]
+fn s1_line_anchored_select_multiline_indent_and_opaque_nindent_keep_placements() -> eyre::Result<()>
+{
+    let template = indoc! {r#"
+        {{- define "svc.ports" -}}
+        - name: dns
+          port: {{ .Values.port }}
+        {{- if .Values.extraPort }}
+        - name: extra
+          port: {{ .Values.extraPort }}
+        {{- end }}
+        {{- end -}}
+        {{- define "pull.secrets" -}}
+        {{- range .Values.imagePullSecrets }}
+        - name: {{ . }}
+        {{- end }}
+        {{- end -}}
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: demo
+        spec:
+          ports:
+        {{ include "svc.ports" . | indent 4 }}
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+        spec:
+          replicas: {{ .Values.replicas }}
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+            spec:
+              serviceAccountName: demo
+              {{- if .Values.imagePullSecrets }}
+              imagePullSecrets: {{- include "pull.secrets" . | nindent 8 }}
+              {{- end }}
+              {{- if .Values.affinity }}
+              affinity: {{- toYaml .Values.affinity | nindent 8 }}
+              {{- else }}
+              affinity:
+                {{- if .Values.podAntiAffinity }}
+                podAntiAffinity:
+                  preferredDuringSchedulingIgnoredDuringExecution: []
+                {{- end }}
+              {{- end }}
+              containers:
+                - name: app
+                  image: busybox
+                  ports:
+                    - containerPort: {{ .Values.containerPort }}
+    "#};
+    let defaults = json!({
+        "port": 53,
+        "extraPort": 0,
+        "replicas": 1,
+        "imagePullSecrets": [],
+        "affinity": {},
+        "podAntiAffinity": false,
+        "containerPort": 8080
+    });
+    let (have, want) = verdicts(
+        template,
+        &defaults,
+        &[
+            ("defaults-ok", json!({}), true),
+            ("bad-service-port", json!({"port": "bad"}), false),
+            ("bad-replicas", json!({"replicas": "bad"}), false),
+            ("bad-container-port", json!({"containerPort": "bad"}), false),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+/// Unbound `EachMember` wildcards in `range` + `toYaml`, whole-document selection guards in
+/// `close_quoted_boundary`, `Repeat` `!peers` under-approximation, inline `Quote`/`Capture`,
+/// and `fromYaml` ambient isolation across earlier files must all preserve downstream placements
+/// without leaking unrelated guards.
+#[test]
+fn s1_reopening_causes_range_repeat_inline_capture_and_fromyaml_keep_placements() -> eyre::Result<()>
+{
+    let defaults = json!({
+        "enabled": true,
+        "secret": "tok",
+        "fullnameOverride": "",
+        "tag": "1.0",
+        "fromYamlFlag": true,
+        "replicas": 1,
+        "extraEnv": [],
+        "envVars": [],
+        "containerPort": 8080
+    });
+    let values_yaml = defaults.to_string();
+    let files = [
+        (
+            "Chart.yaml",
+            indoc! {"
+                apiVersion: v2
+                name: layout-reopen-law
+                version: 1.0.0
+            "},
+        ),
+        ("values.yaml", values_yaml.as_str()),
+        (
+            "templates/01-secret.yaml",
+            indoc! {r#"
+                {{- if .Values.secret }}
+                apiVersion: v1
+                kind: Secret
+                metadata:
+                  name: demo-secret
+                stringData:
+                  token: "{{ .Values.secret }}"
+                {{- end }}
+            "#},
+        ),
+        (
+            "templates/02-deployment.yaml",
+            indoc! {r#"
+                {{- define "inline.tag" -}}{{ .Values.tag }}{{- end -}}
+                {{- define "decoded.cfg" -}}{{- if .Values.fromYamlFlag }}flag: true{{- else }}flag: false{{- end }}{{- end -}}
+                {{- $cfg := fromYaml (include "decoded.cfg" .) -}}
+                {{- if .Values.enabled }}
+                apiVersion: apps/v1
+                kind: Deployment
+                metadata:
+                  name: {{ default "demo" .Values.fullnameOverride }}
+                spec:
+                  replicas: {{ .Values.replicas }}
+                  selector:
+                    matchLabels:
+                      app: demo
+                  template:
+                    metadata:
+                      labels:
+                        app: demo
+                    spec:
+                      containers:
+                        - name: app
+                          image: "busybox:{{ include "inline.tag" . }}"
+                          env:
+                            {{- range .Values.extraEnv }}
+                            - name: {{ .name }}
+                              value: {{ .value | quote }}
+                            {{- end }}
+                            {{- if .Values.envVars }}
+                            {{- toYaml .Values.envVars | nindent 12 }}
+                            {{- end }}
+                          ports:
+                            - containerPort: {{ if $cfg.flag }}{{ .Values.containerPort }}{{ else }}8080{{ end }}
+                {{- end }}
+            "#},
+        ),
+    ];
+    let (have, want) = verdicts_for_chart_files(
+        &files,
+        false,
+        DeclaredTypes::Annotate,
+        &defaults,
+        &[
+            ("defaults-ok", json!({}), true),
+            ("bad-replicas", json!({"replicas": "nope"}), false),
+            (
+                "bad-env-vars-when-extraEnv-empty",
+                json!({"envVars": [{"name": 123}]}),
+                false,
+            ),
+            (
+                "bad-container-port-through-fromYaml",
+                json!({"containerPort": "nope"}),
+                false,
+            ),
+            (
+                "disabled-allows-bad-fields",
+                json!({"enabled": false, "replicas": "nope", "containerPort": "nope"}),
+                true,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+/// Soundness review F1 (`verify-f1`): a truthy non-iterable value (string, numeric string, bool)
+/// under an inactive `if .Values.f14 { range .Values.v25 }` must be accepted; only an active
+/// `range` on a non-iterable or an actual YAML lexical failure in `- {{ .Values.v7 }}` rejects.
+#[test]
+fn s1_f1_inactive_if_range_accepts_truthy_non_iterable() -> eyre::Result<()> {
+    let template = indoc! {"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: x
+        spec:
+          containers:
+            - {{ .Values.v7 }}
+            {{ if .Values.f14 }}
+            {{ if .Values.f17 }}- {{ .Values.v15 }}{{ else }}- {{ .Values.v16 }}{{ end }}
+            {{ if .Values.f18 }}
+            - a{{ if .Values.f22 }}:{{ .Values.v19 }}{{ end }}
+            {{ end }}
+            {{- range .Values.v25 }}
+            {{ end -}}
+            {{ end }}
+            {{- if .Values.f27 }}
+            {{ range .Values.v36 }}
+            - {{ . }}
+            {{ end }}
+            {{- end }}
+    "};
+    let defaults = json!({});
+    let base = json!({
+        "f14": false,
+        "f17": false,
+        "f18": {},
+        "f22": false,
+        "f27": true,
+        "v7": null,
+        "v15": null,
+        "v16": null,
+        "v19": null,
+        "v25": "x",
+        "v36": []
+    });
+    let with_override = |key: &str, val: Value| {
+        let mut doc = base.clone();
+        if let Some(map) = doc.as_object_mut() {
+            map.insert(key.to_owned(), val);
+        }
+        doc
+    };
+    let cases = [
+        ("f14-false-v25-str", base.clone(), true),
+        ("f14-false-v25-empty", with_override("v25", json!([])), true),
+        (
+            "f14-false-v25-numstr",
+            with_override("v25", json!("1")),
+            true,
+        ),
+        (
+            "f14-false-v25-bool",
+            with_override("v25", json!(true)),
+            true,
+        ),
+        (
+            "f14-true-v25-str-aborts",
+            with_override("f14", json!(true)),
+            false,
+        ),
+        (
+            "f14-false-v7-bad-yaml",
+            with_override("v7", json!("%!")),
+            false,
+        ),
+    ];
+    let (have, want) = verdicts_for(template, None, &defaults, DeclaredTypes::Annotate, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+/// Sibling of soundness review F1 with `with .Values.f14` in place of `if .Values.f14`.
+#[test]
+fn s1_f1_inactive_with_range_accepts_truthy_non_iterable() -> eyre::Result<()> {
+    let template = indoc! {"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: x
+        spec:
+          containers:
+            - {{ .Values.v7 }}
+            {{ with .Values.f14 }}
+            {{ if $.Values.f17 }}- {{ $.Values.v15 }}{{ else }}- {{ $.Values.v16 }}{{ end }}
+            {{ if $.Values.f18 }}
+            - a{{ if $.Values.f22 }}:{{ $.Values.v19 }}{{ end }}
+            {{ end }}
+            {{- range $.Values.v25 }}
+            {{ end -}}
+            {{ end }}
+            {{- if .Values.f27 }}
+            {{ range .Values.v36 }}
+            - {{ . }}
+            {{ end }}
+            {{- end }}
+    "};
+    let defaults = json!({});
+    let base = json!({
+        "f14": false,
+        "f17": false,
+        "f18": {},
+        "f22": false,
+        "f27": true,
+        "v7": null,
+        "v15": null,
+        "v16": null,
+        "v19": null,
+        "v25": "x",
+        "v36": []
+    });
+    let with_override = |key: &str, val: Value| {
+        let mut doc = base.clone();
+        if let Some(map) = doc.as_object_mut() {
+            map.insert(key.to_owned(), val);
+        }
+        doc
+    };
+    let cases = [
+        ("with-false-v25-str", base.clone(), true),
+        ("with-null-v25-str", with_override("f14", Value::Null), true),
+        (
+            "with-false-v25-empty",
+            with_override("v25", json!([])),
+            true,
+        ),
+        (
+            "with-false-v25-numstr",
+            with_override("v25", json!("1")),
+            true,
+        ),
+        (
+            "with-true-v25-str-aborts",
+            with_override("f14", json!(true)),
+            false,
+        ),
+        (
+            "with-false-v7-bad-yaml",
+            with_override("v7", json!("%!")),
+            false,
+        ),
+    ];
+    let (have, want) = verdicts_for(template, None, &defaults, DeclaredTypes::Annotate, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+/// Second shape of soundness review F1 (`charts/t0`): an `include | trim | nindent` helper with
+/// `if` / `else if` and an unreached `range .Values.v10` must accept a truthy non-iterable `v10`.
+#[test]
+fn s1_f1_inactive_helper_else_if_range_accepts_truthy_non_iterable() -> eyre::Result<()> {
+    let defaults = json!({
+        "f1": false,
+        "v2": true,
+        "v3": "true",
+        "f4": false,
+        "f5": true,
+        "f6": true,
+        "f7": true,
+        "v8": null,
+        "f9": false,
+        "v10": "a b ",
+        "v11": true
+    });
+    let defaults_text = defaults.to_string();
+    let files = [
+        (
+            "Chart.yaml",
+            indoc! {"
+                apiVersion: v2
+                name: layout-law
+                version: 1.0.0
+            "},
+        ),
+        ("values.yaml", defaults_text.as_str()),
+        (
+            "templates/_h.tpl",
+            indoc! {r#"
+                {{- define "h0" -}}
+                {{ if .Values.f4 }}tty: true{{ else }}tty: {{ .Values.v3 }}{{ end }}
+                {{- if .Values.f5 }}
+                env:
+                {{- if .Values.f6 }}
+                - name: C
+                  {{- if .Values.f7 }}
+                  value: {{ .Values.v8 }}
+                  {{- end }}
+                {{- else if eq (toString .Values.f9) "true" }}
+                {{- range .Values.v10 }}
+                {{- end }}
+                {{- end }}
+                {{- else }}
+                stdin: {{ .Values.v11 }}
+                {{- end }}
+                {{- end -}}
+            "#},
+        ),
+        (
+            "templates/d.yaml",
+            indoc! {r#"
+                apiVersion: v1
+                kind: Pod
+                metadata:
+                  name: x
+                spec:
+                  containers:
+                  - name: a
+                    image: nginx
+                    {{- if not .Values.f1 }}
+                    stdin: {{ .Values.v2 }}
+                    {{- include "h0" . | trim | nindent 4 }}
+                    {{- end }}
+            "#},
+        ),
+    ];
+    let (have, want) = verdicts_for_chart_files(
+        &files,
+        false,
+        DeclaredTypes::Annotate,
+        &defaults,
+        &[
+            ("t0-doc-d-f6-true", json!({}), true),
+            (
+                "t0-f6-false-f9-false",
+                json!({"f6": false, "f9": false}),
+                true,
+            ),
+            (
+                "t0-f6-false-f9-true-aborts",
+                json!({"f6": false, "f9": true}),
+                false,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want);
     Ok(())
 }
 

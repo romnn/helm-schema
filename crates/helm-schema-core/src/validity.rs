@@ -131,12 +131,18 @@ impl ValidityAtom {
         let mut value_paths = reach.value_paths();
         if let Some(ok) = &ok {
             value_paths.extend(ok.value_paths());
+            if let crate::PredicateKind::Guard(crate::Guard::Validity(inner)) = ok.kind() {
+                value_paths.extend(inner.value_paths_ref().iter().cloned());
+            }
         }
         if let Some(reach) = &lowered.reach {
             value_paths.extend(reach.value_paths());
         }
         if let Some(ok) = &lowered.ok {
             value_paths.extend(ok.value_paths());
+            if let ConditionalGuard::Validity(inner) = ok {
+                value_paths.extend(inner.value_paths_ref().iter().cloned());
+            }
         }
         let value_paths = if value_paths.is_empty() {
             empty_value_paths()

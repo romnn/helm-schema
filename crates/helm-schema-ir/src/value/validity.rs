@@ -1042,6 +1042,21 @@ impl super::Arena {
                 .collect::<Vec<_>>()
         };
         let mut chain = self.validity.borrow_mut();
+        let wrap_shared = |chain: &mut Chain| {
+            Some(chain.append(
+                None,
+                Atom {
+                    reach: caller_reach.clone(),
+                    exact_reach: caller_exact,
+                    ok: Some(Predicate::from(helm_schema_core::Guard::Validity(
+                        validity.clone(),
+                    ))),
+                },
+            ))
+        };
+        if atoms.len() > 4 {
+            return wrap_shared(&mut chain);
+        }
         let mut current: Option<Validity> = None;
         for atom in atoms {
             let mut budget = 1024_usize;
@@ -1049,7 +1064,7 @@ impl super::Arena {
                 Predicate::all(vec![caller_reach.clone(), atom.reach().clone()]),
                 &mut budget,
             ) else {
-                return Some(validity.clone());
+                return wrap_shared(&mut chain);
             };
             if reach == Predicate::False {
                 continue;
@@ -1407,15 +1422,14 @@ impl super::Arena {
         head: &Validity,
         guards: Vec<Predicate>,
     ) -> Option<Validity> {
-        let mut budget = 256_usize;
-        let combined = match guards.as_slice() {
-            [single] => Some(single.clone()),
-            _ => self
-                .predicate_memo
-                .normalize_bounded(Predicate::Or(guards), &mut budget),
-        };
-        let Some(combined) = combined else {
-            return Some(head.clone());
+        let combined = if let [single] = guards.as_slice() {
+            single.clone()
+        } else {
+            let disjunction = Predicate::Or(guards);
+            let mut budget = 256_usize;
+            self.predicate_memo
+                .normalize_bounded(disjunction.clone(), &mut budget)
+                .unwrap_or(disjunction)
         };
         let exact = !combined.contains_approximation();
         let over = over_approximate(&combined);
@@ -1663,21 +1677,117 @@ pub(super) fn over_approximate(predicate: &Predicate) -> Predicate {
         return predicate.clone();
     }
     let mut cache = AHashMap::new();
-    approx_with_polarity(predicate, true, &mut cache)
+    approx_with_polarity(predicate, true, None, &mut cache)
 }
 
 /// Under-approximation of `predicate` with no `Approximate` nodes (`result ⇒ predicate`).
-pub(super) fn under_approximate(predicate: &Predicate) -> Predicate {
+pub(crate) fn under_approximate(predicate: &Predicate) -> Predicate {
     if !predicate.contains_approximation() {
         return predicate.clone();
     }
     let mut cache = AHashMap::new();
-    approx_with_polarity(predicate, false, &mut cache)
+    approx_with_polarity(predicate, false, None, &mut cache)
+}
+
+/// Under-approximation of `predicate` with neither `Approximate` nodes nor `EachMember`
+/// wildcards outside `bound_collections` (`result ⇒ predicate` for every member instantiation).
+pub(crate) fn under_approximate_unbound_wildcards(
+    predicate: &Predicate,
+    bound_collections: &BTreeSet<ValuesPath>,
+) -> Predicate {
+    if !predicate.contains_approximation()
+        && !predicate_has_unbound_each_member(predicate, bound_collections)
+    {
+        return predicate.clone();
+    }
+    let mut cache = AHashMap::new();
+    approx_with_polarity(predicate, false, Some(bound_collections), &mut cache)
+}
+
+pub(crate) fn predicate_has_each_member(predicate: &Predicate) -> bool {
+    predicate.value_paths().iter().any(|path| {
+        path.segments()
+            .any(helm_schema_core::Segment::is_each_member)
+    })
+}
+
+/// Collects every collection path bound positively by `Guard::Range` in `predicate`.
+pub(crate) fn positive_range_collections(predicate: &Predicate) -> BTreeSet<ValuesPath> {
+    let mut out = BTreeSet::new();
+    let mut visited = ahash::AHashSet::new();
+    collect_positive_range_collections(predicate, &mut visited, &mut out);
+    out
+}
+
+fn collect_positive_range_collections(
+    predicate: &Predicate,
+    visited: &mut ahash::AHashSet<usize>,
+    out: &mut BTreeSet<ValuesPath>,
+) {
+    if !visited.insert(predicate.node_id()) {
+        return;
+    }
+    match predicate.kind() {
+        PredicateKind::Guard(Guard::Range { path }) => {
+            out.insert(path.clone());
+        }
+        PredicateKind::And(items) => {
+            for item in items {
+                collect_positive_range_collections(item, visited, out);
+            }
+        }
+        PredicateKind::Approximate {
+            sound_subset: Some(subset),
+            ..
+        } => collect_positive_range_collections(subset, visited, out),
+        PredicateKind::True
+        | PredicateKind::False
+        | PredicateKind::Guard(_)
+        | PredicateKind::Not(_)
+        | PredicateKind::Or(_)
+        | PredicateKind::Approximate {
+            sound_subset: None, ..
+        } => {}
+    }
+}
+
+fn path_has_unbound_each_member(
+    path: &ValuesPath,
+    bound_collections: &BTreeSet<ValuesPath>,
+) -> bool {
+    let segments = path.segments().collect::<Vec<_>>();
+    for (idx, segment) in segments.iter().enumerate() {
+        if segment.is_each_member() {
+            let collection = ValuesPath::from_segments(
+                segments
+                    .get(..idx)
+                    .unwrap_or_default()
+                    .iter()
+                    .copied()
+                    .cloned(),
+            );
+            if !bound_collections.contains(&collection) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn predicate_has_unbound_each_member(
+    predicate: &Predicate,
+    bound_collections: &BTreeSet<ValuesPath>,
+) -> bool {
+    predicate
+        .value_paths()
+        .iter()
+        .any(|path| path_has_unbound_each_member(path, bound_collections))
 }
 
 fn approx_with_polarity(
     predicate: &Predicate,
     over: bool,
+    bound_collections: Option<&BTreeSet<ValuesPath>>,
     cache: &mut AHashMap<(usize, bool), Predicate>,
 ) -> Predicate {
     let key = (predicate.node_id(), over);
@@ -1687,7 +1797,19 @@ fn approx_with_polarity(
     let resolved = match predicate.kind() {
         PredicateKind::True => Predicate::True,
         PredicateKind::False => Predicate::False,
-        PredicateKind::Guard(_) => predicate.clone(),
+        PredicateKind::Guard(_) => {
+            if let Some(bound) = bound_collections
+                && predicate_has_unbound_each_member(predicate, bound)
+            {
+                if over {
+                    Predicate::True
+                } else {
+                    Predicate::False
+                }
+            } else {
+                predicate.clone()
+            }
+        }
         PredicateKind::Approximate {
             marker: _,
             paths: _,
@@ -1697,16 +1819,18 @@ fn approx_with_polarity(
             if over {
                 Predicate::True
             } else if let Some(subset) = sound_subset {
-                approx_with_polarity(subset, false, cache)
+                approx_with_polarity(subset, false, bound_collections, cache)
             } else {
                 Predicate::False
             }
         }
-        PredicateKind::Not(inner) => approx_with_polarity(inner, !over, cache).negated(),
+        PredicateKind::Not(inner) => {
+            approx_with_polarity(inner, !over, bound_collections, cache).negated()
+        }
         PredicateKind::And(items) => {
             let mut resolved = Vec::with_capacity(items.len());
             for item in items {
-                let next = approx_with_polarity(item, over, cache);
+                let next = approx_with_polarity(item, over, bound_collections, cache);
                 if next == Predicate::False {
                     cache.insert(key, Predicate::False);
                     return Predicate::False;
@@ -1720,7 +1844,7 @@ fn approx_with_polarity(
         PredicateKind::Or(items) => {
             let mut resolved = Vec::with_capacity(items.len());
             for item in items {
-                let next = approx_with_polarity(item, over, cache);
+                let next = approx_with_polarity(item, over, bound_collections, cache);
                 if next == Predicate::True {
                     cache.insert(key, Predicate::True);
                     return Predicate::True;
@@ -2930,10 +3054,6 @@ impl<'a, 'b, 'c> ConditionalInputCollector<'a, 'b, 'c> {
         }
     }
 
-    pub(super) fn is_feasible_under_root(&self, branch: &Predicate) -> Option<Predicate> {
-        self.refine_guard(&Predicate::True, branch)
-    }
-
     pub(super) fn collect_output_node(
         &mut self,
         node: &super::OutputNode,
@@ -3212,11 +3332,6 @@ impl<'a, 'b, 'c> ConditionalInputCollector<'a, 'b, 'c> {
                 }
             }
         }
-    }
-
-    pub(super) fn collect_parts(&mut self, parts: &super::text_dag::TextParts, guard: &Predicate) {
-        let covered = self.unconditional_mask;
-        self.collect_parts_covered(parts, guard, covered);
     }
 
     fn collect_parts_covered(

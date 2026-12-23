@@ -86,10 +86,6 @@ pub(crate) enum LossSite {
     LayoutUnresolved,
     /// A layout whose local selections cannot be attributed to its documents.
     LayoutSelections,
-    /// A contained span whose layout was omitted to preserve its siblings.
-    LayoutLocalDegradation,
-    /// An earlier mapping pair whose placement an omitted span may overwrite.
-    LayoutLocalOverwrite,
     /// Rendered text past the output bound became unknown text.
     OutputBound,
     /// The heap widened an object past an allocation bound.
@@ -638,8 +634,6 @@ impl fmt::Display for LossSite {
             | Self::LayoutUnreadable
             | Self::LayoutUnresolved
             | Self::LayoutSelections
-            | Self::LayoutLocalDegradation
-            | Self::LayoutLocalOverwrite
             | Self::OutputBound
             | Self::HeapBound
             | Self::UnpreservedScalar => write!(formatter, "{self:?}"),

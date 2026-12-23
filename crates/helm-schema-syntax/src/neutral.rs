@@ -27,6 +27,7 @@ pub struct ManifestChunk<'a> {
 #[must_use]
 pub fn neutral(owned: &YamlOwnership, span: Span, repeatable: bool) -> bool {
     let text = &owned.skeleton.text;
+    let span = normalize_shifted_span(text, span, repeatable);
     let Span { start: a, end: b } = span;
     if a > b || b > text.len() {
         return false;
@@ -34,29 +35,14 @@ pub fn neutral(owned: &YamlOwnership, span: Span, repeatable: bool) -> bool {
     if a == b {
         return true;
     }
-    if !text_is_safe_for_neutral(text) {
-        return false;
-    }
-    if owned
-        .nodes
-        .iter()
-        .any(|node| node.kind == YamlNodeKind::DocumentEnd)
+    if !text_is_safe_for_neutral(text)
+        || owned
+            .nodes
+            .iter()
+            .any(|node| node.kind == YamlNodeKind::DocumentEnd)
+        || has_trailing_unparsed_content(owned)
+        || !has_whole_line_bounds(text, span, repeatable)
     {
-        return false;
-    }
-    // Reject chunks where go-yaml closed the first document before EOF (for example a root
-    // collection at column > 0 followed by a line at a smaller column), because unparsed trailing
-    // content can interact with removal or duplication (caught by Law R fuzzing).
-    if let Some(doc) = owned.nodes.first()
-        && let Some(trailing) = text.get(doc.span.end..)
-        && trailing.lines().any(|line| {
-            let trimmed = line.trim();
-            !trimmed.is_empty() && !trimmed.starts_with('#')
-        })
-    {
-        return false;
-    }
-    if !has_whole_line_bounds(text, span, repeatable) {
         return false;
     }
     let Some(slice) = text.get(a..b) else {
@@ -74,13 +60,6 @@ pub fn neutral(owned: &YamlOwnership, span: Span, repeatable: bool) -> bool {
     let bytes = text.as_bytes();
     let at_lf_both = bytes.get(a) == Some(&b'\n') && bytes.get(b) == Some(&b'\n');
     let effective_b = if at_lf_both { b + 1 } else { b };
-    let no_non_comment_after_b = !owned
-        .nodes
-        .iter()
-        .any(|node| node.span.start >= effective_b && node.kind != YamlNodeKind::Comment);
-    let ends_in_span = |node: &YamlNode| {
-        node.span.end <= effective_b || (node.span.end == text.len() && no_non_comment_after_b)
-    };
     for node in &owned.nodes {
         if node.span.start < a {
             if node.span.end <= a {
@@ -105,16 +84,30 @@ pub fn neutral(owned: &YamlOwnership, span: Span, repeatable: bool) -> bool {
                 // `Document` and implicit block collections created by the first entry inside
                 // `[a, b)` may legitimately extend past `b` to cover later siblings.
                 YamlNodeKind::Document | YamlNodeKind::Mapping | YamlNodeKind::Sequence => {}
+                // `Pair` and `Item` spans can be extended by `close_slot` over proved-irrelevant
+                // trailing trivia (blank/comment lines at EOF, or blank lines trailing an
+                // interior block scalar when `!repeatable`).
+                YamlNodeKind::Pair | YamlNodeKind::Item => {
+                    let contained = node.span.end <= effective_b
+                        || ends_with_pair_or_item_eof_trivia(owned, effective_b, node)
+                        || (!repeatable
+                            && ends_with_block_trailing_blanks(owned, a, effective_b, node));
+                    if !contained {
+                        return false;
+                    }
+                }
+                // Scalars, block scalars, flow collections, comments, and document-end tokens
+                // must end strictly inside `[a, effective_b]`: any bytes after `effective_b`
+                // belong to the node's own syntax (for example an unclosed quote, flow bracket,
+                // multiline plain scalar continuation, or block scalar body).
                 YamlNodeKind::DocumentEnd
-                | YamlNodeKind::Pair
-                | YamlNodeKind::Item
                 | YamlNodeKind::FlowMapping
                 | YamlNodeKind::FlowPair
                 | YamlNodeKind::FlowSequence
                 | YamlNodeKind::Scalar(_)
                 | YamlNodeKind::BlockScalar
                 | YamlNodeKind::Comment => {
-                    if !ends_in_span(node) {
+                    if node.span.end > effective_b {
                         return false;
                     }
                 }
@@ -132,6 +125,7 @@ pub fn neutral(owned: &YamlOwnership, span: Span, repeatable: bool) -> bool {
 /// arbitrary interleavings (`B2 + B1`) cannot reparent one body under another.
 #[must_use]
 pub fn neutral_group_parent(owned: &YamlOwnership, span: Span) -> Option<usize> {
+    let span = normalize_shifted_span(&owned.skeleton.text, span, true);
     let entries = top_level_entries(owned, span);
     let first = entries.first().copied()?;
     let first_node = owned.nodes.get(first)?;
@@ -167,6 +161,7 @@ pub fn neutral_manifest(
     span: Span,
     repeatable: bool,
 ) -> bool {
+    let span = normalize_shifted_span(text, span, repeatable);
     let Span { start: a, end: b } = span;
     if a > b || b > text.len() {
         return false;
@@ -187,6 +182,177 @@ pub fn neutral_manifest(
     neutral_multi_chunk_manifest(text, chunks, span, slice, repeatable)
 }
 
+/// Splits `text` using Helm 4.2.3's exact `SplitManifests` separator grammar:
+/// `(?:^|[ \t\r\n\x0c]*\n)---[ \t\r\n\x0c]*` over `text.trim_start_matches(char::is_whitespace)`.
+#[must_use]
+pub fn split_manifest_ranges(text: &str) -> Vec<Span> {
+    let mut ranges = Vec::new();
+    let mut start = 0_usize;
+    let trimmed = text.trim_start_matches(char::is_whitespace);
+    let trim = text.len() - trimmed.len();
+    let bytes = trimmed.as_bytes();
+    let mut cursor = 0_usize;
+    if bytes.starts_with(b"---") {
+        let mut end = 3_usize;
+        while bytes
+            .get(end)
+            .is_some_and(|&byte| is_ascii_yaml_space(byte))
+        {
+            end += 1;
+        }
+        ranges.push(Span::new(start, trim));
+        start = trim + end;
+        cursor = end;
+    }
+    while cursor < bytes.len() {
+        let Some(rel) = trimmed.get(cursor..).and_then(|rest| rest.find("\n---")) else {
+            break;
+        };
+        let nl = cursor + rel;
+        let mut sep_start = nl;
+        while sep_start > cursor
+            && bytes
+                .get(sep_start - 1)
+                .is_some_and(|&byte| is_ascii_yaml_space(byte))
+        {
+            sep_start -= 1;
+        }
+        let mut sep_end = nl + 4;
+        while bytes
+            .get(sep_end)
+            .is_some_and(|&byte| is_ascii_yaml_space(byte))
+        {
+            sep_end += 1;
+        }
+        ranges.push(Span::new(start, trim + sep_start));
+        start = trim + sep_end;
+        cursor = sep_end;
+    }
+    ranges.push(Span::new(start, text.len()));
+    ranges
+}
+
+#[derive(Clone, Copy)]
+enum ChunkTrailingMode {
+    /// No block scalars in chunk: trailing ASCII space/tab/newline differences do not affect YAML.
+    NoBlocks,
+    /// Block scalars present, none with `Chomping::Keep`: trailing newline count does not affect YAML.
+    NonKeepBlocks,
+    /// `Chomping::Keep` block scalar or unparsed chunk: require exact byte-for-byte equality.
+    Exact,
+}
+
+fn non_empty_chunk_slices(text: &str) -> Vec<(Span, usize, &str)> {
+    split_manifest_ranges(text)
+        .into_iter()
+        .filter_map(|scope| {
+            let trimmed = text
+                .get(scope.start..scope.end)?
+                .trim_start_matches(char::is_whitespace);
+            (!trimmed.is_empty()).then_some((scope, scope.end - trimmed.len(), trimmed))
+        })
+        .collect()
+}
+
+fn chunk_trailing_mode(chunks: &[ManifestChunk<'_>], offset: usize) -> ChunkTrailingMode {
+    let Some(chunk) = chunks.iter().find(|chunk| chunk.offset == offset) else {
+        return ChunkTrailingMode::Exact;
+    };
+    if chunk.ownership.blocks.is_empty() {
+        ChunkTrailingMode::NoBlocks
+    } else if chunk
+        .ownership
+        .blocks
+        .iter()
+        .any(|block| block.header.chomping == Chomping::Keep)
+    {
+        ChunkTrailingMode::Exact
+    } else {
+        ChunkTrailingMode::NonKeepBlocks
+    }
+}
+
+fn chunk_slice_matches(expected: &str, actual: &str, mode: ChunkTrailingMode) -> bool {
+    if expected == actual {
+        return true;
+    }
+    match mode {
+        ChunkTrailingMode::Exact => false,
+        ChunkTrailingMode::NonKeepBlocks => {
+            expected.trim_end_matches('\n') == actual.trim_end_matches('\n')
+        }
+        ChunkTrailingMode::NoBlocks => {
+            expected.trim_end_matches([' ', '\t', '\n'])
+                == actual.trim_end_matches([' ', '\t', '\n'])
+        }
+    }
+}
+
+fn manifest_chunks_match(expected: &[(&str, ChunkTrailingMode)], actual: &[&str]) -> bool {
+    expected.len() == actual.len()
+        && expected
+            .iter()
+            .zip(actual)
+            .all(|(&(exp, mode), &act)| chunk_slice_matches(exp, act, mode))
+}
+
+fn render_manifest_without(text: &str, a: usize, b: usize) -> Option<String> {
+    let prefix = text.get(..a)?;
+    let suffix = text.get(b..)?;
+    let mut out = String::with_capacity(prefix.len() + suffix.len());
+    out.push_str(prefix);
+    out.push_str(suffix);
+    Some(out)
+}
+
+fn render_manifest_doubled(text: &str, a: usize, b: usize) -> Option<String> {
+    let prefix = text.get(..a)?;
+    let mid = text.get(a..b)?;
+    let suffix = text.get(b..)?;
+    let mut out = String::with_capacity(prefix.len() + mid.len() * 2 + suffix.len());
+    out.push_str(prefix);
+    out.push_str(mid);
+    out.push_str(mid);
+    out.push_str(suffix);
+    Some(out)
+}
+
+fn verify_unchanged_manifest_split(
+    text: &str,
+    chunks: &[ManifestChunk<'_>],
+    span: Span,
+    repeatable: bool,
+) -> bool {
+    let base_slices = non_empty_chunk_slices(text);
+    let expected: Vec<(&str, ChunkTrailingMode)> = base_slices
+        .iter()
+        .map(|&(_, offset, slice)| (slice, chunk_trailing_mode(chunks, offset)))
+        .collect();
+    let Some(text_0) = render_manifest_without(text, span.start, span.end) else {
+        return false;
+    };
+    let actual_0: Vec<&str> = non_empty_chunk_slices(&text_0)
+        .into_iter()
+        .map(|(_, _, slice)| slice)
+        .collect();
+    if !manifest_chunks_match(&expected, &actual_0) {
+        return false;
+    }
+    if repeatable {
+        let Some(text_2) = render_manifest_doubled(text, span.start, span.end) else {
+            return false;
+        };
+        let actual_2: Vec<&str> = non_empty_chunk_slices(&text_2)
+            .into_iter()
+            .map(|(_, _, slice)| slice)
+            .collect();
+        if !manifest_chunks_match(&expected, &actual_2) {
+            return false;
+        }
+    }
+    true
+}
+
 fn neutral_single_chunk_manifest(
     text: &str,
     chunks: &[ManifestChunk<'_>],
@@ -199,42 +365,124 @@ fn neutral_single_chunk_manifest(
         .filter(|chunk| chunk.scope.start < b && a < chunk.scope.end)
         .collect();
     let Some(&chunk) = overlapping.first() else {
-        // Outside every parsed chunk: neutral only if purely ASCII YAML whitespace.
+        // Outside every parsed chunk: neutral only if purely ASCII YAML whitespace and
+        // `SplitManifests` yields identical chunks across 0 (and 2) copies.
         return text
             .get(a..b)
-            .is_some_and(|slice| slice.bytes().all(is_ascii_yaml_space));
+            .is_some_and(|slice| slice.bytes().all(is_ascii_yaml_space))
+            && verify_unchanged_manifest_split(text, chunks, span, repeatable);
     };
     if overlapping.len() > 1 || a < chunk.scope.start || b > chunk.scope.end {
         return false;
     }
     if b <= chunk.offset {
         // Whitespace strictly before the chunk's first non-whitespace byte: neutral only if
-        // `chunk.offset` is at column 0 (otherwise repeating can shift copy 2) or `!repeatable`.
+        // `SplitManifests` yields identical chunks across 0 (and 2) copies.
         return text
             .get(a..b)
             .is_some_and(|slice| slice.bytes().all(is_ascii_yaml_space))
-            && (!repeatable || byte_column(text, chunk.offset) == 0);
+            && (!repeatable || byte_column(text, chunk.offset) == 0)
+            && verify_unchanged_manifest_split(text, chunks, span, repeatable);
     }
-    if a <= chunk.offset {
-        // Removing `[a, b)` deletes the beginning of this chunk. If any non-whitespace remains
-        // in this chunk after `b`, `SplitManifests` will trim leading horizontal spaces before
-        // it, shifting its column if `col > 0`.
-        if let Some(next_rel) = text
-            .get(b..chunk.scope.end)
-            .and_then(|rest| rest.find(|ch: char| !ch.is_whitespace()))
-            && byte_column(text, b + next_rel) > 0
-        {
-            return false;
-        }
-        // If this chunk started at `col > 0` and is repeatable, copy 2's leading spaces would
-        // not be trimmed while copy 1's were.
-        if repeatable && byte_column(text, chunk.offset) > 0 {
-            return false;
-        }
-    }
+    let content_end = trimmed_end(text, chunk.offset, chunk.scope.end);
     let local_a = a.saturating_sub(chunk.offset);
-    let local_b = b.saturating_sub(chunk.offset);
+    let mut local_b = b.saturating_sub(chunk.offset);
+    if a < chunk.offset
+        && b >= chunk.offset
+        && text.as_bytes().get(a) == Some(&b'\n')
+        && text.as_bytes().get(b) == Some(&b'\n')
+        && (!repeatable || text.get(a..chunk.offset) == Some("\n"))
+    {
+        local_b = (local_b + 1).min(chunk.ownership.skeleton.text.len());
+    }
+    // Whenever `span` touches the chunk's leading or trailing content boundary, verify against
+    // Helm's actual `SplitManifests` splitter that 0-copy (and 2-copy) produce the exact same
+    // neighboring chunks and the exact reduced local edit on this chunk.
+    if (a <= chunk.offset || b >= content_end)
+        && !verify_single_chunk_manifest_split(
+            text,
+            chunks,
+            chunk,
+            span,
+            Span::new(local_a, local_b),
+            content_end,
+            repeatable,
+        )
+    {
+        return false;
+    }
     neutral(chunk.ownership, Span::new(local_a, local_b), repeatable)
+}
+
+fn verify_single_chunk_manifest_split(
+    text: &str,
+    chunks: &[ManifestChunk<'_>],
+    chunk: &ManifestChunk<'_>,
+    span: Span,
+    local: Span,
+    content_end: usize,
+    repeatable: bool,
+) -> bool {
+    let base_slices = non_empty_chunk_slices(text);
+    let Some(target_idx) = base_slices
+        .iter()
+        .position(|&(_, offset, _)| offset == chunk.offset)
+    else {
+        return false;
+    };
+    let chunk_text = &chunk.ownership.skeleton.text;
+    let target_mode = chunk_trailing_mode(chunks, chunk.offset);
+    let whole_deleted = span.start <= chunk.offset && span.end >= content_end;
+    let chunk_0 = (!whole_deleted)
+        .then(|| render_manifest_without(chunk_text, local.start, local.end))
+        .flatten();
+    if !whole_deleted && chunk_0.is_none() {
+        return false;
+    }
+    let mut expected_0: Vec<(&str, ChunkTrailingMode)> = Vec::with_capacity(base_slices.len());
+    for (idx, &(_, offset, slice)) in base_slices.iter().enumerate() {
+        if idx == target_idx {
+            if let Some(ref edited) = chunk_0 {
+                expected_0.push((edited.as_str(), target_mode));
+            }
+        } else {
+            expected_0.push((slice, chunk_trailing_mode(chunks, offset)));
+        }
+    }
+    let Some(text_0) = render_manifest_without(text, span.start, span.end) else {
+        return false;
+    };
+    let actual_0: Vec<&str> = non_empty_chunk_slices(&text_0)
+        .into_iter()
+        .map(|(_, _, slice)| slice)
+        .collect();
+    if !manifest_chunks_match(&expected_0, &actual_0) {
+        return false;
+    }
+    if repeatable {
+        let Some(chunk_2) = render_manifest_doubled(chunk_text, local.start, local.end) else {
+            return false;
+        };
+        let mut expected_2: Vec<(&str, ChunkTrailingMode)> = Vec::with_capacity(base_slices.len());
+        for (idx, &(_, offset, slice)) in base_slices.iter().enumerate() {
+            if idx == target_idx {
+                expected_2.push((chunk_2.as_str(), target_mode));
+            } else {
+                expected_2.push((slice, chunk_trailing_mode(chunks, offset)));
+            }
+        }
+        let Some(text_2) = render_manifest_doubled(text, span.start, span.end) else {
+            return false;
+        };
+        let actual_2: Vec<&str> = non_empty_chunk_slices(&text_2)
+            .into_iter()
+            .map(|(_, _, slice)| slice)
+            .collect();
+        if !manifest_chunks_match(&expected_2, &actual_2) {
+            return false;
+        }
+    }
+    true
 }
 
 fn neutral_multi_chunk_manifest(
@@ -255,7 +503,8 @@ fn neutral_multi_chunk_manifest(
             return false;
         }
     }
-    // Every chunk must lie strictly outside `[a, b)` or completely inside `[a, b)` (by content).
+    // Every parsed chunk must lie strictly outside `[a, b)` or completely inside `[a, b)` and
+    // any chunk inside `[a, b)` must not contain a `...` document-end marker.
     for chunk in chunks {
         let content_end = trimmed_end(text, chunk.offset, chunk.scope.end);
         let starts_before = chunk.offset < a;
@@ -274,43 +523,74 @@ fn neutral_multi_chunk_manifest(
             return false;
         }
     }
-    // Check 0-copy merge hazard: if non-whitespace content exists both before `a` and after `b`,
-    // there must be an outside separator between them so removing `[a, b)` does not merge chunks.
-    let before_has_content = text
-        .get(..a)
-        .is_some_and(|prefix| prefix.lines().any(is_non_separator_content_line));
-    let after_has_content = text
-        .get(b..)
-        .is_some_and(|suffix| suffix.lines().any(is_non_separator_content_line));
-    if before_has_content && after_has_content {
-        let sep_after_last_before = text
-            .get(..a)
-            .and_then(|prefix| prefix.lines().rev().find(|line| !line.trim().is_empty()))
-            .is_some_and(|line| line.starts_with("---"));
-        let sep_before_first_after = text
-            .get(b..)
-            .and_then(|suffix| suffix.lines().find(|line| !line.trim().is_empty()))
-            .is_some_and(|line| line.starts_with("---"));
-        if !sep_after_last_before && !sep_before_first_after {
+    // Partition ALL non-empty `SplitManifests` slices (including comment-only chunks) into
+    // strictly before, strictly inside, and strictly after `[a, b)`.
+    let base_slices = non_empty_chunk_slices(text);
+    let mut before: Vec<(&str, ChunkTrailingMode)> = Vec::new();
+    let mut inside: Vec<(&str, ChunkTrailingMode)> = Vec::new();
+    let mut after: Vec<(&str, ChunkTrailingMode)> = Vec::new();
+    for (scope, offset, chunk_slice) in base_slices {
+        let content_end = trimmed_end(text, offset, scope.end);
+        let mode = chunk_trailing_mode(chunks, offset);
+        if content_end <= a {
+            before.push((chunk_slice, mode));
+        } else if a <= offset && content_end <= b {
+            inside.push((chunk_slice, mode));
+        } else if offset >= b {
+            after.push((chunk_slice, mode));
+        } else {
             return false;
         }
     }
-    // Check 2-copy merge hazard when repeatable: `span + span` must separate copy 1 and copy 2.
+    // Verify 0-copy chunking against Helm's actual `SplitManifests` splitter.
+    let Some(text_0) = render_manifest_without(text, a, b) else {
+        return false;
+    };
+    let mut expected_0 = Vec::with_capacity(before.len() + after.len());
+    expected_0.extend_from_slice(&before);
+    expected_0.extend_from_slice(&after);
+    let actual_0: Vec<&str> = non_empty_chunk_slices(&text_0)
+        .into_iter()
+        .map(|(_, _, s)| s)
+        .collect();
+    if !manifest_chunks_match(&expected_0, &actual_0) {
+        return false;
+    }
+    // Verify 2-copy chunking when repeatable.
     if repeatable {
-        let starts_with_sep = slice
-            .lines()
-            .find(|line| !line.trim().is_empty())
-            .is_some_and(|line| line.starts_with("---"));
-        let ends_with_sep = slice
-            .lines()
-            .rev()
-            .find(|line| !line.trim().is_empty())
-            .is_some_and(|line| line.starts_with("---"));
-        if !starts_with_sep && !ends_with_sep {
+        let Some(text_2) = render_manifest_doubled(text, a, b) else {
+            return false;
+        };
+        let mut expected_2 = Vec::with_capacity(before.len() + inside.len() * 2 + after.len());
+        expected_2.extend_from_slice(&before);
+        expected_2.extend_from_slice(&inside);
+        expected_2.extend_from_slice(&inside);
+        expected_2.extend_from_slice(&after);
+        let actual_2: Vec<&str> = non_empty_chunk_slices(&text_2)
+            .into_iter()
+            .map(|(_, _, s)| s)
+            .collect();
+        if !manifest_chunks_match(&expected_2, &actual_2) {
             return false;
         }
     }
     true
+}
+
+/// Rejects chunks where go-yaml closed the first document before EOF (for example a root
+/// collection at column > 0 followed by a line at a smaller column), because unparsed trailing
+/// content can interact with removal or duplication (caught by Law R fuzzing).
+fn has_trailing_unparsed_content(owned: &YamlOwnership) -> bool {
+    owned
+        .nodes
+        .first()
+        .and_then(|doc| owned.skeleton.text.get(doc.span.end..))
+        .is_some_and(|trailing| {
+            trailing.lines().any(|line| {
+                let trimmed = line.trim();
+                !trimmed.is_empty() && !trimmed.starts_with('#')
+            })
+        })
 }
 
 fn text_is_safe_for_neutral(text: &str) -> bool {
@@ -324,6 +604,115 @@ fn text_is_safe_for_neutral(text: &str) -> bool {
         }
     }
     !text.lines().any(|line| line.starts_with('%'))
+}
+
+/// Shifts a span whose start and end both sit after the same `k > 0` leading spaces on a line
+/// back by `k` bytes (`P (X P)^n == (P X)^n P` for every copy count `n >= 0`).
+fn normalize_shifted_span(text: &str, span: Span, repeatable: bool) -> Span {
+    let Span { start: a, end: b } = span;
+    if a >= b || b > text.len() || has_whole_line_bounds(text, span, repeatable) {
+        return span;
+    }
+    let bytes = text.as_bytes();
+    if a == 0 || bytes.get(a - 1) != Some(&b' ') {
+        return span;
+    }
+    let line_start = text
+        .get(..a)
+        .and_then(|prefix| prefix.rfind('\n').map(|idx| idx + 1))
+        .unwrap_or(0);
+    let shift = a - line_start;
+    if shift == 0 || b < a + shift + 1 || bytes.get(b - shift - 1) != Some(&b'\n') {
+        return span;
+    }
+    let Some(lead) = bytes.get(line_start..a) else {
+        return span;
+    };
+    let Some(trail) = bytes.get(b - shift..b) else {
+        return span;
+    };
+    if lead.iter().all(|&byte| byte == b' ') && trail == lead {
+        Span::new(line_start, b - shift)
+    } else {
+        span
+    }
+}
+
+/// Returns whether a `Pair` or `Item` starting in `[a, effective_b)` extends to EOF solely
+/// because go-yaml's `close_slot` absorbed trailing blank and `#`-comment lines at stream end.
+fn ends_with_pair_or_item_eof_trivia(
+    owned: &YamlOwnership,
+    effective_b: usize,
+    node: &YamlNode,
+) -> bool {
+    let text = &owned.skeleton.text;
+    if !matches!(node.kind, YamlNodeKind::Pair | YamlNodeKind::Item)
+        || node.span.end != text.len()
+        || effective_b == 0
+        || node.span.end <= effective_b
+        || text.as_bytes().get(effective_b - 1) != Some(&b'\n')
+    {
+        return false;
+    }
+    let no_non_comment_after = !owned
+        .nodes
+        .iter()
+        .any(|other| other.span.start >= effective_b && other.kind != YamlNodeKind::Comment);
+    no_non_comment_after
+        && text.get(effective_b..).is_some_and(|tail| {
+            tail.lines().all(|line| {
+                let trimmed = line.trim_start_matches([' ', '\t']);
+                trimmed.is_empty() || trimmed.starts_with('#')
+            })
+        })
+}
+
+/// Returns whether a `Pair` or `Item` starting in `[a, effective_b)` extends past `effective_b`
+/// solely due to trailing blank lines owned by a block scalar inside the span (go-yaml includes
+/// following blank lines when closing the enclosing slot).
+fn ends_with_block_trailing_blanks(
+    owned: &YamlOwnership,
+    a: usize,
+    effective_b: usize,
+    node: &YamlNode,
+) -> bool {
+    if !matches!(node.kind, YamlNodeKind::Pair | YamlNodeKind::Item)
+        || effective_b == 0
+        || node.span.end <= effective_b
+    {
+        return false;
+    }
+    let text = &owned.skeleton.text;
+    if text.as_bytes().get(effective_b - 1) != Some(&b'\n') {
+        return false;
+    }
+    let Some(tail) = text.get(effective_b..node.span.end) else {
+        return false;
+    };
+    if tail.is_empty()
+        || !tail
+            .bytes()
+            .all(|byte| matches!(byte, b' ' | b'\t' | b'\n'))
+    {
+        return false;
+    }
+    let no_nodes_in_tail = !owned.nodes.iter().any(|other| {
+        effective_b <= other.span.start
+            && other.span.start < node.span.end
+            && other.kind != YamlNodeKind::Comment
+    });
+    no_nodes_in_tail
+        && owned.blocks.iter().any(|blk| {
+            owned.nodes.get(blk.node).is_some_and(|blk_node| {
+                a <= blk_node.span.start
+                    && blk_node.span.end <= effective_b
+                    && text
+                        .get(blk_node.span.end..node.span.end)
+                        .is_some_and(|gap| {
+                            gap.bytes().all(|byte| matches!(byte, b' ' | b'\t' | b'\n'))
+                        })
+            })
+        })
 }
 
 fn has_whole_line_bounds(text: &str, span: Span, repeatable: bool) -> bool {
@@ -344,10 +733,12 @@ fn block_scalar_boundary_hazard(owned: &YamlOwnership, span: Span, repeatable: b
     let Span { start: a, end: b } = span;
     let slice = text.get(a..b).unwrap_or_default();
     let content_slice = slice.strip_prefix('\n').unwrap_or(slice);
-    let span_starts_with_blank = content_slice
+    let first_line_trimmed = content_slice
         .lines()
         .next()
-        .is_some_and(|line| line.trim().is_empty());
+        .map(|line| line.trim_start_matches([' ', '\t']));
+    let span_starts_with_blank = first_line_trimmed.is_some_and(str::is_empty);
+    let span_starts_with_comment = first_line_trimmed.is_some_and(|line| line.starts_with('#'));
     let span_has_non_comment = owned.nodes.iter().any(|node| {
         a <= node.span.start && node.span.start < b && node.kind != YamlNodeKind::Comment
     });
@@ -366,8 +757,24 @@ fn block_scalar_boundary_hazard(owned: &YamlOwnership, span: Span, repeatable: b
     {
         // Any blank/comment-only span or leading blank line after a block scalar can alter
         // trailing newlines (especially `Chomping::Keep`) or fall into block content.
+        // Likewise, if removing `[a, b)` exposes a blank line or `#` comment right after
+        // `prev_node`, keep conservative so `prev_node` cannot absorb it as block content.
+        let bytes = text.as_bytes();
+        let after_b = if bytes.get(a) == Some(&b'\n') && bytes.get(b) == Some(&b'\n') {
+            b + 1
+        } else {
+            b
+        };
+        let after_starts_with_blank_or_comment = text
+            .get(after_b..)
+            .and_then(|rest| rest.lines().next())
+            .is_some_and(|line| {
+                let trimmed = line.trim_start_matches([' ', '\t']);
+                trimmed.is_empty() || trimmed.starts_with('#')
+            });
         if !span_has_non_comment
             || (block.header.chomping == Chomping::Keep && span_starts_with_blank)
+            || after_starts_with_blank_or_comment
             || content_slice.lines().any(|line| {
                 !line.is_empty() && line.bytes().all(|byte| matches!(byte, b' ' | b'\t'))
             })
@@ -376,22 +783,21 @@ fn block_scalar_boundary_hazard(owned: &YamlOwnership, span: Span, repeatable: b
         }
     }
 
-    // For repeatable spans, if the last non-comment node inside `[a, b)` is a `Chomping::Keep`
-    // block scalar and copy 2 begins with a blank line (or copy 1 ends with `\n` while copy 2
-    // starts with `\n`), duplication appends a newline to copy 1's block scalar.
+    // For repeatable spans, if the last non-comment node inside `[a, b)` is a `BlockScalar`:
+    // - an indented `#` comment at the start of copy 2 can be absorbed as block content;
+    // - for `Chomping::Keep`, a blank line at copy 2's start (or `\n`..`\n` join) appends a
+    //   trailing newline to copy 1's decoded scalar.
     let repeat_boundary_blank =
         span_starts_with_blank || (slice.starts_with('\n') && slice.ends_with('\n'));
-    if repeatable && repeat_boundary_blank {
+    if repeatable && (repeat_boundary_blank || span_starts_with_comment) {
         let last_in_span = owned.nodes.iter().enumerate().rev().find(|(_, node)| {
             a <= node.span.start && node.span.start < b && node.kind != YamlNodeKind::Comment
         });
         if let Some((last_idx, last_node)) = last_in_span
             && last_node.kind == YamlNodeKind::BlockScalar
             && let Ok(pos) = owned.blocks.binary_search_by_key(&last_idx, |blk| blk.node)
-            && owned
-                .blocks
-                .get(pos)
-                .is_some_and(|block| block.header.chomping == Chomping::Keep)
+            && let Some(block) = owned.blocks.get(pos)
+            && (span_starts_with_comment || block.header.chomping == Chomping::Keep)
         {
             return true;
         }
@@ -471,10 +877,6 @@ fn check_top_level_uniformity(owned: &YamlOwnership, span: Span, repeatable: boo
 
 fn is_ascii_yaml_space(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | 0x0c)
-}
-
-fn is_non_separator_content_line(line: &str) -> bool {
-    !line.trim().is_empty() && !line.starts_with("---")
 }
 
 fn byte_column(text: &str, offset: usize) -> usize {

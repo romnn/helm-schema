@@ -967,15 +967,9 @@ field:value/window_exits.rs:TerminalRun.tree	V	canonical runtime value/control o
 field:value/yaml.rs:Arm.condition	G	executed output selection guard	exact frozen decision projection	keep		C06a frozen-output review, 2026-10-27	
 field:value/yaml.rs:Arm.pieces	D	bounded executed text projection	temporary frozen output pieces; no syntax execution	keep		C06a frozen-output review, 2026-10-27	
 field:value/yaml.rs:BufferContext.graph	K	frozen buffer transfer key	graph identity, lexical state and the complete ordered edit sequence key the transfer	keep		text transfer composition audit, 2026-11-02	""
-field:value/yaml.rs:CachedSpelling.result	K	bounded frozen syntax transfer memo	heap, value and requested shape key; replay retains original proof-work charge	keep		C06b5 placement and query performance audit, 2026-10-30	
-field:value/yaml.rs:CapturedLayout.graph	D	retained captured-text input to placement	shared frozen capture graph is projected without helper re-execution	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
-field:value/yaml.rs:CompletedLayout.context	D	completed placement context	carry the completed spelling alongside its already-parsed owner into sealing	keep		C06b5 placement and query performance audit, 2026-10-30	
-field:value/yaml.rs:CompletedLayout.documents	R	completed syntax ownership	same document ownership extracted for completion is consumed once by sealing	keep		C06b5 placement and query performance audit, 2026-10-30	
 field:value/yaml.rs:ConstantArm.value	D	exact decoded value of a constant payload arm	serialization site rules judge it beside input-backed arms	keep		abortfa D1 placement abort export, 2026-11-19	
-field:value/yaml.rs:ContributionHost.destination	K	cached structural host result	complete skeleton and contribution kind/indentation key syntax only; occurrence guards remain outside the cache	keep		C06b P+Q placement profiling audit, 2026-10-30	
 field:value/yaml.rs:DocumentLayout.boundaries	D	lexical continuation proof at structural boundaries	shared ownership queries use positive prefix coverage	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:DocumentLayout.condition	D	chunk-local output selection	root execution guard plus choices affecting this manifest	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
-field:value/yaml.rs:DocumentLayout.local_unknowns	D	document-local spans with unproved internal YAML placement	mapping survivor queries account for possible overwrites within each span's scope	keep		R3b layout locality handoff	
 field:value/yaml.rs:DocumentLayout.node_index	K	lazy adjacency and key facts shared by every placed-owner consumer	bounded syntax ownership memo; resource and contract projection borrow the same derived facts	keep		C06b5 canonical owner index, 2026-10-30	
 field:value/yaml.rs:DocumentLayout.selections	O	local executed block guards	sealed output ownership	keep		C06b guarded placement and serialization transfer audit, 2026-10-29	
 field:value/yaml.rs:DocumentLayout.serializations	D	sealed serializer occurrences	PlacedDocument serialization owner	keep		C06b placement construction audit, 2026-10-30	
@@ -987,7 +981,6 @@ field:value/yaml.rs:Judged.preserved	D	proved continuation coverage per payload 
 field:value/yaml.rs:Layout.condition	D	guarded executed ownership alternative	frozen selection predicates accompany the projected skeleton	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:Layout.documents	D	shared structural ownership and lexical context	Helm split chunks project only each decoder first document	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:Layout.invalid	D	proven YAML-invalid execution subset	compositional lexical transfers over frozen output graph nodes	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
-field:value/yaml.rs:Layout.local_unknown	D	combined coverage of omitted layout spans	YAML invalidity queries retain these executions as possible survivors	keep		R3b layout locality handoff	
 field:value/yaml.rs:Layout.terms	D	graph-node references underlying ownership segments	frozen values and occurrence provenance remain in the original graph	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LayoutBuilder.layouts	D	per-call shared ownership construction result	bounded projection of completed output; no expression execution	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LayoutBuilder.lexical	K	per-sealing lexical transfer memo	cache keys include immutable graph node and incoming lexical context	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
@@ -998,11 +991,6 @@ field:value/yaml.rs:LayoutBuilder.syntax	K	borrowed per-file syntax context cach
 field:value/yaml.rs:LayoutBuilder.terms	D	temporary graph references for the skeleton under construction	ownership segment indices retain frozen text node provenance	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LayoutBuilder.unknown	D	unclassified execution coverage during placement	bounds and unsupported context retain possible survivors	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LayoutContext.condition	D	guarded structural-context coverage	frozen selection predicates accompany shared graph terms	keep		C06a shared structural contexts and lowering deletion audit, 2026-10-27	
-field:value/yaml.rs:LayoutContext.local_unknowns	D	guarded offsets and minimum columns of omitted spans	layout composition remaps offsets before sealing each document	keep		R3b layout locality handoff	
-field:value/yaml.rs:LayoutContexts.known	D	bounded distinct structural contexts	equivalent ownership contexts share parsing	keep		C06a shared structural contexts and lowering deletion audit, 2026-10-27	
-field:value/yaml.rs:LayoutContexts.unknown	D	unclassified continuation coverage	unsupported or exhausted contexts remain feasible survivors	keep		C06a shared structural contexts and lowering deletion audit, 2026-10-27	
-field:value/yaml.rs:LayoutVariant.condition	D	guarded spelling completion state	bounded continuation composition	keep		C06b placement construction audit, 2026-10-30	
-field:value/yaml.rs:LayoutVariant.serializers	D	completion cache spelling capabilities	cache keys include every serializer input	keep		C06b placement construction audit, 2026-10-30	
 field:value/yaml.rs:LexicalTransfers.buffers	K	frozen text-buffer transfer memo	immutable buffer identity and incoming lexical state key the derived result	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LexicalTransfers.input_objects	K	borrowed canonical input-object index	lexical source preimages query the original frozen value graph	keep		text transfer ownership audit, 2026-11-02	""
 field:value/yaml.rs:LexicalTransfers.input_paths	K	borrowed canonical input-object identities	arena input path provenance for frozen map remainder guards; no new identity owner	keep		C06a frozen map projection audit, 2026-10-28	
@@ -1037,22 +1025,10 @@ field:value/yaml.rs:SerializationSite.shape	D	sealed serialization class	single 
 field:value/yaml.rs:SerializationTransfer.invalid	D	proved serialization rejection	placement lexical transfer	keep		C06b placement construction audit, 2026-10-30	
 field:value/yaml.rs:SerializationTransfer.preserved	D	proved continuation coverage	placement lexical transfer	keep		C06b placement construction audit, 2026-10-30	
 field:value/yaml.rs:SerializerSpelling.shape	D	serializer spelling shape	shape plus self-delimiting flow capability	keep		C06b placement construction audit, 2026-10-30	
-field:value/yaml.rs:SyntaxContext.documents	K	immutable syntax parse result	share ownership only; clone pristine document wrappers before adding guards or lexical boundaries	keep		C06a shared syntax context and cache-key audit, 2026-10-28	
-field:value/yaml.rs:SyntaxContext.hosts	K	bounded derived host cache	share the existing complete skeleton key; syntax-only contribution kind and indentation select the host result	keep		C06b P+Q placement profiling audit, 2026-10-30	
-field:value/yaml.rs:SyntaxContexts.contributions	K	bounded structural contribution memo	complete branch spelling keys syntax-only kind and indentation; execution guards and origins remain outside the cache	keep		C06b P+Q placement profiling audit, 2026-10-30	
 field:value/yaml.rs:SyntaxContexts.entries	K	bounded per-file ownership cache	key by complete stripped text and segment ranges, piece indices and placeholder flags	keep		C06a shared syntax context and cache-key audit, 2026-10-28	
 field:value/yaml.rs:SyntaxContexts.frozen	K	bounded frozen literal and dependency memo	heap and value identity retained within one sealed file	keep		C06b5 placement and query performance audit, 2026-10-30	
-field:value/yaml.rs:SyntaxContexts.spellings	K	bounded serializer spelling memo	complete frozen identity and shape preserve budgeted syntax transfer	keep		C06b5 placement and query performance audit, 2026-10-30	
 field:value/yaml.rs:TransformedValueContext.heap	K	frozen transformed-value transfer key	heap snapshot, value node, lexical state, ordered transforms and leading mode key the transfer	keep		textcap-4 lexical transfer memo audit, 2026-12-06	
 field:value/yaml.rs:TransformedValueContext.node	K	frozen transformed-value transfer key	heap snapshot, value node, lexical state, ordered transforms and leading mode key the transfer	keep		textcap-4 lexical transfer memo audit, 2026-12-06	
-field:value/yaml.rs:WalkScope.enclosing	R	borrowed layout contexts surrounding the current graph	contribution-host queries read the enclosing prefixes	keep		R3b layout locality handoff	
-field:value/yaml.rs:WalkScope.graph	R	borrowed frozen text graph under traversal	continuation and containment queries use the current graph's ordered parts	keep		R3b layout locality handoff	
-field:value/yaml/locality.rs:LocalUnknownSpan.condition	D	guard under which the contained span's layout is unknown	layout and mapping survivor queries preserve that coverage	keep		R3b layout locality handoff	
-field:value/yaml/spelling.rs:Spelling.condition	D	local spelling selection guard	frozen graph alternatives compose into placed lexical state	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
-field:value/yaml/spelling.rs:SpellingTransfer.shape	K	requested spelling class	syntax probe class carries no input provenance	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
-field:value/yaml/spelling.rs:SpellingTransfer.values	K	bounded frozen spelling memo	heap and value identity key graph-derived syntax spellings	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
-field:value/yaml/spelling.rs:Spellings.known	D	proved serializer spelling classes	syntax-only transfer over the frozen text graph	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
-field:value/yaml/spelling.rs:Spellings.unknown	D	unproved spelling coverage	budget exhaustion or unsupported transfer leaves coverage open	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
 field:value_path_context/mod.rs:RangeSubject.influence_paths	F	range alternatives carrier	V iterable + member identity	R3b		rework2	
 field:value_path_context/mod.rs:RangeSubject.input_identity	F	range alternatives carrier	V iterable + member identity	R3b		rework2	
 field:value_path_context/mod.rs:RangeSubject.member_identity	F	range alternatives carrier	V iterable + member identity	R3b		rework2	
@@ -1413,8 +1389,6 @@ variant:value/validity.rs:AppendValidity::Unsatisfiable	G	updated shared-global 
 variant:value/validity.rs:AppendValidity::WidenValues	G	updated shared-global validity heads when widening subchart values without a defaults-false subchart atom	transient return of append_validity_if_satisfiable	keep		review-fix-1, 2026-12-07	
 variant:value/validity.rs:SharedGlobalRead::Guarded	G	container-type guard under which a depth 1..=3 global read observes shared nested global maps	transient classification of shared-global reads	keep		review-fix-2, 2026-12-07	
 variant:value/window_exits.rs:WindowSlot::Terminal	R	representation of WindowSlot::Terminal	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
-variant:value/yaml.rs:CachedDocuments::Parsed	K	cached parsed manifest chunks for one syntax skeleton	derived syntax-only chunk parse cache	keep		p4 syntax chunk cache	
-variant:value/yaml.rs:Enclosing::Layer	R	borrowed prefix contexts and link to the outer scope	nested walks resolve contribution hosts from their enclosing prefixes	keep		R3b layout locality handoff	
 variant:value/yaml.rs:Pending::Node	D	frozen graph traversal continuation	bounded shared-output ownership worklist	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 variant:value/yaml.rs:Piece::Hole	D	hole of a placed scalar in output order	derived ownership view over the sealed placement	R3b		R3b step 7a2 placement interface, 2026-11-17	
 variant:value/yaml.rs:Piece::Input	D	raw string preimage identity	projection of a frozen values identity, constrained to supported text	keep		C06a frozen-output review, 2026-10-27	
@@ -1437,7 +1411,6 @@ field:value/decode_yaml.rs:LayoutDecoder.unknown	D	borrowed unresolved placement
 field:value/yaml.rs:DecodeLayout.condition	D	borrowed layout activation predicate for fromYaml decode	derived read-only view over sealed OutputPlacement layout	keep		textcap-3	""
 field:value/yaml.rs:DecodeLayout.documents	D	placed YAML documents belonging to one decoded layout	derived read-only view over sealed OutputPlacement layout	keep		textcap-3	""
 field:value/yaml.rs:DecodeLayout.invalid	D	borrowed layout invalidation predicate for fromYaml decode	derived read-only view over sealed OutputPlacement layout	keep		textcap-3	""
-field:value/yaml.rs:DecodeLayout.local_unknown	D	borrowed layout local-unknown predicate for fromYaml decode	derived read-only view over sealed OutputPlacement layout	keep		textcap-3	""
 field:value/guard.rs:DecisionStore.choice_local	D	reusable per-query scratch memo map cleared on choice_with_work return	transient scratch backing allocation; holds no handles across calls	keep		P10 CPU lane	""
 alias:value/loops.rs:CombinedLoopActionFree	D	converged loop action-free and YAML-escape summary tuple	derived view over canonical ValueOperation::LoopActionFree	keep		rec5-1	""
 alias:value/loops.rs:LoopActionSummary	D	borrowed converged loop action-free summary tuple	derived view over canonical ValueOperation::LoopActionFree	keep		rec5-1	""
@@ -1501,4 +1474,46 @@ variant:value/layers.rs:PlainMap::Input	D	operation-local view of a merge source
 field:value/layers.rs:LayeredTruthWalk.memo	D	operation-local memo of recursive layered map truth bounds by snapshot and object id	transient dedupe inside one State::layered_truth query	keep		merge-facts r3, 2026-12-18	
 field:value/yaml.rs:UntemplatedQuery.inputs	K	borrowed canonical input-object index	untemplated serializer containment query borrows the arena index	keep		layout-s3	""
 field:value/yaml.rs:SerializationSiteContext.selections	K	borrowed active layout selections during serialization transfer	ephemeral call-site context over owned layout selections	keep		layout-s3	""
-field:value/yaml.rs:SerializationSiteContext.zero_width_guards	K	borrowed zero-width guard map during serialization transfer	ephemeral call-site context over owned zero-width hole guards	keep		layout-s3	""
+field:value/yaml.rs:SerializationSiteContext.doc_bound_ranges	K	borrowed document-level bound range paths during serialization transfer	ephemeral call-site context scoping unbound EachMember under-approximation	keep		layout-s1	""
+variant:value/yaml.rs:EmittedPiece::Frozen	V	borrowed frozen value piece in an exact emitted text alternative	transient view over placed output terms for header-name recovery	keep		layout-s1	""
+field:value/yaml.rs:SerializationSite.mapping_continuation	D	guard under which an indentless block sequence item can close into a sibling mapping pair	sealed occurrence transfer	keep		layout-s1	""
+field:value/yaml.rs:PlacedSerialization.mapping_continuation	D	borrowed guard under which an indentless sequence item can close into a sibling mapping pair	sealed occurrence transfer view	keep		layout-s1	""
+field:resource_identity.rs:MultiHole.value	V	borrowed frozen value paired with its literal suffix during multi-hole header assembly	transient helper inside named_values_for_multi_holes	keep		layout-s1	""
+field:value/yaml.rs:ParsedDocuments.chunks	K	cached parsed manifest chunks and go-yaml parse error lines	syntax-only chunk parse cache; guards stay outside	keep		layout-s1	""
+field:value/yaml/spelling.rs:DetectCache.buffers	D	memoized serializer detections per text buffer and trailing-newline flag	ephemeral deduplication map dropped after detect_serializer	keep		layout-s1	""
+field:value/yaml/spelling.rs:DetectCache.values	D	memoized serializer detections per value node and trailing-newline flag	ephemeral deduplication map dropped after detect_serializer	keep		layout-s1	""
+field:value/yaml/spelling.rs:DetectedSerializer.unknown_guard	G	over-approximation of inputs taking a non-serializer arm of a partial ValueNode::Select	transient envelope guard partitioned into OutputPlacement.unknown when outside a BlockScalar	keep		layout-s1	""
+field:value/yaml/spelling.rs:DetectedSerializer.prefix_safe_guard	G	sufficient guard under which folded non-serializer arms cannot emit unindented YAML line breaks or tpl actions	transient envelope guard scoping partial-serializer unknown coverage to the slot suffix when nested under a literal pair	keep		layout-s1	""
+field:value/yaml/superpose.rs:CaptureUnwrap.graph	D	unwrapped captured text buffer inlined during superposition	shared frozen capture graph projected without helper re-execution	keep		layout-s1	""
+field:value/yaml/superpose.rs:CertifiedLayout.context	D	certified superposed skeleton, terms, and selections ready for sealing	boxed return payload of StructuralOutcome::Certified	keep		layout-s1	""
+field:value/yaml/superpose.rs:CertifiedLayout.documents	R	parsed manifest chunks of a certified superposed skeleton	boxed return payload of StructuralOutcome::Certified	keep		layout-s1	""
+field:value/yaml/superpose.rs:CertifiedLayout.partial_unknown	G	union of whole-document non-serializer-arm guards across partial serializers	boxed return payload partitioned into layout condition before sealing	keep		layout-s1	""
+field:value/yaml/superpose.rs:CertifiedLayout.all_unknown	G	union of all non-serializer-arm guards across partial serializers	boxed return payload partitioned into OutputPlacement.unknown before sealing	keep		layout-s1	""
+field:value/yaml/superpose.rs:CertifiedLayout.suffix_guards	G	slot-suffix selection guards for partial serializers nested under literal block-mapping pairs	transient per-slot suffix guards pushed as local SelectedSpans before sealing	keep		layout-s1	""
+field:value/yaml/superpose.rs:ExpandedSelect.decision	D	frozen decision of a structural value select expanded in superpose	transient expansion of ValueNode::Select into layout arms	keep		layout-s1	""
+field:value/yaml/superpose.rs:ExpandedSelect.no	D	false-arm text buffer of an expanded structural value select	transient expansion of ValueNode::Select into layout arms	keep		layout-s1	""
+field:value/yaml/superpose.rs:ExpandedSelect.yes	D	true-arm text buffer of an expanded structural value select	transient expansion of ValueNode::Select into layout arms	keep		layout-s1	""
+field:value/yaml/superpose.rs:Frame.ambient	G	borrowed ambient reachability guard threaded through superpose recursion	ephemeral call-frame bundle for SuperposeWalker	keep		layout-s1	""
+field:value/yaml/superpose.rs:InlineCheck.buffers	D	visited text buffers for linear-time inline-scalar DAG check	ephemeral deduplication set dropped immediately after check	keep		layout-s1	""
+field:value/yaml/superpose.rs:InlineCheck.values	D	visited value nodes for linear-time inline-scalar DAG check	ephemeral deduplication set dropped immediately after check	keep		layout-s1	""
+field:value/yaml/superpose.rs:InlineSelect.decision	D	frozen decision of a collapsed single-line inline select	transient certification record for post-parse LexicalState check	keep		layout-s1	""
+field:value/yaml/superpose.rs:InlineSelect.no	D	false-arm text buffer of an expanded single-line inline select	transient certification record for post-parse LexicalState check	keep		layout-s1	""
+field:value/yaml/superpose.rs:InlineSelect.yes	D	true-arm text buffer of a collapsed single-line inline select	transient certification record for post-parse LexicalState check	keep		layout-s1	""
+field:value/yaml/superpose.rs:LocalRegion.kind	D	region provenance (arm, repeat group, or break) inside one superposed skeleton	transient certification record dropped before sealing	keep		layout-s1	""
+field:value/yaml/superpose.rs:PayloadSlot.ambient	G	ambient reachability guard at a serializer slot site	transient slot record used to scope partial-serializer unknown coverage	keep		layout-s1	""
+field:value/yaml/superpose.rs:PayloadSlot.detected	D	detected serializer envelope and partial unknown guard for one slot	transient slot record dropped after pass-2 substitution	keep		layout-s1	""
+field:value/yaml/superpose.rs:PayloadSlot.shape	D	tree-derived serializer payload shape resolved from pass-1 YamlOwnership	syntax-only placeholder class for pass-2 parse	keep		layout-s1	""
+field:value/yaml/superpose.rs:PayloadSlot.select_guard	G	enclosing select branch guard for a serializer slot nested inside a literal pair	transient slot record keeping the slot guard on the slot range while leaving suffix_guards on the trailing span	keep		layout-s1	""
+field:value/yaml/superpose.rs:PinState.ambient	G	ambient reachability guard of one pinned layout context	bounded 32-pin structural search state	keep		layout-s1	""
+field:value/yaml/superpose.rs:PinState.pinned	D	pinned structural decisions and chosen outcomes for one superposed pass	bounded 32-pin structural search state	keep		layout-s1	""
+field:value/yaml/superpose.rs:Superposed.context	D	superposed skeleton, terms, and local selections under construction	transient superposition carrier sealed once certified	keep		layout-s1	""
+field:value/yaml/superpose.rs:Superposed.inline_selects	D	collapsed single-line selects awaiting post-parse tree certification	transient certification list dropped before sealing	keep		layout-s1	""
+field:value/yaml/superpose.rs:Superposed.local_regions	D	local arm, repeat, and break spans awaiting neutral() certification	transient certification list dropped before sealing	keep		layout-s1	""
+field:value/yaml/superpose.rs:Superposed.payload_slots	D	empty serializer slots awaiting pass-1 tree shape classification	transient slot list resolved in one pass-2 substitution	keep		layout-s1	""
+field:value/yaml/superpose.rs:SuperposeWalker.builder	D	borrowed layout builder during one superpose traversal	ephemeral walker state dropped before certification	keep		layout-s1	""
+field:value/yaml/superpose.rs:SuperposeWalker.pin_state	D	borrowed pin assignment during one superpose traversal	ephemeral walker state dropped before certification	keep		layout-s1	""
+field:value/yaml/superpose.rs:SuperposeWalker.state	D	accumulated superposed skeleton and certification metadata	ephemeral walker state returned to certify_superposed	keep		layout-s1	""
+variant:value/yaml/superpose.rs:LocalRegionKind::Arm	D	superposed branch arm holding its decision for pinning if non-neutral	transient certification record dropped before sealing	keep		layout-s1	""
+variant:value/yaml/superpose.rs:StructuralOutcome::Certified	D	certified superposed layout and parsed chunks ready for sealing	transient return of certify_superposed	keep		layout-s1	""
+variant:value/yaml/superpose.rs:StructuralOutcome::Pin	D	first structural decision to split in the 32-pin loop	transient return of certify_superposed	keep		layout-s1	""
+variant:value/yaml/superpose.rs:StructuralOutcome::Widen	X	loss site recording why an unpinnable superposed context widened	transient return of certify_superposed	keep		layout-s1	""

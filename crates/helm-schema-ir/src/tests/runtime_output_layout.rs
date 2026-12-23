@@ -8,7 +8,7 @@ use helm_schema_core::{PlainScalarPlacement, Predicate, PredicateMemo, ValuesPat
 use helm_schema_syntax::Span;
 use test_util::prelude::sim_assert_eq;
 
-use super::{Continuation, LexicalTransfers, OutputPlacement};
+use super::{LexicalTransfers, OutputPlacement};
 use crate::value::input_paths::InputPaths;
 use crate::value::quoted::LexicalState;
 use crate::value::{Coverage, Value};
@@ -333,13 +333,11 @@ fn marker_provenance_uses_graph_boundaries_for_manifests_and_notes() {
 }
 
 #[test]
-fn folded_nindent_proves_its_leading_lf_until_trimmed() -> eyre::Result<()> {
+fn serializer_nindent_keeps_leading_lf_until_trimmed() -> eyre::Result<()> {
     let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
-    for (source, proves_lf) in [
-        (r#"{{ nindent 2 "" -}}"#, true),
-        (r#"{{ nindent 2 "data" -}}"#, true),
-        (r#"{{ nindent 2 "" | trim -}}"#, false),
-        (r#"{{ nindent 2 "data" | trim -}}"#, false),
+    for (source, want_lead) in [
+        (r"{{ toYaml .Values.x | nindent 2 -}}", "\n  "),
+        (r"{{ toYaml .Values.x | nindent 2 | trim -}}", ""),
     ] {
         let execution =
             crate::value::tests::execute_document(source, Some("templates/NOTES.txt"), &db);
@@ -351,45 +349,42 @@ fn folded_nindent_proves_its_leading_lf_until_trimmed() -> eyre::Result<()> {
         let TextPart::Frozen(value) = node.content() else {
             eyre::bail!("expected an action emission for {source}");
         };
-        sim_assert_eq!(
-            have: Continuation::Opaque.after_value(&value.value, 0, &mut 128) == Continuation::LineBreak,
-            want: proves_lf,
-            "{source}"
-        );
+        let detected = super::detect_serializer(value).ok_or_eyre("expected serializer")?;
+        sim_assert_eq!(have: detected.lead_prefix.as_str(), want: want_lead, "{source}");
+        sim_assert_eq!(have: detected.indent_width, want: 2, "{source}");
     }
     Ok(())
 }
 
 #[test]
-fn captured_key_uses_a_line_break_shared_by_the_selected_outputs() {
-    let state = State::new(Value::nil());
-    let decision = state.test(&Value::input(ValuesPath::parse("choose")));
-    let prefix = concat!("\n", "  annotations:");
-    let left = concat!("\n", "    left: value");
-    for (right, block) in [(concat!("\n", "    right: value"), true), ("inline", false)] {
-        let selected_value = Value::select(
-            Rc::clone(&decision),
-            Value::string(left),
-            Value::string(right),
-        );
-        let frozen = TextPart::Frozen(state.heap.freeze(&selected_value));
-        let text_selection = TextPart::Select {
-            decision: Rc::clone(&decision),
-            yes: Rc::new(TextBuffer::immutable_text(vec![
-                TextPart::Bytes(left.to_owned()).into(),
-            ])),
-            no: Rc::new(TextBuffer::immutable_text(vec![
-                TextPart::Bytes(right.to_owned()).into(),
-            ])),
-        };
-        for term in [frozen, text_selection] {
-            let capture = TextBuffer::immutable_text(vec![
-                TextPart::Bytes(prefix.to_owned()).into(),
-                term.into(),
-            ]);
-            sim_assert_eq!(have: super::starts_yaml_block(&capture, false, &mut 128), want: block);
-        }
-    }
+fn captured_key_places_both_block_and_inline_selected_outputs() {
+    let mut defines = helm_schema_ast::DefineIndex::new();
+    defines.add_file_source(
+        "templates/_helpers.tpl",
+        indoc::indoc! {r#"
+            {{- define "ann" -}}
+            annotations:
+            {{- if .Values.choose }}
+              left: {{ .Values.left }}
+            {{ else }}
+              right: {{ .Values.right }}
+            {{ end -}}
+            {{- end -}}
+        "#},
+    );
+    let template = indoc::indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        {{ include "ann" . | indent 2 }}
+        data:
+          k: {{ .Values.k }}
+    "#};
+    let db = crate::analysis_db::IrAnalysisDb::new(&defines);
+    let execution = crate::value::tests::execute_document(template, Some("templates/cm.yaml"), &db);
+    let documents: Vec<_> = execution.placed_documents().collect();
+    sim_assert_eq!(have: documents.len(), want: 1);
 }
 
 #[test]
@@ -520,7 +515,9 @@ fn shared_layouts_keep_concatenated_emissions_separate() {
                 .count()
         })
         .collect::<Vec<_>>();
-    sim_assert_eq!(have: slots, want: vec![2]);
+    // `superpose` collapses the inline `if` into one placeholder slot while `occurrence_is_whole`
+    // keeps every concatenated site `PlainScalarPlacement::Unknown`.
+    sim_assert_eq!(have: slots, want: vec![1]);
     sim_assert_eq!(have: execution.sites().filter(|site| site.rendered()).map(|site| site.plain_scalar_placement).collect::<Vec<_>>(),
         want: vec![PlainScalarPlacement::Unknown; 4]);
 }

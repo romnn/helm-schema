@@ -3364,7 +3364,7 @@ fn is_o1_hashable_fragment_guard(guard: &ConditionalGuard) -> bool {
     }
 }
 
-fn single_guard_path(guard: &ConditionalGuard) -> Option<&ValuesPath> {
+pub(crate) fn single_guard_path(guard: &ConditionalGuard) -> Option<&ValuesPath> {
     match guard {
         ConditionalGuard::Truthy { path }
         | ConditionalGuard::With { path }
@@ -3692,6 +3692,9 @@ fn evaluate_validity_atom(
                 None => None,
             }
         };
+        if not_reach == Some(true) {
+            return Some(true);
+        }
         let ok = match lowered.ok.as_ref() {
             Some(guard) => Some(evaluate_guard_on_values_cached(
                 guard,
@@ -3824,6 +3827,7 @@ fn matches_yaml_schema_type(value: &YamlValue, schema_type: &str) -> bool {
         "array" => matches!(value, YamlValue::Sequence(_)),
         "boolean" => value.as_bool().is_some(),
         "integer" => value.as_i64().is_some() || value.as_u64().is_some(),
+        "null" => value.is_null(),
         "number" => value.as_f64().is_some(),
         "object" => matches!(value, YamlValue::Mapping(_)),
         "string" => value.as_str().is_some(),

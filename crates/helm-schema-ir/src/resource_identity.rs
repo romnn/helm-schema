@@ -10,7 +10,7 @@ use helm_schema_core::{
 use helm_schema_syntax::YamlNodeKind;
 
 use crate::value::DocumentExecution;
-use crate::value::yaml::{NodeIx, PLACEMENT_ALLOWANCE, Piece, PlacedDocument};
+use crate::value::yaml::{EmittedPiece, NodeIx, PLACEMENT_ALLOWANCE, Piece, PlacedDocument};
 
 pub(crate) struct PlacedResource {
     pub(crate) node: NodeIx,
@@ -90,7 +90,6 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
     fn headers(&self, mapping: NodeIx) -> HeaderNodes {
         let mut headers = HeaderNodes::default();
         for pair in self.document.children(mapping) {
-            let children = self.document.children(*pair);
             let Some(key) = self.document.mapping_key(*pair) else {
                 continue;
             };
@@ -98,9 +97,7 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
                 headers.has_computed_key = true;
                 continue;
             };
-            let value = children.iter().copied().find(|index| {
-                self.document.kind(*index).is_some() && !self.document.is_key(*index)
-            });
+            let value = self.document.pair_value(*pair);
             match key {
                 "kind" => headers.kind.extend(value),
                 "apiVersion" => headers.api_version.extend(value),
@@ -294,7 +291,7 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
                         .unwrap_or(Predicate::False)
                 },
             );
-            for mut name in self.names(*index).unwrap_or_default() {
+            for mut name in self.names(*index).unwrap_or_default().into_iter().rev() {
                 name.condition = self.memo.normalize(Predicate::all(vec![
                     name.condition,
                     survives.clone(),
@@ -384,33 +381,109 @@ fn scalar_names(
     node: NodeIx,
     memo: &PredicateMemo,
 ) -> Option<Vec<NamedValue>> {
+    let alternatives = expand_scalar_pieces(document, node, memo)?;
+    let mut names = Vec::new();
+    for (guard, seq) in alternatives {
+        let ambient = memo.normalize(Predicate::all(vec![document.condition.clone(), guard]));
+        if ambient == Predicate::False {
+            continue;
+        }
+        names.extend(named_values_for_sequence(seq, ambient, execution, memo)?);
+    }
+    Some(names)
+}
+
+fn expand_scalar_pieces<'a>(
+    document: &PlacedDocument<'a>,
+    node: NodeIx,
+    memo: &PredicateMemo,
+) -> Option<Vec<(Predicate, Vec<EmittedPiece<'a>>)>> {
+    let mut alternatives = vec![(Predicate::True, Vec::<EmittedPiece<'a>>::new())];
+    for piece in document.pieces(node)? {
+        match piece {
+            Piece::Literal(text) => {
+                if !text.is_empty() {
+                    for (_, seq) in &mut alternatives {
+                        seq.push(EmittedPiece::Bytes(text));
+                    }
+                }
+            }
+            Piece::Hole(term) => {
+                let expanded = term.emitted_text_alternatives()?;
+                let mut combined = Vec::new();
+                for (left_guard, left_seq) in &alternatives {
+                    for (right_guard, right_seq) in &expanded {
+                        let guard = memo.normalize(Predicate::all(vec![
+                            left_guard.clone(),
+                            right_guard.clone(),
+                        ]));
+                        if guard == Predicate::False {
+                            continue;
+                        }
+                        if combined.len() >= 32 {
+                            return None;
+                        }
+                        let mut seq = Vec::with_capacity(left_seq.len() + right_seq.len());
+                        for item in left_seq.iter().chain(right_seq) {
+                            seq.push(match item {
+                                EmittedPiece::Bytes(bytes) => EmittedPiece::Bytes(bytes),
+                                EmittedPiece::Frozen(value) => EmittedPiece::Frozen(value),
+                            });
+                        }
+                        combined.push((guard, seq));
+                    }
+                }
+                alternatives = combined;
+            }
+        }
+    }
+    Some(alternatives)
+}
+
+struct MultiHole<'a> {
+    value: &'a crate::value::FrozenValue,
+    suffix: String,
+}
+
+fn named_values_for_sequence(
+    seq: Vec<EmittedPiece<'_>>,
+    ambient: Predicate,
+    execution: &DocumentExecution,
+    memo: &PredicateMemo,
+) -> Option<Vec<NamedValue>> {
     let mut before = String::new();
     let mut after = String::new();
     let mut hole = None;
-    for piece in document.pieces(node)? {
-        match piece {
-            Piece::Hole(term) => {
-                if hole.is_some() {
-                    return None;
+    let mut extra_holes: Vec<MultiHole<'_>> = Vec::new();
+    for item in seq {
+        match item {
+            EmittedPiece::Bytes(text) if hole.is_none() => before.push_str(text),
+            EmittedPiece::Bytes(text) if extra_holes.is_empty() => after.push_str(text),
+            EmittedPiece::Bytes(text) => {
+                if let Some(last) = extra_holes.last_mut() {
+                    last.suffix.push_str(text);
                 }
-                hole = Some(term.frozen_alternatives()?);
             }
-            Piece::Literal(text) if hole.is_some() => after.push_str(text),
-            Piece::Literal(text) => before.push_str(text),
+            EmittedPiece::Frozen(value) if hole.is_none() => hole = Some(value),
+            EmittedPiece::Frozen(value) => extra_holes.push(MultiHole {
+                value,
+                suffix: String::new(),
+            }),
         }
     }
     let Some(value) = hole else {
-        return decoded_name(&before).map(|text| {
-            vec![NamedValue {
-                condition: Predicate::True,
-                text,
-                capabilities: Vec::new(),
-            }]
-        });
+        return Some(
+            decoded_name(&before)
+                .map(|text| NamedValue {
+                    condition: ambient,
+                    text,
+                    capabilities: Vec::new(),
+                })
+                .into_iter()
+                .collect(),
+        );
     };
-    let mut names = Vec::new();
-    for (guard, value) in value {
-        let ambient = memo.normalize(Predicate::all(vec![document.condition.clone(), guard]));
+    if extra_holes.is_empty() {
         let selected = value.selected_names(|leaf| {
             if let Some(exact) = leaf.exact_text() {
                 decoded_name(&format!("{before}{exact}{after}"))
@@ -421,7 +494,7 @@ fn scalar_names(
                 relationship_names(leaf, execution, &before, &after, memo)
             }
         });
-        names.extend(
+        return Some(
             selected
                 .into_iter()
                 .filter_map(|(text, condition, capabilities)| {
@@ -432,10 +505,80 @@ fn scalar_names(
                         text,
                         capabilities,
                     })
-                }),
+                })
+                .collect(),
         );
     }
-    Some(names)
+    named_values_for_multi_holes(
+        before,
+        ambient,
+        MultiHole {
+            value,
+            suffix: after,
+        },
+        extra_holes,
+        memo,
+    )
+}
+
+fn named_values_for_multi_holes(
+    before: String,
+    ambient: Predicate,
+    first: MultiHole<'_>,
+    extra_holes: Vec<MultiHole<'_>>,
+    memo: &PredicateMemo,
+) -> Option<Vec<NamedValue>> {
+    let mut assembled = vec![(before, ambient, Vec::new())];
+    for MultiHole {
+        value: part_value,
+        suffix,
+    } in std::iter::once(first).chain(extra_holes)
+    {
+        let selected = part_value.selected_names(|leaf| {
+            leaf.exact_text()
+                .map(|exact| (exact, Predicate::True))
+                .into_iter()
+                .collect()
+        });
+        if selected.is_empty() {
+            return None;
+        }
+        let mut next = Vec::new();
+        for (prefix, prefix_cond, prefix_caps) in &assembled {
+            for (piece_text, piece_cond, piece_caps) in &selected {
+                let condition = memo.normalize(Predicate::all(vec![
+                    prefix_cond.clone(),
+                    piece_cond.clone(),
+                ]));
+                if condition == Predicate::False {
+                    continue;
+                }
+                if next.len() >= 32 {
+                    return None;
+                }
+                let mut capabilities = prefix_caps.clone();
+                capabilities.extend(piece_caps.iter().cloned());
+                next.push((
+                    format!("{prefix}{piece_text}{suffix}"),
+                    condition,
+                    capabilities,
+                ));
+            }
+        }
+        assembled = next;
+    }
+    Some(
+        assembled
+            .into_iter()
+            .filter_map(|(raw, condition, capabilities)| {
+                decoded_name(&raw).map(|text| NamedValue {
+                    condition,
+                    text,
+                    capabilities,
+                })
+            })
+            .collect(),
+    )
 }
 
 fn relationship_names(

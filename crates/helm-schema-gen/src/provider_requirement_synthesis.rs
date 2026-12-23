@@ -24,9 +24,11 @@
 
 use std::collections::BTreeMap;
 
+use ahash::AHashMap;
 use helm_schema_core::{
     ConditionalGuard, ContractRequirementImplication, ContractRequirementTarget,
-    ContractSchemaSignals, FailValueRequirement, ProviderSchemaUse, ValueKind, ValuesPath,
+    ContractSchemaSignals, FailValueRequirement, ProviderSchemaUse, RequirementCondition,
+    RequirementConditionNode, RequirementDecision, RequirementGuard, ValueKind, ValuesPath,
 };
 use serde_json::Value;
 use serde_yaml::Value as YamlValue;
@@ -64,8 +66,8 @@ pub(crate) fn synthesized_required_source_implications(
                 && source_has_non_null_default(dependency_defaults_doc, value_path)
         });
         let mut require_source =
-            |guards: Vec<ConditionalGuard>| {
-                if !supplied_after_raw_lint {
+            |guards: Vec<ConditionalGuard>, require_present: bool, require_non_null: bool| {
+                if require_present && !supplied_after_raw_lint {
                     push_implication(
                         &mut implications,
                         ValuesPath::from_segments(parent_segments.iter().map(|segment| {
@@ -80,15 +82,17 @@ pub(crate) fn synthesized_required_source_implications(
                         ),
                     );
                 }
-                push_implication(
-                    &mut implications,
-                    value_path.clone(),
-                    ContractRequirementImplication::new(
-                        guards,
-                        ContractRequirementTarget::Value,
-                        vec![FailValueRequirement::NotSchemaType("null".to_string())],
-                    ),
-                );
+                if require_non_null {
+                    push_implication(
+                        &mut implications,
+                        value_path.clone(),
+                        ContractRequirementImplication::new(
+                            guards,
+                            ContractRequirementTarget::Value,
+                            vec![FailValueRequirement::NotSchemaType("null".to_string())],
+                        ),
+                    );
+                }
             };
         let base_facts = evidence.facts;
         if base_facts.has_unconditional_render_use
@@ -99,7 +103,7 @@ pub(crate) fn synthesized_required_source_implications(
                     && provider_use_requires_source(provider_resolutions, use_)
             })
         {
-            require_source(Vec::new());
+            require_source(Vec::new(), true, true);
         }
         for overlay in &evidence.conditional_overlays {
             if overlay.guards.is_empty() {
@@ -113,15 +117,15 @@ pub(crate) fn synthesized_required_source_implications(
             {
                 continue;
             }
-            // A guard on the leaf itself keys the branch on the value's own
-            // presence or truthiness: its dormant arm must stay open.
-            if overlay
-                .guards
-                .iter()
-                .any(|guard| guard.value_paths().contains(value_path))
-            {
+            // A guard that excludes absence or null on the leaf itself keeps
+            // that dormant state open, whereas a prefix survival guard that
+            // merely mentions the leaf (e.g. `flag ∨ preserved(leaf)`) stays
+            // active when the leaf is missing or null.
+            let Some((require_present, require_non_null)) =
+                overlay_leaf_requirements(&overlay.guards, value_path)
+            else {
                 continue;
-            }
+            };
             // Self-`default` fallbacks and self-truthy field guards are
             // dropped from overlay guard sets as source null-tolerance, so
             // the branch's nullability fact is the marker that absence
@@ -138,11 +142,29 @@ pub(crate) fn synthesized_required_source_implications(
             {
                 continue;
             }
-            require_source(overlay.guards.clone());
+            require_source(overlay.guards.clone(), require_present, require_non_null);
         }
     }
 
     implications
+}
+
+fn overlay_leaf_requirements(
+    guards: &[ConditionalGuard],
+    value_path: &ValuesPath,
+) -> Option<(bool, bool)> {
+    let (require_present, require_non_null) = if guards
+        .iter()
+        .any(|guard| guard.value_paths().contains(value_path))
+    {
+        (
+            guards_may_hold_at_leaf(guards, value_path, LeafState::Absent),
+            guards_may_hold_at_leaf(guards, value_path, LeafState::Null),
+        )
+    } else {
+        (true, true)
+    };
+    (require_present || require_non_null).then_some((require_present, require_non_null))
 }
 
 /// The ranged-member half of the required-source projection: a wildcard
@@ -460,4 +482,207 @@ fn push_implication(
     if !entries.contains(&implication) {
         entries.push(implication);
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LeafState {
+    Absent,
+    Null,
+}
+
+fn guards_may_hold_at_leaf(
+    guards: &[ConditionalGuard],
+    target: &ValuesPath,
+    state: LeafState,
+) -> bool {
+    let probe_doc = leaf_probe_document(target, state);
+    let mut memo = AHashMap::new();
+    guards
+        .iter()
+        .all(|guard| eval_guard_at_leaf(guard, target, &probe_doc, &mut memo) != Some(false))
+}
+
+fn leaf_probe_document(target: &ValuesPath, state: LeafState) -> YamlValue {
+    let mut doc = match state {
+        LeafState::Absent => return YamlValue::Mapping(serde_yaml::Mapping::new()),
+        LeafState::Null => YamlValue::Null,
+    };
+    let segments = target
+        .segments()
+        .map(helm_schema_core::Segment::encode_component)
+        .collect::<Vec<_>>();
+    for segment in segments.into_iter().rev() {
+        let mut map = serde_yaml::Mapping::new();
+        map.insert(YamlValue::String(segment), doc);
+        doc = YamlValue::Mapping(map);
+    }
+    doc
+}
+
+fn eval_guard_at_leaf(
+    guard: &ConditionalGuard,
+    target: &ValuesPath,
+    probe_doc: &YamlValue,
+    memo: &mut AHashMap<usize, Option<bool>>,
+) -> Option<bool> {
+    match guard {
+        ConditionalGuard::Validity(_) => None,
+        ConditionalGuard::Not(inner) => {
+            let key = std::sync::Arc::as_ptr(inner).addr();
+            if let Some(&cached) = memo.get(&key) {
+                return cached.map(|value| !value);
+            }
+            let value = eval_guard_at_leaf(inner, target, probe_doc, memo);
+            memo.insert(key, value);
+            value.map(|v| !v)
+        }
+        ConditionalGuard::AllOf(children) => {
+            let key = std::sync::Arc::as_ptr(children).addr();
+            if let Some(&cached) = memo.get(&key) {
+                return cached;
+            }
+            let result = eval_junction_at_leaf(children, false, target, probe_doc, memo);
+            memo.insert(key, result);
+            result
+        }
+        ConditionalGuard::AnyOf(children) => {
+            let key = std::sync::Arc::as_ptr(children).addr();
+            if let Some(&cached) = memo.get(&key) {
+                return cached;
+            }
+            let result = eval_junction_at_leaf(children, true, target, probe_doc, memo);
+            memo.insert(key, result);
+            result
+        }
+        ConditionalGuard::Decision(graph) => {
+            let key = std::sync::Arc::as_ptr(graph).addr();
+            if let Some(&cached) = memo.get(&key) {
+                return cached;
+            }
+            let result = eval_requirement_guard_at_leaf(graph, target, probe_doc, memo);
+            memo.insert(key, result);
+            result
+        }
+        ConditionalGuard::Requirement(graph) => {
+            eval_requirement_condition_at_leaf(graph, target, probe_doc, memo)
+        }
+        atom => crate::condition_encoding::single_guard_path(atom)
+            .filter(|path| *path == target || path.is_descendant_of(target))
+            .and_then(|_| {
+                crate::condition_encoding::evaluate_guard_on_known_values(atom, probe_doc)
+            }),
+    }
+}
+
+fn eval_junction_at_leaf(
+    children: &[ConditionalGuard],
+    decisive: bool,
+    target: &ValuesPath,
+    probe_doc: &YamlValue,
+    memo: &mut AHashMap<usize, Option<bool>>,
+) -> Option<bool> {
+    let mut outcome = Some(!decisive);
+    for child in children {
+        match eval_guard_at_leaf(child, target, probe_doc, memo) {
+            Some(value) if value == decisive => return Some(decisive),
+            Some(_) => {}
+            None => outcome = None,
+        }
+    }
+    outcome
+}
+
+fn eval_requirement_guard_at_leaf(
+    graph: &RequirementGuard,
+    target: &ValuesPath,
+    probe_doc: &YamlValue,
+    memo: &mut AHashMap<usize, Option<bool>>,
+) -> Option<bool> {
+    let mut values = Vec::with_capacity(graph.decisions().len() + 2);
+    values.push(Some(false));
+    values.push(Some(true));
+    for RequirementDecision {
+        test,
+        when_true,
+        when_false,
+    } in graph.decisions()
+    {
+        let yes = values.get(*when_true).copied().flatten();
+        let no = values.get(*when_false).copied().flatten();
+        let value = match eval_guard_at_leaf(test, target, probe_doc, memo) {
+            Some(true) => yes,
+            Some(false) => no,
+            None if yes == no => yes,
+            None => None,
+        };
+        values.push(value);
+    }
+    values.get(graph.root()).copied().flatten()
+}
+
+fn eval_requirement_condition_at_leaf(
+    graph: &RequirementCondition,
+    target: &ValuesPath,
+    probe_doc: &YamlValue,
+    memo: &mut AHashMap<usize, Option<bool>>,
+) -> Option<bool> {
+    let mut values = AHashMap::<usize, Option<bool>>::new();
+    for id in graph.reachable_ids() {
+        let value = match graph.node(id)? {
+            RequirementConditionNode::False => Some(false),
+            RequirementConditionNode::True => Some(true),
+            RequirementConditionNode::Guard(guard) => {
+                eval_guard_at_leaf(guard, target, probe_doc, memo)
+            }
+            RequirementConditionNode::And(ids) => {
+                let mut outcome = Some(true);
+                for child in ids {
+                    match values.get(child).copied().flatten() {
+                        Some(false) => {
+                            outcome = Some(false);
+                            break;
+                        }
+                        Some(true) => {}
+                        None => outcome = None,
+                    }
+                }
+                outcome
+            }
+            RequirementConditionNode::Or(ids) => {
+                let mut outcome = Some(false);
+                for child in ids {
+                    match values.get(child).copied().flatten() {
+                        Some(true) => {
+                            outcome = Some(true);
+                            break;
+                        }
+                        Some(false) => {}
+                        None => outcome = None,
+                    }
+                }
+                outcome
+            }
+            RequirementConditionNode::Decision(RequirementDecision {
+                test,
+                when_true,
+                when_false,
+            })
+            | RequirementConditionNode::Split(RequirementDecision {
+                test,
+                when_true,
+                when_false,
+            }) => {
+                let yes = values.get(when_true).copied().flatten();
+                let no = values.get(when_false).copied().flatten();
+                match eval_guard_at_leaf(test, target, probe_doc, memo) {
+                    Some(true) => yes,
+                    Some(false) => no,
+                    None if yes == no => yes,
+                    None => None,
+                }
+            }
+        };
+        values.insert(id, value);
+    }
+    values.get(&graph.root()).copied().flatten()
 }

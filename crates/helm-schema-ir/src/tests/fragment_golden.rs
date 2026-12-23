@@ -164,28 +164,51 @@ fn rendered_scalars(
                     Piece::Literal(text) => spelling.push_str(text),
                     Piece::Hole(term) => {
                         let mut selected = BTreeSet::new();
-                        for (condition, value) in
-                            term.frozen_alternatives().ok_or_eyre("frozen scalar")?
+                        for (condition, pieces) in term
+                            .emitted_text_alternatives()
+                            .ok_or_eyre("emitted scalar")?
                         {
                             if !predicate_holds(&condition, values)? {
                                 continue;
                             }
-                            for arm in value.alternatives() {
-                                if !predicate_holds(arm.condition(), values)? {
-                                    continue;
+                            let mut rendered = vec![String::new()];
+                            for piece in pieces {
+                                match piece {
+                                    crate::value::yaml::EmittedPiece::Bytes(bytes) => {
+                                        for item in &mut rendered {
+                                            item.push_str(bytes);
+                                        }
+                                    }
+                                    crate::value::yaml::EmittedPiece::Frozen(value) => {
+                                        let mut parts = BTreeSet::new();
+                                        for arm in value.alternatives() {
+                                            if !predicate_holds(arm.condition(), values)? {
+                                                continue;
+                                            }
+                                            let value = arm.value();
+                                            let text = if let Some(text) = value.exact_text() {
+                                                text
+                                            } else {
+                                                let path =
+                                                    value.identity().ok_or_eyre("scalar source")?;
+                                                value_at(values, path)?
+                                                    .and_then(Value::as_str)
+                                                    .ok_or_eyre("scalar probe string")?
+                                                    .to_owned()
+                                            };
+                                            parts.insert(text);
+                                        }
+                                        let mut next = Vec::new();
+                                        for prefix in &rendered {
+                                            for part in &parts {
+                                                next.push(format!("{prefix}{part}"));
+                                            }
+                                        }
+                                        rendered = next;
+                                    }
                                 }
-                                let value = arm.value();
-                                let text = if let Some(text) = value.exact_text() {
-                                    text
-                                } else {
-                                    let path = value.identity().ok_or_eyre("scalar source")?;
-                                    value_at(values, path)?
-                                        .and_then(Value::as_str)
-                                        .ok_or_eyre("scalar probe string")?
-                                        .to_owned()
-                                };
-                                selected.insert(text);
                             }
+                            selected.extend(rendered);
                         }
                         sim_assert_eq!(have: selected.len(), want: 1, "values={values}");
                         spelling.push_str(selected.first().ok_or_eyre("selected spelling")?);

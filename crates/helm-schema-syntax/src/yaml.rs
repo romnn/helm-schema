@@ -202,6 +202,29 @@ pub struct YamlOwnership {
     pub blocks: Vec<BlockScalarOwnership>,
 }
 
+impl YamlOwnership {
+    /// Returns the semantic value child index of a `Pair` or `FlowPair` at `pair_index`,
+    /// skipping its key and any attached `Comment` nodes.
+    #[must_use]
+    pub fn pair_value(&self, pair_index: usize) -> Option<usize> {
+        let pair = self.nodes.get(pair_index)?;
+        if !matches!(pair.kind, YamlNodeKind::Pair | YamlNodeKind::FlowPair) {
+            return None;
+        }
+        self.nodes
+            .iter()
+            .enumerate()
+            .skip(pair_index + 1)
+            .take_while(|(_, child)| child.span.start <= pair.span.end)
+            .find_map(|(index, child)| {
+                (child.parent == Some(pair_index)
+                    && !child.key
+                    && child.kind != YamlNodeKind::Comment)
+                    .then_some(index)
+            })
+    }
+}
+
 /// One structural YAML node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct YamlNode {

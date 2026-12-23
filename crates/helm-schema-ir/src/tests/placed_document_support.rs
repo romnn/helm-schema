@@ -37,7 +37,26 @@ pub(crate) fn source_span(
     execution: &DocumentExecution,
     source_path: Option<&str>,
 ) -> Option<Span> {
-    let span = document.span(node)?;
+    let raw_span = document.span(node)?;
+    let slice = document
+        .ownership
+        .skeleton
+        .text
+        .get(raw_span.start..raw_span.end)
+        .unwrap_or_default();
+    let lead = slice.bytes().take_while(u8::is_ascii_whitespace).count();
+    let tail = slice
+        .get(lead..)
+        .unwrap_or_default()
+        .bytes()
+        .rev()
+        .take_while(u8::is_ascii_whitespace)
+        .count();
+    let span = if raw_span.start + lead < raw_span.end - tail {
+        Span::new(raw_span.start + lead, raw_span.end - tail)
+    } else {
+        raw_span
+    };
     let mut result: Option<Span> = None;
     for term in document.terms(span) {
         let offset =

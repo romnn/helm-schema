@@ -31,6 +31,14 @@ pub(crate) struct ValueRead {
     pub(crate) dependency: bool,
 }
 
+#[derive(Clone, Copy)]
+struct ScalarTarget<'a> {
+    path: &'a YamlPath,
+    kind: ValueKind,
+    whole_occ: bool,
+    mapping_key: bool,
+}
+
 #[tracing::instrument(skip_all, level = "debug", fields(source_path))]
 pub(crate) fn project_execution_at_offset(
     _source: &str,
@@ -236,7 +244,7 @@ impl<'a> Projection<'a, '_> {
             return;
         };
         // Literal siblings still enter their parent's overwrite proof but cannot emit rows.
-        if !self.document.has_hole(index) {
+        if !self.document.has_hole(index) || self.document.in_repeat(index) {
             return;
         }
         let guard = self.db.predicate_memo().normalize(Predicate::all(vec![
@@ -339,6 +347,9 @@ impl<'a> Projection<'a, '_> {
             },
         );
         for pair in pairs {
+            if self.document.in_repeat(*pair) {
+                continue;
+            }
             if let Some(rows) = payloads.remove(pair) {
                 self.emit_serialized_payload_rows(*pair, pairs, rows, &active, &siblings, contract);
                 continue;
@@ -347,11 +358,8 @@ impl<'a> Projection<'a, '_> {
                 continue;
             };
             let splices = sequences.get(pair);
-            let has_hole_child = self
-                .document
-                .children(*pair)
-                .iter()
-                .any(|child| *child != key && self.document.has_hole(*child));
+            let value = self.document.pair_value(*pair);
+            let has_hole_child = value.is_some_and(|child| self.document.has_hole(child));
             if splices.is_none() && !has_hole_child {
                 if self.document.literal_key(key).is_none() {
                     let _ = self.mapping_child_path(key, path, ambient, contract);
@@ -367,13 +375,8 @@ impl<'a> Projection<'a, '_> {
             if let Some(splices) = splices {
                 contract.extend(self.indentless_items(splices, &child_path, &survives));
             }
-            for child in self
-                .document
-                .children(*pair)
-                .iter()
-                .filter(|child| **child != key)
-            {
-                self.node(*child, &child_path, &survives, contract);
+            if let Some(child) = value {
+                self.node(child, &child_path, &survives, contract);
             }
         }
     }
@@ -387,26 +390,43 @@ impl<'a> Projection<'a, '_> {
         siblings: &BTreeSet<String>,
         contract: &mut Vec<ContractUse>,
     ) {
-        let Some(later_keys) = pairs
-            .iter()
-            .filter(|other| **other > pair)
-            .filter_map(|other| {
-                self.document
-                    .mapping_key(*other)
-                    .map(|key| self.literal_key(key))
-            })
-            .collect::<Option<BTreeSet<_>>>()
-        else {
+        let mut later_keys = BTreeSet::new();
+        let mut inactive_others = Vec::new();
+        for other in pairs {
+            if *other == pair {
+                continue;
+            }
+            if let Some(guard) = active.get(other) {
+                inactive_others.push(guard.negated());
+                continue;
+            }
+            if self.document.serialization(*other).is_some() {
+                inactive_others.push(self.document.selection_guard(*other).negated());
+                continue;
+            }
+            if let Some(key) = self.document.mapping_key(*other) {
+                if let Some(literal) = self.literal_key(key) {
+                    if *other > pair {
+                        later_keys.insert(literal);
+                    }
+                } else {
+                    // A non-literal sibling key can overwrite or supply unknown members when live.
+                    inactive_others.push(self.document.selection_guard(key).negated());
+                }
+            }
+        }
+        // A whole-input claim requires every other unknown member contribution to be inactive.
+        let unique = self
+            .db
+            .predicate_memo()
+            .normalize(Predicate::all(inactive_others));
+        let unique = self
+            .db
+            .predicate_memo()
+            .normalize(crate::value::under_approximate(&unique));
+        if unique == Predicate::False {
             return;
-        };
-        // A whole-input claim requires the other unknown member contributions to be inactive.
-        let unique = Predicate::all(
-            active
-                .iter()
-                .filter(|(other, _)| **other != pair)
-                .map(|(_, guard)| guard.negated())
-                .collect(),
-        );
+        }
         for mut row in rows {
             row.condition = self.guard(&row.condition, &unique);
             row.omitted_members
@@ -650,7 +670,33 @@ impl<'a> Projection<'a, '_> {
         let mut result = Vec::new();
         if placement.sequence {
             result.extend(self.stamped_items(row.clone(), term, node, placement.peers));
-            row.condition = self.guard(&row.condition, &placement.peers.negated());
+            let no_peers = self
+                .db
+                .predicate_memo()
+                .normalize(crate::value::under_approximate(&placement.peers.negated()));
+            let whole_guard = if *placement.mapping_continuation == Predicate::False {
+                no_peers
+            } else {
+                // When an indentless sequence has no later items, a non-empty block mapping
+                // closes the sequence and splices into the enclosing mapping instead of becoming
+                // the sequence key's value.
+                Predicate::all(vec![
+                    no_peers,
+                    Predicate::all(vec![
+                        placement.mapping_continuation.clone(),
+                        Predicate::from(helm_schema_core::Guard::TypeIs {
+                            path: row.source_expr.clone(),
+                            schema_type: "object".to_owned(),
+                        }),
+                        Predicate::from(helm_schema_core::Guard::MinMembers {
+                            path: row.source_expr.clone(),
+                            bound: 1,
+                        }),
+                    ])
+                    .negated(),
+                ])
+            };
+            row.condition = self.guard(&row.condition, &whole_guard);
             if let Some(last) = row.path.0.pop() {
                 if let Some(parent) = last.strip_suffix("[*]") {
                     if !parent.is_empty() {
@@ -834,76 +880,127 @@ impl<'a> Projection<'a, '_> {
                 if !site.rendered() {
                     continue;
                 }
+                let whole_occ = whole && term.occurrence_is_whole(id);
                 let condition =
                     Predicate::all(vec![ambient.clone(), guard.clone(), site.condition()]);
-                let stamp = |row| {
-                    self.stamp_scalar(row, term, node, id, whole && !mapping_key, site.validity())
-                };
-                let scalar = std::cell::OnceCell::new();
-                for policy in self.payload(site.value()) {
-                    let known_key_text = !policy.digest
-                        && (!policy.stringified
-                            || policy.nil_omitting
-                            || policy.text_preimage.is_some());
-                    if policy.capture.is_some()
-                        || !policy.output_path.is_empty()
-                        || mapping_key && !known_key_text
-                        || policy.split_segment.is_some() && (!whole || mapping_key)
-                        || !policy.stringified
-                            && !policy.digest
-                            && !scalar.get_or_init(|| site.rendered_scalar().is_some())
-                    {
-                        continue;
-                    }
-                    let mut row = ContractUse::with_condition_and_provenances(
-                        policy.source.into_owned(),
-                        path.clone(),
-                        if policy.kind == ValueKind::Serialized || policy.digest {
-                            ValueKind::Serialized
-                        } else {
-                            kind
-                        },
-                        self.db.guard_condition(Predicate::all(vec![
-                            condition.clone(),
-                            policy.condition,
-                            if kind == ValueKind::PartialScalar {
-                                Predicate::True
-                            } else {
-                                self.document.placement_guard(node)
-                            },
-                        ])),
-                        None,
-                        std::iter::empty(),
-                    );
-                    row.text_preimage = if whole { policy.text_preimage } else { None };
-                    row.split_segment = policy.split_segment.cloned();
-                    row.stringified = true;
-                    row.digest = policy.digest;
-                    row.nil_omitting = policy.nil_omitting;
-                    contract.extend(stamp(row));
-                }
-                if whole && !mapping_key {
-                    for RenderedContainerUse {
-                        condition: selected,
-                        path: source,
+                self.scalar_site_rows(
+                    node,
+                    term,
+                    id,
+                    site,
+                    ScalarTarget {
+                        path,
                         kind,
-                    } in site.formatted_containers()
-                    {
-                        let row = ContractUse::with_condition_and_provenances(
-                            source,
-                            path.clone(),
-                            kind,
-                            self.db.guard_condition(Predicate::all(vec![
-                                condition.clone(),
-                                selected,
-                                self.document.placement_guard(node),
-                            ])),
-                            None,
-                            std::iter::empty(),
-                        );
-                        contract.extend(stamp(row));
-                    }
-                }
+                        whole_occ,
+                        mapping_key,
+                    },
+                    &condition,
+                    contract,
+                );
+            }
+        }
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "scalar_site_rows projects one rendered site observation into contract uses"
+    )]
+    fn scalar_site_rows(
+        &self,
+        node: NodeIx,
+        term: &PlacedTerm<'_>,
+        id: ObservationId,
+        site: &'a crate::value::ExecutedSite,
+        target: ScalarTarget<'_>,
+        condition: &Predicate,
+        contract: &mut Vec<ContractUse>,
+    ) {
+        let ScalarTarget {
+            path,
+            kind,
+            whole_occ,
+            mapping_key,
+        } = target;
+        let stamp = |row| {
+            self.stamp_scalar(
+                row,
+                term,
+                node,
+                id,
+                whole_occ && !mapping_key,
+                site.validity(),
+            )
+        };
+        let scalar = std::cell::OnceCell::new();
+        for policy in self.payload(site.value()) {
+            let known_key_text = !policy.digest
+                && (!policy.stringified || policy.nil_omitting || policy.text_preimage.is_some());
+            if policy.capture.is_some()
+                || !policy.output_path.is_empty()
+                || mapping_key && !known_key_text
+                || policy.split_segment.is_some() && (!whole_occ || mapping_key)
+                || !policy.stringified
+                    && !policy.digest
+                    && !scalar.get_or_init(|| site.rendered_scalar().is_some())
+            {
+                continue;
+            }
+            let occ_kind = if whole_occ {
+                kind
+            } else {
+                ValueKind::PartialScalar
+            };
+            let mut row = ContractUse::with_condition_and_provenances(
+                policy.source.into_owned(),
+                path.clone(),
+                if policy.kind == ValueKind::Serialized || policy.digest {
+                    ValueKind::Serialized
+                } else {
+                    occ_kind
+                },
+                self.db.guard_condition(Predicate::all(vec![
+                    condition.clone(),
+                    policy.condition,
+                    if occ_kind == ValueKind::PartialScalar {
+                        Predicate::True
+                    } else {
+                        self.document.placement_guard(node)
+                    },
+                ])),
+                None,
+                std::iter::empty(),
+            );
+            row.text_preimage = if whole_occ {
+                policy.text_preimage
+            } else {
+                None
+            };
+            row.split_segment = policy.split_segment.cloned();
+            row.stringified = true;
+            row.digest = policy.digest;
+            row.nil_omitting = policy.nil_omitting;
+            contract.extend(stamp(row));
+        }
+        if whole_occ && !mapping_key {
+            for RenderedContainerUse {
+                condition: selected,
+                path: source,
+                kind,
+            } in site.formatted_containers()
+            {
+                let row = ContractUse::with_condition_and_provenances(
+                    source,
+                    path.clone(),
+                    kind,
+                    self.db.guard_condition(Predicate::all(vec![
+                        condition.clone(),
+                        selected,
+                        self.document.placement_guard(node),
+                    ])),
+                    None,
+                    std::iter::empty(),
+                );
+                contract.extend(stamp(row));
             }
         }
     }

@@ -714,6 +714,41 @@ const ADVERSARIAL_SINGLE_DOC_CASES: &[(&str, &str, bool, bool)] = &[
         true,
     ),
     (
+        "shifted-indent-mapping-pair-optional",
+        indoc! {"
+            data:
+              [[A: v1
+              ]]B: v2
+        "},
+        true,
+        true,
+    ),
+    (
+        "shifted-indent-sequence-item-repeatable",
+        indoc! {"
+            items:
+              [[- v1
+              ]]- v2
+        "},
+        true,
+        true,
+    ),
+    (
+        "block-scalar-with-trailing-blank-line",
+        indoc! {"
+            spec:
+              a: 1
+            [[  command:
+              - sh
+              - |
+                echo hi
+            ]]
+              image: nginx
+        "},
+        true,
+        false,
+    ),
+    (
         "nested-block-scalar-strip-in-span",
         indoc! {"
             a: v1
@@ -844,6 +879,32 @@ const ADVERSARIAL_SINGLE_DOC_CASES: &[(&str, &str, bool, bool)] = &[
         false,
     ),
     (
+        "keep-block-scalar-before-block-with-trailing-blank",
+        indoc! {"
+            a: |+
+              keep
+            [[b: |
+              drop
+            ]]
+            c: v2
+        "},
+        false,
+        false,
+    ),
+    (
+        "repeatable-block-scalar-with-trailing-blank-line",
+        indoc! {"
+            items:
+              - name: a
+            [[  - script: |
+                  echo hi
+            ]]
+              - name: b
+        "},
+        true,
+        false,
+    ),
+    (
         "flow-sequence-element",
         indoc! {"
             arr: [
@@ -935,6 +996,60 @@ const ADVERSARIAL_SINGLE_DOC_CASES: &[(&str, &str, bool, bool)] = &[
         "bare-cr-hazard",
         concat!("a: v1\r\n", "[[b: v2\r\n", "]]c: v3\r\n"),
         false,
+        false,
+    ),
+    // Astra S1 v2 Finding 4: unfinished scalars, block scalars, and flow collections at EOF
+    (
+        "eof-plain-scalar-continuation",
+        concat!("key:\n", "[[  first\n", "]]  - last"),
+        false,
+        false,
+    ),
+    (
+        "eof-seq-plain-scalar-continuation",
+        concat!("key:\n", "-\n", "[[- first\n", "]]  - last"),
+        false,
+        false,
+    ),
+    (
+        "eof-flow-sequence-closing-bracket",
+        concat!("key: |2\n", "  base\n", "[[next: [one,\n", "]]  ]"),
+        false,
+        false,
+    ),
+    (
+        "eof-block-scalar-body-after-span",
+        concat!("key:\n", "[[  |2\n", "]]    - last"),
+        false,
+        false,
+    ),
+    (
+        "eof-double-quoted-scalar-tail",
+        concat!("msg:\n", "[[    \"hello\n", "]]    tail\""),
+        false,
+        false,
+    ),
+    // Astra S1 v2 Finding 5a: block scalar absorbs exposed indented comment after removal/repeat
+    (
+        "block-scalar-exposes-indented-comment",
+        indoc! {"
+            key: |2
+              base
+            [[next: ok
+            ]]  # outside
+            last: ok
+        "},
+        false,
+        false,
+    ),
+    (
+        "repeatable-block-scalar-absorbs-copy2-header-comment",
+        indoc! {"
+            [[    # header
+              key: |2
+                base
+            ]]"},
+        true,
         false,
     ),
 ];
@@ -1126,6 +1241,67 @@ const ADVERSARIAL_MANIFEST_CASES: &[(&str, &str, bool, bool)] = &[
             [[  a: v1
             ]]"},
         true,
+        false,
+    ),
+    (
+        "leading-lf-whole-chunk-at-lf",
+        indoc! {"
+            [[
+            - name: fixed
+              child: v1]]
+        "},
+        true,
+        true,
+    ),
+    (
+        "multi-leading-lf-whole-chunk-at-lf",
+        indoc! {"
+            [[
+
+            - name: fixed
+              child: v1]]
+        "},
+        true,
+        false,
+    ),
+    (
+        "leading-lf-prefix-pair-at-lf",
+        indoc! {"
+            [[
+            a: v1]]
+            b: v2
+        "},
+        true,
+        true,
+    ),
+    // Astra S1 v2 Finding 6: Helm SplitManifests greedy whitespace consumption & `---key:` lines
+    (
+        "double-sep-changes-indentation-trim-on-zero",
+        concat!("a: 1\n", "[[---\n", "]]---\n", "  b:\n", "  c: 3"),
+        false,
+        false,
+    ),
+    (
+        "inline-sep-prefix-merges-docs-on-zero",
+        indoc! {"
+            a: 1
+            ---b: 2
+            [[---
+            ]]c: 3
+        "},
+        false,
+        false,
+    ),
+    (
+        "comment-chunk-between-separators",
+        indoc! {"
+            a: 1
+            ---
+            [[# comment
+            ]]---
+              b: 2
+        "},
+        false,
         false,
     ),
 ];

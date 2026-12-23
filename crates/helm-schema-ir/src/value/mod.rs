@@ -63,6 +63,7 @@ pub(crate) use session::{project_chart_documents, project_documents};
 pub(crate) use site_index::Observation;
 #[cfg(test)]
 pub(crate) use tests::execute_documents;
+pub(crate) use validity::under_approximate;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
@@ -1016,7 +1017,7 @@ pub(crate) struct DocumentExecution {
     placement: yaml::FilePlacement,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum FileOutput {
     Manifest,
     YamlDocument,

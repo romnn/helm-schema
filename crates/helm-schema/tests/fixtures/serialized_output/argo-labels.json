@@ -82,7 +82,7 @@
                 "type": "object"
               },
               {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@3"
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+3more@2"
               }
             ]
           },
@@ -244,42 +244,61 @@
         }
       ]
     },
-    "constrains/additionalLabels@2": {
+    "constrains/install:t": {
       "not": {
-        "$ref": "#/definitions/constrains~1additionalLabels"
+        "properties": {
+          "install": {
+            "$ref": "#/definitions/t"
+          }
+        },
+        "required": [
+          "install"
+        ],
+        "type": "object"
       }
     },
-    "constrains/additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null": {
+    "constrains/additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+3more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1additionalLabels@2"
+          "properties": {
+            "install": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "install"
+          ],
+          "type": "object"
         },
         {
-          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@4"
-        }
-      ]
-    },
-    "constrains/additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels=null@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@4"
-        }
-      ]
-    },
-    "constrains/additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@3": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null"
+          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+install+install:t@3"
         },
         {
           "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2"
         }
       ]
     },
-    "constrains/additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@4": {
+    "constrains/additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+3more@2": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+3more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null"
+        }
+      ]
+    },
+    "constrains/additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels=null@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2"
+        }
+      ]
+    },
+    "constrains/additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2": {
       "anyOf": [
         {
           "anyOf": [
@@ -321,6 +340,61 @@
           "type": "object"
         }
       ]
+    },
+    "constrains/additionalLabels+additionalLabels:t+install+install:t": {
+      "allOf": [
+        {
+          "properties": {
+            "additionalLabels": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "additionalLabels"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "install": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "install"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "additionalLabels": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "additionalLabels"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1install:t"
+        }
+      ]
+    },
+    "constrains/additionalLabels+additionalLabels:t+install+install:t@2": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+install+install:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1additionalLabels"
+        }
+      ]
+    },
+    "constrains/additionalLabels+additionalLabels:t+install+install:t@3": {
+      "not": {
+        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+install+install:t@2"
+      }
     },
     "constrains/additionalLabels+additionalLabels=null": {
       "anyOf": [

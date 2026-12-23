@@ -2267,9 +2267,10 @@ fn normalize_simplified_with_work(
     }
 
     if let Some(paths) = false_paths {
-        let cnf_size = false_path_ids_cnf_syntax_size(&paths);
+        let minimized = rank_and_minimize_false_paths(paths, &atom_rank, atom_count)?;
+        let cnf_size = ranked_dnf_syntax_size(&minimized, atom_count);
         if cnf_size <= best_size {
-            let cnf = materialize_ranked_cnf(&bdd, paths, &atom_rank, &atom_order, atom_count)?;
+            let cnf = materialize_ranked_cnf(&bdd, &minimized, &atom_order, atom_count)?;
             if cnf_size < best_size || cnf < *best.as_ref().unwrap_or(&predicate) {
                 best = Some(cnf);
             }
@@ -2476,9 +2477,11 @@ fn simplify_and_structure(
     let mut factors: Option<Vec<Predicate>> =
         (!predicate.has_sorted_children()).then(|| Vec::with_capacity(predicates.len()));
     let mut has_approx_subset = false;
+    let mut has_or = false;
     for (idx, item) in predicates.iter().enumerate() {
         let item_id = item.node_id();
         let simplified = simplify_structure(item.clone(), memo);
+        has_or |= matches!(simplified.kind(), PredicateKind::Or(_));
         if let Some(list) = &mut factors {
             if !push_and_factor(simplified, list, &mut has_approx_subset) {
                 return Some(Predicate::False);
@@ -2503,6 +2506,9 @@ fn simplify_and_structure(
             factors = Some(list);
         }
     }
+    if factors.is_none() && has_or && has_absorbed_or_factor(predicates) {
+        factors = Some(predicates.to_vec());
+    }
     let mut factors = factors?;
     if !factors.windows(2).all(|pair| match pair {
         [left, right] => left < right,
@@ -2510,6 +2516,21 @@ fn simplify_and_structure(
     }) {
         factors.sort_unstable();
         factors.dedup();
+    }
+    if has_or {
+        let non_or: Vec<Predicate> = factors
+            .iter()
+            .filter(|factor| !matches!(factor.kind(), PredicateKind::Or(_)))
+            .cloned()
+            .collect();
+        if !non_or.is_empty() {
+            factors.retain(|factor| {
+                !matches!(
+                    factor.kind(),
+                    PredicateKind::Or(alts) if or_is_absorbed_by(alts, &non_or)
+                )
+            });
+        }
     }
     if has_approx_subset {
         let exact = Predicate::all_sorted(
@@ -2548,6 +2569,40 @@ fn simplify_and_structure(
         _ => Predicate::and_sorted(factors),
     };
     (simplified != *predicate).then_some(simplified)
+}
+
+fn has_absorbed_or_factor(factors: &[Predicate]) -> bool {
+    factors.iter().any(|factor| {
+        matches!(
+            factor.kind(),
+            PredicateKind::Or(alts) if or_is_absorbed_by(alts, factors)
+        )
+    })
+}
+
+fn or_is_absorbed_by(alts: &[Predicate], factors: &[Predicate]) -> bool {
+    alts.iter().any(|alt| {
+        factors.iter().any(|factor| {
+            !matches!(factor.kind(), PredicateKind::Or(_))
+                && factor_implies_or_alternative(factor, alt)
+        })
+    })
+}
+
+fn factor_implies_or_alternative(factor: &Predicate, alt: &Predicate) -> bool {
+    if factor == alt {
+        return true;
+    }
+    // `¬A` implies `¬(A ∧ B)` and `A` implies `¬(¬A ∧ B)`.
+    if let PredicateKind::Not(inner) = alt.kind()
+        && let PredicateKind::And(items) = inner.kind()
+    {
+        return items.iter().any(|item| {
+            matches!(factor.kind(), PredicateKind::Not(neg) if neg == item)
+                || matches!(item.kind(), PredicateKind::Not(neg) if neg == factor)
+        });
+    }
+    false
 }
 
 pub(crate) fn exact_implies(antecedent: &Predicate, consequent: &Predicate) -> bool {
@@ -4201,32 +4256,6 @@ fn ranked_dnf_syntax_size(rows: &[Vec<u32>], atom_count: u32) -> usize {
     }
 }
 
-fn false_path_ids_cnf_syntax_size(paths: &[Vec<u32>]) -> usize {
-    let clause_size = |path: &[u32]| -> usize {
-        match path {
-            [] => 1,
-            [single] => {
-                if (*single & 1) != 0 {
-                    1
-                } else {
-                    2
-                }
-            }
-            many => {
-                1 + many
-                    .iter()
-                    .map(|&id| if (id & 1) != 0 { 1 } else { 2 })
-                    .sum::<usize>()
-            }
-        }
-    };
-    match paths {
-        [] => 1,
-        [single] => clause_size(single),
-        many => 1 + many.iter().map(|path| clause_size(path)).sum::<usize>(),
-    }
-}
-
 fn materialize_ranked_literal(
     bdd: &PredicateBdd<'_>,
     rank: u32,
@@ -4263,22 +4292,12 @@ fn materialize_ranked_dnf(
     })
 }
 
-struct RankedCnfClause {
-    kind_rank: u8,
-    ranks: Vec<u32>,
-}
-
-fn materialize_ranked_cnf(
-    bdd: &PredicateBdd<'_>,
+fn rank_and_minimize_false_paths(
     paths: Vec<Vec<u32>>,
     atom_rank: &[u32],
-    atom_order: &[usize],
     atom_count: u32,
-) -> Option<Predicate> {
-    if paths.is_empty() {
-        return Some(Predicate::True);
-    }
-    let mut ranked_clauses: Vec<RankedCnfClause> = Vec::with_capacity(paths.len());
+) -> Option<Vec<Vec<u32>>> {
+    let mut clauses: Vec<Vec<u32>> = Vec::with_capacity(paths.len());
     for path in paths {
         let mut ranks = Vec::with_capacity(path.len());
         for literal_id in path {
@@ -4295,6 +4314,68 @@ fn materialize_ranked_cnf(
         }
         ranks.sort_unstable();
         ranks.dedup();
+        clauses.push(ranks);
+    }
+    let mut seen_units = ahash::AHashSet::new();
+    loop {
+        let mut units: Vec<u32> = clauses
+            .iter()
+            .filter_map(|clause| match clause.as_slice() {
+                [unit] if !seen_units.contains(unit) => Some(*unit),
+                _ => None,
+            })
+            .collect();
+        units.sort_unstable();
+        units.dedup();
+        if units.is_empty() {
+            break;
+        }
+        for unit in units {
+            seen_units.insert(unit);
+            let complement = if unit < atom_count {
+                unit + atom_count
+            } else {
+                unit - atom_count
+            };
+            let mut next = Vec::with_capacity(clauses.len());
+            for mut clause in clauses {
+                if clause.as_slice() == [unit] {
+                    next.push(clause);
+                    continue;
+                }
+                if clause.binary_search(&unit).is_ok() {
+                    continue;
+                }
+                if let Ok(pos) = clause.binary_search(&complement) {
+                    clause.remove(pos);
+                }
+                next.push(clause);
+            }
+            clauses = next;
+        }
+        if clauses.iter().any(Vec::is_empty) {
+            return Some(vec![Vec::new()]);
+        }
+    }
+    Some(clauses)
+}
+
+struct RankedCnfClause {
+    kind_rank: u8,
+    ranks: Vec<u32>,
+}
+
+fn materialize_ranked_cnf(
+    bdd: &PredicateBdd<'_>,
+    minimized_clauses: &[Vec<u32>],
+    atom_order: &[usize],
+    atom_count: u32,
+) -> Option<Predicate> {
+    if minimized_clauses.is_empty() {
+        return Some(Predicate::True);
+    }
+    let mut ranked_clauses: Vec<RankedCnfClause> = Vec::with_capacity(minimized_clauses.len());
+    for ranks in minimized_clauses {
         let kind_rank = match ranks.as_slice() {
             [] => 1_u8,
             [single] => {
@@ -4306,7 +4387,10 @@ fn materialize_ranked_cnf(
             }
             _ => 6_u8,
         };
-        ranked_clauses.push(RankedCnfClause { kind_rank, ranks });
+        ranked_clauses.push(RankedCnfClause {
+            kind_rank,
+            ranks: ranks.clone(),
+        });
     }
     ranked_clauses.sort_by(|left, right| {
         left.kind_rank

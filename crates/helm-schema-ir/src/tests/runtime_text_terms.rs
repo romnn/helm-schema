@@ -600,8 +600,7 @@ fn guarded_tpl_probe_keeps_the_unchanged_copy_arm() {
 
 #[test]
 fn guarded_tpl_keeps_one_serialized_spelling_across_the_call() {
-    use crate::value::yaml::{PayloadShape, SpellingTransfer};
-    use helm_schema_core::Predicate;
+    use crate::value::yaml::{DetectedSerializer, detect_serializer};
 
     let db = IrAnalysisDb::with_policy(
         &DefineIndex::new(),
@@ -620,11 +619,18 @@ fn guarded_tpl_keeps_one_serialized_spelling_across_the_call() {
     let mut rendered = 0;
     for site in execution.sites().filter(|site| site.rendered()) {
         rendered += 1;
-        let spellings = SpellingTransfer::new(PayloadShape::Mapping, 1024).value(site.value());
-        sim_assert_eq!(have: spellings.unknown, want: Predicate::False);
         sim_assert_eq!(
-            have: spellings.known.into_iter().map(|arm| (arm.bytes, arm.flow_node)).collect::<std::collections::BTreeSet<_>>(),
-            want: std::collections::BTreeSet::from([("\n        00000000: 00000000".to_owned(), false)]),
+            have: detect_serializer(site.value()),
+            want: Some(DetectedSerializer {
+                lead_prefix: "\n        ".to_owned(),
+                trail_suffix: String::new(),
+                indent_width: 8,
+                flow_node: false,
+                unknown_guard: helm_schema_core::Predicate::False,
+                prefix_safe_guard: helm_schema_core::Predicate::True,
+                non_serializer_indent: usize::MAX,
+                non_serializer_starts_newline: true,
+            })
         );
     }
     assert!(rendered > 0);

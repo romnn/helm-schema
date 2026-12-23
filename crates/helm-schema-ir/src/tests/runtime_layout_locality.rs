@@ -340,17 +340,15 @@ fn contained_overflow_degrades_locally_and_keeps_siblings_placed() -> eyre::Resu
 }
 
 fn assert_local_overflow_losses(losses: &crate::losses::LossReport) {
-    assert!(losses.paths.iter().any(|(path, entries)| {
-        path.starts_with('a')
-            && entries.iter().any(|entry| {
-                entry.site == "LayoutLocalDegradation" && entry.reason == "Bound(LayoutContexts)"
-            })
-    }));
-    assert!(!losses.paths.get("tolerations").is_some_and(|entries| {
-        entries.iter().any(|entry| {
-            entry.site == "LayoutLocalDegradation" || entry.site == "LayoutLocalOverwrite"
-        })
-    }));
+    assert!(
+        !losses.paths.values().flatten().any(|entry| {
+            matches!(
+                entry.site.as_str(),
+                "LayoutOverflow" | "LayoutBudget" | "LayoutUnreadable"
+            )
+        }),
+        "superposed neutral branches must not overflow layout contexts: {losses:?}"
+    );
 }
 
 #[test]

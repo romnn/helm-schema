@@ -318,3 +318,295 @@ fn guarded_provider_presence_allows_omitted_dependency_default() -> eyre::Result
     }
     Ok(())
 }
+
+/// An outer prefix survival guard of the form `flag ∨ preserved(leaf)` still holds when `flag`
+/// is true and `leaf` is absent or null, so it must NOT suppress requiring `leaf`. By contrast,
+/// a guard that forces `leaf` to be present and non-null (`Truthy(leaf)`) still suppresses it.
+#[test]
+fn disjunctive_prefix_guard_referencing_leaf_still_requires_source() -> eyre::Result<()> {
+    #[derive(Debug)]
+    struct IntegerProvider;
+
+    impl helm_schema_core::ResourceSchemaOracle for IntegerProvider {
+        fn schema_fragment_for_use(
+            &self,
+            _use: &ProviderSchemaUse,
+        ) -> Option<helm_schema_core::ProviderSchemaFragment> {
+            Some(helm_schema_core::ProviderSchemaFragment::new(
+                serde_json::json!({ "type": "integer" }),
+            ))
+        }
+    }
+
+    let overlay_entry = |path: &str, guards: Vec<ConditionalGuard>| {
+        let mut provider_use = hpa_merge_layer_use(
+            path,
+            ConditionalGuard::AllOf(Vec::new().into()),
+            guards.clone(),
+        );
+        provider_use.merge_layers = None;
+        (
+            ValuesPath::parse(path),
+            ContractPathSchemaEvidence {
+                is_referenced_value_path: true,
+                conditional_overlays: vec![ConditionalPathOverlay::new(
+                    guards,
+                    ConditionalOverlayEvidence {
+                        provider_schema_uses: vec![provider_use],
+                        ..ConditionalOverlayEvidence::default()
+                    },
+                    false,
+                    ConditionalOverlayFlavor::Ordinary,
+                )],
+                ..ContractPathSchemaEvidence::default()
+            },
+        )
+    };
+
+    let leaf = ValuesPath::parse("containerPorts.mysql");
+    let flag = ValuesPath::parse("networkPolicy.allowExternalEgress");
+    let disjunctive_guards = vec![ConditionalGuard::AnyOf(
+        vec![
+            ConditionalGuard::Truthy { path: flag },
+            ConditionalGuard::Truthy { path: leaf.clone() },
+        ]
+        .into(),
+    )];
+    let self_guards = vec![ConditionalGuard::Truthy {
+        path: ValuesPath::parse("containerPorts.metrics"),
+    }];
+    let signals = ContractSchemaSignals::new(
+        BTreeMap::from([
+            overlay_entry("containerPorts.mysql", disjunctive_guards.clone()),
+            overlay_entry("containerPorts.metrics", self_guards),
+        ]),
+        Vec::new(),
+    );
+    let defaults = serde_yaml::from_str(indoc! {"
+        networkPolicy:
+          allowExternalEgress: true
+        containerPorts:
+          mysql: 3306
+          metrics: 9104
+    "})?;
+    let no_runtime_defaults = serde_yaml::Value::Null;
+    let provider_resolutions =
+        crate::provider_resolution::ProviderSchemaResolutions::resolve(&signals, &IntegerProvider);
+    let implications =
+        crate::provider_requirement_synthesis::synthesized_required_source_implications(
+            &signals,
+            &defaults,
+            &no_runtime_defaults,
+            &defaults,
+            None,
+            &provider_resolutions,
+        );
+    let want = BTreeMap::from([
+        (
+            ValuesPath::parse("containerPorts"),
+            vec![ContractRequirementImplication::new(
+                disjunctive_guards.clone(),
+                ContractRequirementTarget::Value,
+                vec![FailValueRequirement::HasMemberEvenDefaulted(
+                    "mysql".to_owned(),
+                )],
+            )],
+        ),
+        (
+            leaf,
+            vec![ContractRequirementImplication::new(
+                disjunctive_guards,
+                ContractRequirementTarget::Value,
+                vec![FailValueRequirement::NotSchemaType("null".to_owned())],
+            )],
+        ),
+    ]);
+    sim_assert_eq!(have: implications, want: want);
+    Ok(())
+}
+
+#[derive(Debug)]
+struct IntegerProvider;
+
+impl helm_schema_core::ResourceSchemaOracle for IntegerProvider {
+    fn schema_fragment_for_use(
+        &self,
+        _use: &ProviderSchemaUse,
+    ) -> Option<helm_schema_core::ProviderSchemaFragment> {
+        Some(helm_schema_core::ProviderSchemaFragment::new(
+            serde_json::json!({ "type": "integer" }),
+        ))
+    }
+}
+
+fn guarded_integer_overlay_entry(
+    path: &str,
+    guard: ConditionalGuard,
+) -> (ValuesPath, ContractPathSchemaEvidence) {
+    let guards = vec![guard];
+    let mut provider_use = hpa_merge_layer_use(
+        path,
+        ConditionalGuard::AllOf(Vec::new().into()),
+        guards.clone(),
+    );
+    provider_use.merge_layers = None;
+    (
+        ValuesPath::parse(path),
+        ContractPathSchemaEvidence {
+            is_referenced_value_path: true,
+            conditional_overlays: vec![ConditionalPathOverlay::new(
+                guards,
+                ConditionalOverlayEvidence {
+                    provider_schema_uses: vec![provider_use],
+                    ..ConditionalOverlayEvidence::default()
+                },
+                false,
+                ConditionalOverlayFlavor::Ordinary,
+            )],
+            ..ContractPathSchemaEvidence::default()
+        },
+    )
+}
+
+/// `IntLt` / `IntGt` coerce a missing key (nil) to 0, matching `int_region_holds` in the guard
+/// encoder. When 0 satisfies the bound (`lt (int .Values.port) 5` or `gt (int .Values.neg) -5`),
+/// an absent leaf still enters the branch and must keep its presence requirement; when 0 falls
+/// outside (`lt (int .Values.zeroBound) 0`), the branch stays dormant on absence.
+#[test]
+fn int_region_guard_keeps_presence_requirement_when_absent_coerces_into_region() -> eyre::Result<()>
+{
+    let lt_five = ConditionalGuard::IntLt {
+        path: ValuesPath::parse("service.port"),
+        bound: 5,
+    };
+    let gt_neg_five = ConditionalGuard::IntGt {
+        path: ValuesPath::parse("service.negPort"),
+        bound: -5,
+    };
+    let lt_zero = ConditionalGuard::IntLt {
+        path: ValuesPath::parse("service.zeroBound"),
+        bound: 0,
+    };
+    let signals = ContractSchemaSignals::new(
+        BTreeMap::from([
+            (
+                ValuesPath::parse("service"),
+                ContractPathSchemaEvidence {
+                    is_referenced_value_path: true,
+                    facts: ContractValuePathFacts {
+                        has_referenced_descendants: true,
+                        ..ContractValuePathFacts::default()
+                    },
+                    ..ContractPathSchemaEvidence::default()
+                },
+            ),
+            guarded_integer_overlay_entry("service.port", lt_five.clone()),
+            guarded_integer_overlay_entry("service.negPort", gt_neg_five.clone()),
+            guarded_integer_overlay_entry("service.zeroBound", lt_zero),
+        ]),
+        Vec::new(),
+    );
+    let defaults = serde_yaml::from_str(indoc! {"
+        service:
+          port: 80
+          negPort: -10
+          zeroBound: 1
+    "})?;
+    let no_runtime_defaults = serde_yaml::Value::Null;
+    let provider_resolutions =
+        crate::provider_resolution::ProviderSchemaResolutions::resolve(&signals, &IntegerProvider);
+    let implications =
+        crate::provider_requirement_synthesis::synthesized_required_source_implications(
+            &signals,
+            &defaults,
+            &no_runtime_defaults,
+            &defaults,
+            None,
+            &provider_resolutions,
+        );
+    let want = BTreeMap::from([(
+        ValuesPath::parse("service"),
+        vec![
+            ContractRequirementImplication::new(
+                vec![gt_neg_five],
+                ContractRequirementTarget::Value,
+                vec![FailValueRequirement::HasMemberEvenDefaulted(
+                    "negPort".to_owned(),
+                )],
+            ),
+            ContractRequirementImplication::new(
+                vec![lt_five],
+                ContractRequirementTarget::Value,
+                vec![FailValueRequirement::HasMemberEvenDefaulted(
+                    "port".to_owned(),
+                )],
+            ),
+        ],
+    )]);
+    sim_assert_eq!(have: implications, want: want);
+    assert_int_region_schema_verdicts(&signals, &IntegerProvider, defaults)?;
+    Ok(())
+}
+
+/// End-to-end schema verification against the Helm 4.2.3 receipt
+/// (`transfer/helm-receipts/layout/m1-int-lt-absent.txt`): deleting `port`
+/// via `--set port=null` leaves `service.port` absent, which `int` coerces to 0 < 5,
+/// entering the branch and rendering `containerPort: null` (rejected by Kubernetes).
+fn assert_int_region_schema_verdicts(
+    signals: &ContractSchemaSignals,
+    provider: &dyn helm_schema_core::ResourceSchemaOracle,
+    defaults: serde_yaml::Value,
+) -> eyre::Result<()> {
+    let docs = crate::PreparedValuesDocuments::new(defaults, serde_yaml::Value::Null);
+    let schema = crate::generate_values_schema(
+        crate::ValuesSchemaInput::new(signals, provider)
+            .with_values_documents(&docs)
+            .with_authoring_policy(crate::AuthoringPolicy {
+                declared_types: crate::DeclaredTypes::Annotate,
+                ..Default::default()
+            }),
+    );
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        (
+            "default",
+            serde_json::json!({"service": {"port": 80, "negPort": -10, "zeroBound": 1}}),
+            true,
+        ),
+        (
+            "port-deleted-by-null",
+            serde_json::json!({"service": {"negPort": -10, "zeroBound": 1}}),
+            false,
+        ),
+        (
+            "negPort-deleted-by-null",
+            serde_json::json!({"service": {"port": 80, "zeroBound": 1}}),
+            false,
+        ),
+        (
+            "zeroBound-deleted-stays-dormant",
+            serde_json::json!({"service": {"port": 80, "negPort": -10}}),
+            true,
+        ),
+        (
+            "port-3",
+            serde_json::json!({"service": {"port": 3, "negPort": -10, "zeroBound": 1}}),
+            true,
+        ),
+        (
+            "port-10",
+            serde_json::json!({"service": {"port": 10, "negPort": -10, "zeroBound": 1}}),
+            true,
+        ),
+    ];
+    let have: Vec<(String, bool)> = cases
+        .iter()
+        .map(|(name, doc, _)| ((*name).to_owned(), validator.is_valid(doc)))
+        .collect();
+    let want: Vec<(String, bool)> = cases
+        .iter()
+        .map(|(name, _, helm)| ((*name).to_owned(), *helm))
+        .collect();
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}

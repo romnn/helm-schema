@@ -414,12 +414,6 @@ impl RowGuardQueries {
         use helm_schema_core::PredicateKind;
 
         match predicate.kind() {
-            // Truthy non-collections also abort at range, before entering the body.
-            PredicateKind::Guard(Guard::Range { path }) => {
-                Some(ProjectedGuard::leaf(ConditionalGuard::Truthy {
-                    path: path.clone(),
-                }))
-            }
             PredicateKind::Approximate {
                 sound_subset: Some(subset),
                 ..
@@ -521,7 +515,8 @@ pub(super) fn guard_to_conditional_guard(
         }
     }
     if let Guard::Range { path } = guard {
-        // A map or sequence runs when nonempty. An integer runs for a positive count.
+        // A map or sequence runs when nonempty. An integer runs for a positive count; Go `range`
+        // never parses numeric strings as integers.
         let collection = ConditionalGuard::AnyOf(
             ["array", "object"]
                 .into_iter()
@@ -532,15 +527,25 @@ pub(super) fn guard_to_conditional_guard(
                 .collect::<Vec<_>>()
                 .into(),
         );
+        let positive_int = ConditionalGuard::AllOf(
+            vec![
+                ConditionalGuard::TypeIs {
+                    path: path.clone(),
+                    schema_type: "integer".to_owned(),
+                },
+                ConditionalGuard::IntGt {
+                    path: path.clone(),
+                    bound: 0,
+                },
+            ]
+            .into(),
+        );
         return Some(ConditionalGuard::AnyOf(
             vec![
                 ConditionalGuard::AllOf(
                     vec![collection, ConditionalGuard::Truthy { path: path.clone() }].into(),
                 ),
-                ConditionalGuard::IntGt {
-                    path: path.clone(),
-                    bound: 0,
-                },
+                positive_int,
             ]
             .into(),
         ));

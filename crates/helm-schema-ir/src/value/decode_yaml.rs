@@ -63,7 +63,9 @@ pub(super) fn decode_yaml_capture(
     {
         return fallback(state);
     }
-    let ambient = state.feasible_path_predicate();
+    // Use only exported branch/activation links so prior-file survivals never leak into decoded
+    // `Value::select` decisions (see `path.rs`).
+    let ambient = state.path_predicate();
     let mut remaining = DECODE_PLACEMENT_BUDGET;
     let placement = OutputPlacement::for_decode(graph, &ambient, state, &mut remaining);
     let layouts = placement.decode_layouts();
@@ -89,7 +91,6 @@ pub(super) fn decode_yaml_capture(
                 .normalize(Predicate::all(vec![
                     layout.condition.clone(),
                     layout.invalid.negated(),
-                    layout.local_unknown.negated(),
                     doc_guard,
                 ]));
             (!guard.contains_approximation()).then_some(guard)
@@ -343,6 +344,36 @@ impl<'a> DecodeCtx<'a> {
         Ok(Some(root))
     }
 
+    fn guard_root_value(
+        decoder: Decoder,
+        sel: &Predicate,
+        has_trailing: bool,
+        state: &mut State,
+        build: impl FnOnce(&mut State) -> Option<Value>,
+    ) -> Option<Value> {
+        let empty_root = |state: &mut State| match decoder {
+            Decoder::YamlMap => Some(decoded_null_map(decoder, state)),
+            Decoder::YamlSequence => Some(Value::sequence(Vec::new())),
+            Decoder::JsonMap | Decoder::JsonSequence | Decoder::JsonValue => None,
+        };
+        if sel.contains_approximation() || (has_trailing && *sel != Predicate::True) {
+            return None;
+        }
+        if *sel == Predicate::False {
+            return empty_root(state);
+        }
+        let value = build(state)?;
+        if *sel == Predicate::True {
+            return Some(value);
+        }
+        let empty = empty_root(state)?;
+        let decision = state
+            .heap
+            .arena
+            .decision(sel.clone(), sel.negated(), Coverage::Exact);
+        Some(Value::select(decision, value, empty))
+    }
+
     fn decode_root(
         &mut self,
         decoder: Decoder,
@@ -350,48 +381,36 @@ impl<'a> DecodeCtx<'a> {
         state: &mut State,
         depth: usize,
     ) -> Option<Value> {
-        let empty_root = |state: &mut State| match decoder {
-            Decoder::YamlMap => Some(decoded_null_map(decoder, state)),
-            Decoder::YamlSequence => Some(Value::sequence(Vec::new())),
-            Decoder::JsonMap | Decoder::JsonSequence | Decoder::JsonValue => None,
-        };
         let has_trailing = self.document.has_trailing_content();
         let Some(root) = self.single_root().ok()? else {
             if has_trailing && self.document.has_local_uncertainty() {
                 return None;
             }
-            return empty_root(state);
+            return Self::guard_root_value(decoder, &Predicate::False, has_trailing, state, |_| {
+                None
+            });
         };
         if let Some(placement) = self.document.serialization(root) {
             let sel = self.term_selection_guard(&placement.term, state);
-            if sel.contains_approximation() || (has_trailing && sel != Predicate::True) {
-                return None;
-            }
-            if sel == Predicate::False {
-                return empty_root(state);
-            }
-            let value =
-                self.decode_serialized_root(decoder, function, &placement.term, state, depth)?;
-            if sel == Predicate::True {
-                return Some(value);
-            }
-            let empty = empty_root(state)?;
-            let decision = state
-                .heap
-                .arena
-                .decision(sel.clone(), sel.negated(), Coverage::Exact);
-            return Some(Value::select(decision, value, empty));
+            return Self::guard_root_value(decoder, &sel, has_trailing, state, |state| {
+                self.decode_serialized_root(decoder, function, &placement.term, state, depth)
+            });
         }
         match (decoder, self.document.kind(root)?) {
             (Decoder::YamlMap, YamlNodeKind::Mapping | YamlNodeKind::FlowMapping) => {
                 self.decode_mapping(root, true, state, depth)
             }
             (Decoder::YamlSequence, YamlNodeKind::Sequence | YamlNodeKind::FlowSequence) => {
-                self.decode_sequence(root, true, state, depth)
+                let sel = self.selection_guard(root, state);
+                Self::guard_root_value(decoder, &sel, has_trailing, state, |state| {
+                    self.decode_sequence(root, true, state, depth)
+                })
             }
             (Decoder::YamlMap, YamlNodeKind::Sequence | YamlNodeKind::FlowSequence) => {
-                (self.selection_guard(root, state) == Predicate::True)
-                    .then(|| decoded_error_map(state))
+                let sel = self.selection_guard(root, state);
+                Self::guard_root_value(decoder, &sel, has_trailing, state, |state| {
+                    Some(decoded_error_map(state))
+                })
             }
             (Decoder::YamlSequence, YamlNodeKind::Mapping | YamlNodeKind::FlowMapping) => {
                 (self.selection_guard(root, state) == Predicate::True)
@@ -399,24 +418,10 @@ impl<'a> DecodeCtx<'a> {
             }
             _ if !self.document.has_hole(root) => {
                 let sel = self.selection_guard(root, state);
-                if sel.contains_approximation() || (has_trailing && sel != Predicate::True) {
-                    return None;
-                }
-                if sel == Predicate::False {
-                    return empty_root(state);
-                }
-                let text = self.document.node_text(root)?;
-                let value = decode_literal(decoder, text, state)?;
-                if sel == Predicate::True {
-                    return Some(value);
-                }
-                let empty = empty_root(state)?;
-                let decision =
-                    state
-                        .heap
-                        .arena
-                        .decision(sel.clone(), sel.negated(), Coverage::Exact);
-                Some(Value::select(decision, value, empty))
+                Self::guard_root_value(decoder, &sel, has_trailing, state, |state| {
+                    let text = self.document.node_text(root)?;
+                    decode_literal(decoder, text, state)
+                })
             }
             _ => None,
         }
@@ -472,18 +477,11 @@ impl<'a> DecodeCtx<'a> {
     fn decode_pair_value(
         &mut self,
         pair: NodeIx,
-        key_node: NodeIx,
         sel: &Predicate,
         state: &mut State,
         depth: usize,
     ) -> Option<Value> {
-        let Some(child) = self
-            .document
-            .children(pair)
-            .iter()
-            .copied()
-            .find(|child| *child != key_node)
-        else {
+        let Some(child) = self.document.pair_value(pair) else {
             return Some(Value::nil());
         };
         let child_sel = self.selection_guard(child, state);
@@ -648,7 +646,7 @@ impl<'a> DecodeCtx<'a> {
         if sel == Predicate::False {
             return Some(());
         }
-        let value = self.decode_pair_value(pair, key_node, &sel, state, depth)?;
+        let value = self.decode_pair_value(pair, &sel, state, depth)?;
         any_present.push(sel.clone());
         if sel == Predicate::True {
             fields.insert(key_name, Field::Present(value));
@@ -796,6 +794,10 @@ impl<'a> DecodeCtx<'a> {
         if depth >= MAX_DECODE_DEPTH || !self.budget.charge(1) {
             return None;
         }
+        let seq_sel = self.selection_guard(index, state);
+        if seq_sel.contains_approximation() {
+            return None;
+        }
         let mut items = Vec::new();
         for &child in self.document.children(index) {
             if items.len() >= MAX_DECODE_SEQUENCE_ITEMS || !self.budget.charge(1) {
@@ -805,7 +807,7 @@ impl<'a> DecodeCtx<'a> {
             if matches!(kind, YamlNodeKind::Comment | YamlNodeKind::DocumentEnd) {
                 continue;
             }
-            if self.selection_guard(child, state) != Predicate::True {
+            if self.selection_guard(child, state) != seq_sel {
                 return None;
             }
             let item = if kind == YamlNodeKind::Item {
@@ -833,7 +835,7 @@ impl<'a> DecodeCtx<'a> {
                             Value::nil()
                         } else {
                             let decoded = self.decode_node(nested, state, depth + 1)?;
-                            if nested_sel == Predicate::True {
+                            if nested_sel == Predicate::True || nested_sel == seq_sel {
                                 decoded
                             } else {
                                 let decision = state.heap.arena.decision(

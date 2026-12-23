@@ -64,7 +64,9 @@ pub use helm_yaml::{
     helm_yaml_document, helm_yaml_documents, helm_yaml_key, helm_yaml_mapping_key,
     transport_documents,
 };
-pub use neutral::{ManifestChunk, neutral, neutral_group_parent, neutral_manifest};
+pub use neutral::{
+    ManifestChunk, neutral, neutral_group_parent, neutral_manifest, split_manifest_ranges,
+};
 pub use rendered::{
     BodyLayout, BranchChoice, HoleShape, HoleShapes, LayoutUncertainty, MAX_LAYOUT_STATES,
     Occurrence, PieceId, RenderedArm, RenderedBody, RenderedPiece, TextTrim, UnknownShapes,

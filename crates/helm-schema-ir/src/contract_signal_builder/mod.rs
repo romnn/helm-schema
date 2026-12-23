@@ -102,6 +102,9 @@ fn replace_range_with_truthy(predicate: &Predicate) -> (Predicate, bool) {
 /// dependency `global` are soundly under-approximated across every ancestor global source so `ok`
 /// only holds when Helm's global coalesce preserves the property.
 pub(crate) fn validity_ok_condition(predicate: &Predicate) -> Option<(ConditionalGuard, bool)> {
+    if let helm_schema_core::PredicateKind::Guard(crate::Guard::Validity(head)) = predicate.kind() {
+        return Some((ConditionalGuard::Validity(head.clone()), true));
+    }
     let (rewritten, wildcard_exact) = under_approx_wildcard_ok(predicate)?;
     let guard = predicate_to_guard(&rewritten, None)?;
     let (projected, global_exact) = project_dependency_global_guard(&guard, false)?;

@@ -1555,7 +1555,57 @@ fn textcap3_tojson_and_pick_omit_over_fromyaml_emit_contract_uses() {
     });
     assert!(
         has_pick && has_omit,
-        "pick/omit over fromYaml missing uses: has_pick={has_pick}, has_omit={has_omit}"
+        "pick/omit over fromYaml missing uses: has_pick={has_pick}, has_omit={has_omit}",
+    );
+}
+
+#[test]
+fn superposed_sibling_serializers_and_conditional_dynamic_keys_keep_live_uses() {
+    let src_two_serializers = indoc! {r"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: t
+          labels:
+            {{- if .Values.first }}
+            {{- toYaml .Values.first | nindent 4 }}
+            {{- end }}
+            {{- if .Values.second }}
+            {{- toYaml .Values.second | nindent 4 }}
+            {{- end }}
+    "};
+    let contract = crate::SymbolicIrContext::new(&DefineIndex::new())
+        .generate_contract_ir(src_two_serializers)
+        .finalize();
+    let has_first = contract.uses().iter().any(|row| {
+        row.source_expr == ValuesPath::parse("first") && row.path.0 == ["metadata", "labels"]
+    });
+    let has_second = contract.uses().iter().any(|row| {
+        row.source_expr == ValuesPath::parse("second") && row.path.0 == ["metadata", "labels"]
+    });
+    assert!(
+        has_first && has_second,
+        "both superposed conditional serializers must emit: has_first={has_first}, has_second={has_second}"
+    );
+
+    let src_unconditional_dyn = indoc! {r"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: t
+          labels:
+            {{- toYaml .Values.first | nindent 4 }}
+            {{ .Values.dynKey }}: fixed
+    "};
+    let contract_dyn = crate::SymbolicIrContext::new(&DefineIndex::new())
+        .generate_contract_ir(src_unconditional_dyn)
+        .finalize();
+    let leaked = contract_dyn.uses().iter().any(|row| {
+        row.source_expr == ValuesPath::parse("first") && row.path.0 == ["metadata", "labels"]
+    });
+    assert!(
+        !leaked,
+        "unconditional later dynamic key must suppress whole-map serializer claim"
     );
 }
 

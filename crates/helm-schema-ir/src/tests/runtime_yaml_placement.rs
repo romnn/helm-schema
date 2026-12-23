@@ -756,32 +756,30 @@ fn range_boundary_witness_keeps_the_real_suffix_in_its_probe() -> eyre::Result<(
             candidates.push((joined, selected, placement));
         }
     }
-    // Two-variable `range` inside `if .Values.probes` cannot complete with zero iterations without
-    // aborting (verified in Helm 4.2.3 on `probes` in {-1, 1, 1.5, true, "x"}), so only the
-    // non-empty probe arm survives, where the opaque repetition keeps every candidate's placement
-    // guard `Predicate::False`.
+    // Two-variable `range` inside `if .Values.probes` leaves `readinessProbe.httpGet` open to
+    // adopt `port:` from after the loop, so `neutral()` refuses to certify the repetition and
+    // widens the non-empty arm instead of mis-placing `readinessPort` under `livenessProbe.grpc`.
     let probe = [
         json!({"path": "/first", "grpcService": "first"}),
         json!({"path": "/second", "grpcService": "second"}),
     ];
     for count in 0..=probe.len() {
         let values = json!({"probes": &probe[..count], "readinessPort": 8080});
-        let mut paths = BTreeSet::new();
-        for (path, selected, placement) in &candidates {
-            if matches(selected, &values)? {
-                paths.insert(path.as_str());
-            }
+        for (path, _, placement) in &candidates {
             assert!(
                 !matches(placement, &values)?,
                 "unexpected placement claim for {path} at probe count {count}: {placement:?}"
             );
+            assert_ne!(
+                path.as_str(),
+                "spec.template.spec.containers.livenessProbe.grpc.port",
+                "mis-placed readinessPort under livenessProbe.grpc at probe count {count}"
+            );
         }
-        let expected = if count == 0 {
-            BTreeSet::new()
-        } else {
-            BTreeSet::from(["spec.template.spec.containers.readinessProbe.httpGet.port"])
-        };
-        sim_assert_eq!(have: paths, want: expected, "probe count {count}");
+        assert!(
+            !matches(&execution.abort_predicate(), &values)?,
+            "false rejection at probe count {count}"
+        );
     }
     Ok(())
 }

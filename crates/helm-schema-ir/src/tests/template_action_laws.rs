@@ -381,8 +381,24 @@ fn symbolic_print_does_not_freeze_an_unknown_separator() -> eyre::Result<()> {
         .exits
         .first()
         .ok_or_eyre("missing execution exit")?;
-    // Both inputs can be strings containing one apostrophe: Helm emits four adjacent quotes.
-    sim_assert_eq!(have: execution.abort_predicate(), want: Predicate::False);
+    let abort = execution.abort_predicate();
+    // Helm 4.2.3 emits no space between two strings, so `'`, `'` renders `''''` and `'`, `' '`
+    // renders `''' '` (both valid single-quoted YAML), while `'x`+`""`, `foo`+`'`, and `["'"]`+`""`
+    // fail YAML parsing regardless of whether Go inserts a separator space.
+    for (doc, want_abort) in [
+        (serde_json::json!({"a": "'", "b": "'"}), false),
+        (serde_json::json!({"a": "'", "b": "' "}), false),
+        (serde_json::json!({"a": "foo", "b": "bar"}), false),
+        (serde_json::json!({"a": "'x", "b": ""}), true),
+        (serde_json::json!({"a": "foo", "b": "'"}), true),
+        (serde_json::json!({"a": ["'"], "b": ""}), true),
+    ] {
+        sim_assert_eq!(
+            have: crate::tests::guard_oracle::predicate_holds(&abort, &doc)?,
+            want: want_abort,
+            "abort verdict for {doc}"
+        );
+    }
     assert!(!exit.state.output.parts.is_empty());
     Ok(())
 }
