@@ -506,19 +506,92 @@ impl GuardPaths {
         mut validity_paths: impl FnMut(&helm_schema_core::Validity) -> Self,
     ) -> Self {
         let mut paths = Self::default();
+        let mut visited = ahash::AHashSet::new();
         for guard in guards {
-            if let ConditionalGuard::Validity(head) = guard {
-                paths.extend(validity_paths(head));
-            } else {
-                for path in guard.value_paths() {
-                    paths.include(&path);
-                }
-                crate::condition_encoding::visit_guard_validities(guard, &mut |head| {
-                    paths.extend(validity_paths(head));
-                });
-            }
+            paths.include_guard(guard, &mut validity_paths, &mut visited);
         }
         paths
+    }
+
+    fn include_guard(
+        &mut self,
+        guard: &ConditionalGuard,
+        validity_paths: &mut impl FnMut(&helm_schema_core::Validity) -> Self,
+        visited: &mut ahash::AHashSet<(u8, usize, usize)>,
+    ) {
+        match guard {
+            ConditionalGuard::Validity(head) => self.extend(validity_paths(head)),
+            ConditionalGuard::HasKey { path, key: _ } => self.include_host(path),
+            ConditionalGuard::Not(inner) => {
+                if visited.insert((2, std::sync::Arc::as_ptr(inner).addr(), 0)) {
+                    self.include_guard(inner, validity_paths, visited);
+                }
+            }
+            ConditionalGuard::AllOf(items) => {
+                if visited.insert((
+                    3,
+                    std::sync::Arc::as_ptr(items).cast::<()>().addr(),
+                    items.len(),
+                )) {
+                    for item in items.iter() {
+                        self.include_guard(item, validity_paths, visited);
+                    }
+                }
+            }
+            ConditionalGuard::AnyOf(items) => {
+                if visited.insert((
+                    4,
+                    std::sync::Arc::as_ptr(items).cast::<()>().addr(),
+                    items.len(),
+                )) {
+                    for item in items.iter() {
+                        self.include_guard(item, validity_paths, visited);
+                    }
+                }
+            }
+            ConditionalGuard::Decision(graph) => {
+                if visited.insert((0, std::sync::Arc::as_ptr(graph).addr(), 0)) {
+                    for decision in graph.decisions() {
+                        self.include_guard(&decision.test, validity_paths, visited);
+                    }
+                }
+            }
+            ConditionalGuard::Requirement(graph) => {
+                if visited.insert((1, graph.arena_id(), graph.root())) {
+                    for item in graph.guards() {
+                        self.include_guard(item, validity_paths, visited);
+                    }
+                }
+            }
+            ConditionalGuard::Truthy { path }
+            | ConditionalGuard::With { path }
+            | ConditionalGuard::Eq { path, value: _ }
+            | ConditionalGuard::NotEq { path, value: _ }
+            | ConditionalGuard::Absent { path }
+            | ConditionalGuard::TypeIs {
+                path,
+                schema_type: _,
+            }
+            | ConditionalGuard::MatchesPattern { path, pattern: _ }
+            | ConditionalGuard::MatchesValue { path, pattern: _ }
+            | ConditionalGuard::CollectionPattern {
+                path,
+                domain: _,
+                quantifier: _,
+                pattern: _,
+            }
+            | ConditionalGuard::IntGt { path, bound: _ }
+            | ConditionalGuard::IntLt { path, bound: _ }
+            | ConditionalGuard::ContainsMemberEquals {
+                path,
+                member: _,
+                value: _,
+            }
+            | ConditionalGuard::ContainsTruthyMember { path, member: _ }
+            | ConditionalGuard::ContainsEquals { path, value: _ }
+            | ConditionalGuard::AtMostOneMember { path }
+            | ConditionalGuard::MinMembers { path, bound: _ } => self.include(path),
+        }
     }
 
     fn for_validity(head: &helm_schema_core::Validity) -> Self {
@@ -543,6 +616,18 @@ impl GuardPaths {
 
     fn include(&mut self, path: &ValuesPath) {
         let segments = path.as_slice();
+        let parent_segments = segments.split_last().map_or(&[][..], |(_, parent)| parent);
+        self.include_segments(segments, parent_segments);
+    }
+
+    /// Records a guard that tests a named member directly inside `path` (such as `HasKey`), so
+    /// `path` itself is the nearest enclosing object that can host the encoded check.
+    fn include_host(&mut self, path: &ValuesPath) {
+        let segments = path.as_slice();
+        self.include_segments(segments, segments);
+    }
+
+    fn include_segments(&mut self, segments: &[Segment], parent_segments: &[Segment]) {
         if !self.blocks_refill {
             self.blocks_refill = segments
                 .iter()
@@ -561,7 +646,6 @@ impl GuardPaths {
                 self.common = Some(segments.iter().map(Segment::encode_component).collect());
             }
         }
-        let parent_segments = segments.split_last().map_or(&[][..], |(_, parent)| parent);
         match &mut self.parents {
             Some(parents) => {
                 let length = parents

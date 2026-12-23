@@ -330,10 +330,15 @@ impl Executor<'_> {
             | super::kinds::GoType::Int
             | super::kinds::GoType::Int64
             | super::kinds::GoType::Uint64
-            | super::kinds::GoType::Float64 => vec![Exit {
-                state,
-                flow: Flow::Abort(super::AbortReason::Type),
-            }],
+            | super::kinds::GoType::Float64 => {
+                if value.is_invalid() || value.identity().is_none() {
+                    state.record_failure(live);
+                }
+                vec![Exit {
+                    state,
+                    flow: Flow::Abort(super::AbortReason::Type),
+                }]
+            }
         }
     }
 }

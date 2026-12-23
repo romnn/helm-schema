@@ -542,6 +542,15 @@ impl Executor<'_> {
             if index >= 1 && skip_merge_sources && select_within_budget(&value, 64) {
                 continue;
             }
+            if preserves_map_lookup_select(
+                function_name,
+                index,
+                invocation.operands.len(),
+                &value,
+                &state,
+            ) {
+                continue;
+            }
             if let ValueNode::Select {
                 decision,
                 yes,
@@ -730,23 +739,51 @@ impl Executor<'_> {
                     state,
                     flow: Flow::Abort(reason),
                 }],
-                Err(TransferDemand::Choice(decision)) => {
-                    let mut exits = super::ExitBuffer::default();
-                    for taken in [true, false] {
-                        let branch = state.fork(Rc::clone(&decision), taken);
-                        if !branch.path_is_infeasible() {
-                            exits.extend(Self::transfer_alternatives(
-                                invocation,
-                                branch,
-                                skip_merge_sources,
-                                remaining,
-                            ));
-                        }
-                    }
-                    exits.finish()
-                }
+                Err(TransferDemand::Choice(decision)) => Self::fork_transfer_demand(
+                    invocation,
+                    &state,
+                    &decision,
+                    false,
+                    skip_merge_sources,
+                    remaining,
+                ),
+                Err(TransferDemand::Survival(decision)) => Self::fork_transfer_demand(
+                    invocation,
+                    &state,
+                    &decision,
+                    true,
+                    skip_merge_sources,
+                    remaining,
+                ),
             },
         }
+    }
+
+    fn fork_transfer_demand(
+        invocation: &Invocation,
+        state: &State,
+        decision: &Rc<super::FrozenTest>,
+        survive_true: bool,
+        skip_merge_sources: bool,
+        remaining: &mut usize,
+    ) -> Vec<Exit> {
+        let mut exits = super::ExitBuffer::default();
+        for taken in [true, false] {
+            let branch = if survive_true && taken {
+                state.survive(Rc::clone(decision), true)
+            } else {
+                state.fork(Rc::clone(decision), taken)
+            };
+            if !branch.path_is_infeasible() {
+                exits.extend(Self::transfer_alternatives(
+                    invocation,
+                    branch,
+                    skip_merge_sources,
+                    remaining,
+                ));
+            }
+        }
+        exits.finish()
     }
 }
 fn value_leaf(
@@ -812,6 +849,35 @@ fn value_leaf(
         SuccessType::Fixed(kind) => stamp_success(value, kind),
         SuccessType::Selected => value,
     })
+}
+
+fn preserves_map_lookup_select(
+    function: Option<&str>,
+    index: usize,
+    operand_count: usize,
+    value: &Value,
+    state: &State,
+) -> bool {
+    if !matches!(
+        value.node.as_ref(),
+        ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        }
+    ) || !select_within_budget(value, 64)
+    {
+        return false;
+    }
+    match function {
+        Some("get" | "hasKey") => index == 0,
+        Some("dig") => {
+            operand_count >= 3
+                && index + 1 == operand_count
+                && state.heap.freeze(value).go_type() == GoType::Map
+        }
+        _ => false,
+    }
 }
 
 fn operand_stored_verbatim(function: Option<&str>, index: usize) -> bool {
@@ -1024,7 +1090,7 @@ fn transfer_values(
             normal: constant_value_test(state, true),
             failures: std::collections::BTreeMap::default(),
         },
-        Err(TransferDemand::Choice(decision)) => {
+        Err(TransferDemand::Choice(decision) | TransferDemand::Survival(decision)) => {
             lift_value_choice(invocation, state, remaining, queries, &decision)
         }
         // An aborting call yields no value: nothing flows from it.
@@ -1390,7 +1456,7 @@ fn deep_copy_input_leaf(
 /// A nil haystack follows the catalog's nil behavior, and any other haystack aborts. Template
 /// integer literals never equal a loaded number, and float literals depend on the values
 /// transport, so those members stay unknown rather than become equality atoms.
-fn membership_invocation(state: State, function: &str, arguments: &[Value]) -> Vec<Exit> {
+fn membership_invocation(mut state: State, function: &str, arguments: &[Value]) -> Vec<Exit> {
     use crate::function_semantics::NilBehavior;
     let [needle, haystack] = arguments else {
         return vec![Exit {
@@ -1400,6 +1466,11 @@ fn membership_invocation(state: State, function: &str, arguments: &[Value]) -> V
     };
     let needle = state.consumed(needle);
     let haystack = state.consumed(haystack);
+    state.record_requirement(
+        &haystack,
+        &Predicate::True,
+        super::query::RequirementKind::NullableSliceArgument,
+    );
     let unknown = || {
         stamp_success(
             Value::influenced(
@@ -1412,10 +1483,15 @@ fn membership_invocation(state: State, function: &str, arguments: &[Value]) -> V
     match state.heap.freeze(&haystack).go_type() {
         GoType::Nil => match function_semantics(function).nil_behavior {
             NilBehavior::Tolerates => normal(state, Value::literal(GuardValue::Bool(false))),
-            NilBehavior::AlwaysAborts | NilBehavior::DirectAccessAborts => vec![Exit {
-                state,
-                flow: Flow::Abort(AbortReason::Type),
-            }],
+            NilBehavior::AlwaysAborts | NilBehavior::DirectAccessAborts => {
+                if haystack.is_invalid() || haystack.identity().is_none() {
+                    state.record_failure(&Predicate::True);
+                }
+                vec![Exit {
+                    state,
+                    flow: Flow::Abort(AbortReason::Type),
+                }]
+            }
         },
         GoType::Slice => {
             let value = super::operations::sequence_items(&haystack, &state).map_or_else(
@@ -1440,10 +1516,15 @@ fn membership_invocation(state: State, function: &str, arguments: &[Value]) -> V
         | GoType::Int64
         | GoType::Uint64
         | GoType::Float64
-        | GoType::Map => vec![Exit {
-            state,
-            flow: Flow::Abort(AbortReason::Type),
-        }],
+        | GoType::Map => {
+            if haystack.is_invalid() || haystack.identity().is_none() {
+                state.record_failure(&Predicate::True);
+            }
+            vec![Exit {
+                state,
+                flow: Flow::Abort(AbortReason::Type),
+            }]
+        }
         GoType::Unknown => {
             let value = unknown();
             let Some(path) = haystack.identity() else {

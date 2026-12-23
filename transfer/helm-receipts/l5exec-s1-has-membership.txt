@@ -1,0 +1,64 @@
+# Helm 4.2.3 receipt: l5exec-s1-has-membership
+helm_version: v4.2.3+g43e8b7f
+
+template:
+{{- range (ternary (join "," .Values.ns | split ",") (list "") (eq .Values.mode false)) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: test
+data:
+  has_a: {{ has "a" $.Values.items }}
+  {{- range $.Values.nested }}
+  m: {{ has "a" . }}
+  {{- end }}
+{{- end }}
+
+--- case: list default mode ---
+values(-f): {"mode": true, "ns": "", "items": ["a"], "nested": []} extra=[]
+exit: 0
+stdout: --- | apiVersion: v1 | kind: ConfigMap | metadata: |   name: test | data:
+--- case: empty list ---
+values(-f): {"mode": true, "ns": "", "items": [], "nested": []} extra=[]
+exit: 0
+stdout: --- | apiVersion: v1 | kind: ConfigMap | metadata: |   name: test | data:
+--- case: null ---
+values(-f): {"mode": true, "ns": "", "items": null, "nested": []} extra=[]
+exit: 0
+stdout: --- | apiVersion: v1 | kind: ConfigMap | metadata: |   name: test | data:
+--- case: missing ---
+values(-f): {"mode": true, "ns": ""} extra=[]
+exit: 0
+stdout: --- | apiVersion: v1 | kind: ConfigMap | metadata: |   name: test | data:
+--- case: int default mode (-f) ---
+values(-f): {"mode": true, "ns": "", "items": 7} extra=[]
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:7:12: executing "probe/templates/cm.yaml" at <has "a" $.Values.items>: error calling has: Cannot find has on type float64
+--- case: int default mode (--set) ---
+values(-f): {"mode": true, "ns": ""} extra=['--set', 'items=7']
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:7:12: executing "probe/templates/cm.yaml" at <has "a" $.Values.items>: error calling has: Cannot find has on type int64
+--- case: int split mode ---
+values(-f): {"mode": false, "ns": "", "items": 7} extra=[]
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:7:12: executing "probe/templates/cm.yaml" at <has "a" $.Values.items>: error calling has: Cannot find has on type float64
+--- case: map ---
+values(-f): {"mode": true, "ns": "", "items": {}} extra=[]
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:7:12: executing "probe/templates/cm.yaml" at <has "a" $.Values.items>: error calling has: Cannot find has on type map
+--- case: string ---
+values(-f): {"mode": true, "ns": "", "items": "a"} extra=[]
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:7:12: executing "probe/templates/cm.yaml" at <has "a" $.Values.items>: error calling has: Cannot find has on type string
+--- case: bool ---
+values(-f): {"mode": true, "ns": "", "items": true} extra=[]
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:7:12: executing "probe/templates/cm.yaml" at <has "a" $.Values.items>: error calling has: Cannot find has on type bool
+--- case: ranged null member ---
+values(-f): {"mode": true, "ns": "", "items": [], "nested": [null]} extra=[]
+exit: 0
+stdout: --- | apiVersion: v1 | kind: ConfigMap | metadata: |   name: test | data:
+--- case: ranged int member ---
+values(-f): {"mode": true, "ns": "", "items": [], "nested": [7]} extra=[]
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:9:8: executing "probe/templates/cm.yaml" at <has "a" .>: error calling has: Cannot find has on type float64

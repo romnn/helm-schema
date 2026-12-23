@@ -5768,7 +5768,7 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::Copy
             | super::relationship::ValueOperation::Pick(_)
             | super::relationship::ValueOperation::Merge { overwrite: _ }
-            | super::relationship::ValueOperation::SequenceParts
+            | super::relationship::ValueOperation::SequenceParts(_)
             | super::relationship::ValueOperation::MergedParts { post_heap: _ }
             | super::relationship::ValueOperation::JoinedParts {
                 join_id: _,
@@ -6084,7 +6084,7 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::Copy
             | super::relationship::ValueOperation::Pick(_)
             | super::relationship::ValueOperation::Merge { overwrite: _ }
-            | super::relationship::ValueOperation::SequenceParts
+            | super::relationship::ValueOperation::SequenceParts(_)
             | super::relationship::ValueOperation::MergedParts { post_heap: _ }
             | super::relationship::ValueOperation::JoinedParts {
                 join_id: _,

@@ -266,7 +266,11 @@ impl LoopPass {
             .flat_map(|exit| exit.state.consumptions.since(prior))
             .filter(move |fact| {
                 (&fact.path == member || fact.path.is_descendant_of(member))
-                    && matches!(fact.domain, super::ConsumptionDomain::Known { .. })
+                    && matches!(
+                        fact.domain,
+                        super::ConsumptionDomain::Known { .. }
+                            | super::ConsumptionDomain::KnownFailure
+                    )
             })
     }
 }
@@ -1621,8 +1625,29 @@ fn member_collection(state: &State, value: &Value) -> Option<ValuesPath> {
     Some(path)
 }
 
+/// In Go `text/template`, `range` over a slice, map, or nil enters its body iff `isTrue(value)`
+/// (`len > 0` for slices and maps, `false` for nil). Integers differ (`range -1` has 0 iterations
+/// while `isTrue(-1)` is true), so only proven slice/map/nil trees use `state.test(value)`.
+fn range_enters_iff_truthy(state: &State, value: &Value, depth: usize) -> bool {
+    let consumed = state.consumed(value);
+    if let ValueNode::Select {
+        decision: _,
+        yes,
+        no,
+    } = consumed.node.as_ref()
+    {
+        return depth > 0
+            && range_enters_iff_truthy(state, yes, depth - 1)
+            && range_enters_iff_truthy(state, no, depth - 1);
+    }
+    matches!(
+        state.heap.freeze(&consumed).go_type(),
+        super::kinds::GoType::Slice | super::kinds::GoType::Map | super::kinds::GoType::Nil
+    )
+}
+
 fn summary_range_enter(state: &State, value: &Value) -> Rc<super::FrozenTest> {
-    if state.heap.freeze(value).go_type() == super::kinds::GoType::Slice {
+    if range_enters_iff_truthy(state, value, 8) {
         return state.test(value);
     }
     state

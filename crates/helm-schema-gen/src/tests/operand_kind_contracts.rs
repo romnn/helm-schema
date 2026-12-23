@@ -692,7 +692,6 @@ fn short_circuit_type_dispatch_preserves_candidate_partitions() {
 /// position exists. The precondition follows ordinary control flow, while
 /// eagerly evaluated function arguments cannot hide it.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): literal index records guarded cardinality preconditions; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn literal_index_records_guarded_cardinality_preconditions() {
     let src = indoc! {r#"
         apiVersion: v1
@@ -781,7 +780,6 @@ fn split_index_projects_separator_cardinality_to_the_text_source() {
 /// is a Go string. List-preserving transforms keep that member contract on
 /// each values-backed source list.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): certificate signatures constrain nested list members; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn certificate_signatures_constrain_nested_list_members() {
     let src = indoc! {r#"
         {{- if .Values.enabled }}
@@ -2389,7 +2387,6 @@ fn regex_strip_and_trim_prefix_carry_the_parser_preimage() {
 /// `clusters[].enabled` defaulting through `ne $cluster.enabled false`);
 /// only a present value of a different basic kind aborts.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): comparison operands accept missing and null members; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn comparison_operands_accept_missing_and_null_members() {
     let src = indoc! {r"
         apiVersion: v1
@@ -3179,4 +3176,306 @@ fn reading_semver_methods_keep_the_version_constant() {
             );
         }
     }
+}
+
+/// Go's `index` with an integer key accepts slices with enough elements AND strings with enough
+/// UTF-8 bytes (so a 2-byte single-code-point string like `"é"` succeeds at index 1), while
+/// rejecting maps, scalars, nil, and missing keys (all Helm 4.2.3 verified). String length uses
+/// the sound widening `minLength: ceil((index + 1) / 4)` so multi-byte UTF-8 inputs are never
+/// falsely rejected (single-character ASCII `"a"` at index 1 remains admitted).
+#[test]
+fn int_index_accepts_multibyte_utf8_strings_and_rejects_non_indexables() {
+    let src = indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: test
+        data:
+          second: {{ index .Values.v 1 | quote }}
+    "};
+    let schema = schema_for_values_yaml(parse_ir(src), Some("v: [a, b]\n"));
+    for (instance, want, label) in [
+        (serde_json::json!({ "v": ["a", "b"] }), true, "2-item array"),
+        (serde_json::json!({ "v": "ab" }), true, "2-byte ascii"),
+        (serde_json::json!({ "v": "é" }), true, "2-byte utf-8 char"),
+        (serde_json::json!({ "v": ["a"] }), false, "1-item array"),
+        (serde_json::json!({ "v": "" }), false, "empty string"),
+        (serde_json::json!({ "v": { "1": "x" } }), false, "map"),
+        (serde_json::json!({ "v": 7 }), false, "integer"),
+        (serde_json::json!({ "v": null }), false, "null"),
+        (serde_json::json!({}), false, "missing"),
+    ] {
+        assert!(
+            schema_accepts_instance(&schema, &instance) == want,
+            "int index ({label}): instance={instance}; schema={schema}"
+        );
+    }
+}
+
+/// Sprig `has`/`mustHas` accept slices and nil (including nil ranged members) and abort on maps,
+/// strings, numbers, and booleans, even when reached through a `range` over a `ternary` choosing
+/// between a non-empty `split` map and a non-empty literal list (Helm 4.2.3 verified).
+#[test]
+fn has_requires_slice_or_nil_through_nonempty_collection_select_range() {
+    let src = indoc! {r#"
+        {{- range (ternary (join "," .Values.ns | split ",") (list "") (eq .Values.mode false)) }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: test
+        data:
+          ok: {{ if has "a" $.Values.items }}"yes"{{ else }}"no"{{ end }}
+          {{- range $.Values.nested }}
+          m: {{ if has "a" . }}"yes"{{ else }}"no"{{ end }}
+          {{- end }}
+        {{- end }}
+    "#};
+    let schema = schema_for_values_yaml(
+        parse_ir(src),
+        Some(indoc! {"
+            mode: true
+            ns: ''
+            items: []
+            nested: []
+        "}),
+    );
+    for (instance, want, label) in [
+        (serde_json::json!({ "items": ["a"] }), true, "list"),
+        (serde_json::json!({ "items": [] }), true, "empty list"),
+        (serde_json::json!({ "items": null }), true, "null"),
+        (serde_json::json!({}), true, "missing"),
+        (serde_json::json!({ "items": 7 }), false, "int"),
+        (serde_json::json!({ "items": "a" }), false, "string"),
+        (serde_json::json!({ "items": {} }), false, "map"),
+        (serde_json::json!({ "items": true }), false, "bool"),
+        (
+            serde_json::json!({ "nested": [null, ["a"]] }),
+            true,
+            "ranged nil member tolerated",
+        ),
+        (
+            serde_json::json!({ "nested": [7] }),
+            false,
+            "ranged int member aborts",
+        ),
+    ] {
+        assert!(
+            schema_accepts_instance(&schema, &instance) == want,
+            "has ({label}): instance={instance}; schema={schema}"
+        );
+    }
+}
+
+/// Sprig `get` returns `""` (string) when a key is absent, so selecting a field on
+/// `(get .Values "dotted.ini").section` aborts when `"dotted.ini"` is absent (deleted by `-f`
+/// null coalescing) or a non-map scalar, while a present nil map entry returns `nil` (Helm 4.2.3
+/// verified).
+#[test]
+fn grouped_get_selector_rejects_deleted_dotted_root() {
+    let src = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: test
+        data:
+          ok: {{ (get .Values "dotted.ini").section | default "none" | quote }}
+    "#};
+    let schema = schema_for_values_yaml(parse_ir(src), Some("'dotted.ini': {}\n"));
+    for (instance, want, label) in [
+        (serde_json::json!({ "dotted.ini": {} }), true, "empty map"),
+        (
+            serde_json::json!({ "dotted.ini": null }),
+            true,
+            "present nil entry returns nil from get",
+        ),
+        (
+            serde_json::json!({}),
+            false,
+            "absent/deleted key returns empty string from get",
+        ),
+        (serde_json::json!({ "dotted.ini": "s" }), false, "string"),
+    ] {
+        assert!(
+            schema_accepts_instance(&schema, &instance) == want,
+            "get selector ({label}): instance={instance}; schema={schema}"
+        );
+    }
+}
+
+/// Go `text/template` converts untyped `nil` (both literal `nil` and evaluated `nil` from `get`,
+/// `index`, `dig`, or `ternary`) to a typed nil `[]any` for `genSelfSignedCert`, `genSignedCert`,
+/// `genSelfSignedCertWithKey`, and `genSignedCertWithKey` (Helm 4.2.3 renders with exit 0), while
+/// a direct `.Values` lookup of `null` or a numeric SAN entry aborts.
+#[test]
+fn certificate_generators_accept_literal_nil_san_lists() {
+    let src = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: test
+        data:
+          {{- $ca := genCA "ca" 1 }}
+          {{- if eq .Values.mode "literal" }}
+          {{- $c := genSelfSignedCert "cn" (list "127.0.0.1") nil 1 }}
+          ok: {{ $c.Cert | empty }}
+          {{- else if eq .Values.mode "eval-get" }}
+          {{- $c := genSignedCertWithKey "cn" (get .Values "ips") .Values.dns 1 $ca $ca.Key }}
+          ok: {{ $c.Cert | empty }}
+          {{- else if eq .Values.mode "eval-dig" }}
+          {{- $c := genSelfSignedCertWithKey "cn" (dig "ips" nil .Values.AsMap) .Values.dns 1 $ca.Key }}
+          ok: {{ $c.Cert | empty }}
+          {{- else if eq .Values.mode "eval-ternary" }}
+          {{- $c := genSignedCert "cn" (ternary nil (list "127.0.0.1") true) .Values.dns 1 $ca }}
+          ok: {{ $c.Cert | empty }}
+          {{- else }}
+          {{- $c := genSelfSignedCert "cn" nil .Values.dns 1 }}
+          ok: {{ $c.Cert | empty }}
+          {{- end }}
+    "#};
+    let schema = schema_for_values_yaml(
+        parse_ir(src),
+        Some(indoc! {"
+            mode: direct
+            ips: null
+            dns:
+              - a.local
+        "}),
+    );
+    for (instance, want, label) in [
+        (
+            serde_json::json!({ "mode": "literal", "ips": null, "dns": ["a.local"] }),
+            true,
+            "literal nil dns SAN list renders",
+        ),
+        (
+            serde_json::json!({ "mode": "direct", "ips": null, "dns": ["a.local"] }),
+            true,
+            "literal nil ip SAN list with valid dns list renders",
+        ),
+        (
+            serde_json::json!({ "mode": "eval-get", "ips": null, "dns": ["a.local"] }),
+            true,
+            "evaluated nil from get renders in genSignedCertWithKey",
+        ),
+        (
+            serde_json::json!({ "mode": "eval-get", "ips": null, "dns": [7] }),
+            false,
+            "numeric dns SAN entry aborts genSignedCertWithKey",
+        ),
+        (
+            serde_json::json!({ "mode": "eval-dig", "ips": null, "dns": ["a.local"] }),
+            true,
+            "evaluated nil from dig renders in genSelfSignedCertWithKey",
+        ),
+        (
+            serde_json::json!({ "mode": "eval-dig", "ips": null, "dns": [7] }),
+            false,
+            "numeric dns SAN entry aborts genSelfSignedCertWithKey",
+        ),
+        (
+            serde_json::json!({ "mode": "eval-ternary", "ips": null, "dns": ["a.local"] }),
+            true,
+            "evaluated nil from ternary renders in genSignedCert",
+        ),
+        (
+            serde_json::json!({ "mode": "direct", "ips": null, "dns": [7] }),
+            false,
+            "numeric dns SAN entry aborts",
+        ),
+        (
+            serde_json::json!({ "mode": "direct", "ips": null, "dns": null }),
+            false,
+            "direct input null dns SAN list aborts",
+        ),
+    ] {
+        assert!(
+            schema_accepts_instance(&schema, &instance) == want,
+            "cert nil SANs ({label}): instance={instance}; schema={schema}"
+        );
+    }
+}
+
+/// Equivalent-lookup simplification across map alternatives collapses redundant outer map
+/// truthiness decisions (`HasKey(p, k) => Truthy(p)`) for both root `.Values.AsMap` and nested
+/// map alternatives such as `default (dict) .Values.cfg`, even after many prior path guards
+/// (Helm 4.2.3 verified).
+#[test]
+fn lookup_simplification_collapses_map_alternatives_for_root_and_nested_paths() {
+    let src = indoc! {r#"
+        {{- if or (dig "a" "b" "" .Values.AsMap) (dig "a" "c" "" .Values.AsMap) (dig "a" "d" "" .Values.AsMap) }}
+        {{- fail "prior deprecated options" }}
+        {{- end }}
+        {{- if or ((dig "proxy" "prometheus" "enabled" "" .Values.AsMap) | toString) (dig "proxy" "prometheus" "port" "" .Values.AsMap) }}
+        {{- fail "proxy prometheus removed" }}
+        {{- end }}
+        {{- if eq (dig "removed" "" .Values.AsMap | toString) "true" }}
+        {{- fail "root removed option" }}
+        {{- end }}
+        {{- $cfg := default (dict) .Values.cfg }}
+        {{- if eq (dig "deprecated" "" $cfg | toString) "true" }}
+        {{- fail "nested deprecated option" }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: test
+        data:
+          ok: {{ if hasKey $cfg "flag" }}"yes"{{ else }}"no"{{ end }}
+    "#};
+    let schema = schema_for_values_yaml(
+        parse_ir(src),
+        Some(indoc! {"
+            cfg: {}
+            proxy:
+              prometheus: {}
+        "}),
+    );
+    let validator = jsonschema::validator_for(&schema).expect("valid generated schema");
+    for (instance, want, label) in [
+        (
+            serde_json::json!({ "cfg": {}, "proxy": { "prometheus": {} } }),
+            true,
+            "defaults render",
+        ),
+        (
+            serde_json::json!({ "cfg": {}, "proxy": { "prometheus": { "enabled": false } } }),
+            false,
+            "proxy.prometheus.enabled=false aborts even after prior AsMap digs",
+        ),
+        (
+            serde_json::json!({ "removed": true, "cfg": {}, "proxy": { "prometheus": {} } }),
+            false,
+            "root AsMap dig aborts when removed is true",
+        ),
+        (
+            serde_json::json!({ "cfg": { "deprecated": true }, "proxy": { "prometheus": {} } }),
+            false,
+            "nested default-dict dig aborts when deprecated is true",
+        ),
+        (
+            serde_json::json!({ "cfg": { "deprecated": false }, "proxy": { "prometheus": {} } }),
+            true,
+            "nested default-dict dig renders when deprecated is false",
+        ),
+        (
+            serde_json::json!({ "cfg": null, "proxy": { "prometheus": {} } }),
+            true,
+            "null nested map falls back to empty dict cleanly",
+        ),
+    ] {
+        assert!(
+            validator.is_valid(&instance) == want,
+            "map lookup simplification ({label}): instance={instance}; schema={schema}"
+        );
+    }
+    let proxy_disabled =
+        serde_json::json!({ "cfg": {}, "proxy": { "prometheus": { "enabled": false } } });
+    let paths: Vec<String> = validator
+        .iter_errors(&proxy_disabled)
+        .map(|error| error.instance_path().as_str().to_owned())
+        .collect();
+    assert!(
+        paths.iter().any(|path| path.starts_with("/proxy")),
+        "proxy.prometheus.enabled rejection must scope under /proxy, got paths={paths:?}; schema={schema}"
+    );
 }

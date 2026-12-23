@@ -71,6 +71,13 @@ struct ComponentKeys {
     _owner: Predicate,
     ids: Rc<[u32]>,
     has_pathless: bool,
+    has_has_key: bool,
+}
+
+struct ComponentKeySummary {
+    ids: Rc<[u32]>,
+    has_pathless: bool,
+    has_has_key: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -237,15 +244,26 @@ impl PredicateMemo {
         }
     }
 
-    fn component_keys_for(&self, part: &Predicate) -> (Rc<[u32]>, bool) {
+    fn component_keys_for(&self, part: &Predicate) -> ComponentKeySummary {
         let node_id = part.node_id();
         if let Some(entry) = self.part_keys.borrow().get(&node_id) {
-            return (Rc::clone(&entry.ids), entry.has_pathless);
+            return ComponentKeySummary {
+                ids: Rc::clone(&entry.ids),
+                has_pathless: entry.has_pathless,
+                has_has_key: entry.has_has_key,
+            };
         }
         let mut raw_paths = Vec::new();
         let mut visited = AHashSet::new();
         let mut has_pathless = false;
-        collect_predicate_component_keys(part, &mut raw_paths, &mut has_pathless, &mut visited);
+        let mut has_has_key = false;
+        collect_predicate_component_keys(
+            part,
+            &mut raw_paths,
+            &mut has_pathless,
+            &mut has_has_key,
+            &mut visited,
+        );
         let mut ids = Vec::with_capacity(raw_paths.len());
         {
             let mut path_ids = self.path_ids.borrow_mut();
@@ -272,15 +290,21 @@ impl PredicateMemo {
                 _owner: part.clone(),
                 ids: Rc::clone(&ids),
                 has_pathless,
+                has_has_key,
             },
         );
-        (ids, has_pathless)
+        ComponentKeySummary {
+            ids,
+            has_pathless,
+            has_has_key,
+        }
     }
 
     /// Splits a simplified conjunction into path-disjoint connected components when at least two
     /// independent components exist. Because every atom interaction in [`PredicateBdd`] and
-    /// [`GuardDnf`] is restricted to guards sharing a `ValuesPath` (or pathless atoms, which are
-    /// grouped together), a conjunction is satisfiable iff every component is satisfiable.
+    /// [`GuardDnf`] is restricted to guards sharing a `ValuesPath` (plus pathless atoms, which are
+    /// grouped together, and `HasKey` guards which are unioned with their child subtrees), a
+    /// conjunction is satisfiable iff every component is satisfiable.
     fn split_disjoint_conjunction(&self, predicate: &Predicate) -> Option<Vec<Predicate>> {
         let PredicateKind::And(parts) = predicate.kind() else {
             return None;
@@ -291,8 +315,16 @@ impl PredicateMemo {
         let mut parent: Vec<usize> = (0..parts.len()).collect();
         let mut path_owner: FastUsizeMap<usize> = FastUsizeMap::default();
         let mut pathless_owner: Option<usize> = None;
+        let mut has_key_parts = Vec::new();
         for (index, part) in parts.iter().enumerate() {
-            let (ids, has_pathless) = self.component_keys_for(part);
+            let ComponentKeySummary {
+                ids,
+                has_pathless,
+                has_has_key,
+            } = self.component_keys_for(part);
+            if has_has_key {
+                has_key_parts.push(index);
+            }
             if has_pathless || ids.is_empty() {
                 if let Some(owner) = pathless_owner {
                     union_roots(&mut parent, owner, index);
@@ -306,6 +338,41 @@ impl PredicateMemo {
                     union_roots(&mut parent, owner, index);
                 } else {
                     path_owner.insert(key, index);
+                }
+            }
+        }
+        if !has_key_parts.is_empty() {
+            let mut has_key_children: Vec<(usize, crate::ValuesPath)> = Vec::new();
+            for &hk_index in &has_key_parts {
+                if let Some(part) = parts.get(hk_index) {
+                    let mut visited = AHashSet::new();
+                    collect_has_key_children(part, hk_index, &mut has_key_children, &mut visited);
+                }
+            }
+            if !has_key_children.is_empty() {
+                for (index, part) in parts.iter().enumerate() {
+                    let mut part_paths = Vec::new();
+                    let mut ignored_pathless = false;
+                    let mut ignored_has_key = false;
+                    let mut visited = AHashSet::new();
+                    collect_predicate_component_keys(
+                        part,
+                        &mut part_paths,
+                        &mut ignored_pathless,
+                        &mut ignored_has_key,
+                        &mut visited,
+                    );
+                    for &(hk_index, ref child) in &has_key_children {
+                        if find_root(&mut parent, index) == find_root(&mut parent, hk_index) {
+                            continue;
+                        }
+                        if part_paths
+                            .iter()
+                            .any(|path| *path == child || path.is_descendant_of(child))
+                        {
+                            union_roots(&mut parent, hk_index, index);
+                        }
+                    }
                 }
             }
         }
@@ -496,6 +563,7 @@ fn collect_guard_component_keys<'a>(
     guard: &'a Guard,
     paths: &mut Vec<&'a crate::ValuesPath>,
     has_pathless: &mut bool,
+    has_has_key: &mut bool,
 ) {
     match guard {
         Guard::Validity(_) => *has_pathless = true,
@@ -515,10 +583,14 @@ fn collect_guard_component_keys<'a>(
                         *has_pathless = true;
                     }
                     for inner in alternative {
-                        collect_guard_component_keys(inner, paths, has_pathless);
+                        collect_guard_component_keys(inner, paths, has_pathless, has_has_key);
                     }
                 }
             }
+        }
+        Guard::HasKey { path, key: _ } | Guard::NotHasKey { path, key: _ } => {
+            *has_has_key = true;
+            paths.push(path);
         }
         Guard::Truthy { path }
         | Guard::Not { path }
@@ -556,8 +628,6 @@ fn collect_guard_component_keys<'a>(
         | Guard::IntLt { path, bound: _ }
         | Guard::AtMostOneMember { path }
         | Guard::MinMembers { path, bound: _ }
-        | Guard::HasKey { path, key: _ }
-        | Guard::NotHasKey { path, key: _ }
         | Guard::ContainsEquals { path, value: _ }
         | Guard::ContainsMemberEquals {
             path,
@@ -574,6 +644,7 @@ fn collect_predicate_component_keys<'a>(
     predicate: &'a Predicate,
     paths: &mut Vec<&'a crate::ValuesPath>,
     has_pathless: &mut bool,
+    has_has_key: &mut bool,
     visited: &mut AHashSet<usize>,
 ) {
     if predicate.syntax_size() > 4 && !visited.insert(predicate.node_id()) {
@@ -589,13 +660,62 @@ fn collect_predicate_component_keys<'a>(
         } => {
             *has_pathless = true;
         }
-        PredicateKind::Guard(guard) => collect_guard_component_keys(guard, paths, has_pathless),
+        PredicateKind::Guard(guard) => {
+            collect_guard_component_keys(guard, paths, has_pathless, has_has_key);
+        }
         PredicateKind::Not(inner) => {
-            collect_predicate_component_keys(inner, paths, has_pathless, visited);
+            collect_predicate_component_keys(inner, paths, has_pathless, has_has_key, visited);
         }
         PredicateKind::And(items) | PredicateKind::Or(items) => {
             for item in items {
-                collect_predicate_component_keys(item, paths, has_pathless, visited);
+                collect_predicate_component_keys(item, paths, has_pathless, has_has_key, visited);
+            }
+        }
+    }
+}
+
+fn collect_guard_has_key_children(
+    guard: &Guard,
+    part_index: usize,
+    children: &mut Vec<(usize, crate::ValuesPath)>,
+) {
+    match guard {
+        Guard::HasKey { path, key } | Guard::NotHasKey { path, key } => {
+            let mut child = path.clone();
+            child.push(key.as_str());
+            children.push((part_index, child));
+        }
+        Guard::AnyOf { alternatives } => {
+            for alternative in alternatives {
+                for inner in alternative {
+                    collect_guard_has_key_children(inner, part_index, children);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn collect_has_key_children(
+    predicate: &Predicate,
+    part_index: usize,
+    children: &mut Vec<(usize, crate::ValuesPath)>,
+    visited: &mut AHashSet<usize>,
+) {
+    if predicate.syntax_size() > 4 && !visited.insert(predicate.node_id()) {
+        return;
+    }
+    match predicate.kind() {
+        PredicateKind::True | PredicateKind::False | PredicateKind::Approximate { .. } => {}
+        PredicateKind::Guard(guard) => {
+            collect_guard_has_key_children(guard, part_index, children);
+        }
+        PredicateKind::Not(inner) => {
+            collect_has_key_children(inner, part_index, children, visited);
+        }
+        PredicateKind::And(items) | PredicateKind::Or(items) => {
+            for item in items {
+                collect_has_key_children(item, part_index, children, visited);
             }
         }
     }
@@ -840,6 +960,14 @@ impl<'a> WitnessSolver<'a> {
                 {
                     return false;
                 }
+                if self.require_dnf_consistent
+                    && matches!(
+                        guard,
+                        Guard::HasKey { path: _, key: _ } | Guard::NotHasKey { path: _, key: _ }
+                    )
+                {
+                    return false;
+                }
                 let (atom, positive) = WitnessAtom::from_predicate(predicate, guard);
                 let assigned = positive == want;
                 if let Some(previous) = self.env.insert(atom, assigned) {
@@ -874,6 +1002,14 @@ impl<'a> WitnessSolver<'a> {
             (PredicateKind::Guard(guard), _) => {
                 if self.reject_compound_guards
                     && matches!(guard, Guard::Or { .. } | Guard::AnyOf { .. })
+                {
+                    return false;
+                }
+                if self.require_dnf_consistent
+                    && matches!(
+                        guard,
+                        Guard::HasKey { path: _, key: _ } | Guard::NotHasKey { path: _, key: _ }
+                    )
                 {
                     return false;
                 }
@@ -1079,6 +1215,14 @@ impl<'a> WitnessSolver<'a> {
             PredicateKind::Guard(guard) => {
                 if self.reject_compound_guards
                     && matches!(guard, Guard::Or { .. } | Guard::AnyOf { .. })
+                {
+                    return None;
+                }
+                if self.require_dnf_consistent
+                    && matches!(
+                        guard,
+                        Guard::HasKey { path: _, key: _ } | Guard::NotHasKey { path: _, key: _ }
+                    )
                 {
                     return None;
                 }
@@ -1290,6 +1434,14 @@ fn normalize_literal_conjunction(predicate: &Predicate) -> Option<Predicate> {
             return None;
         };
         if !is_atomic_guard(guard) {
+            return None;
+        }
+        if count >= 2
+            && matches!(
+                guard,
+                Guard::HasKey { path: _, key: _ } | Guard::NotHasKey { path: _, key: _ }
+            )
+        {
             return None;
         }
         let atom = GuardAtom::new(guard);
@@ -1690,11 +1842,17 @@ enum PredicateBuilds<'a> {
     Structural(AHashMap<&'a Predicate, usize>),
 }
 
+struct HasKeyImplications {
+    premise_above: Vec<(u32, Vec<u32>)>,
+    ancestor_above: Vec<(u32, Vec<u32>)>,
+}
+
 struct PredicateBdd<'a> {
     atoms: Vec<GuardAtom<'a>>,
     other_by_ptr: Option<FastUsizeMap<usize>>,
     atom_indices: Option<AHashMap<AtomIndexKey<'a>, usize>>,
     disjoint_exclusions: Option<Vec<(u32, Vec<u32>)>>,
+    has_key_implications: Option<HasKeyImplications>,
     literal_prototypes: RefCell<Vec<Option<Predicate>>>,
     tables: BddTables,
     built: PredicateBuilds<'a>,
@@ -2525,6 +2683,7 @@ impl<'a> PredicateBdd<'a> {
             other_by_ptr: None,
             atom_indices: None,
             disjoint_exclusions: None,
+            has_key_implications: None,
             literal_prototypes: RefCell::default(),
             tables,
             built,
@@ -2937,33 +3096,119 @@ impl<'a> PredicateBdd<'a> {
         let exclusions = self
             .disjoint_exclusions
             .get_or_insert_with(|| disjoint_atom_exclusions(&self.atoms).unwrap_or_default());
-        if exclusions.is_empty() {
+        if !exclusions.is_empty() {
+            let exclusions = std::mem::take(exclusions);
+            let mut before_cache = AHashMap::new();
+            let mut after_cache = AHashMap::new();
+            for (first, forbidden) in &exclusions {
+                if root == FALSE || root == TRUE {
+                    break;
+                }
+                let Some(root_node) = self.node(root) else {
+                    break;
+                };
+                if root_node.variable > *first {
+                    continue;
+                }
+                let Some(&max_forbidden) = forbidden.last() else {
+                    continue;
+                };
+                before_cache.clear();
+                after_cache.clear();
+                self.remaining_work = *remaining;
+                let next = self.restrict_disjoint_var(
+                    root,
+                    *first,
+                    forbidden,
+                    max_forbidden,
+                    &mut before_cache,
+                    &mut after_cache,
+                );
+                *remaining = self.remaining_work;
+                let Some(next) = next else {
+                    break;
+                };
+                root = next;
+            }
+            self.disjoint_exclusions = Some(exclusions);
+        }
+        self.restrict_has_key_implications(root, remaining)
+    }
+
+    /// Simplifies `root` modulo ancestor key-presence implications: any descendant guard that
+    /// requires a present value at `parent.key` (or below it) implies `HasKey(parent, key)`.
+    /// Never introduces variables not already in `root`, and stops cleanly on budget exhaustion.
+    fn restrict_has_key_implications(&mut self, mut root: usize, remaining: &mut usize) -> usize {
+        if root == FALSE || root == TRUE {
             return root;
         }
-        let exclusions = std::mem::take(exclusions);
+        let implications = self
+            .has_key_implications
+            .get_or_insert_with(|| has_key_implications(&self.atoms));
+        if implications.premise_above.is_empty() && implications.ancestor_above.is_empty() {
+            return root;
+        }
+        let implications = std::mem::replace(
+            implications,
+            HasKeyImplications {
+                premise_above: Vec::new(),
+                ancestor_above: Vec::new(),
+            },
+        );
         let mut before_cache = AHashMap::new();
         let mut after_cache = AHashMap::new();
-        for (first, forbidden) in &exclusions {
+        for (premise, ancestors) in &implications.premise_above {
             if root == FALSE || root == TRUE {
                 break;
             }
             let Some(root_node) = self.node(root) else {
                 break;
             };
-            if root_node.variable > *first {
+            if root_node.variable > *premise {
                 continue;
             }
-            let Some(&max_forbidden) = forbidden.last() else {
+            let Some(&max_ancestor) = ancestors.last() else {
                 continue;
             };
             before_cache.clear();
             after_cache.clear();
             self.remaining_work = *remaining;
-            let next = self.restrict_disjoint_var(
+            let next = self.restrict_ancestor_below_premise(
                 root,
-                *first,
-                forbidden,
-                max_forbidden,
+                *premise,
+                ancestors,
+                max_ancestor,
+                &mut before_cache,
+                &mut after_cache,
+            );
+            *remaining = self.remaining_work;
+            let Some(next) = next else {
+                self.has_key_implications = Some(implications);
+                return root;
+            };
+            root = next;
+        }
+        for (ancestor, premises) in &implications.ancestor_above {
+            if root == FALSE || root == TRUE {
+                break;
+            }
+            let Some(root_node) = self.node(root) else {
+                break;
+            };
+            if root_node.variable > *ancestor {
+                continue;
+            }
+            let Some(&max_premise) = premises.last() else {
+                continue;
+            };
+            before_cache.clear();
+            after_cache.clear();
+            self.remaining_work = *remaining;
+            let next = self.restrict_premises_below_ancestor(
+                root,
+                *ancestor,
+                premises,
+                max_premise,
                 &mut before_cache,
                 &mut after_cache,
             );
@@ -2973,8 +3218,150 @@ impl<'a> PredicateBdd<'a> {
             };
             root = next;
         }
-        self.disjoint_exclusions = Some(exclusions);
+        self.has_key_implications = Some(implications);
         root
+    }
+
+    fn force_vars_true(
+        &mut self,
+        node: usize,
+        forced: &[u32],
+        max_forced: u32,
+        cache: &mut AHashMap<usize, usize>,
+    ) -> Option<usize> {
+        if node == FALSE || node == TRUE {
+            return Some(node);
+        }
+        let current = self.node(node)?;
+        if current.variable > max_forced {
+            return Some(node);
+        }
+        if let Some(&cached) = cache.get(&node) {
+            return Some(cached);
+        }
+        self.remaining_work = self.remaining_work.checked_sub(1)?;
+        let result = if forced.binary_search(&current.variable).is_ok() {
+            self.force_vars_true(current.when_true as usize, forced, max_forced, cache)?
+        } else {
+            let when_false =
+                self.force_vars_true(current.when_false as usize, forced, max_forced, cache)?;
+            let when_true =
+                self.force_vars_true(current.when_true as usize, forced, max_forced, cache)?;
+            self.make_node(current.variable as usize, when_false, when_true)?
+        };
+        cache.insert(node, result);
+        Some(result)
+    }
+
+    fn restrict_ancestor_below_premise(
+        &mut self,
+        node: usize,
+        premise: u32,
+        ancestors: &[u32],
+        max_ancestor: u32,
+        before_cache: &mut AHashMap<usize, usize>,
+        after_cache: &mut AHashMap<usize, usize>,
+    ) -> Option<usize> {
+        if node == FALSE || node == TRUE {
+            return Some(node);
+        }
+        let current = self.node(node)?;
+        if current.variable > premise {
+            return Some(node);
+        }
+        if let Some(&cached) = before_cache.get(&node) {
+            return Some(cached);
+        }
+        self.remaining_work = self.remaining_work.checked_sub(1)?;
+        let (when_false, when_true) = if current.variable == premise {
+            let when_false = current.when_false as usize;
+            let when_true = self.force_vars_true(
+                current.when_true as usize,
+                ancestors,
+                max_ancestor,
+                after_cache,
+            )?;
+            (when_false, when_true)
+        } else {
+            let when_false = self.restrict_ancestor_below_premise(
+                current.when_false as usize,
+                premise,
+                ancestors,
+                max_ancestor,
+                before_cache,
+                after_cache,
+            )?;
+            let when_true = self.restrict_ancestor_below_premise(
+                current.when_true as usize,
+                premise,
+                ancestors,
+                max_ancestor,
+                before_cache,
+                after_cache,
+            )?;
+            (when_false, when_true)
+        };
+        let result = self.make_node(current.variable as usize, when_false, when_true)?;
+        before_cache.insert(node, result);
+        Some(result)
+    }
+
+    fn restrict_premises_below_ancestor(
+        &mut self,
+        node: usize,
+        ancestor: u32,
+        premises: &[u32],
+        max_premise: u32,
+        before_cache: &mut AHashMap<usize, usize>,
+        after_cache: &mut AHashMap<usize, usize>,
+    ) -> Option<usize> {
+        if node == FALSE || node == TRUE {
+            return Some(node);
+        }
+        let current = self.node(node)?;
+        if current.variable > ancestor {
+            return Some(node);
+        }
+        if let Some(&cached) = before_cache.get(&node) {
+            return Some(cached);
+        }
+        self.remaining_work = self.remaining_work.checked_sub(1)?;
+        let result = if current.variable == ancestor {
+            let when_false = self.force_vars_false(
+                current.when_false as usize,
+                premises,
+                max_premise,
+                after_cache,
+            )?;
+            let when_true = current.when_true as usize;
+            let when_true_under_false =
+                self.force_vars_false(when_true, premises, max_premise, after_cache)?;
+            if when_true_under_false == when_false {
+                when_true
+            } else {
+                self.make_node(current.variable as usize, when_false, when_true)?
+            }
+        } else {
+            let when_false = self.restrict_premises_below_ancestor(
+                current.when_false as usize,
+                ancestor,
+                premises,
+                max_premise,
+                before_cache,
+                after_cache,
+            )?;
+            let when_true = self.restrict_premises_below_ancestor(
+                current.when_true as usize,
+                ancestor,
+                premises,
+                max_premise,
+                before_cache,
+                after_cache,
+            )?;
+            self.make_node(current.variable as usize, when_false, when_true)?
+        };
+        before_cache.insert(node, result);
+        Some(result)
     }
 
     fn force_vars_false(
@@ -3653,6 +4040,93 @@ fn disjoint_atom_exclusions(atoms: &[GuardAtom<'_>]) -> Option<Vec<(u32, Vec<u32
             })
             .collect(),
     )
+}
+
+fn has_key_implications(atoms: &[GuardAtom<'_>]) -> HasKeyImplications {
+    let mut has_key_by_child: AHashMap<crate::ValuesPath, Vec<u32>> = AHashMap::new();
+    let mut has_key_by_parent: AHashMap<&crate::ValuesPath, Vec<u32>> = AHashMap::new();
+    for (index, atom) in atoms.iter().enumerate() {
+        let GuardAtom::Other(Guard::HasKey { path, key }) = atom else {
+            continue;
+        };
+        let Ok(var) = u32::try_from(index) else {
+            continue;
+        };
+        let mut child = (*path).clone();
+        child.push(key.as_str());
+        has_key_by_child.entry(child).or_default().push(var);
+        has_key_by_parent.entry(path).or_default().push(var);
+    }
+    if has_key_by_child.is_empty() {
+        return HasKeyImplications {
+            premise_above: Vec::new(),
+            ancestor_above: Vec::new(),
+        };
+    }
+    let mut premise_above: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    let mut ancestor_above: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    let mut record = |premise: u32, conclusion: u32| {
+        if premise < conclusion {
+            premise_above.entry(premise).or_default().push(conclusion);
+        } else if conclusion < premise {
+            ancestor_above.entry(conclusion).or_default().push(premise);
+        }
+    };
+    for (index, atom) in atoms.iter().enumerate() {
+        let Ok(var) = u32::try_from(index) else {
+            continue;
+        };
+        if let GuardAtom::Truthy(path, _) | GuardAtom::TypeIs(path, "object", _) = atom
+            && let Some(has_keys) = has_key_by_parent.get(*path)
+        {
+            for &has_key in has_keys {
+                record(has_key, var);
+            }
+        }
+        let Some(path) = atom_requires_present_path(atom) else {
+            continue;
+        };
+        let segments = path.as_slice();
+        for len in 1..=segments.len() {
+            let prefix = crate::ValuesPath::from_segments(segments.iter().take(len).cloned());
+            let Some(ancestor_vars) = has_key_by_child.get(&prefix) else {
+                continue;
+            };
+            for &ancestor in ancestor_vars {
+                record(var, ancestor);
+            }
+        }
+    }
+    let normalize = |map: BTreeMap<u32, Vec<u32>>| {
+        map.into_iter()
+            .map(|(key, mut values)| {
+                values.sort_unstable();
+                values.dedup();
+                (key, values)
+            })
+            .collect()
+    };
+    HasKeyImplications {
+        premise_above: normalize(premise_above),
+        ancestor_above: normalize(ancestor_above),
+    }
+}
+
+fn atom_requires_present_path<'a>(atom: &GuardAtom<'a>) -> Option<&'a crate::ValuesPath> {
+    match atom {
+        GuardAtom::Truthy(path, _) => Some(path),
+        GuardAtom::Eq(path, value, _) if !matches!(value, crate::GuardValue::Null) => Some(path),
+        GuardAtom::TypeIs(path, schema_type, _) if *schema_type != "null" => Some(path),
+        GuardAtom::Other(
+            Guard::HasKey { path, key: _ }
+            | Guard::MatchesPattern {
+                path,
+                pattern: _,
+                templated: _,
+            },
+        ) => Some(path),
+        _ => None,
+    }
 }
 
 fn path_ids_are_dnf_contradictory(path: &[u32], atoms: &[GuardAtom<'_>]) -> bool {

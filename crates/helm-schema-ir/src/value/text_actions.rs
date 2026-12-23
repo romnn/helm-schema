@@ -1030,7 +1030,7 @@ impl<'a> Query<'a> {
             | ValueOperation::Member(_)
             | ValueOperation::Pick(_)
             | ValueOperation::Merge { overwrite: _ }
-            | ValueOperation::SequenceParts
+            | ValueOperation::SequenceParts(_)
             | ValueOperation::MergedParts { post_heap: _ }
             | ValueOperation::JoinedParts {
                 join_id: _,
@@ -2020,12 +2020,9 @@ impl<'a> Query<'a> {
     ) -> std::ops::ControlFlow<Option<Predicate>> {
         let ModuloTarget { heap, collection } = target;
         match &derivation.operation {
-            ValueOperation::SequenceParts => std::ops::ControlFlow::Break(self.modulo_collection(
-                &derivation.source.value,
-                target,
-                depth + 1,
-                seen,
-            )),
+            ValueOperation::SequenceParts(_) => std::ops::ControlFlow::Break(
+                self.modulo_collection(&derivation.source.value, target, depth + 1, seen),
+            ),
             ValueOperation::Copy => {
                 let mut copy_budget = 64_usize;
                 let value = Value::leaf(datum.clone());
@@ -5437,7 +5434,7 @@ impl ContentsFact<'_, '_, '_> {
         active: &mut BTreeSet<super::ObjectId>,
     ) -> Option<TruthCondition> {
         match &derivation.operation {
-            ValueOperation::SequenceParts => Some(self.query.sequence_parts_contents(
+            ValueOperation::SequenceParts(_) => Some(self.query.sequence_parts_contents(
                 &derivation.source.value,
                 frozen,
                 self.live_heap,

@@ -1,0 +1,41 @@
+# Helm 4.2.3 receipt: l5exec-s2-range-and-key-prefix
+helm_version: v4.2.3+g43e8b7f
+
+--- case: 2-var range over int64 (3, 0, -1) via --set ---
+template: range $k, $v := .Values.items
+exit: 1
+stderr: Error: probe/templates/cm.yaml:6:27: executing "probe/templates/cm.yaml" at <.Values.items>: can't use 0 to iterate over more than one variable
+
+--- case: 2-var range over float64 (3) via -f ---
+template: range $k, $v := .Values.items
+exit: 1
+stderr: Error: probe/templates/cm.yaml:6:27: executing "probe/templates/cm.yaml" at <.Values.items>: range can't iterate over 3
+
+--- case: hasPrefix on array range key ---
+template: range $k, $v := .Values.items; if hasPrefix "ignorePolicy" $k; $v | trim
+values: --set 'items={a}'
+exit: 1
+stderr: Error: probe/templates/cm.yaml:7:34: executing "probe/templates/cm.yaml" at <$k>: wrong type for value; expected string; got int
+
+--- case: trivy-operator mapping ignorePolicy ---
+chart: testdata/charts/trivy-operator
+values: {"trivy": {"ignorePolicy": {"bad": true}}}
+exit: 1
+stderr: Error: trivy-operator/templates/configmaps/trivy.yaml:97:13: executing "trivy-operator/templates/configmaps/trivy.yaml" at <trim>: wrong type for value; expected string; got map[string]interface {}
+
+--- case: trivy-operator string ignorePolicy / unrelated mapping ---
+chart: testdata/charts/trivy-operator
+values: {"trivy": {"ignorePolicy": "package trivy"}} and {"trivy": {"unrelatedAudit": {"bad": true}}}
+exit: 0
+
+--- case: traefik scalar plugin member ---
+chart: testdata/charts/traefik
+values: {"experimental": {"plugins": {"bad": 7}}}
+exit: 1
+stderr: Error: execution error at (traefik/templates/deployment.yaml:66:15): ERROR: plugin bad is missing moduleName/version keys!
+
+--- case: traefik bogus localPlugin type ---
+chart: testdata/charts/traefik
+values: {"experimental": {"localPlugins": {"my-plugin": {"moduleName": "github.com/x/y", "type": "bogus", "hostPath": "/x"}}}}
+exit: 1
+stderr: Error: execution error at (traefik/templates/local-plugins-cm.yaml:3:23): ERROR: localPlugin my-plugin has invalid type configuration. Must specify one of: hostPath, inlinePlugin, localPath

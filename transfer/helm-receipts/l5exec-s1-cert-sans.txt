@@ -1,0 +1,43 @@
+# Helm 4.2.3 receipt: l5exec-s1-cert-sans
+helm_version: v4.2.3+g43e8b7f
+
+--- case: valid strings ---
+values: {"extraIps": ["10.0.0.7"], "extraDns": ["audit.example"]}
+exit: 0
+--- case: numeric ip ---
+values: {"extraIps": [7], "extraDns": []}
+exit: 1
+stderr: Error: template: probe/templates/s.yaml:3:13: executing "probe/templates/s.yaml" at <genSelfSignedCert "service" $ips $dns 365>: error calling genSelfSignedCert: error parsing ip: 7 is not a string
+--- case: numeric dns ---
+values: {"extraIps": [], "extraDns": [7]}
+exit: 1
+stderr: Error: template: probe/templates/s.yaml:3:13: executing "probe/templates/s.yaml" at <genSelfSignedCert "service" $ips $dns 365>: error calling genSelfSignedCert: error processing alternate dns name: 7 is not a string
+--- case: non-ip string ip ---
+values: {"extraIps": ["not-an-ip"], "extraDns": []}
+exit: 1
+stderr: Error: template: probe/templates/s.yaml:3:13: executing "probe/templates/s.yaml" at <genSelfSignedCert "service" $ips $dns 365>: error calling genSelfSignedCert: error parsing ip: not-an-ip
+--- case: null dns item ---
+values: {"extraIps": [], "extraDns": [null]}
+exit: 1
+stderr: Error: template: probe/templates/s.yaml:3:13: executing "probe/templates/s.yaml" at <genSelfSignedCert "service" $ips $dns 365>: error calling genSelfSignedCert: error processing alternate dns name: <nil> is not a string
+--- case: scalar ips ---
+values: {"extraIps": "10.0.0.7", "extraDns": []}
+exit: 1
+stderr: Error: template: probe/templates/s.yaml:1:12: executing "probe/templates/s.yaml" at <concat (list "127.0.0.1") .Values.extraIps>: error calling concat: Cannot concat type string as list
+--- case: null dns list ---
+values: {"extraIps": [], "extraDns": null}
+exit: 1
+stderr: Error: template: probe/templates/s.yaml:2:12: executing "probe/templates/s.yaml" at <prepend .Values.extraDns "service.local">: error calling prepend: runtime error: invalid memory address or nil pointer dereference
+--- case: literal nil ip and dns lists ---
+template: (genSelfSignedCert "cn" nil (list "a") 1) and (genSelfSignedCert "cn" (list "127.0.0.1") nil 1)
+exit: 0
+--- case: input null ip list ---
+template: genSelfSignedCert "cn" .Values.missing (list "a") 1
+values: {"missing": null}
+exit: 1
+stderr: Error: probe/templates/cm.yaml:6:53: executing "probe/templates/cm.yaml" at <.Values.missing>: wrong type for value; expected []interface {}; got interface {}
+--- case: concat with null ---
+template: concat (list "a") .Values.extra
+values: {"extra": null}
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:6:17: executing "probe/templates/cm.yaml" at <concat (list "a") .Values.extra>: error calling concat: runtime error: invalid memory address or nil pointer dereference

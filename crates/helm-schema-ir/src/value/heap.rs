@@ -526,7 +526,7 @@ impl Value {
                         origin.derivation.as_deref().map(|d| &d.operation),
                         Some(
                             super::relationship::ValueOperation::LoopActionFree { .. }
-                                | super::relationship::ValueOperation::SequenceParts
+                                | super::relationship::ValueOperation::SequenceParts(_)
                                 | super::relationship::ValueOperation::MergedParts { .. }
                                 | super::relationship::ValueOperation::JoinedParts { .. }
                         )

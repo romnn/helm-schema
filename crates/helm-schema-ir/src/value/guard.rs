@@ -4297,6 +4297,52 @@ impl RuntimeGuard {
         }
     }
 
+    /// If every ranged member path referenced anywhere in this runtime guard belongs to one
+    /// single-level collection scope (`collection.*` with no nested `*` and no second collection),
+    /// returns that `collection.*` path.
+    pub(super) fn single_member_scope(&self) -> Option<helm_schema_core::ValuesPath> {
+        let mut scope: Option<helm_schema_core::ValuesPath> = None;
+        let mut seen = ahash::AHashSet::<(bool, u64)>::new();
+        let mut remaining = 4096_usize;
+        if !self.collect_single_member_scope(&mut scope, &mut seen, &mut remaining) {
+            return None;
+        }
+        scope
+    }
+
+    fn collect_single_member_scope(
+        &self,
+        scope: &mut Option<helm_schema_core::ValuesPath>,
+        seen: &mut ahash::AHashSet<(bool, u64)>,
+        remaining: &mut usize,
+    ) -> bool {
+        let Some(next_remaining) = remaining.checked_sub(1) else {
+            return false;
+        };
+        *remaining = next_remaining;
+        let Self::Branch(node) = self else {
+            return true;
+        };
+        if !seen.insert((true, node.id)) {
+            return true;
+        }
+        if seen.insert((false, node.test.id)) {
+            if let Some(runtime) = &node.test.runtime {
+                if !runtime.collect_single_member_scope(scope, seen, remaining) {
+                    return false;
+                }
+            } else if node.test.coverage == Coverage::Exact {
+                for path in node.test.when_true.value_paths() {
+                    if !record_single_member_scope(&path, scope) {
+                        return false;
+                    }
+                }
+            }
+        }
+        node.yes.collect_single_member_scope(scope, seen, remaining)
+            && node.no.collect_single_member_scope(scope, seen, remaining)
+    }
+
     pub(super) fn freeze_requirement(
         &self,
         scope: &super::consumption::RequirementScope,
@@ -4469,5 +4515,31 @@ impl MemberGuards<'_> {
             .intern_guard_test(&mut self.store, yes, &necessary, sufficient);
         test.certified_guards()?;
         Some(test)
+    }
+}
+
+fn record_single_member_scope(
+    path: &helm_schema_core::ValuesPath,
+    scope: &mut Option<helm_schema_core::ValuesPath>,
+) -> bool {
+    let mut member_index = None;
+    for (index, segment) in path.segments().enumerate() {
+        if segment.is_each_member() {
+            if member_index.is_some() {
+                return false;
+            }
+            member_index = Some(index);
+        }
+    }
+    let Some(index) = member_index else {
+        return true;
+    };
+    let candidate =
+        helm_schema_core::ValuesPath::from_segments(path.segments().take(index + 1).cloned());
+    if let Some(existing) = scope {
+        existing == &candidate
+    } else {
+        *scope = Some(candidate);
+        true
     }
 }

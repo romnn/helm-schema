@@ -219,7 +219,6 @@ fn literal_from_yaml_table_folds_into_exact_membership_branches() {
 /// helper; traefik fails on plugins missing moduleName/version while
 /// ranging them; sealed-secrets fails on non-string annotation map values).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): fail branches bind validator requirements; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn fail_branches_bind_validator_requirements() {
     let helpers = indoc! {r#"
         {{- define "repro.image" -}}
@@ -1691,7 +1690,6 @@ fn stringified_pattern_fail_arms_keep_the_raw_string_mismatch_subset() {
 /// absent chain (the dig's empty-string default) or a raw empty string is
 /// falsy; the sibling raw-`dig` disjunct keeps ordinary Helm truthiness.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): stringified dig truthiness rejects falsy raw spellings; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn stringified_dig_truthiness_rejects_falsy_raw_spellings() {
     let src = indoc! {r#"
         {{- if or
@@ -1764,7 +1762,6 @@ fn stringified_dig_truthiness_rejects_falsy_raw_spellings() {
 /// string fails it. traefik's `with .addX | toString` flag family rides
 /// the same decode — its bodies run for raw `false` too.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): direct tostring truthiness is a rendering test; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn direct_tostring_truthiness_is_a_rendering_test() {
     let src = indoc! {r#"
         {{- if not (.Values.mode | toString) }}
@@ -1820,7 +1817,6 @@ fn direct_tostring_truthiness_is_a_rendering_test() {
 /// alone, while an unknown `type` (even beside a hostPath) and a member
 /// with neither field abort.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): multi test fail negations lower as member alternatives; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn multi_test_fail_negations_lower_as_member_alternatives() {
     let helpers = indoc! {r#"
         {{- define "repro.pluginType" -}}
@@ -4209,5 +4205,118 @@ fn ternary_intrinsic_call_check_preserves_boolean_conversions() {
     ] {
         let schema = schema_for_values_yaml(parse_ir(source), None);
         sim_assert_eq!(have: &schema, want: &expected, "source={source}");
+    }
+}
+
+/// A ranged member `fail` gated by an outer flag enforces its per-member constraint only when
+/// the outer gate is live, and in a single-variable range preserves Go 1.22+ integer-range
+/// semantics (`0` and `-1` do zero iterations and render; positive ints fail only when iteration
+/// `0` aborts).
+#[test]
+fn ranged_member_fail_respects_outer_gate_and_single_var_integer_ranges() {
+    let src = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: test
+        data:
+          {{- if .Values.strict }}
+          {{- range .Values.items }}
+          {{- if not (kindIs "string" .) }}
+          {{- fail "item must be string" }}
+          {{- end }}
+          {{- end }}
+          {{- end }}
+          ok: "yes"
+    "#};
+    let schema = schema_for_values_yaml(parse_ir(src), Some("strict: true\nitems: []\n"));
+    for (instance, want, label) in [
+        (
+            serde_json::json!({ "strict": true, "items": ["a", "b"] }),
+            true,
+            "all strings accepted",
+        ),
+        (
+            serde_json::json!({ "strict": true, "items": [7] }),
+            false,
+            "non-string member fails when strict",
+        ),
+        (
+            serde_json::json!({ "strict": false, "items": [7] }),
+            true,
+            "non-string member accepted when strict=false",
+        ),
+        (
+            serde_json::json!({ "strict": true, "items": 0 }),
+            true,
+            "single-var range 0 executes zero iterations",
+        ),
+        (
+            serde_json::json!({ "strict": true, "items": -1 }),
+            true,
+            "single-var range -1 executes zero iterations",
+        ),
+        (
+            serde_json::json!({ "strict": true, "items": 2 }),
+            false,
+            "single-var range 2 yields int 0 and aborts",
+        ),
+    ] {
+        assert!(
+            schema_accepts_instance(&schema, &instance) == want,
+            "ranged member fail ({label}): instance={instance}; schema={schema}"
+        );
+    }
+}
+
+/// `hasPrefix` over a 2-variable range key constrains matching map keys via `patternProperties`
+/// while leaving unrelated keys open, and abstains cleanly when a second nested key predicate
+/// excludes a sub-prefix.
+#[test]
+fn range_key_prefix_constrains_matching_keys_and_abstains_on_exclusions() {
+    let src = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: test
+        data:
+          {{- range $k, $v := .Values.cfg }}
+          {{- if hasPrefix "policy" $k }}
+          {{ $k }}: {{ $v | trim | quote }}
+          {{- end }}
+          {{- if hasPrefix "guarded" $k }}
+          {{- if not (hasPrefix "guardedSkip" $k) }}
+          {{ $k }}: {{ $v | trim | quote }}
+          {{- end }}
+          {{- end }}
+          {{- end }}
+    "#};
+    let schema = schema_for_values_yaml(parse_ir(src), Some("cfg: {}\n"));
+    for (instance, want, label) in [
+        (
+            serde_json::json!({ "cfg": { "policyA": "ok" } }),
+            true,
+            "matching prefix string",
+        ),
+        (
+            serde_json::json!({ "cfg": { "policyA": { "bad": true } } }),
+            false,
+            "matching prefix map aborts trim",
+        ),
+        (
+            serde_json::json!({ "cfg": { "other": { "bad": true } } }),
+            true,
+            "unrelated key stays open",
+        ),
+        (
+            serde_json::json!({ "cfg": { "guardedSkip": { "bad": true } } }),
+            true,
+            "excluded sub-prefix stays open",
+        ),
+    ] {
+        assert!(
+            schema_accepts_instance(&schema, &instance) == want,
+            "range key prefix ({label}): instance={instance}; schema={schema}"
+        );
     }
 }

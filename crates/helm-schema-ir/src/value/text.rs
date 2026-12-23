@@ -1318,7 +1318,7 @@ fn derivation_text(
         | ValueOperation::Pick(_)
         | ValueOperation::Merge { overwrite: _ }
         | ValueOperation::IntProgression { nonempty: _ }
-        | ValueOperation::SequenceParts
+        | ValueOperation::SequenceParts(_)
         | ValueOperation::MergedParts { post_heap: _ }
         | ValueOperation::JoinedParts {
             join_id: _,

@@ -2238,7 +2238,6 @@ fn prometheus_namespace_text_pipeline_accepts_structured_inputs() -> eyre::Resul
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): trivy ignore policy prefix requires string values; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn trivy_ignore_policy_prefix_requires_string_values() -> eyre::Result<()> {
     assert_chart_cases(
         "trivy-operator",
@@ -2286,7 +2285,6 @@ fn traefik_invalid_kind_guard_preserves_falsy_present_values() -> eyre::Result<(
 /// through `coalesce … "false"`, so the empty, null, and literal-`"<nil>"`
 /// spellings render as well (all helm-verified).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): cilium kube proxy replacement accepts raw booleans; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn cilium_kube_proxy_replacement_accepts_raw_booleans() -> eyre::Result<()> {
     assert_chart_cases(
         "cilium",
@@ -2336,7 +2334,6 @@ fn cilium_kube_proxy_replacement_accepts_raw_booleans() -> eyre::Result<()> {
 /// deletes null keys the way helm's value coalescing does, so a null
 /// case cannot be expressed here.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): cilium removed options abort even when disabled; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn cilium_removed_options_abort_even_when_disabled() -> eyre::Result<()> {
     assert_chart_cases(
         "cilium",
@@ -2590,7 +2587,6 @@ fn traefik_otlp_resource_attributes_render_as_flag_loops() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): cilium certificate sans require string members; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn cilium_certificate_sans_require_string_members() -> eyre::Result<()> {
     assert_chart_cases(
         "cilium",
@@ -2796,15 +2792,19 @@ fn falco_removed_config_accumulator_forbids_present_legacy_keys() -> eyre::Resul
     )
 }
 
+/// `jaeger/templates/jaeger/jaeger-httproute.yaml` fails when `jaeger.httproute.enabled` is true
+/// and `parentRefs` is empty, unless an earlier template rescues it (`spark.enabled: true` with
+/// `spark.image.pullSecrets` `tpl` can mutate `.Values.jaeger.httproute.parentRefs` and render
+/// exit 0 in Helm 4.2.3 — receipt `transfer/helm-receipts/l5exec-s2-jaeger-tpl-rescue.txt`). The
+/// terminal clause therefore anchors at root `""`.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): jaeger http route validator requires a parent reference; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn jaeger_http_route_validator_requires_a_parent_reference() -> eyre::Result<()> {
     assert_chart_cases(
         "jaeger",
         vec![
             SemanticCase::rejected(
                 "enabled HTTPRoute without parent references",
-                "/jaeger",
+                "",
                 json!({ "jaeger": { "httproute": { "enabled": true, "parentRefs": [] } } }),
             ),
             SemanticCase::accepted(
@@ -3174,7 +3174,6 @@ fn datadog_otlp_grpc_endpoints_reject_the_unix_protocol() -> eyre::Result<()> {
 /// those arms (helm-verified each way): conjoining them rejected both
 /// documented shapes, and the missing enum accepted an unknown `type`.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): traefik local plugins keep their alternative shapes; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn traefik_local_plugins_keep_their_alternative_shapes() -> eyre::Result<()> {
     assert_chart_cases(
         "traefik",
@@ -3912,7 +3911,6 @@ fn cilium_inclusive_comparator_chains_bound_integer_domains() -> eyre::Result<()
 /// Cluster-or-Local equality disjunction exactly instead of weakening
 /// to truthiness (every polarity helm-verified).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): cilium provider modes pin routing and traffic policy domains; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn cilium_provider_modes_pin_routing_and_traffic_policy_domains() -> eyre::Result<()> {
     assert_chart_cases(
         "cilium",

@@ -1,0 +1,51 @@
+# Helm 4.2.3 receipt: l5exec-s1-int-index
+helm_version: v4.2.3+g43e8b7f
+
+template:
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: test
+data:
+  second: {{ index .Values.v 1 | quote }}
+
+--- case: 2-item list ---
+values(-f): {"v": ["a", "b"]} extra=[]
+exit: 0
+stdout: --- | apiVersion: v1 | kind: ConfigMap | metadata: |   name: test | data:
+--- case: 2-byte ascii string ---
+values(-f): {"v": "ab"} extra=[]
+exit: 0
+stdout: --- | apiVersion: v1 | kind: ConfigMap | metadata: |   name: test | data:
+--- case: 2-byte utf8 char ---
+values(-f): {"v": "\u00e9"} extra=[]
+exit: 0
+stdout: --- | apiVersion: v1 | kind: ConfigMap | metadata: |   name: test | data:
+--- case: 1-item list ---
+values(-f): {"v": ["a"]} extra=[]
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:6:13: executing "probe/templates/cm.yaml" at <index .Values.v 1>: error calling index: reflect: slice index out of range
+--- case: 1-byte string ---
+values(-f): {"v": "a"} extra=[]
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:6:13: executing "probe/templates/cm.yaml" at <index .Values.v 1>: error calling index: reflect: string index out of range
+--- case: empty string ---
+values(-f): {"v": ""} extra=[]
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:6:13: executing "probe/templates/cm.yaml" at <index .Values.v 1>: error calling index: index out of range: 1
+--- case: map with string key 1 ---
+values(-f): {"v": {"1": "x"}} extra=[]
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:6:13: executing "probe/templates/cm.yaml" at <index .Values.v 1>: error calling index: value has type int; should be string
+--- case: integer ---
+values(-f): {"v": 7} extra=[]
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:6:13: executing "probe/templates/cm.yaml" at <index .Values.v 1>: error calling index: can't index item of type float64
+--- case: null ---
+values(-f): {"v": null} extra=[]
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:6:13: executing "probe/templates/cm.yaml" at <index .Values.v 1>: error calling index: index of untyped nil
+--- case: missing ---
+values(-f): {} extra=[]
+exit: 1
+stderr: Error: template: probe/templates/cm.yaml:6:13: executing "probe/templates/cm.yaml" at <index .Values.v 1>: error calling index: index of untyped nil

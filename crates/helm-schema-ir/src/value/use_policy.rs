@@ -294,7 +294,7 @@ impl<'a> Transfer<'a> {
             } => {
                 return Err(lost!(flat HeapJoin));
             }
-            ValueOperation::SequenceParts => return Err(lost!(pullback Concat)),
+            ValueOperation::SequenceParts(_) => return Err(lost!(pullback Concat)),
             ValueOperation::LoopActionFree {
                 guard: _,
                 yaml_escape_free: _,
@@ -682,7 +682,7 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
             | ValueOperation::Item(_)
             | ValueOperation::Pick(_)
             | ValueOperation::Merge { overwrite: _ }
-            | ValueOperation::SequenceParts
+            | ValueOperation::SequenceParts(_)
             | ValueOperation::MergedParts { post_heap: _ }
             | ValueOperation::JoinedParts {
                 join_id: _,

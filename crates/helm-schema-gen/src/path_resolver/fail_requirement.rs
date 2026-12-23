@@ -551,7 +551,7 @@ fn fail_value_requirement_schema(
 }
 
 fn member_condition_schema(guard: &helm_schema_core::ConditionalGuard) -> Option<Value> {
-    let mut cache = ConditionFragmentCache::default();
+    let mut cache = ConditionFragmentCache::inline_local();
     let missing = serde_yaml::Value::Null;
     let absence = AbsenceDefaults {
         runtime_defaults: &missing,

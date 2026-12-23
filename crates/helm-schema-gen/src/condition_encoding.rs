@@ -472,6 +472,7 @@ pub(crate) struct ConditionFragmentCache {
     type_partitions: TypePartitionMemo,
     reserved: BTreeSet<String>,
     shared: bool,
+    inline_decisions: bool,
     decision_nodes: FastU64Map<Vec<String>>,
     terminal_conditions: bool,
     /// The schema of each distinct value pattern, bucketed by bottom-up structural hash.
@@ -546,9 +547,22 @@ impl ConditionFragmentCache {
         self.shared
     }
 
+    fn supports_decision(&self, graph: &helm_schema_core::RequirementGuard) -> bool {
+        self.shared
+            || graph.decisions().is_empty()
+            || (self.inline_decisions && decision_fits_inline(graph))
+    }
+
     pub(crate) fn new() -> Self {
         Self {
             shared: true,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn inline_local() -> Self {
+        Self {
+            inline_decisions: true,
             ..Self::default()
         }
     }
@@ -1258,7 +1272,8 @@ impl ConditionFragmentCache {
         absence: AbsenceDefaults<'_>,
         context: ContextId,
     ) -> bool {
-        let compound = CompoundGuardId::of(guard).map(|id| (id, self.shared));
+        let compound =
+            CompoundGuardId::of(guard).map(|id| (id, self.shared || self.inline_decisions));
         if let Some(available) = compound
             .and_then(|key| self.compounds.get(context.index())?.get(&key))
             .and_then(|entry| entry.available)
@@ -1267,10 +1282,15 @@ impl ConditionFragmentCache {
         }
         let available = match guard {
             ConditionalGuard::Validity(_) => true,
-            ConditionalGuard::Decision(graph) => graph.decisions().iter().all(|node| {
-                node.test.is_exact_requirement_atom()
-                    && self.encodes_fully_in_context(&node.test, ancestor, values, absence, context)
-            }),
+            ConditionalGuard::Decision(graph) => {
+                (!self.inline_decisions || decision_fits_inline(graph))
+                    && graph.decisions().iter().all(|node| {
+                        node.test.is_exact_requirement_atom()
+                            && self.encodes_fully_in_context(
+                                &node.test, ancestor, values, absence, context,
+                            )
+                    })
+            }
             ConditionalGuard::Requirement(graph) => {
                 self.requirement_encodes_fully(graph, ancestor, values, absence)
             }
@@ -1527,7 +1547,8 @@ impl ConditionFragmentCache {
             _ => polarity.for_leaf(),
         };
         let context = self.intern_context(ancestor, values, absence, context_polarity);
-        let compound = CompoundGuardId::of(guard).map(|id| (id, self.shared));
+        let compound =
+            CompoundGuardId::of(guard).map(|id| (id, self.shared || self.inline_decisions));
         if let Some(entry) = compound.and_then(|key| self.compounds.get(context.index())?.get(&key))
         {
             match &entry.fragment {
@@ -1977,6 +1998,46 @@ fn condition_reference(name: &str) -> SchemaNode {
     SchemaNode::foreign(serde_json::json!({
         "$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(name),
     }))
+}
+
+const MAX_INLINE_DECISION_NODES: usize = 128;
+
+fn decision_fits_inline(graph: &helm_schema_core::RequirementGuard) -> bool {
+    let mut sizes = Vec::with_capacity(graph.decisions().len() + 2);
+    sizes.push(1_usize);
+    sizes.push(1_usize);
+    for node in graph.decisions() {
+        let Some(&yes) = sizes.get(node.when_true) else {
+            return false;
+        };
+        let Some(&no) = sizes.get(node.when_false) else {
+            return false;
+        };
+        sizes.push(1_usize.saturating_add(yes).saturating_add(no));
+    }
+    sizes
+        .get(graph.root())
+        .is_some_and(|&size| size <= MAX_INLINE_DECISION_NODES)
+}
+
+fn inline_decision_node(test: SchemaNode, yes: SchemaNode, no: SchemaNode) -> SchemaNode {
+    match (yes.into_value(), no.into_value()) {
+        (Value::Bool(true), Value::Bool(false)) => test,
+        (Value::Bool(false), Value::Bool(true)) => SchemaNode::not(test),
+        (yes, Value::Bool(false)) => SchemaNode::all_of(vec![test, SchemaNode::foreign(yes)]),
+        (Value::Bool(true), no) => SchemaNode::any_of(vec![test, SchemaNode::foreign(no)]),
+        (Value::Bool(false), no) => {
+            SchemaNode::all_of(vec![SchemaNode::not(test), SchemaNode::foreign(no)])
+        }
+        (yes, Value::Bool(true)) => {
+            SchemaNode::any_of(vec![SchemaNode::not(test), SchemaNode::foreign(yes)])
+        }
+        (yes, no) => SchemaNode::foreign(serde_json::json!({
+            "if": test.into_value(),
+            "then": yes,
+            "else": no,
+        })),
+    }
 }
 
 fn guard_needs_no_private_decisions(guard: &ConditionalGuard) -> bool {
@@ -2516,7 +2577,7 @@ fn build_single_condition_fragment(
             Some(negated)
         }
         ConditionalGuard::Decision(graph) => {
-            if !cache.shared && !graph.decisions().is_empty() {
+            if !cache.supports_decision(graph) {
                 return None;
             }
             let mut nodes = vec![
@@ -2539,16 +2600,26 @@ fn build_single_condition_fragment(
                     absence,
                     ConditionPolarity::Exact,
                 )?;
-                let yes = nodes.get(*when_true)?.clone().into_value();
-                let no = nodes.get(*when_false)?.clone().into_value();
-                let body = serde_json::json!({ "if": test.into_value(), "then": yes, "else": no });
-                let reference = if nodes.len() == graph.root() {
-                    cache.define_decision_condition(body)
+                let yes = nodes.get(*when_true)?.clone();
+                let no = nodes.get(*when_false)?.clone();
+                let reference = if cache.shared {
+                    let body = serde_json::json!({
+                        "if": test.into_value(),
+                        "then": yes.into_value(),
+                        "else": no.into_value(),
+                    });
+                    if nodes.len() == graph.root() {
+                        cache.define_decision_condition(body)
+                    } else {
+                        let body_hash = condition_body_hash(&body);
+                        cache
+                            .existing_decision_with_hash(&body, body_hash)
+                            .unwrap_or_else(|| {
+                                cache.define_leaf_condition_with_hash(body, body_hash)
+                            })
+                    }
                 } else {
-                    let body_hash = condition_body_hash(&body);
-                    cache
-                        .existing_decision_with_hash(&body, body_hash)
-                        .unwrap_or_else(|| cache.define_leaf_condition_with_hash(body, body_hash))
+                    inline_decision_node(test, yes, no)
                 };
                 nodes.push(reference);
             }

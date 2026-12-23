@@ -1,0 +1,10 @@
+# Helm 4.2.3 receipt: l5exec-s2-jaeger-tpl-rescue
+helm_version: v4.2.3+g43e8b7f
+
+--- case: parentRefs empty aborts without tpl rescue ---
+values: {"jaeger": {"httproute": {"enabled": true, "parentRefs": []}}}
+exit: 1
+stderr: Error: execution error at (jaeger/templates/jaeger/jaeger-httproute.yaml:4:4): jaeger.httproute.enabled is true but jaeger.httproute.parentRefs is empty; an HTTPRoute needs at least one parentRef to attach to a Gateway
+--- case: spark tpl rescue mutates parentRefs before httproute executes ---
+values: {"jaeger": {"httproute": {"enabled": true, "parentRefs": []}}, "spark": {"enabled": true, "image": {"pullSecrets": ["{{ $_ := set .Values.jaeger.httproute \"parentRefs\" (list (dict \"name\" \"g\")) }}sec"]}}}
+exit: 0

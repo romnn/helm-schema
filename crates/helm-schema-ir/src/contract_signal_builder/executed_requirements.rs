@@ -71,12 +71,21 @@ pub(super) fn record_executed_requirements(
             .any(helm_schema_core::Segment::is_each_member)
             && !dependency_roots.contains(&key.path);
         let presence = presence.then_some(&key.path);
-        for clause in fold_clauses(
-            &occurrences,
-            &covers,
-            presence,
-            helm_schema_core::RequirementBdd::WORK_BUDGET,
-        ) {
+        let clauses = if matches!(key.domain, ConsumptionDomain::KnownFailure) {
+            fold_known_failure_clauses(
+                &occurrences,
+                &covers,
+                helm_schema_core::RequirementBdd::WORK_BUDGET,
+            )
+        } else {
+            fold_clauses(
+                &occurrences,
+                &covers,
+                presence,
+                helm_schema_core::RequirementBdd::WORK_BUDGET,
+            )
+        };
+        for clause in clauses {
             emit_requirement(
                 paths,
                 terminal_clauses,
@@ -86,7 +95,26 @@ pub(super) fn record_executed_requirements(
                 &clause.prefix,
             );
         }
+        if matches!(key.domain, ConsumptionDomain::Known { .. })
+            && let Some(collection) = key.path.item_parent()
+        {
+            emit_range_key_prefix_requirements(
+                paths,
+                terminal_clauses,
+                &key,
+                &collection,
+                &occurrences,
+                &dependency_roots,
+            );
+        }
     }
+    record_requirement_metrics(paths, terminal_clauses);
+}
+
+fn record_requirement_metrics(
+    paths: &AHashMap<ValuesPath, ContractPathAccumulator>,
+    terminal_clauses: &[GuardConjunction],
+) {
     tracing::Span::current().record("terminals_after", terminal_clauses.len());
     let span = tracing::Span::current();
     if !span.is_disabled() {
@@ -150,18 +178,8 @@ pub(super) fn fold_clauses(
     }
     let mut clauses = Vec::new();
     for ((_, validity), scope) in scopes {
-        let mut folded = condition_fold::fold_scope(&scope, covers, presence, work);
-        // An earlier read can prove the demand even when a later read's validity fails.
-        if let Some(validity) = validity {
-            for clause in &mut folded {
-                clause.prefix = GuardPrefix::new(
-                    std::iter::once(ConditionalGuard::Validity(validity.clone()))
-                        .chain(clause.prefix.as_slice().iter().cloned())
-                        .collect(),
-                );
-            }
-        }
-        clauses.extend(folded);
+        let folded = condition_fold::fold_scope(&scope, covers, presence, work);
+        append_scope_clauses(&mut clauses, folded, validity);
     }
     // Base ownership belongs to the original union, not an exact-looking projected part.
     let complete = clauses
@@ -174,6 +192,126 @@ pub(super) fn fold_clauses(
     clauses.dedup();
     tracing::Span::current().record("clauses", clauses.len());
     clauses
+}
+
+/// Folds `KnownFailure` occurrences while keeping choice-free failures separated by their shared
+/// value-path prefix.
+///
+/// Universal projection over unresolved choice variables `C` distributes over any choice-free
+/// disjunct `A` (`∀C. (A ∨ B) ≡ A ∨ ∀C. B`), and `not(A ∨ B) ≡ not(A) ∧ not(B)`. Separating
+/// choice-free failures by their common path prefix preserves exact localization (e.g. `/proxy`,
+/// `/ingressController`, `/gatewayAPI` in a shared validation template) while still unioning all
+/// choice-bearing failures in the scope together for universal projection.
+#[tracing::instrument(skip_all, fields(occurrences = occurrences.len(), clauses = tracing::field::Empty))]
+fn fold_known_failure_clauses(
+    occurrences: &[&FrozenConsumption],
+    covers: &ExistingCoverage,
+    work: usize,
+) -> Vec<FoldedClause> {
+    let mut scopes = BTreeMap::<_, Vec<&FrozenConsumption>>::new();
+    for occurrence in occurrences {
+        scopes
+            .entry((occurrence.requirement_scope_key(), occurrence.validity()))
+            .or_default()
+            .push(occurrence);
+    }
+    let mut clauses = Vec::new();
+    for ((_, validity), scope) in scopes {
+        let member_scoped = scope
+            .first()
+            .is_some_and(|occurrence| occurrence.path.item_parent().is_some());
+        if scope.len() <= 1 || member_scoped {
+            let folded = condition_fold::fold_scope(&scope, covers, None, work);
+            append_scope_clauses(&mut clauses, folded, validity);
+            continue;
+        }
+        let mut buckets =
+            BTreeMap::<Option<Vec<helm_schema_core::Segment>>, Vec<&FrozenConsumption>>::new();
+        for occurrence in scope {
+            let key = choice_free_failure_prefix(occurrence);
+            buckets.entry(key).or_default().push(occurrence);
+        }
+        for bucket in buckets.into_values() {
+            let folded = condition_fold::fold_scope(&bucket, covers, None, work);
+            append_scope_clauses(&mut clauses, folded, validity);
+        }
+    }
+    let complete = clauses
+        .iter()
+        .all(|clause| clause.folded.projection_complete);
+    for clause in &mut clauses {
+        clause.folded.projection_complete &= complete;
+    }
+    clauses.sort();
+    clauses.dedup();
+    tracing::Span::current().record("clauses", clauses.len());
+    clauses
+}
+
+fn append_scope_clauses(
+    clauses: &mut Vec<FoldedClause>,
+    mut folded: Vec<FoldedClause>,
+    validity: Option<&helm_schema_core::Validity>,
+) {
+    // An earlier read can prove the demand even when a later read's validity fails.
+    if let Some(validity) = validity {
+        for clause in &mut folded {
+            clause.prefix = GuardPrefix::new(
+                std::iter::once(ConditionalGuard::Validity(validity.clone()))
+                    .chain(clause.prefix.as_slice().iter().cloned())
+                    .collect(),
+            );
+        }
+    }
+    clauses.extend(folded);
+}
+
+fn choice_free_failure_prefix(
+    occurrence: &FrozenConsumption,
+) -> Option<Vec<helm_schema_core::Segment>> {
+    use helm_schema_core::{Guard, RequirementAtom, Segment};
+
+    let mut atoms = std::collections::BTreeSet::new();
+    let mut remaining = MAX_ITEM_WORK;
+    let mut walk = crate::value::GuardWalk::default();
+    let mut identities = crate::value::RequirementIdentities::default();
+    occurrence.atoms(&mut atoms, &mut remaining, &mut walk, &mut identities)?;
+    let mut common: Option<Vec<Segment>> = None;
+    for atom in atoms {
+        let RequirementAtom::Value(guard) = atom else {
+            return None;
+        };
+        match &guard {
+            Guard::HasKey { path, key } | Guard::NotHasKey { path, key } => {
+                let mut child = path.as_slice().to_vec();
+                child.push(Segment::Literal(key.clone()));
+                intersect_segment_prefix(&mut common, &child);
+            }
+            _ => {
+                for path in guard.value_paths() {
+                    intersect_segment_prefix(&mut common, path.as_slice());
+                }
+            }
+        }
+    }
+    Some(common.unwrap_or_default())
+}
+
+fn intersect_segment_prefix(
+    common: &mut Option<Vec<helm_schema_core::Segment>>,
+    segments: &[helm_schema_core::Segment],
+) {
+    match common {
+        Some(prefix) => {
+            let len = prefix
+                .iter()
+                .zip(segments)
+                .take_while(|(left, right)| left == right)
+                .count();
+            prefix.truncate(len);
+        }
+        None => *common = Some(segments.to_vec()),
+    }
 }
 
 mod condition_fold;
@@ -253,9 +391,29 @@ fn emit_requirement(
     paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
     terminal_clauses: &mut Vec<GuardConjunction>,
     key: ConsumptionKey,
+    folded: FoldedRequirement,
+    dependency_roots: &std::collections::BTreeSet<ValuesPath>,
+    prefix: &GuardPrefix,
+) {
+    emit_requirement_with_target(
+        paths,
+        terminal_clauses,
+        key,
+        folded,
+        dependency_roots,
+        prefix,
+        None,
+    );
+}
+
+fn emit_requirement_with_target(
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
+    terminal_clauses: &mut Vec<GuardConjunction>,
+    key: ConsumptionKey,
     mut folded: FoldedRequirement,
     dependency_roots: &std::collections::BTreeSet<ValuesPath>,
     prefix: &GuardPrefix,
+    target_override: Option<ContractRequirementTarget>,
 ) {
     folded.absence_covered = folded.absence_covered
         || folded.guard.is_self_truthy_for(&key.path)
@@ -276,16 +434,28 @@ fn emit_requirement(
         ConsumptionDomain::Known {
             preimage,
             requires_presence,
-        } => emit_known_requirement(
-            paths,
-            terminal_clauses,
-            key.path,
-            preimage,
-            requires_presence,
-            guards,
-            &folded,
-        ),
-        ConsumptionDomain::KnownFailure if !folded.covered => terminal_clauses.push(guards),
+        } => {
+            let mut target = requirement_target(&key.path);
+            if let Some(kind) = target_override {
+                target.kind = kind;
+            }
+            emit_known_requirement(
+                paths,
+                terminal_clauses,
+                (key.path, target),
+                preimage,
+                requires_presence,
+                guards,
+                &folded,
+            );
+        }
+        ConsumptionDomain::KnownFailure if !folded.covered => {
+            if let Some(collection) = key.path.item_parent() {
+                emit_member_known_failure(paths, &collection, &key.path, &guards);
+            } else {
+                terminal_clauses.push(guards);
+            }
+        }
         ConsumptionDomain::Opaque { .. } => {
             path_accumulator(paths, &key.path)
                 .opaque_consumption_guards
@@ -296,10 +466,352 @@ fn emit_requirement(
     }
 }
 
+struct MemberFailureParts {
+    outer_base: Vec<ConditionalGuard>,
+    member_prefix_literals: Vec<ConditionalGuard>,
+    main_graph: Option<helm_schema_core::RequirementGuard>,
+}
+
+fn collect_member_failure_parts(
+    member: &ValuesPath,
+    guards: &GuardConjunction,
+) -> Option<MemberFailureParts> {
+    let mut outer_base = Vec::new();
+    let mut member_prefix_literals = Vec::new();
+    let mut main_graph: Option<helm_schema_core::RequirementGuard> = None;
+
+    for guard in guards {
+        if !tests_member(guard) {
+            outer_base.push(guard.clone());
+            continue;
+        }
+        match guard {
+            ConditionalGuard::Decision(graph) => {
+                if !graph
+                    .decisions()
+                    .iter()
+                    .all(|node| !tests_member(&node.test) || member_paths_under(&node.test, member))
+                {
+                    return None;
+                }
+                let restricted = graph.restrict(|atom| {
+                    matches!(atom, ConditionalGuard::Absent { path } if path == member)
+                        .then_some(false)
+                });
+                if restricted.root() == 0 {
+                    return None;
+                }
+                if restricted.root() == 1 {
+                    continue;
+                }
+                if let Some(literal) = single_member_literal(&restricted, member) {
+                    member_prefix_literals.push(literal);
+                } else if main_graph.replace(restricted).is_some() {
+                    return None;
+                }
+            }
+            other => {
+                if matches!(other, ConditionalGuard::Absent { path } if path == member)
+                    || !member_paths_under(other, member)
+                {
+                    return None;
+                }
+                member_prefix_literals.push(strip_member_prefix_guard(other, member));
+            }
+        }
+    }
+
+    Some(MemberFailureParts {
+        outer_base,
+        member_prefix_literals,
+        main_graph,
+    })
+}
+
+fn emit_member_known_failure(
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
+    collection: &ValuesPath,
+    member: &ValuesPath,
+    guards: &GuardConjunction,
+) {
+    let Some(MemberFailureParts {
+        outer_base,
+        member_prefix_literals,
+        main_graph,
+    }) = collect_member_failure_parts(member, guards)
+    else {
+        return;
+    };
+
+    let mut branches = Vec::new();
+    if let Some(graph) = main_graph {
+        let mut outer_branch = Vec::new();
+        let mut remaining_branches = 64_usize;
+        if !split_outer_and_member(
+            &graph,
+            &mut outer_branch,
+            &mut branches,
+            &mut remaining_branches,
+        ) {
+            return;
+        }
+    } else {
+        branches.push((Vec::new(), None));
+    }
+
+    let always_reject = vec![super::FailValueRequirement::MatchesValue(
+        std::sync::Arc::new(helm_schema_core::ValuePattern::AnyOf(Vec::new())),
+    )];
+    let implications = &mut path_accumulator(paths, collection).requirement_implications;
+    for (branch_outer, branch_member) in branches {
+        let mut outer = outer_base.clone();
+        outer.extend(branch_outer);
+        let mut member_parts = member_prefix_literals.clone();
+        if let Some(member_graph) = branch_member
+            && member_graph.root() > 1
+        {
+            let mapped =
+                member_graph.map_value_paths(&mut |path| strip_member_prefix(&path, member));
+            member_parts.push(ConditionalGuard::Decision(std::sync::Arc::new(mapped)));
+        }
+        member_parts.sort();
+        member_parts.dedup();
+        let target = match member_parts.len() {
+            0 => ContractRequirementTarget::Members {
+                allow_integer: true,
+            },
+            1 => ContractRequirementTarget::MembersAtWhere {
+                guard: member_parts.remove(0),
+                target_path: Vec::new(),
+                allow_integer: true,
+            },
+            _ => ContractRequirementTarget::MembersAtWhere {
+                guard: ConditionalGuard::AllOf(member_parts.into()),
+                target_path: Vec::new(),
+                allow_integer: true,
+            },
+        };
+        implications.push(ContractRequirementImplication::from_conjunction(
+            outer.into(),
+            target,
+            always_reject.clone(),
+        ));
+    }
+}
+
+fn single_member_literal(
+    graph: &helm_schema_core::RequirementGuard,
+    member: &ValuesPath,
+) -> Option<ConditionalGuard> {
+    let [node] = graph.decisions() else {
+        return None;
+    };
+    if graph.root() != 2 || !tests_member(&node.test) {
+        return None;
+    }
+    let stripped = strip_member_prefix_guard(&node.test, member);
+    match (node.when_true, node.when_false) {
+        (1, 0) => Some(stripped),
+        (0, 1) => Some(ConditionalGuard::Not(std::sync::Arc::new(stripped))),
+        _ => None,
+    }
+}
+
+fn split_outer_and_member(
+    graph: &helm_schema_core::RequirementGuard,
+    outer: &mut Vec<ConditionalGuard>,
+    out: &mut Vec<(
+        Vec<ConditionalGuard>,
+        Option<helm_schema_core::RequirementGuard>,
+    )>,
+    remaining_branches: &mut usize,
+) -> bool {
+    if graph.root() == 0 {
+        return true;
+    }
+    let Some(outer_test) = graph
+        .decisions()
+        .iter()
+        .rev()
+        .find(|node| !tests_member(&node.test))
+        .map(|node| node.test.clone())
+    else {
+        out.push((outer.clone(), (graph.root() > 1).then(|| graph.clone())));
+        return true;
+    };
+    let Some(next_remaining) = remaining_branches.checked_sub(1) else {
+        return false;
+    };
+    *remaining_branches = next_remaining;
+    let on_true = graph.restrict(|atom| (atom == &outer_test).then_some(true));
+    let on_false = graph.restrict(|atom| (atom == &outer_test).then_some(false));
+    if on_true == on_false {
+        return split_outer_and_member(&on_true, outer, out, remaining_branches);
+    }
+    if on_true.root() != 0 {
+        outer.push(outer_test.clone());
+        let ok = split_outer_and_member(&on_true, outer, out, remaining_branches);
+        outer.pop();
+        if !ok {
+            return false;
+        }
+    }
+    if on_false.root() != 0 {
+        outer.push(ConditionalGuard::Not(std::sync::Arc::new(outer_test)));
+        let ok = split_outer_and_member(&on_false, outer, out, remaining_branches);
+        outer.pop();
+        if !ok {
+            return false;
+        }
+    }
+    true
+}
+
+fn member_paths_under(guard: &ConditionalGuard, member: &ValuesPath) -> bool {
+    guard.value_paths().iter().all(|path| {
+        (path == member || path.is_descendant_of(member))
+            && path
+                .segments()
+                .skip(member.segments().len())
+                .all(|segment| !segment.is_each_member())
+    })
+}
+
+fn strip_member_prefix(path: &ValuesPath, member: &ValuesPath) -> ValuesPath {
+    ValuesPath::from_segments(path.segments().skip(member.segments().len()).cloned())
+}
+
+fn strip_member_prefix_guard(guard: &ConditionalGuard, member: &ValuesPath) -> ConditionalGuard {
+    guard
+        .clone()
+        .map_value_paths(&mut |path| strip_member_prefix(&path, member))
+}
+
+fn emit_range_key_prefix_requirements(
+    paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
+    terminal_clauses: &mut Vec<GuardConjunction>,
+    key: &ConsumptionKey,
+    collection: &ValuesPath,
+    occurrences: &[&FrozenConsumption],
+    dependency_roots: &std::collections::BTreeSet<ValuesPath>,
+) {
+    use helm_schema_core::{Guard, RequirementAtom};
+
+    let mut prefixes = BTreeMap::<Guard, String>::new();
+    let mut walk = crate::value::GuardWalk::default();
+    let mut identities = crate::value::RequirementIdentities::default();
+    for occurrence in occurrences {
+        let mut atoms = std::collections::BTreeSet::new();
+        let mut remaining = MAX_ITEM_WORK;
+        if occurrence
+            .atoms(&mut atoms, &mut remaining, &mut walk, &mut identities)
+            .is_none()
+        {
+            continue;
+        }
+        for atom in atoms {
+            let RequirementAtom::Value(guard) = atom else {
+                continue;
+            };
+            match &guard {
+                Guard::RangeKeyPrefix { path, prefix }
+                    if path == collection && !prefix.is_empty() =>
+                {
+                    prefixes
+                        .entry(guard.clone())
+                        .or_insert_with(|| prefix.clone());
+                }
+                Guard::RangeKeyMatches { path, pattern } if path == collection => {
+                    if let Some(prefix) = literal_prefix_of_regex(pattern) {
+                        prefixes.entry(guard.clone()).or_insert(prefix);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    for (guard_atom, prefix) in prefixes {
+        let cofactored = occurrences
+            .iter()
+            .filter_map(|occurrence| occurrence.cofactor(&guard_atom, true))
+            .collect::<Vec<_>>();
+        if cofactored.is_empty() {
+            continue;
+        }
+        let refs = cofactored.iter().collect::<Vec<_>>();
+        let clauses = fold_clauses(
+            &refs,
+            &ExistingCoverage::default(),
+            None,
+            helm_schema_core::RequirementBdd::WORK_BUDGET,
+        );
+        for clause in clauses {
+            emit_requirement_with_target(
+                paths,
+                terminal_clauses,
+                key.clone(),
+                clause.folded,
+                dependency_roots,
+                &clause.prefix,
+                Some(ContractRequirementTarget::MembersMatchingPrefix {
+                    prefix: prefix.clone(),
+                }),
+            );
+        }
+    }
+}
+
+/// Parses an anchored literal-prefix RE2 pattern `^<escaped-literal>` into its unescaped prefix.
+/// Returns `None` for any unescaped regex metacharacter, character class escape, or empty prefix.
+fn literal_prefix_of_regex(pattern: &str) -> Option<String> {
+    let rest = pattern.strip_prefix('^')?;
+    let mut prefix = String::with_capacity(rest.len());
+    let mut chars = rest.chars();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\\' => {
+                let escaped = chars.next()?;
+                if matches!(
+                    escaped,
+                    '\\' | '.'
+                        | '+'
+                        | '*'
+                        | '?'
+                        | '('
+                        | ')'
+                        | '|'
+                        | '['
+                        | ']'
+                        | '{'
+                        | '}'
+                        | '^'
+                        | '$'
+                        | '-'
+                ) {
+                    prefix.push(escaped);
+                } else {
+                    return None;
+                }
+            }
+            '.' | '+' | '*' | '?' | '(' | ')' | '|' | '[' | ']' | '{' | '}' | '^' | '$' => {
+                return None;
+            }
+            other => prefix.push(other),
+        }
+    }
+    (!prefix.is_empty()).then_some(prefix)
+}
+
 fn emit_known_requirement(
     paths: &mut AHashMap<ValuesPath, ContractPathAccumulator>,
     terminal_clauses: &mut Vec<GuardConjunction>,
-    path: ValuesPath,
+    (
+        path,
+        RequirementTarget {
+            path: target_path,
+            kind: target,
+        },
+    ): (ValuesPath, RequirementTarget),
     mut preimage: super::FailValueRequirement,
     requires_presence: bool,
     guards: GuardConjunction,
@@ -312,10 +824,6 @@ fn emit_known_requirement(
     {
         *complete_domain = folded.projection_complete;
     }
-    let RequirementTarget {
-        path: target_path,
-        kind: target,
-    } = requirement_target(&path);
     let member = !matches!(target, ContractRequirementTarget::Value);
     let optional_field = !requires_presence && optional_member_field(&target, &preimage);
     let fold_self_null = matches!(target, ContractRequirementTarget::Members { .. })
@@ -793,9 +1301,11 @@ fn existing_coverage(
             }
         }
         ConsumptionDomain::KnownFailure => {
-            *remaining = remaining.checked_sub(terminal.len())?;
-            for guards in terminal {
-                body.extend(coverage_predicate(guards, None, remaining));
+            if key.path.item_parent().is_none() {
+                *remaining = remaining.checked_sub(terminal.len())?;
+                for guards in terminal {
+                    body.extend(coverage_predicate(guards, None, remaining));
+                }
             }
         }
         ConsumptionDomain::KnownAny | ConsumptionDomain::Opaque { .. } => {}

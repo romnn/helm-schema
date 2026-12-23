@@ -548,13 +548,13 @@ fn external_semantics(function: &str) -> FunctionSemantics {
         "genSelfSignedCert" => IP_CERTIFICATE
             .selected(&[Text, Slice, Slice, Int], None)
             .nondeterministic(),
-        "genSelfSignedCertWithKey" => UNKNOWN
+        "genSelfSignedCertWithKey" => IP_CERTIFICATE
             .selected(&[Text, Slice, Slice, Int, Text], None)
             .nondeterministic(),
         "genSignedCert" => IP_CERTIFICATE
             .selected(&[Text, Slice, Slice, Int, Unknown], None)
             .nondeterministic(),
-        "genSignedCertWithKey" => UNKNOWN
+        "genSignedCertWithKey" => IP_CERTIFICATE
             .selected(&[Text, Slice, Slice, Int, Unknown, Text], None)
             .nondeterministic(),
         "htpasswd" => TRANSFORM.fixed(&[Text, Text], Text).nondeterministic(),

@@ -1162,8 +1162,9 @@ impl State {
         if guard.is_impossible() {
             return;
         }
+        let path = guard.single_member_scope().unwrap_or_default();
         self.consumptions.push(Consumption {
-            path: ValuesPath::default(),
+            path,
             domain: ConsumptionDomain::KnownFailure,
             guard,
             validity,
@@ -1176,7 +1177,7 @@ impl State {
 
     pub(super) fn record_consumption(
         &mut self,
-        path: ValuesPath,
+        mut path: ValuesPath,
         domain: ConsumptionDomain,
         selected: &[super::DecisionEdge],
         live: &Predicate,
@@ -1193,6 +1194,12 @@ impl State {
         };
         if guard.is_impossible() {
             return;
+        }
+        if path.segments().next().is_none()
+            && matches!(domain, ConsumptionDomain::KnownFailure)
+            && let Some(member_scope) = guard.single_member_scope()
+        {
+            path = member_scope;
         }
         let condition_predicate = Predicate::all(vec![self.path_predicate(), live.clone()]);
         let validity = if path.segments().next().is_none()

@@ -1673,3 +1673,123 @@ fn requirement_bdd_residuals_and_implication_agree_on_disjoint_equalities() -> e
     );
     Ok(())
 }
+
+#[test]
+fn has_key_implications_eliminate_redundant_ancestor_keys() -> eyre::Result<()> {
+    let root_has_proxy = Guard::HasKey {
+        path: ValuesPath::default(),
+        key: "proxy".to_owned(),
+    };
+    let proxy_has_prom = Guard::HasKey {
+        path: ValuesPath::parse("proxy"),
+        key: "prometheus".to_owned(),
+    };
+    let prom_has_enabled = Guard::HasKey {
+        path: ValuesPath::parse("proxy.prometheus"),
+        key: "enabled".to_owned(),
+    };
+    let enabled_empty = Guard::Eq {
+        path: ValuesPath::parse("proxy.prometheus.enabled"),
+        value: GuardValue::String(String::new()),
+    };
+    let port_truthy = Guard::Truthy {
+        path: ValuesPath::parse("proxy.prometheus.port"),
+    };
+    let formula = Predicate::all(vec![
+        Predicate::from(root_has_proxy.clone()),
+        Predicate::from(proxy_has_prom.clone()),
+        Predicate::Or(vec![
+            Predicate::all(vec![
+                Predicate::from(prom_has_enabled.clone()),
+                Predicate::from(enabled_empty.clone()).negated(),
+            ]),
+            Predicate::from(port_truthy.clone()),
+        ]),
+    ]);
+    let atoms = vec![
+        crate::RequirementAtom::Value(root_has_proxy),
+        crate::RequirementAtom::Value(proxy_has_prom),
+        crate::RequirementAtom::Value(prom_has_enabled),
+        crate::RequirementAtom::Value(enabled_empty),
+        crate::RequirementAtom::Value(port_truthy),
+    ];
+    let mut work = crate::RequirementBdd::WORK_BUDGET;
+    let mut bdd =
+        crate::RequirementBdd::new(&atoms, &mut work).ok_or_eyre("inventory exhausted")?;
+    let node = bdd.predicate(&formula).ok_or_eyre("predicate exhausted")?;
+    let guard = bdd.finish(node).ok_or_eyre("finish exhausted")?;
+    let paths = guard.value_paths();
+    assert!(
+        !paths.contains(&ValuesPath::default()),
+        "redundant root HasKey(\"\", \"proxy\") should be eliminated; paths={paths:?}"
+    );
+    assert!(
+        !paths.contains(&ValuesPath::parse("proxy")),
+        "redundant ancestor HasKey(\"proxy\", \"prometheus\") should be eliminated; paths={paths:?}"
+    );
+    assert!(paths.contains(&ValuesPath::parse("proxy.prometheus")));
+    assert!(paths.contains(&ValuesPath::parse("proxy.prometheus.port")));
+    Ok(())
+}
+
+#[test]
+fn has_key_implies_parent_truthiness_and_object_type_in_memo() {
+    let memo = PredicateMemo::new();
+    for (parent, key) in [
+        (ValuesPath::default(), "proxy"),
+        (ValuesPath::parse("cfg"), "deprecated"),
+    ] {
+        let has_key = Predicate::from(Guard::HasKey {
+            path: parent.clone(),
+            key: key.to_owned(),
+        });
+        let parent_truthy = Predicate::from(Guard::Truthy {
+            path: parent.clone(),
+        });
+        let parent_object = Predicate::from(Guard::TypeIs {
+            path: parent,
+            schema_type: "object".to_owned(),
+        });
+        assert!(memo.exactly_implies(&has_key, &parent_truthy));
+        assert!(memo.exactly_implies(&has_key, &parent_object));
+        assert!(!memo.may_be_true(Predicate::all(vec![
+            has_key.clone(),
+            parent_truthy.negated(),
+        ])));
+        assert!(!memo.may_be_true(Predicate::all(vec![
+            has_key.clone(),
+            parent_object.negated(),
+        ])));
+        sim_assert_eq!(
+            have: memo.normalize(Predicate::all(vec![has_key.clone(), parent_truthy])),
+            want: has_key,
+        );
+    }
+
+    // Large (>32-node) conjunctions with `HasKey` still split unrelated components while keeping
+    // parent/child `HasKey` subtrees in the same component.
+    let mut parts: Vec<Predicate> = (0..40)
+        .map(|index| {
+            Predicate::Or(vec![
+                Predicate::from(Guard::Truthy {
+                    path: ValuesPath::parse(&format!("unrelated{index}")),
+                }),
+                Predicate::from(Guard::Eq {
+                    path: ValuesPath::parse(&format!("unrelated{index}")),
+                    value: GuardValue::Int(index),
+                }),
+            ])
+        })
+        .collect();
+    parts.push(Predicate::from(Guard::Truthy {
+        path: ValuesPath::parse("proxy.prometheus.port"),
+    }));
+    parts.push(
+        Predicate::from(Guard::HasKey {
+            path: ValuesPath::default(),
+            key: "proxy".to_owned(),
+        })
+        .negated(),
+    );
+    assert!(!memo.may_be_true(Predicate::all(parts)));
+}

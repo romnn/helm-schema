@@ -87,6 +87,87 @@ impl RequirementGuard {
         possible.get(self.root).is_some_and(|possible| !possible)
     }
 
+    /// Restricts this decision graph by fixing any decision atom where `fixed` returns
+    /// `Some(value)`, collapsing redundant nodes (`when_true == when_false`), and compacting away
+    /// unreachable decisions so every remaining decision is reachable from the new root.
+    #[must_use]
+    pub fn restrict(&self, fixed: impl Fn(&ConditionalGuard) -> Option<bool>) -> Self {
+        let mut mapping = Vec::with_capacity(self.decisions.len() + 2);
+        mapping.push(0);
+        mapping.push(1);
+        let mut reduced = Vec::with_capacity(self.decisions.len());
+        let mut unique = ahash::AHashMap::<(&ConditionalGuard, usize, usize), usize>::new();
+        for node in &self.decisions {
+            let when_true = mapping.get(node.when_true).copied().unwrap_or(0);
+            let when_false = mapping.get(node.when_false).copied().unwrap_or(0);
+            let next = if let Some(value) = fixed(&node.test) {
+                if value { when_true } else { when_false }
+            } else if when_true == when_false {
+                when_true
+            } else if let Some(&existing) = unique.get(&(&node.test, when_true, when_false)) {
+                existing
+            } else {
+                let id = reduced.len() + 2;
+                reduced.push(RequirementDecision {
+                    test: node.test.clone(),
+                    when_true,
+                    when_false,
+                });
+                unique.insert((&node.test, when_true, when_false), id);
+                id
+            };
+            mapping.push(next);
+        }
+        let reduced_root = mapping.get(self.root).copied().unwrap_or(0);
+        if reduced_root <= 1 {
+            return Self {
+                decisions: Vec::new(),
+                root: reduced_root,
+                projection_exact: self.projection_exact,
+            };
+        }
+        let mut reachable = vec![false; reduced.len() + 2];
+        if let Some(slot) = reachable.get_mut(reduced_root) {
+            *slot = true;
+        }
+        for (index, node) in reduced.iter().enumerate().rev() {
+            if reachable.get(index + 2).copied().unwrap_or(false) {
+                if let Some(slot) = reachable.get_mut(node.when_true) {
+                    *slot = true;
+                }
+                if let Some(slot) = reachable.get_mut(node.when_false) {
+                    *slot = true;
+                }
+            }
+        }
+        let mut compact = Vec::with_capacity(reduced.len());
+        let mut remap = vec![0_usize; reduced.len() + 2];
+        if let Some(slot) = remap.get_mut(1) {
+            *slot = 1;
+        }
+        for (index, node) in reduced.into_iter().enumerate() {
+            if !reachable.get(index + 2).copied().unwrap_or(false) {
+                continue;
+            }
+            let id = compact.len() + 2;
+            let when_true = remap.get(node.when_true).copied().unwrap_or(0);
+            let when_false = remap.get(node.when_false).copied().unwrap_or(0);
+            compact.push(RequirementDecision {
+                test: node.test,
+                when_true,
+                when_false,
+            });
+            if let Some(slot) = remap.get_mut(index + 2) {
+                *slot = id;
+            }
+        }
+        Self {
+            decisions: compact,
+            root: remap.get(reduced_root).copied().unwrap_or(0),
+            projection_exact: self.projection_exact,
+        }
+    }
+
     /// Decisions in child-before-parent order, numbered starting at two.
     #[must_use]
     pub fn decisions(&self) -> &[RequirementDecision] {

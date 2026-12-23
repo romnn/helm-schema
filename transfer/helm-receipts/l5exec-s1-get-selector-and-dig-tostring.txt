@@ -1,0 +1,50 @@
+# Helm 4.2.3 receipt: l5exec-s1-get-selector-and-dig-tostring
+helm_version: v4.2.3+g43e8b7f
+
+template:
+{{- if or ((dig "proxy" "prometheus" "enabled" "" .Values.AsMap) | toString) (dig "proxy" "prometheus" "port" "" .Values.AsMap) }}
+{{ fail "removed proxy.prometheus" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: test
+data:
+  ok: {{ (get .Values "dotted.ini").section | default "none" | quote }}
+
+--- case: empty dotted map ---
+values(-f): {"dotted.ini": {}} extra=[]
+exit: 0
+stdout: --- | apiVersion: v1 | kind: ConfigMap | metadata: |   name: test | data:
+--- case: deleted dotted map ---
+values(-f): {} extra=[]
+exit: 1
+stderr: Error: probe/templates/cm.yaml:9:22
+--- case: null dotted map ---
+values(-f): {"dotted.ini": null} extra=[]
+exit: 0
+stdout: --- | apiVersion: v1 | kind: ConfigMap | metadata: |   name: test | data:
+--- case: scalar dotted map ---
+values(-f): {"dotted.ini": "audit"} extra=[]
+exit: 1
+stderr: Error: probe/templates/cm.yaml:9:22
+--- case: proxy enabled empty string ---
+values(-f): {"dotted.ini": {}, "proxy": {"prometheus": {"enabled": ""}}} extra=[]
+exit: 0
+stdout: --- | apiVersion: v1 | kind: ConfigMap | metadata: |   name: test | data:
+--- case: proxy enabled false ---
+values(-f): {"dotted.ini": {}, "proxy": {"prometheus": {"enabled": false}}} extra=[]
+exit: 1
+stderr: Error: execution error at (probe/templates/cm.yaml:2:3): removed proxy.prometheus
+--- case: proxy enabled true ---
+values(-f): {"dotted.ini": {}, "proxy": {"prometheus": {"enabled": true}}} extra=[]
+exit: 1
+stderr: Error: execution error at (probe/templates/cm.yaml:2:3): removed proxy.prometheus
+--- case: proxy enabled null ---
+values(-f): {"dotted.ini": {}, "proxy": {"prometheus": {"enabled": null}}} extra=[]
+exit: 1
+stderr: Error: execution error at (probe/templates/cm.yaml:2:3): removed proxy.prometheus
+--- case: proxy port 9095 ---
+values(-f): {"dotted.ini": {}, "proxy": {"prometheus": {"port": 9095}}} extra=[]
+exit: 1
+stderr: Error: execution error at (probe/templates/cm.yaml:2:3): removed proxy.prometheus

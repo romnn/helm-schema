@@ -13,6 +13,9 @@ use std::rc::Rc;
 pub(super) enum RequirementKind {
     Selector,
     StringIndex,
+    IntIndex {
+        index: usize,
+    },
     MapArgument {
         allows_nil: bool,
     },
@@ -25,6 +28,7 @@ pub(super) enum RequirementKind {
         kind: super::kinds::GoType,
         allows_nil: bool,
     },
+    NullableSliceArgument,
     KnownAny,
     OpaqueBlockText,
     ComparisonFailure,
@@ -145,6 +149,7 @@ impl RequirementKind {
             } => false,
             Self::Selector
             | Self::StringIndex
+            | Self::IntIndex { index: _ }
             | Self::MapArgument { allows_nil: _ }
             | Self::Range { allow_integer: _ }
             | Self::Length
@@ -152,7 +157,8 @@ impl RequirementKind {
             | Self::StrictArgument {
                 kind: _,
                 allows_nil: _,
-            } => go_type == super::kinds::GoType::Unknown,
+            }
+            | Self::NullableSliceArgument => go_type == super::kinds::GoType::Unknown,
         }
     }
 }
@@ -1506,9 +1512,11 @@ impl State {
                 allows_nil: allows_nil && path.item_parent().is_none(),
             },
             RequirementKind::Range { .. }
+            | RequirementKind::IntIndex { .. }
             | RequirementKind::Length
             | RequirementKind::Required
             | RequirementKind::StrictArgument { .. }
+            | RequirementKind::NullableSliceArgument
             | RequirementKind::KnownAny
             | RequirementKind::OpaqueBlockText
             | RequirementKind::ComparisonFailure => return,
@@ -1671,7 +1679,7 @@ impl State {
         )
     }
 
-    fn input_map_path(
+    pub(super) fn input_map_path(
         frozen: &FrozenValue,
         id: &super::ObjectId,
         allow_known_fields: bool,
@@ -1942,13 +1950,17 @@ impl State {
             }) => Value::influenced(value.inputs(), lost!(flat FieldAccess)),
             // Consuming an arm again can recreate the choice we just split.
             ValueNode::Select { decision, yes, no } => {
+                if let Some(taken) = self.active_implies_decision(decision) {
+                    let branch = if taken { yes } else { no };
+                    return self.read_member(branch, branch, key, enclosing);
+                }
                 enclosing.push((Rc::clone(decision), true));
                 let yes_member = self.read_member(yes, yes, key, enclosing);
                 enclosing.pop();
                 enclosing.push((Rc::clone(decision), false));
                 let no_member = self.read_member(no, no, key, enclosing);
                 enclosing.pop();
-                Value::select(Rc::clone(decision), yes_member, no_member)
+                self.simplify_lookup_select(Rc::clone(decision), yes_member, no_member)
             }
             ValueNode::Leaf(Leaf {
                 datum:
@@ -2352,16 +2364,18 @@ impl State {
             ValueNode::Leaf(Leaf {
                 datum:
                     Datum::Map {
-                        target: Some(_),
-                        view: _,
+                        target: Some(id),
+                        view,
                     },
                 origin: _,
             }) => self
                 .map_length_of_consumed(value)
-                .and_then(|length| match length.constant() {
-                    Some(GuardValue::Int(length)) => Some(*length != 0),
+                .and_then(|length| length.constant().cloned())
+                .and_then(|length| match length {
+                    GuardValue::Int(length) => Some(length != 0),
                     _ => None,
-                }),
+                })
+                .or_else(|| self.map_has_present_field(id, *view).then_some(true)),
             ValueNode::Leaf(Leaf {
                 datum:
                     Datum::Text(_)
@@ -2383,6 +2397,21 @@ impl State {
             } => None,
         }
     }
+    fn map_has_present_field(&self, id: &super::ObjectId, view: super::MapType) -> bool {
+        super::hosts::go_type(view) == super::kinds::GoType::Map
+            && self.heap.version.object(id).is_some_and(|storage| {
+                matches!(
+                    &storage.data,
+                    ObjectData::Map {
+                        fields,
+                        remainder: _,
+                    } if fields
+                        .values()
+                        .any(|field| matches!(self.consumed_field(field), Field::Present(_)))
+                )
+            })
+    }
+
     pub(super) fn test(&self, value: &Value) -> Rc<FrozenTest> {
         self.test_with_unknown(value, &mut None)
     }
@@ -2548,6 +2577,9 @@ fn truth_test(state: &State, value: &Value, budget: &mut TruthBudget<'_>) -> Rc<
     if let Some(nonzero) = numeric_cast_truth(state, value) {
         return truth_test(state, &nonzero, budget);
     }
+    if let Some(test) = derived_string_truth_test(state, value, budget) {
+        return test;
+    }
     if let ValueNode::Leaf(Leaf {
         datum: Datum::Map {
             target: Some(id),
@@ -2612,6 +2644,53 @@ fn truth_test(state: &State, value: &Value, budget: &mut TruthBudget<'_>) -> Rc<
                 .decision(condition.clone(), condition.negated(), Coverage::Exact)
         }
     }
+}
+
+fn derived_string_truth_test(
+    state: &State,
+    value: &Value,
+    budget: &mut TruthBudget<'_>,
+) -> Option<Rc<FrozenTest>> {
+    if !matches!(
+        value.node.as_ref(),
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Scalar {
+                go_type: ScalarType::String,
+                content: None,
+            },
+            origin,
+        }) if origin.derivation.is_some()
+    ) {
+        return None;
+    }
+    let preimage = super::operations::lexical_preimage(
+        state,
+        value,
+        &helm_schema_core::ValuePattern::String {
+            pattern: "^$".to_owned(),
+        },
+    )?;
+    if !preimage.exact
+        && preimage.matched == Predicate::False
+        && preimage.unmatched == Predicate::False
+    {
+        return None;
+    }
+    if budget.leaves == 0 {
+        return Some(budget.unknown(state));
+    }
+    budget.leaves -= 1;
+    let coverage = if preimage.exact {
+        Coverage::Exact
+    } else {
+        Coverage::CertifiedPartial
+    };
+    Some(
+        state
+            .heap
+            .arena
+            .decision(preimage.unmatched, preimage.matched, coverage),
+    )
 }
 
 fn numeric_cast_truth(state: &State, value: &Value) -> Option<Value> {
@@ -3502,52 +3581,21 @@ impl State {
         }
         let result = match value.node.as_ref() {
             ValueNode::Select { decision, yes, no } => {
-                enclosing.push((Rc::clone(decision), true));
-                let yes_value = self.get_consumed_field(yes, key, enclosing);
-                enclosing.pop();
-                enclosing.push((Rc::clone(decision), false));
-                let no_value = self.get_consumed_field(no, key, enclosing);
-                enclosing.pop();
-                Value::select(Rc::clone(decision), yes_value, no_value)
+                if let Some(taken) = self.active_implies_decision(decision) {
+                    let branch = if taken { yes } else { no };
+                    self.get_consumed_field(branch, key, enclosing)
+                } else {
+                    enclosing.push((Rc::clone(decision), true));
+                    let yes_value = self.get_consumed_field(yes, key, enclosing);
+                    enclosing.pop();
+                    enclosing.push((Rc::clone(decision), false));
+                    let no_value = self.get_consumed_field(no, key, enclosing);
+                    enclosing.pop();
+                    self.simplify_lookup_select(Rc::clone(decision), yes_value, no_value)
+                }
             }
             ValueNode::Leaf(Leaf { datum, origin }) => {
-                let unknown = if let Some(path) = &origin.identity {
-                    let id = self
-                        .heap
-                        .arena
-                        .input_objects
-                        .borrow()
-                        .get(path)
-                        .map(|backing| backing.object.clone());
-                    let child = self.unknown_child_value(id.as_ref(), Some(path), key);
-                    {
-                        let missing = Value::scalar(ScalarType::String, None)
-                            .with_influences(child.inputs(), lost!(flat FieldAccess));
-                        let present = self.presence_of_consumed_field(value, key);
-                        Value::select(self.test(&present), child, missing)
-                    }
-                } else if let Datum::Map {
-                    target: Some(id),
-                    view: _,
-                } = datum
-                {
-                    let path = self.heap.arena.input_paths.borrow().get(id).cloned();
-                    let child = self.unknown_child_value(Some(id), path.as_ref(), key);
-                    let mut child = child;
-                    if path.is_none() {
-                        let mut inputs = child.inputs();
-                        inputs.extend(value.inputs());
-                        child = child.with_influences(inputs, lost!(flat FieldAccess));
-                    }
-                    {
-                        let missing = Value::scalar(ScalarType::String, None)
-                            .with_influences(child.inputs(), lost!(flat FieldAccess));
-                        let present = self.presence_of_consumed_field(value, key);
-                        Value::select(self.test(&present), child, missing)
-                    }
-                } else {
-                    Value::influenced(self.heap.freeze(value).inputs(), lost!(flat FieldAccess))
-                };
+                let unknown = self.get_unknown_leaf_field(value, datum, origin, key);
                 stored.map_or(unknown.clone(), |field| {
                     self.consumed(&field_value(field, &unknown, &Value::string("")))
                 })
@@ -3555,6 +3603,44 @@ impl State {
         };
         self.record_value_read(&result, super::ReadCoverage::ExactPath);
         result
+    }
+
+    fn get_unknown_leaf_field(
+        &mut self,
+        value: &Value,
+        datum: &Datum,
+        origin: &super::Origin,
+        key: &str,
+    ) -> Value {
+        let child = if let Some(path) = &origin.identity {
+            let id = self
+                .heap
+                .arena
+                .input_objects
+                .borrow()
+                .get(path)
+                .map(|backing| backing.object.clone());
+            self.unknown_child_value(id.as_ref(), Some(path), key)
+        } else if let Datum::Map {
+            target: Some(id),
+            view: _,
+        } = datum
+        {
+            let path = self.heap.arena.input_paths.borrow().get(id).cloned();
+            let mut child = self.unknown_child_value(Some(id), path.as_ref(), key);
+            if path.is_none() {
+                let mut inputs = child.inputs();
+                inputs.extend(value.inputs());
+                child = child.with_influences(inputs, lost!(flat FieldAccess));
+            }
+            child
+        } else {
+            return Value::influenced(self.heap.freeze(value).inputs(), lost!(flat FieldAccess));
+        };
+        let missing = Value::scalar(ScalarType::String, None)
+            .with_influences(child.inputs(), lost!(flat FieldAccess));
+        let present = self.presence_of_consumed_field(value, key);
+        Value::select(self.test(&present), child, missing)
     }
 
     pub(super) fn field_presence(&mut self, value: &Value, key: &str) -> Value {
@@ -3565,11 +3651,12 @@ impl State {
     fn presence_of_consumed_field(&mut self, value: &Value, key: &str) -> Value {
         self.record_consumed_field_read(value, key);
         if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
-            return Value::select(
-                Rc::clone(decision),
-                self.presence_of_consumed_field(yes, key),
-                self.presence_of_consumed_field(no, key),
-            );
+            if let Some(taken) = self.active_implies_decision(decision) {
+                return self.presence_of_consumed_field(if taken { yes } else { no }, key);
+            }
+            let yes_presence = self.presence_of_consumed_field(yes, key);
+            let no_presence = self.presence_of_consumed_field(no, key);
+            return self.simplify_lookup_select(Rc::clone(decision), yes_presence, no_presence);
         }
         if let Some(field) = self.layered_member(value, key) {
             return self.layered_presence(&field);
@@ -3690,6 +3777,182 @@ impl State {
         let mut path = self.heap.arena.input_paths.borrow().get(id)?.clone();
         path.push(key);
         Some(path)
+    }
+
+    fn active_implies_decision(&self, decision: &FrozenTest) -> Option<bool> {
+        if let Some(outcome) = decision.constant_outcome() {
+            return Some(outcome);
+        }
+        if decision.coverage != Coverage::Exact
+            || decision.when_true.contains_approximation()
+            || decision.when_false.contains_approximation()
+            || decision.when_true.node_work(256).is_none()
+        {
+            return None;
+        }
+        let targets = decision.when_true.value_paths();
+        if targets.is_empty() {
+            return None;
+        }
+        let mut context = Vec::new();
+        let mut context_work = 0_usize;
+        for link in self.active.links().into_iter().rev().take(64) {
+            if !link.kind().in_file_survival() {
+                continue;
+            }
+            let predicate = link.edge().test.possible_predicate(link.edge().taken);
+            if predicate.contains_approximation() {
+                continue;
+            }
+            let Some(work) = predicate.node_work(256) else {
+                continue;
+            };
+            if !predicate.value_paths().iter().any(|path| {
+                targets.iter().any(|target| {
+                    path == target || path.is_descendant_of(target) || target.is_descendant_of(path)
+                })
+            }) {
+                continue;
+            }
+            // Check single-link implication first so unrelated large links on the path cannot
+            // crowd out a direct implication such as `HasKey(p, k) => Truthy(p)`.
+            if self.lookup_predicate_implies(&predicate, &decision.when_true) {
+                return Some(true);
+            }
+            if self.lookup_predicate_implies(&predicate, &decision.when_false) {
+                return Some(false);
+            }
+            if context.len() < 16 && context_work.saturating_add(work) <= 384 {
+                context_work = context_work.saturating_add(work);
+                context.push(predicate);
+            }
+        }
+        if context.len() < 2 {
+            return None;
+        }
+        let implies = |conclusion: &Predicate| {
+            let premise = Predicate::all(context.clone());
+            premise.node_work(512).is_some()
+                && self
+                    .heap
+                    .arena
+                    .predicate_memo
+                    .exactly_implies(&premise, conclusion)
+        };
+        if implies(&decision.when_true) {
+            Some(true)
+        } else if implies(&decision.when_false) {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
+    fn lookup_predicate_implies(&self, premise: &Predicate, conclusion: &Predicate) -> bool {
+        if premise.contains_approximation()
+            || conclusion.contains_approximation()
+            || premise.node_work(256).is_none()
+            || conclusion.node_work(256).is_none()
+        {
+            return false;
+        }
+        self.heap
+            .arena
+            .predicate_memo
+            .exactly_implies(premise, conclusion)
+    }
+
+    /// Simplifies a key lookup joined across map alternatives: collapses identical arms and drops
+    /// an outer decision when an inner lookup arm's decision implies the outer outcome and its
+    /// fallback subsumes the sibling arm.
+    fn simplify_lookup_select(&self, decision: Rc<FrozenTest>, yes: Value, no: Value) -> Value {
+        if lookup_values_equivalent(&yes, &no) {
+            return yes;
+        }
+        if decision.coverage == Coverage::Exact {
+            if let ValueNode::Select {
+                decision: inner,
+                yes: inner_yes,
+                no: inner_no,
+            } = yes.node.as_ref()
+                && inner.coverage == Coverage::Exact
+                && (lookup_value_subsumes(inner_no, &no)
+                    && self.lookup_predicate_implies(&inner.when_true, &decision.when_true)
+                    || lookup_value_subsumes(inner_yes, &no)
+                        && self.lookup_predicate_implies(&inner.when_false, &decision.when_true))
+            {
+                return yes;
+            }
+            if let ValueNode::Select {
+                decision: inner,
+                yes: inner_yes,
+                no: inner_no,
+            } = no.node.as_ref()
+                && inner.coverage == Coverage::Exact
+                && (lookup_value_subsumes(inner_no, &yes)
+                    && self.lookup_predicate_implies(&inner.when_true, &decision.when_false)
+                    || lookup_value_subsumes(inner_yes, &yes)
+                        && self.lookup_predicate_implies(&inner.when_false, &decision.when_false))
+            {
+                return no;
+            }
+        }
+        Value::select(decision, yes, no)
+    }
+}
+
+fn lookup_value_subsumes(wider: &Value, narrower: &Value) -> bool {
+    if lookup_values_equivalent(wider, narrower) {
+        return true;
+    }
+    matches!(
+        (wider.node.as_ref(), narrower.node.as_ref()),
+        (
+            ValueNode::Leaf(Leaf {
+                datum: Datum::Scalar {
+                    go_type: wider_type,
+                    content: None,
+                },
+                origin: wider_origin,
+            }),
+            ValueNode::Leaf(Leaf {
+                datum: Datum::Scalar {
+                    go_type: narrower_type,
+                    content: Some(_),
+                },
+                origin: narrower_origin,
+            }),
+        ) if wider_type == narrower_type
+            && wider_origin.identity.is_none()
+            && narrower_origin.identity.is_none()
+            && wider_origin.derivation.is_none()
+            && narrower_origin.derivation.is_none()
+    )
+}
+
+fn lookup_values_equivalent(left: &Value, right: &Value) -> bool {
+    if Rc::ptr_eq(&left.node, &right.node) || left == right {
+        return true;
+    }
+    match (left.node.as_ref(), right.node.as_ref()) {
+        (
+            ValueNode::Leaf(Leaf {
+                datum: left_datum,
+                origin: left_origin,
+            }),
+            ValueNode::Leaf(Leaf {
+                datum: right_datum,
+                origin: right_origin,
+            }),
+        ) => {
+            left_datum == right_datum
+                && left.constant().is_some()
+                && left_origin.identity.is_none()
+                && right_origin.identity.is_none()
+                && left_origin.derivation.is_none()
+                && right_origin.derivation.is_none()
+        }
+        _ => false,
     }
 }
 
@@ -4362,6 +4625,14 @@ fn requirement_domain(kind: RequirementKind, member: bool) -> Option<super::Cons
                 !allows_nil,
             )
         }
+        RequirementKind::IntIndex { index } => (int_index_requirement(index), true),
+        RequirementKind::NullableSliceArgument => (
+            FailValueRequirement::AnyOf(vec![
+                vec![FailValueRequirement::SchemaTypeEvenNull("array".to_owned())],
+                vec![FailValueRequirement::SchemaTypeEvenNull("null".to_owned())],
+            ]),
+            false,
+        ),
         RequirementKind::Range { allow_integer } => {
             (FailValueRequirement::Iterable { allow_integer }, false)
         }
@@ -4418,4 +4689,24 @@ fn requirement_domain(kind: RequirementKind, member: bool) -> Option<super::Cons
         preimage,
         requires_presence,
     })
+}
+
+fn int_index_requirement(index: usize) -> helm_schema_core::FailValueRequirement {
+    use helm_schema_core::FailValueRequirement;
+    // Go's `index` on an integer key indexes slices by element count and strings by UTF-8 byte
+    // length (1..=4 bytes per Unicode code point). Every other kind and untyped nil aborts.
+    let min_items = index.min(4096).saturating_add(1);
+    let min_chars = u64::try_from(min_items.div_ceil(4)).ok();
+    FailValueRequirement::AnyOf(vec![
+        vec![FailValueRequirement::MatchesValue(std::sync::Arc::new(
+            helm_schema_core::ValuePattern::Array {
+                prefix: vec![helm_schema_core::ValuePattern::Any; min_items],
+                items: Some(Box::new(helm_schema_core::ValuePattern::Any)),
+            },
+        ))],
+        vec![FailValueRequirement::StringLengthBounds {
+            min: min_chars,
+            max: None,
+        }],
+    ])
 }

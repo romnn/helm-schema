@@ -16,6 +16,8 @@ pub(super) enum TransferDemand {
     Abort(AbortReason),
     #[error("transfer requires a member choice")]
     Choice(Rc<super::FrozenTest>),
+    #[error("transfer requires a surviving type check")]
+    Survival(Rc<super::FrozenTest>),
 }
 
 pub(super) fn transfer(
@@ -351,11 +353,12 @@ fn transfer_dig(input: TransferInput<'_>, state: &mut State) -> Result<Value, Tr
     let mut value = subject.clone();
     for key in keys {
         value = state.consumed(&value);
-        if let ValueNode::Select {
-            decision,
-            yes: _,
-            no: _,
-        } = value.node.as_ref()
+        if state.heap.freeze(&value).go_type() != super::kinds::GoType::Map
+            && let ValueNode::Select {
+                decision,
+                yes: _,
+                no: _,
+            } = value.node.as_ref()
         {
             return Err(TransferDemand::Choice(Rc::clone(decision)));
         }
@@ -387,7 +390,7 @@ fn transfer_dig(input: TransferInput<'_>, state: &mut State) -> Result<Value, Tr
                 {
                     Some(true) => {}
                     Some(false) => return Err(TransferDemand::Abort(AbortReason::Type)),
-                    None => return Err(TransferDemand::Choice(decision)),
+                    None => return Err(TransferDemand::Survival(decision)),
                 }
             }
             super::kinds::GoType::Nil
@@ -607,10 +610,10 @@ fn record_parser_failures(function: &str, arguments: &[Value], state: &mut State
 
     let semantics = crate::function_semantics::function_semantics(function);
     let mut demands = Vec::new();
-    if let Some(demand) =
+    if let Some((index, pattern)) =
         crate::function_semantics::strict_parser_operand_pattern(semantics, arguments.len())
     {
-        demands.push(demand);
+        demands.push((index, pattern));
     }
     for index in 0..arguments.len() {
         if let Some(grammar) =
@@ -1122,62 +1125,7 @@ fn transfer_index(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
                 }
                 state.field(&value, key)
             }
-            Some(GuardValue::Int(index)) => match value.node.as_ref() {
-                ValueNode::Leaf(Leaf {
-                    datum: Datum::Strings(slice),
-                    origin: _,
-                }) => {
-                    let Ok(index) = usize::try_from(*index) else {
-                        return Err(AbortReason::Type);
-                    };
-                    if index >= slice.length {
-                        return Err(AbortReason::Type);
-                    }
-                    Value::leaf(Datum::Slot {
-                        backing: slice.backing.clone(),
-                        index: slice.start + index,
-                    })
-                }
-                ValueNode::Leaf(Leaf {
-                    datum: Datum::Sequence(sequence),
-                    origin: _,
-                }) => {
-                    let Ok(index) = usize::try_from(*index) else {
-                        return Err(AbortReason::Type);
-                    };
-                    if index >= sequence.length {
-                        return Err(AbortReason::Type);
-                    }
-                    sequence
-                        .items()
-                        .and_then(|items| items.get(index))
-                        .cloned()
-                        .unwrap_or_else(|| {
-                            super::heap::unknown_member(
-                                std::slice::from_ref(&value),
-                                influences.clone(),
-                                lost!(flat Index),
-                            )
-                        })
-                }
-                ValueNode::Leaf(Leaf {
-                    datum: _,
-                    origin: _,
-                })
-                | ValueNode::Select {
-                    decision: _,
-                    yes: _,
-                    no: _,
-                } => {
-                    let index = usize::try_from(*index).map_err(|_| AbortReason::Type)?;
-                    super::heap::unknown_member(
-                        std::slice::from_ref(&value),
-                        influences.clone(),
-                        lost!(flat Index),
-                    )
-                    .derived(state.heap.freeze(&value), ValueOperation::Item(Some(index)))
-                }
-            },
+            Some(GuardValue::Int(index)) => transfer_int_index(&value, *index, &influences, state)?,
             Some(GuardValue::Null | GuardValue::Bool(_) | GuardValue::Float(_)) | None => {
                 super::heap::unknown_member(
                     std::slice::from_ref(&value),
@@ -1189,6 +1137,111 @@ fn transfer_index(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
     }
     state.record_value_read(&value, super::ReadCoverage::ExactPath);
     Ok(value)
+}
+
+fn transfer_int_index(
+    value: &Value,
+    index: i64,
+    influences: &BTreeSet<helm_schema_core::ValuesPath>,
+    state: &mut State,
+) -> Result<Value, AbortReason> {
+    let Ok(index) = usize::try_from(index) else {
+        state.record_failure(&Predicate::True);
+        return Err(AbortReason::Type);
+    };
+    match value.node.as_ref() {
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Strings(slice),
+            origin: _,
+        }) => {
+            if index >= slice.length {
+                state.record_failure(&Predicate::True);
+                return Err(AbortReason::Type);
+            }
+            Ok(Value::leaf(Datum::Slot {
+                backing: slice.backing.clone(),
+                index: slice.start + index,
+            }))
+        }
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Sequence(sequence),
+            origin: _,
+        }) => {
+            if index >= sequence.length {
+                state.record_failure(&Predicate::True);
+                return Err(AbortReason::Type);
+            }
+            Ok(sequence
+                .items()
+                .and_then(|items| items.get(index))
+                .cloned()
+                .unwrap_or_else(|| {
+                    super::heap::unknown_member(
+                        std::slice::from_ref(value),
+                        influences.clone(),
+                        lost!(flat Index),
+                    )
+                }))
+        }
+        ValueNode::Leaf(Leaf {
+            datum: _,
+            origin: _,
+        })
+        | ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        } => {
+            state.record_requirement(
+                value,
+                &Predicate::True,
+                super::query::RequirementKind::IntIndex { index },
+            );
+            match state.heap.freeze(value).go_type() {
+                super::kinds::GoType::Nil
+                | super::kinds::GoType::Bool
+                | super::kinds::GoType::Int
+                | super::kinds::GoType::Int64
+                | super::kinds::GoType::Uint64
+                | super::kinds::GoType::Float64
+                | super::kinds::GoType::Map => {
+                    if value.is_invalid() || value.identity().is_none() {
+                        state.record_failure(&Predicate::True);
+                    }
+                    Err(AbortReason::Type)
+                }
+                super::kinds::GoType::String => {
+                    if let Some(GuardValue::String(text)) = value.constant() {
+                        let Some(&byte) = text.as_bytes().get(index) else {
+                            state.record_failure(&Predicate::True);
+                            return Err(AbortReason::Type);
+                        };
+                        Ok(Value::scalar(
+                            super::ScalarType::Uint64,
+                            Some(super::scalar_value::ScalarContent::Literal(
+                                GuardValue::Int(i64::from(byte)),
+                            )),
+                        ))
+                    } else {
+                        Ok(super::heap::unknown_member(
+                            std::slice::from_ref(value),
+                            influences.clone(),
+                            lost!(flat Index),
+                        )
+                        .derived(state.heap.freeze(value), ValueOperation::Item(Some(index))))
+                    }
+                }
+                super::kinds::GoType::Slice | super::kinds::GoType::Unknown => {
+                    Ok(super::heap::unknown_member(
+                        std::slice::from_ref(value),
+                        influences.clone(),
+                        lost!(flat Index),
+                    )
+                    .derived(state.heap.freeze(value), ValueOperation::Item(Some(index))))
+                }
+            }
+        }
+    }
 }
 
 fn transfer_sequence_edge(
@@ -1317,6 +1370,7 @@ fn transfer_concat(input: TransferInput<'_>, state: &mut State) -> Result<Value,
         None => attach_sequence_parts(
             super::heap::unknown_member(arguments, influences, lost!(flat Concat)),
             arguments,
+            super::relationship::SequencePartsPreservation::AllSlices,
             state,
         ),
     })
@@ -1354,13 +1408,18 @@ fn transfer_initial(input: TransferInput<'_>, state: &mut State) -> Result<Value
         {
             Some(true) => {}
             Some(false) => return Err(TransferDemand::Abort(AbortReason::Type)),
-            None => return Err(TransferDemand::Choice(test)),
+            None => return Err(TransferDemand::Survival(test)),
         }
     }
     transfer_sequence_edit(input, state).map_err(TransferDemand::Abort)
 }
 
-fn attach_sequence_parts(value: Value, parts: &[Value], state: &State) -> Value {
+fn attach_sequence_parts(
+    value: Value,
+    parts: &[Value],
+    preservation: super::relationship::SequencePartsPreservation,
+    state: &State,
+) -> Value {
     let mut budget = 32_usize;
     if parts.is_empty()
         || !parts
@@ -1371,7 +1430,7 @@ fn attach_sequence_parts(value: Value, parts: &[Value], state: &State) -> Value 
     }
     value.derived(
         state.heap.freeze(&Value::sequence(parts.to_vec())),
-        super::relationship::ValueOperation::SequenceParts,
+        super::relationship::ValueOperation::SequenceParts(preservation),
     )
 }
 
@@ -1394,7 +1453,7 @@ fn can_track_sequence_parts(value: &Value, seq_depth: usize, budget: &mut usize)
         ValueNode::Leaf(Leaf { datum, origin }) => {
             if let Some(derivation) = &origin.derivation {
                 match &derivation.operation {
-                    super::relationship::ValueOperation::SequenceParts => {
+                    super::relationship::ValueOperation::SequenceParts(_) => {
                         return seq_depth < 3
                             && can_track_sequence_parts(
                                 &derivation.source.value,
@@ -1435,7 +1494,17 @@ fn transfer_sequence_edit(
 
     if matches!(
         function,
-        "initial" | "mustInitial" | "rest" | "mustRest" | "reverse" | "mustReverse"
+        "append"
+            | "mustAppend"
+            | "push"
+            | "prepend"
+            | "mustPrepend"
+            | "initial"
+            | "mustInitial"
+            | "rest"
+            | "mustRest"
+            | "reverse"
+            | "mustReverse"
     ) {
         state.record_requirement(
             &first,
@@ -1448,18 +1517,24 @@ fn transfer_sequence_edit(
     }
 
     let fallback = |state: &State| {
-        let parts = match function {
-            "append" | "mustAppend" | "push" | "prepend" | "mustPrepend" => {
-                vec![first.clone(), last.clone()]
-            }
-            "reverse" | "mustReverse" | "rest" | "mustRest" | "initial" | "mustInitial" => {
-                vec![first.clone()]
-            }
+        let (parts, preservation) = match function {
+            "append" | "mustAppend" | "push" | "prepend" | "mustPrepend" => (
+                vec![first.clone(), last.clone()],
+                super::relationship::SequencePartsPreservation::SliceAndItem,
+            ),
+            "reverse" | "mustReverse" => (
+                vec![first.clone()],
+                super::relationship::SequencePartsPreservation::AllSlices,
+            ),
+            "rest" | "mustRest" | "initial" | "mustInitial" => (
+                vec![first.clone()],
+                super::relationship::SequencePartsPreservation::SubsetOrTransformed,
+            ),
             _ => return Value::influenced(influences.clone(), lost!(flat SequenceEdit)),
         };
         let value =
             super::heap::unknown_member(&parts, influences.clone(), lost!(flat SequenceEdit));
-        attach_sequence_parts(value, &parts, state)
+        attach_sequence_parts(value, &parts, preservation, state)
     };
     let Some(mut items) = sequence_items(&first, state) else {
         if known_non_sequence(&first, state) {
@@ -1535,6 +1610,7 @@ fn transfer_without(input: TransferInput<'_>, state: &State) -> Result<Value, Tr
                 lost!(flat Without),
             ),
             std::slice::from_ref(&first),
+            super::relationship::SequencePartsPreservation::SubsetOrTransformed,
             state,
         )
     };
@@ -4615,7 +4691,7 @@ fn derivation_max_bytes(
         | super::relationship::ValueOperation::Copy
         | super::relationship::ValueOperation::Pick(_)
         | super::relationship::ValueOperation::Merge { overwrite: _ }
-        | super::relationship::ValueOperation::SequenceParts
+        | super::relationship::ValueOperation::SequenceParts(_)
         | super::relationship::ValueOperation::MergedParts { post_heap: _ }
         | super::relationship::ValueOperation::JoinedParts {
             join_id: _,
@@ -6307,6 +6383,7 @@ fn string_slice(function: &str, first: &Value, state: &mut State) -> Result<Valu
             return Ok(attach_sequence_parts(
                 string_slice_unknown(influences),
                 std::slice::from_ref(first),
+                super::relationship::SequencePartsPreservation::SubsetOrTransformed,
                 state,
             ));
         };
@@ -6315,6 +6392,7 @@ fn string_slice(function: &str, first: &Value, state: &mut State) -> Result<Valu
             return Ok(attach_sequence_parts(
                 string_slice_unknown(influences),
                 std::slice::from_ref(first),
+                super::relationship::SequencePartsPreservation::SubsetOrTransformed,
                 state,
             ));
         };
@@ -6837,7 +6915,12 @@ fn slice_fallback(first: &Value, influences: BTreeSet<ValuesPath>, state: &State
     if capacity != length {
         return value;
     }
-    attach_sequence_parts(value, std::slice::from_ref(first), state)
+    attach_sequence_parts(
+        value,
+        std::slice::from_ref(first),
+        super::relationship::SequencePartsPreservation::SubsetOrTransformed,
+        state,
+    )
 }
 
 fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {

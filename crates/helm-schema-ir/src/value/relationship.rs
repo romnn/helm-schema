@@ -278,7 +278,7 @@ pub(super) enum ValueOperation {
     Merge {
         overwrite: bool,
     },
-    SequenceParts,
+    SequenceParts(SequencePartsPreservation),
     /// Contents of an anonymous value produced by merging `derivation.source` (frozen before
     /// the merge); sound as long as the merged value's reachable subtree is unchanged since
     /// `post_heap`.
@@ -337,7 +337,7 @@ impl ValueOperation {
                 input_path: _,
                 layers: _,
             } => lost!(flat HeapJoin),
-            Self::SequenceParts => lost!(flat Concat),
+            Self::SequenceParts(_) => lost!(flat Concat),
             Self::LoopActionFree {
                 guard: _,
                 unknown_writes: _,
@@ -346,6 +346,14 @@ impl ValueOperation {
             } => lost!(flat LoopSummary),
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum SequencePartsPreservation {
+    #[default]
+    SubsetOrTransformed,
+    AllSlices,
+    SliceAndItem,
 }
 
 #[derive(Clone, Debug)]
@@ -1907,7 +1915,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }
         if matches!(
             derivation.operation,
-            ValueOperation::SequenceParts
+            ValueOperation::SequenceParts(_)
                 | ValueOperation::IntProgression { nonempty: _ }
                 | ValueOperation::MergedParts { post_heap: _ }
                 | ValueOperation::JoinedParts {
@@ -3145,7 +3153,7 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
                 | ValueOperation::SplitSegment(_)
                 | ValueOperation::Pick(_)
                 | ValueOperation::Merge { overwrite: _ }
-                | ValueOperation::SequenceParts
+                | ValueOperation::SequenceParts(_)
                 | ValueOperation::MergedParts { post_heap: _ }
                 | ValueOperation::JoinedParts {
                     join_id: _,
@@ -3705,7 +3713,7 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
         | ValueOperation::Join { separator: _ }
         | ValueOperation::DecodedMember(_)
         | ValueOperation::Merge { overwrite: _ }
-        | ValueOperation::SequenceParts
+        | ValueOperation::SequenceParts(_)
         | ValueOperation::MergedParts { post_heap: _ }
         | ValueOperation::JoinedParts {
             join_id: _,
@@ -3847,6 +3855,9 @@ impl<'a> RelationshipQuery<'a, '_> {
         if let Some(constant) = constant_json(datum) {
             return constant_preimage(&constant, query);
         }
+        if let Some(preimage) = self.lexical_known_kind(datum, query, ambient, depth) {
+            return preimage;
+        }
         if let Datum::Scalar {
             go_type: _,
             content: Some(ScalarContent::StringDomain { pattern, .. }),
@@ -3880,6 +3891,82 @@ impl<'a> RelationshipQuery<'a, '_> {
         self.lexical_derived_value(derivation, query, ambient, depth)
     }
 
+    fn lexical_known_kind(
+        &mut self,
+        datum: &'a Datum,
+        query: &LexicalQuery,
+        ambient: &RuntimeGuard,
+        depth: usize,
+    ) -> Option<LexicalPreimage> {
+        if !query.complementary {
+            return None;
+        }
+        if matches!(
+            &query.matched,
+            helm_schema_core::ValuePattern::String { pattern } if pattern.is_empty()
+        ) && matches!(
+            datum,
+            Datum::Scalar {
+                go_type: super::ScalarType::String,
+                content: _,
+            } | Datum::Text(_)
+        ) {
+            return Some(LexicalPreimage {
+                matched: Predicate::True,
+                unmatched: Predicate::False,
+                exact: true,
+            });
+        }
+        let helm_schema_core::ValuePattern::Array {
+            prefix,
+            items: Some(item_pattern),
+        } = &query.matched
+        else {
+            return None;
+        };
+        if !prefix.is_empty() {
+            return None;
+        }
+        match datum {
+            Datum::Strings(slice) if slice.length == 0 => Some(LexicalPreimage {
+                matched: Predicate::True,
+                unmatched: Predicate::False,
+                exact: true,
+            }),
+            Datum::Strings(_)
+                if matches!(
+                    item_pattern.as_ref(),
+                    helm_schema_core::ValuePattern::String { pattern } if pattern.is_empty()
+                ) =>
+            {
+                Some(LexicalPreimage {
+                    matched: Predicate::True,
+                    unmatched: Predicate::False,
+                    exact: true,
+                })
+            }
+            Datum::Sequence(sequence) if sequence.length == 0 => Some(LexicalPreimage {
+                matched: Predicate::True,
+                unmatched: Predicate::False,
+                exact: true,
+            }),
+            Datum::Sequence(sequence) => {
+                let items = sequence.items()?;
+                let item_query = LexicalQuery {
+                    matched: item_pattern.as_ref().clone(),
+                    unmatched: helm_schema_core::ValuePattern::Not(Box::new(
+                        item_pattern.as_ref().clone(),
+                    )),
+                    scalars: Vec::new(),
+                    disjoint: super::lexical::PrintedDisjoint::default(),
+                    complementary: true,
+                };
+                Some(self.lexical_sequence_items(items, &item_query, ambient, depth))
+            }
+            _ => None,
+        }
+    }
+
     fn lexical_derived_value(
         &mut self,
         derivation: &'a Derivation,
@@ -3906,6 +3993,15 @@ impl<'a> RelationshipQuery<'a, '_> {
                 super::lexical::printed_preimage(&query.matched),
                 super::lexical::printed_preimage(&query.unmatched),
             ),
+            ValueOperation::SequenceParts(preservation) => {
+                return self.lexical_sequence_parts(
+                    derivation,
+                    *preservation,
+                    query,
+                    ambient,
+                    depth,
+                );
+            }
             ValueOperation::Capability { decision: _ }
             | ValueOperation::Length { nonempty: _ }
             | ValueOperation::Decode(_)
@@ -3927,7 +4023,6 @@ impl<'a> RelationshipQuery<'a, '_> {
             | ValueOperation::Copy
             | ValueOperation::Pick(_)
             | ValueOperation::Merge { overwrite: _ }
-            | ValueOperation::SequenceParts
             | ValueOperation::MergedParts { post_heap: _ }
             | ValueOperation::JoinedParts {
                 join_id: _,
@@ -3955,6 +4050,113 @@ impl<'a> RelationshipQuery<'a, '_> {
             ambient,
             depth,
         )
+    }
+
+    /// Lifts a uniform array-item pattern over concrete sequence elements.
+    fn lexical_sequence_items(
+        &mut self,
+        items: &'a [Value],
+        item_query: &LexicalQuery,
+        ambient: &RuntimeGuard,
+        depth: usize,
+    ) -> LexicalPreimage {
+        let mut matched = Vec::with_capacity(items.len());
+        let mut unmatched = Vec::with_capacity(items.len());
+        let mut exact = true;
+        for item in items {
+            let part = self.lexical_value(item, item_query, ambient, depth + 1);
+            matched.push(part.matched);
+            unmatched.push(part.unmatched);
+            exact &= part.exact;
+        }
+        LexicalPreimage {
+            matched: self.predicates.normalize(Predicate::all(matched)),
+            unmatched: self.predicates.normalize(Predicate::Or(unmatched)),
+            exact,
+        }
+    }
+
+    /// Lifts a uniform array-item pattern across item-preserving sequence edits (`concat`,
+    /// `reverse`, `append`, `prepend`, `push`). Operations that drop or stringify elements stay
+    /// undecided.
+    fn lexical_sequence_parts(
+        &mut self,
+        derivation: &'a Derivation,
+        preservation: SequencePartsPreservation,
+        query: &LexicalQuery,
+        ambient: &RuntimeGuard,
+        depth: usize,
+    ) -> LexicalPreimage {
+        if !query.complementary {
+            return LexicalPreimage::undecided();
+        }
+        let helm_schema_core::ValuePattern::Array {
+            prefix,
+            items: Some(item_pattern),
+        } = &query.matched
+        else {
+            return LexicalPreimage::undecided();
+        };
+        if !prefix.is_empty() {
+            return LexicalPreimage::undecided();
+        }
+        let ValueNode::Leaf(Leaf {
+            datum: Datum::Sequence(sequence),
+            origin: _,
+        }) = derivation.source.value.node.as_ref()
+        else {
+            return LexicalPreimage::undecided();
+        };
+        let Some(parts) = sequence.items() else {
+            return LexicalPreimage::undecided();
+        };
+        match preservation {
+            SequencePartsPreservation::SubsetOrTransformed => LexicalPreimage::undecided(),
+            SequencePartsPreservation::AllSlices => {
+                let mut matched = Vec::with_capacity(parts.len());
+                let mut unmatched = Vec::with_capacity(parts.len());
+                let mut exact = true;
+                for part in parts {
+                    let result = self.lexical_value(part, query, ambient, depth + 1);
+                    matched.push(result.matched);
+                    unmatched.push(result.unmatched);
+                    exact &= result.exact;
+                }
+                LexicalPreimage {
+                    matched: self.predicates.normalize(Predicate::all(matched)),
+                    unmatched: self.predicates.normalize(Predicate::Or(unmatched)),
+                    exact,
+                }
+            }
+            SequencePartsPreservation::SliceAndItem => {
+                let Some((slice_part, item_parts)) = parts.split_first() else {
+                    return LexicalPreimage::undecided();
+                };
+                let slice_result = self.lexical_value(slice_part, query, ambient, depth + 1);
+                let item_query = LexicalQuery {
+                    matched: item_pattern.as_ref().clone(),
+                    unmatched: helm_schema_core::ValuePattern::Not(Box::new(
+                        item_pattern.as_ref().clone(),
+                    )),
+                    scalars: Vec::new(),
+                    disjoint: super::lexical::PrintedDisjoint::default(),
+                    complementary: true,
+                };
+                let items_result =
+                    self.lexical_sequence_items(item_parts, &item_query, ambient, depth);
+                LexicalPreimage {
+                    matched: self.predicates.normalize(Predicate::all(vec![
+                        slice_result.matched,
+                        items_result.matched,
+                    ])),
+                    unmatched: self.predicates.normalize(Predicate::Or(vec![
+                        slice_result.unmatched,
+                        items_result.unmatched,
+                    ])),
+                    exact: slice_result.exact && items_result.exact,
+                }
+            }
+        }
     }
 
     /// An exact choice selects its arms' answers; certified subsets add what holds on either

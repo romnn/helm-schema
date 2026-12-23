@@ -24,7 +24,6 @@ fn traefik_log_root_is_required_by_the_otlp_guard_chain() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): traefik plugin validator holds; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn traefik_plugin_validator_holds() -> eyre::Result<()> {
     let schema = helm_schema_test_support::consume(ArtifactId::Chart(ChartId::Traefik))?;
     let validator = jsonschema::validator_for(&schema).expect("schema validator");

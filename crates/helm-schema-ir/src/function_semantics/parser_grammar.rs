@@ -232,6 +232,8 @@ pub(crate) fn strict_collection_item_pattern(
         (CollectionItemSemantics::CertificateIpList, 1) => {
             Some(concat!("^(", ipv4_pattern!(), "|", ipv6_pattern!(), ")$",))
         }
+        // The alternate DNS SAN list requires every entry to be a Go string.
+        (CollectionItemSemantics::CertificateIpList, 2) => Some(""),
         _ => None,
     }
 }
