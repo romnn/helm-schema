@@ -783,7 +783,7 @@ fn default_program_required_abort_rejects_default_documents() -> eyre::Result<()
     )
 }
 
-/// An overridden action-ful `tpl` program still takes the else arm and keeps its validity atom.
+/// An overridden `tpl` program with actions still takes the else arm and keeps its validity atom.
 #[test]
 fn overridden_program_keeps_validity_atom_on_else_arm() -> eyre::Result<()> {
     let defaults = json!({
