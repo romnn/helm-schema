@@ -1,6 +1,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+use serde::ser::SerializeStruct as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Number;
 
@@ -392,7 +393,18 @@ pub enum Guard {
     },
     /// The analysis validity a fact was recorded under (ADR 0072 §2): an opaque atom that only
     /// facts conjoin, never a decision or a feasibility query. It reads no values path itself.
+    #[serde(serialize_with = "serialize_validity_guard")]
     Validity(crate::Validity),
+}
+
+/// Writes the key of a validity as a member, because a guard is an object with a `type`.
+fn serialize_validity_guard<S>(validity: &crate::Validity, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    let mut guard = serializer.serialize_struct("Validity", 1)?;
+    guard.serialize_field("validity", validity)?;
+    guard.end()
 }
 
 impl Guard {

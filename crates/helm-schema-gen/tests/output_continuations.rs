@@ -230,6 +230,40 @@ fn shared_probe_port_follows_the_selected_key() -> eyre::Result<()> {
         let values = json!({"http": http, "port": port});
         sim_assert_eq!(have: validator.is_valid(&values), want: accepted, "values={values}");
     }
-    sim_assert_eq!(have: actual, want: schema(reference));
+    // The spellings write the port at different places, so they refer to different prefixes and
+    // agree in what they accept.
+    let reference = jsonschema::validator_for(&schema(reference))?;
+    let choices = [
+        json!(null),
+        json!(false),
+        json!(""),
+        json!(true),
+        json!("on"),
+    ];
+    let ports = [
+        json!(null),
+        json!(false),
+        json!(""),
+        json!("http"),
+        json!("80"),
+        json!(1.5),
+        json!([8080]),
+        json!({"number": 8080}),
+    ];
+    for http in &choices {
+        for port in &ports {
+            for values in [
+                json!({"http": http, "port": port}),
+                json!({"http": http}),
+                json!({"port": port}),
+            ] {
+                sim_assert_eq!(
+                    have: validator.is_valid(&values),
+                    want: reference.is_valid(&values),
+                    "values={values}"
+                );
+            }
+        }
+    }
     Ok(())
 }

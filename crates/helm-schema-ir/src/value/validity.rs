@@ -636,6 +636,27 @@ impl super::Arena {
         self.append_validity_scopes(heads, scopes, atom)
     }
 
+    /// `head` extended by every one of `conditions`, each an atom that holds unconditionally.
+    pub(super) fn state_conditions(
+        &self,
+        head: Option<&Validity>,
+        conditions: &[Predicate],
+    ) -> Validity {
+        let mut chain = self.validity.borrow_mut();
+        let mut head = head.cloned();
+        for condition in conditions {
+            head = Some(chain.append(
+                head.as_ref(),
+                Atom {
+                    reach: Predicate::True,
+                    exact_reach: true,
+                    ok: Some(condition.clone()),
+                },
+            ));
+        }
+        head.unwrap_or_else(|| Validity::new(None, Vec::new()))
+    }
+
     /// Whether `heads` already holds an atom with the same `(reach, ok)` on every scope in
     /// `scopes` (regardless of `exact_reach`, e.g. a loop's `rest_fixpoint` pass repeating an
     /// already-recorded exact pass).

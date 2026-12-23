@@ -31,7 +31,6 @@ alias:value/text_actions.rs:Output	D	derived JSON template-opener condition	cont
 alias:value/text_actions.rs:StringShapeMemo	K	per-node-and-heap text shape memo	bounded text query	keep		reclose-965-v2	
 alias:value/text_dag.rs:IntoIter	R	output-order iteration over the persistent chunks	private canonical value/runtime representation	keep		R3b step 7a1 persistent output, 2026-11-17	
 alias:value/text_dag.rs:Item	R	borrowed rendered part yielded in output order	private canonical value/runtime representation	keep		R3b step 7a1 persistent output, 2026-11-17	
-alias:value/yaml.rs:QuotedState	D	transient quoted-token scan accumulator (prefix, boundaries, per-site failures)	local lexical scan state inside quoted_tokens; no independent constraint fact	keep		opaque-tpl recovery lane, 2026-12-05	
 alias:value/yaml.rs:FrozenKey	K	address key of one frozen value	map key only; the entry holds both allocations alive	keep		layout-s1 CPU, 2026-12-23	
 alias:value/yaml.rs:States	D	guarded lexical boundary-state projection	derived preimages from frozen graph-node transfers	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:analysis_db.rs:BoundHelperCallCacheKey.bindings	K	helper summary key	key by slot map, then snapshot id + seen	R1a		rework2	
@@ -1472,6 +1471,7 @@ field:value/use_policy.rs:RelationshipUse.merged	D	the merged map a layer arm be
 field:value/yaml.rs:MergedPayload.arm	D	one layer arm of a merged payload	supplies flow, template and unchanged spelling of every layer	keep		merge-facts lane (Fable design), 2026-12-18	
 field:value/yaml.rs:MergedPayload.merged	D	merged map judged as a whole	payload facts answered as bounds over its members	keep		merge-facts lane (Fable design), 2026-12-18	
 field:value/yaml.rs:Judged.merged	D	merged maps a site already judged, with their coverage	transient dedupe inside serialization_transfer	keep		merge-facts lane (Fable design), 2026-12-18	
+field:value/yaml.rs:LayoutBuilder.chain	K	borrowed analysis arena whose validity chain states a manifest prefix	no fact of its own; decoded captures carry none	keep		layout-s1 CPU, 2026-12-23	
 variant:value/layers.rs:PlainMap::Input	D	operation-local view of a merge source or copied map that reads one input map unchanged	transient return of plain_input inside map_truth and null_free	keep		merge-facts r2, 2026-12-18	
 field:value/layers.rs:LayeredTruthWalk.memo	D	operation-local memo of recursive layered map truth bounds by snapshot and object id	transient dedupe inside one State::layered_truth query	keep		merge-facts r3, 2026-12-18	
 field:value/yaml.rs:UntemplatedQuery.inputs	K	borrowed canonical input-object index	untemplated serializer containment query borrows the arena index	keep		layout-s3	""
@@ -1482,6 +1482,12 @@ field:value/yaml.rs:SerializationSite.mapping_continuation	D	guard under which a
 field:value/yaml.rs:PlacedSerialization.mapping_continuation	D	borrowed guard under which an indentless sequence item can close into a sibling mapping pair	sealed occurrence transfer view	keep		layout-s1	""
 field:resource_identity.rs:MultiHole.value	V	borrowed frozen value paired with its literal suffix during multi-hole header assembly	transient helper inside named_values_for_multi_holes	keep		layout-s1	""
 field:value/yaml.rs:ParsedDocuments.chunks	K	cached parsed manifest chunks and go-yaml parse error lines	syntax-only chunk parse cache; guards stay outside	keep		layout-s1	""
+field:value/yaml.rs:PlacementSource.chain	K	borrowed analysis arena whose validity chain states a manifest prefix	no fact of its own; decoded captures carry none	keep		layout-s1 CPU, 2026-12-23	
+field:value/yaml.rs:QuotedState.boundaries	D	token boundaries closed so far in one quoted-token scan	local scan state moved into QuotedPrefix	keep		layout-s1 CPU, 2026-12-23	
+field:value/yaml.rs:QuotedState.chain	K	borrowed analysis arena during one quoted-token scan	no fact of its own	keep		layout-s1 CPU, 2026-12-23	
+field:value/yaml.rs:QuotedState.invalid	D	lexical failures found so far in one quoted-token scan	local scan state moved into QuotedPrefix	keep		layout-s1 CPU, 2026-12-23	
+field:value/yaml.rs:QuotedState.prefix	D	running prefix of one quoted-token scan	local scan state; its conditions live in the validity chain	keep		layout-s1 CPU, 2026-12-23	
+field:value/yaml.rs:QuotedState.repeat	D	innermost local range of one quoted-token scan with its member prefix	local scan state inside quoted_tokens	keep		layout-s1 CPU, 2026-12-23	
 field:value/yaml/spelling.rs:DetectCache.buffers	D	memoized serializer detections per text buffer and trailing-newline flag	ephemeral deduplication map dropped after detect_serializer	keep		layout-s1	""
 field:value/yaml/spelling.rs:DetectCache.values	D	memoized serializer detections per value node and trailing-newline flag	ephemeral deduplication map dropped after detect_serializer	keep		layout-s1	""
 field:value/yaml/spelling.rs:DetectedSerializer.unknown_guard	G	over-approximation of inputs taking a non-serializer arm of a partial ValueNode::Select	transient envelope guard partitioned into OutputPlacement.unknown when outside a BlockScalar	keep		layout-s1	""

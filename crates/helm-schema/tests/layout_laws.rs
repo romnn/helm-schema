@@ -3840,3 +3840,109 @@ fn only_an_empty_key_hosts_a_list_and_the_document_stays_typed() -> eyre::Result
     sim_assert_eq!(have: have, want: want);
     Ok(())
 }
+
+/// A list spliced after a disabled dependency's values is refused when it is no list. The items
+/// before it keep their slots whether or not the dependency's defaults are in the document.
+/// Every verdict is Helm 4.2.3's.
+#[test]
+fn a_disabled_dependency_leaves_later_claims_in_force() -> eyre::Result<()> {
+    let files = [
+        (
+            "Chart.yaml",
+            indoc! {"
+                apiVersion: v2
+                name: parent
+                version: 1.0.0
+                dependencies:
+                  - name: store
+                    version: 1.0.0
+                    condition: store.embedded
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc! {"
+                envs: []
+                store:
+                  embedded: false
+                  auth:
+                    user: admin
+            "},
+        ),
+        (
+            "charts/store/Chart.yaml",
+            indoc! {"
+                apiVersion: v2
+                name: store
+                version: 1.0.0
+            "},
+        ),
+        (
+            "charts/store/values.yaml",
+            indoc! {r#"
+                service:
+                  ports:
+                    api: "9000"
+            "#},
+        ),
+        (
+            "templates/pod.yaml",
+            indoc! {"
+                apiVersion: v1
+                kind: Pod
+                metadata:
+                  name: x
+                spec:
+                  containers:
+                    - name: a
+                      image: b
+                      env:
+                        - name: MODE
+                          value: beat
+                        {{- if .Values.store.embedded }}
+                        - name: ENDPOINT
+                          value: http://store:{{ .Values.store.service.ports.api }}
+                        - name: USER
+                          value: {{ .Values.store.auth.user }}
+                        {{- end }}
+                        {{- with .Values.envs }}
+                        {{- toYaml . | nindent 8 }}
+                        {{- end }}
+            "},
+        ),
+    ];
+    let defaults = json!({
+        "envs": [],
+        "store": {"embedded": false, "auth": {"user": "admin"}},
+    });
+    let enabled = json!({
+        "embedded": true,
+        "global": {},
+        "service": {"ports": {"api": "9000"}},
+    });
+    let list = json!([{"name": "A", "value": "b"}]);
+    let (have, want) = verdicts_for_chart_files(
+        &files,
+        true,
+        DeclaredTypes::Annotate,
+        &defaults,
+        &[
+            ("defaults", json!({}), true),
+            ("disabled-text", json!({"envs": "plain"}), false),
+            ("disabled-map", json!({"envs": {"NAME": "x"}}), false),
+            ("disabled-list", json!({"envs": list}), true),
+            (
+                "enabled-text",
+                json!({"store": enabled, "envs": "plain"}),
+                false,
+            ),
+            (
+                "enabled-list",
+                json!({"store": enabled, "envs": list}),
+                true,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}

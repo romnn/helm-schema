@@ -827,6 +827,7 @@ fn capture_placement_keeps_layouts_completed_at_the_budget_boundary() -> eyre::R
                     graph: &graph,
                     condition: &Predicate::True,
                     decision_scope: 0,
+                    chain: None,
                 },
                 &state.heap.arena.predicate_memo,
                 crate::value::FileOutput::Manifest,

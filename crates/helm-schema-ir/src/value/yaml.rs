@@ -1,5 +1,6 @@
 //! YAML ownership and lexical coverage sealed from the executed output graph.
 
+mod prefix;
 mod spelling;
 mod superpose;
 pub(crate) use spelling::PayloadShape;
@@ -931,10 +932,16 @@ impl<'a> PlacedDocument<'a> {
     }
 
     fn span_placement_guard(&self, span: Span) -> Predicate {
-        Predicate::all(vec![
-            self.span_selection_guard(span),
-            self.prefix_guard(span),
-        ])
+        let prefix = self.prefix_guard(span);
+        let inputs = self
+            .terms(span)
+            .filter(|term| term.placeholder)
+            .flat_map(|term| term.inputs())
+            .collect();
+        let mut parts = vec![self.span_selection_guard(span)];
+        parts.extend(prefix::chained_about(&prefix, &inputs));
+        parts.push(prefix);
+        Predicate::all(parts)
     }
 
     pub(crate) fn header_capabilities(
@@ -1221,6 +1228,9 @@ struct PlacementSource<'a> {
     graph: &'a Rc<TextBuffer>,
     condition: &'a Predicate,
     decision_scope: u64,
+    /// Where the output's running prefixes are stated once. A decoded capture has none: its
+    /// conditions decide values, which validity never enters (ADR 0072 §2).
+    chain: Option<&'a super::Arena>,
 }
 
 impl OutputPlacement {
@@ -1240,6 +1250,7 @@ impl OutputPlacement {
                 graph,
                 condition,
                 decision_scope: 0,
+                chain: None,
             },
             memo,
             output,
@@ -1275,6 +1286,7 @@ impl OutputPlacement {
             graph,
             condition,
             decision_scope,
+            chain,
         } = source;
         let limit = (*remaining).min(8192);
         // Superposed documents carry every optional branch of a manifest in one layout, so give
@@ -1293,6 +1305,7 @@ impl OutputPlacement {
             root_condition: condition.clone(),
             output,
             decision_scope,
+            chain,
             markers: MarkerProvenance::default(),
             memo,
             syntax,
@@ -1877,6 +1890,7 @@ fn seal_exit_placement(
             graph: &Rc::new(exit.state.output.clone()),
             condition: reached,
             decision_scope: exit.state.heap.arena.decision_scope.get(),
+            chain: matches!(output, FileOutput::Manifest).then_some(&*exit.state.heap.arena),
         },
         memo,
         output,
@@ -2031,6 +2045,16 @@ fn stamp_layout_validities<'a>(
     }
 }
 
+/// Every condition the document's boundaries state in a chain. The last one extends all others.
+fn chained_conditions(document: &DocumentLayout) -> impl Iterator<Item = &Predicate> {
+    document
+        .boundaries
+        .last()
+        .into_iter()
+        .flat_map(|boundary| prefix::chained(&boundary.preserved))
+        .map(|(condition, _)| condition)
+}
+
 fn record_document_unconditional_predicates(
     doc_cond: &Predicate,
     document: &DocumentLayout,
@@ -2040,6 +2064,9 @@ fn record_document_unconditional_predicates(
     for boundary in &document.boundaries {
         collector.record_unconditional_predicate(&boundary.preserved);
         collector.record_unconditional_predicate(&boundary.self_preserved);
+    }
+    for condition in chained_conditions(document) {
+        collector.record_unconditional_predicate(condition);
     }
     for selection in &document.selections {
         collector.record_unconditional_predicate(&selection.condition);
@@ -2095,6 +2122,9 @@ fn document_unconditional_summary(
             .join(cache.predicate_summary(&boundary.preserved))
             .join(cache.predicate_summary(&boundary.self_preserved));
     }
+    for condition in chained_conditions(document) {
+        acc = acc.join(cache.predicate_summary(condition));
+    }
     for selection in &document.selections {
         acc = acc.join(cache.predicate_summary(&selection.condition));
     }
@@ -2113,6 +2143,9 @@ fn document_scope_summary(
         acc = acc
             .join(cache.predicate_summary(&boundary.preserved))
             .join(cache.predicate_summary(&boundary.self_preserved));
+    }
+    for condition in chained_conditions(document) {
+        acc = acc.join(cache.predicate_summary(condition));
     }
     for selection in &document.selections {
         acc = acc.join(cache.predicate_summary(&selection.condition));
@@ -2390,6 +2423,7 @@ struct LayoutBuilder<'a> {
     root_condition: Predicate,
     output: FileOutput,
     decision_scope: u64,
+    chain: Option<&'a super::Arena>,
     markers: MarkerProvenance,
     memo: &'a PredicateMemo,
     syntax: &'a mut SyntaxContexts,
@@ -2630,6 +2664,7 @@ impl LayoutBuilder<'_> {
                 self.memo,
                 matches!(self.output, FileOutput::Manifest),
             ),
+            self.chain,
         );
         document.boundaries = result.boundaries;
         (document, result.invalid)
@@ -4454,6 +4489,15 @@ fn push_quoted_failure(
     if failure == Predicate::False {
         return;
     }
+    // Most later uses of an input fail only where an earlier use already did.
+    let claim = Predicate::all(vec![active.clone(), failure.clone()]);
+    let mut stated = prefix::chained_about(prefix, &claim.value_paths());
+    if !stated.is_empty() {
+        stated.push(claim);
+        if memo.normalize(Predicate::all(stated)) == Predicate::False {
+            return;
+        }
+    }
     let condition = memo.normalize(Predicate::all(vec![
         prefix.clone(),
         active.clone(),
@@ -4468,12 +4512,15 @@ fn push_quoted_failure(
     }
 }
 
-type QuotedState = (
-    Predicate,
-    Option<(Span, Predicate)>,
-    Vec<PrefixBoundary>,
-    Vec<QuotedFailure>,
-);
+struct QuotedState<'a> {
+    /// The document's running prefix, stated in `chain` where one is given.
+    prefix: Predicate,
+    chain: Option<&'a super::Arena>,
+    /// The innermost local range being read, with the prefix its members add to.
+    repeat: Option<(Span, Predicate)>,
+    boundaries: Vec<PrefixBoundary>,
+    invalid: Vec<QuotedFailure>,
+}
 
 fn enclosing_local_range(selections: &[SelectedSpan], span: Span) -> Option<Span> {
     selections
@@ -4504,7 +4551,7 @@ fn enclosing_item_span(owned: &YamlOwnership, span: Span) -> Option<Span> {
 }
 
 fn sync_repeat_scope(
-    state: &mut QuotedState,
+    state: &mut QuotedState<'_>,
     owned: &YamlOwnership,
     selections: &[SelectedSpan],
     span: Span,
@@ -4513,7 +4560,7 @@ fn sync_repeat_scope(
     let target = enclosing_local_range(selections, span)
         .or_else(|| {
             state
-                .1
+                .repeat
                 .as_ref()
                 .map(|(old_span, _)| *old_span)
                 .filter(|old_span| old_span.start <= span.start && span.end <= old_span.end)
@@ -4523,7 +4570,13 @@ fn sync_repeat_scope(
                 .then(|| enclosing_item_span(owned, span))
                 .flatten()
         });
-    let (doc_prefix, repeat_scope, boundaries, _) = state;
+    let QuotedState {
+        prefix: doc_prefix,
+        chain: _,
+        repeat: repeat_scope,
+        boundaries,
+        invalid: _,
+    } = state;
     if let Some((old_span, _)) = *repeat_scope
         && target != Some(old_span)
     {
@@ -4541,8 +4594,14 @@ fn sync_repeat_scope(
     }
 }
 
-fn flush_repeat_scope(state: &mut QuotedState) {
-    let (doc_prefix, repeat_scope, boundaries, _) = state;
+fn flush_repeat_scope(state: &mut QuotedState<'_>) {
+    let QuotedState {
+        prefix: doc_prefix,
+        chain: _,
+        repeat: repeat_scope,
+        boundaries,
+        invalid: _,
+    } = state;
     if let Some((old_span, _)) = repeat_scope.take() {
         boundaries.push(PrefixBoundary {
             span: Span::new(old_span.end, old_span.end),
@@ -4552,37 +4611,11 @@ fn flush_repeat_scope(state: &mut QuotedState) {
     }
 }
 
-fn active_prefix(state: &QuotedState) -> &Predicate {
+fn active_prefix<'s>(state: &'s QuotedState<'_>) -> &'s Predicate {
     state
-        .1
+        .repeat
         .as_ref()
-        .map_or(&state.0, |(_, repeat_prefix)| repeat_prefix)
-}
-
-fn prefix_implies(prefix: &Predicate, consequent: &Predicate, memo: &PredicateMemo) -> bool {
-    if *consequent == Predicate::True || prefix == consequent {
-        return true;
-    }
-    if *consequent == Predicate::False {
-        return *prefix == Predicate::False;
-    }
-    let helm_schema_core::PredicateKind::And(parts) = prefix.kind() else {
-        return memo.exactly_implies(prefix, consequent);
-    };
-    if parts.iter().any(|part| part == consequent) {
-        return true;
-    }
-    let target_paths = consequent.value_paths();
-    let relevant: Vec<Predicate> = parts
-        .iter()
-        .filter(|part| {
-            part.value_paths()
-                .iter()
-                .any(|path| target_paths.contains(path))
-        })
-        .cloned()
-        .collect();
-    !relevant.is_empty() && memo.exactly_implies(&Predicate::all(relevant), consequent)
+        .map_or(&state.prefix, |(_, repeat_prefix)| repeat_prefix)
 }
 
 fn close_quoted_boundary(
@@ -4596,7 +4629,7 @@ fn close_quoted_boundary(
     active: &Predicate,
     preserved: &Predicate,
     consumed: &mut usize,
-    state: &mut QuotedState,
+    state: &mut QuotedState<'_>,
 ) {
     let (owned, selections, doc_bound_ranges, memo) = context;
     sync_repeat_scope(
@@ -4606,7 +4639,13 @@ fn close_quoted_boundary(
         span,
         super::validity::predicate_has_each_member(preserved),
     );
-    let (doc_prefix, repeat_scope, boundaries, _) = state;
+    let QuotedState {
+        prefix: doc_prefix,
+        chain,
+        repeat: repeat_scope,
+        boundaries,
+        invalid: _,
+    } = state;
     let current = repeat_scope
         .as_ref()
         .map_or(&*doc_prefix, |(_, repeat_prefix)| repeat_prefix);
@@ -4622,7 +4661,7 @@ fn close_quoted_boundary(
         if survival_raw == Predicate::True {
             current.clone()
         } else {
-            let at_site = if prefix_implies(current, &local, memo) {
+            let at_site = if prefix::implies(current, &local, memo) {
                 current.clone()
             } else {
                 memo.normalize(Predicate::all(vec![current.clone(), local]))
@@ -4632,11 +4671,11 @@ fn close_quoted_boundary(
                 // so keep same-loop wildcards inside `repeat_prefix`.
                 let inactive_inner = super::validity::under_approximate(&inactive);
                 let preserved_inner = super::validity::under_approximate(preserved);
-                let skip_inner = prefix_implies(repeat_prefix, &inactive_inner, memo)
-                    || prefix_implies(repeat_prefix, &preserved_inner, memo);
+                let skip_inner = prefix::implies(repeat_prefix, &inactive_inner, memo)
+                    || prefix::implies(repeat_prefix, &preserved_inner, memo);
                 if !skip_inner {
                     let survival_inner = super::validity::under_approximate(&survival_raw);
-                    if !prefix_implies(repeat_prefix, &survival_inner, memo) {
+                    if !prefix::implies(repeat_prefix, &survival_inner, memo) {
                         *repeat_prefix = memo
                             .normalize(Predicate::all(vec![repeat_prefix.clone(), survival_inner]));
                     }
@@ -4653,11 +4692,10 @@ fn close_quoted_boundary(
                 &survival_raw,
                 doc_bound_ranges,
             );
-            let skip_doc = prefix_implies(doc_prefix, &inactive_doc, memo)
-                || prefix_implies(doc_prefix, &preserved_doc, memo);
-            if !skip_doc && !prefix_implies(doc_prefix, &survival_doc, memo) {
-                *doc_prefix =
-                    memo.normalize(Predicate::all(vec![doc_prefix.clone(), survival_doc]));
+            let skip_doc = prefix::implies(doc_prefix, &inactive_doc, memo)
+                || prefix::implies(doc_prefix, &preserved_doc, memo);
+            if !skip_doc && !prefix::implies(doc_prefix, &survival_doc, memo) {
+                *doc_prefix = prefix::extend(doc_prefix, survival_doc, *chain, memo);
             }
             at_site
         }
@@ -4683,7 +4721,7 @@ fn process_quoted_scalar(
     terms: &[NodeRef],
     lexical: &mut LexicalTransfers,
     context: (&[SelectedSpan], &BTreeSet<ValuesPath>, &PredicateMemo, bool),
-    progress: (&mut usize, &mut QuotedState),
+    progress: (&mut usize, &mut QuotedState<'_>),
 ) {
     let (selections, doc_bound_ranges, memo, collect_scalar_failures) = context;
     let (consumed, state) = progress;
@@ -4700,9 +4738,9 @@ fn process_quoted_scalar(
             lexical.flow_tail(owned, node, terms, &states, memo)
         });
         let prefix = active_prefix(state).clone();
-        push_quoted_failure(&mut state.3, &prefix, &active, flow, memo);
+        push_quoted_failure(&mut state.invalid, &prefix, &active, flow, memo);
         for failure in token_failures(owned, node, &mut states) {
-            push_quoted_failure(&mut state.3, &prefix, &active, failure, memo);
+            push_quoted_failure(&mut state.invalid, &prefix, &active, failure, memo);
         }
     } else {
         // Still strip failure states (including implicit block-key PlainStart) before
@@ -4742,7 +4780,7 @@ fn process_quoted_transfer(
     context: SerializationSiteContext<'_>,
     transfer: SerializationTransfer,
     consumed: &mut usize,
-    state: &mut QuotedState,
+    state: &mut QuotedState<'_>,
 ) {
     let SerializationSiteContext {
         selections,
@@ -4753,7 +4791,7 @@ fn process_quoted_transfer(
     sync_repeat_scope(state, owned, selections, transfer.span, false);
     let active = selection_guard(selections, transfer.span);
     let prefix = active_prefix(state).clone();
-    push_quoted_failure(&mut state.3, &prefix, &active, transfer.invalid, memo);
+    push_quoted_failure(&mut state.invalid, &prefix, &active, transfer.invalid, memo);
     close_quoted_boundary(
         (owned, selections, doc_bound_ranges, memo),
         transfer.span,
@@ -4779,7 +4817,7 @@ fn process_serialization_site(
     terms: &[NodeRef],
     lexical: &mut LexicalTransfers,
     context: SerializationSiteContext<'_>,
-    progress: (&mut usize, &mut QuotedState),
+    progress: (&mut usize, &mut QuotedState<'_>),
 ) -> bool {
     let SerializationSiteContext {
         selections,
@@ -4837,10 +4875,17 @@ fn quoted_tokens(
     terms: &[NodeRef],
     lexical: &mut LexicalTransfers,
     context: (&[SelectedSpan], &BTreeSet<ValuesPath>, &PredicateMemo, bool),
+    chain: Option<&super::Arena>,
 ) -> QuotedPrefix {
     let (selections, doc_bound_ranges, memo, collect_scalar_failures) = context;
     let mut consumed = 0_usize;
-    let mut state: QuotedState = (Predicate::True, None, Vec::new(), Vec::new());
+    let mut state = QuotedState {
+        prefix: Predicate::True,
+        chain,
+        repeat: None,
+        boundaries: Vec::new(),
+        invalid: Vec::new(),
+    };
     for (index, node) in owned.nodes.iter().enumerate() {
         if node.span.end <= consumed {
             continue;
@@ -4901,7 +4946,13 @@ fn quoted_tokens(
         );
     }
     flush_repeat_scope(&mut state);
-    let (_, _, boundaries, invalid) = state;
+    let QuotedState {
+        prefix: _,
+        chain: _,
+        repeat: _,
+        boundaries,
+        invalid,
+    } = state;
     QuotedPrefix {
         invalid,
         boundaries,
@@ -4914,7 +4965,7 @@ fn process_block_scalar_boundary(
     terms: &[NodeRef],
     lexical: &mut LexicalTransfers,
     context: (&[SelectedSpan], &BTreeSet<ValuesPath>, &PredicateMemo),
-    progress: (&mut usize, &mut QuotedState),
+    progress: (&mut usize, &mut QuotedState<'_>),
 ) {
     let (selections, doc_bound_ranges, memo) = context;
     let (consumed, state) = progress;
@@ -7386,6 +7437,7 @@ impl super::DocumentExecution {
                 graph,
                 condition,
                 decision_scope: exit.state.heap.arena.decision_scope.get(),
+                chain: Some(&*exit.state.heap.arena),
             },
             &exit.state.heap.arena.predicate_memo,
             FileOutput::Manifest,
@@ -7450,6 +7502,7 @@ impl OutputPlacement {
                 graph,
                 condition,
                 decision_scope: state.heap.arena.decision_scope.get(),
+                chain: None,
             },
             &state.heap.arena.predicate_memo,
             FileOutput::YamlDocument,

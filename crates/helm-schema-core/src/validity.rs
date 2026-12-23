@@ -164,6 +164,12 @@ impl ValidityAtom {
         &self.0.value_paths
     }
 
+    /// Every values path the atom's conditions carry.
+    #[must_use]
+    pub fn value_paths_ref(&self) -> &BTreeSet<ValuesPath> {
+        &self.0.value_paths
+    }
+
     /// The structural identity of the atom, stable across runs.
     #[must_use]
     pub fn key(&self) -> u64 {
@@ -682,51 +688,6 @@ impl Validity {
             })
             .cloned()
             .collect()
-    }
-
-    /// The conjunction of all `nodes` as a single chain node anchored at their deepest common
-    /// ancestor, so downstream encoders emit one linear anchor chain instead of overlapping `$ref`
-    /// subsets.
-    #[must_use]
-    pub fn conjoin<'a>(nodes: impl IntoIterator<Item = &'a Self>) -> Option<Self> {
-        let strongest = Self::strongest(nodes);
-        match strongest.len() {
-            0 => None,
-            1 => strongest.into_iter().next(),
-            _ => {
-                let mut common_keys = strongest
-                    .first()?
-                    .ancestry()
-                    .map(Self::key)
-                    .collect::<std::collections::HashSet<_>>();
-                for node in strongest.iter().skip(1) {
-                    let keys = node
-                        .ancestry()
-                        .map(Self::key)
-                        .collect::<std::collections::HashSet<_>>();
-                    common_keys.retain(|key| keys.contains(key));
-                    if common_keys.is_empty() {
-                        break;
-                    }
-                }
-                let anchor = strongest
-                    .first()?
-                    .ancestry()
-                    .find(|node| common_keys.contains(&node.key()))
-                    .cloned();
-                let anchor_key = anchor.as_ref().map(Self::key);
-                let mut atoms = Vec::new();
-                for node in &strongest {
-                    for ancestor in node.ancestry() {
-                        if Some(ancestor.key()) == anchor_key {
-                            break;
-                        }
-                        atoms.extend(ancestor.atoms().iter().cloned());
-                    }
-                }
-                Some(Self::new(anchor, atoms))
-            }
-        }
     }
 
     /// This node and its anchors, the node first.

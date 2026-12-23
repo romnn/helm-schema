@@ -749,16 +749,26 @@ impl ConditionFragmentCache {
                 }
             })
             .collect::<Vec<_>>();
-        if let Some(merged) = helm_schema_core::Validity::conjoin(validities) {
-            let guard = ConditionalGuard::Validity(merged);
+        // One reference per chain that no other extends. Merging two chains would restate one of
+        // them under every head of the other.
+        for validity in helm_schema_core::Validity::strongest(validities) {
+            let guard = ConditionalGuard::Validity(validity);
             let fragment = self.encoded_fragment(&guard, ancestor, values, absence, polarity)?;
-            if !fragment.schema.is_empty_schema() {
+            if fragment.schema.is_empty_schema() {
+                continue;
+            }
+            if prefix.is_none() {
                 let address = Arc::as_ptr(&fragment).addr();
                 let encoded = self
                     .validity_prefixes
                     .entry(address)
                     .or_insert_with(|| Arc::new(EncodedPrefix::new(vec![fragment])));
                 prefix = Some(Arc::clone(encoded));
+            } else {
+                fragments.push(PositionedFragment {
+                    preceding_prefix: 1,
+                    fragment,
+                });
             }
         }
         for guard in guards {
@@ -2152,19 +2162,16 @@ fn build_single_condition_fragment(
             let mut encode = |guard: &ConditionalGuard| {
                 cache.fragment(guard, ancestor_segments, values_yaml_doc, absence, polarity)
             };
-            // Conjoined validities share one encoded chain.
-            let conjoined = (matches!(junction, Junction::AllOf) && validities.len() >= 2)
-                .then(|| helm_schema_core::Validity::conjoin(validities))
-                .flatten()
-                .map(ConditionalGuard::Validity);
-            let members = if let Some(conjoined) = conjoined {
+            let members = if matches!(junction, Junction::AllOf) && validities.len() >= 2 {
+                // One reference per chain that no other extends.
+                let chains = helm_schema_core::Validity::strongest(validities)
+                    .into_iter()
+                    .map(ConditionalGuard::Validity)
+                    .collect::<Vec<_>>();
                 let others = guards
                     .iter()
                     .filter(|guard| !matches!(guard, ConditionalGuard::Validity(_)));
-                polarity.junction_members(
-                    junction,
-                    std::iter::once(&conjoined).chain(others).map(&mut encode),
-                )
+                polarity.junction_members(junction, chains.iter().chain(others).map(&mut encode))
             } else {
                 polarity.junction_members(junction, guards.iter().map(&mut encode))
             };
