@@ -7,7 +7,8 @@ use ahash::{AHashMap, AHashSet};
 use helm_schema_core::{Predicate, PredicateMemo};
 use helm_schema_syntax::{
     ManifestChunk, ScalarStyle, SkeletonSegment, Span, YamlNode, YamlNodeKind, YamlOwnership,
-    neutral, neutral_group_parent, neutral_manifest,
+    neutral_group_parent, neutral_in_safe_text, neutral_manifest_in_safe_text,
+    text_is_safe_for_neutral,
 };
 
 use super::super::quoted::{self, LexicalState};
@@ -594,6 +595,7 @@ impl LayoutBuilder<'_> {
                 ownership: &doc.ownership,
             })
             .collect();
+        let text_is_safe = text_is_safe_for_neutral(text);
         let mut repeat_parents: AHashMap<usize, (usize, usize)> = AHashMap::new();
         let mut first_widen: Option<StructuralOutcome> = None;
         for region in &sup.local_regions {
@@ -615,7 +617,15 @@ impl LayoutBuilder<'_> {
             let is_neutral = removed.is_empty()
                 && line_anchor_ok
                 && (in_block
-                    || region_is_neutral(text, owned_docs, &chunks, is_manifest, span, repeatable));
+                    || text_is_safe
+                        && region_is_neutral(
+                            text,
+                            owned_docs,
+                            &chunks,
+                            is_manifest,
+                            span,
+                            repeatable,
+                        ));
             let group_ok = match region.kind {
                 LocalRegionKind::Repeat(group) if is_neutral && !in_block => {
                     check_repeat_group_parent(&chunks, span, group, &mut repeat_parents)
@@ -722,6 +732,7 @@ fn line_anchor_satisfied(
     end_at_eol && not_in_scalar
 }
 
+/// Whether `span` is neutral in `text`, which [`text_is_safe_for_neutral`] accepted.
 fn region_is_neutral(
     text: &str,
     owned_docs: &[DocumentLayout],
@@ -731,12 +742,12 @@ fn region_is_neutral(
     repeatable: bool,
 ) -> bool {
     if is_manifest {
-        return neutral_manifest(text, chunks, span, repeatable);
+        return neutral_manifest_in_safe_text(text, chunks, span, repeatable);
     }
     owned_docs.first().is_some_and(|doc| {
         !doc.trailing_content
             && doc.scope.end == text.len()
-            && neutral(&doc.ownership, span, repeatable)
+            && neutral_in_safe_text(&doc.ownership, span, repeatable)
             && !doc.ownership.nodes.iter().any(|n| {
                 span.start <= n.span.start
                     && n.span.start < span.end

@@ -26,6 +26,14 @@ pub struct ManifestChunk<'a> {
 /// `span` (and of both copies when `repeatable` is true).
 #[must_use]
 pub fn neutral(owned: &YamlOwnership, span: Span, repeatable: bool) -> bool {
+    (span.start == span.end || text_is_safe_for_neutral(&owned.skeleton.text))
+        && neutral_in_safe_text(owned, span, repeatable)
+}
+
+/// [`neutral`] for a tree over text that [`text_is_safe_for_neutral`] accepted, so that the
+/// regions of one text share one scan. The tree may cover only a part of that text.
+#[must_use]
+pub fn neutral_in_safe_text(owned: &YamlOwnership, span: Span, repeatable: bool) -> bool {
     let text = &owned.skeleton.text;
     let span = normalize_shifted_span(text, span, repeatable);
     let Span { start: a, end: b } = span;
@@ -35,7 +43,8 @@ pub fn neutral(owned: &YamlOwnership, span: Span, repeatable: bool) -> bool {
     if a == b {
         return true;
     }
-    if !text_is_safe_for_neutral(text)
+    // A part may begin inside a line of the checked text, where `%` would not start a directive.
+    if text.starts_with('%')
         || owned
             .nodes
             .iter()
@@ -161,6 +170,18 @@ pub fn neutral_manifest(
     span: Span,
     repeatable: bool,
 ) -> bool {
+    (span.start == span.end || text_is_safe_for_neutral(text))
+        && neutral_manifest_in_safe_text(text, chunks, span, repeatable)
+}
+
+/// [`neutral_manifest`] for text that [`text_is_safe_for_neutral`] accepted.
+#[must_use]
+pub fn neutral_manifest_in_safe_text(
+    text: &str,
+    chunks: &[ManifestChunk<'_>],
+    span: Span,
+    repeatable: bool,
+) -> bool {
     let span = normalize_shifted_span(text, span, repeatable);
     let Span { start: a, end: b } = span;
     if a > b || b > text.len() {
@@ -169,7 +190,7 @@ pub fn neutral_manifest(
     if a == b {
         return true;
     }
-    if !text_is_safe_for_neutral(text) || !has_whole_line_bounds(text, span, repeatable) {
+    if !has_whole_line_bounds(text, span, repeatable) {
         return false;
     }
     let Some(slice) = text.get(a..b) else {
@@ -411,7 +432,7 @@ fn neutral_single_chunk_manifest(
     {
         return false;
     }
-    neutral(chunk.ownership, Span::new(local_a, local_b), repeatable)
+    neutral_in_safe_text(chunk.ownership, Span::new(local_a, local_b), repeatable)
 }
 
 fn verify_single_chunk_manifest_split(
@@ -593,7 +614,9 @@ fn has_trailing_unparsed_content(owned: &YamlOwnership) -> bool {
         })
 }
 
-fn text_is_safe_for_neutral(text: &str) -> bool {
+/// Whether `text` holds only characters and lines the certificate can reason about.
+#[must_use]
+pub fn text_is_safe_for_neutral(text: &str) -> bool {
     for ch in text.chars() {
         let code = u32::from(ch);
         if matches!(ch, '\r' | '\u{85}' | '\u{2028}' | '\u{2029}')
