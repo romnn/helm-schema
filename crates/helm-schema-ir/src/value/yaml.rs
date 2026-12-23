@@ -6115,19 +6115,23 @@ fn value_presence(
             };
         }
     };
-    Predicate::Or(
-        owned
-            .nodes
-            .iter()
-            .skip(index + 1)
-            .filter(|child| child.parent == Some(index) && child.kind == entry)
-            .map(|child| match mode {
-                ValuePresenceMode::May => guard_at(child.span.start),
-                ValuePresenceMode::Must => span_non_whitespace(owned, child.span, terms, guard_at),
-            })
-            .collect(),
-    )
-    .normalize_boolean()
+    let mut present = Vec::new();
+    for child in owned
+        .nodes
+        .iter()
+        .skip(index + 1)
+        .filter(|child| child.parent == Some(index) && child.kind == entry)
+    {
+        let guard = match mode {
+            ValuePresenceMode::May => guard_at(child.span.start),
+            ValuePresenceMode::Must => span_non_whitespace(owned, child.span, terms, guard_at),
+        };
+        if guard == Predicate::True {
+            return Predicate::True;
+        }
+        present.push(guard);
+    }
+    Predicate::Or(present).normalize_boolean()
 }
 
 fn has_non_whitespace_after_marker(text: &str) -> bool {
@@ -6149,24 +6153,28 @@ fn span_non_whitespace(
 ) -> Predicate {
     let segments: Vec<_> = segments_in(&owned.skeleton, span).collect();
     let multi_segment = segments.len() > 1;
+    // Literal bytes cost one scan and often always render, so they are asked before any hole.
     let mut guards = Vec::new();
-    for segment in &segments {
-        if !segment.placeholder {
-            let start = segment.range.start.max(span.start);
-            let end = segment.range.end.min(span.end);
-            let Some(text) = owned.skeleton.text.get(start..end) else {
-                continue;
-            };
-            let ok = if multi_segment {
-                has_unstrippable_non_whitespace(text)
-            } else {
-                has_non_whitespace_after_marker(text)
-            };
-            if ok {
-                guards.push(guard_at(start));
-            }
+    for segment in segments.iter().filter(|segment| !segment.placeholder) {
+        let start = segment.range.start.max(span.start);
+        let end = segment.range.end.min(span.end);
+        let Some(text) = owned.skeleton.text.get(start..end) else {
             continue;
+        };
+        let renders = if multi_segment {
+            has_unstrippable_non_whitespace(text)
+        } else {
+            has_non_whitespace_after_marker(text)
+        };
+        if renders {
+            let guard = guard_at(start);
+            if guard == Predicate::True {
+                return Predicate::True;
+            }
+            guards.push(guard);
         }
+    }
+    for segment in segments.iter().filter(|segment| segment.placeholder) {
         // A splice may carry the line breaks around the node it spells.
         let blank = |start, end| {
             start >= end
@@ -6290,8 +6298,13 @@ fn buffer_non_whitespace(graph: &TextBuffer, outer_risk: bool, depth: usize) -> 
             | TextPart::Unknown(_) => dynamic_count += 1,
         }
     }
+    // Literal bytes always render, so they are asked before any value or choice.
+    let (literals, values): (Vec<_>, Vec<_>) = graph
+        .parts
+        .iter()
+        .partition(|node| matches!(node.content(), TextPart::Bytes(_)));
     let mut guards = Vec::new();
-    for node in &graph.parts {
+    for node in literals.into_iter().chain(values) {
         let part_risk = outer_risk
             || any_bytes_angle
             || dynamic_count > 1
