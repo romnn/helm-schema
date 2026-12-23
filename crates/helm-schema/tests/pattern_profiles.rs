@@ -130,7 +130,7 @@ fn foreign_guard_and_default_leave_their_successful_alternatives_open() -> eyre:
     });
     let version_truthy = json!({"$ref": "#/definitions/constrains~1version:t"});
     let enabled = json!({"$ref": "#/definitions/constrains~1enabled:t"});
-    let matches = json!({"$ref": "#/definitions/constrains~1version"});
+    let matches = required_version(&json!({"pattern": r"^v[0-9]+\.[0-9]+$", "type": "string"}));
     let type_check = required_version(&json!({"type": "string"}));
     let truthy_ref = json!({"$ref": "#/definitions/t"});
     let expected_full = json!({
@@ -138,15 +138,16 @@ fn foreign_guard_and_default_leave_their_successful_alternatives_open() -> eyre:
         "additionalProperties": false,
         "allOf": [
             {
-                "if": {"allOf": [&version_truthy, &enabled]},
-                "then": version_requirement(&json!({"type": "string"})),
-            },
-            {
-                "if": {"anyOf": [
-                    {"allOf": [{"not": type_check}, &version_truthy, &matches, &enabled]},
-                    {"allOf": [{"not": &matches}, &version_truthy, &enabled]},
+                "if": {"allOf": [
+                    {"anyOf": [{"not": matches}, {"not": type_check}]},
+                    &version_truthy,
+                    &enabled,
                 ]},
                 "then": false,
+            },
+            {
+                "if": {"allOf": [&version_truthy, &enabled]},
+                "then": version_requirement(&json!({"type": "string"})),
             },
         ],
         "definitions": {
@@ -155,7 +156,6 @@ fn foreign_guard_and_default_leave_their_successful_alternatives_open() -> eyre:
                 "required": ["enabled"],
                 "type": "object",
             },
-            "constrains/version": required_version(&json!({"pattern": r"^v[0-9]+\.[0-9]+$", "type": "string"})),
             "constrains/version:t": required_version(&truthy_ref),
             "t": {"anyOf": [
                 {"minProperties": 1, "type": "object"},

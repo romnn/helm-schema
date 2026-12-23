@@ -143,7 +143,7 @@ fn simplify_with_base(schema: &mut Value, base: &Map<String, Value>) {
 }
 
 /// An annotation collected through a reference must not move underneath a negation.
-fn annotated_definitions(definitions: &Map<String, Value>) -> AHashSet<String> {
+pub(super) fn annotated_definitions(definitions: &Map<String, Value>) -> AHashSet<String> {
     fn inspect<'a>(
         node: &'a Value,
         def_names: &AHashSet<&'a str>,

@@ -376,3 +376,210 @@ fn an_accepting_alternative_keeps_inline_and_referenced_property_descriptions() 
         ],
     )
 }
+
+fn assert_equivalent_with_annotations(
+    before: &Value,
+    after: &Value,
+    instances: &[Value],
+) -> eyre::Result<()> {
+    let before_v = jsonschema::validator_for(before)?;
+    let after_v = jsonschema::validator_for(after)?;
+    let annotations = |validator: &jsonschema::Validator, instance: &Value| {
+        let mut values = validator
+            .evaluate(instance)
+            .iter_annotations()
+            // Draft-07 metadata annotations are JSON objects; arrays are Draft 2020-12 `properties` key lists.
+            .filter(|entry| entry.annotations.value().is_object())
+            .map(|entry| {
+                (
+                    entry.instance_location.to_string(),
+                    entry.annotations.value().to_string(),
+                )
+            })
+            .collect::<Vec<_>>();
+        values.sort();
+        values
+    };
+    for instance in instances {
+        let valid = before_v.is_valid(instance);
+        sim_assert_eq!(
+            have: after_v.is_valid(instance),
+            want: valid,
+            "validation disagreement on {instance}"
+        );
+        if valid {
+            sim_assert_eq!(
+                have: annotations(&after_v, instance),
+                want: annotations(&before_v, instance),
+                "annotation disagreement on {instance}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn pure_if_then_not_and_property_rules_merge_while_annotated_keeps_annotations() -> eyre::Result<()>
+{
+    let before = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "g1": {"properties": {"mode": {"const": "a"}}, "required": ["mode"], "type": "object"},
+            "g2": {"properties": {"flag": {"const": true}}, "required": ["flag"], "type": "object"},
+            "note": {"description": "documented rule", "type": "integer"}
+        },
+        "allOf": [
+            {
+                "if": {"$ref": "#/definitions/g1"},
+                "then": {"not": {"$ref": "#/definitions/g2"}}
+            },
+            {
+                "if": {"allOf": [
+                    {"$ref": "#/definitions/g1"},
+                    {"not": {"properties": {"sub": {"properties": {"port": {"type": "null"}}}}}}
+                ]},
+                "then": {"properties": {"sub": {"properties": {"port": {"type": "integer"}}}}}
+            },
+            {
+                "if": {"allOf": [
+                    {"$ref": "#/definitions/g2"},
+                    {"properties": {"sub": {"properties": {"host": {"minLength": 1}}}}, "required": ["sub"]}
+                ]},
+                "then": {"properties": {"sub": {"properties": {"host": {"type": "string"}}}}}
+            },
+            {
+                "if": {"$ref": "#/definitions/g1"},
+                "then": {"properties": {"documented": {"$ref": "#/definitions/note"}}}
+            }
+        ]
+    });
+    let mut after = before.clone();
+    let mut anonymous = BTreeMap::from([("g1".into(), Vec::new()), ("g2".into(), Vec::new())]);
+    compact(&mut after, &mut anonymous);
+    assert!(after.to_string().len() < before.to_string().len());
+    assert_equivalent_with_annotations(
+        &before,
+        &after,
+        &[
+            json!({}),
+            json!(null),
+            json!(7),
+            json!({"mode": "a", "flag": true}),
+            json!({"mode": "a", "flag": false, "sub": {"port": 80}, "documented": 3}),
+            json!({"mode": "a", "flag": false, "sub": {"port": null}}),
+            json!({"mode": "a", "flag": false, "sub": {"port": "bad"}}),
+            json!({"mode": "b", "flag": true, "sub": {"host": "ok"}}),
+            json!({"mode": "b", "flag": true, "sub": {"host": ""}}),
+            json!({"mode": "b", "flag": true, "sub": {"host": 42}}),
+            json!({"mode": "b", "flag": true}),
+            json!({"mode": "a", "documented": "bad"}),
+        ],
+    )
+}
+
+#[test]
+fn nested_swapped_if_and_common_branch_arms_factor_exactly() -> eyre::Result<()> {
+    let before = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "a": {"properties": {"a": {"const": 1}}, "required": ["a"], "type": "object"},
+            "b": {"properties": {"b": {"const": 1}}, "required": ["b"], "type": "object"},
+            "x": {"properties": {"x": {"type": "integer"}}, "required": ["x"], "type": "object"},
+            "y": {"properties": {"y": {"type": "string"}}, "required": ["y"], "type": "object"},
+            "z": {"properties": {"z": {"type": "boolean"}}, "required": ["z"], "type": "object"},
+            "swapped_then": {
+                "if": {"$ref": "#/definitions/a"},
+                "then": {
+                    "if": {"$ref": "#/definitions/b"},
+                    "then": {"$ref": "#/definitions/z"},
+                    "else": {"$ref": "#/definitions/y"}
+                },
+                "else": {"$ref": "#/definitions/z"}
+            },
+            "swapped_else": {
+                "if": {"$ref": "#/definitions/a"},
+                "then": {"$ref": "#/definitions/z"},
+                "else": {
+                    "if": {"$ref": "#/definitions/b"},
+                    "then": {"$ref": "#/definitions/y"},
+                    "else": {"$ref": "#/definitions/z"}
+                }
+            },
+            "common_all": {
+                "if": {"$ref": "#/definitions/a"},
+                "then": {"allOf": [{"$ref": "#/definitions/x"}, {"$ref": "#/definitions/y"}]},
+                "else": {"allOf": [{"$ref": "#/definitions/x"}, {"$ref": "#/definitions/z"}]}
+            },
+            "common_any": {
+                "if": {"$ref": "#/definitions/b"},
+                "then": {"anyOf": [{"$ref": "#/definitions/x"}, {"$ref": "#/definitions/y"}]},
+                "else": {"anyOf": [{"$ref": "#/definitions/x"}, {"$ref": "#/definitions/z"}]}
+            }
+        },
+        "allOf": [
+            {"$ref": "#/definitions/swapped_then"},
+            {"$ref": "#/definitions/swapped_else"},
+            {"$ref": "#/definitions/common_all"},
+            {"$ref": "#/definitions/common_any"}
+        ]
+    });
+    let mut after = before.clone();
+    let mut anonymous = BTreeMap::from([
+        ("a".into(), Vec::new()),
+        ("b".into(), Vec::new()),
+        ("x".into(), Vec::new()),
+        ("y".into(), Vec::new()),
+        ("z".into(), Vec::new()),
+        ("swapped_then".into(), Vec::new()),
+        ("swapped_else".into(), Vec::new()),
+        ("common_all".into(), Vec::new()),
+        ("common_any".into(), Vec::new()),
+    ]);
+    compact(&mut after, &mut anonymous);
+    assert!(after.to_string().len() < before.to_string().len());
+    let mut instances = vec![json!(null), json!(0), json!([])];
+    for a in [0, 1] {
+        for b in [0, 1] {
+            for x in [json!(1), json!("no")] {
+                for y in [json!("s"), json!(0)] {
+                    for z in [json!(true), json!(0)] {
+                        instances.push(json!({"a": a, "b": b, "x": x, "y": y, "z": z}));
+                    }
+                }
+            }
+        }
+    }
+    assert_equivalent_with_annotations(&before, &after, &instances)
+}
+
+#[test]
+fn pure_ref_beside_false_in_all_of_collapses_while_annotated_ref_is_preserved() -> eyre::Result<()>
+{
+    let before = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "pure": {"type": "string"},
+            "annotated": {"description": "kept", "type": "string"}
+        },
+        "properties": {
+            "drop_pure": {"allOf": [{"$ref": "#/definitions/pure"}, false]},
+            "keep_ann": {"allOf": [{"$ref": "#/definitions/annotated"}, false]}
+        }
+    });
+    let mut after = before.clone();
+    super::simplify_document(&mut after, &BTreeSet::new(), false);
+    sim_assert_eq!(have: &after["properties"]["drop_pure"], want: &json!(false));
+    sim_assert_eq!(
+        have: &after["properties"]["keep_ann"],
+        want: &json!({"allOf": [{"$ref": "#/definitions/annotated"}, false]})
+    );
+    assert_equivalent_with_annotations(
+        &before,
+        &after,
+        &[
+            json!({}),
+            json!({"drop_pure": "x"}),
+            json!({"keep_ann": "x"}),
+        ],
+    )
+}

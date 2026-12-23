@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hash, Hasher};
 use std::ops::Not;
 
+use ahash::AHashSet;
 use serde_json::Value;
 
 use crate::FastStrMap;
@@ -349,6 +350,109 @@ impl Predicates {
     pub(super) fn select(&mut self, guard: Predicate, yes: Predicate, no: Predicate) -> Predicate {
         self.try_select(guard, yes, no, &mut 100)
             .unwrap_or_else(|| self.variable())
+    }
+
+    pub(super) fn try_and(
+        &mut self,
+        left: Predicate,
+        right: Predicate,
+        budget: usize,
+    ) -> Option<Predicate> {
+        let mut remaining = budget;
+        self.try_select(left, right, Predicate::FALSE, &mut remaining)
+    }
+
+    pub(super) fn try_or(
+        &mut self,
+        left: Predicate,
+        right: Predicate,
+        budget: usize,
+    ) -> Option<Predicate> {
+        let mut remaining = budget;
+        self.try_select(left, Predicate::TRUE, right, &mut remaining)
+    }
+
+    pub(super) fn try_ite(
+        &mut self,
+        guard: Predicate,
+        yes: Predicate,
+        no: Predicate,
+        budget: usize,
+    ) -> Option<Predicate> {
+        let mut remaining = budget;
+        self.try_select(guard, yes, no, &mut remaining)
+    }
+
+    /// Checks `premise => conclusion` (`premise && !conclusion == FALSE`) without allocating BDD
+    /// nodes or mutating the diagram tables. Reuses `proved_unsat` across calls to avoid
+    /// per-query heap allocations. Returns `None` if `budget` steps are exhausted.
+    pub(super) fn try_implies(
+        &self,
+        premise: Predicate,
+        conclusion: Predicate,
+        budget: usize,
+        proved_unsat: &mut AHashSet<u64>,
+    ) -> Option<bool> {
+        if premise == conclusion || conclusion == Predicate::TRUE || premise == Predicate::FALSE {
+            return Some(true);
+        }
+        if premise == Predicate::TRUE || conclusion == Predicate::FALSE {
+            // Reduced BDD invariant: the only unsatisfiable edge is `Predicate::FALSE`.
+            return Some(false);
+        }
+        proved_unsat.clear();
+        let mut remaining = budget;
+        self.check_unsat(premise, !conclusion, &mut remaining, proved_unsat)
+    }
+
+    fn check_unsat(
+        &self,
+        a: Predicate,
+        b: Predicate,
+        remaining: &mut usize,
+        proved_unsat: &mut AHashSet<u64>,
+    ) -> Option<bool> {
+        if a == Predicate::FALSE || b == Predicate::FALSE || a == !b {
+            return Some(true);
+        }
+        if a == Predicate::TRUE || b == Predicate::TRUE || a == b {
+            return Some(false);
+        }
+        let key = if a.0 <= b.0 {
+            pack_u32_pair(a.0, b.0)
+        } else {
+            pack_u32_pair(b.0, a.0)
+        };
+        if proved_unsat.contains(&key) {
+            return Some(true);
+        }
+        if *remaining == 0 {
+            return None;
+        }
+        *remaining -= 1;
+        let da = self.decision_raw(a);
+        let db = self.decision_raw(b);
+        let var = da.variable.min(db.variable);
+        let (at, af) = if da.variable == var {
+            let neg = a.negative();
+            (da.yes.with_sign(neg), da.no.with_sign(neg))
+        } else {
+            (a, a)
+        };
+        let (bt, bf) = if db.variable == var {
+            let neg = b.negative();
+            (db.yes.with_sign(neg), db.no.with_sign(neg))
+        } else {
+            (b, b)
+        };
+        if !self.check_unsat(at, bt, remaining, proved_unsat)? {
+            return Some(false);
+        }
+        if !self.check_unsat(af, bf, remaining, proved_unsat)? {
+            return Some(false);
+        }
+        proved_unsat.insert(key);
+        Some(true)
     }
 
     #[inline]

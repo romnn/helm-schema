@@ -13,9 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use ahash::AHashSet;
 use helm_schema_json_schema_walk::{
     DefinitionReferenceParts, DefinitionsKeyword, ReferenceSiblings, SchemaTraversalContext,
-    canonical_json_string, compact_json_byte_len, map_is_always_sorted,
-    parse_definition_reference_parts, schema_child_context_for_keyword, visit_subschemas,
-    visit_subschemas_mut,
+    canonical_json_string, map_is_always_sorted, parse_definition_reference_parts,
+    schema_child_context_for_keyword, visit_subschemas, visit_subschemas_mut,
 };
 use serde_json::{Map, Value};
 
@@ -35,8 +34,11 @@ const MAX_JSON_DEPTH: usize = 96;
 /// Maximum nested distributive factoring levels within one junction.
 const MAX_DISTRIBUTIVE_DEPTH: usize = 6;
 
-/// Estimated serialized byte cost of a single `#/definitions/<short>` `$ref` arm plus comma.
-const REF_ARM_COST: usize = 28;
+/// Estimated serialized byte cost of a single `#/d/<short>` `$ref` arm (without comma).
+const SHORT_REF_BYTES: usize = 19;
+
+/// Estimated serialized byte cost of a single `#/d/<short>` `$ref` arm plus comma.
+const REF_ARM_COST: usize = SHORT_REF_BYTES + 1;
 
 /// Definition count above which `minimize_schema` runs Draft-07 structural compaction.
 pub(crate) const COMPACT_DEFINITION_THRESHOLD: usize = 1_000;
@@ -124,6 +126,21 @@ pub(crate) fn compact_with_scope(
         &mut private,
         plain_scope,
     );
+    let taken = std::mem::replace(schema, Value::Null);
+    let (extracted, generated) =
+        extract_repeated_subschemas_with_scope(taken, plain_scope.plain_refs_only, false);
+    *schema = extracted;
+    if !generated.is_empty() {
+        for id in generated {
+            anonymous.entry(id.clone()).or_default();
+            private.insert(id);
+        }
+        dedup_private_definitions(schema, &private, false, plain_scope.canonical_refs_only);
+        if inline_unprofitable_waves(schema, &private, 2, false, plain_scope.canonical_refs_only) {
+            dedup_private_definitions(schema, &private, false, plain_scope.canonical_refs_only);
+        }
+        prune_unused_private_definitions(schema, &private, false);
+    }
 }
 
 fn share_guard_groups(
@@ -210,6 +227,7 @@ fn compact_junctions(
         scope.has_scoped,
         scope.canonical_refs_only,
     ) {
+        simplify_document(schema, suffix_referenced, scope.has_scoped);
         dedup_private_definitions(schema, private, scope.has_scoped, scope.canonical_refs_only);
     }
 
@@ -511,17 +529,28 @@ fn simplify_document(schema: &mut Value, pinned: &BTreeSet<String>, has_scoped: 
         changed = true;
     }
     let definitions = root.remove("definitions");
+    let pure_defs: AHashSet<String> = definitions
+        .as_ref()
+        .and_then(Value::as_object)
+        .map(|defs| {
+            let annotated = paths::annotated_definitions(defs);
+            defs.keys()
+                .filter(|name| !annotated.contains(name.as_str()))
+                .cloned()
+                .collect()
+        })
+        .unwrap_or_default();
     visit_subschemas_mut(schema, ReferenceSiblings::Visit, &mut |child| {
         if !has_scoped || !has_reference_scope(child) {
-            changed |= simplify_node(child, false, 2, has_scoped);
+            changed |= simplify_node(child, false, 2, has_scoped, &pure_defs);
         }
     });
-    changed |= simplify_root_junctions(schema);
+    changed |= simplify_root_junctions(schema, &pure_defs);
     if let Some(mut definitions) = definitions {
         if let Some(defs) = definitions.as_object_mut() {
             for (name, body) in defs.iter_mut() {
                 if !pinned.contains(name) && (!has_scoped || !has_reference_scope(body)) {
-                    changed |= simplify_node(body, false, 2, has_scoped);
+                    changed |= simplify_node(body, false, 2, has_scoped, &pure_defs);
                 }
             }
         }
@@ -532,7 +561,7 @@ fn simplify_document(schema: &mut Value, pinned: &BTreeSet<String>, has_scoped: 
     changed
 }
 
-fn simplify_root_junctions(schema: &mut Value) -> bool {
+fn simplify_root_junctions(schema: &mut Value, pure_defs: &AHashSet<String>) -> bool {
     let Some(object) = schema.as_object_mut() else {
         return false;
     };
@@ -540,7 +569,8 @@ fn simplify_root_junctions(schema: &mut Value) -> bool {
     for (kw, other) in [("allOf", "anyOf"), ("anyOf", "allOf")] {
         if let Some(Value::Array(items)) = object.get_mut(kw) {
             let before_len = items.len();
-            let (outcome, mutated) = simplify_junction_outcome(std::mem::take(items), kw, other, 2);
+            let (outcome, mutated) =
+                simplify_junction_outcome(std::mem::take(items), kw, other, 2, pure_defs);
             match outcome {
                 JunctionOutcome::Arms(arms) => {
                     changed |= mutated || arms.len() != before_len;
@@ -558,7 +588,12 @@ fn simplify_root_junctions(schema: &mut Value) -> bool {
 
 /// Simplifies a single-key schema object when its sole keyword has a direct handler.
 /// Returns `Some(changed)` when handled, or `None` to fall back to the general path.
-fn simplify_single_key_node(node: &mut Value, depth: usize, has_scoped: bool) -> Option<bool> {
+fn simplify_single_key_node(
+    node: &mut Value,
+    depth: usize,
+    has_scoped: bool,
+    pure_defs: &AHashSet<String>,
+) -> Option<bool> {
     let object = node.as_object_mut()?;
     if object.len() != 1 {
         return None;
@@ -573,7 +608,7 @@ fn simplify_single_key_node(node: &mut Value, depth: usize, has_scoped: bool) ->
         "not" => {
             let mut changed = false;
             if value.is_object() || value.is_boolean() {
-                changed |= simplify_node(value, false, child_depth, has_scoped);
+                changed |= simplify_node(value, false, child_depth, has_scoped, pure_defs);
             }
             if simplify_not_shallow(node) {
                 return Some(true);
@@ -585,11 +620,11 @@ fn simplify_single_key_node(node: &mut Value, depth: usize, has_scoped: bool) ->
             if let Value::Array(items) = value {
                 for item in items {
                     if item.is_object() || item.is_boolean() {
-                        changed |= simplify_node(item, false, child_depth, has_scoped);
+                        changed |= simplify_node(item, false, child_depth, has_scoped, pure_defs);
                     }
                 }
             }
-            changed |= simplify_junctions_shallow(node, depth);
+            changed |= simplify_junctions_shallow(node, depth, pure_defs);
             Some(changed)
         }
         "properties" => {
@@ -597,7 +632,7 @@ fn simplify_single_key_node(node: &mut Value, depth: usize, has_scoped: bool) ->
             if let Value::Object(props) = value {
                 for child in props.values_mut() {
                     if child.is_object() || child.is_boolean() {
-                        changed |= simplify_node(child, false, child_depth, has_scoped);
+                        changed |= simplify_node(child, false, child_depth, has_scoped, pure_defs);
                     }
                 }
             }
@@ -609,12 +644,13 @@ fn simplify_single_key_node(node: &mut Value, depth: usize, has_scoped: bool) ->
                 Value::Array(items) => {
                     for item in items {
                         if item.is_object() || item.is_boolean() {
-                            changed |= simplify_node(item, false, child_depth, has_scoped);
+                            changed |=
+                                simplify_node(item, false, child_depth, has_scoped, pure_defs);
                         }
                     }
                 }
                 _ if value.is_object() || value.is_boolean() => {
-                    changed |= simplify_node(value, false, child_depth, has_scoped);
+                    changed |= simplify_node(value, false, child_depth, has_scoped, pure_defs);
                 }
                 _ => {}
             }
@@ -626,7 +662,13 @@ fn simplify_single_key_node(node: &mut Value, depth: usize, has_scoped: bool) ->
                 return Some(true);
             }
             if value.is_object() || value.is_boolean() {
-                return Some(simplify_node(value, false, child_depth, has_scoped));
+                return Some(simplify_node(
+                    value,
+                    false,
+                    child_depth,
+                    has_scoped,
+                    pure_defs,
+                ));
             }
             Some(false)
         }
@@ -639,6 +681,7 @@ fn simplify_child_schema_value(
     value: &mut Value,
     child_depth: usize,
     has_scoped: bool,
+    pure_defs: &AHashSet<String>,
 ) -> bool {
     let mut changed = false;
     match schema_child_context_for_keyword(key) {
@@ -646,12 +689,12 @@ fn simplify_child_schema_value(
             Value::Array(items) => {
                 for item in items {
                     if item.is_object() || item.is_boolean() {
-                        changed |= simplify_node(item, false, child_depth, has_scoped);
+                        changed |= simplify_node(item, false, child_depth, has_scoped, pure_defs);
                     }
                 }
             }
             _ if value.is_object() || value.is_boolean() => {
-                changed |= simplify_node(value, false, child_depth, has_scoped);
+                changed |= simplify_node(value, false, child_depth, has_scoped, pure_defs);
             }
             _ => {}
         },
@@ -659,7 +702,7 @@ fn simplify_child_schema_value(
             if let Value::Array(items) = value {
                 for item in items {
                     if item.is_object() || item.is_boolean() {
-                        changed |= simplify_node(item, false, child_depth, has_scoped);
+                        changed |= simplify_node(item, false, child_depth, has_scoped, pure_defs);
                     }
                 }
             }
@@ -668,7 +711,7 @@ fn simplify_child_schema_value(
             if let Value::Object(map) = value {
                 for child in map.values_mut() {
                     if child.is_object() || child.is_boolean() {
-                        changed |= simplify_node(child, false, child_depth, has_scoped);
+                        changed |= simplify_node(child, false, child_depth, has_scoped, pure_defs);
                     }
                 }
             }
@@ -678,11 +721,17 @@ fn simplify_child_schema_value(
     changed
 }
 
-fn simplify_node(node: &mut Value, is_root: bool, depth: usize, has_scoped: bool) -> bool {
+fn simplify_node(
+    node: &mut Value,
+    is_root: bool,
+    depth: usize,
+    has_scoped: bool,
+    pure_defs: &AHashSet<String>,
+) -> bool {
     if !is_root && has_scoped && has_reference_scope(node) {
         return false;
     }
-    if let Some(changed) = simplify_single_key_node(node, depth, has_scoped) {
+    if let Some(changed) = simplify_single_key_node(node, depth, has_scoped, pure_defs) {
         return changed;
     }
     let Some(object) = node.as_object_mut() else {
@@ -708,13 +757,13 @@ fn simplify_node(node: &mut Value, is_root: bool, depth: usize, has_scoped: bool
                 if is_true_schema(value) {
                     has_true_additional_props = true;
                 } else if value.is_object() || value.is_boolean() {
-                    changed |= simplify_node(value, false, child_depth, has_scoped);
+                    changed |= simplify_node(value, false, child_depth, has_scoped, pure_defs);
                 }
             }
             "if" => {
                 has_if = true;
                 if value.is_object() || value.is_boolean() {
-                    changed |= simplify_node(value, false, child_depth, has_scoped);
+                    changed |= simplify_node(value, false, child_depth, has_scoped, pure_defs);
                 }
             }
             "allOf" | "anyOf" => {
@@ -722,13 +771,15 @@ fn simplify_node(node: &mut Value, is_root: bool, depth: usize, has_scoped: bool
                     has_junction = true;
                     for item in items {
                         if item.is_object() || item.is_boolean() {
-                            changed |= simplify_node(item, false, child_depth, has_scoped);
+                            changed |=
+                                simplify_node(item, false, child_depth, has_scoped, pure_defs);
                         }
                     }
                 }
             }
             _ => {
-                changed |= simplify_child_schema_value(key_str, value, child_depth, has_scoped);
+                changed |=
+                    simplify_child_schema_value(key_str, value, child_depth, has_scoped, pure_defs);
             }
         }
     }
@@ -747,19 +798,19 @@ fn simplify_node(node: &mut Value, is_root: bool, depth: usize, has_scoped: bool
 
     // Pure `if`/`then`/`else` algebraic rewrites (loop shallowly without re-walking children).
     if has_if {
-        while let Some(rewritten) = simplify_if_then_else(node) {
+        while let Some(rewritten) = simplify_if_then_else(node, pure_defs) {
             *node = rewritten;
             changed = true;
             simplify_not_shallow(node);
             if let Some(cond) = node.get_mut("if") {
-                simplify_junctions_shallow(cond, depth.saturating_add(2));
+                simplify_junctions_shallow(cond, depth.saturating_add(2), pure_defs);
             }
-            simplify_junctions_shallow(node, depth);
+            simplify_junctions_shallow(node, depth, pure_defs);
         }
     }
 
     if has_junction {
-        changed |= simplify_junctions_shallow(node, depth);
+        changed |= simplify_junctions_shallow(node, depth, pure_defs);
     }
     changed
 }
@@ -788,7 +839,11 @@ fn simplify_not_shallow(node: &mut Value) -> bool {
     false
 }
 
-fn simplify_junctions_shallow(node: &mut Value, depth: usize) -> bool {
+fn simplify_junctions_shallow(
+    node: &mut Value,
+    depth: usize,
+    pure_defs: &AHashSet<String>,
+) -> bool {
     let mut changed = false;
     for (kw, other) in [("allOf", "anyOf"), ("anyOf", "allOf")] {
         let has_kw = node
@@ -807,7 +862,7 @@ fn simplify_junctions_shallow(node: &mut Value, depth: usize) -> bool {
             .unwrap_or_default();
         let before_len = original.len();
         let (outcome, mutated) =
-            simplify_junction_outcome(original, kw, other, depth.saturating_add(2));
+            simplify_junction_outcome(original, kw, other, depth.saturating_add(2), pure_defs);
         match outcome {
             JunctionOutcome::Const(constant) => {
                 if sole {
@@ -846,8 +901,14 @@ fn simplify_junctions_shallow(node: &mut Value, depth: usize) -> bool {
     changed
 }
 
-fn build_simplified_junction(items: Vec<Value>, kw: &str, other: &str, depth: usize) -> Value {
-    match simplify_junction_outcome(items, kw, other, depth.saturating_add(2)).0 {
+fn build_simplified_junction(
+    items: Vec<Value>,
+    kw: &str,
+    other: &str,
+    depth: usize,
+    pure_defs: &AHashSet<String>,
+) -> Value {
+    match simplify_junction_outcome(items, kw, other, depth.saturating_add(2), pure_defs).0 {
         JunctionOutcome::Const(constant) => constant,
         JunctionOutcome::Arms(mut arms) => {
             if arms.len() == 1 {
@@ -859,7 +920,7 @@ fn build_simplified_junction(items: Vec<Value>, kw: &str, other: &str, depth: us
     }
 }
 
-fn simplify_if_then_else(node: &Value) -> Option<Value> {
+fn simplify_if_then_else(node: &Value, pure_defs: &AHashSet<String>) -> Option<Value> {
     let object = node.as_object()?;
     if !object.contains_key("if")
         || !object
@@ -928,67 +989,210 @@ fn simplify_if_then_else(node: &Value) -> Option<Value> {
             Value::Array(vec![cond.clone(), then_val.clone()]),
         )])));
     }
+    if else_true
+        && let Some(then_obj) = then_branch.and_then(Value::as_object)
+        && then_obj.len() == 1
+        && let Some(inner_not) = then_obj.get("not")
+        && !may_annotate(cond, pure_defs)
+        && !may_annotate(inner_not, pure_defs)
+    {
+        return Some(Value::Object(Map::from_iter([(
+            "not".to_owned(),
+            Value::Object(Map::from_iter([(
+                "allOf".to_owned(),
+                Value::Array(vec![cond.clone(), inner_not.clone()]),
+            )])),
+        )])));
+    }
 
-    simplify_nested_if_then_else(cond, then_branch, else_branch)
+    simplify_nested_if_then_else(cond, then_branch, else_branch, pure_defs)
+        .or_else(|| factor_common_if_branch_arms(node, cond, then_branch, else_branch, pure_defs))
+}
+
+fn build_if_then_else(
+    cond: Value,
+    then_branch: Option<&Value>,
+    else_branch: Option<&Value>,
+) -> Value {
+    let mut rebuilt = Map::new();
+    rebuilt.insert("if".to_owned(), cond);
+    if let Some(then_val) = then_branch {
+        rebuilt.insert("then".to_owned(), then_val.clone());
+    }
+    if let Some(else_val) = else_branch {
+        rebuilt.insert("else".to_owned(), else_val.clone());
+    }
+    Value::Object(rebuilt)
 }
 
 fn simplify_nested_if_then_else(
     cond: &Value,
     then_branch: Option<&Value>,
     else_branch: Option<&Value>,
+    pure_defs: &AHashSet<String>,
 ) -> Option<Value> {
-    // `if A then (if B then T else E) else E` -> `if allOf[A, B] then T else E`.
+    // `if A then (if B then T else E) else E` -> `if allOf[A, B] then T else E`, and the swapped
+    // `if A then (if B then E else T) else E` -> `if allOf[A, not(B)] then T else E`.
     if let Some(then_obj) = then_branch.and_then(Value::as_object)
         && then_obj.contains_key("if")
         && then_obj
             .keys()
             .all(|key| matches!(key.as_str(), "if" | "then" | "else"))
-        && branches_equal(then_obj.get("else"), else_branch)
         && let Some(inner_if) = then_obj.get("if")
     {
-        let mut rebuilt = Map::new();
-        rebuilt.insert(
-            "if".to_owned(),
-            Value::Object(Map::from_iter([(
+        if branches_equal(then_obj.get("else"), else_branch) {
+            let new_cond = Value::Object(Map::from_iter([(
                 "allOf".to_owned(),
                 Value::Array(vec![cond.clone(), inner_if.clone()]),
-            )])),
-        );
-        if let Some(inner_then) = then_obj.get("then") {
-            rebuilt.insert("then".to_owned(), inner_then.clone());
+            )]));
+            return Some(build_if_then_else(
+                new_cond,
+                then_obj.get("then"),
+                else_branch,
+            ));
         }
-        if let Some(else_val) = else_branch {
-            rebuilt.insert("else".to_owned(), else_val.clone());
+        if branches_equal(then_obj.get("then"), else_branch)
+            && !may_annotate(cond, pure_defs)
+            && !may_annotate(inner_if, pure_defs)
+        {
+            let new_cond = Value::Object(Map::from_iter([(
+                "allOf".to_owned(),
+                Value::Array(vec![
+                    cond.clone(),
+                    Value::Object(Map::from_iter([("not".to_owned(), inner_if.clone())])),
+                ]),
+            )]));
+            return Some(build_if_then_else(
+                new_cond,
+                then_obj.get("else"),
+                else_branch,
+            ));
         }
-        return Some(Value::Object(rebuilt));
     }
 
-    // `if A then T else (if B then T else E)` -> `if anyOf[A, B] then T else E`.
+    // `if A then T else (if B then T else E)` -> `if anyOf[A, B] then T else E`, and the swapped
+    // `if A then T else (if B then E else T)` -> `if allOf[not(A), B] then E else T`.
     if let Some(else_obj) = else_branch.and_then(Value::as_object)
         && else_obj.contains_key("if")
         && else_obj
             .keys()
             .all(|key| matches!(key.as_str(), "if" | "then" | "else"))
-        && branches_equal(else_obj.get("then"), then_branch)
         && let Some(inner_if) = else_obj.get("if")
     {
-        let mut rebuilt = Map::new();
-        rebuilt.insert(
-            "if".to_owned(),
-            Value::Object(Map::from_iter([(
+        if branches_equal(else_obj.get("then"), then_branch) {
+            let new_cond = Value::Object(Map::from_iter([(
                 "anyOf".to_owned(),
                 Value::Array(vec![cond.clone(), inner_if.clone()]),
-            )])),
-        );
-        if let Some(then_val) = then_branch {
-            rebuilt.insert("then".to_owned(), then_val.clone());
+            )]));
+            return Some(build_if_then_else(
+                new_cond,
+                then_branch,
+                else_obj.get("else"),
+            ));
         }
-        if let Some(inner_else) = else_obj.get("else") {
-            rebuilt.insert("else".to_owned(), inner_else.clone());
+        if branches_equal(else_obj.get("else"), then_branch)
+            && !may_annotate(cond, pure_defs)
+            && !may_annotate(inner_if, pure_defs)
+        {
+            let new_cond = Value::Object(Map::from_iter([(
+                "allOf".to_owned(),
+                Value::Array(vec![
+                    Value::Object(Map::from_iter([("not".to_owned(), cond.clone())])),
+                    inner_if.clone(),
+                ]),
+            )]));
+            return Some(build_if_then_else(
+                new_cond,
+                else_obj.get("then"),
+                then_branch,
+            ));
         }
-        return Some(Value::Object(rebuilt));
     }
 
+    None
+}
+
+fn if_branch_arms<'a>(branch: &'a Value, kw: &str) -> &'a [Value] {
+    if let Some(obj) = branch.as_object()
+        && obj.len() == 1
+        && let Some(Value::Array(items)) = obj.get(kw)
+        && !items.is_empty()
+    {
+        items.as_slice()
+    } else {
+        std::slice::from_ref(branch)
+    }
+}
+
+/// Factors common `allOf` or `anyOf` arms out of a pure `if`/`then`/`else` decision:
+/// `if C then allOf[X, A] else allOf[X, B]` -> `allOf[X, if C then A else B]`, and the `anyOf`
+/// dual.
+fn factor_common_if_branch_arms(
+    node: &Value,
+    cond: &Value,
+    then_branch: Option<&Value>,
+    else_branch: Option<&Value>,
+    pure_defs: &AHashSet<String>,
+) -> Option<Value> {
+    let (Some(then_val), Some(else_val)) = (then_branch, else_branch) else {
+        return None;
+    };
+    if may_annotate(node, pure_defs) {
+        return None;
+    }
+    for kw in ["allOf", "anyOf"] {
+        let t_arms = if_branch_arms(then_val, kw);
+        let e_arms = if_branch_arms(else_val, kw);
+        if t_arms.len() == 1 && e_arms.len() == 1 {
+            continue;
+        }
+        let mut common: Vec<Value> = Vec::new();
+        let mut t_rem: Vec<Value> = Vec::new();
+        for t in t_arms {
+            if e_arms.iter().any(|e| exact_value_eq(t, e)) {
+                if !common.iter().any(|c| exact_value_eq(c, t)) {
+                    common.push(t.clone());
+                }
+            } else {
+                t_rem.push(t.clone());
+            }
+        }
+        if common.is_empty() {
+            continue;
+        }
+        let e_rem: Vec<Value> = e_arms
+            .iter()
+            .filter(|e| !common.iter().any(|c| exact_value_eq(c, e)))
+            .cloned()
+            .collect();
+        let identity = if kw == "allOf" {
+            Value::Object(Map::new())
+        } else {
+            Value::Bool(false)
+        };
+        let pack = |mut rem: Vec<Value>| -> Value {
+            if rem.is_empty() {
+                identity.clone()
+            } else if rem.len() == 1 {
+                rem.pop().unwrap_or_else(|| identity.clone())
+            } else {
+                Value::Object(Map::from_iter([(kw.to_owned(), Value::Array(rem))]))
+            }
+        };
+        let mut inner_if = Value::Object(Map::from_iter([
+            ("if".to_owned(), cond.clone()),
+            ("then".to_owned(), pack(t_rem)),
+            ("else".to_owned(), pack(e_rem)),
+        ]));
+        if let Some(rewritten) = simplify_if_then_else(&inner_if, pure_defs) {
+            inner_if = rewritten;
+        }
+        common.push(inner_if);
+        return Some(Value::Object(Map::from_iter([(
+            kw.to_owned(),
+            Value::Array(common),
+        )])));
+    }
     None
 }
 
@@ -1005,21 +1209,31 @@ enum JunctionOutcome {
     Arms(Vec<Value>),
 }
 
-fn may_annotate(schema: &Value) -> bool {
+fn may_annotate(schema: &Value, pure_defs: &AHashSet<String>) -> bool {
     let Some(object) = schema.as_object() else {
         return false;
     };
+    if object.len() == 1
+        && object.contains_key("$ref")
+        && let Some(name) = pure_def_ref_borrowed(schema)
+    {
+        return !pure_defs.contains(name.as_ref());
+    }
     if object.contains_key("$ref") || !crate::assertion_keywords(object) {
         return true;
     }
     let mut annotated = false;
     visit_subschemas(schema, ReferenceSiblings::Skip, &mut |child| {
-        annotated = annotated || may_annotate(child);
+        annotated = annotated || may_annotate(child, pure_defs);
     });
     annotated
 }
 
-fn dedup_junction_arms(items: Vec<Value>, kw: &str) -> (JunctionOutcome, bool) {
+fn dedup_junction_arms(
+    items: Vec<Value>,
+    kw: &str,
+    pure_defs: &AHashSet<String>,
+) -> (JunctionOutcome, bool) {
     let all = kw == "allOf";
     let absorbing = if all { is_false_schema } else { is_true_schema };
     if items.iter().any(absorbing) {
@@ -1029,7 +1243,10 @@ fn dedup_junction_arms(items: Vec<Value>, kw: &str) -> (JunctionOutcome, bool) {
         } else {
             Value::Object(Map::new())
         };
-        let mut annotated: Vec<_> = items.into_iter().filter(may_annotate).collect();
+        let mut annotated: Vec<_> = items
+            .into_iter()
+            .filter(|item| may_annotate(item, pure_defs))
+            .collect();
         if annotated.is_empty() {
             return (JunctionOutcome::Const(constant), true);
         }
@@ -1099,7 +1316,13 @@ fn dedup_junction_arms(items: Vec<Value>, kw: &str) -> (JunctionOutcome, bool) {
     (JunctionOutcome::Arms(uniq), mutated)
 }
 
-fn fold_negated_arms(arms: Vec<Value>, kw: &str, other: &str, depth: usize) -> (Vec<Value>, bool) {
+fn fold_negated_arms(
+    arms: Vec<Value>,
+    kw: &str,
+    other: &str,
+    depth: usize,
+    pure_defs: &AHashSet<String>,
+) -> (Vec<Value>, bool) {
     let not_count = arms
         .iter()
         .filter(|item| {
@@ -1125,7 +1348,7 @@ fn fold_negated_arms(arms: Vec<Value>, kw: &str, other: &str, depth: usize) -> (
             rest.push(item);
         }
     }
-    let inner = build_simplified_junction(nots, other, kw, depth.saturating_add(1));
+    let inner = build_simplified_junction(nots, other, kw, depth.saturating_add(1), pure_defs);
     let mut combined = Value::Object(Map::from_iter([("not".to_owned(), inner)]));
     simplify_not_shallow(&mut combined);
     rest.push(combined);
@@ -1137,6 +1360,7 @@ fn simplify_junction_outcome(
     kw: &str,
     other: &str,
     depth: usize,
+    pure_defs: &AHashSet<String>,
 ) -> (JunctionOutcome, bool) {
     let mut mutated = false;
     let mut flat = Vec::with_capacity(items.len());
@@ -1152,26 +1376,27 @@ fn simplify_junction_outcome(
         }
     }
 
-    let (mut uniq, dedup_changed) = match dedup_junction_arms(flat, kw) {
+    let (mut uniq, dedup_changed) = match dedup_junction_arms(flat, kw, pure_defs) {
         (JunctionOutcome::Const(constant), _) => return (JunctionOutcome::Const(constant), true),
         (JunctionOutcome::Arms(arms), changed) => (arms, changed),
     };
     mutated |= dedup_changed;
 
-    let (folded, not_changed) = fold_negated_arms(uniq, kw, other, depth);
-    uniq = folded;
-    mutated |= not_changed;
-
     let len_before = uniq.len();
     if kw == "anyOf" {
-        uniq = factor_single_property_wrappers_in_any_of(uniq, depth);
+        uniq = factor_single_property_wrappers_in_any_of(uniq, depth, pure_defs);
     } else {
-        uniq = merge_object_wrappers_in_all_of(uniq, depth);
-        uniq = merge_if_then_in_all_of(uniq, depth);
+        uniq = merge_object_wrappers_in_all_of(uniq, depth, pure_defs);
+        uniq = merge_if_then_in_all_of(uniq, depth, pure_defs);
+        uniq = merge_req_and_not_prop_in_all_of(uniq, pure_defs);
     }
     if uniq.len() != len_before {
         mutated = true;
     }
+
+    let (folded, not_changed) = fold_negated_arms(uniq, kw, other, depth, pure_defs);
+    uniq = folded;
+    mutated |= not_changed;
 
     if uniq.len() >= 2 {
         let before_dist = uniq.len();
@@ -1185,7 +1410,7 @@ fn simplify_junction_outcome(
         return (JunctionOutcome::Arms(uniq), false);
     }
 
-    let (outcome, _) = dedup_junction_arms(uniq, kw);
+    let (outcome, _) = dedup_junction_arms(uniq, kw, pure_defs);
     (outcome, true)
 }
 
@@ -1210,7 +1435,11 @@ fn is_single_property_wrapper(arm: &Value) -> bool {
         })
 }
 
-fn factor_single_property_wrappers_in_any_of(arms: Vec<Value>, depth: usize) -> Vec<Value> {
+fn factor_single_property_wrappers_in_any_of(
+    arms: Vec<Value>,
+    depth: usize,
+    pure_defs: &AHashSet<String>,
+) -> Vec<Value> {
     type Sig = (Option<String>, Vec<String>, String);
     if !arms.iter().any(is_single_property_wrapper) {
         return arms;
@@ -1252,7 +1481,7 @@ fn factor_single_property_wrappers_in_any_of(arms: Vec<Value>, depth: usize) -> 
         let inner = if values.len() == 1 {
             values.pop().unwrap_or_else(|| Value::Object(Map::new()))
         } else {
-            build_simplified_junction(values, "anyOf", "allOf", depth.saturating_add(2))
+            build_simplified_junction(values, "anyOf", "allOf", depth.saturating_add(2), pure_defs)
         };
         let mut wrapper = Map::new();
         wrapper.insert(
@@ -1292,7 +1521,11 @@ fn is_pure_object_wrapper(arm: &Value) -> bool {
         })
 }
 
-fn merge_object_wrappers_in_all_of(arms: Vec<Value>, depth: usize) -> Vec<Value> {
+fn merge_object_wrappers_in_all_of(
+    arms: Vec<Value>,
+    depth: usize,
+    pure_defs: &AHashSet<String>,
+) -> Vec<Value> {
     if !arms.iter().any(is_pure_object_wrapper) {
         return arms;
     }
@@ -1341,7 +1574,13 @@ fn merge_object_wrappers_in_all_of(arms: Vec<Value>, depth: usize) -> Vec<Value>
                 let value = if values.len() == 1 {
                     values.pop().unwrap_or_else(|| Value::Object(Map::new()))
                 } else {
-                    build_simplified_junction(values, "allOf", "anyOf", depth.saturating_add(2))
+                    build_simplified_junction(
+                        values,
+                        "allOf",
+                        "anyOf",
+                        depth.saturating_add(2),
+                        pure_defs,
+                    )
                 };
                 props_map.insert(key, value);
             }
@@ -1367,7 +1606,11 @@ fn is_pure_if_then(arm: &Value) -> bool {
     })
 }
 
-fn merge_if_then_in_all_of(arms: Vec<Value>, depth: usize) -> Vec<Value> {
+fn merge_if_then_in_all_of(
+    arms: Vec<Value>,
+    depth: usize,
+    pure_defs: &AHashSet<String>,
+) -> Vec<Value> {
     if !arms.iter().any(is_pure_if_then) {
         return arms;
     }
@@ -1402,7 +1645,7 @@ fn merge_if_then_in_all_of(arms: Vec<Value>, depth: usize) -> Vec<Value> {
         let then_val = if thens.len() == 1 {
             thens.pop().unwrap_or_else(|| Value::Object(Map::new()))
         } else {
-            build_simplified_junction(thens, "allOf", "anyOf", depth.saturating_add(2))
+            build_simplified_junction(thens, "allOf", "anyOf", depth.saturating_add(2), pure_defs)
         };
         let key = canonical_json_string(&then_val);
         by_then
@@ -1416,20 +1659,118 @@ fn merge_if_then_in_all_of(arms: Vec<Value>, depth: usize) -> Vec<Value> {
         let cond = if conds.len() == 1 {
             conds.pop().unwrap_or_else(|| Value::Object(Map::new()))
         } else {
-            build_simplified_junction(conds, "anyOf", "allOf", depth.saturating_add(2))
+            build_simplified_junction(conds, "anyOf", "allOf", depth.saturating_add(2), pure_defs)
         };
         let mut clause = Value::Object(Map::from_iter([
             ("if".to_owned(), cond),
             ("then".to_owned(), then_val),
         ]));
-        if let Some(rewritten) = simplify_if_then_else(&clause) {
+        if let Some(rewritten) = simplify_if_then_else(&clause, pure_defs) {
             clause = rewritten;
             simplify_not_shallow(&mut clause);
-            simplify_junctions_shallow(&mut clause, depth);
+            simplify_junctions_shallow(&mut clause, depth, pure_defs);
+        } else if let Value::Object(ref obj) = clause
+            && obj.len() == 2
+            && let (Some(c), Some(t)) = (obj.get("if"), obj.get("then"))
+            && !may_annotate(c, pure_defs)
+            && !may_annotate(t, pure_defs)
+            && (c
+                .as_object()
+                .is_some_and(|o| o.len() == 1 && o.contains_key("allOf"))
+                || t.as_object()
+                    .is_some_and(|o| o.len() == 1 && o.contains_key("properties")))
+        {
+            // Fold pure `if C then T` into `not(allOf[C, not(T)])` so sibling negated rules in
+            // this `allOf` merge into one `not(anyOf[...])` for distributive factoring and
+            // nested property-path collapsing.
+            let mut neg_t = Value::Object(Map::from_iter([("not".to_owned(), t.clone())]));
+            simplify_not_shallow(&mut neg_t);
+            let inner = build_simplified_junction(
+                vec![c.clone(), neg_t],
+                "allOf",
+                "anyOf",
+                depth.saturating_add(1),
+                pure_defs,
+            );
+            clause = Value::Object(Map::from_iter([("not".to_owned(), inner)]));
+            simplify_not_shallow(&mut clause);
         }
         others.push(clause);
     }
     others
+}
+
+/// Merges `allOf` pairs of `{properties:{k:A}, required:[k]}` (optionally with `type:"object"`)
+/// and `{not:{properties:{k:B}}}` into `{not:{properties:{k:anyOf([not(A), B])}}}` when `A` is a
+/// pure assertion. On non-objects and objects missing `k`, both sides are false; on objects with
+/// `k: v`, `A(v) && !B(v) == !(!A(v) || B(v))`.
+fn merge_req_and_not_prop_in_all_of(arms: Vec<Value>, pure_defs: &AHashSet<String>) -> Vec<Value> {
+    fn not_prop_key(arm: &Value) -> Option<&str> {
+        let inner = arm
+            .as_object()
+            .filter(|o| o.len() == 1)?
+            .get("not")?
+            .as_object()
+            .filter(|o| o.len() == 1)?;
+        let props = inner.get("properties")?.as_object()?;
+        (props.len() == 1)
+            .then(|| props.keys().next().map(String::as_str))
+            .flatten()
+    }
+    fn req_prop_key<'a>(arm: &'a Value, pure_defs: &AHashSet<String>) -> Option<&'a str> {
+        let obj = arm.as_object()?;
+        if !obj
+            .keys()
+            .all(|k| matches!(k.as_str(), "type" | "required" | "properties"))
+            || obj
+                .get("type")
+                .is_some_and(|v| v.as_str() != Some("object"))
+        {
+            return None;
+        }
+        let props = obj.get("properties")?.as_object()?;
+        let req = obj.get("required")?.as_array()?;
+        if props.len() != 1 || req.len() != 1 {
+            return None;
+        }
+        let key = props.keys().next()?.as_str();
+        (req.first().and_then(Value::as_str) == Some(key) && !may_annotate(arm, pure_defs))
+            .then_some(key)
+    }
+    let mut has_not_key: AHashSet<String> = AHashSet::new();
+    for arm in &arms {
+        if let Some(k) = not_prop_key(arm) {
+            has_not_key.insert(k.to_owned());
+        }
+    }
+    if has_not_key.is_empty() {
+        return arms;
+    }
+    let mut out = Vec::with_capacity(arms.len());
+    for mut arm in arms {
+        if let Some(key) = req_prop_key(&arm, pure_defs).map(ToOwned::to_owned)
+            && has_not_key.contains(&key)
+            && let Value::Object(ref mut obj) = arm
+            && let Some(Value::Object(mut props)) = obj.remove("properties")
+            && let Some(val) = props.remove(&key)
+        {
+            let mut neg_val = Value::Object(Map::from_iter([("not".to_owned(), val)]));
+            simplify_not_shallow(&mut neg_val);
+            let mut new_props = Map::new();
+            new_props.insert(key, neg_val);
+            let wrapped = Value::Object(Map::from_iter([(
+                "not".to_owned(),
+                Value::Object(Map::from_iter([(
+                    "properties".to_owned(),
+                    Value::Object(new_props),
+                )])),
+            )]));
+            out.push(wrapped);
+        } else {
+            out.push(arm);
+        }
+    }
+    out
 }
 
 #[derive(Default)]
@@ -1493,7 +1834,7 @@ impl<'a> FactorPartTable<'a> {
             return Some(cached);
         }
         let value = *self.values.get(index)?;
-        let len = compact_json_byte_len(value);
+        let len = shortened_byte_len(value);
         if let Some(slot) = self.byte_lens.get_mut(index) {
             *slot = len;
         }
@@ -2702,10 +3043,14 @@ fn json_byte_len(value: &Value) -> usize {
     }
 }
 
-/// Bounded variant of [`json_byte_len`], returning `None` as soon as the running total
-/// exceeds `limit`.
-fn json_byte_len_bounded(value: &Value, limit: usize) -> Option<usize> {
+/// Allocation-free estimate of shortened compact JSON byte length (`#/d/<short>` refs),
+/// returning `None` as soon as the running total exceeds `limit`.
+fn shortened_byte_len_bounded(value: &Value, limit: usize) -> Option<usize> {
     fn accumulate(value: &Value, total: &mut usize, limit: usize) -> bool {
+        if pure_ref_str(value).is_some() {
+            *total = total.saturating_add(SHORT_REF_BYTES);
+            return *total <= limit;
+        }
         let added = match value {
             Value::Null | Value::Bool(true) => 4,
             Value::Bool(false) => 5,
@@ -2751,6 +3096,10 @@ fn json_byte_len_bounded(value: &Value, limit: usize) -> Option<usize> {
 
     let mut total = 0usize;
     accumulate(value, &mut total, limit).then_some(total)
+}
+
+fn shortened_byte_len(value: &Value) -> usize {
+    shortened_byte_len_bounded(value, usize::MAX).unwrap_or_else(|| json_byte_len(value))
 }
 
 fn inline_unprofitable_waves(
@@ -2806,12 +3155,12 @@ fn is_profitable_to_inline(body: &Value, counts: UsageCounts) -> bool {
         / ((uses - 1) as u128);
     let body_len = match usize::try_from(max_body_len) {
         Ok(limit) => {
-            let Some(len) = json_byte_len_bounded(body, limit.max(11)) else {
+            let Some(len) = shortened_byte_len_bounded(body, limit.max(11)) else {
                 return false;
             };
             len
         }
-        Err(_) => json_byte_len(body),
+        Err(_) => shortened_byte_len(body),
     };
     let def_cost = body_len + 7 + REF_ARM_COST.saturating_mul(uses);
     let spliced_cost = if same > 0 {
@@ -3161,7 +3510,7 @@ impl<'a> PairInterner<'a> {
             return Some(cached);
         }
         let value = *self.values.get(index)?;
-        let len = compact_json_byte_len(value);
+        let len = shortened_byte_len(value);
         if let Some(slot) = self.byte_lens.get_mut(index) {
             *slot = len;
         }
@@ -3209,7 +3558,7 @@ fn rank_junction_pairs(
 ) -> Vec<((u8, u32, u32), usize)> {
     let mut candidates: Vec<((u8, u32, u32), usize)> = Vec::new();
     for (packed_key, count) in pair_counts {
-        if count < 3 {
+        if count < 2 {
             continue;
         }
         let (kw_tag, raw_a, raw_b) = unpack_junction_pair_key(packed_key);
@@ -3221,7 +3570,7 @@ fn rank_junction_pairs(
         let saved = pair_bytes
             .saturating_sub(REF_ARM_COST)
             .saturating_mul(count);
-        let overhead = len_a + len_b + 22;
+        let overhead = len_a + len_b + 19;
         if saved <= overhead {
             continue;
         }
@@ -3266,7 +3615,7 @@ fn repair_junction_pairs(
     let mut existing = existing_definition_names(schema, DefinitionsKeyword::Definitions);
     let mut next_id = 1usize;
 
-    for _ in 0..3 {
+    for _ in 0..8 {
         let (chosen_all_of, chosen_any_of, new_defs) = {
             let mut interner = PairInterner::default();
             let mut pair_counts: FastIntKeyMap<u64, usize> = FastIntKeyMap::default();
@@ -3453,7 +3802,7 @@ fn count_junction_array_pairs<'a>(
     counts: &mut FastIntKeyMap<u64, usize>,
     ids: &mut Vec<u32>,
 ) {
-    if !(2..=48).contains(&items.len()) {
+    if !(2..=96).contains(&items.len()) {
         return;
     }
     ids.clear();

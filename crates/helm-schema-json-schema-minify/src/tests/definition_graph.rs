@@ -625,3 +625,210 @@ fn predicate_aliases_resolve_through_structurally_shared_definitions() -> eyre::
     }
     Ok(())
 }
+
+#[test]
+fn prune_redundant_arms_and_care_sets_simplify_pure_junctions() -> eyre::Result<()> {
+    let source = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "a": {"properties": {"a": {"const": 1}}, "required": ["a"], "type": "object"},
+            "b": {"properties": {"b": {"const": 1}}, "required": ["b"], "type": "object"},
+            "pruned": {
+                "allOf": [
+                    {"anyOf": [{"$ref": "#/definitions/a"}, {"$ref": "#/definitions/b"}]},
+                    {"$ref": "#/definitions/a"}
+                ]
+            },
+            "care_set": {
+                "anyOf": [
+                    {"$ref": "#/definitions/a"},
+                    {"allOf": [{"not": {"$ref": "#/definitions/a"}}, {"$ref": "#/definitions/b"}]}
+                ]
+            },
+            "annotated_any": {
+                "anyOf": [
+                    {"$ref": "#/definitions/a"},
+                    {"allOf": [{"$ref": "#/definitions/a"}, {"description": "kept on match"}]}
+                ]
+            }
+        },
+        "allOf": [
+            {"$ref": "#/definitions/pruned"},
+            {"$ref": "#/definitions/care_set"},
+            {"$ref": "#/definitions/annotated_any"}
+        ]
+    });
+    let mut compacted = source.clone();
+    super::compact_with_canonical_junctions(
+        &mut compacted,
+        &private(&["a", "b", "pruned", "care_set", "annotated_any"]),
+        true,
+    );
+    let before = jsonschema::validator_for(&source)?;
+    let after = jsonschema::validator_for(&compacted)?;
+    let annotations = |validator: &jsonschema::Validator, instance: &Value| {
+        let mut values = validator
+            .evaluate(instance)
+            .iter_annotations()
+            // Draft-07 metadata annotations are JSON objects; arrays are Draft 2020-12 `properties` key lists.
+            .filter(|entry| entry.annotations.value().is_object())
+            .map(|entry| {
+                (
+                    entry.instance_location.to_string(),
+                    entry.annotations.value().to_string(),
+                )
+            })
+            .collect::<Vec<_>>();
+        values.sort();
+        values
+    };
+    for instance in [
+        json!({}),
+        json!({"a": 1}),
+        json!({"b": 1}),
+        json!({"a": 1, "b": 1}),
+        json!(null),
+    ] {
+        let valid = before.is_valid(&instance);
+        sim_assert_eq!(have: after.is_valid(&instance), want: valid, "{instance}");
+        if valid {
+            sim_assert_eq!(
+                have: annotations(&after, &instance),
+                want: annotations(&before, &instance),
+                "{instance}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn root_all_of_negated_fact_beside_conditional_disjunction_keeps_constraint() -> eyre::Result<()> {
+    // Defect 2 regression (at the document root, outside any definition):
+    // `allOf[not x, anyOf[x, if c then t else e]]` must keep the `if c then t else e` arm
+    // across all 16 truth assignments to `(x, c, t, e)`.
+    let leaf = |k: &str| {
+        json!({
+            "type": "object",
+            "properties": {k: {"const": 1}},
+            "required": [k]
+        })
+    };
+    let source = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "x": leaf("x"),
+            "c": leaf("c"),
+            "t": leaf("t"),
+            "e": leaf("e"),
+        },
+        "allOf": [
+            {"not": {"$ref": "#/definitions/x"}},
+            {
+                "anyOf": [
+                    {"$ref": "#/definitions/x"},
+                    {
+                        "if": {"$ref": "#/definitions/c"},
+                        "then": {"$ref": "#/definitions/t"},
+                        "else": {"$ref": "#/definitions/e"}
+                    }
+                ]
+            }
+        ]
+    });
+    let mut compacted = source.clone();
+    super::compact_with_canonical_junctions(&mut compacted, &private(&["x", "c", "t", "e"]), true);
+    let before = jsonschema::validator_for(&source)?;
+    let after = jsonschema::validator_for(&compacted)?;
+    for mask in 0u8..16 {
+        let doc = json!({
+            "x": i32::from((mask & 1) != 0),
+            "c": i32::from((mask & 2) != 0),
+            "t": i32::from((mask & 4) != 0),
+            "e": i32::from((mask & 8) != 0),
+        });
+        sim_assert_eq!(
+            have: after.is_valid(&doc),
+            want: before.is_valid(&doc),
+            "mask={mask:#06b} doc={doc}"
+        );
+    }
+    Ok(())
+}
+
+/// Exhaustive equivalence law (3,600 small junctions × 9 documents): every two-arm `anyOf`/`allOf`
+/// (plain and under `not`) over one shared definition `d` and two UNNAMED inline leaves `F`, `G`
+/// (unnamed leaves exercise care-set rewrites whose new standalone predicate is unknown, covering
+/// both lost-constraint and false-rejection directions such as `anyOf[not(allOf[d,F]), not(allOf[d,G])]`).
+#[test]
+fn every_small_junction_keeps_its_documents() -> eyre::Result<()> {
+    let ref_d = json!({"$ref": "#/definitions/d"});
+    let leaf_f = json!({"properties": {"f": {"type": "string"}}});
+    let leaf_g = json!({"properties": {"g": {"type": "string"}}});
+    let atoms = [ref_d, leaf_f, leaf_g];
+
+    let mut arms = Vec::with_capacity(30);
+    for (i, x) in atoms.iter().enumerate() {
+        for (j, y) in atoms.iter().enumerate() {
+            if i == j {
+                continue;
+            }
+            arms.push(json!({"allOf": [x, y]}));
+            arms.push(json!({"anyOf": [x, y]}));
+            arms.push(json!({"not": {"allOf": [x, y]}}));
+            arms.push(json!({"if": x, "then": y}));
+            arms.push(json!({"allOf": [{"not": x}, y]}));
+        }
+    }
+
+    let mut docs = vec![Value::Null];
+    for d in [0, 1] {
+        for f in [json!(0), json!("s")] {
+            for g in [json!(0), json!("s")] {
+                docs.push(json!({"d": d, "f": f, "g": g}));
+            }
+        }
+    }
+
+    let priv_names = private(&["d", "rule"]);
+    let def_d = json!({
+        "type": "object",
+        "properties": {"d": {"const": 1}},
+        "required": ["d"]
+    });
+
+    for kw in ["anyOf", "allOf"] {
+        for x in &arms {
+            for y in &arms {
+                for neg in [false, true] {
+                    let junction = json!({kw: [x, y]});
+                    let rule = if neg {
+                        json!({"not": junction})
+                    } else {
+                        junction
+                    };
+                    let source = json!({
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "definitions": {
+                            "d": def_d,
+                            "rule": rule,
+                        },
+                        "allOf": [{"$ref": "#/definitions/rule"}, {}]
+                    });
+                    let mut compacted = source.clone();
+                    super::compact_with_canonical_junctions(&mut compacted, &priv_names, true);
+                    let before = jsonschema::validator_for(&source)?;
+                    let after = jsonschema::validator_for(&compacted)?;
+                    for doc in &docs {
+                        sim_assert_eq!(
+                            have: after.is_valid(doc),
+                            want: before.is_valid(doc),
+                            "kw={kw} neg={neg} x={x} y={y} doc={doc}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
