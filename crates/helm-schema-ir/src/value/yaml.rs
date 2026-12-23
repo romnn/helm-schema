@@ -72,6 +72,10 @@ struct SelectedCapability {
 }
 
 impl SelectedSpan {
+    fn covers(&self, span: Span) -> bool {
+        self.range.start <= span.start && span.end <= self.range.end
+    }
+
     fn overlaps(&self, span: Span) -> bool {
         self.range.start < span.end && span.start < self.range.end
     }
@@ -1088,6 +1092,7 @@ impl<'a> PlacedDocument<'a> {
                 sequence_hosts(
                     self.ownership,
                     node.0,
+                    term.range,
                     &self.layout.terms,
                     &self.document.selections,
                     SequenceHostMode::Possible,
@@ -1149,6 +1154,7 @@ impl<'a> PlacedDocument<'a> {
             for (host, condition) in sequence_hosts(
                 self.ownership,
                 site.node,
+                site.range,
                 &self.layout.terms,
                 &self.document.selections,
                 SequenceHostMode::Certain,
@@ -5215,14 +5221,30 @@ fn selection_guard(selections: &[SelectedSpan], span: Span) -> Predicate {
     Predicate::all(
         selections
             .iter()
+            .filter(|selection| selection.local && selection.covers(span))
+            .map(|selection| selection.condition.clone())
+            .collect(),
+    )
+}
+
+/// What selects `span` beyond the choices that already enclose the serializer `site`. Every use
+/// is conjoined with the site's own [`selection_guard`], and `S ∧ f(S ∧ L) ≡ S ∧ f(L)`, so a
+/// sibling restates none of the choices the two share.
+fn guard_beside(selections: &[SelectedSpan], site: Span, span: Span) -> Predicate {
+    Predicate::all(
+        selections
+            .iter()
             .filter(|selection| {
-                selection.local
-                    && selection.range.start <= span.start
-                    && span.end <= selection.range.end
+                selection.local && selection.covers(span) && !selection.covers(site)
             })
             .map(|selection| selection.condition.clone())
             .collect(),
     )
+}
+
+/// The span of a serializer slot and of the node its spelling parsed to.
+fn site_span(slot: Span, node: Span) -> Span {
+    Span::new(slot.start.min(node.start), slot.end.max(node.end))
 }
 
 /// Strictly-inner local selections covering `span`, excluding selections that span the entire
@@ -5889,17 +5911,18 @@ fn serialization_sites(
             };
             let position = SerializedPosition::new(owned, target, node);
             let member_splice = matches!(node.kind, YamlNodeKind::Pair | YamlNodeKind::Item);
+            let site = site_span(segment.range, node.span);
             let peers = if member_splice {
                 Predicate::Or(
                     structural_peers(owned, index)
-                        .map(|(_, span)| selection_guard(selections, span))
+                        .map(|(_, span)| guard_beside(selections, site, span))
                         .collect(),
                 )
             } else {
                 Predicate::False
             };
             let mapping_continuation =
-                indentless_mapping_continuation(owned, index, node, selections);
+                indentless_mapping_continuation(owned, index, node, site, selections);
             let block_node = block_parent(owned, node).is_some();
             result.push(SerializationSite {
                 node: index,
@@ -5958,6 +5981,7 @@ fn indentless_mapping_continuation(
     owned: &YamlOwnership,
     index: usize,
     node: &helm_schema_syntax::YamlNode,
+    site: Span,
     selections: &[SelectedSpan],
 ) -> Predicate {
     if node.kind != YamlNodeKind::Item {
@@ -5990,7 +6014,7 @@ fn indentless_mapping_continuation(
     let later_peers = Predicate::Or(
         structural_peers(owned, index)
             .filter(|(other, _)| *other > index)
-            .map(|(_, span)| selection_guard(selections, span))
+            .map(|(_, span)| guard_beside(selections, site, span))
             .collect(),
     );
     later_peers.negated()
@@ -6012,9 +6036,12 @@ enum ValuePresenceMode {
     May,
 }
 
+/// The pairs before the splice at `index` that host it, each with its condition beside the
+/// splice's own selection.
 fn sequence_hosts(
     owned: &YamlOwnership,
     index: usize,
+    slot: Span,
     terms: &[NodeRef],
     selections: &[SelectedSpan],
     mode: SequenceHostMode,
@@ -6040,7 +6067,8 @@ fn sequence_hosts(
     let Some(splice_column) = column(node.span.start) else {
         return Vec::new();
     };
-    let guard_at = |start| selection_guard(selections, Span::new(start, start + 1));
+    let site = site_span(slot, node.span);
+    let guard_at = |start| guard_beside(selections, site, Span::new(start, start + 1));
     let mut skipped = Predicate::True;
     let mut hosts = Vec::new();
     let (continue_mode, empty_key_mode) = match mode {
@@ -6806,6 +6834,7 @@ fn structural_peers(
 fn scalar_conflict(
     owned: &YamlOwnership,
     item: usize,
+    site: Span,
     selections: &[SelectedSpan],
 ) -> Option<Predicate> {
     let span = owned.nodes.get(item)?.span;
@@ -6830,6 +6859,7 @@ fn scalar_conflict(
                         selection.local
                             && selection.range.start < prefix.end
                             && prefix.start < selection.range.end
+                            && !selection.covers(site)
                     })
                     .map(|selection| selection.condition.clone())
                     .collect(),
@@ -6849,6 +6879,7 @@ fn serialization_conflicts(
         sequence_hosts(
             owned,
             site.node,
+            site.range,
             terms,
             selections,
             SequenceHostMode::Possible,
@@ -6858,13 +6889,17 @@ fn serialization_conflicts(
         .collect(),
     );
     let scalar_conflicts = if site.position.sequence {
+        let own = owned
+            .nodes
+            .get(site.node)
+            .map_or(site.range, |node| site_span(site.range, node.span));
         Predicate::Or(
             structural_peers(owned, site.node)
                 .filter_map(|(other, span)| {
                     if other < site.node {
-                        Some(selection_guard(selections, span))
+                        Some(guard_beside(selections, own, span))
                     } else {
-                        scalar_conflict(owned, other, selections)
+                        scalar_conflict(owned, other, own, selections)
                     }
                 })
                 .collect(),
