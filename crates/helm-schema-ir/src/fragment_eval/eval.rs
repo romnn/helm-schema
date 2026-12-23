@@ -13,7 +13,7 @@ use helm_schema_syntax::{ScalarStyle, YamlNodeKind};
 use crate::analysis_db::IrAnalysisDb;
 use crate::contract::ContractIr;
 use crate::resource_identity::PlacedResource;
-use crate::value::yaml::PayloadShape;
+use crate::value::yaml::{PLACEMENT_ALLOWANCE, PayloadShape};
 
 use crate::value::yaml::{NodeIx, PlacedDocument, PlacedSerialization, PlacedTerm};
 use crate::value::{DocumentExecution, Observation, ObservationId, RenderedContainerUse};
@@ -192,9 +192,6 @@ struct Projection<'a, 'inputs> {
     depth: usize,
 }
 
-/// Work one placement's relationship and guard queries may spend; each placement has its own.
-const PLACEMENT_ALLOWANCE: usize = 1024;
-
 impl<'a> Projection<'a, '_> {
     fn payload(
         &self,
@@ -322,27 +319,24 @@ impl<'a> Projection<'a, '_> {
         let active = payloads
             .keys()
             .filter_map(|index| {
-                let placement = self.document.serialization(*index)?;
-                let guard = placement.term.execution_guard(
-                    self.execution,
-                    self.db.predicate_memo(),
-                    &mut { PLACEMENT_ALLOWANCE },
-                );
-                Some((
-                    *index,
-                    self.db.predicate_memo().normalize(Predicate::all(vec![
-                        self.document.condition.clone(),
-                        self.document.term_selection_guard(&placement.term),
-                        guard,
-                    ])),
-                ))
+                let guard =
+                    self.document
+                        .splice_guard(*index, self.execution, self.db.predicate_memo())?;
+                Some((*index, guard))
             })
             .collect::<BTreeMap<_, _>>();
         let survivors = self.document.mapping_survivors(
             pairs,
             &active,
             self.db.predicate_memo(),
-            |pair, name| self.payload_member_absent(pair, name),
+            |pair, name| {
+                self.document.splice_member_absent(
+                    pair,
+                    name,
+                    &mut self.query.borrow_mut(),
+                    self.db.predicate_memo(),
+                )
+            },
         );
         for pair in pairs {
             if let Some(rows) = payloads.remove(pair) {
@@ -488,28 +482,6 @@ impl<'a> Projection<'a, '_> {
         }
         rows.retain(|row| !row.condition.is_never());
         rows
-    }
-
-    fn payload_member_absent(&self, pair: NodeIx, key: &str) -> Predicate {
-        let Some(placement) = self.document.serialization(pair) else {
-            return Predicate::False;
-        };
-        let Some(alternatives) = placement.term.frozen_alternatives() else {
-            return Predicate::False;
-        };
-        let guards = self
-            .query
-            .borrow_mut()
-            .with_allowance(PLACEMENT_ALLOWANCE, |query| {
-                alternatives
-                    .into_iter()
-                    .map(|(condition, value)| {
-                        let view = query.member(value, &[key.to_owned()]);
-                        Predicate::all(vec![condition, view.presence.absent])
-                    })
-                    .collect()
-            });
-        self.db.predicate_memo().normalize(Predicate::Or(guards))
     }
 
     fn serialized(&self, node: NodeIx, path: &YamlPath, ambient: &Predicate) -> Vec<ContractUse> {

@@ -1,5 +1,6 @@
 //! Resource headers and List envelopes recovered from executed YAML ownership.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use helm_schema_core::{
@@ -9,7 +10,7 @@ use helm_schema_core::{
 use helm_schema_syntax::YamlNodeKind;
 
 use crate::value::DocumentExecution;
-use crate::value::yaml::{NodeIx, Piece, PlacedDocument};
+use crate::value::yaml::{NodeIx, PLACEMENT_ALLOWANCE, Piece, PlacedDocument};
 
 pub(crate) struct PlacedResource {
     pub(crate) node: NodeIx,
@@ -246,12 +247,30 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
     }
 
     fn mapping_survivors(&self, index: NodeIx) -> BTreeMap<NodeIx, Predicate> {
-        self.document.mapping_survivors(
-            self.document.children(index),
-            &BTreeMap::new(),
-            self.memo,
-            |_, _| Predicate::False,
-        )
+        let pairs = self.document.children(index);
+        let splices = pairs
+            .iter()
+            .filter_map(|pair| {
+                let guard = self
+                    .document
+                    .splice_guard(*pair, self.execution, self.memo)?;
+                Some((*pair, guard))
+            })
+            .collect();
+        self.execution
+            .with_relationship_query(PLACEMENT_ALLOWANCE, |query| {
+                let query = RefCell::new(query);
+                self.document
+                    .mapping_survivors(pairs, &splices, self.memo, |pair, key| {
+                        self.document.splice_member_absent(
+                            pair,
+                            key,
+                            &mut query.borrow_mut(),
+                            self.memo,
+                        )
+                    })
+            })
+            .unwrap_or_default()
     }
 
     fn selected_names(

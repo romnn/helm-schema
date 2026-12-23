@@ -1621,3 +1621,205 @@ fn s3_review3_decoded_scalar_quote_unbalancing_transforms_are_not_contained() ->
     }
     Ok(())
 }
+
+/// `r` inputs of [`list_printed_at_the_column_of_its_key_continues_the_key`], beside their
+/// position in its verdict strings.
+fn hosted_sequence_inputs() -> [(&'static str, Value); 11] {
+    [
+        // A null override deletes the declared key.
+        ("absent", json!({})),
+        ("empty string", json!({"r": ""})),
+        ("empty list", json!({"r": []})),
+        ("empty map", json!({"r": {}})),
+        ("list", json!({"r": [{"name": "d"}]})),
+        ("list with an empty item", json!({"r": [{}]})),
+        ("two items", json!({"r": [{"name": "d"}, {"name": "e"}]})),
+        ("map", json!({"r": {"name": "d"}})),
+        ("string", json!({"r": "x"})),
+        ("nested list", json!({"r": [["a"]]})),
+        ("list of strings", json!({"r": ["x"]})),
+    ]
+}
+
+/// A block sequence may start at the column of its key or continue a literal sequence there, so
+/// a printed list is that key's value, also at the document root. A mapping at that column
+/// starts sibling keys instead, and anything else aborts the document.
+///
+/// Verdicts per input: `A` accepted, `R` rejected, `-` a known false acceptance outside this law
+/// (a map printed at the root is not typed by its resource; a second line that leaves the
+/// nested block).
+#[test]
+fn list_printed_at_the_column_of_its_key_continues_the_key() -> eyre::Result<()> {
+    const ACCOUNT: &str = indoc! {"
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: x
+    "};
+    const POD: &str = indoc! {"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: x
+        spec:
+          containers: [{name: a, image: b}]
+    "};
+    let bare = "{{ toYaml .Values.r }}";
+    let indent0 = "{{ toYaml .Values.r | indent 0 }}";
+    let nindent0 = "{{- toYaml .Values.r | nindent 0 }}";
+    let nindent2 = "{{- toYaml .Values.r | nindent 2 }}";
+    let mut laws = Vec::new();
+    for printed in [bare, indent0, nindent0] {
+        for (literal, name) in [("", "key"), ("- name: a\n", "literal list")] {
+            laws.push((
+                format!("root {name}, {printed}"),
+                format!("{ACCOUNT}imagePullSecrets:\n{literal}{printed}\n"),
+                "RRRRAAA-RRR",
+            ));
+        }
+    }
+    for (printed, want) in [
+        (bare, "RRRRAA-RRRR"),
+        (indent0, "RRRRAA-RRRR"),
+        // The list leaves `spec` for the root, where no key hosts it.
+        (nindent0, "RRRRRRR-RRR"),
+        (nindent2, "RRRRAAARRRR"),
+    ] {
+        for (literal, name) in [("", "key"), ("  - name: a\n", "literal list")] {
+            laws.push((
+                format!("nested {name}, {printed}"),
+                format!("{POD}  imagePullSecrets:\n{literal}  {printed}\n"),
+                want,
+            ));
+        }
+    }
+    laws.extend([
+        (
+            "guarded root key".to_owned(),
+            format!(
+                "{ACCOUNT}{{{{- if .Values.r }}}}\nimagePullSecrets:\n{bare}\n{{{{- end }}}}\n"
+            ),
+            "AAAAAAA-RRR",
+        ),
+        (
+            "root key before another key".to_owned(),
+            format!("{ACCOUNT}imagePullSecrets:\n{bare}\nautomountServiceAccountToken: true\n"),
+            "RRRRAAA-RRR",
+        ),
+        (
+            "root literal list after a comment".to_owned(),
+            format!("{ACCOUNT}imagePullSecrets:\n# note\n- name: a\n{bare}\n"),
+            "RRRRAAA-RRR",
+        ),
+        (
+            "control: indented under its key".to_owned(),
+            format!("{ACCOUNT}imagePullSecrets:\n{{{{ toYaml .Values.r | indent 2 }}}}\n"),
+            "ARARAAARRRR",
+        ),
+        (
+            "control: the key has a value".to_owned(),
+            format!("{ACCOUNT}imagePullSecrets: [{{name: a}}]\n{bare}\n"),
+            "RRRRRRR-RRR",
+        ),
+        (
+            "control: the whole document".to_owned(),
+            format!("{bare}\n"),
+            "ARR-RRR-RRR",
+        ),
+        (
+            "control: under an annotation".to_owned(),
+            format!(
+                "{ACCOUNT}  annotations:\n    a:\n    {{{{- toYaml .Values.r | nindent 4 }}}}\n"
+            ),
+            "RRRRRRRARRR",
+        ),
+    ]);
+    let inputs = hosted_sequence_inputs();
+    let mut have = Vec::new();
+    let mut want = Vec::new();
+    for (name, template, helm) in laws {
+        let schema = schema_with_crd(&template, None, &json!({"r": []}), DeclaredTypes::Annotate)?;
+        let validator = jsonschema::validator_for(&schema).wrap_err("compile generated schema")?;
+        for ((input, values), helm) in inputs.iter().zip(helm.chars()) {
+            if helm != '-' {
+                have.push((name.clone(), *input, validator.is_valid(values)));
+                want.push((name.clone(), *input, helm == 'A'));
+            }
+        }
+    }
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+/// A key hosts a list printed at its column only where its own value prints nothing. Beside such
+/// a splice, the document keeps its resource, so its other fields stay typed.
+#[test]
+fn only_an_empty_key_hosts_a_list_and_the_document_stays_typed() -> eyre::Result<()> {
+    let list = json!([{"name": "d"}]);
+    let account = indoc! {"
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: x
+        automountServiceAccountToken: {{ .Values.auto }}
+        imagePullSecrets: {{ .Values.pull }}
+        {{ toYaml .Values.r }}
+    "};
+    let defaults = json!({"auto": true, "pull": "", "r": {}});
+    let cases = [
+        ("empty key", json!({"r": list.clone()}), true),
+        ("absent key", json!({"pull": null, "r": list.clone()}), true),
+        (
+            "string in the key",
+            json!({"pull": "Name", "r": list.clone()}),
+            false,
+        ),
+        (
+            "number in the key",
+            json!({"pull": 1, "r": list.clone()}),
+            false,
+        ),
+        (
+            "boolean in the key",
+            json!({"pull": true, "r": list}),
+            false,
+        ),
+        (
+            "typed sibling, map",
+            json!({"auto": "x", "r": {"secrets": []}}),
+            false,
+        ),
+        (
+            "typed sibling, list",
+            json!({"auto": "x", "r": [{"name": "d"}]}),
+            false,
+        ),
+        ("sibling keys", json!({"r": {"secrets": []}}), true),
+    ];
+    let (have, want) = verdicts(account, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+
+    // A printed map fills its key.
+    let config = indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: x
+        data:
+          {{- toYaml .Values.data | nindent 2 }}
+        {{ toYaml .Values.r }}
+    "};
+    let defaults = json!({"data": {"k": "v"}, "r": {}});
+    let cases = [
+        ("list after a map", json!({"r": [{"name": "d"}]}), false),
+        (
+            "list after an empty map",
+            json!({"data": {}, "r": ["x"]}),
+            false,
+        ),
+        ("sibling keys", json!({"r": {"binaryData": {}}}), true),
+    ];
+    let (have, want) = verdicts(config, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}

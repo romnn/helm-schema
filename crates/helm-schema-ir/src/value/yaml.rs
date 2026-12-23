@@ -612,6 +612,50 @@ impl<'a> PlacedDocument<'a> {
             .find(|node| self.is_key(*node))
     }
 
+    /// Where the serialized payload spliced at `pair` writes its members into the mapping.
+    pub(crate) fn splice_guard(
+        &self,
+        pair: NodeIx,
+        execution: &super::DocumentExecution,
+        memo: &PredicateMemo,
+    ) -> Option<Predicate> {
+        let placement = self.serialization(pair)?;
+        let executed = placement
+            .term
+            .execution_guard(execution, memo, &mut { PLACEMENT_ALLOWANCE });
+        Some(memo.normalize(Predicate::all(vec![
+            self.condition.clone(),
+            self.term_selection_guard(&placement.term),
+            executed,
+        ])))
+    }
+
+    /// Where the serialized payload spliced at `pair` provably has no member `key`.
+    pub(crate) fn splice_member_absent(
+        &self,
+        pair: NodeIx,
+        key: &str,
+        query: &mut super::relationship::RelationshipQuery<'a, '_>,
+        memo: &PredicateMemo,
+    ) -> Predicate {
+        let Some(alternatives) = self
+            .serialization(pair)
+            .and_then(|placement| placement.term.frozen_alternatives())
+        else {
+            return Predicate::False;
+        };
+        let guards = query.with_allowance(PLACEMENT_ALLOWANCE, |query| {
+            alternatives
+                .into_iter()
+                .map(|(condition, value)| {
+                    let view = query.member(value, &[key.to_owned()]);
+                    Predicate::all(vec![condition, view.presence.absent])
+                })
+                .collect()
+        });
+        memo.normalize(Predicate::Or(guards))
+    }
+
     pub(crate) fn mapping_survivors(
         &self,
         pairs: &[NodeIx],
@@ -7982,6 +8026,9 @@ enum SerializedDecoding {
     Document,
 }
 
+/// Work one placement's relationship and guard queries may spend; each placement has its own.
+pub(crate) const PLACEMENT_ALLOWANCE: usize = 1024;
+
 #[derive(Clone, Copy, Debug)]
 struct SerializedPosition {
     decoding: Option<SerializedDecoding>,
@@ -8023,12 +8070,15 @@ impl SerializedPosition {
         }
     }
 
-    fn invalid(self, payload: &impl PayloadFacts) -> Bounds {
+    /// `hosted` payloads become the value of a preceding sibling key, not this node's value.
+    fn invalid(self, payload: &impl PayloadFacts, hosted: Bounds) -> Bounds {
         if let Some(decoding) = self.decoding {
             let accepted = match decoding {
                 SerializedDecoding::Annotations => payload.string_map(),
                 SerializedDecoding::String => payload.type_is("string"),
-                SerializedDecoding::Document => payload.type_is("object"),
+                SerializedDecoding::Document => {
+                    Bounds::any(vec![payload.type_is("object"), hosted])
+                }
             };
             return !Bounds::any(vec![payload.absent(), payload.type_is("null"), accepted]);
         }
@@ -8604,7 +8654,11 @@ fn sequence_hosts(
         let value = preceding.get(previous + 1..end).and_then(|children| {
             children
                 .iter()
-                .position(|child| child.parent == Some(previous) && !child.key)
+                .position(|child| {
+                    child.parent == Some(previous)
+                        && !child.key
+                        && child.kind != YamlNodeKind::Comment
+                })
                 .map(|offset| previous + 1 + offset)
         });
         // The splice continues a sequence value at its own column wherever that sequence renders,
@@ -8734,7 +8788,16 @@ fn span_non_whitespace(
             }
             continue;
         }
-        if segment.range.start < span.start || segment.range.end > span.end {
+        // A splice may carry the line breaks around the node it spells.
+        let blank = |start, end| {
+            start >= end
+                || owned
+                    .skeleton
+                    .text
+                    .get(start..end)
+                    .is_some_and(|text| text.trim().is_empty())
+        };
+        if !blank(segment.range.start, span.start) || !blank(span.end, segment.range.end) {
             continue;
         }
         let Some(node) = terms.get(segment.piece).and_then(NodeRef::node) else {
@@ -8866,22 +8929,30 @@ fn buffer_non_whitespace(graph: &TextBuffer, outer_risk: bool, depth: usize) -> 
 }
 
 fn value_non_whitespace(value: &super::Value, marker_risk: bool, depth: usize) -> Predicate {
+    if depth >= 64 {
+        return Predicate::False;
+    }
+    if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+        return select_non_whitespace(
+            decision,
+            value_non_whitespace(yes, marker_risk, depth + 1),
+            value_non_whitespace(no, marker_risk, depth + 1),
+        );
+    }
+    let proved = leaf_non_whitespace(value, marker_risk, depth);
+    match value.identity() {
+        Some(path) if proved == Predicate::False => input_starts_content(path, marker_risk),
+        _ => proved,
+    }
+}
+
+fn leaf_non_whitespace(value: &super::Value, marker_risk: bool, depth: usize) -> Predicate {
     use super::ScalarType;
     use super::relationship::{TextTransform, ValueOperation};
     use super::scalar_value::ScalarContent;
 
-    if depth >= 64 {
+    let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
         return Predicate::False;
-    }
-    let (datum, origin) = match value.node.as_ref() {
-        ValueNode::Select { decision, yes, no } => {
-            return select_non_whitespace(
-                decision,
-                value_non_whitespace(yes, marker_risk, depth + 1),
-                value_non_whitespace(no, marker_risk, depth + 1),
-            );
-        }
-        ValueNode::Leaf(Leaf { datum, origin }) => (datum, origin),
     };
     match datum {
         Datum::Scalar {
@@ -8967,6 +9038,56 @@ fn value_non_whitespace(value: &super::Value, marker_risk: bool, depth: usize) -
         }
         | Datum::Unknown(_) => Predicate::False,
     }
+}
+
+/// Where a printed input certainly starts content: a boolean, a number, or a printable string
+/// that starts neither a comment nor a YAML construct whose extent later lines can change.
+fn input_starts_content(path: &ValuesPath, marker_risk: bool) -> Predicate {
+    let is = |schema_type: &str| {
+        Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: schema_type.to_owned(),
+        })
+    };
+    let mut present = vec![is("boolean"), is("number")];
+    if !marker_risk {
+        present.push(Predicate::from(Guard::MatchesPattern {
+            path: path.clone(),
+            pattern: r"^[0-9A-Za-z_./][\x20-\x7e]*$".to_owned(),
+            templated: false,
+        }));
+    }
+    drop_each_member_predicate(Predicate::Or(present))
+}
+
+/// Where `toYaml` certainly prints content: only a string can print nothing but a removed marker.
+fn yaml_non_whitespace(value: &super::Value, depth: usize) -> Predicate {
+    if depth >= 64 {
+        return Predicate::False;
+    }
+    if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+        return select_non_whitespace(
+            decision,
+            yaml_non_whitespace(yes, depth + 1),
+            yaml_non_whitespace(no, depth + 1),
+        );
+    }
+    if let Some(path) = value.identity() {
+        return drop_each_member_predicate(
+            Predicate::from(Guard::TypeIs {
+                path: path.clone(),
+                schema_type: "string".to_owned(),
+            })
+            .negated(),
+        );
+    }
+    decided(matches!(
+        value.node.as_ref(),
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Map { target: _, view: _ } | Datum::Sequence(_) | Datum::Strings(_),
+            origin: _,
+        })
+    ))
 }
 
 /// Proves that `value` renders at least one byte and its very first byte is not in `forbidden`.
@@ -9238,16 +9359,13 @@ fn text_term_non_whitespace(
             value: _,
             alphabet: crate::function_semantics::OutputAlphabet::Base64,
         }
-        | TextTerm::Yaml {
-            value: _,
-            pretty: _,
-        }
         | TextTerm::Json {
             value: _,
             pretty: _,
             escape_html: _,
             literal: _,
         } => Predicate::False,
+        TextTerm::Yaml { value, pretty: _ } => yaml_non_whitespace(&value.value, depth + 1),
     }
 }
 
@@ -9683,10 +9801,21 @@ impl SerializationSite {
         if omitted_members {
             return;
         }
+        // A block sequence may start at the column of its key, where this mapping spelling starts
+        // a sibling key.
+        let hosted = if payload.flow_node() {
+            Bounds::decided(false)
+        } else {
+            Bounds::all(vec![
+                Bounds::exact(sequence_continuation.clone()),
+                payload.type_is("array"),
+                payload.truthy(),
+            ])
+        };
         let bad_node = if self.position.decoding.is_some()
             || !payload.flow_node() && (self.position.inline || self.position.flow.is_some())
         {
-            self.position.invalid(payload)
+            self.position.invalid(payload, hosted.clone())
         } else {
             Bounds::decided(false)
         };
@@ -9712,16 +9841,7 @@ impl SerializationSite {
                     if payload.flow_node() {
                         Bounds::decided(true)
                     } else {
-                        !Bounds::any(vec![
-                            self.structural(payload),
-                            // An indentless sequence can continue where this mapping spelling
-                            // starts a sibling key.
-                            Bounds::all(vec![
-                                Bounds::exact(sequence_continuation.clone()),
-                                payload.type_is("array"),
-                                payload.truthy(),
-                            ]),
-                        ])
+                        !Bounds::any(vec![self.structural(payload), hosted])
                     },
                 ])
                 .must,
