@@ -1055,17 +1055,9 @@ fn materialize_base_document(
             document.conjoin_literal_path_schema(contract.literal_path(), schema);
             continue;
         }
-        // A 1-var range admits integer counts under `--set` (ADR 0044), so an empty bare `*`
-        // base leaf must not overwrite the parent slot with an array|object-only seed; its
-        // executed `Iterable { allow_integer: true }` requirement and any collection-guarded
-        // member overlays supply the exact domain.
-        if schema.is_empty_slot()
-            && resolved_path
-                .value_path
-                .item_parent()
-                .and_then(|parent| contract_schema_signals.evidence_for(&parent))
-                .is_some_and(helm_schema_core::ContractPathSchemaEvidence::may_admit_integer_range)
-        {
+        // A member row without a schema says nothing about its collection. The loop's own `Iterable`
+        // requirement types it, under the loop's guards.
+        if schema.is_empty_slot() && resolved_path.value_path.item_parent().is_some() {
             continue;
         }
         if owner.replaces() {

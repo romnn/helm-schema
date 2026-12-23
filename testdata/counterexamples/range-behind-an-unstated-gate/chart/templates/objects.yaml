@@ -1,0 +1,28 @@
+{{- if .Capabilities.APIVersions.Has "monitoring.coreos.com/v1" }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: x
+spec:
+  selector: {}
+  endpoints: []
+  targetLabels:
+  {{- range .Values.targetLabels }}
+  - {{ . }}
+  {{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+  - name: a
+    image: b
+    {{- if .Values.stated }}
+    args:
+    {{- range .Values.enabledLabels }}
+    - {{ . | quote }}
+    {{- end }}
+    {{- end }}

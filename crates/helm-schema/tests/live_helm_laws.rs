@@ -11,16 +11,19 @@ use helm_schema_test_support::helm::adjudication::{
     KUBERNETES_RELEASE, KubernetesVerdict, OfflineKubernetesValidator, PinnedHelmChart,
 };
 use helm_schema_test_support::helm::invocation::HelmRunner;
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 use vfs::{PhysicalFS, VfsPath};
 
-/// Whether the schema must refuse everything Helm refuses, or only nothing Helm accepts.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Guard {
+    /// The schema must refuse everything Helm refuses.
     Exact,
+    /// The schema must refuse nothing Helm accepts.
     Widened,
+    /// Like [`Self::Widened`], for a guard that holds only inside a cluster.
+    Offline,
 }
 
 struct Chart {
@@ -63,6 +66,24 @@ fn guarded_loops(condition: &str) -> String {
         })
         .collect::<Vec<_>>()
         .concat()
+}
+
+/// A manifest under `condition` that prints the members of a list and asks nothing else of them.
+fn printed_list(condition: &str) -> String {
+    formatdoc! {"
+        ---
+        {{{{- if {condition} }}}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: listed
+        data:
+          members: |
+          {{{{- range .Values.listed }}}}
+            {{{{ . }}}}
+          {{{{- end }}}}
+        {{{{- end }}}}
+    "}
 }
 
 /// Gates of every type, with a non-empty and an empty default, before a failure inside a loop, the
@@ -190,11 +211,11 @@ fn guard_cases() -> Vec<GuardCase> {
         GuardCase {
             guard: Guard::Widened,
             condition: r#"hasPrefix "0" (sha256sum $.Values.text)"#,
-            on: json!({"text": "a7"}),
+            on: json!({"text": "s"}),
             off: json!({"text": "a"}),
         },
         GuardCase {
-            guard: Guard::Widened,
+            guard: Guard::Offline,
             condition: r#"and $.Values.gate (lookup "v1" "Secret" "a" "b")"#,
             on: json!({}),
             off: json!({"gate": {"on": null}}),
@@ -202,14 +223,14 @@ fn guard_cases() -> Vec<GuardCase> {
         GuardCase {
             guard: Guard::Widened,
             condition: r#"or $.Values.gate (hasPrefix "0" (sha256sum $.Values.text))"#,
-            on: json!({"gate": {"on": null}, "text": "a7"}),
+            on: json!({"gate": {"on": null}, "text": "s"}),
             off: json!({"gate": {"on": null}, "text": "a"}),
         },
         GuardCase {
             guard: Guard::Widened,
             condition: r#"not (and $.Values.gate (hasPrefix "0" (sha256sum $.Values.text)))"#,
             on: json!({"text": "a"}),
-            off: json!({"text": "a7"}),
+            off: json!({"text": "s"}),
         },
     ]
 }
@@ -222,6 +243,18 @@ fn guarded_charts() -> Vec<Chart> {
         .collect()
 }
 
+/// `facts` as a member states them: null deletes a default, and a member has none to delete.
+fn member_facts(facts: &Value) -> Value {
+    match facts {
+        Value::Object(entries) => entries
+            .iter()
+            .filter(|(_, value)| !value.is_null())
+            .map(|(key, value)| (key.clone(), member_facts(value)))
+            .collect(),
+        other => other.clone(),
+    }
+}
+
 fn guarded_chart(case: &GuardCase, outer: bool) -> Chart {
     let GuardCase {
         guard,
@@ -232,6 +265,15 @@ fn guarded_chart(case: &GuardCase, outer: bool) -> Chart {
     let bad = json!({"bad": [1]});
     let facts = json!({"gate": {"on": true}, "text": "a"});
     let mut documents = vec![json!({})];
+    if outer {
+        // A loop that never runs takes any value, and a running one only what it can iterate.
+        for change in [on, off] {
+            documents.extend(
+                [json!(false), json!(""), json!(["a"])]
+                    .map(|listed| with(change, &json!({ "listed": listed }))),
+            );
+        }
+    }
     for (key, _) in FAILURES {
         for (change, opposite) in [(on, off), (off, on)] {
             if outer {
@@ -239,10 +281,10 @@ fn guarded_chart(case: &GuardCase, outer: bool) -> Chart {
                     collections(&bad).map(|members| with(change, &json!({ (key): members }))),
                 );
             } else {
-                let member = with(&with(&facts, change), &bad);
+                let member = with(&with(&facts, &member_facts(change)), &bad);
                 documents.extend(collections(&member).map(|members| json!({ (key): members })));
                 // The guard of one member says nothing about the failure of the next.
-                let neighbour = with(&facts, opposite);
+                let neighbour = with(&facts, &member_facts(opposite));
                 documents.push(json!({ (key): [member, neighbour] }));
                 documents.push(json!({ (key): {"first": neighbour, "second": member} }));
             }
@@ -253,13 +295,17 @@ fn guarded_chart(case: &GuardCase, outer: bool) -> Chart {
     } else {
         ("member", condition.replace("$.Values.", "."))
     };
-    let loops = json!({"failed": [], "compared": [], "called": []});
+    let loops = json!({"failed": [], "compared": [], "called": [], "listed": []});
+    let mut template = guarded_loops(&condition) + CONFIG_MAP;
+    if outer {
+        template += &printed_list(&condition);
+    }
     Chart {
         name: format!("{place} guard {condition}"),
         files: vec![
             ("Chart.yaml", PARENT.to_owned()),
             ("values.yaml", with(&facts, &loops).to_string()),
-            ("templates/x.yaml", guarded_loops(&condition) + CONFIG_MAP),
+            ("templates/x.yaml", template),
         ],
         guard: *guard,
         documents,
@@ -547,7 +593,7 @@ fn judge(
     write_chart(directory.path(), &files)?;
     let helm = PinnedHelmChart::prepare(runner, directory.path())?;
     let schema = jsonschema::validator_for(&generate(directory.path(), bundle)?)?;
-    let mut accepted = 0;
+    let (mut accepted, mut refused) = (0, 0);
     for document in documents {
         let probe = helm.adjudicate(document)?;
         let valid = probe.rendered.success()
@@ -559,6 +605,7 @@ fn judge(
                 }
             };
         accepted += usize::from(valid);
+        refused += usize::from(!valid);
         let values = probe
             .values
             .ok_or_eyre("Helm could not coalesce the values")?;
@@ -570,7 +617,11 @@ fn judge(
             disagreements.push(format!("{name}: accepts {document}"));
         }
     }
-    eyre::ensure!(accepted > 0, "Helm accepts no document");
+    eyre::ensure!(accepted > 0, "{name}: Helm accepts no document");
+    eyre::ensure!(
+        (refused > 0) == (*guard != Guard::Offline),
+        "{name}: Helm refuses {refused} documents, so the guard is not the one it claims to be"
+    );
     Ok(())
 }
 

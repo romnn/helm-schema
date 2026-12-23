@@ -694,31 +694,27 @@ impl ConditionFragmentCache {
 
         // A fresh prefix must allocate definitions in the complete row's original order.
         let mut prefix_guards = canonical_prefix.iter().peekable();
-        let mut encoded = Some(Vec::with_capacity(canonical_prefix.len()));
-        let mut fragments = Some(Vec::with_capacity(extras.len() + tail.len()));
-        let mut preceding_prefix = 0;
+        let mut encoded = Vec::with_capacity(canonical_prefix.len());
+        let mut fragments = Vec::with_capacity(extras.len() + tail.len());
         for guard in guards {
             let fragment = self.encoded_fragment(guard, ancestor, values, absence, polarity);
             if prefix_guards
                 .next_if(|prefix_guard| std::ptr::eq(*prefix_guard, guard))
                 .is_some()
             {
-                preceding_prefix += 1;
-                encoded = encoded.zip(fragment).map(|(mut encoded, fragment)| {
-                    encoded.push(fragment);
-                    encoded
-                });
+                encoded.push(fragment);
             } else {
-                fragments = fragments.zip(fragment).map(|(mut fragments, fragment)| {
-                    fragments.push(PositionedFragment {
-                        preceding_prefix,
-                        fragment,
-                    });
-                    fragments
-                });
+                fragments.push(fragment.map(|fragment| PositionedFragment {
+                    preceding_prefix: encoded.len(),
+                    fragment,
+                }));
             }
         }
-        let encoded = encoded.map(|encoded| Arc::new(EncodedPrefix::new(encoded)));
+        let encoded = encoded
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .map(|encoded| Arc::new(EncodedPrefix::new(encoded)));
+        let fragments = fragments.into_iter().collect::<Option<Vec<_>>>();
         self.prefixes.insert(
             key,
             CachedPrefix {

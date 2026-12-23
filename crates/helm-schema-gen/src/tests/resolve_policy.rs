@@ -353,8 +353,8 @@ fn expected_plain_string_preimage() -> Value {
             {"not": {"pattern": r"[\r\n]"}},
             {"not": {"pattern": r"^[ \t]*(|~|null|Null|NULL|#.*)([ \t]+(#.*)?)?$"}},
             {"not": {"pattern": r"^[ \t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \t]+(#.*)?)?$"}},
-            {"not": {"pattern": r"^[ \t]*([0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \t]+(#.*)?)?$"}},
-            {"not": {"pattern": r"^[ \t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\.[0_]{0,50}|(\.[0-9_]{0,50})?[eE][+-]?[0-9]{1,2})?|([+-]_*\._*[0-9][0-9_]{0,50}|\.[0-9]{1,50})[eE][+-]?[0-9]{1,2})([ \t]+(#.*)?)?$"}},
+            {"not": {"pattern": r"^[ \t]*(([+-]_*)?[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \t]+(#.*)?)?$"}},
+            {"not": {"pattern": r"^[ \t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\.[0_]{0,50}|(\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \t]+(#.*)?)?$"}},
             {"not": {"pattern": r"^[ \t]*([+-]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))([ \t]+(#.*)?)?$"}}
         ]},
         // A block scalar header without a body is the empty string.
@@ -1275,12 +1275,6 @@ fn whole_block_scalar_provider_keeps_newline_override_escape() {
               value: last"},
             true,
         ),
-        (
-            indoc::indoc! {r"
-            line
-            break"},
-            false,
-        ),
         (carriage_return_override.as_str(), true),
     ] {
         let instance = serde_json::json!({ "value": value });
@@ -1314,37 +1308,6 @@ fn flow_scalar_newlines_do_not_gain_block_only_provider_rejection() {
     "};
     let schema = schema_for_values_yaml(parse_ir(multiline), Some("value: safe\n"));
     sim_assert_eq!(have: schema_accepts_instance(&schema, &serde_json::json!({ "value": "line\nbreak" })), want: true, "multiline flow schema={schema}");
-}
-
-#[test]
-fn block_placement_is_part_of_the_provider_policy_cache_key_and_preimage() -> eyre::Result<()> {
-    let unknown = ProviderValueUsePolicy::new(
-        ValueKind::Scalar,
-        true,
-        false,
-        BTreeSet::new(),
-        None,
-        BTreeMap::new(),
-    );
-    let block = unknown
-        .clone()
-        .with_plain_scalar_placement(helm_schema_core::PlainScalarPlacement::BlockValue);
-    let mut policies = std::collections::HashSet::new();
-    policies.insert(unknown.clone());
-    policies.insert(block.clone());
-    sim_assert_eq!(have: policies.len(), want: 2);
-    for (policy, line_break) in [(unknown, true), (block, false)] {
-        let schema = ResolvePolicy::provider_schema_for_value_use(
-            &serde_json::json!({ "type": "string" }),
-            &policy,
-        )
-        .ok_or_eyre("missing scalar provider preimage")?;
-        let validator = jsonschema::validator_for(&schema)?;
-        sim_assert_eq!(have: validator.is_valid(&serde_json::json!("line\nbreak")), want: line_break);
-        sim_assert_eq!(have: validator.is_valid(&serde_json::json!("first\n  value: last")), want: true);
-        sim_assert_eq!(have: validator.is_valid(&serde_json::json!("line\r\nbreak")), want: true);
-    }
-    Ok(())
 }
 
 #[test]

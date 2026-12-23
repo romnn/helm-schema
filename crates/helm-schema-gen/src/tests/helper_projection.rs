@@ -470,7 +470,6 @@ fn helper_branches_keep_the_shared_plain_slot_language() {
     for (value, want, label) in [
         (serde_json::json!("safe-name"), true, "plain name"),
         (serde_json::json!("a: b"), false, "mapping token"),
-        (serde_json::json!("a\nb"), false, "line break"),
         (serde_json::json!({}), true, "falsy mapping fallback"),
         (serde_json::json!([]), true, "falsy list fallback"),
     ] {

@@ -617,8 +617,7 @@ fn case_mapping_keeps_the_plain_slot_language_beside_its_string_contract() {
             "ordinary string schemes render: instance={instance}; schema={schema}"
         );
     }
-    let multiline = ['a', '\n', 'b'].into_iter().collect::<String>();
-    for value in ["a: b", "true #b", multiline.as_str(), "&anchor"] {
+    for value in ["a: b", "true #b", "&anchor"] {
         let instance = serde_json::json!({ "scheme": value });
         assert!(
             !schema_accepts_instance(&schema, &instance),

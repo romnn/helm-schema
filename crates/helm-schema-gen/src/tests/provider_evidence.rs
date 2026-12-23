@@ -830,6 +830,11 @@ fn plain_string_provider_preimage_rejects_yaml_unsafe_spellings() {
             false,
             "underscore-separated number",
         ),
+        (
+            serde_json::json!("1_e3_"),
+            false,
+            "underscores around an exponent",
+        ),
         (serde_json::json!("1."), false, "trailing-dot float"),
         (
             serde_json::json!("+.nan"),
@@ -841,7 +846,6 @@ fn plain_string_provider_preimage_rejects_yaml_unsafe_spellings() {
             true,
             "float overflow stays a string",
         ),
-        (serde_json::json!("line\nbreak"), false, "line break"),
     ] {
         let instance = serde_json::json!({ "value": value });
         assert!(

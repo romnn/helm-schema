@@ -59,7 +59,7 @@ pub(crate) const PLAIN_SCALAR_BOOL_TOKEN_PATTERN: &str = plain_scalar_token!(
 // Exclusion alternates must be PROVABLY numeric (over-excluding falsely
 // rejects strings that stay strings), so digit counts are bounded far below
 // the float64 overflow cliff and exotic residue (100+-digit mantissas,
-// three-digit exponents) is deliberately left unexcluded.
+// exponents of 100 and more) is deliberately left unexcluded.
 
 macro_rules! radix_number {
     () => {
@@ -67,17 +67,29 @@ macro_rules! radix_number {
     };
 }
 
+/// An exponent below 100 in a token whose underscores the resolver strips.
+macro_rules! stripped_exponent {
+    () => {
+        r"[eE]_*[+-]?[0_]*([0-9]_*){1,2}"
+    };
+}
+
 macro_rules! decimal_number {
     () => {
-        r"[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?"
+        concat!(
+            r"([+-]_*)?[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?(",
+            stripped_exponent!(),
+            r")?|[+-]_*\._*[0-9][0-9_]{0,50}(",
+            stripped_exponent!(),
+            r")?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?"
+        )
     };
 }
 
 /// Sign/digit-led tokens the resolver provably reads as decimal numbers,
 /// after global underscore stripping. Covers integers ("`1_000`"), leading-zero
 /// float fallbacks ("09"), trailing-dot floats ("1."), exponent forms
-/// ("1e99", bounded to two exponent digits so overflow never reaches the
-/// claim), and sign-led leading-dot floats ("-.5"). An unsigned leading
+/// ("1e99", bounded so overflow never reaches the claim), and sign-led leading-dot floats ("-.5"). An unsigned leading
 /// underscore stays a string (the resolver never enters its numeric path).
 const PLAIN_SCALAR_DECIMAL_NUMBER_TOKEN_PATTERN: &str = plain_scalar_token!(decimal_number!());
 /// The exact special-float table entries: signed infinities and UNSIGNED
@@ -91,8 +103,11 @@ pub(crate) const PLAIN_SCALAR_SPECIAL_FLOAT_TOKEN_PATTERN: &str =
 /// every exponent form ("1e3" is 1000).
 const PLAIN_SCALAR_INTEGER_SLOT_TOKEN_PATTERN: &str = plain_scalar_token!(concat!(
     radix_number!(),
-    r"|([+-]_*)?[0-9][0-9_]{0,50}(\.[0_]{0,50}|(\.[0-9_]{0,50})?[eE][+-]?[0-9]{1,2})?",
-    r"|([+-]_*\._*[0-9][0-9_]{0,50}|\.[0-9]{1,50})[eE][+-]?[0-9]{1,2}",
+    r"|([+-]_*)?[0-9][0-9_]{0,50}(\.[0_]{0,50}|(\.[0-9_]{0,50})?",
+    stripped_exponent!(),
+    r")?|[+-]_*\._*[0-9][0-9_]{0,50}",
+    stripped_exponent!(),
+    r"|\.[0-9]{1,50}[eE][+-]?[0-9]{1,2}",
 ));
 /// Tokens the resolver provably reads as any numeric tag with a
 /// JSON-representable value: the integer lane plus the decimal float lanes.
@@ -294,8 +309,7 @@ impl ResolvePolicy {
             return Some(Value::Bool(false));
         }
         if let Some(preimage) = &policy.text_preimage {
-            let spelling =
-                plain_scalar_provider_preimage(schema.clone(), policy.plain_scalar_placement);
+            let spelling = plain_scalar_provider_preimage(schema.clone());
             return Some(preimage.schema_preimage(&spelling));
         }
         match policy.kind {
@@ -341,18 +355,11 @@ impl ResolvePolicy {
                 .as_ref()
                 .and_then(|segment| split_segment_provider_preimage(schema, segment)),
             ValueKind::Scalar if policy.stringified => {
-                Some(stringified_plain_scalar_provider_preimage(
-                    schema.clone(),
-                    policy.plain_scalar_placement,
-                ))
+                Some(stringified_plain_scalar_provider_preimage(schema.clone()))
             }
-            ValueKind::Scalar => {
-                ForeignSchemaRestriction::Scalar
-                    .apply(schema.clone())
-                    .map(|schema| {
-                        plain_scalar_provider_preimage(schema, policy.plain_scalar_placement)
-                    })
-            }
+            ValueKind::Scalar => ForeignSchemaRestriction::Scalar
+                .apply(schema.clone())
+                .map(plain_scalar_provider_preimage),
         }
     }
 

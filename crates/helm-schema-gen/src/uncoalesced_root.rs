@@ -2076,7 +2076,7 @@ impl<'a> UncoalescedRootGate<'a> {
             .chain(flat_guards.into_iter().flatten())
         {
             if let ConditionalGuard::Requirement(graph) = guard {
-                if let Some(projected) = requirement_on_lint_floor(graph, floor_yaml) {
+                if let Some(projected) = requirement_relaxed_to_floor(graph, floor_yaml) {
                     held_extras.push(projected);
                 }
             } else if self.guard_holds_on_floor(guard, floor_yaml) {
@@ -2246,7 +2246,9 @@ impl<'a> UncoalescedRootGate<'a> {
     }
 }
 
-fn requirement_on_lint_floor(
+/// The requirement with every guard that fails on `floor` counted as met, so it holds on more
+/// documents than `graph`. It is a condition of its own and stands for `graph` nowhere.
+fn requirement_relaxed_to_floor(
     graph: &RequirementCondition,
     floor: &YamlValue,
 ) -> Option<ConditionalGuard> {
@@ -2307,7 +2309,7 @@ fn requirement_on_lint_floor(
     }
     let root = *projected.get(&graph.root())?;
     Some(ConditionalGuard::Requirement(
-        builder.freeze().root(root, false),
+        builder.freeze().root(root, true),
     ))
 }
 
