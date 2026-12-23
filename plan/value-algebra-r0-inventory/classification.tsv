@@ -32,6 +32,7 @@ alias:value/text_actions.rs:StringShapeMemo	K	per-node-and-heap text shape memo	
 alias:value/text_dag.rs:IntoIter	R	output-order iteration over the persistent chunks	private canonical value/runtime representation	keep		R3b step 7a1 persistent output, 2026-11-17	
 alias:value/text_dag.rs:Item	R	borrowed rendered part yielded in output order	private canonical value/runtime representation	keep		R3b step 7a1 persistent output, 2026-11-17	
 alias:value/yaml.rs:QuotedState	D	transient quoted-token scan accumulator (prefix, boundaries, per-site failures)	local lexical scan state inside quoted_tokens; no independent constraint fact	keep		opaque-tpl recovery lane, 2026-12-05	
+alias:value/yaml.rs:FrozenKey	K	address key of one frozen value	map key only; the entry holds both allocations alive	keep		layout-s1 CPU, 2026-12-23	
 alias:value/yaml.rs:States	D	guarded lexical boundary-state projection	derived preimages from frozen graph-node transfers	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:analysis_db.rs:BoundHelperCallCacheKey.bindings	K	helper summary key	key by slot map, then snapshot id + seen	R1a		rework2	
 field:analysis_db.rs:BoundHelperCallCacheKey.dot	K	helper summary key	key by slot map, then snapshot id + seen	R3b		R1a residual: dot/whole argument is a distinct fact	
@@ -1411,6 +1412,7 @@ field:value/decode_yaml.rs:LayoutDecoder.unknown	D	borrowed unresolved placement
 field:value/yaml.rs:DecodeLayout.condition	D	borrowed layout activation predicate for fromYaml decode	derived read-only view over sealed OutputPlacement layout	keep		textcap-3	""
 field:value/yaml.rs:DecodeLayout.documents	D	placed YAML documents belonging to one decoded layout	derived read-only view over sealed OutputPlacement layout	keep		textcap-3	""
 field:value/yaml.rs:DecodeLayout.invalid	D	borrowed layout invalidation predicate for fromYaml decode	derived read-only view over sealed OutputPlacement layout	keep		textcap-3	""
+field:value/yaml.rs:FrozenSpelling.serializer	K	serializer family of one frozen value, detected at most once per file	value record keyed by source node; every pin walk of the file reads the same answer	keep		layout-s1 CPU, 2026-12-23	
 field:value/guard.rs:DecisionStore.choice_local	D	reusable per-query scratch memo map cleared on choice_with_work return	transient scratch backing allocation; holds no handles across calls	keep		P10 CPU lane	""
 alias:value/loops.rs:CombinedLoopActionFree	D	converged loop action-free and YAML-escape summary tuple	derived view over canonical ValueOperation::LoopActionFree	keep		rec5-1	""
 alias:value/loops.rs:LoopActionSummary	D	borrowed converged loop action-free summary tuple	derived view over canonical ValueOperation::LoopActionFree	keep		rec5-1	""
@@ -1496,6 +1498,7 @@ field:value/yaml/superpose.rs:ExpandedSelect.yes	D	true-arm text buffer of an ex
 field:value/yaml/superpose.rs:Frame.ambient	G	borrowed ambient reachability guard threaded through superpose recursion	ephemeral call-frame bundle for SuperposeWalker	keep		layout-s1	""
 field:value/yaml/superpose.rs:InlineCheck.buffers	D	visited text buffers for linear-time inline-scalar DAG check	ephemeral deduplication set dropped immediately after check	keep		layout-s1	""
 field:value/yaml/superpose.rs:InlineCheck.values	D	visited value nodes for linear-time inline-scalar DAG check	ephemeral deduplication set dropped immediately after check	keep		layout-s1	""
+field:value/yaml/superpose.rs:InlineCheck.syntax	K	borrowed per-file syntax contexts during the inline-scalar check	ephemeral call-site context; reads the shared serializer record	keep		layout-s1 CPU, 2026-12-23	
 field:value/yaml/superpose.rs:InlineSelect.decision	D	frozen decision of a collapsed single-line inline select	transient certification record for post-parse LexicalState check	keep		layout-s1	""
 field:value/yaml/superpose.rs:InlineSelect.no	D	false-arm text buffer of an expanded single-line inline select	transient certification record for post-parse LexicalState check	keep		layout-s1	""
 field:value/yaml/superpose.rs:InlineSelect.yes	D	true-arm text buffer of a collapsed single-line inline select	transient certification record for post-parse LexicalState check	keep		layout-s1	""

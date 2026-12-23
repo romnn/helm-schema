@@ -19,12 +19,11 @@ use super::super::{
 };
 use super::spelling::{
     DetectedSerializer, PayloadShape, buffer_is_empty, detect_partial_select_serializer,
-    detect_serializer,
 };
 use super::{
     ChunkParseError, DocumentLayout, LayoutBuilder, LayoutContext, ManifestChunks, NodeRef,
-    ParsedDocuments, SelectedCapability, SelectedSpan, SerializerSpelling, flow_ancestor,
-    indented_spelling, marker_ranges, possible_layout_guard, segments_in,
+    ParsedDocuments, SelectedCapability, SelectedSpan, SerializerSpelling, SyntaxContexts,
+    flow_ancestor, indented_spelling, marker_ranges, possible_layout_guard, segments_in,
 };
 use crate::losses::lost;
 
@@ -884,7 +883,7 @@ impl SuperposeWalker<'_, '_> {
         }
         let is_text = matches!(self.builder.output, FileOutput::Text);
         if !is_text
-            && let Some(detected) = detect_serializer(value)
+            && let Some(detected) = spelling.serializer(value).cloned()
             && self.payload_slot_feasible(frame.ambient, &detected.unknown_guard)
         {
             self.push_payload_slot(node, detected, frame.ambient, false, None);
@@ -920,7 +919,12 @@ impl SuperposeWalker<'_, '_> {
                 no,
                 prefix,
                 extra_indent,
-            }) = expand_structural_value_select(value, node.node(), at_block_start)
+            }) = expand_structural_value_select(
+                self.builder.syntax,
+                value,
+                node.node(),
+                at_block_start,
+            )
         {
             if !prefix.is_empty() && !self.state.context.append(&prefix, false, node.clone()) {
                 self.state.hit_limit = true;
@@ -938,7 +942,7 @@ impl SuperposeWalker<'_, '_> {
             );
             return;
         }
-        let text = spelling.text;
+        let text = spelling.text.as_deref();
         if text.is_none()
             && !is_text
             && let Some(prefix) = opaque_indent_prefix(value, 32)
@@ -951,7 +955,7 @@ impl SuperposeWalker<'_, '_> {
             !self
                 .state
                 .context
-                .append(text.as_deref().unwrap_or("00000000"), text.is_none(), node);
+                .append(text.unwrap_or("00000000"), text.is_none(), node);
     }
 
     fn walk_select(
@@ -999,8 +1003,11 @@ impl SuperposeWalker<'_, '_> {
             && let Some((detected, ser_is_yes)) =
                 detect_partial_select_serializer(decision, yes, no)
             && self.payload_slot_feasible(frame.ambient, &detected.unknown_guard)
-            && let Some((frozen_index, target, mut frozen_det)) =
-                single_serializer_target(if ser_is_yes { yes } else { no }, node)
+            && let Some((frozen_index, target, mut frozen_det)) = single_serializer_target(
+                self.builder.syntax,
+                if ser_is_yes { yes } else { no },
+                node,
+            )
         {
             let arm = if ser_is_yes { yes } else { no };
             frozen_det.unknown_guard = detected.unknown_guard;
@@ -1023,8 +1030,8 @@ impl SuperposeWalker<'_, '_> {
             );
             return;
         }
-        let mut inline = InlineCheck::new(512);
         let at_start = self.at_line_start_or_indent();
+        let mut inline = InlineCheck::new(self.builder.syntax, 512);
         if !is_text
             && !has_capability
             && is_inline_scalar_buffer(yes, &mut inline)
@@ -1233,7 +1240,7 @@ impl SuperposeWalker<'_, '_> {
         }
         let at_line_start = self.state.context.skeleton.text.is_empty()
             || self.state.context.skeleton.text.ends_with('\n');
-        let mut inline = InlineCheck::new(512);
+        let mut inline = InlineCheck::new(self.builder.syntax, 512);
         if !at_line_start
             && non_empty
                 .iter()
@@ -2580,6 +2587,7 @@ fn strip_shared_nonl_indent(
 }
 
 fn expand_structural_value_select(
+    syntax: &SyntaxContexts,
     value: &FrozenValue,
     output: Option<&OutputNode>,
     at_block_start: bool,
@@ -2628,7 +2636,7 @@ fn expand_structural_value_select(
         || (at_block_start
             && (value_has_text_structure(yes, &mut 64) || value_has_text_structure(no, &mut 64)));
     if !expand_at_block_start {
-        let mut inline = InlineCheck::new(512);
+        let mut inline = InlineCheck::new(syntax, 512);
         if is_inline_scalar_value(yes, &mut inline) && is_inline_scalar_value(no, &mut inline) {
             return None;
         }
@@ -2647,15 +2655,17 @@ fn expand_structural_value_select(
     })
 }
 
-struct InlineCheck {
+struct InlineCheck<'a> {
+    syntax: &'a SyntaxContexts,
     remaining: usize,
     values: AHashSet<*const ValueNode>,
     buffers: AHashSet<*const TextBuffer>,
 }
 
-impl InlineCheck {
-    fn new(remaining: usize) -> Self {
+impl<'a> InlineCheck<'a> {
+    fn new(syntax: &'a SyntaxContexts, remaining: usize) -> Self {
         Self {
+            syntax,
             remaining,
             values: AHashSet::new(),
             buffers: AHashSet::new(),
@@ -2663,7 +2673,7 @@ impl InlineCheck {
     }
 }
 
-fn is_inline_scalar_value(value: &Value, check: &mut InlineCheck) -> bool {
+fn is_inline_scalar_value(value: &Value, check: &mut InlineCheck<'_>) -> bool {
     if !check.values.insert(Rc::as_ptr(&value.node)) {
         return true;
     }
@@ -2693,7 +2703,7 @@ fn is_inline_scalar_value(value: &Value, check: &mut InlineCheck) -> bool {
     }
 }
 
-fn is_inline_scalar_term(term: &TextTerm, check: &mut InlineCheck) -> bool {
+fn is_inline_scalar_term(term: &TextTerm, check: &mut InlineCheck<'_>) -> bool {
     let Some(next) = check.remaining.checked_sub(1) else {
         return false;
     };
@@ -2752,7 +2762,7 @@ fn plain_scalar_empty_could_adopt_child(owned: &YamlOwnership, node: &YamlNode) 
         })
 }
 
-fn is_inline_scalar_buffer(buffer: &TextBuffer, check: &mut InlineCheck) -> bool {
+fn is_inline_scalar_buffer(buffer: &TextBuffer, check: &mut InlineCheck<'_>) -> bool {
     if !check.buffers.insert(std::ptr::from_ref(buffer)) {
         return true;
     }
@@ -2763,7 +2773,12 @@ fn is_inline_scalar_buffer(buffer: &TextBuffer, check: &mut InlineCheck) -> bool
     buffer.parts.iter().all(|part| match part.content() {
         TextPart::Bytes(bytes) => !bytes.chars().any(helm_schema_syntax::is_yaml_line_break),
         TextPart::Frozen(value) => {
-            detect_serializer(value).is_none() && is_inline_scalar_value(&value.value, check)
+            is_inline_scalar_value(&value.value, check)
+                && check
+                    .syntax
+                    .frozen_spelling(value)
+                    .serializer(value)
+                    .is_none()
         }
         TextPart::Select { decision, yes, no } => {
             decision.placement_capability(true).is_none()
@@ -2859,6 +2874,7 @@ fn collect_buffer_occurrences(
 }
 
 fn single_serializer_target(
+    syntax: &SyntaxContexts,
     arm: &Rc<TextBuffer>,
     outer: &NodeRef,
 ) -> Option<(usize, NodeRef, DetectedSerializer)> {
@@ -2867,7 +2883,7 @@ fn single_serializer_target(
         match part.content() {
             TextPart::Bytes(bytes) if super::spelling::is_yaml_whitespace(bytes) => {}
             TextPart::Frozen(value) if found.is_none() => {
-                let detected = detect_serializer(value)?;
+                let detected = syntax.frozen_spelling(value).serializer(value)?.clone();
                 found = Some((index, detected));
             }
             _ => return None,

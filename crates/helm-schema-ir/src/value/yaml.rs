@@ -7,6 +7,7 @@ pub(crate) use spelling::PayloadShape;
 pub(crate) use spelling::{DetectedSerializer, detect_serializer};
 
 use std::borrow::Cow;
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -2388,10 +2389,20 @@ struct LayoutBuilder<'a> {
     syntax: &'a mut SyntaxContexts,
 }
 
-#[derive(Clone)]
+/// What one frozen value spells, decided once however many layouts place it.
 struct FrozenSpelling {
     text: Option<String>,
     independent: bool,
+    serializer: OnceCell<Option<spelling::DetectedSerializer>>,
+}
+
+impl FrozenSpelling {
+    /// The serializer envelope `value` renders; `value` is the one this spelling was read from.
+    fn serializer(&self, value: &FrozenValue) -> Option<&spelling::DetectedSerializer> {
+        self.serializer
+            .get_or_init(|| spelling::detect_serializer(value))
+            .as_ref()
+    }
 }
 
 #[derive(Clone)]
@@ -2665,15 +2676,14 @@ fn possible_layout_guard(decision: &FrozenTest, taken: bool) -> Predicate {
     }
 }
 
+type FrozenKey = (*const super::HeapVersion, *const ValueNode);
+
 #[derive(Default)]
 struct SyntaxContexts {
     /// Holds the `FrozenValue` alongside its spelling so its `Rc<HeapVersion>` and `Rc<ValueNode>`
     /// allocations cannot be freed and reallocated at the same address while cached.
-    frozen: ahash::AHashMap<
-        (*const super::HeapVersion, *const ValueNode),
-        (FrozenValue, FrozenSpelling),
-    >,
-    frozen_bytes: usize,
+    frozen: RefCell<ahash::AHashMap<FrozenKey, (FrozenValue, Rc<FrozenSpelling>)>>,
+    frozen_bytes: Cell<usize>,
     entries: ahash::AHashMap<(Skeleton, FileOutput), Option<ParsedDocuments>>,
     bytes: usize,
     chunks:
@@ -2682,10 +2692,10 @@ struct SyntaxContexts {
 }
 
 impl SyntaxContexts {
-    fn frozen_spelling(&mut self, value: &FrozenValue) -> FrozenSpelling {
+    fn frozen_spelling(&self, value: &FrozenValue) -> Rc<FrozenSpelling> {
         let key = (Rc::as_ptr(&value.heap), Rc::as_ptr(&value.value.node));
-        if let Some((_, spelling)) = self.frozen.get(&key) {
-            return spelling.clone();
+        if let Some((_, spelling)) = self.frozen.borrow().get(&key) {
+            return Rc::clone(spelling);
         }
         let text = value.exact_text();
         let dependent = match value.value.node.as_ref() {
@@ -2698,14 +2708,17 @@ impl SyntaxContexts {
                 no: _,
             } => false,
         };
-        let spelling = FrozenSpelling {
+        let spelling = Rc::new(FrozenSpelling {
             independent: text.is_some() && !dependent && value.inputs().is_empty(),
             text,
-        };
+            serializer: OnceCell::new(),
+        });
         let cost = spelling.text.as_ref().map_or(0, String::len);
-        if self.frozen.len() < 1024 && self.frozen_bytes.saturating_add(cost) <= 1024 * 1024 {
-            self.frozen_bytes += cost;
-            self.frozen.insert(key, (value.clone(), spelling.clone()));
+        let bytes = self.frozen_bytes.get().saturating_add(cost);
+        let mut frozen = self.frozen.borrow_mut();
+        if frozen.len() < 1024 && bytes <= 1024 * 1024 {
+            self.frozen_bytes.set(bytes);
+            frozen.insert(key, (value.clone(), Rc::clone(&spelling)));
         }
         spelling
     }
