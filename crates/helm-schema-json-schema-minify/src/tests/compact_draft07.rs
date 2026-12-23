@@ -419,8 +419,7 @@ fn assert_equivalent_with_annotations(
 }
 
 #[test]
-fn pure_if_then_not_and_property_rules_merge_while_annotated_keeps_annotations() -> eyre::Result<()>
-{
+fn conditional_claims_keep_their_annotations_and_the_paths_they_report() -> eyre::Result<()> {
     let before = json!({
         "$schema": "http://json-schema.org/draft-07/schema#",
         "definitions": {
@@ -456,25 +455,109 @@ fn pure_if_then_not_and_property_rules_merge_while_annotated_keeps_annotations()
     let mut after = before.clone();
     let mut anonymous = BTreeMap::from([("g1".into(), Vec::new()), ("g2".into(), Vec::new())]);
     compact(&mut after, &mut anonymous);
-    assert!(after.to_string().len() < before.to_string().len());
-    assert_equivalent_with_annotations(
-        &before,
-        &after,
-        &[
-            json!({}),
-            json!(null),
-            json!(7),
-            json!({"mode": "a", "flag": true}),
-            json!({"mode": "a", "flag": false, "sub": {"port": 80}, "documented": 3}),
-            json!({"mode": "a", "flag": false, "sub": {"port": null}}),
-            json!({"mode": "a", "flag": false, "sub": {"port": "bad"}}),
-            json!({"mode": "b", "flag": true, "sub": {"host": "ok"}}),
-            json!({"mode": "b", "flag": true, "sub": {"host": ""}}),
-            json!({"mode": "b", "flag": true, "sub": {"host": 42}}),
-            json!({"mode": "b", "flag": true}),
-            json!({"mode": "a", "documented": "bad"}),
+    let instances = [
+        json!({}),
+        json!(null),
+        json!(7),
+        json!({"mode": "a", "flag": true}),
+        json!({"mode": "a", "flag": false, "sub": {"port": 80}, "documented": 3}),
+        json!({"mode": "a", "flag": false, "sub": {"port": null}}),
+        json!({"mode": "a", "flag": false, "sub": {"port": "bad"}}),
+        json!({"mode": "b", "flag": true, "sub": {"host": "ok"}}),
+        json!({"mode": "b", "flag": true, "sub": {"host": ""}}),
+        json!({"mode": "b", "flag": true, "sub": {"host": 42}}),
+        json!({"mode": "b", "flag": true}),
+        json!({"mode": "a", "documented": "bad"}),
+    ];
+    assert_equivalent_with_annotations(&before, &after, &instances)?;
+    assert_reports_every_path(&before, &after, &instances)
+}
+
+/// Compaction may respell a claim and never moves it: every path the source schema reports for a
+/// refused document is still reported.
+fn assert_reports_every_path(
+    before: &Value,
+    after: &Value,
+    instances: &[Value],
+) -> eyre::Result<()> {
+    let before = jsonschema::validator_for(before)?;
+    let after = jsonschema::validator_for(after)?;
+    let paths = |validator: &jsonschema::Validator, instance: &Value| {
+        validator
+            .iter_errors(instance)
+            .map(|error| error.instance_path().to_string())
+            .collect::<BTreeSet<_>>()
+    };
+    for instance in instances {
+        let (reported, kept) = (paths(&before, instance), paths(&after, instance));
+        sim_assert_eq!(have: kept.is_empty(), want: reported.is_empty(), "verdict on {instance}");
+        let lost = reported
+            .difference(&kept)
+            .filter(|path| !path.is_empty())
+            .collect::<Vec<_>>();
+        sim_assert_eq!(have: lost, want: Vec::<&String>::new(), "paths lost for {instance}");
+    }
+    Ok(())
+}
+
+/// The root clause refuses exactly what the located claims refuse. Each claim still reports at
+/// its own path, and a test of the claimed value does not separate claims that share a condition.
+#[test]
+fn a_root_clause_never_absorbs_a_located_claim() -> eyre::Result<()> {
+    let on = json!({"properties": {"on": {"const": true}}, "required": ["on"], "type": "object"});
+    let named = json!({"properties": {"name": {"minLength": 1}}, "required": ["name"]});
+    let text = json!({"properties": {"name": {"type": "string"}}});
+    let present = json!({"not": {"properties": {"port": {"type": "null"}}}});
+    let number = json!({"properties": {"port": {"type": "integer"}}});
+    let deep = json!({"properties": {"sub": {"not": {"properties": {"size": {"const": 0}}}}}, "required": ["sub"]});
+    let size = json!({"properties": {"sub": {"properties": {"size": {"type": "integer"}}}}});
+    let before = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {"on": on, "text": text, "number": number},
+        "allOf": [
+            {"if": {"allOf": [{"$ref": "#/definitions/on"}, named]}, "then": text},
+            {"if": {"allOf": [{"$ref": "#/definitions/on"}, present]}, "then": number},
+            {"if": {"allOf": [{"$ref": "#/definitions/on"}, deep]}, "then": size},
+            {
+                "if": {"anyOf": [
+                    {"allOf": [
+                        {"$ref": "#/definitions/on"},
+                        named,
+                        {"not": {"$ref": "#/definitions/text"}},
+                    ]},
+                    {"allOf": [
+                        {"$ref": "#/definitions/on"},
+                        present,
+                        {"not": {"$ref": "#/definitions/number"}},
+                    ]},
+                ]},
+                "then": false,
+            },
         ],
-    )
+    });
+    let mut after = before.clone();
+    let mut anonymous =
+        BTreeMap::from(["on", "text", "number"].map(|name| (name.into(), Vec::new())));
+    compact(&mut after, &mut anonymous);
+    let instances = [json!(true), json!(false)]
+        .into_iter()
+        .flat_map(|on| {
+            [json!(""), json!("a"), json!(7), json!(null)]
+                .into_iter()
+                .flat_map(move |name| {
+                    let on = on.clone();
+                    [json!(null), json!(80), json!("80")].into_iter().flat_map(move |port| {
+                        let (on, name) = (on.clone(), name.clone());
+                        [json!({}), json!(3), json!({"size": 0}), json!({"size": "1"}), json!({"size": 1})]
+                            .into_iter()
+                            .map(move |sub| json!({"on": on, "name": name, "port": port, "sub": sub}))
+                    })
+                })
+        })
+        .chain([json!({}), json!(7), json!({"on": true}), json!({"on": true, "name": 7})])
+        .collect::<Vec<_>>();
+    assert_equivalent(&before, &after, &instances)?;
+    assert_reports_every_path(&before, &after, &instances)
 }
 
 #[test]
@@ -582,4 +665,65 @@ fn pure_ref_beside_false_in_all_of_collapses_while_annotated_ref_is_preserved() 
             json!({"keep_ann": "x"}),
         ],
     )
+}
+
+/// A test at the document root can mean exactly what a located claim means, or imply it. The
+/// claim keeps its own spelling, also as a shared definition and beside such a test.
+#[test]
+fn an_equivalent_test_never_replaces_a_located_claim() -> eyre::Result<()> {
+    let definitions = json!({
+        "on": {"properties": {"on": {"const": true}}, "required": ["on"], "type": "object"},
+        "name_allowed": {"anyOf": [
+            {"properties": {"name": {"type": "string"}}},
+            {"properties": {"name": {"not": {"minProperties": 1}}}},
+        ]},
+        "port_refused": {
+            "properties": {"port": {"not": {"type": "integer"}}},
+            "required": ["port"],
+            "type": "object",
+        },
+        "port_claim": {"properties": {"port": {"type": "integer"}}},
+    });
+    let on = json!({"$ref": "#/definitions/on"});
+    let port_claim = json!({"$ref": "#/definitions/port_claim"});
+    let port_allowed = json!({"not": {"$ref": "#/definitions/port_refused"}});
+    let before = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": definitions,
+        "allOf": [
+            {
+                "if": on,
+                "then": {"properties": {"name": {"anyOf": [
+                    {"type": "string"},
+                    {"not": {"minProperties": 1}},
+                ]}}},
+            },
+            {"if": {"$ref": "#/definitions/name_allowed"}, "then": port_claim},
+            {"if": on, "then": {"allOf": [port_allowed, port_claim]}},
+            {
+                "if": {"properties": {"size": {"type": "integer"}}, "required": ["size"]},
+                "then": {"allOf": [
+                    {"properties": {"size": {"type": "string"}}},
+                    {"properties": {"port": {"maximum": 90}}},
+                ]},
+            },
+        ],
+    });
+    let anonymous = ["on", "name_allowed", "port_refused", "port_claim"]
+        .map(|name| (name.to_owned(), Vec::new()))
+        .into();
+    let mut after = before.clone();
+    crate::definition_graph::compact_with_canonical_junctions(&mut after, &anonymous, true);
+    let mut instances = vec![json!({}), json!(7)];
+    for on in [json!(true), json!(false)] {
+        for name in [json!("a"), json!({}), json!({"a": 1})] {
+            for port in [json!(80), json!(99), json!("80"), json!(null)] {
+                for size in [json!(1), json!("1")] {
+                    instances.push(json!({"on": on, "name": name, "port": port, "size": size}));
+                }
+            }
+        }
+    }
+    assert_equivalent(&before, &after, &instances)?;
+    assert_reports_every_path(&before, &after, &instances)
 }

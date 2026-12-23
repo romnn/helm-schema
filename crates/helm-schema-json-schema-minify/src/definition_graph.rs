@@ -1,5 +1,6 @@
 //! Canonical sharing of existing private definitions.
 
+mod claims;
 mod equivalence;
 mod predicates;
 
@@ -12,6 +13,7 @@ use helm_schema_json_schema_walk::{
 };
 use serde_json::Value;
 
+use self::claims::Position;
 use crate::{
     DefinitionOrigin, ExactValueBucket, has_reference_scope, normalize_logical_schema_at_scoped,
     protected_reference_targets_with_scope, value_address,
@@ -74,7 +76,7 @@ pub(crate) fn compact_with_canonical_junctions_with_mode(
             crate::compact_draft07::can_share_predicates(schema)
         };
     let mut meanings =
-        can_share.then(|| equivalence::Equivalence::with_capacity(graph.vertices.len()));
+        can_share.then(|| equivalence::Equivalence::of_schema(schema, graph.vertices.len()));
     let order = graph.finish_order();
     graph.protect_cycles(&order);
     tracing::Span::current().record("definitions", graph.vertices.len() - 1);
@@ -181,7 +183,7 @@ impl ExtractedBodies {
         }
         if let Some(meanings) = meanings {
             visit_subschemas_mut(schema, ReferenceSiblings::Skip, &mut |child| {
-                meanings.reduce(child, false);
+                meanings.reduce(child, Position::Claim, false);
             });
         }
         if self.had_defs {

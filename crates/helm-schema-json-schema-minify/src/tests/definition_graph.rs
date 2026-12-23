@@ -627,7 +627,7 @@ fn predicate_aliases_resolve_through_structurally_shared_definitions() -> eyre::
 }
 
 #[test]
-fn prune_redundant_arms_and_care_sets_simplify_pure_junctions() -> eyre::Result<()> {
+fn care_sets_simplify_pure_junctions() -> eyre::Result<()> {
     let source = json!({
         "$schema": "http://json-schema.org/draft-07/schema#",
         "definitions": {

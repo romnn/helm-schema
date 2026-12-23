@@ -5,6 +5,7 @@
 //! readable naming so both the readable schema and its bijectively shortened
 //! Helm-ready form stay compact.
 
+mod own_tests;
 mod paths;
 
 use std::borrow::Cow;
@@ -126,21 +127,6 @@ pub(crate) fn compact_with_scope(
         &mut private,
         plain_scope,
     );
-    let taken = std::mem::replace(schema, Value::Null);
-    let (extracted, generated) =
-        extract_repeated_subschemas_with_scope(taken, plain_scope.plain_refs_only, false);
-    *schema = extracted;
-    if !generated.is_empty() {
-        for id in generated {
-            anonymous.entry(id.clone()).or_default();
-            private.insert(id);
-        }
-        dedup_private_definitions(schema, &private, false, plain_scope.canonical_refs_only);
-        if inline_unprofitable_waves(schema, &private, 2, false, plain_scope.canonical_refs_only) {
-            dedup_private_definitions(schema, &private, false, plain_scope.canonical_refs_only);
-        }
-        prune_unused_private_definitions(schema, &private, false);
-    }
 }
 
 fn share_guard_groups(
@@ -511,7 +497,7 @@ fn pure_ref_str(value: &Value) -> Option<&str> {
     (key == "$ref").then(|| val.as_str()).flatten()
 }
 
-fn is_true_schema(value: &Value) -> bool {
+pub(crate) fn is_true_schema(value: &Value) -> bool {
     value == &Value::Bool(true) || value.as_object().is_some_and(Map::is_empty)
 }
 
@@ -520,10 +506,10 @@ fn is_false_schema(value: &Value) -> bool {
 }
 
 fn simplify_document(schema: &mut Value, pinned: &BTreeSet<String>, has_scoped: bool) -> bool {
+    let mut changed = !has_scoped && own_tests::move_beside_claims(schema);
     let Some(root) = schema.as_object_mut() else {
-        return false;
+        return changed;
     };
-    let mut changed = false;
     if !root.contains_key("$ref") && root.get("additionalProperties").is_some_and(is_true_schema) {
         root.remove("additionalProperties");
         changed = true;
@@ -1388,7 +1374,6 @@ fn simplify_junction_outcome(
     } else {
         uniq = merge_object_wrappers_in_all_of(uniq, depth, pure_defs);
         uniq = merge_if_then_in_all_of(uniq, depth, pure_defs);
-        uniq = merge_req_and_not_prop_in_all_of(uniq, pure_defs);
     }
     if uniq.len() != len_before {
         mutated = true;
@@ -1669,108 +1654,10 @@ fn merge_if_then_in_all_of(
             clause = rewritten;
             simplify_not_shallow(&mut clause);
             simplify_junctions_shallow(&mut clause, depth, pure_defs);
-        } else if let Value::Object(ref obj) = clause
-            && obj.len() == 2
-            && let (Some(c), Some(t)) = (obj.get("if"), obj.get("then"))
-            && !may_annotate(c, pure_defs)
-            && !may_annotate(t, pure_defs)
-            && (c
-                .as_object()
-                .is_some_and(|o| o.len() == 1 && o.contains_key("allOf"))
-                || t.as_object()
-                    .is_some_and(|o| o.len() == 1 && o.contains_key("properties")))
-        {
-            // Fold pure `if C then T` into `not(allOf[C, not(T)])` so sibling negated rules in
-            // this `allOf` merge into one `not(anyOf[...])` for distributive factoring and
-            // nested property-path collapsing.
-            let mut neg_t = Value::Object(Map::from_iter([("not".to_owned(), t.clone())]));
-            simplify_not_shallow(&mut neg_t);
-            let inner = build_simplified_junction(
-                vec![c.clone(), neg_t],
-                "allOf",
-                "anyOf",
-                depth.saturating_add(1),
-                pure_defs,
-            );
-            clause = Value::Object(Map::from_iter([("not".to_owned(), inner)]));
-            simplify_not_shallow(&mut clause);
         }
         others.push(clause);
     }
     others
-}
-
-/// Merges `allOf` pairs of `{properties:{k:A}, required:[k]}` (optionally with `type:"object"`)
-/// and `{not:{properties:{k:B}}}` into `{not:{properties:{k:anyOf([not(A), B])}}}` when `A` is a
-/// pure assertion. On non-objects and objects missing `k`, both sides are false; on objects with
-/// `k: v`, `A(v) && !B(v) == !(!A(v) || B(v))`.
-fn merge_req_and_not_prop_in_all_of(arms: Vec<Value>, pure_defs: &AHashSet<String>) -> Vec<Value> {
-    fn not_prop_key(arm: &Value) -> Option<&str> {
-        let inner = arm
-            .as_object()
-            .filter(|o| o.len() == 1)?
-            .get("not")?
-            .as_object()
-            .filter(|o| o.len() == 1)?;
-        let props = inner.get("properties")?.as_object()?;
-        (props.len() == 1)
-            .then(|| props.keys().next().map(String::as_str))
-            .flatten()
-    }
-    fn req_prop_key<'a>(arm: &'a Value, pure_defs: &AHashSet<String>) -> Option<&'a str> {
-        let obj = arm.as_object()?;
-        if !obj
-            .keys()
-            .all(|k| matches!(k.as_str(), "type" | "required" | "properties"))
-            || obj
-                .get("type")
-                .is_some_and(|v| v.as_str() != Some("object"))
-        {
-            return None;
-        }
-        let props = obj.get("properties")?.as_object()?;
-        let req = obj.get("required")?.as_array()?;
-        if props.len() != 1 || req.len() != 1 {
-            return None;
-        }
-        let key = props.keys().next()?.as_str();
-        (req.first().and_then(Value::as_str) == Some(key) && !may_annotate(arm, pure_defs))
-            .then_some(key)
-    }
-    let mut has_not_key: AHashSet<String> = AHashSet::new();
-    for arm in &arms {
-        if let Some(k) = not_prop_key(arm) {
-            has_not_key.insert(k.to_owned());
-        }
-    }
-    if has_not_key.is_empty() {
-        return arms;
-    }
-    let mut out = Vec::with_capacity(arms.len());
-    for mut arm in arms {
-        if let Some(key) = req_prop_key(&arm, pure_defs).map(ToOwned::to_owned)
-            && has_not_key.contains(&key)
-            && let Value::Object(ref mut obj) = arm
-            && let Some(Value::Object(mut props)) = obj.remove("properties")
-            && let Some(val) = props.remove(&key)
-        {
-            let mut neg_val = Value::Object(Map::from_iter([("not".to_owned(), val)]));
-            simplify_not_shallow(&mut neg_val);
-            let mut new_props = Map::new();
-            new_props.insert(key, neg_val);
-            let wrapped = Value::Object(Map::from_iter([(
-                "not".to_owned(),
-                Value::Object(Map::from_iter([(
-                    "properties".to_owned(),
-                    Value::Object(new_props),
-                )])),
-            )]));
-            out.push(wrapped);
-        } else {
-            out.push(arm);
-        }
-    }
-    out
 }
 
 #[derive(Default)]

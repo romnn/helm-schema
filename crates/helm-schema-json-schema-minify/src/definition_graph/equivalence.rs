@@ -5,6 +5,7 @@ use ahash::AHashSet;
 use helm_schema_json_schema_walk::{ReferenceSiblings, visit_subschemas_mut};
 use serde_json::{Map, Value, json};
 
+use super::claims::{Position, claimed_definitions, reports_below};
 use super::predicates::{FastIntMap, Predicate, Predicates};
 use crate::{
     ExactValueBucket, FastStrMap, assertion_keywords, compact_draft07::shortened_cost,
@@ -14,7 +15,6 @@ use crate::{
 const COMBINE_BUDGET: usize = 48;
 const IMPLIES_BUDGET: usize = 96;
 const CARE_SET_MAX_ARMS: usize = 32;
-const PRUNE_MAX_ARMS: usize = 64;
 
 #[derive(Default)]
 pub(super) struct Equivalence {
@@ -25,10 +25,14 @@ pub(super) struct Equivalence {
     leaves: FastIntMap<Predicate, (Value, usize)>,
     type_object_predicate: Option<Predicate>,
     unsat_scratch: AHashSet<u64>,
+    /// Definitions that the document root states as claims.
+    claimed: AHashSet<String>,
+    /// Definitions that state a claim about a value below their own.
+    located: AHashSet<String>,
 }
 
 impl Equivalence {
-    pub(super) fn with_capacity(definitions: usize) -> Self {
+    pub(super) fn of_schema(schema: &Value, definitions: usize) -> Self {
         Self {
             diagrams: Predicates::with_capacity(definitions),
             atoms: FastIntMap::default(),
@@ -43,11 +47,22 @@ impl Equivalence {
             leaves: FastIntMap::default(),
             type_object_predicate: None,
             unsat_scratch: AHashSet::new(),
+            claimed: claimed_definitions(schema),
+            located: AHashSet::new(),
         }
     }
 
     pub(super) fn define(&mut self, body: &mut Value, reference: &str) {
-        if let Some(predicate) = self.reduce(body, true) {
+        let position = if self.claimed.contains(reference) {
+            Position::Claim
+        } else {
+            Position::Test
+        };
+        let predicate = self.reduce(body, position, true);
+        if reports_below(body, &self.located) {
+            self.located.insert(reference.to_owned());
+        }
+        if let Some(predicate) = predicate {
             self.references.insert(reference.to_owned(), predicate);
             self.names
                 .entry(predicate)
@@ -55,7 +70,15 @@ impl Equivalence {
         }
     }
 
-    pub(super) fn reduce(&mut self, schema: &mut Value, defining: bool) -> Option<Predicate> {
+    /// The meaning of `schema`, whose spelling is replaced by an equivalent cheaper one. A claim
+    /// about a value below this one keeps its spelling, because an equivalent schema can report
+    /// the same failure at another value.
+    pub(super) fn reduce(
+        &mut self,
+        schema: &mut Value,
+        position: Position,
+        defining: bool,
+    ) -> Option<Predicate> {
         if let Some(value) = schema.as_bool() {
             return Some(if value {
                 Predicate::TRUE
@@ -74,19 +97,19 @@ impl Equivalence {
                 "$ref" => return self.references.get(only_val.as_str()?).copied(),
                 "not" => {
                     let child = schema.as_object_mut()?.values_mut().next()?;
-                    !self.reduce(child, false)?
+                    !self.reduce(child, Position::Test, false)?
                 }
-                "allOf" => self.junction(schema, "allOf", true)?,
-                "anyOf" => self.junction(schema, "anyOf", false)?,
-                "if" => self.conditional(schema)?,
-                "properties" => self.conjunction(schema)?,
+                "allOf" => self.junction(schema, "allOf", position)?,
+                "anyOf" => self.junction(schema, "anyOf", Position::Test)?,
+                "if" => self.conditional(schema, position)?,
+                "properties" => self.conjunction(schema, position)?,
                 "type" | "required" | "const" | "enum" | "pattern" | "multipleOf" | "maximum"
                 | "minimum" | "exclusiveMaximum" | "exclusiveMinimum" | "minLength"
                 | "maxLength" | "minProperties" | "maxProperties" | "minItems" | "maxItems"
                 | "uniqueItems" => self.atom(schema),
-                _ => self.reduce_opaque(schema)?,
+                _ => self.reduce_opaque(schema, position)?,
             };
-            self.replace(schema, value, defining);
+            self.replace(schema, value, position, defining);
             return Some(value);
         }
         if let Some(reference) = object.get("$ref") {
@@ -97,7 +120,7 @@ impl Equivalence {
                 .keys()
                 .all(|k| matches!(k.as_str(), "if" | "then" | "else"))
         {
-            self.conditional(schema)?
+            self.conditional(schema, position)?
         } else if object.keys().all(|k| {
             matches!(
                 k.as_str(),
@@ -122,20 +145,20 @@ impl Equivalence {
                     | "uniqueItems"
             )
         }) {
-            self.conjunction(schema)?
+            self.conjunction(schema, position)?
         } else {
-            self.reduce_opaque(schema)?
+            self.reduce_opaque(schema, position)?
         };
-        self.replace(schema, value, defining);
+        self.replace(schema, value, position, defining);
         Some(value)
     }
 
-    fn reduce_opaque(&mut self, schema: &mut Value) -> Option<Predicate> {
+    fn reduce_opaque(&mut self, schema: &mut Value, position: Position) -> Option<Predicate> {
         // An unrecognized applicator can be an opaque predicate if all of
         // its descendants are assertions. Annotation carriers stay in place.
         let mut pure = assertion_keywords(schema.as_object()?);
         visit_subschemas_mut(schema, ReferenceSiblings::Skip, &mut |child| {
-            pure &= self.reduce(child, false).is_some();
+            pure &= self.reduce(child, position, false).is_some();
         });
         pure.then(|| self.atom(schema))
     }
@@ -159,7 +182,7 @@ impl Equivalence {
         value
     }
 
-    fn conjunction(&mut self, schema: &mut Value) -> Option<Predicate> {
+    fn conjunction(&mut self, schema: &mut Value, position: Position) -> Option<Predicate> {
         let object = schema.as_object()?;
         let has_not = object.contains_key("not");
         let has_props = object.contains_key("properties");
@@ -189,7 +212,7 @@ impl Equivalence {
         });
         let object = schema.as_object_mut()?;
         if let Some(child) = object.get_mut("not") {
-            let other = self.reduce(child, false);
+            let other = self.reduce(child, Position::Test, false);
             result = result
                 .zip(other)
                 .map(|(a, b)| self.diagrams.select(a, !b, Predicate::FALSE));
@@ -197,7 +220,7 @@ impl Equivalence {
         if let Some(properties) = object.get_mut("properties") {
             for (key, child) in properties.as_object_mut()? {
                 let other = self
-                    .reduce(child, false)
+                    .reduce(child, position, false)
                     .map(|b| self.diagrams.property(key, b));
                 result = result
                     .zip(other)
@@ -207,8 +230,22 @@ impl Equivalence {
         result
     }
 
-    fn junction(&mut self, schema: &mut Value, keyword: &str, all: bool) -> Option<Predicate> {
+    fn junction(
+        &mut self,
+        schema: &mut Value,
+        keyword: &str,
+        position: Position,
+    ) -> Option<Predicate> {
+        let all = keyword == "allOf";
         let arms = schema.get_mut(keyword)?.as_array_mut()?;
+        // Of two claims that say the same, the one that names the failing value stays.
+        let located = |arm: &Value, below: &AHashSet<String>| {
+            position == Position::Claim && reports_below(arm, below)
+        };
+        let any_located = arms.iter().any(|arm| located(arm, &self.located));
+        if any_located {
+            arms.sort_by_key(|arm| !located(arm, &self.located));
+        }
         let mut result = if all {
             Predicate::TRUE
         } else {
@@ -218,14 +255,14 @@ impl Equivalence {
         let mut meanings = Vec::with_capacity(arms.len());
         let mut pure = true;
         for mut arm in std::mem::take(arms) {
-            let other = self.reduce(&mut arm, false);
+            let other = self.reduce(&mut arm, position, false);
             if let Some(value) = other {
                 let next = if all {
                     self.diagrams.select(result, value, Predicate::FALSE)
                 } else {
                     self.diagrams.select(result, Predicate::TRUE, value)
                 };
-                if next == result {
+                if next == result && !located(&arm, &self.located) {
                     continue;
                 }
                 result = next;
@@ -241,11 +278,11 @@ impl Equivalence {
         }
         let mut pure_meanings: Vec<Option<Predicate>> =
             meanings.into_iter().map(Option::unwrap).map(Some).collect();
-        if retained.len() >= 2 && retained.len() == pure_meanings.len() {
-            self.prune_redundant_arms(&mut retained, &mut pure_meanings, all, result);
+        if !any_located && retained.len() >= 2 {
             self.simplify_junction_care_sets(&mut retained, &mut pure_meanings, all);
         }
-        if let Some(index) = pure_meanings.iter().position(|&v| v == Some(result))
+        if !any_located
+            && let Some(index) = pure_meanings.iter().position(|&v| v == Some(result))
             && let Some(operand) = retained.get_mut(index)
         {
             *schema = operand.take();
@@ -266,76 +303,6 @@ impl Equivalence {
             self.diagrams.try_and(left, right, COMBINE_BUDGET)
         } else {
             self.diagrams.try_or(left, right, COMBINE_BUDGET)
-        }
-    }
-
-    /// Drops any arm whose meaning is already implied (for `allOf`) or covered (for `anyOf`)
-    /// by the combination of the remaining arms.
-    fn prune_redundant_arms(
-        &mut self,
-        retained: &mut Vec<Value>,
-        meanings: &mut Vec<Option<Predicate>>,
-        all: bool,
-        whole: Predicate,
-    ) {
-        let len = retained.len();
-        if !(2..=PRUNE_MAX_ARMS).contains(&len) {
-            return;
-        }
-        let identity = if all {
-            Predicate::TRUE
-        } else {
-            Predicate::FALSE
-        };
-        let mut suffix: Vec<Option<Predicate>> = vec![None; len + 1];
-        if let Some(slot) = suffix.get_mut(len) {
-            *slot = Some(identity);
-        }
-        for i in (0..len).rev() {
-            let Some(&next) = suffix.get(i + 1).and_then(Option::as_ref) else {
-                break;
-            };
-            let Some(pred) = meanings.get(i).copied().flatten() else {
-                break;
-            };
-            if let Some(combined) = self.combine_try(pred, next, all)
-                && let Some(slot) = suffix.get_mut(i)
-            {
-                *slot = Some(combined);
-            }
-        }
-        let mut prefix = Some(identity);
-        let mut keep = vec![true; len];
-        let mut dropped = false;
-        for i in 0..len {
-            let Some(pred) = meanings.get(i).copied().flatten() else {
-                break;
-            };
-            let others = prefix
-                .zip(suffix.get(i + 1).copied().flatten())
-                .and_then(|(pre, suf)| self.combine_try(pre, suf, all));
-            if others == Some(whole) {
-                if let Some(slot) = keep.get_mut(i) {
-                    *slot = false;
-                    dropped = true;
-                }
-                continue;
-            }
-            prefix = prefix.and_then(|pre| self.combine_try(pre, pred, all));
-        }
-        if dropped {
-            let mut idx = 0usize;
-            retained.retain(|_| {
-                let ok = keep.get(idx).copied().unwrap_or(true);
-                idx += 1;
-                ok
-            });
-            idx = 0;
-            meanings.retain(|_| {
-                let ok = keep.get(idx).copied().unwrap_or(true);
-                idx += 1;
-                ok
-            });
         }
     }
 
@@ -749,9 +716,10 @@ impl Equivalence {
         (changed, pred)
     }
 
-    fn conditional(&mut self, schema: &mut Value) -> Option<Predicate> {
-        let guard = self.reduce(schema.get_mut("if")?, false);
-        if let Some(guard_pred) = guard {
+    fn conditional(&mut self, schema: &mut Value, position: Position) -> Option<Predicate> {
+        let guard = self.reduce(schema.get_mut("if")?, Position::Test, false);
+        let located = position == Position::Claim && reports_below(schema, &self.located);
+        if !located && let Some(guard_pred) = guard {
             let empty_facts = AHashSet::new();
             if let Some(then_node) = schema.get_mut("then")
                 && is_inline_boolean_compound(then_node)
@@ -766,13 +734,18 @@ impl Equivalence {
         }
         let yes = schema
             .get_mut("then")
-            .map_or(Some(Predicate::TRUE), |child| self.reduce(child, false));
+            .map_or(Some(Predicate::TRUE), |child| {
+                self.reduce(child, position, false)
+            });
         let no = schema
             .get_mut("else")
-            .map_or(Some(Predicate::TRUE), |child| self.reduce(child, false));
+            .map_or(Some(Predicate::TRUE), |child| {
+                self.reduce(child, position, false)
+            });
         let result = self.diagrams.select(guard?, yes?, no?);
         for (key, value) in [("if", guard), ("then", yes), ("else", no)] {
             if Some(result) == value
+                && (!located || (key == "then" && schema.get("else").is_none()))
                 && let Some(operand) = schema.get_mut(key)
             {
                 *schema = operand.take();
@@ -782,9 +755,19 @@ impl Equivalence {
         Some(result)
     }
 
-    fn replace(&mut self, schema: &mut Value, value: Predicate, defining: bool) {
-        if value == Predicate::TRUE || value == Predicate::FALSE {
+    fn replace(
+        &mut self,
+        schema: &mut Value,
+        value: Predicate,
+        position: Position,
+        defining: bool,
+    ) {
+        let located = position == Position::Claim && reports_below(schema, &self.located);
+        if value == Predicate::TRUE || (value == Predicate::FALSE && !located) {
             *schema = Value::Bool(value == Predicate::TRUE);
+            return;
+        }
+        if located {
             return;
         }
         let cost = shortened_cost(schema);
