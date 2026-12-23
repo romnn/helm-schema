@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+  - name: a
+    image: nginx
+    {{- if not .Values.f1 }}
+    stdin: {{ .Values.v2 }}
+    {{- include "h0" . | trim | nindent 4 }}
+    {{- end }}

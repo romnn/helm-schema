@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - {{ .Values.v7 }}
+    {{ if .Values.f14 }}
+    {{ if .Values.f17 }}- {{ .Values.v15 }}{{ else }}- {{ .Values.v16 }}{{ end }}
+    {{ if .Values.f18 }}
+    - a{{ if .Values.f22 }}:{{ .Values.v19 }}{{ end }}
+    {{ end }}
+    {{- range .Values.v25 }}
+    {{ end -}}
+    {{ end }}
+    {{- if .Values.f27 }}
+    {{ range .Values.v36 }}
+    - {{ . }}
+    {{ end }}
+    {{- end }}

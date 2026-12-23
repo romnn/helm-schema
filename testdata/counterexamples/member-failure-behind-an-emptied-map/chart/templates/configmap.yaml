@@ -1,0 +1,7 @@
+{{- range .Values.items }}
+{{- if and $.Values.gate .bad }}{{ fail "bad item" }}{{ end }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: x
