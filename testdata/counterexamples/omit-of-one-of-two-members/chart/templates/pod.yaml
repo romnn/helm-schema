@@ -1,0 +1,15 @@
+{{- $security := .Values.security }}
+{{- if .Values.restricted }}
+{{- $security = omit $security "runAsUser" }}
+{{- else }}
+{{- $security = omit $security "runAsGroup" }}
+{{- end }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: c
+      image: nginx
+      securityContext: {{- toYaml $security | nindent 8 }}

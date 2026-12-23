@@ -171,12 +171,7 @@ fn canonicalize_expanded_contract_uses(uses: &mut Vec<ContractUse>) {
             // Preserve the legacy full-row winner without re-comparing deep condition/validity.
             .then_with(|| left.provenance.cmp(&right.provenance))
             .then_with(|| left.stringified.cmp(&right.stringified))
-            .then_with(|| {
-                left.template_supplied_member_keys
-                    .cmp(&right.template_supplied_member_keys)
-            })
             .then_with(|| left.nil_omitting.cmp(&right.nil_omitting))
-            .then_with(|| left.omitted_members.cmp(&right.omitted_members))
     });
 
     let kept = dedup_ordered_contract_uses(uses, &order);
@@ -963,6 +958,13 @@ fn contract_use_base_cmp_after_path(
         .then_with(|| left.merge_operand.cmp(&right.merge_operand))
         .then_with(|| left.range_key.cmp(&right.range_key))
         .then_with(|| left.strip_marker.cmp(&right.strip_marker))
+        // The members a sink sees apart from the value's own: a union would claim one row's under
+        // the other's conditions.
+        .then_with(|| left.omitted_members.cmp(&right.omitted_members))
+        .then_with(|| {
+            left.template_supplied_member_keys
+                .cmp(&right.template_supplied_member_keys)
+        })
 }
 
 fn merge_contract_use_provenance(

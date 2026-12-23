@@ -111,6 +111,65 @@ fn canonicalization_keeps_range_key_and_value_rows_distinct() {
     );
 }
 
+/// `if c` omits one member and `else` the other: the arms cover every input together, but neither
+/// arm's omission holds under the other's condition.
+#[test]
+fn canonicalization_keeps_rows_that_omit_different_members() {
+    let restricted = helm_schema_core::ValuesPath::parse("restricted");
+    let row = |member: &str, guard: Guard| {
+        let mut row = ContractUse::new(
+            helm_schema_core::ValuesPath::parse("security"),
+            YamlPath(vec!["spec".to_string(), "securityContext".to_string()]),
+            ValueKind::YamlSerialized,
+            vec![guard],
+            None,
+        );
+        row.omitted_members.insert(member.to_owned(), Vec::new());
+        row
+    };
+    let without_user = row(
+        "runAsUser",
+        Guard::Truthy {
+            path: restricted.clone(),
+        },
+    );
+    let without_group = row("runAsGroup", Guard::Not { path: restricted });
+    let mut uses = vec![without_user.clone(), without_group.clone()];
+
+    canonicalize_contract_uses(&mut uses);
+
+    sim_assert_eq!(have: uses, want: vec![without_group, without_user]);
+}
+
+/// Only one branch writes the member itself, so only the other one demands it of the value.
+#[test]
+fn canonicalization_keeps_rows_with_different_template_members() {
+    let row = |supplied: &[&str], guard: Guard| {
+        let mut row = ContractUse::new(
+            helm_schema_core::ValuesPath::parse("volume"),
+            YamlPath(vec!["spec".to_string(), "volumes[*]".to_string()]),
+            ValueKind::YamlSerialized,
+            vec![guard],
+            None,
+        );
+        row.template_supplied_member_keys = supplied.iter().map(|key| (*key).to_owned()).collect();
+        row
+    };
+    let named = helm_schema_core::ValuesPath::parse("named");
+    let written = row(
+        &["name"],
+        Guard::Truthy {
+            path: named.clone(),
+        },
+    );
+    let alone = row(&[], Guard::Not { path: named });
+    let mut uses = vec![written.clone(), alone.clone()];
+
+    canonicalize_contract_uses(&mut uses);
+
+    sim_assert_eq!(have: uses, want: vec![alone, written]);
+}
+
 #[test]
 fn canonicalization_merges_complementary_conditions_across_render_sites() {
     let mut uses = vec![
