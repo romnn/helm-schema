@@ -1,8 +1,8 @@
 # 0072. R3b target architecture: values as terms, three kinds of condition, one owner per operation, one render
 
 Status: Accepted (2026-11-10; amended 2026-11-17 after direction checks: §2 validity atoms, §5 effect log, §7 reader port,
-.Release.Namespace policy. The user asked for a first-principles redesign; the orchestrator decided after two
-independent reviews)
+.Release.Namespace policy; amended 2026-12-22: §7 certified skeleton. The user asked for a first-principles redesign;
+the orchestrator decided after two independent reviews)
 Date: 2026-11-10 (schema-bug-hunt-v1 round 8)
 
 ## Context
@@ -131,7 +131,11 @@ behind that executor to the following. Each invariant names the cluster it makes
      `Error`. The reader runs after execution for manifests, and at the call for `fromYaml`.
    - **The oracle.** The pinned Go code is the test oracle: equality on concrete text, invariance under chunk
      partition, and soundness under hole substitution.
-   - No placeholder skeleton, no re-parse, and no cross product of arms. (C)
+   - **Until the reader is ported: one certified skeleton** (amended 2026-12-22, layout S1). The alternatives of a
+     decision share one placeholder skeleton when a neutrality certificate, read from the parsed tree, proves that
+     none of them changes the structure around it. A decision without a certificate is pinned into separate layouts,
+     up to a bound; past the bound its region is an explicit unknown. A re-parse confirms a layout and never infers
+     one from text. There is no unbounded cross product of arms. (C)
 
 8. **One Helm-compatible render graph.**
    - Dependencies run in the same execution, over values constructed as Helm constructs them: activation by condition
