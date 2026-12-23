@@ -125,6 +125,29 @@ fn dag_matches_jsonschema_across_draft7_keywords_and_property_names() -> eyre::R
 }
 
 #[test]
+fn dag_matches_jsonschema_on_pattern_properties() -> eyre::Result<()> {
+    let schema = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {"ignorePolicy": {"minLength": 2}},
+        "patternProperties": {
+            "^ignorePolicy": {"type": "string"},
+            "/x$": {"required": ["y"]}
+        }
+    });
+    let instances = [
+        json!({}),
+        json!([1]),
+        json!({"other": 1}),
+        json!({"ignorePolicy": "ab", "ignorePolicy.foo": "c"}),
+        json!({"ignorePolicy": "a"}),
+        json!({"ignorePolicy": 1, "ignorePolicy.foo": 2}),
+        json!({"ignorePolicy/x": {}}),
+        json!({"a/x": {}, "b/x": {"y": 1}}),
+    ];
+    assert_matches_jsonschema(&schema, &instances, true)
+}
+
+#[test]
 fn dag_supports_shortened_d_definitions_and_falls_back_on_cycles() -> eyre::Result<()> {
     let helm_ready = json!({
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -308,8 +331,12 @@ fn ineligible_scope_and_dialect_cases() -> Vec<IneligibleCase> {
 fn ineligible_keyword_cases() -> Vec<IneligibleCase> {
     vec![
         IneligibleCase {
-            label: "patternProperties",
-            schema: json!({"$schema": "http://json-schema.org/draft-07/schema#", "patternProperties": {"^a": {"type": "integer"}}}),
+            label: "patternProperties beside additionalProperties",
+            schema: json!({
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "patternProperties": {"^a": {"type": "integer"}},
+                "additionalProperties": false
+            }),
             force_draft7: false,
             instance: json!({"a1": 1}),
         },

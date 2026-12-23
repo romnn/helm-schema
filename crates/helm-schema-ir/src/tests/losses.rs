@@ -94,7 +94,7 @@ fn a_loss_names_its_site_reason_and_line() {
         have: budget.reason,
         want: LossReason::Bound(BoundReason::PlacementWork)
     );
-    assert!(budget.file.ends_with("tests/losses.rs"));
+    assert!(std::path::Path::new(budget.file).ends_with("tests/losses.rs"));
     let flat = lost!(flat Merge);
     sim_assert_eq!(have: flat.site, want: LossSite::FlatInfluence(FlatOp::Merge));
     sim_assert_eq!(have: flat.reason, want: LossReason::Unmodeled);

@@ -27,7 +27,9 @@
 //!   `jsonschema-value` `i64 | u64 | f.fract() == 0.0`), `required`,
 //!   `minLength`, `maxLength` (Unicode scalar count, bounds `<= 2^53 - 1`),
 //!   `minItems`, `maxItems`, `minProperties`, `maxProperties` (bounds
-//!   `<= 2^53 - 1`), `properties`, `additionalProperties`, `propertyNames`
+//!   `<= 2^53 - 1`), `properties`, `patternProperties` (only without a
+//!   constraining `additionalProperties` beside it; the patterns themselves are
+//!   delegated like `pattern`), `additionalProperties`, `propertyNames`
 //!   (pointer memoization disabled for stack-local property names), `items`
 //!   (single schema or tuple array), `additionalItems` (only when `items` is a
 //!   tuple array), `not`, `allOf`, `anyOf`, `oneOf` (non-empty arrays), and
@@ -44,8 +46,8 @@
 //!   (ignored in Draft-07), and `x-kubernetes-*` / `x-helm-schema-*` metadata
 //!   extensions.
 //! - **Ineligible (falls back to `jsonschema::Validator`):**
-//!   `$id`, `id`, `$anchor`, `$vocabulary`, `patternProperties`,
-//!   `dependencies`, `contains`, `uniqueItems`, `contentEncoding`,
+//!   `$id`, `id`, `$anchor`, `$vocabulary`, `patternProperties` beside a
+//!   constraining `additionalProperties`, `dependencies`, `contains`, `uniqueItems`, `contentEncoding`,
 //!   `contentMediaType`, `contentSchema`, `dependentRequired`,
 //!   `dependentSchemas`, `prefixItems`, `unevaluatedItems`,
 //!   `unevaluatedProperties`, `minContains`, `maxContains`,
@@ -215,6 +217,7 @@ struct ObjectNode {
     max_properties: Option<usize>,
     leaf_validator: Option<usize>,
     properties: AHashMap<String, NodeId>,
+    pattern_properties: Vec<PatternProperty>,
     additional_properties: AdditionalPropertiesConstraint,
     property_names: PropertyNamesConstraint,
     items: Option<ItemsConstraint>,
@@ -223,6 +226,14 @@ struct ObjectNode {
     any_of: Vec<NodeId>,
     one_of: Vec<NodeId>,
     conditional: Option<ConditionalNodes>,
+}
+
+/// One `patternProperties` entry.
+struct PatternProperty {
+    pattern: String,
+    /// The leaf validator that matches `pattern` against a property name.
+    name: usize,
+    value: NodeId,
 }
 
 struct ConditionalNodes {
@@ -442,6 +453,7 @@ impl Draft07DagValidator {
         let mut max_properties = None;
         let mut leaf_map = Map::new();
         let mut properties = AHashMap::new();
+        let mut pattern_properties = Vec::new();
         let mut additional_properties_schema: Option<&Value> = None;
         let mut property_names_schema: Option<&Value> = None;
         let mut items_schema: Option<&Value> = None;
@@ -461,7 +473,6 @@ impl Draft07DagValidator {
                 | "id"
                 | "$anchor"
                 | "$vocabulary"
-                | "patternProperties"
                 | "dependencies"
                 | "contains"
                 | "uniqueItems"
@@ -544,6 +555,17 @@ impl Draft07DagValidator {
                         properties.insert(prop_name.clone(), child);
                     }
                 }
+                "patternProperties" => {
+                    for (pattern, schema) in value.as_object()? {
+                        let mut leaf = Map::new();
+                        leaf.insert("pattern".to_owned(), Value::String(pattern.clone()));
+                        pattern_properties.push(PatternProperty {
+                            pattern: pattern.clone(),
+                            name: self.compile_leaf(leaf)?,
+                            value: self.compile_node(root, schema, false)?,
+                        });
+                    }
+                }
                 "additionalProperties" => additional_properties_schema = Some(value),
                 "propertyNames" => property_names_schema = Some(value),
                 "items" => items_schema = Some(value),
@@ -585,6 +607,11 @@ impl Draft07DagValidator {
                 AdditionalPropertiesConstraint::Schema(self.compile_node(root, schema_val, false)?)
             }
         };
+
+        // `additionalProperties` excludes the names a pattern matches; that interplay is not compiled.
+        if !pattern_properties.is_empty() && !additional_properties.is_none() {
+            return None;
+        }
 
         let property_names = match property_names_schema {
             None | Some(Value::Bool(true)) => PropertyNamesConstraint::None,
@@ -653,6 +680,7 @@ impl Draft07DagValidator {
             && max_properties.is_none()
             && leaf_validator.is_none()
             && properties.is_empty()
+            && pattern_properties.is_empty()
             && additional_properties.is_none()
             && property_names.is_none()
             && items.is_none()
@@ -677,6 +705,7 @@ impl Draft07DagValidator {
             max_properties,
             leaf_validator,
             properties,
+            pattern_properties,
             additional_properties,
             property_names,
             items,
@@ -1000,6 +1029,11 @@ impl Draft07DagValidator {
                 }
             }
         }
+        for (prop_node, _, prop_value) in self.pattern_matches(object, map) {
+            if !self.eval(prop_node, prop_value, memoable, memo) {
+                return false;
+            }
+        }
         match object.property_names {
             PropertyNamesConstraint::None => {}
             PropertyNamesConstraint::False => {
@@ -1018,6 +1052,30 @@ impl Draft07DagValidator {
             }
         }
         true
+    }
+
+    /// The `patternProperties` entries that apply to `map`, with the property each one matched.
+    fn pattern_matches<'a>(
+        &'a self,
+        object: &'a ObjectNode,
+        map: &'a Map<String, Value>,
+    ) -> impl Iterator<Item = (NodeId, (&'a str, &'a str), &'a Value)> {
+        object.pattern_properties.iter().flat_map(move |entry| {
+            let PatternProperty {
+                pattern,
+                name,
+                value,
+            } = entry;
+            map.iter()
+                .filter(move |(prop_name, _)| {
+                    self.leaves
+                        .get(*name)
+                        .is_some_and(|leaf| leaf.is_valid(&Value::String((*prop_name).clone())))
+                })
+                .map(move |(prop_name, prop_value)| {
+                    (*value, (pattern.as_str(), prop_name.as_str()), prop_value)
+                })
+        })
     }
 
     fn eval_combinators(
@@ -1319,6 +1377,23 @@ impl Draft07DagValidator {
         }
         if !unexpected.is_empty() {
             collector.push("additionalProperties", unexpected.join(", "));
+        }
+        for (prop_node, (pattern, prop_name), prop_value) in self.pattern_matches(object, map) {
+            if !self.eval(
+                prop_node,
+                prop_value,
+                collector.memoable,
+                collector.eval_memo,
+            ) {
+                let saved_inst = collector.instance_path.len();
+                let saved_schema = collector.schema_path.len();
+                push_pointer_segment(collector.instance_path, prop_name);
+                push_pointer_segment(collector.schema_path, "patternProperties");
+                push_pointer_segment(collector.schema_path, pattern);
+                self.collect_node_violations(prop_node, prop_value, collector);
+                collector.schema_path.truncate(saved_schema);
+                collector.instance_path.truncate(saved_inst);
+            }
         }
         self.collect_property_names_violations(object, map, collector);
     }
