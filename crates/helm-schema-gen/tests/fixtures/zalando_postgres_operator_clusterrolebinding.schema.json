@@ -131,23 +131,25 @@
                 "allOf": [
                   {
                     "not": {
-                      "pattern": "^[!&*#{}\\[\\],|>@`%]"
+                      "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
                     }
                   },
                   {
                     "not": {
-                      "pattern": "^[-?:]([ \\t]|$)"
+                      "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
                     }
                   },
                   {
-                    "not": {
-                      "pattern": ":[ \\t]|:$"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "[ \\t]#"
-                    }
+                    "anyOf": [
+                      {
+                        "not": {
+                          "pattern": ":[ \\t]|:$"
+                        }
+                      },
+                      {
+                        "pattern": "^([^:]|:[^ \\t])*[ \\t]#"
+                      }
+                    ]
                   },
                   {
                     "not": {
@@ -156,49 +158,31 @@
                   },
                   {
                     "not": {
-                      "pattern": "^(|~|null|Null|NULL)$"
+                      "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$"
                     }
                   },
                   {
                     "not": {
-                      "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"
+                      "pattern": "^[ \\t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \\t]+(#.*)?)?$"
                     }
                   },
                   {
                     "not": {
-                      "pattern": "^([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"
+                      "pattern": "^[ \\t]*([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \\t]+(#.*)?)?$"
                     }
                   },
                   {
                     "not": {
-                      "pattern": "^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$"
+                      "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE][+-]?[0-9]{1,2})?|([+-]_*\\._*[0-9][0-9_]{0,50}|\\.[0-9]{1,50})[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
                     }
                   },
                   {
                     "not": {
-                      "pattern": "^([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))$"
+                      "pattern": "^[ \\t]*([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))([ \\t]+(#.*)?)?$"
                     }
                   }
                 ],
                 "description": "Name must be unique within a namespace. Is required when creating resources, although some resources may allow a client to request the generation of an appropriate name automatically. Name is primarily intended for creation idempotence and configuration definition. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names#names",
-                "type": "string"
-              },
-              {
-                "allOf": [
-                  {
-                    "pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"
-                  },
-                  {
-                    "not": {
-                      "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \\t]+#"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "^(null|Null|NULL)[ \\t]+#"
-                    }
-                  }
-                ],
                 "type": "string"
               },
               {
@@ -211,6 +195,18 @@
                   "pattern": "^[A-Za-z]+\\n[A-Za-z]+$"
                 },
                 "pattern": "[\\r\\n]",
+                "type": "string"
+              },
+              {
+                "pattern": "<no value>",
+                "type": "string"
+              },
+              {
+                "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
+                "type": "string"
+              },
+              {
+                "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
                 "type": "string"
               }
             ]
@@ -360,23 +356,25 @@
                 "allOf": [
                   {
                     "not": {
-                      "pattern": "^[!&*#{}\\[\\],|>@`%]"
+                      "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
                     }
                   },
                   {
                     "not": {
-                      "pattern": "^[-?:]([ \\t]|$)"
+                      "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
                     }
                   },
                   {
-                    "not": {
-                      "pattern": ":[ \\t]|:$"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "[ \\t]#"
-                    }
+                    "anyOf": [
+                      {
+                        "not": {
+                          "pattern": ":[ \\t]|:$"
+                        }
+                      },
+                      {
+                        "pattern": "^([^:]|:[^ \\t])*[ \\t]#"
+                      }
+                    ]
                   },
                   {
                     "not": {
@@ -385,45 +383,27 @@
                   },
                   {
                     "not": {
-                      "pattern": "^(|~|null|Null|NULL)$"
+                      "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$"
                     }
                   },
                   {
                     "not": {
-                      "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"
+                      "pattern": "^[ \\t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \\t]+(#.*)?)?$"
                     }
                   },
                   {
                     "not": {
-                      "pattern": "^([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"
+                      "pattern": "^[ \\t]*([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \\t]+(#.*)?)?$"
                     }
                   },
                   {
                     "not": {
-                      "pattern": "^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$"
+                      "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE][+-]?[0-9]{1,2})?|([+-]_*\\._*[0-9][0-9_]{0,50}|\\.[0-9]{1,50})[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
                     }
                   },
                   {
                     "not": {
-                      "pattern": "^([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))$"
-                    }
-                  }
-                ],
-                "type": "string"
-              },
-              {
-                "allOf": [
-                  {
-                    "pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"
-                  },
-                  {
-                    "not": {
-                      "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \\t]+#"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "^(null|Null|NULL)[ \\t]+#"
+                      "pattern": "^[ \\t]*([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))([ \\t]+(#.*)?)?$"
                     }
                   }
                 ],
@@ -439,6 +419,18 @@
                   "pattern": "^[A-Za-z]+\\n[A-Za-z]+$"
                 },
                 "pattern": "[\\r\\n]",
+                "type": "string"
+              },
+              {
+                "pattern": "<no value>",
+                "type": "string"
+              },
+              {
+                "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
+                "type": "string"
+              },
+              {
+                "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
                 "type": "string"
               }
             ]
@@ -560,23 +552,25 @@
                         "allOf": [
                           {
                             "not": {
-                              "pattern": "^[!&*#{}\\[\\],|>@`%]"
+                              "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
                             }
                           },
                           {
                             "not": {
-                              "pattern": "^[-?:]([ \\t]|$)"
+                              "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
                             }
                           },
                           {
-                            "not": {
-                              "pattern": ":[ \\t]|:$"
-                            }
-                          },
-                          {
-                            "not": {
-                              "pattern": "[ \\t]#"
-                            }
+                            "anyOf": [
+                              {
+                                "not": {
+                                  "pattern": ":[ \\t]|:$"
+                                }
+                              },
+                              {
+                                "pattern": "^([^:]|:[^ \\t])*[ \\t]#"
+                              }
+                            ]
                           },
                           {
                             "not": {
@@ -585,49 +579,31 @@
                           },
                           {
                             "not": {
-                              "pattern": "^(|~|null|Null|NULL)$"
+                              "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$"
                             }
                           },
                           {
                             "not": {
-                              "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"
+                              "pattern": "^[ \\t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \\t]+(#.*)?)?$"
                             }
                           },
                           {
                             "not": {
-                              "pattern": "^([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"
+                              "pattern": "^[ \\t]*([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \\t]+(#.*)?)?$"
                             }
                           },
                           {
                             "not": {
-                              "pattern": "^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$"
+                              "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE][+-]?[0-9]{1,2})?|([+-]_*\\._*[0-9][0-9_]{0,50}|\\.[0-9]{1,50})[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
                             }
                           },
                           {
                             "not": {
-                              "pattern": "^([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))$"
+                              "pattern": "^[ \\t]*([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))([ \\t]+(#.*)?)?$"
                             }
                           }
                         ],
                         "description": "Name must be unique within a namespace. Is required when creating resources, although some resources may allow a client to request the generation of an appropriate name automatically. Name is primarily intended for creation idempotence and configuration definition. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names#names",
-                        "type": "string"
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"
-                          },
-                          {
-                            "not": {
-                              "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \\t]+#"
-                            }
-                          },
-                          {
-                            "not": {
-                              "pattern": "^(null|Null|NULL)[ \\t]+#"
-                            }
-                          }
-                        ],
                         "type": "string"
                       },
                       {
@@ -640,6 +616,18 @@
                           "pattern": "^[A-Za-z]+\\n[A-Za-z]+$"
                         },
                         "pattern": "[\\r\\n]",
+                        "type": "string"
+                      },
+                      {
+                        "pattern": "<no value>",
+                        "type": "string"
+                      },
+                      {
+                        "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
+                        "type": "string"
+                      },
+                      {
+                        "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
                         "type": "string"
                       }
                     ]

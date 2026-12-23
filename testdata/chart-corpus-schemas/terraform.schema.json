@@ -52,6 +52,135 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-7"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "syncWorkspace": {
+                "additionalProperties": {},
+                "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
+                "properties": {
+                  "terraformRC": {
+                    "additionalProperties": {},
+                    "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
+                    "properties": {
+                      "secretKey": {
+                        "not": {
+                          "type": "null"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "syncWorkspace": {
+                "additionalProperties": {},
+                "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
+                "properties": {
+                  "terraformRC": {
+                    "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
+                    "required": [
+                      "secretKey"
+                    ],
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "syncWorkspace": {
+                "additionalProperties": {},
+                "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
+                "properties": {
+                  "terraformRC": {
+                    "additionalProperties": {},
+                    "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
+                    "properties": {
+                      "secretKey": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/values~1string;pattern-r-n"
+                          },
+                          {
+                            "$ref": "#/definitions/values~1string;pattern-t-1"
+                          },
+                          {
+                            "$ref": "#/definitions/values~1object"
+                          },
+                          {
+                            "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                              },
+                              {
+                                "not": {
+                                  "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
+                                }
+                              },
+                              {
+                                "not": {
+                                  "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                              },
+                              {
+                                "not": {
+                                  "pattern": "[\\r\\n]"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                              }
+                            ],
+                            "description": "key is the key to project.",
+                            "type": "string"
+                          },
+                          {
+                            "pattern": "<no value>",
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1CACerts:t"
       },
       "then": {
@@ -84,7 +213,7 @@
                 "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
                 "properties": {
                   "secretName": {
-                    "$ref": "#/definitions/values~1anyOf~1null;secretname-is-the-name+object+string+string;pattern-a-za-z0-9-t+4more"
+                    "$ref": "#/definitions/values~1anyOf~1null;secretname-is-the-name+object+string;pattern-no-value+string;pattern-r-n+5more"
                   }
                 }
               }
@@ -6352,89 +6481,6 @@
     },
     {
       "if": {
-        "else": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t+syncWorkspace.enabled=-"
-            }
-          ]
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1global.enabled:t@2"
-        },
-        "then": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/when~1syncWorkspace.enabled:t~1then~1any~1else~1syncWorkspace.enabled=-"
-            }
-          ]
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "syncWorkspace": {
-                "properties": {
-                  "terraformRC": {
-                    "$ref": "#/definitions/constrains~1secretName@13"
-                  }
-                },
-                "required": [
-                  "terraformRC"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "syncWorkspace"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1group-8"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "syncWorkspace": {
-            "additionalProperties": {},
-            "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
-            "properties": {
-              "terraformRC": {
-                "additionalProperties": {},
-                "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
-                "properties": {
-                  "secretName": {
-                    "$ref": "#/definitions/values~1not~1array@5"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -6572,64 +6618,47 @@
           "nameOverride": {
             "anyOf": [
               {
+                "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+                "type": "string"
+              },
+              {
                 "$ref": "#/definitions/values~1string;pattern-r-n"
               },
               {
-                "$ref": "#/definitions/values~1string@2"
-              },
-              {
-                "pattern": "^&[A-Za-z0-9_-]+[ \\t]*(#.*)?$",
-                "type": "string"
+                "$ref": "#/definitions/values~1string;pattern-t-1"
               },
               {
                 "$ref": "#/definitions/values~1object"
               },
               {
-                "pattern": "^[ \\t]*(#.*)?$",
-                "type": "string"
-              },
-              {
-                "pattern": "^(~|null|Null|NULL)([ \\t]+#.*)?$",
-                "type": "string"
-              },
-              {
-                "type": "null"
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
               },
               {
                 "allOf": [
                   {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                  },
+                  {
                     "not": {
-                      "pattern": "^[-?:]([ \\t]|$)"
+                      "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
                     }
+                  },
+                  {
+                    "not": {
+                      "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
                   },
                   {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern"
                   },
                   {
-                    "not": {
-                      "pattern": "^[!&*#{}\\[\\],|>@`%]"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "[ \\t]#"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                  },
-                  {
-                    "not": {
-                      "pattern": "^(|~|null|Null|NULL)$"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": ":[ \\t]|:$"
-                    }
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
                   },
                   {
                     "not": {
@@ -6637,15 +6666,26 @@
                     }
                   },
                   {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
                   }
                 ],
                 "type": "string"
               },
               {
+                "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              },
+              {
                 "not": {
                   "$ref": "#/definitions/t"
                 }
+              },
+              {
+                "pattern": "<no value>",
+                "type": "string"
               }
             ]
           }
@@ -6654,133 +6694,85 @@
     },
     {
       "if": {
+        "else": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+            }
+          ]
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1global.enabled:t@2"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/when~1syncWorkspace.enabled:t~1then~1any~1else~1syncWorkspace.enabled=-"
+            }
+          ]
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1group-7"
+            "properties": {
+              "syncWorkspace": {
+                "properties": {
+                  "terraformRC": {
+                    "$ref": "#/definitions/constrains~1secretName@13"
+                  }
+                },
+                "required": [
+                  "terraformRC"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "syncWorkspace"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-8"
           }
         ]
       },
       "then": {
-        "allOf": [
-          {
+        "additionalProperties": {},
+        "properties": {
+          "syncWorkspace": {
             "additionalProperties": {},
+            "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
             "properties": {
-              "syncWorkspace": {
+              "terraformRC": {
                 "additionalProperties": {},
-                "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
+                "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
                 "properties": {
-                  "terraformRC": {
-                    "additionalProperties": {},
-                    "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
-                    "properties": {
-                      "secretKey": {
-                        "not": {
-                          "type": "null"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "syncWorkspace": {
-                "additionalProperties": {},
-                "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
-                "properties": {
-                  "terraformRC": {
-                    "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
-                    "required": [
-                      "secretKey"
-                    ],
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "syncWorkspace": {
-                "additionalProperties": {},
-                "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
-                "properties": {
-                  "terraformRC": {
-                    "additionalProperties": {},
-                    "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
-                    "properties": {
-                      "secretKey": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/values~1string;pattern-r-n"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1string@2"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "not": {
-                                  "pattern": "^[-?:]([ \\t]|$)"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                              },
-                              {
-                                "not": {
-                                  "pattern": "^[!&*#{}\\[\\],|>@`%]"
-                                }
-                              },
-                              {
-                                "not": {
-                                  "pattern": "[ \\t]#"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                              },
-                              {
-                                "not": {
-                                  "pattern": "^(|~|null|Null|NULL)$"
-                                }
-                              },
-                              {
-                                "not": {
-                                  "pattern": ":[ \\t]|:$"
-                                }
-                              },
-                              {
-                                "not": {
-                                  "pattern": "[\\r\\n]"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                              }
-                            ],
-                            "description": "key is the key to project.",
-                            "type": "string"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1object"
-                          }
-                        ]
-                      }
-                    }
+                  "secretName": {
+                    "$ref": "#/definitions/values~1not~1array@5"
                   }
                 }
               }
             }
           }
-        ]
+        }
       }
     },
     {
@@ -7030,7 +7022,7 @@
                 "description": "Name of Kubernetes secret containing keys and values of sensitive variables",
                 "properties": {
                   "secretName": {
-                    "$ref": "#/definitions/values~1anyOf~1null;secretname-is-the-name+object+string+string;pattern-a-za-z0-9-t+4more"
+                    "$ref": "#/definitions/values~1anyOf~1null;secretname-is-the-name+object+string;pattern-no-value+string;pattern-r-n+5more"
                   }
                 }
               }
@@ -7816,10 +7808,10 @@
           "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1string;pattern-x09-x"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1array"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1array@3"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1object@3"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1object@4"
         }
       ]
     },
@@ -7832,10 +7824,10 @@
           "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1string;pattern-x09-x"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1array@3"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1array@4"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1object@4"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1object@5"
         }
       ]
     },
@@ -7848,10 +7840,10 @@
           "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1string;pattern-x09-x"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1array@4"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1array"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1object@5"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1object@3"
         }
       ]
     },
@@ -7963,7 +7955,7 @@
     },
     "constrains/global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more/array": {
       "items": {
-        "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+        "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
       },
       "type": "array"
     },
@@ -7981,7 +7973,7 @@
     },
     "constrains/global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more/array@4": {
       "items": {
-        "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+        "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
       },
       "type": "array"
     },
@@ -7994,7 +7986,7 @@
     },
     "constrains/global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more/object": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+        "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
       },
       "propertyNames": {
         "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1string;pattern-x09-x@2"
@@ -8012,7 +8004,7 @@
     },
     "constrains/global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more/object@3": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+        "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
       },
       "propertyNames": {
         "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1string;pattern-x09-x@2"
@@ -8030,7 +8022,7 @@
     },
     "constrains/global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more/object@5": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+        "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
       },
       "propertyNames": {
         "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1string;pattern-x09-x@2"
@@ -12818,7 +12810,7 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x@3"
@@ -12838,7 +12830,7 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x@3"
@@ -12858,7 +12850,7 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x@3"
@@ -13000,7 +12992,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+                "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               }
             ]
           },
@@ -13052,7 +13044,7 @@
                 "$ref": "#/definitions/values~1string;pattern-x09-x@13"
               },
               {
-                "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+                "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               }
             ]
           },
@@ -13101,7 +13093,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+                "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               }
             ]
           },
@@ -13153,7 +13145,7 @@
                 "$ref": "#/definitions/values~1string;pattern-x09-x"
               },
               {
-                "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+                "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               }
             ]
           },
@@ -13179,7 +13171,7 @@
                 "$ref": "#/definitions/values~1string;pattern-x09-x@3"
               },
               {
-                "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+                "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               },
               {
                 "allOf": [
@@ -13228,7 +13220,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1null,boolean,number+string;pattern-x09-x"
@@ -13251,7 +13243,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1null,boolean,number+string;pattern-x09-x"
@@ -13274,7 +13266,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1null,boolean,number+string;pattern-x09-x"
@@ -13401,7 +13393,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         }
       ]
     },
@@ -13424,14 +13416,14 @@
           "$ref": "#/definitions/values~1allOf~1not~1object+object@7"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         }
       ]
     },
     "values/anyOf/allOf/array+not/array+allOf/not/object+object+2more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         },
         {
           "$ref": "#/definitions/values~1string;pattern-x09-x@3"
@@ -13489,7 +13481,7 @@
           "$ref": "#/definitions/values~1string;pattern-x09-x"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         }
       ]
     },
@@ -13515,7 +13507,7 @@
           "$ref": "#/definitions/values~1string;pattern-x09-x@2"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         }
       ]
     },
@@ -13541,14 +13533,14 @@
           "$ref": "#/definitions/values~1string;pattern-x09-x@13"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         }
       ]
     },
     "values/anyOf/allOf/array+not/array+allOf/not/object+object+2more@5": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         },
         {
           "allOf": [
@@ -13606,7 +13598,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         }
       ]
     },
@@ -13645,7 +13637,7 @@
           "$ref": "#/definitions/values~1string;pattern-x09-x"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         }
       ]
     },
@@ -13684,7 +13676,7 @@
           "$ref": "#/definitions/values~1string;pattern-x09-x@13"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         }
       ]
     },
@@ -13703,7 +13695,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             }
           ],
           "minItems": 1,
@@ -13713,7 +13705,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             },
             true
           ],
@@ -13727,7 +13719,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             }
           ],
           "minItems": 2,
@@ -13740,7 +13732,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             },
             true
           ],
@@ -13757,7 +13749,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             }
           ],
           "minItems": 3,
@@ -13773,7 +13765,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             },
             true
           ],
@@ -13793,7 +13785,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             }
           ],
           "minItems": 4,
@@ -13812,7 +13804,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
             },
             true
           ],
@@ -13839,7 +13831,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
             },
             true
           ],
@@ -13859,7 +13851,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
             }
           ],
           "minItems": 4,
@@ -13872,7 +13864,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
             }
           ],
           "minItems": 1,
@@ -13885,7 +13877,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
             },
             true
           ],
@@ -13902,7 +13894,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
             }
           ],
           "minItems": 3,
@@ -13912,7 +13904,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
             },
             true
           ],
@@ -13926,7 +13918,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
             }
           ],
           "minItems": 2,
@@ -13945,7 +13937,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
             },
             true
           ],
@@ -14617,7 +14609,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
             }
           ],
           "minItems": 3,
@@ -14633,7 +14625,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
             },
             true
           ],
@@ -14653,7 +14645,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
             }
           ],
           "minItems": 4,
@@ -14672,7 +14664,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
             },
             true
           ],
@@ -14686,7 +14678,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
             },
             true
           ],
@@ -14700,7 +14692,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
             }
           ],
           "minItems": 2,
@@ -14710,7 +14702,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
             },
             true
           ],
@@ -14721,7 +14713,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
             }
           ],
           "minItems": 1,
@@ -15015,7 +15007,7 @@
     "values/anyOf/anyOf/null,boolean,number+string;pattern-x09-x+anyOf/string;pattern-x09-x": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
+          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
         },
         {
           "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1null,boolean,number+string;pattern-x09-x@2"
@@ -15025,7 +15017,7 @@
     "values/anyOf/anyOf/null,boolean,number+string;pattern-x09-x+anyOf/string;pattern-x09-x@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@7"
+          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
         },
         {
           "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1null,boolean,number+string;pattern-x09-x@2"
@@ -15035,7 +15027,7 @@
     "values/anyOf/anyOf/null,boolean,number+string;pattern-x09-x+anyOf/string;pattern-x09-x@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@8"
+          "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@4"
         },
         {
           "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1null,boolean,number+string;pattern-x09-x@2"
@@ -15128,7 +15120,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
             }
           ],
           "minItems": 1,
@@ -15141,7 +15133,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
             }
           ],
           "minItems": 2,
@@ -15157,7 +15149,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
             }
           ],
           "minItems": 3,
@@ -15176,7 +15168,7 @@
               "$ref": "#/definitions/constrains~1global+global.imageK8S+global.imageK8S=false+global.imageK8S=null+7more~1anyOf~1string;pattern-x09-x"
             },
             {
-              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@5"
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x09-x@6"
             }
           ],
           "minItems": 4,
@@ -15249,6 +15241,18 @@
         }
       ]
     },
+    "values/anyOf/keywords/pattern+not/keywords/pattern": {
+      "anyOf": [
+        {
+          "not": {
+            "pattern": ":[ \\t]|:$"
+          }
+        },
+        {
+          "pattern": "^([^:]|:[^ \\t])*[ \\t]#"
+        }
+      ]
+    },
     "values/anyOf/null,boolean,number+string": {
       "anyOf": [
         {
@@ -15266,53 +15270,58 @@
         }
       ]
     },
-    "values/anyOf/null;secretname-is-the-name+object+string+string;pattern-a-za-z0-9-t+4more": {
+    "values/anyOf/null;secretname-is-the-name+object+string;pattern-no-value+string;pattern-r-n+5more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-r-n"
+          "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+          "type": "string"
         },
         {
-          "$ref": "#/definitions/values~1string@2"
+          "$ref": "#/definitions/values~1string;pattern-r-n"
         },
         {
           "description": "secretName is the name of the secret in the pod's namespace to use. More info: https://kubernetes.io/docs/concepts/storage/volumes#secret",
           "type": "null"
         },
         {
+          "$ref": "#/definitions/values~1string;pattern-t-1"
+        },
+        {
+          "$ref": "#/definitions/values~1object"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+        },
+        {
+          "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
+          "type": "string"
+        },
+        {
           "allOf": [
             {
+              "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+            },
+            {
               "not": {
-                "pattern": "^[-?:]([ \\t]|$)"
+                "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
               }
+            },
+            {
+              "not": {
+                "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
+              }
+            },
+            {
+              "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern"
             },
             {
-              "not": {
-                "pattern": "^[!&*#{}\\[\\],|>@`%]"
-              }
-            },
-            {
-              "not": {
-                "pattern": "[ \\t]#"
-              }
-            },
-            {
-              "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-            },
-            {
-              "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-            },
-            {
-              "not": {
-                "pattern": "^(|~|null|Null|NULL)$"
-              }
-            },
-            {
-              "not": {
-                "pattern": ":[ \\t]|:$"
-              }
+              "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
             },
             {
               "not": {
@@ -15320,25 +15329,14 @@
               }
             },
             {
-              "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+              "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
             }
           ],
           "description": "secretName is the name of the secret in the pod's namespace to use. More info: https://kubernetes.io/docs/concepts/storage/volumes#secret",
           "type": "string"
         },
         {
-          "pattern": "^&[A-Za-z0-9_-]+[ \\t]*(#.*)?$",
-          "type": "string"
-        },
-        {
-          "$ref": "#/definitions/values~1object"
-        },
-        {
-          "pattern": "^[ \\t]*(#.*)?$",
-          "type": "string"
-        },
-        {
-          "pattern": "^(~|null|Null|NULL)([ \\t]+#.*)?$",
+          "pattern": "<no value>",
           "type": "string"
         }
       ]
@@ -15395,35 +15393,35 @@
     "values/anyOf/string;pattern-x09-x@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@12"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@13"
         }
       ]
     },
     "values/anyOf/string;pattern-x09-x@5": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@4"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@12"
         }
       ]
     },
     "values/anyOf/string;pattern-x09-x@6": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@4"
         }
       ]
     },
     "values/anyOf/string;pattern-x09-x@7": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@2"
+          "$ref": "#/definitions/values~1string;pattern-x09-x"
         }
       ]
     },
     "values/anyOf/string;pattern-x09-x@8": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-x09-x@13"
+          "$ref": "#/definitions/values~1string;pattern-x09-x@2"
         }
       ]
     },
@@ -15496,22 +15494,27 @@
     },
     "values/not/keywords/pattern": {
       "not": {
-        "pattern": "^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$"
+        "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE][+-]?[0-9]{1,2})?|([+-]_*\\._*[0-9][0-9_]{0,50}|\\.[0-9]{1,50})[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
       }
     },
     "values/not/keywords/pattern@2": {
       "not": {
-        "pattern": "^([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))$"
+        "pattern": "^[ \\t]*([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))([ \\t]+(#.*)?)?$"
       }
     },
     "values/not/keywords/pattern@3": {
       "not": {
-        "pattern": "^([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"
+        "pattern": "^[ \\t]*([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \\t]+(#.*)?)?$"
       }
     },
     "values/not/keywords/pattern@4": {
       "not": {
-        "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"
+        "pattern": "^[ \\t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \\t]+(#.*)?)?$"
+      }
+    },
+    "values/not/keywords/pattern@5": {
+      "not": {
+        "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$"
       }
     },
     "values/not/object": {
@@ -15620,6 +15623,14 @@
       "pattern": "[\\r\\n]",
       "type": "string"
     },
+    "values/string;pattern-t-1": {
+      "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
+      "type": "string"
+    },
+    "values/string;pattern-t-a-za-z0": {
+      "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
+      "type": "string"
+    },
     "values/string;pattern-x09-x": {
       "$ref": "#/definitions/values~1string;pattern-x09-x@7"
     },
@@ -15714,24 +15725,6 @@
     },
     "values/string;pattern-x09-x@9": {
       "pattern": "^(?:(?:(?:(?:[\\x09\\x20-\\x21\\x23-\\x3b\\x3d-\\x5b\\x5d-\\x7e]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])|(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*(?:(?:[\\x09\\x20\\x22\\x27\\x30\\x4c\\x4e\\x50\\x5c\\x5f\\x61-\\x62\\x65-\\x66\\x6e\\x72\\x74\\x76]|(?:(?:[\\x78]|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x44\\x64][\\x30-\\x37])|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66][\\x30-\\x39\\x41-\\x46\\x61-\\x66])|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])))*(?:(?:[\\x22]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x22])|(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x22])(?:[\\x5d\\x7d](?:[\\x09\\x20])*|[\\x09\\x20](?:[\\x09\\x20])*[\\x5d\\x7d](?:[\\x09\\x20])*))$",
-      "type": "string"
-    },
-    "values/string@2": {
-      "allOf": [
-        {
-          "not": {
-            "pattern": "^(null|Null|NULL)[ \\t]+#"
-          }
-        },
-        {
-          "pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"
-        },
-        {
-          "not": {
-            "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \\t]+#"
-          }
-        }
-      ],
       "type": "string"
     },
     "when/syncWorkspace.enabled:t/then/any/else/syncWorkspace.enabled=-": {

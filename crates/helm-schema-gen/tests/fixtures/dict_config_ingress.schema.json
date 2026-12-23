@@ -8,14 +8,7 @@
           {
             "properties": {
               "ingress": {
-                "anyOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/t"
-                  }
-                ]
+                "$ref": "#/definitions/t"
               }
             },
             "required": [
@@ -453,7 +446,7 @@
           "$ref": "#/definitions/helm-condition-0"
         },
         {
-          "$ref": "#/definitions/helm-condition-0"
+          "$ref": "#/definitions/helm-condition-1"
         },
         {
           "$ref": "#/definitions/helm-condition-133"
@@ -579,7 +572,7 @@
           "$ref": "#/definitions/helm-condition-0"
         },
         {
-          "$ref": "#/definitions/helm-condition-0"
+          "$ref": "#/definitions/helm-condition-1"
         },
         {
           "$ref": "#/definitions/helm-condition-135"
@@ -667,7 +660,7 @@
           "$ref": "#/definitions/helm-condition-0"
         },
         {
-          "$ref": "#/definitions/helm-condition-0"
+          "$ref": "#/definitions/helm-condition-1"
         },
         {
           "$ref": "#/definitions/helm-condition-137"
@@ -1989,14 +1982,7 @@
           "if": {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/t"
-                  }
-                ]
+                "$ref": "#/definitions/t"
               },
               {
                 "properties": {
@@ -2093,23 +2079,25 @@
                     "allOf": [
                       {
                         "not": {
-                          "pattern": "^[!&*#{}\\[\\],|>@`%]"
+                          "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
                         }
                       },
                       {
                         "not": {
-                          "pattern": "^[-?:]([ \\t]|$)"
+                          "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
                         }
                       },
                       {
-                        "not": {
-                          "pattern": ":[ \\t]|:$"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "[ \\t]#"
-                        }
+                        "anyOf": [
+                          {
+                            "not": {
+                              "pattern": ":[ \\t]|:$"
+                            }
+                          },
+                          {
+                            "pattern": "^([^:]|:[^ \\t])*[ \\t]#"
+                          }
+                        ]
                       },
                       {
                         "not": {
@@ -2118,49 +2106,31 @@
                       },
                       {
                         "not": {
-                          "pattern": "^(|~|null|Null|NULL)$"
+                          "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$"
                         }
                       },
                       {
                         "not": {
-                          "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"
+                          "pattern": "^[ \\t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \\t]+(#.*)?)?$"
                         }
                       },
                       {
                         "not": {
-                          "pattern": "^([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"
+                          "pattern": "^[ \\t]*([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \\t]+(#.*)?)?$"
                         }
                       },
                       {
                         "not": {
-                          "pattern": "^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$"
+                          "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE][+-]?[0-9]{1,2})?|([+-]_*\\._*[0-9][0-9_]{0,50}|\\.[0-9]{1,50})[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
                         }
                       },
                       {
                         "not": {
-                          "pattern": "^([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))$"
+                          "pattern": "^[ \\t]*([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))([ \\t]+(#.*)?)?$"
                         }
                       }
                     ],
                     "description": "ingressClassName is the name of an IngressClass cluster resource. Ingress controller implementations use this field to know whether they should be serving this Ingress resource, by a transitive connection (controller -> IngressClass -> Ingress resource). Although the `kubernetes.io/ingress.class` annotation (simple constant name) was never formally defined, it was widely supported by Ingress controllers to create a direct binding between Ingress controller and Ingress resources. Newly created Ingress resources should prefer using the field. However, even though the annotation is officially deprecated, for backwards compatibility reasons, ingress controllers should still honor that annotation if present.",
-                    "type": "string"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"
-                      },
-                      {
-                        "not": {
-                          "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \\t]+#"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "^(null|Null|NULL)[ \\t]+#"
-                        }
-                      }
-                    ],
                     "type": "string"
                   },
                   {
@@ -2174,6 +2144,18 @@
                     },
                     "pattern": "[\\r\\n]",
                     "type": "string"
+                  },
+                  {
+                    "pattern": "<no value>",
+                    "type": "string"
+                  },
+                  {
+                    "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
+                    "type": "string"
+                  },
+                  {
+                    "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
+                    "type": "string"
                   }
                 ]
               }
@@ -2184,14 +2166,7 @@
           "if": {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/t"
-                  }
-                ]
+                "$ref": "#/definitions/t"
               },
               {
                 "properties": {
@@ -2263,14 +2238,7 @@
           "if": {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/t"
-                  }
-                ]
+                "$ref": "#/definitions/t"
               },
               {
                 "properties": {

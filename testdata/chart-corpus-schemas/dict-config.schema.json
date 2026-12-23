@@ -52,15 +52,7 @@
             "$ref": "#/definitions/constrains~1ingress+ingress=null"
           },
           {
-            "properties": {
-              "ingress": {
-                "$ref": "#/definitions/values~1anyOf~1:t+object"
-              }
-            },
-            "required": [
-              "ingress"
-            ],
-            "type": "object"
+            "$ref": "#/definitions/constrains~1ingress:t"
           }
         ]
       },
@@ -1480,16 +1472,6 @@
         }
       ]
     },
-    "values/anyOf/:t+object": {
-      "anyOf": [
-        {
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/t"
-        }
-      ]
-    },
     "values/anyOf/array": {
       "anyOf": [
         {
@@ -1916,6 +1898,18 @@
         }
       ]
     },
+    "values/ingress/anyOf/keywords/pattern+not/keywords/pattern": {
+      "anyOf": [
+        {
+          "not": {
+            "pattern": ":[ \\t]|:$"
+          }
+        },
+        {
+          "pattern": "^([^:]|:[^ \\t])*[ \\t]#"
+        }
+      ]
+    },
     "values/ingress/anyOf/null,boolean,number+string": {
       "anyOf": [
         {
@@ -1982,17 +1976,22 @@
     },
     "values/ingress/not/keywords/pattern": {
       "not": {
-        "pattern": "^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$"
+        "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE][+-]?[0-9]{1,2})?|([+-]_*\\._*[0-9][0-9_]{0,50}|\\.[0-9]{1,50})[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
       }
     },
     "values/ingress/not/keywords/pattern@2": {
       "not": {
-        "pattern": "^([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"
+        "pattern": "^[ \\t]*([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))([ \\t]+(#.*)?)?$"
       }
     },
     "values/ingress/not/keywords/pattern@3": {
       "not": {
-        "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"
+        "pattern": "^[ \\t]*([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \\t]+(#.*)?)?$"
+      }
+    },
+    "values/ingress/not/keywords/pattern@4": {
+      "not": {
+        "pattern": "^[ \\t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \\t]+(#.*)?)?$"
       }
     },
     "values/ingress/not/object": {
@@ -2069,14 +2068,6 @@
       ],
       "type": "string"
     },
-    "values/ingress/string;pattern-a-za-z0-9-t": {
-      "pattern": "^&[A-Za-z0-9_-]+[ \\t]*(#.*)?$",
-      "type": "string"
-    },
-    "values/ingress/string;pattern-null-null-null": {
-      "pattern": "^(~|null|Null|NULL)([ \\t]+#.*)?$",
-      "type": "string"
-    },
     "values/ingress/string;pattern-r-n": {
       "not": {
         "pattern": "^[A-Za-z]+\\n[A-Za-z]+$"
@@ -2084,83 +2075,59 @@
       "pattern": "[\\r\\n]",
       "type": "string"
     },
-    "values/ingress/string@2": {
-      "allOf": [
-        {
-          "not": {
-            "pattern": "^(null|Null|NULL)[ \\t]+#"
-          }
-        },
-        {
-          "pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"
-        },
-        {
-          "not": {
-            "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \\t]+#"
-          }
-        }
-      ],
+    "values/ingress/string;pattern-t-a-za-z0": {
+      "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
       "type": "string"
     },
-    "values/podDisruptionBudget/oneOf/anyOf/integer+null+string;pattern-0-1-9+string;pattern-a-za-z0-9-t+2more+1more": {
+    "values/ingress/string;pattern-t-a-za-z0-9": {
+      "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+      "type": "string"
+    },
+    "values/ingress/string;pattern-t-null-null": {
+      "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
+      "type": "string"
+    },
+    "values/podDisruptionBudget/oneOf/anyOf/integer+null+string;pattern-t-0+string;pattern-t-a-za-z0-9+1more+1more": {
       "oneOf": [
         {
           "anyOf": [
             {
-              "$ref": "#/definitions/values~1ingress~1string@2"
+              "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0-9"
             },
             {
-              "$ref": "#/definitions/values~1ingress~1string;pattern-a-za-z0-9-t"
+              "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
+              "type": "string"
             },
             {
               "$ref": "#/definitions/values~1ingress~1object"
             },
             {
-              "pattern": "^[ \\t]*(#.*)?$",
-              "type": "string"
-            },
-            {
-              "$ref": "#/definitions/values~1ingress~1string;pattern-null-null-null"
-            },
-            {
-              "type": "null"
-            },
-            {
               "allOf": [
                 {
-                  "not": {
-                    "pattern": "^[-?:]([ \\t]|$)"
-                  }
-                },
-                {
-                  "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern"
+                  "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@2"
                 },
                 {
                   "not": {
-                    "pattern": "^[!&*#{}\\[\\],|>@`%]"
+                    "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
                   }
                 },
                 {
                   "not": {
-                    "pattern": "[ \\t]#"
-                  }
-                },
-                {
-                  "not": {
-                    "pattern": "^([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))$"
+                    "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
                   }
                 },
                 {
                   "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@3"
                 },
                 {
-                  "not": {
-                    "pattern": "^(|~|null|Null|NULL)$"
-                  }
+                  "$ref": "#/definitions/values~1ingress~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                },
+                {
+                  "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern"
                 },
                 {
                   "not": {
-                    "pattern": ":[ \\t]|:$"
+                    "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$"
                   }
                 },
                 {
@@ -2169,31 +2136,33 @@
                   }
                 },
                 {
-                  "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@2"
+                  "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@4"
                 }
               ],
               "type": "string"
+            },
+            {
+              "$ref": "#/definitions/values~1ingress~1string;pattern-t-null-null"
+            },
+            {
+              "type": "null"
             }
           ]
         },
         {
           "anyOf": [
             {
-              "$ref": "#/definitions/values~1ingress~1string;pattern-a-za-z0-9-t"
+              "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0-9"
             },
             {
               "type": "integer"
             },
             {
-              "pattern": "^[ \\t]*(#.*)?$",
+              "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE][+-]?[0-9]{1,2})?|([+-]_*\\._*[0-9][0-9_]{0,50}|\\.[0-9]{1,50})[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$",
               "type": "string"
             },
             {
-              "pattern": "^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$",
-              "type": "string"
-            },
-            {
-              "$ref": "#/definitions/values~1ingress~1string;pattern-null-null-null"
+              "$ref": "#/definitions/values~1ingress~1string;pattern-t-null-null"
             },
             {
               "type": "null"
@@ -2251,18 +2220,7 @@
                 "$ref": "#/definitions/values~1ingress~1not~1=null"
               },
               {
-                "properties": {
-                  "className": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "className"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/values~1anyOf~1:t+object"
+                "$ref": "#/definitions/t"
               },
               {
                 "$ref": "#/definitions/constrains~1enabled:t"
@@ -2275,96 +2233,38 @@
               "className": {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/values~1ingress~1not~1object"
+                    "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0-9"
                   },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/t"
-                    }
-                  }
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/values~1ingress~1not~1=null"
-              },
-              {
-                "$ref": "#/definitions/values~1anyOf~1:t+object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled:t"
-              }
-            ]
-          },
-          "then": {
-            "additionalProperties": {},
-            "properties": {
-              "className": {
-                "anyOf": [
                   {
                     "$ref": "#/definitions/values~1ingress~1string;pattern-r-n"
                   },
                   {
-                    "$ref": "#/definitions/values~1ingress~1string@2"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1ingress~1string;pattern-a-za-z0-9-t"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1ingress~1object"
-                  },
-                  {
-                    "description": "ingressClassName is the name of an IngressClass cluster resource. Ingress controller implementations use this field to know whether they should be serving this Ingress resource, by a transitive connection (controller -> IngressClass -> Ingress resource). Although the `kubernetes.io/ingress.class` annotation (simple constant name) was never formally defined, it was widely supported by Ingress controllers to create a direct binding between Ingress controller and Ingress resources. Newly created Ingress resources should prefer using the field. However, even though the annotation is officially deprecated, for backwards compatibility reasons, ingress controllers should still honor that annotation if present.",
-                    "type": "null"
-                  },
-                  {
-                    "pattern": "^[ \\t]*(#.*)?$",
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1ingress~1string;pattern-null-null-null"
-                  },
-                  {
                     "allOf": [
                       {
-                        "not": {
-                          "pattern": "^[-?:]([ \\t]|$)"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern"
+                        "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@2"
                       },
                       {
                         "not": {
-                          "pattern": "^[!&*#{}\\[\\],|>@`%]"
+                          "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
                         }
                       },
                       {
                         "not": {
-                          "pattern": "[ \\t]#"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "^([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))$"
+                          "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
                         }
                       },
                       {
                         "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@3"
                       },
                       {
-                        "not": {
-                          "pattern": "^(|~|null|Null|NULL)$"
-                        }
+                        "$ref": "#/definitions/values~1ingress~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern"
                       },
                       {
                         "not": {
-                          "pattern": ":[ \\t]|:$"
+                          "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$"
                         }
                       },
                       {
@@ -2373,16 +2273,37 @@
                         }
                       },
                       {
-                        "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@2"
+                        "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@4"
                       }
                     ],
                     "description": "ingressClassName is the name of an IngressClass cluster resource. Ingress controller implementations use this field to know whether they should be serving this Ingress resource, by a transitive connection (controller -> IngressClass -> Ingress resource). Although the `kubernetes.io/ingress.class` annotation (simple constant name) was never formally defined, it was widely supported by Ingress controllers to create a direct binding between Ingress controller and Ingress resources. Newly created Ingress resources should prefer using the field. However, even though the annotation is officially deprecated, for backwards compatibility reasons, ingress controllers should still honor that annotation if present.",
                     "type": "string"
                   },
                   {
+                    "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1ingress~1object"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0"
+                  },
+                  {
+                    "description": "ingressClassName is the name of an IngressClass cluster resource. Ingress controller implementations use this field to know whether they should be serving this Ingress resource, by a transitive connection (controller -> IngressClass -> Ingress resource). Although the `kubernetes.io/ingress.class` annotation (simple constant name) was never formally defined, it was widely supported by Ingress controllers to create a direct binding between Ingress controller and Ingress resources. Newly created Ingress resources should prefer using the field. However, even though the annotation is officially deprecated, for backwards compatibility reasons, ingress controllers should still honor that annotation if present.",
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1ingress~1string;pattern-t-null-null"
+                  },
+                  {
                     "not": {
                       "$ref": "#/definitions/t"
                     }
+                  },
+                  {
+                    "pattern": "<no value>",
+                    "type": "string"
                   }
                 ]
               }
@@ -2407,7 +2328,7 @@
                 "type": "object"
               },
               {
-                "$ref": "#/definitions/values~1anyOf~1:t+object"
+                "$ref": "#/definitions/t"
               },
               {
                 "$ref": "#/definitions/constrains~1enabled:t"
@@ -2421,6 +2342,49 @@
                 "anyOf": [
                   {
                     "$ref": "#/definitions/values~1ingress~1not~1array"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/t"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/values~1ingress~1not~1=null"
+              },
+              {
+                "properties": {
+                  "className": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "className"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled:t"
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "className": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1ingress~1not~1object"
                   },
                   {
                     "not": {
@@ -2860,18 +2824,37 @@
         },
         {
           "if": {
-            "$ref": "#/definitions/constrains~1enabled:t"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1minAvailable+minAvailable=false+minAvailable=null+minAvailable=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled:t"
+              }
+            ]
           },
           "then": {
             "additionalProperties": {},
             "properties": {
-              "minAvailable": {
+              "maxUnavailable": {
                 "anyOf": [
                   {
                     "$ref": "#/definitions/values~1ingress~1string;pattern-r-n"
                   },
                   {
-                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+null+string;pattern-0-1-9+string;pattern-a-za-z0-9-t+2more+1more"
+                    "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+null+string;pattern-t-0+string;pattern-t-a-za-z0-9+1more+1more"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/t"
+                    }
+                  },
+                  {
+                    "pattern": "<no value>",
+                    "type": "string"
                   }
                 ]
               }
@@ -2913,38 +2896,6 @@
                 "$ref": "#/definitions/constrains~1minAvailable+minAvailable=false+minAvailable=null+minAvailable=true"
               },
               {
-                "$ref": "#/definitions/constrains~1enabled:t"
-              }
-            ]
-          },
-          "then": {
-            "additionalProperties": {},
-            "properties": {
-              "maxUnavailable": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1ingress~1string;pattern-r-n"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+null+string;pattern-0-1-9+string;pattern-a-za-z0-9-t+2more+1more"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/t"
-                    }
-                  }
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1minAvailable+minAvailable=false+minAvailable=null+minAvailable=true"
-              },
-              {
                 "properties": {
                   "maxUnavailable": {
                     "type": "object"
@@ -2972,6 +2923,33 @@
                     "not": {
                       "$ref": "#/definitions/t"
                     }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "$ref": "#/definitions/constrains~1enabled:t"
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "minAvailable": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1ingress~1string;pattern-r-n"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+null+string;pattern-t-0+string;pattern-t-a-za-z0-9+1more+1more"
+                  },
+                  {
+                    "pattern": "<no value>",
+                    "type": "string"
                   }
                 ]
               }
