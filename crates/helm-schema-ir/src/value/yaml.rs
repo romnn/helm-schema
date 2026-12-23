@@ -1844,7 +1844,19 @@ impl FilePlacement {
     }
 }
 
+/// Joins proofs into fewer clauses. A condition over a range member has no document-level form in
+/// general, and a clause is stated only when every arm has one, so those proofs never share a
+/// clause with the others.
 fn pack_invalid_proofs(raw_proofs: Vec<Predicate>, memo: &PredicateMemo) -> Vec<Predicate> {
+    let (of_members, of_document) = raw_proofs
+        .into_iter()
+        .partition(super::validity::predicate_has_each_member);
+    let mut packed = join_compact_proofs(of_document, memo);
+    packed.extend(join_compact_proofs(of_members, memo));
+    packed
+}
+
+fn join_compact_proofs(raw_proofs: Vec<Predicate>, memo: &PredicateMemo) -> Vec<Predicate> {
     // Pack small proofs together when their union stays compact in the BDD,
     // splitting only when combining independent sites would exhaust BDD work.
     let mut packed = Vec::with_capacity(raw_proofs.len());

@@ -3946,3 +3946,44 @@ fn a_disabled_dependency_leaves_later_claims_in_force() -> eyre::Result<()> {
     sim_assert_eq!(have: have, want: want);
     Ok(())
 }
+
+/// A failure inside a range has no document-level condition. It does not hide the failure of a
+/// list spliced before it. Every verdict is Helm 4.2.3's.
+#[test]
+fn a_ranged_scalar_does_not_hide_an_earlier_lists_failure() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: x
+        spec:
+          tolerations:
+            - key: a
+            {{- if .Values.extra }}
+            {{- toYaml .Values.extra | nindent 4 }}
+            {{- end }}
+          containers:
+            - name: a
+              image: b
+              env:
+                - name: SECRETS
+                  value: "{{ range $i, $v := .Values.secrets }}{{- if $i }},{{ end }}{{ $v.name }}{{ end }}"
+    "#};
+    let (have, want) = verdicts(
+        template,
+        &json!({"extra": [], "secrets": []}),
+        &[
+            ("defaults", json!({}), true),
+            ("text", json!({"extra": "plain"}), false),
+            ("map", json!({"extra": {"k": "v"}}), false),
+            ("list", json!({"extra": [{"key": "b"}]}), true),
+            (
+                "text-and-secret",
+                json!({"extra": "plain", "secrets": [{"name": "s"}]}),
+                false,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
