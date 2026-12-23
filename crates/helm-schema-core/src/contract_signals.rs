@@ -2172,7 +2172,6 @@ fn value_pattern_exact_encoding_cost(pattern: &ValuePattern, depth: usize) -> Op
     match pattern {
         ValuePattern::Any | ValuePattern::Null | ValuePattern::Scalar => Some(32),
         ValuePattern::Contained
-        | ValuePattern::TemplateContained
         | ValuePattern::TemplateActionFree
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap => None,

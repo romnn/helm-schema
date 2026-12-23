@@ -10,7 +10,6 @@ use serde_yaml::Value as YamlValue;
 use crate::common_prefix_len;
 use crate::condition_encoding::{
     GuardValueEvalCache, evaluate_guard_set_on_values, evaluate_guard_set_on_values_with_cache,
-    guard_encodes_fully,
 };
 use crate::emission_plan::RootValuesDocuments;
 use crate::emission_policy::{

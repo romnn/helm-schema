@@ -38,26 +38,22 @@ pub enum ValueKind {
     /// `toYaml` accepts any input shape, while the rendered YAML fragment's
     /// structural placement can still constrain the resulting document.
     YamlSerialized = 4,
-    /// `tpl (toYaml …)` preserves the serialized YAML structure, while
-    /// template actions may replace constrained string leaves before the
-    /// provider consumes them.
-    TemplatedYamlSerialized = 5,
     /// A resource-bound helper analysis retained only that this values path
     /// was part of the eagerly evaluated input.
     ///
     /// This admits the path beneath closed roots without claiming a rendered
     /// shape, serialization transform, or non-control use.
-    WidenedDependency = 6,
+    WidenedDependency = 5,
     /// Execution may read unnamed inputs below this region.
     ///
     /// This withdraws inferred member closure without claiming a container kind.
-    WidenedRegion = 7,
+    WidenedRegion = 6,
     /// A raw map contributes Go-formatted text in a complete YAML scalar slot.
     /// Only bounded safe-content subsets can prove its resulting YAML type.
-    GoFormattedMap = 8,
+    GoFormattedMap = 7,
     /// A raw sequence contributes Go-formatted text in a complete YAML scalar slot.
     /// Its source items never identify the reparsed YAML items.
-    GoFormattedSequence = 9,
+    GoFormattedSequence = 8,
 }
 
 /// One arm of a values-predicate-selected `kind:` chain

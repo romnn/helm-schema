@@ -4,7 +4,7 @@ use std::rc::Rc;
 use ahash::AHashMap;
 use serde_json::Value;
 
-use crate::condition_encoding::{EncodedConditionPlan, EncodedConjunction};
+use crate::condition_encoding::{EncodedConditionPlan, SufficientCondition};
 use crate::schema_node::SchemaNode;
 use crate::schema_tree::SchemaDocument;
 use crate::uncoalesced_root::UncoalescedRootGate;
@@ -801,14 +801,32 @@ struct TerminalClass {
     key: TerminalKey,
 }
 
+impl TerminalClass {
+    fn append(
+        &self,
+        conditions: Vec<SufficientCondition>,
+        document: &mut SchemaDocument,
+        gate: &UncoalescedRootGate<'_>,
+    ) {
+        if let Some(plan) = EncodedConditionPlan::any_of(conditions) {
+            gate.append_planned_conditional(
+                document,
+                &self.key.ancestor,
+                &plan,
+                SchemaNode::foreign(self.key.then_schema.clone()),
+            );
+        }
+    }
+}
+
 struct TerminalRow {
     class: Rc<TerminalClass>,
-    condition: EncodedConjunction,
+    condition: SufficientCondition,
 }
 
 struct TerminalBatch {
     class: Rc<TerminalClass>,
-    conditions: Vec<EncodedConjunction>,
+    conditions: Vec<SufficientCondition>,
 }
 
 /// Consequences already judged against their individual runtime and lint contexts.
@@ -842,7 +860,7 @@ impl TerminalEmissions {
         &mut self,
         gate: &UncoalescedRootGate<'_>,
         ancestor: &[String],
-        condition: EncodedConjunction,
+        condition: SufficientCondition,
         then_schema: Value,
     ) {
         self.coalescible &= then_schema == Value::Bool(false)
@@ -879,12 +897,7 @@ impl TerminalEmissions {
         drop(classes);
         if !coalescible || !gate.allows_terminal_coalescing() {
             for TerminalRow { class, condition } in rows {
-                gate.append_planned_conditional(
-                    document,
-                    &class.key.ancestor,
-                    &EncodedConditionPlan::any_of(vec![condition]),
-                    SchemaNode::foreign(class.key.then_schema.clone()),
-                );
+                class.append(vec![condition], document, gate);
             }
             return;
         }
@@ -900,12 +913,7 @@ impl TerminalEmissions {
                 .push(condition);
         }
         for TerminalBatch { class, conditions } in batches.into_values() {
-            gate.append_planned_conditional(
-                document,
-                &class.key.ancestor,
-                &EncodedConditionPlan::any_of(conditions),
-                SchemaNode::foreign(class.key.then_schema.clone()),
-            );
+            class.append(conditions, document, gate);
         }
     }
 }

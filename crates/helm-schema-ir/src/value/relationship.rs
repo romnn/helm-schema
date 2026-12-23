@@ -600,13 +600,11 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
     pub(crate) fn serialized_payload_contained(
         &self,
         value: &FrozenValue,
-        templated: bool,
         budget: usize,
     ) -> Predicate {
         let mut remaining = budget;
         super::text_actions::serialized_payload_contained(
             value,
-            templated,
             self.inputs,
             self.predicates,
             &mut remaining,
@@ -2472,14 +2470,30 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             } => self.buffer(graph, members, depth + 1),
             TextTerm::Tpl { source, result } => {
                 let mut view = self.node(&result.value, &result.heap, members, depth + 1);
+                // Without an action `tpl` returns its source, up to the marker it strips, which
+                // the reader of the text accounts for.
+                let action_free = super::text_actions::action_free(
+                    source,
+                    self.inputs,
+                    self.predicates,
+                    &mut self.remaining,
+                );
+                if action_free == Predicate::False || action_free.contains_approximation() {
+                    return view;
+                }
                 let program = self.node(&source.value, &source.heap, &[], depth + 1);
                 if !self.charge(Self::copy_work(&program)) {
                     view.lose(lost!(PlacementBudget, PlacementWork));
                     return view;
                 }
                 for mut arm in program.known {
-                    arm.preimage.insert(0, Preimage::TemplateSource(source));
-                    view.known.push(arm);
+                    arm.condition = self
+                        .predicates
+                        .normalize(Predicate::all(vec![arm.condition, action_free.clone()]));
+                    if arm.condition != Predicate::False {
+                        arm.preimage.insert(0, Preimage::TemplateSource(source));
+                        view.known.push(arm);
+                    }
                 }
                 view
             }

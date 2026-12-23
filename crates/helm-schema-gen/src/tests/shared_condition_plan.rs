@@ -1,12 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use color_eyre::eyre;
+use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_core::{ConditionalGuard, GuardConjunction, GuardPrefix, GuardValue, ValuesPath};
 use serde_json::{Value, json};
 use serde_yaml::Value as YamlValue;
 use test_util::prelude::sim_assert_eq;
 
+use super::condition_encoding::fragments;
 use crate::RootPolicy;
 use crate::condition_encoding::{
     AbsenceDefaults, ConditionFragmentCache, ConditionPolarity, EncodedConditionPlan,
@@ -14,7 +15,7 @@ use crate::condition_encoding::{
 use crate::provider_definitions::insert_definitions_into_root;
 use crate::schema_node::SchemaNode;
 use crate::schema_tree::{SchemaDocument, draft07_root_document};
-use crate::uncoalesced_root::UncoalescedRootGate;
+use crate::uncoalesced_root::{GuardEncoding, UncoalescedRootGate};
 
 fn equals(path: &str, value: &str) -> ConditionalGuard {
     ConditionalGuard::Eq {
@@ -39,13 +40,12 @@ fn test_absence<'a>(
 }
 
 #[test]
-fn plan_identity_matches_legacy_json_across_collapsed_junctions() {
+fn plan_identity_matches_legacy_json_across_collapsed_junctions() -> eyre::Result<()> {
     let a = equals("a", "yes");
     let b = equals("b", "yes");
     let a_row = GuardConjunction::from(vec![a.clone()]);
     let b_row = GuardConjunction::from(vec![b.clone()]);
     let cases = [
-        Vec::new(),
         vec![GuardConjunction::default()],
         vec![a_row.clone()],
         vec![b_row.clone()],
@@ -68,20 +68,21 @@ fn plan_identity_matches_legacy_json_across_collapsed_junctions() {
     for rows in cases {
         let plan = EncodedConditionPlan::any_of(
             rows.iter()
-                .map(|row| {
-                    cache.planned_conjunction(row, &[], &values, absence, ConditionPolarity::Exact)
-                })
-                .collect(),
-        );
+                .map(|row| cache.sufficient_condition(row, &[], &values, absence))
+                .collect::<Option<_>>()
+                .ok_or_eyre("encoded rows")?,
+        )
+        .ok_or_eyre("nonempty plan")?;
         let expected = SchemaNode::any_of(
             rows.iter()
                 .map(|row| {
-                    SchemaNode::all_of(flat.clauses(
+                    SchemaNode::all_of(fragments(
+                        &mut flat,
                         &row.to_vec(),
                         &[],
                         &values,
                         absence,
-                        ConditionPolarity::Exact,
+                        ConditionPolarity::Sufficient,
                     ))
                 })
                 .collect(),
@@ -103,6 +104,7 @@ fn plan_identity_matches_legacy_json_across_collapsed_junctions() {
             sim_assert_eq!(have: left == right, want: left_json == right_json);
         }
     }
+    Ok(())
 }
 
 #[test]
@@ -123,7 +125,7 @@ fn compact_prefixes_keep_the_flat_verdicts_and_leaf_definition_ordinals() -> eyr
     let values = YamlValue::Null;
     let roots = BTreeSet::new();
     let absence = test_absence(&values, &roots);
-    let polarity = ConditionPolarity::Widen;
+    let polarity = ConditionPolarity::Sufficient;
     let mut compact = ConditionFragmentCache::new();
     let mut flat = ConditionFragmentCache::new();
     let reserved = json!({ "definitions": { "helm-condition-prefix-0": {} } });
@@ -131,13 +133,22 @@ fn compact_prefixes_keep_the_flat_verdicts_and_leaf_definition_ordinals() -> eyr
     flat.reserve(&reserved);
     let plan = EncodedConditionPlan::any_of(
         rows.iter()
-            .map(|row| compact.planned_conjunction(row, &[], &values, absence, polarity))
-            .collect(),
-    );
+            .map(|row| compact.sufficient_condition(row, &[], &values, absence))
+            .collect::<Option<_>>()
+            .ok_or_eyre("encoded rows")?,
+    )
+    .ok_or_eyre("nonempty plan")?;
     let flat_condition = SchemaNode::any_of(
         rows.iter()
             .map(|row| {
-                SchemaNode::all_of(flat.clauses(&row.to_vec(), &[], &values, absence, polarity))
+                SchemaNode::all_of(fragments(
+                    &mut flat,
+                    &row.to_vec(),
+                    &[],
+                    &values,
+                    absence,
+                    polarity,
+                ))
             })
             .collect(),
     )
@@ -147,7 +158,15 @@ fn compact_prefixes_keep_the_flat_verdicts_and_leaf_definition_ordinals() -> eyr
 
     let compact_condition = compact.materialize_condition(&plan).into_value();
     let colors = [red, blue].map(|guard| {
-        SchemaNode::all_of(flat.clauses(&[guard], &[], &values, absence, polarity)).into_value()
+        SchemaNode::all_of(fragments(
+            &mut flat,
+            &[guard],
+            &[],
+            &values,
+            absence,
+            polarity,
+        ))
+        .into_value()
     });
     sim_assert_eq!(have: &compact_condition, want: &json!({
         "anyOf": [
@@ -158,8 +177,8 @@ fn compact_prefixes_keep_the_flat_verdicts_and_leaf_definition_ordinals() -> eyr
     assert!(!compact.definitions.contains_key("helm-condition-prefix-0"));
 
     let late = [not(equals("late", "off"))];
-    let expected = flat.clauses(&late, &[], &values, absence, polarity);
-    let actual = compact.clauses(&late, &[], &values, absence, polarity);
+    let expected = fragments(&mut flat, &late, &[], &values, absence, polarity);
+    let actual = fragments(&mut compact, &late, &[], &values, absence, polarity);
     sim_assert_eq!(have: actual, want: expected);
     let compact_leaves = compact
         .definitions
@@ -219,25 +238,27 @@ fn compact_conditions_keep_the_legacy_object_carrier_when_a_type_prefix_absorbs_
     let definitions = BTreeMap::new();
     let mut legacy_gate = UncoalescedRootGate::new(None, &coalesced, &definitions);
     let mut compact_gate = UncoalescedRootGate::new(None, &coalesced, &definitions);
-    let polarity = ConditionPolarity::Widen;
+    let encoding = GuardEncoding {
+        values_yaml_doc: &values,
+        absence,
+    };
     let legacy_condition = SchemaNode::any_of(
         rows.iter()
             .map(|row| {
-                SchemaNode::all_of(legacy_gate.condition_clauses(
-                    &row.to_vec(),
-                    &ancestor,
-                    &values,
-                    absence,
-                    polarity,
-                ))
+                let condition =
+                    legacy_gate.sufficient_condition(&row.to_vec().into(), &ancestor, encoding)?;
+                Some(condition.flat_schema())
             })
-            .collect(),
+            .collect::<Option<_>>()
+            .ok_or_eyre("flat rows")?,
     );
     let plan = EncodedConditionPlan::any_of(
         rows.iter()
-            .map(|row| compact_gate.planned_conjunction(row, &ancestor, &values, absence, polarity))
-            .collect(),
-    );
+            .map(|row| compact_gate.sufficient_condition(row, &ancestor, encoding))
+            .collect::<Option<_>>()
+            .ok_or_eyre("encoded rows")?,
+    )
+    .ok_or_eyre("nonempty plan")?;
     let mut legacy = SchemaDocument::new_root_object(RootPolicy::Open);
     // A tree-owned empty slot lets the condition decide the carrier's type.
     sim_assert_eq!(have: legacy.insert_path_schema(&ancestor, SchemaNode::empty()), want: 0);
@@ -323,7 +344,7 @@ fn large_shared_disjunction(appended: bool) -> eyre::Result<()> {
     let values = YamlValue::Null;
     let roots = BTreeSet::new();
     let absence = test_absence(&values, &roots);
-    let polarity = ConditionPolarity::Widen;
+    let polarity = ConditionPolarity::Sufficient;
     let mut compact = ConditionFragmentCache::new();
     let tail = appended.then(|| equals("a-tail", "on"));
     let condition = EncodedConditionPlan::any_of(
@@ -338,25 +359,40 @@ fn large_shared_disjunction(appended: bool) -> eyre::Result<()> {
                 if let Some(tail) = &tail {
                     row.push(tail.clone());
                 }
-                let encoded = compact.planned_conjunction(&row, &[], &values, absence, polarity);
+                let encoded = compact.sufficient_condition(&row, &[], &values, absence)?;
                 sim_assert_eq!(have:encoded.shared_lint_parts().is_some(),want:true);
-                encoded
+                Some(encoded)
             })
-            .collect(),
-    );
+            .collect::<Option<_>>()
+            .ok_or_eyre("encoded rows")?,
+    )
+    .ok_or_eyre("nonempty plan")?;
     let actual = compact.materialize_condition(&condition).into_value();
     let mut flat = ConditionFragmentCache::new();
-    let expected_prefix =
-        SchemaNode::all_of(flat.clauses(&prefix_guards, &[], &values, absence, polarity))
-            .into_value();
+    let expected_prefix = SchemaNode::all_of(fragments(
+        &mut flat,
+        &prefix_guards,
+        &[],
+        &values,
+        absence,
+        polarity,
+    ))
+    .into_value();
     let residuals = extras
         .iter()
         .map(|guard| {
             let residual = std::iter::once(guard.clone())
                 .chain(tail.iter().cloned())
                 .collect::<Vec<_>>();
-            SchemaNode::all_of(flat.clauses(&residual, &[], &values, absence, polarity))
-                .into_value()
+            SchemaNode::all_of(fragments(
+                &mut flat,
+                &residual,
+                &[],
+                &values,
+                absence,
+                polarity,
+            ))
+            .into_value()
         })
         .collect::<Vec<_>>();
     sim_assert_eq!(have: &actual, want: &json!({"allOf": [
@@ -393,42 +429,88 @@ fn large_shared_disjunction(appended: bool) -> eyre::Result<()> {
 }
 
 #[test]
-fn appended_guard_encoding_keeps_flat_order_names_and_filtered_positions() {
+fn appended_guard_encoding_keeps_flat_order_and_names() -> eyre::Result<()> {
+    let duplicate = not(equals("p", "off"));
+    let prefix = GuardPrefix::new(vec![duplicate.clone(), equals("z", "on")]);
+    let values = YamlValue::Null;
+    let roots = BTreeSet::new();
+    let absence = test_absence(&values, &roots);
+    let mut compact = ConditionFragmentCache::new();
+    let mut flat = ConditionFragmentCache::new();
+    for extra in ["zz", "zzz", "zz"] {
+        let mut row =
+            GuardConjunction::prefixed(vec![not(equals(extra, "off"))], prefix.clone(), Vec::new())
+                .canonicalized();
+        // These guards must remain after the sorted head, including the duplicate.
+        for tail in [equals("a", "on"), duplicate.clone()] {
+            row.push(tail);
+        }
+        let encoded = compact
+            .sufficient_condition(&row, &[], &values, absence)
+            .ok_or_eyre("encoded row")?;
+        let expected = SchemaNode::all_of(fragments(
+            &mut flat,
+            &row.to_vec(),
+            &[],
+            &values,
+            absence,
+            ConditionPolarity::Sufficient,
+        ))
+        .into_value();
+        sim_assert_eq!(have:encoded.flat_schema().into_value(),want:expected);
+        sim_assert_eq!(have:&compact.definitions,want:&flat.definitions);
+        sim_assert_eq!(have:encoded.shared_lint_parts().is_some(),want:true);
+        sim_assert_eq!(have:row.canonical_parts().is_none(),want:true);
+    }
+    Ok(())
+}
+
+/// One guard without an encoding leaves its whole row without a condition, wherever the guard
+/// sits, and does not spoil the rows beside it.
+#[test]
+fn a_guard_without_an_encoding_withdraws_its_whole_row() {
     let invalid = ConditionalGuard::MatchesPattern {
         path: ValuesPath::parse("bad"),
         pattern: "[".to_owned(),
     };
-    let duplicate = not(equals("p", "off"));
-    let prefix = GuardPrefix::new(vec![duplicate.clone(), invalid.clone(), equals("z", "on")]);
+    let on = equals("flag", "on");
+    let clean = GuardPrefix::new(vec![on.clone(), equals("z", "on")]);
+    let spoiled = GuardPrefix::new(vec![on.clone(), invalid.clone()]);
     let values = YamlValue::Null;
     let roots = BTreeSet::new();
     let absence = test_absence(&values, &roots);
-    for polarity in [
-        ConditionPolarity::Widen,
-        ConditionPolarity::Narrow,
-        ConditionPolarity::Exact,
+    let mut appended = GuardConjunction::prefixed(vec![], clean.clone(), vec![]).canonicalized();
+    appended.push(invalid.clone());
+    for mut cache in [
+        ConditionFragmentCache::new(),
+        ConditionFragmentCache::default(),
     ] {
-        let mut compact = ConditionFragmentCache::new();
-        let mut flat = ConditionFragmentCache::new();
-        for extra in ["zz", "zzz", "zz"] {
-            let mut row = GuardConjunction::prefixed(
-                vec![not(equals(extra, "off"))],
-                prefix.clone(),
-                Vec::new(),
-            )
-            .canonicalized();
-            // These guards must remain after the sorted head, including the duplicate.
-            for tail in [equals("a", "on"), duplicate.clone(), invalid.clone()] {
-                row.push(tail);
+        // Each row is read twice: once fresh, once from the cached prefix.
+        for _ in 0..2 {
+            for (row, encodes) in [
+                (GuardConjunction::from(vec![on.clone()]), true),
+                (
+                    GuardConjunction::from(vec![on.clone(), invalid.clone()]),
+                    false,
+                ),
+                (
+                    GuardConjunction::prefixed(vec![], clean.clone(), vec![]).canonicalized(),
+                    true,
+                ),
+                (
+                    GuardConjunction::prefixed(vec![invalid.clone()], clean.clone(), vec![])
+                        .canonicalized(),
+                    false,
+                ),
+                (
+                    GuardConjunction::prefixed(vec![], spoiled.clone(), vec![]).canonicalized(),
+                    false,
+                ),
+                (appended.clone(), false),
+            ] {
+                let encoded = cache.sufficient_condition(&row, &[], &values, absence);
+                sim_assert_eq!(have: encoded.is_some(), want: encodes);
             }
-            let encoded = compact.planned_conjunction(&row, &[], &values, absence, polarity);
-            let expected =
-                SchemaNode::all_of(flat.clauses(&row.to_vec(), &[], &values, absence, polarity))
-                    .into_value();
-            sim_assert_eq!(have:encoded.flat_schema().into_value(),want:expected);
-            sim_assert_eq!(have:&compact.definitions,want:&flat.definitions);
-            sim_assert_eq!(have:encoded.shared_lint_parts().is_some(),want:true);
-            sim_assert_eq!(have:row.canonical_parts().is_none(),want:true);
         }
     }
 }

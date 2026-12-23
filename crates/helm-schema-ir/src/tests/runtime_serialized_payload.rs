@@ -21,11 +21,7 @@ impl crate::value::DocumentExecution {
             .filter(|payload| {
                 payload.capture.is_none()
                     && payload.output_path.is_empty()
-                    && matches!(
-                        payload.kind,
-                        crate::ValueKind::YamlSerialized
-                            | crate::ValueKind::TemplatedYamlSerialized
-                    )
+                    && payload.kind == crate::ValueKind::YamlSerialized
             })
             .collect()
     }

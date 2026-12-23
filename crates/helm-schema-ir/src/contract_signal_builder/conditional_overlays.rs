@@ -58,7 +58,6 @@ pub(super) fn lowerable_conditional_guard_set(
         | ValueKind::Fragment
         | ValueKind::Serialized
         | ValueKind::YamlSerialized
-        | ValueKind::TemplatedYamlSerialized
         | ValueKind::WidenedDependency
         | ValueKind::WidenedRegion => {}
     }
@@ -98,7 +97,7 @@ pub(super) fn provider_schema_use(
         || (contract_use.stringified
             && !matches!(
                 contract_use.kind,
-                ValueKind::Scalar | ValueKind::YamlSerialized | ValueKind::TemplatedYamlSerialized
+                ValueKind::Scalar | ValueKind::YamlSerialized
             )
             && !quoted_whole_scalar)
         || contract_use.path.0.is_empty()

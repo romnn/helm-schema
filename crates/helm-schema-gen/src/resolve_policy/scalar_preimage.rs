@@ -45,6 +45,17 @@ pub(crate) fn split_segment_rejection_pattern(
     })
 }
 
+/// Texts the decoder reads as another scalar than the token they spell: Helm removes its nil marker
+/// from every rendered template, and a tag or an anchor belongs to the node behind it. An anchor
+/// with nothing behind it spells null, which the projection reads.
+const RESPELLED_TEXT_PATTERNS: [&str; 2] = [
+    "<no value>",
+    r"^[ \t]*(!|&[A-Za-z0-9_-]+([ \t]+[^ \t#]|[?:]))",
+];
+
+/// Text that is only a block scalar header: the scalar it opens is the empty string.
+const BLOCK_SCALAR_HEADER_PATTERN: &str = r"^[ \t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \t]*(#.*)?$";
+
 #[derive(Default)]
 struct ScalarPreimage {
     projected: Value,
@@ -76,7 +87,12 @@ pub(super) fn plain_scalar_provider_preimage(
             })
         }
     };
-    union_schema_list(vec![preimage.projected, newline_escape])
+    let mut readings = vec![preimage.projected, newline_escape];
+    readings.extend(
+        RESPELLED_TEXT_PATTERNS
+            .map(|pattern| serde_json::json!({ "type": "string", "pattern": pattern })),
+    );
+    union_schema_list(readings)
 }
 
 pub(super) fn stringified_plain_scalar_provider_preimage(
@@ -186,34 +202,20 @@ fn plain_scalar_provider_preimage_with(
 pub(crate) fn plain_scalar_structural_exclusions(token_initial: bool) -> Vec<Value> {
     let mut exclusions = Vec::new();
     if token_initial {
-        exclusions.push(serde_json::json!({ "not": { "pattern": "^[!&*#{}\\[\\],|>@`%]" } }));
-        exclusions.push(serde_json::json!({ "not": { "pattern": "^[-?:]([ \\t]|$)" } }));
+        exclusions
+            .push(serde_json::json!({ "not": { "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]" } }));
+        exclusions.push(serde_json::json!({ "not": { "pattern": "^[ \\t]*[-?:]([ \\t]|$)" } }));
+        // A colon opens a mapping, unless a comment has begun before it.
+        exclusions.push(serde_json::json!({ "anyOf": [
+            { "not": { "pattern": ":[ \\t]|:$" } },
+            { "pattern": "^([^:]|:[^ \\t])*[ \\t]#" },
+        ] }));
+    } else {
+        exclusions.push(serde_json::json!({ "not": { "pattern": ":[ \\t]|:$" } }));
+        exclusions.push(serde_json::json!({ "not": { "pattern": "[ \\t]#" } }));
     }
-    exclusions.push(serde_json::json!({ "not": { "pattern": ":[ \\t]|:$" } }));
-    exclusions.push(serde_json::json!({ "not": { "pattern": "[ \\t]#" } }));
     exclusions.push(serde_json::json!({ "not": { "pattern": "[\\r\\n]" } }));
     exclusions
-}
-
-pub(crate) fn plain_scalar_safe_comment_string_schema() -> Value {
-    serde_json::json!({
-        "type": "string",
-        "allOf": [
-            {
-                "pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"
-            },
-            {
-                "not": {
-                    "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \\t]+#"
-                }
-            },
-            {
-                "not": {
-                    "pattern": "^(null|Null|NULL)[ \\t]+#"
-                }
-            }
-        ]
-    })
 }
 
 pub(crate) fn strict_plain_scalar_string_schema() -> Value {
@@ -227,6 +229,8 @@ pub(crate) fn strict_plain_scalar_string_schema() -> Value {
     exclusions.push(serde_json::json!({
         "not": { "pattern": PLAIN_SCALAR_DECIMAL_NUMBER_TOKEN_PATTERN }
     }));
+    // The integer arm and string exclusion share one token grammar so a
+    // resolver integer cannot match both `oneOf` arms or fall between them.
     exclusions.push(serde_json::json!({
         "not": { "pattern": PLAIN_SCALAR_INTEGER_SLOT_TOKEN_PATTERN }
     }));
@@ -321,8 +325,29 @@ pub(crate) fn printf_string_formattable_mapping_schema() -> Value {
     })
 }
 
+/// Texts with quotes, white space or a comment around a scalar that may meet a string demand: the
+/// demand reads the scalar, and only listed spellings can be found inside the text.
+fn surrounded_scalar_pattern(demand: &Value) -> String {
+    let listed = demand
+        .get("enum")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .or_else(|| demand.get("const").map(std::slice::from_ref));
+    match listed {
+        Some(values) => format!(
+            r#"^[ \t]*["']?({})["']?([ \t]+(#.*)?)?$"#,
+            values
+                .iter()
+                .filter_map(Value::as_str)
+                .map(helm_schema_core::escape_regex_literal)
+                .collect::<Vec<_>>()
+                .join("|")
+        ),
+        None => r#"^[ \t"']|[ \t]$|[ \t]#"#.to_string(),
+    }
+}
+
 fn scalar_plain_string_preimage(schema: Value) -> Value {
-    let mut exclusions = plain_scalar_structural_exclusions(true);
     let unconstrained_string = schema.as_object().is_some_and(|object| {
         [
             "const",
@@ -335,38 +360,26 @@ fn scalar_plain_string_preimage(schema: Value) -> Value {
         .iter()
         .all(|keyword| !object.contains_key(*keyword))
     });
-    exclusions.push(serde_json::json!({
-        "not": { "pattern": PLAIN_SCALAR_NULL_TOKEN_PATTERN }
-    }));
-    exclusions.push(serde_json::json!({
-        "not": { "pattern": PLAIN_SCALAR_BOOL_TOKEN_PATTERN }
-    }));
-    exclusions.push(serde_json::json!({
-        "not": { "pattern": PLAIN_SCALAR_DECIMAL_NUMBER_TOKEN_PATTERN }
-    }));
-    // The integer arm and string exclusion share one token grammar so a
-    // resolver integer cannot match both `oneOf` arms or fall between them.
-    exclusions.push(serde_json::json!({
-        "not": { "pattern": PLAIN_SCALAR_INTEGER_SLOT_TOKEN_PATTERN }
-    }));
-    exclusions.push(serde_json::json!({
-        "not": { "pattern": PLAIN_SCALAR_SPECIAL_FLOAT_TOKEN_PATTERN }
-    }));
-    let lexical_domain = serde_json::json!({
-        "type": "string",
-        "allOf": exclusions
-    });
-    let string_preimage = merge_schema_list(vec![schema, lexical_domain]);
+    let lexical_domain = strict_plain_scalar_string_schema();
+    let empty_block_scalar =
+        serde_json::json!({ "type": "string", "pattern": BLOCK_SCALAR_HEADER_PATTERN });
     if !unconstrained_string {
-        return string_preimage;
+        let surrounded = serde_json::json!({
+            "allOf": [lexical_domain, { "pattern": surrounded_scalar_pattern(&schema) }]
+        });
+        return union_schema_list(vec![
+            merge_schema_list(vec![schema, lexical_domain]),
+            surrounded,
+            empty_block_scalar,
+        ]);
     }
 
     // Go formats a mapping as `map[k:v]` at a raw scalar hole. This bounded
     // structural subset keeps every key and value free of the YAML token
     // breakers that could turn that spelling into another node kind.
     union_schema_list(vec![
-        string_preimage,
-        plain_scalar_safe_comment_string_schema(),
+        merge_schema_list(vec![schema, lexical_domain]),
+        empty_block_scalar,
         printf_string_formattable_mapping_schema(),
     ])
 }
@@ -376,15 +389,11 @@ pub(super) fn scalar_null_preimage(schema: Value) -> Value {
         "anyOf": [
             {
                 "type": "string",
-                "pattern": "^[ \\t]*(#.*)?$"
+                "pattern": PLAIN_SCALAR_NULL_TOKEN_PATTERN
             },
             {
                 "type": "string",
-                "pattern": "^(~|null|Null|NULL)([ \\t]+#.*)?$"
-            },
-            {
-                "type": "string",
-                "pattern": "^&[A-Za-z0-9_-]+[ \\t]*(#.*)?$"
+                "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$"
             },
         ]
     });
@@ -446,21 +455,14 @@ pub(super) fn helm_falsy_schema() -> Value {
     .into_value()
 }
 
-/// Constrains only serialization that `tpl` cannot change, including mapping keys.
-pub(crate) fn templated_yaml_provider_preimage(schema: Value) -> Value {
-    serialized_yaml_provider_preimage(schema, true)
-}
-
 /// The pullback of a destination demand through `toYaml`: the demand holds of the value only
 /// where the serialization is contained, so a value outside the contained domain is accepted.
-pub(crate) fn serialized_yaml_provider_preimage(schema: Value, templated: bool) -> Value {
-    let name = if templated {
-        TEMPLATE_CONTAINED_DEFINITION_NAME
-    } else {
-        CONTAINED_DEFINITION_NAME
-    };
+pub(crate) fn serialized_yaml_provider_preimage(schema: Value) -> Value {
     let uncontained = serde_json::json!({
-        "not": {"$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(name)}
+        "not": {
+            "$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS
+                .reference(CONTAINED_DEFINITION_NAME),
+        },
     });
     if schema == Value::Bool(false) {
         return uncontained;
@@ -489,34 +491,21 @@ pub(crate) fn is_forbidden_serialized_preimage(schema: &Value) -> bool {
     };
     not_target
         == helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(CONTAINED_DEFINITION_NAME)
-        || not_target
-            == helm_schema_json_schema_walk::GENERATED_DEFINITIONS
-                .reference(TEMPLATE_CONTAINED_DEFINITION_NAME)
 }
 
 pub(crate) const CONTAINED_DEFINITION_NAME: &str = "helm-yaml-contained";
-pub(crate) const TEMPLATE_CONTAINED_DEFINITION_NAME: &str = "helm-template-yaml-contained";
 
 pub(crate) const NO_TEMPLATE_ACTIONS_DEFINITION_NAME: &str = "helm-no-template-actions";
 pub(crate) const YAML_FLOW_STABLE_DEFINITION_NAME: &str = "helm-yaml-flow-stable";
 
-/// [`helm_schema_core::ValuePattern::Contained`] and its templated variant as a recursive
-/// definition.
-pub(crate) fn contained_serialized_schema(name: &str, templated: bool) -> Value {
+/// [`helm_schema_core::ValuePattern::Contained`] as a recursive definition.
+fn contained_serialized_schema() -> Value {
     let forbidden = helm_schema_core::ValuePattern::CONTAINED_FORBIDDEN_CHARACTERS;
     let block_indent = helm_schema_core::ValuePattern::CONTAINED_EXPLICIT_BLOCK_INDENT_PATTERN;
-    let (key_pattern, value_pattern) = if templated {
-        (
-            format!("^<<$|\\{{\\{{|<no value>|{forbidden}|{block_indent}"),
-            format!("\\{{\\{{|<no value>|{forbidden}|{block_indent}"),
-        )
-    } else {
-        (
-            format!("^<<$|<no value>|{forbidden}|{block_indent}"),
-            format!("<no value>|{forbidden}|{block_indent}"),
-        )
-    };
-    let reference = helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(name);
+    let value_pattern = format!("<no value>|{forbidden}|{block_indent}");
+    let key_pattern = format!("^<<$|{value_pattern}");
+    let reference =
+        helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(CONTAINED_DEFINITION_NAME);
     serde_json::json!({"anyOf": [
         {"type": ["null", "boolean", "number"]},
         {"type": "string", "not": {"pattern": value_pattern}},
@@ -620,14 +609,7 @@ pub(crate) fn serialized_definition_bodies() -> std::collections::BTreeMap<Strin
         )
     };
     [
-        (
-            CONTAINED_DEFINITION_NAME,
-            contained_serialized_schema(CONTAINED_DEFINITION_NAME, false),
-        ),
-        (
-            TEMPLATE_CONTAINED_DEFINITION_NAME,
-            contained_serialized_schema(TEMPLATE_CONTAINED_DEFINITION_NAME, true),
-        ),
+        (CONTAINED_DEFINITION_NAME, contained_serialized_schema()),
         (
             YAML_FLOW_STABLE_DEFINITION_NAME,
             forbidden_pattern(

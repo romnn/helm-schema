@@ -15,7 +15,7 @@ use test_util::prelude::sim_assert_eq;
 
 use crate::RootPolicy;
 use crate::condition_encoding::{
-    AbsenceDefaults, ConditionFragmentCache, ConditionPolarity, deleted_dependency_root_terminates,
+    AbsenceDefaults, ConditionFragmentCache, deleted_dependency_root_terminates,
     helm_truthy_definition_schema,
 };
 use crate::schema_node::SchemaNode;
@@ -24,7 +24,7 @@ use crate::terminal_conditions::{
     ProofGuardRole, RequirementPartition, TerminalEmissions, TerminalPathCache,
     partition_requirement,
 };
-use crate::uncoalesced_root::UncoalescedRootGate;
+use crate::uncoalesced_root::{GuardEncoding, UncoalescedRootGate};
 
 fn truthy(path: &str) -> ConditionalGuard {
     ConditionalGuard::Truthy {
@@ -357,7 +357,7 @@ fn terminal_path_summaries_match_unshared_guards_across_refill_documents() -> ey
 }
 
 #[test]
-fn shared_terminal_encodability_matches_independent_guard_checks() -> eyre::Result<()> {
+fn shared_terminal_conditions_match_flat_rows() -> eyre::Result<()> {
     let prefix = GuardPrefix::new(vec![
         truthy("service.enabled"),
         ConditionalGuard::IntGt {
@@ -397,8 +397,8 @@ fn shared_terminal_encodability_matches_independent_guard_checks() -> eyre::Resu
         dependency_refill: &values,
         dependency_roots: &roots,
     };
-    let mut shared = ConditionFragmentCache::default();
-    let mut flat = ConditionFragmentCache::default();
+    let mut shared = ConditionFragmentCache::new();
+    let mut flat = ConditionFragmentCache::new();
     for ancestor in [
         vec![],
         vec!["service".to_owned()],
@@ -406,11 +406,13 @@ fn shared_terminal_encodability_matches_independent_guard_checks() -> eyre::Resu
         vec![],
     ] {
         for row in &rows {
-            let expected = row
-                .iter()
-                .all(|guard| flat.encodes_fully(guard, &ancestor, &values, absence));
-            sim_assert_eq!(have: shared.conjunction_encodes_fully(row,&ancestor,&values,absence),want:expected);
-            sim_assert_eq!(have: &shared.definitions,want:&flat.definitions);
+            let expected =
+                flat.sufficient_condition(&row.to_vec().into(), &ancestor, &values, absence);
+            let actual = shared.sufficient_condition(row, &ancestor, &values, absence);
+            sim_assert_eq!(
+                have: actual.map(|condition| condition.flat_schema().into_value()),
+                want: expected.map(|condition| condition.flat_schema().into_value())
+            );
         }
     }
     Ok(())
@@ -448,15 +450,17 @@ fn terminal_rows_coalesce_after_lint_and_preserve_addressed_array_slots() -> eyr
         let mut conditions = Vec::new();
         for name in ["a", "b"] {
             let row = GuardConjunction::from(vec![truthy(name)]);
-            let plan =
-                gate.planned_conjunction(&row, &[], &values, absence, ConditionPolarity::Narrow);
-            let condition = SchemaNode::all_of(oracle.condition_clauses(
-                &row.to_vec(),
-                &[],
-                &values,
+            let encoding = GuardEncoding {
+                values_yaml_doc: &values,
                 absence,
-                ConditionPolarity::Narrow,
-            ));
+            };
+            let plan = gate
+                .sufficient_condition(&row, &[], encoding)
+                .ok_or_eyre("planned condition")?;
+            let condition = oracle
+                .sufficient_condition(&row, &[], encoding)
+                .ok_or_eyre("oracle condition")?
+                .flat_schema();
             conditions.push(condition.clone().into_value());
             oracle.append_conditional(
                 &mut legacy,

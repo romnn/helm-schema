@@ -603,11 +603,7 @@ fn metadata_schema(evidence: &ContractPathSchemaEvidence) -> Value {
                     if metadata_role(&use_.path) != Some(field) {
                         continue;
                     }
-                    let serialized = matches!(
-                        use_.kind,
-                        helm_schema_core::ValueKind::YamlSerialized
-                            | helm_schema_core::ValueKind::TemplatedYamlSerialized
-                    );
+                    let serialized = use_.kind == helm_schema_core::ValueKind::YamlSerialized;
                     let schema = if field == MetadataFieldKind::StringMap && serialized {
                         serialized_string_map_schema()
                     } else {
@@ -638,7 +634,7 @@ fn metadata_schema(evidence: &ContractPathSchemaEvidence) -> Value {
                     };
                     if evidence.facts.used_as_yaml_serialized {
                         crate::resolve_policy::scalar_preimage::serialized_yaml_provider_preimage(
-                            schema, false,
+                            schema,
                         )
                     } else {
                         schema

@@ -1,13 +1,12 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
-use color_eyre::eyre;
+use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_core::{ConditionalGuard, GuardConjunction, GuardPrefix, ValuesPath};
 use serde_json::json;
 use test_util::prelude::sim_assert_eq;
 
-use crate::condition_encoding::{AbsenceDefaults, ConditionPolarity};
-use crate::schema_node::SchemaNode;
+use crate::condition_encoding::AbsenceDefaults;
 use crate::uncoalesced_root::{GuardEncoding, UncoalescedRootGate, create_override_tables};
 
 #[test]
@@ -67,31 +66,28 @@ fn shared_floor_preparation_matches_flat_lint_checks_and_definitions() -> eyre::
         json!({ "kid": { "enabled": true } }),
         json!({ "kid": { "enabled": true, "first": { "nested": null }, "*": false } }),
     ] {
-        for polarity in [ConditionPolarity::Widen, ConditionPolarity::Narrow] {
-            let definitions = BTreeMap::new();
-            let mut shared = UncoalescedRootGate::new(Some(&root), &coalesced, &definitions);
-            let mut flat = UncoalescedRootGate::new(Some(&root), &coalesced, &definitions);
-            let encoding = GuardEncoding {
-                values_yaml_doc: &values,
-                absence,
-                polarity,
-            };
-            for ancestor in &anchors {
-                for row in &rows {
-                    assert_shared_floor_row_matches_flat(
-                        &mut shared,
-                        &mut flat,
-                        ancestor,
-                        row,
-                        encoding,
-                    );
-                }
+        let definitions = BTreeMap::new();
+        let mut shared = UncoalescedRootGate::new(Some(&root), &coalesced, &definitions);
+        let mut flat = UncoalescedRootGate::new(Some(&root), &coalesced, &definitions);
+        let encoding = GuardEncoding {
+            values_yaml_doc: &values,
+            absence,
+        };
+        for ancestor in &anchors {
+            for row in &rows {
+                assert_shared_floor_row_matches_flat(
+                    &mut shared,
+                    &mut flat,
+                    ancestor,
+                    row,
+                    encoding,
+                )?;
             }
-            sim_assert_eq!(have: shared.take_condition_definitions(), want: flat.take_condition_definitions());
-            let expected = flat.into_relaxed();
-            observed_relaxation |= !expected.is_empty();
-            sim_assert_eq!(have: shared.into_relaxed(), want: expected);
         }
+        sim_assert_eq!(have: shared.take_condition_definitions(), want: flat.take_condition_definitions());
+        let expected = flat.into_relaxed();
+        observed_relaxation |= !expected.is_empty();
+        sim_assert_eq!(have: shared.into_relaxed(), want: expected);
     }
     assert!(observed_relaxation);
     Ok(())
@@ -103,12 +99,7 @@ fn assert_shared_floor_row_matches_flat(
     ancestor: &[String],
     row: &GuardConjunction,
     encoding: GuardEncoding<'_>,
-) {
-    let GuardEncoding {
-        values_yaml_doc,
-        absence,
-        polarity,
-    } = encoding;
+) -> eyre::Result<()> {
     let guards = row.to_vec();
     let local_then = json!({ "properties": {
         "first": { "properties": { "branch": {
@@ -120,15 +111,13 @@ fn assert_shared_floor_row_matches_flat(
     } else {
         local_then
     };
-    let shared_condition =
-        shared.planned_conjunction(row, ancestor, values_yaml_doc, absence, polarity);
-    let flat_condition = SchemaNode::all_of(flat.condition_clauses(
-        &guards,
-        ancestor,
-        values_yaml_doc,
-        absence,
-        polarity,
-    ));
+    let shared_condition = shared
+        .sufficient_condition(row, ancestor, encoding)
+        .ok_or_eyre("shared condition")?;
+    let flat_condition = flat
+        .sufficient_condition(&guards.clone().into(), ancestor, encoding)
+        .ok_or_eyre("flat condition")?
+        .flat_schema();
     let actual = shared.lint_safe_planned_then(
         ancestor,
         row,
@@ -144,6 +133,7 @@ fn assert_shared_floor_row_matches_flat(
         encoding,
     );
     sim_assert_eq!(have: actual, want: expected);
+    Ok(())
 }
 
 #[test]
@@ -191,24 +181,21 @@ fn shared_terminal_boundaries_match_flat_paths_after_extras_are_added() -> eyre:
                 dependency_refill: &values,
                 dependency_roots,
             };
-            let polarity = ConditionPolarity::Narrow;
             let encoding = GuardEncoding {
                 values_yaml_doc: &values,
                 absence,
-                polarity,
             };
             for row in &rows {
-                let condition = shared.planned_conjunction(row, &[], &values, absence, polarity);
+                let condition = shared
+                    .sufficient_condition(row, &[], encoding)
+                    .ok_or_eyre("shared condition")?;
                 let actual =
                     shared.lint_safe_planned_then(&[], row, &condition, json!(false), encoding);
                 let guards = row.to_vec();
-                let condition = SchemaNode::all_of(flat.condition_clauses(
-                    &guards,
-                    &[],
-                    &values,
-                    absence,
-                    polarity,
-                ));
+                let condition = flat
+                    .sufficient_condition(&guards.clone().into(), &[], encoding)
+                    .ok_or_eyre("flat condition")?
+                    .flat_schema();
                 let expected =
                     flat.lint_safe_then(&[], &guards.into(), &condition, json!(false), encoding);
                 sim_assert_eq!(have: actual, want: expected);

@@ -6,14 +6,13 @@ use super::{
     BTreeMap, BTreeSet, ConditionalGuard, ConditionalPathOverlay, EmissionClass, EmissionReport,
     GuardValue, LoweredConjunct, NestedGuardScope, PathSchemaResolver, ResolvedPathSchema,
     SchemaDocument, SchemaNode, Value, YamlValue, common_prefix_len, evaluate_guard_set_on_values,
-    guard_encodes_fully,
 };
 use helm_schema_core::{
     ContractRequirementImplication, GuardConjunction, RequirementCondition,
     RequirementConditionBuilder, RequirementConditionNode, RequirementDecision, ValuesPath,
 };
 
-use crate::condition_encoding::{AbsenceDefaults, ConditionFragmentCache, EncodedConditionPlan};
+use crate::condition_encoding::EncodedConditionPlan;
 use crate::emission_policy::EmissionOrigin;
 use crate::schema_tree::{CanonicalConstraintApplication, CanonicalConstraintOutcome};
 use crate::terminal_conditions::{
@@ -629,8 +628,6 @@ fn collect_terminal_emissions(
     predicate_memo: &helm_schema_core::PredicateMemo,
     gate: &mut UncoalescedRootGate<'_>,
 ) -> TerminalEmissions {
-    // Availability probes must not reserve names in the emitted condition definitions.
-    let mut encodings = ConditionFragmentCache::default();
     let mut paths = crate::terminal_conditions::TerminalPathCache::default();
     let mut emissions = TerminalEmissions::default();
     let _rows_span = tracing::info_span!("prepare_terminal_rows", rows = clause_count).entered();
@@ -673,31 +670,24 @@ fn collect_terminal_emissions(
         } else {
             shared_ancestor
         };
-        if !encodings.conjunction_encodes_fully(
-            guards,
-            &ancestor_segments,
+        let encoding = GuardEncoding {
             values_yaml_doc,
             absence,
-        ) {
-            continue;
-        }
+        };
         append_terminal_clause(
             &mut emissions,
             gate,
             guard_row,
             &ancestor_segments,
-            values_yaml_doc,
-            absence,
+            encoding,
         );
         if split_vacuous_ancestor {
             append_missing_ancestor_clause(
                 &mut emissions,
                 gate,
-                &mut encodings,
                 guard_row,
                 &ancestor_segments,
-                values_yaml_doc,
-                absence,
+                encoding,
             );
         }
     }
@@ -711,15 +701,13 @@ fn collect_terminal_emissions(
 fn append_missing_ancestor_clause(
     emissions: &mut TerminalEmissions,
     gate: &mut UncoalescedRootGate<'_>,
-    encodings: &mut ConditionFragmentCache,
     guards: &GuardConjunction,
     ancestor_segments: &[String],
-    values_yaml_doc: &YamlValue,
-    absence: AbsenceDefaults<'_>,
+    encoding: GuardEncoding<'_>,
 ) {
     // Runtime defaults provide the effective subtree when the ancestor is absent.
     // A definitively false guard makes the companion unreachable.
-    if evaluate_guard_set_on_values(guards, absence.runtime_defaults) == Some(false) {
+    if evaluate_guard_set_on_values(guards, encoding.absence.runtime_defaults) == Some(false) {
         return;
     }
     let path = ValuesPath::from_segments(
@@ -729,17 +717,7 @@ fn append_missing_ancestor_clause(
     );
     let mut missing_ancestor_guards = guards.clone();
     missing_ancestor_guards.push(ConditionalGuard::Absent { path });
-    if encodings.conjunction_encodes_fully(&missing_ancestor_guards, &[], values_yaml_doc, absence)
-    {
-        append_terminal_clause(
-            emissions,
-            gate,
-            &missing_ancestor_guards,
-            &[],
-            values_yaml_doc,
-            absence,
-        );
-    }
+    append_terminal_clause(emissions, gate, &missing_ancestor_guards, &[], encoding);
 }
 
 struct PreparedTerminalClause<'a> {
@@ -876,10 +854,6 @@ fn prepare_terminal_clauses<'a>(
             });
             continue;
         };
-        // A sharing barrier applies to the original proof, including every successor.
-        if !gate.supports_scope_guards(clause) {
-            continue;
-        }
         let extra_context = guards_outside_requirement(clause, graph)
             .fold(TerminalRequirementContext::default(), |context, guard| {
                 context.join(&observe(guard, ProofGuardRole::Leaf))
@@ -956,9 +930,6 @@ fn conditional_guard_rows(
             default_document: GuardDefaultDocument::Derive,
         }];
     };
-    if !gate.supports_scope_guards(&guards) {
-        return Vec::new();
-    }
     let observe = |guard: &ConditionalGuard, _role| gate.lint_guard_paths(guard);
     let mut rows = Vec::new();
     for region in requirement_default_regions(&guards, graph, documents) {
@@ -1020,7 +991,6 @@ fn append_deleted_dependency_root_clauses(
             GuardEncoding {
                 values_yaml_doc,
                 absence,
-                polarity: crate::condition_encoding::ConditionPolarity::Narrow,
             },
         );
     }
@@ -1072,7 +1042,6 @@ fn append_values_default_source_absence_clauses(
             GuardEncoding {
                 values_yaml_doc,
                 absence,
-                polarity: crate::condition_encoding::ConditionPolarity::Narrow,
             },
         );
     }
@@ -1129,13 +1098,16 @@ fn append_guarded_values_default_source_clauses(
                 .collect::<Vec<_>>();
             let (_, values_yaml_doc, absence) =
                 entry.condition_context(documents, dependency_roots, predicate_memo);
-            let mut conditions = gate.condition_clauses(
-                &remaining_guards,
-                &[],
+            let encoding = GuardEncoding {
                 values_yaml_doc,
                 absence,
-                crate::condition_encoding::ConditionPolarity::Narrow,
-            );
+            };
+            let Some(remaining_condition) =
+                gate.sufficient_condition(&remaining_guards.clone().into(), &[], encoding)
+            else {
+                continue;
+            };
+            let mut conditions = remaining_condition.flat_clauses();
             conditions.push(target_absent);
             conditions.push(source_absent);
             let mut judged_guards = remaining_guards;
@@ -1147,11 +1119,7 @@ fn append_guarded_values_default_source_clauses(
                 &[],
                 &judged_guards,
                 SchemaNode::all_of(conditions),
-                GuardEncoding {
-                    values_yaml_doc,
-                    absence,
-                    polarity: crate::condition_encoding::ConditionPolarity::Narrow,
-                },
+                encoding,
             );
         }
     }
@@ -1459,32 +1427,26 @@ pub(crate) fn append_selected_constraints(
         let encoding = GuardEncoding {
             values_yaml_doc,
             absence,
-            polarity: crate::condition_encoding::ConditionPolarity::Widen,
+        };
+        let Some(condition) = gate.sufficient_condition(&guard_row, &ancestor_segments, encoding)
+        else {
+            let _abstention = tracing::debug_span!(
+                target: "helm_schema_gen::counters", "condition_scope_encoding_abstention",
+            )
+            .entered();
+            report.mandatory_outcomes.fallback += group
+                .iter()
+                .filter(|conditional| matches!(conditional.class, EmissionClass::Mandatory))
+                .count();
+            continue;
         };
         let mut merged: Option<(Value, usize, usize)> = None;
         let mut separate = Vec::new();
         // Each conditional is judged against the lint documents before
         // grouping, so one withdrawn fact never takes its siblings along.
-        let mut guard_condition = None;
         for conditional in group {
             let mandatory = usize::from(matches!(conditional.class, EmissionClass::Mandatory));
-            if !gate.supports_scope_guards(&guard_row)
-                || !gate.requirements_encode_fully(&guard_row, &ancestor_segments, encoding)
-                || conditional
-                    .nested_guard_scopes()
-                    .iter()
-                    .any(|scope| !gate.supports_scope_guards(&scope.guards))
-            {
-                let _abstention = tracing::debug_span!(
-                    target: "helm_schema_gen::counters", "condition_scope_encoding_abstention",
-                )
-                .entered();
-                report.mandatory_outcomes.fallback += mandatory;
-                continue;
-            }
-            let Some(fragment) =
-                build_scoped_target_fragment(&conditional, values_yaml_doc, absence, gate)
-            else {
+            let Some(fragment) = build_scoped_target_fragment(&conditional, encoding, gate) else {
                 report.mandatory_outcomes.fallback += mandatory;
                 continue;
             };
@@ -1517,15 +1479,6 @@ pub(crate) fn append_selected_constraints(
                 }
                 continue;
             }
-            let condition = guard_condition.get_or_insert_with(|| {
-                gate.planned_conjunction(
-                    &guard_row,
-                    &ancestor_segments,
-                    values_yaml_doc,
-                    absence,
-                    crate::condition_encoding::ConditionPolarity::Widen,
-                )
-            });
             // A nil-safe host is already scoped by its actual entry domain.
             // Strict hasKey presence includes null; a second non-null gate would lose its failure.
             let kept = if conditional.carrier.relax_untyped_host {
@@ -1534,7 +1487,7 @@ pub(crate) fn append_selected_constraints(
                 gate.lint_safe_planned_then(
                     &ancestor_segments,
                     &guard_row,
-                    condition,
+                    &condition,
                     fragment,
                     encoding,
                 )
@@ -1612,7 +1565,7 @@ pub(crate) fn append_selected_constraints(
         if group.guard_sets.iter().any(|row| row.guards.is_empty()) {
             emissions.push(PendingEmission {
                 ancestor_segments,
-                condition: EncodedConditionPlan::any_of(Vec::new()),
+                condition: EncodedConditionPlan::always(),
                 contents: vec![SchemaNode::foreign(group.fragment)],
                 facts: group.facts,
                 mandatory_facts: group.mandatory_facts,
@@ -1637,7 +1590,7 @@ pub(crate) fn append_selected_constraints(
         };
         let conditions = guard_sets
             .into_iter()
-            .map(
+            .filter_map(
                 |ScopedGuardRow {
                      guards,
                      default_document,
@@ -1648,17 +1601,21 @@ pub(crate) fn append_selected_constraints(
                         dependency_roots,
                         predicate_memo,
                     );
-                    gate.planned_conjunction(
+                    gate.sufficient_condition(
                         &guards,
                         &ancestor_segments,
-                        values_yaml_doc,
-                        absence,
-                        crate::condition_encoding::ConditionPolarity::Widen,
+                        GuardEncoding {
+                            values_yaml_doc,
+                            absence,
+                        },
                     )
                 },
             )
             .collect();
-        let condition = EncodedConditionPlan::any_of(conditions);
+        let Some(condition) = EncodedConditionPlan::any_of(conditions) else {
+            report.mandatory_outcomes.fallback += group.mandatory_facts;
+            continue;
+        };
         let key = (ancestor_segments.clone(), condition.clone());
         match emission_index.entry(key) {
             std::collections::btree_map::Entry::Occupied(entry) => {
@@ -1752,8 +1709,7 @@ fn canonicalize_mandatory_constraint(
 
 fn build_scoped_target_fragment(
     conditional: &LoweredConjunct,
-    values_yaml_doc: &YamlValue,
-    absence: crate::condition_encoding::AbsenceDefaults<'_>,
+    encoding: GuardEncoding<'_>,
     gate: &UncoalescedRootGate<'_>,
 ) -> Option<Value> {
     let mut target_segments = conditional.carrier.ancestor_segments.clone();
@@ -1764,26 +1720,14 @@ fn build_scoped_target_fragment(
     for scope in conditional.nested_guard_scopes().iter().rev() {
         let relative = current_anchor.strip_prefix(scope.ancestor_segments.as_slice())?;
         let then_schema = build_target_fragment(relative, content);
-        let encoding = GuardEncoding {
-            values_yaml_doc,
-            absence,
-            polarity: crate::condition_encoding::ConditionPolarity::Widen,
-        };
-        if !gate.requirements_encode_fully(&scope.guards, &scope.ancestor_segments, encoding)
-            || !scope.guards.iter().all(|guard| {
-                guard_encodes_fully(guard, &scope.ancestor_segments, values_yaml_doc, absence)
-            })
-        {
-            return None;
-        }
-        let condition = SchemaNode::all_of(gate.condition_clauses(
-            &scope.guards,
-            &scope.ancestor_segments,
-            values_yaml_doc,
-            absence,
-            crate::condition_encoding::ConditionPolarity::Widen,
-        ));
-        let condition = condition.into_value();
+        let condition = gate
+            .sufficient_condition(
+                &scope.guards.clone().into(),
+                &scope.ancestor_segments,
+                encoding,
+            )?
+            .flat_schema()
+            .into_value();
         content = if crate::schema_model::is_empty_schema(&condition) {
             then_schema
         } else {
@@ -1890,24 +1834,15 @@ fn append_terminal_clause(
     gate: &mut UncoalescedRootGate<'_>,
     guard_row: &GuardConjunction,
     ancestor_segments: &[String],
-    values_yaml_doc: &YamlValue,
-    absence: crate::condition_encoding::AbsenceDefaults<'_>,
+    encoding: GuardEncoding<'_>,
 ) {
-    if !gate.supports_scope_guards(guard_row) {
+    let Some(planned) = gate.sufficient_condition(guard_row, ancestor_segments, encoding) else {
         let _abstention = tracing::debug_span!(
             target: "helm_schema_gen::counters", "terminal_scope_encoding_abstention",
         )
         .entered();
         return;
-    }
-    let encoding = GuardEncoding {
-        values_yaml_doc,
-        absence,
-        polarity: crate::condition_encoding::ConditionPolarity::Narrow,
     };
-    if !gate.requirements_encode_fully(guard_row, ancestor_segments, encoding) {
-        return;
-    }
     if let Some(graph) = requirement_guard(guard_row) {
         for LintRequirement { guards, then_value } in gate.lint_requirement_partitions(
             ancestor_segments,
@@ -1916,26 +1851,18 @@ fn append_terminal_clause(
             Value::Bool(false),
             encoding,
         ) {
-            let planned = gate.planned_conjunction(
-                &guards,
-                ancestor_segments,
-                values_yaml_doc,
-                absence,
-                encoding.polarity,
-            );
-            emissions.push(gate, ancestor_segments, planned, then_value);
+            if let Some(planned) = gate.sufficient_condition(&guards, ancestor_segments, encoding) {
+                emissions.push(gate, ancestor_segments, planned, then_value);
+            }
         }
         return;
     }
     let alternatives = gate.terminal_omission_alternatives(ancestor_segments, guard_row, encoding);
     for alternative in &alternatives {
-        let planned = gate.planned_conjunction(
-            alternative,
-            ancestor_segments,
-            values_yaml_doc,
-            absence,
-            encoding.polarity,
-        );
+        let Some(planned) = gate.sufficient_condition(alternative, ancestor_segments, encoding)
+        else {
+            continue;
+        };
         if let Some(then_schema) = gate.lint_safe_planned_then(
             ancestor_segments,
             alternative,
@@ -1946,13 +1873,6 @@ fn append_terminal_clause(
             emissions.push(gate, ancestor_segments, planned, then_schema);
         }
     }
-    let planned = gate.planned_conjunction(
-        guard_row,
-        ancestor_segments,
-        values_yaml_doc,
-        absence,
-        encoding.polarity,
-    );
     if let Some(then_schema) = gate.lint_safe_planned_then(
         ancestor_segments,
         guard_row,
@@ -1974,15 +1894,6 @@ fn append_unless_withdrawn(
     condition: SchemaNode,
     encoding: GuardEncoding<'_>,
 ) {
-    if !gate.supports_scope_guards(guards)
-        || !gate.requirements_encode_fully(guards, ancestor_segments, encoding)
-    {
-        let _abstention = tracing::debug_span!(
-            target: "helm_schema_gen::counters", "terminal_scope_encoding_abstention",
-        )
-        .entered();
-        return;
-    }
     if let Some(then_schema) = gate.lint_safe_then(
         ancestor_segments,
         &GuardConjunction::from(guards.to_vec()),

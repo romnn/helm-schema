@@ -28,13 +28,23 @@ use crate::schema_node::is_placeholder_fragment_object_schema;
 use crate::values_yaml::yaml_value_at_values_path;
 use crate::values_yaml::{ValuesYamlPathFacts, declared_shape_alone};
 
+/// A pattern for the texts whose plain scalar is one of `$token`: the parser drops the white space
+/// around the scalar and a comment behind it.
+macro_rules! plain_scalar_token {
+    ($token:expr) => {
+        concat!(r"^[ \t]*(", $token, r")([ \t]+(#.*)?)?$")
+    };
+}
+
 /// Strings spelling an implicit YAML NULL token (including the empty
 /// string) in a bare plain-scalar position.
-pub(crate) const PLAIN_SCALAR_NULL_TOKEN_PATTERN: &str = r"^(|~|null|Null|NULL)$";
+pub(crate) const PLAIN_SCALAR_NULL_TOKEN_PATTERN: &str =
+    plain_scalar_token!(r"|~|null|Null|NULL|#.*");
 /// Strings spelling an implicit YAML BOOLEAN token in a bare plain-scalar
 /// position (the YAML 1.1 set Helm's renderer round-trips through).
-pub(crate) const PLAIN_SCALAR_BOOL_TOKEN_PATTERN: &str =
-    r"^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$";
+pub(crate) const PLAIN_SCALAR_BOOL_TOKEN_PATTERN: &str = plain_scalar_token!(
+    r"true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N"
+);
 
 // The numeric token grammars below are derived from go-yaml v2's `resolve()`,
 // the YAML 1.1 resolver Helm's manifest consumers inherit through
@@ -48,8 +58,20 @@ pub(crate) const PLAIN_SCALAR_BOOL_TOKEN_PATTERN: &str =
 //
 // Exclusion alternates must be PROVABLY numeric (over-excluding falsely
 // rejects strings that stay strings), so digit counts are bounded far below
-// the float64 overflow cliff and exotic residue (underscored hex, 100+-digit
-// mantissas, three-digit exponents) is deliberately left unexcluded.
+// the float64 overflow cliff and exotic residue (100+-digit mantissas,
+// three-digit exponents) is deliberately left unexcluded.
+
+macro_rules! radix_number {
+    () => {
+        r"([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})"
+    };
+}
+
+macro_rules! decimal_number {
+    () => {
+        r"[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?"
+    };
+}
 
 /// Sign/digit-led tokens the resolver provably reads as decimal numbers,
 /// after global underscore stripping. Covers integers ("`1_000`"), leading-zero
@@ -57,27 +79,27 @@ pub(crate) const PLAIN_SCALAR_BOOL_TOKEN_PATTERN: &str =
 /// ("1e99", bounded to two exponent digits so overflow never reaches the
 /// claim), and sign-led leading-dot floats ("-.5"). An unsigned leading
 /// underscore stays a string (the resolver never enters its numeric path).
-const PLAIN_SCALAR_DECIMAL_NUMBER_TOKEN_PATTERN: &str = r"^([0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$";
+const PLAIN_SCALAR_DECIMAL_NUMBER_TOKEN_PATTERN: &str = plain_scalar_token!(decimal_number!());
 /// The exact special-float table entries: signed infinities and UNSIGNED
 /// NaNs only — "+.nan" is absent from the resolver table and stays a string.
 pub(crate) const PLAIN_SCALAR_SPECIAL_FLOAT_TOKEN_PATTERN: &str =
-    r"^([+-]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))$";
-/// Tokens an INTEGER manifest slot accepts: spellings the resolver
-/// provably reads as `!!int` within `int64`/`uint64` — optionally signed
-/// decimal without a leading zero (underscores stripped), or a bounded
-/// radix-prefixed/legacy-octal literal — plus the one float-tagged family
-/// that still lands as an integer: a leading-zero decimal whose octal
-/// read fails on an 8/9 digit falls back to the resolver's float path,
-/// and the integral float64 marshals back to a plain JSON integer
-/// downstream ("08" reaches an int32 slot as 8). Digit counts stay far
-/// below float64's exact-integer cliff; dot/exponent spellings and
-/// underscored octal-fallback forms stay out.
-const PLAIN_SCALAR_INTEGER_SLOT_TOKEN_PATTERN: &str = r"^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$";
+    plain_scalar_token!(r"[+-]?\.(inf|Inf|INF)|\.(nan|NaN|NAN)");
+/// Tokens an INTEGER manifest slot accepts: spellings the resolver reads as a
+/// number that has or may have an integral value, which marshals to a plain JSON
+/// integer downstream. That is every whole decimal ("08", whose octal read fails,
+/// is the float 8), every bounded radix literal, a fraction of zeros ("1.") and
+/// every exponent form ("1e3" is 1000).
+const PLAIN_SCALAR_INTEGER_SLOT_TOKEN_PATTERN: &str = plain_scalar_token!(concat!(
+    radix_number!(),
+    r"|([+-]_*)?[0-9][0-9_]{0,50}(\.[0_]{0,50}|(\.[0-9_]{0,50})?[eE][+-]?[0-9]{1,2})?",
+    r"|([+-]_*\._*[0-9][0-9_]{0,50}|\.[0-9]{1,50})[eE][+-]?[0-9]{1,2}",
+));
 /// Tokens the resolver provably reads as any numeric tag with a
 /// JSON-representable value: the integer lane plus the decimal float lanes.
 /// Infinities and NaNs are excluded — they have no JSON encoding, so a
 /// number slot never accepts them downstream.
-pub(crate) const PLAIN_SCALAR_NUMBER_TOKEN_PATTERN: &str = r"^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$";
+pub(crate) const PLAIN_SCALAR_NUMBER_TOKEN_PATTERN: &str =
+    plain_scalar_token!(concat!(radix_number!(), "|", decimal_number!()));
 
 /// Generator-side policy for lowering semantic value uses into schema evidence.
 ///
@@ -267,7 +289,6 @@ impl ResolvePolicy {
                 ValueKind::GoFormattedMap
                     | ValueKind::GoFormattedSequence
                     | ValueKind::YamlSerialized
-                    | ValueKind::TemplatedYamlSerialized
             )
         {
             return Some(Value::Bool(false));
@@ -281,15 +302,6 @@ impl ResolvePolicy {
             ValueKind::GoFormattedMap | ValueKind::GoFormattedSequence => Some(
                 go_format::top_type_preimage(schema, policy.kind, policy.plain_scalar_placement),
             ),
-            ValueKind::TemplatedYamlSerialized => {
-                Some(templated_yaml_provider_preimage(subtract_omitted_members(
-                    relax_template_supplied_required(
-                        schema.clone(),
-                        &policy.template_supplied_member_keys,
-                    ),
-                    &policy.omitted_members,
-                )))
-            }
             // `toYaml` accepts every input kind and preserves that kind in the rendered YAML
             // value only where the serialization is contained, so a typed provider sink
             // projects back through containment. Opaque fragment output does not provide that
@@ -302,7 +314,6 @@ impl ResolvePolicy {
                     ),
                     &policy.omitted_members,
                 ),
-                false,
             )),
             // A self-ranged FRAGMENT use renders loop-body ITEMS derived
             // from the members, so the slot's item schema types the
@@ -366,7 +377,6 @@ impl ResolvePolicy {
             ValueKind::PartialScalar
             | ValueKind::Fragment
             | ValueKind::YamlSerialized
-            | ValueKind::TemplatedYamlSerialized
             | ValueKind::WidenedDependency
             | ValueKind::WidenedRegion
             | ValueKind::GoFormattedMap
@@ -998,7 +1008,7 @@ pub(crate) mod scalar_preimage;
 
 use scalar_preimage::{
     helm_falsy_schema, plain_scalar_provider_preimage, split_segment_provider_preimage,
-    stringified_plain_scalar_provider_preimage, templated_yaml_provider_preimage,
+    stringified_plain_scalar_provider_preimage,
 };
 pub(crate) use scalar_preimage::{
     schema_covers_strict_plain_scalar_string, split_segment_rejection_pattern,

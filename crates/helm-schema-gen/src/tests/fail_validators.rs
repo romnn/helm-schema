@@ -4320,3 +4320,66 @@ fn range_key_prefix_constrains_matching_keys_and_abstains_on_exclusions() {
         );
     }
 }
+
+/// An unencodable `ConditionalGuard::Decision` in an implication's outer guards (for example one
+/// containing `AtMostOneMember`, which is not an exact requirement atom) must cause the conditional
+/// to abstain rather than dropping the guard and emitting an unconditional `items: false`.
+#[test]
+fn unencodable_decision_outer_guard_abstains_instead_of_dropping_guard() -> eyre::Result<()> {
+    let items_path = helm_schema_core::ValuesPath::parse("items");
+    let mut member_path = items_path.clone();
+    member_path.push_each_member();
+    let guard = helm_schema_core::Guard::AtMostOneMember {
+        path: items_path.clone(),
+    };
+    let predicate = helm_schema_core::Predicate::from(guard.clone());
+    let atoms = [helm_schema_core::RequirementAtom::Value(guard)];
+    let mut work = helm_schema_core::RequirementBdd::WORK_BUDGET;
+    let mut bdd = helm_schema_core::RequirementBdd::new(&atoms, &mut work)
+        .ok_or_eyre("decision inventory")?
+        .in_member_scope(&member_path);
+    let root = bdd.predicate(&predicate).ok_or_eyre("decision atom")?;
+    let decision = bdd.finish(root).ok_or_eyre("decision guard")?;
+    assert!(matches!(
+        decision,
+        helm_schema_core::ConditionalGuard::Decision(_)
+    ));
+    let always_reject = vec![helm_schema_core::FailValueRequirement::MatchesValue(
+        std::sync::Arc::new(helm_schema_core::ValuePattern::AnyOf(Vec::new())),
+    )];
+    let evidence = helm_schema_core::ContractPathSchemaEvidence {
+        is_referenced_value_path: true,
+        requirement_implications: vec![
+            helm_schema_core::ContractRequirementImplication {
+                outer_guards: vec![decision.clone()].into(),
+                target: helm_schema_core::ContractRequirementTarget::Members {
+                    allow_integer: true,
+                },
+                requirements: always_reject.clone(),
+            },
+            helm_schema_core::ContractRequirementImplication {
+                outer_guards: Vec::new().into(),
+                target: helm_schema_core::ContractRequirementTarget::MembersAtWhere {
+                    guard: decision,
+                    target_path: Vec::new(),
+                    allow_integer: true,
+                },
+                requirements: always_reject,
+            },
+        ],
+        ..helm_schema_core::ContractPathSchemaEvidence::default()
+    };
+    let signals = ContractSchemaSignals::new(BTreeMap::from([(items_path, evidence)]), Vec::new());
+    let schema = schema_for_values_yaml(signals, Some("items: []\n"));
+    for instance in [
+        serde_json::json!({ "items": [] }),
+        serde_json::json!({ "items": [{}] }),
+        serde_json::json!({ "items": [{ "name": "a" }, { "name": "b" }] }),
+    ] {
+        assert!(
+            schema_accepts_instance(&schema, &instance),
+            "unencodable Decision must abstain, never reject {instance}: {schema}"
+        );
+    }
+    Ok(())
+}

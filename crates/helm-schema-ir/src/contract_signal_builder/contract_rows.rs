@@ -703,11 +703,8 @@ pub(super) fn record_contract_use_conjunction(
         contract_use.kind,
         ValueKind::GoFormattedMap | ValueKind::GoFormattedSequence
     );
-    let total_stringified = contract_use.stringified
-        && !matches!(
-            contract_use.kind,
-            ValueKind::YamlSerialized | ValueKind::TemplatedYamlSerialized
-        );
+    let total_stringified =
+        contract_use.stringified && contract_use.kind != ValueKind::YamlSerialized;
     // The serialized-tolerance fact is itself widen-only — the use it
     // records never rejects an input, it only stops intent-grade channels
     // (declared defaults, fallback hints, standalone guard typing) from
@@ -738,33 +735,24 @@ pub(super) fn record_contract_use_conjunction(
         let mut facts = ContractValuePathFacts {
             used_as_fragment: matches!(
                 contract_use.kind,
-                ValueKind::Fragment
-                    | ValueKind::YamlSerialized
-                    | ValueKind::TemplatedYamlSerialized
+                ValueKind::Fragment | ValueKind::YamlSerialized
             ),
             used_as_serialized: matches!(contract_use.kind, ValueKind::Serialized)
                 || (contract_use.kind == ValueKind::PartialScalar && !path_is_empty)
                 || go_formatted
                 || total_stringified
                 || type_dispatched,
-            used_as_yaml_serialized: matches!(
-                contract_use.kind,
-                ValueKind::YamlSerialized | ValueKind::TemplatedYamlSerialized
-            ),
+            used_as_yaml_serialized: contract_use.kind == ValueKind::YamlSerialized,
             used_as_pathless_fragment: matches!(
                 contract_use.kind,
-                ValueKind::Fragment
-                    | ValueKind::YamlSerialized
-                    | ValueKind::TemplatedYamlSerialized
+                ValueKind::Fragment | ValueKind::YamlSerialized
             ) && path_is_empty,
             is_partial_scalar_value_path: contract_use.kind == ValueKind::PartialScalar,
             is_nullable: !path_is_empty
                 || self_range_guarded
                 || matches!(
                     contract_use.kind,
-                    ValueKind::Fragment
-                        | ValueKind::YamlSerialized
-                        | ValueKind::TemplatedYamlSerialized
+                    ValueKind::Fragment | ValueKind::YamlSerialized
                 )
                 || pathless_self_default_guarded,
             ..ContractValuePathFacts::default()
@@ -809,7 +797,7 @@ pub(super) fn record_contract_use_conjunction(
         // A plain fragment carries a structural value only in its object and array arms;
         // its scalar arms observe transformed text instead.
         let structural_dispatch_arm = type_dispatched
-            && (matches!(contract_use.kind, ValueKind::YamlSerialized | ValueKind::TemplatedYamlSerialized)
+            && (contract_use.kind == ValueKind::YamlSerialized
                 || contract_use.kind == ValueKind::Fragment
                     && lowerable_guards.as_ref().is_some_and(|guards| guards.iter().any(|guard| {
                         matches!(guard, ConditionalGuard::TypeIs { schema_type, .. } if schema_type == "object" || schema_type == "array")
@@ -823,13 +811,7 @@ pub(super) fn record_contract_use_conjunction(
             contract_use.kind,
             ValueKind::PartialScalar | ValueKind::Serialized
         ) || go_formatted
-            || (contract_use.kind == ValueKind::TemplatedYamlSerialized
-                && contract_use.resource.is_none())
-            || (contract_use.stringified
-                && !matches!(
-                    contract_use.kind,
-                    ValueKind::YamlSerialized | ValueKind::TemplatedYamlSerialized
-                ))
+            || (contract_use.stringified && contract_use.kind != ValueKind::YamlSerialized)
             || (type_dispatched && !structural_dispatch_arm)
         {
             None

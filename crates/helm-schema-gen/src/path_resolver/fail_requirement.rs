@@ -558,17 +558,7 @@ fn member_condition_schema(guard: &helm_schema_core::ConditionalGuard) -> Option
         dependency_refill: &missing,
         dependency_roots: &std::collections::BTreeSet::new(),
     };
-    if !cache.encodes_fully(guard, &[], &missing, absence) {
-        return None;
-    }
     cache
-        .clauses(
-            std::slice::from_ref(guard),
-            &[],
-            &missing,
-            absence,
-            ConditionPolarity::Exact,
-        )
-        .pop()
+        .fragment(guard, &[], &missing, absence, ConditionPolarity::Sufficient)
         .map(SchemaNode::into_value)
 }

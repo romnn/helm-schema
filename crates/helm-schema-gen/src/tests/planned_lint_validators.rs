@@ -8,9 +8,7 @@ use serde_json::{Value, json};
 use serde_yaml::Value as YamlValue;
 use test_util::prelude::sim_assert_eq;
 
-use crate::condition_encoding::{
-    AbsenceDefaults, ConditionFragmentCache, ConditionPolarity, EncodedConjunction,
-};
+use crate::condition_encoding::{AbsenceDefaults, ConditionFragmentCache, SufficientCondition};
 
 use super::LintValidators;
 
@@ -25,7 +23,7 @@ fn encode(
     cache: &mut ConditionFragmentCache,
     prefix: &GuardPrefix,
     extras: Vec<ConditionalGuard>,
-) -> EncodedConjunction {
+) -> eyre::Result<SufficientCondition> {
     static EMPTY: YamlValue = YamlValue::Null;
     static ROOTS: BTreeSet<Vec<String>> = BTreeSet::new();
 
@@ -35,12 +33,14 @@ fn encode(
         dependency_refill: &EMPTY,
         dependency_roots: &ROOTS,
     };
-    cache.planned_conjunction(&row, &[], &EMPTY, absence, ConditionPolarity::Exact)
+    cache
+        .sufficient_condition(&row, &[], &EMPTY, absence)
+        .ok_or_eyre("encoded condition")
 }
 
 fn check_verdicts(
     validators: &LintValidators<'_>,
-    plan: &EncodedConjunction,
+    plan: &SufficientCondition,
     then_value: &Value,
     conditions: &BTreeMap<String, Value>,
     instances: &[Value],
@@ -75,8 +75,8 @@ fn closed_prefix_is_reused_and_keeps_its_definitions_visible_to_then() -> eyre::
         ConditionalGuard::Not(Arc::new(equals("mode", "off"))),
     ]);
     let mut cache = ConditionFragmentCache::new();
-    let red = encode(&mut cache, &prefix, vec![equals("a", "red")]);
-    let blue = encode(&mut cache, &prefix, vec![equals("z", "blue")]);
+    let red = encode(&mut cache, &prefix, vec![equals("a", "red")])?;
+    let blue = encode(&mut cache, &prefix, vec![equals("z", "blue")])?;
     let providers = BTreeMap::from([(
         "target".to_owned(),
         json!({"$ref": "#/definitions/helm-condition-0/not"}),
@@ -127,12 +127,12 @@ fn closed_prefix_is_reused_and_keeps_its_definitions_visible_to_then() -> eyre::
 }
 
 #[test]
-fn truthiness_aliases_keep_the_whole_constraints_reference_winners() {
+fn truthiness_aliases_keep_the_whole_constraints_reference_winners() -> eyre::Result<()> {
     let mut cache = ConditionFragmentCache::new();
     let prefix = GuardPrefix::new(vec![ConditionalGuard::Truthy {
         path: ValuesPath::parse("flag"),
     }]);
-    let plan = encode(&mut cache, &prefix, Vec::new());
+    let plan = encode(&mut cache, &prefix, Vec::new())?;
     let providers = BTreeMap::from([("t".to_owned(), json!({"anyOf": [true]}))]);
     let validators = LintValidators::new(&providers);
     let then_value = json!({"$ref": "#/definitions/t/anyOf/0"});
@@ -155,7 +155,7 @@ fn truthiness_aliases_keep_the_whole_constraints_reference_winners() {
 
     let mut cache = ConditionFragmentCache::new();
     let prefix = GuardPrefix::new(vec![ConditionalGuard::Not(Arc::new(equals("mode", "off")))]);
-    let plan = encode(&mut cache, &prefix, Vec::new());
+    let plan = encode(&mut cache, &prefix, Vec::new())?;
     cache
         .definitions
         .insert("helm-condition-0".to_owned(), then_value);
@@ -180,13 +180,14 @@ fn truthiness_aliases_keep_the_whole_constraints_reference_winners() {
             .values()
             .all(|entry| entry.closed.is_none())
     );
+    Ok(())
 }
 
 #[test]
-fn missing_and_document_relative_references_use_the_legacy_compilation() {
+fn missing_and_document_relative_references_use_the_legacy_compilation() -> eyre::Result<()> {
     let mut cache = ConditionFragmentCache::new();
     let prefix = GuardPrefix::new(vec![ConditionalGuard::Not(Arc::new(equals("mode", "off")))]);
-    let plan = encode(&mut cache, &prefix, vec![equals("extra", "yes")]);
+    let plan = encode(&mut cache, &prefix, vec![equals("extra", "yes")])?;
     let providers = BTreeMap::new();
     let instances = [
         json!({}),
@@ -245,6 +246,7 @@ fn missing_and_document_relative_references_use_the_legacy_compilation() {
             .values()
             .all(|entry| entry.closed.is_none())
     );
+    Ok(())
 }
 
 #[test]

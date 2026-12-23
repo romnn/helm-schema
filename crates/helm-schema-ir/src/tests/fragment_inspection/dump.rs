@@ -545,7 +545,6 @@ fn fmt_splice(splice: &Splice) -> String {
         ValueKind::Fragment => "fragment",
         ValueKind::Serialized => "serialized",
         ValueKind::YamlSerialized => "yaml-serialized",
-        ValueKind::TemplatedYamlSerialized => "templated-yaml-serialized",
         ValueKind::WidenedDependency => "widened-dependency",
         ValueKind::WidenedRegion => "widened-region",
         ValueKind::GoFormattedMap => "go-formatted-map",

@@ -3492,11 +3492,10 @@ fn ranged_default_tpl_requires_certified_branch_coverage() -> eyre::Result<()> {
     Ok(())
 }
 
-/// Law (`review-fix-1` #7): a validity atom with `ok = None` nested inside a disjunctive/conjunctive
-/// `Widen` condition must still narrow (not be dropped as valid), matching top-level validity
-/// encoding (verified against Helm 4.2.3).
+/// Law (`review-fix-1` #7): a validity atom with `ok = None` nested inside a junction fails where it
+/// is reached, as a top-level one does (verified against Helm 4.2.3).
 #[test]
-fn nested_validity_atom_without_ok_under_widen_does_not_falsely_reject() -> eyre::Result<()> {
+fn nested_validity_atom_without_ok_does_not_falsely_reject() -> eyre::Result<()> {
     let defaults = json!({
         "a": false,
         "b": false,
@@ -5943,4 +5942,428 @@ fn three_way_default_merge_annotations_keeps_later_webhook_document_constraints(
         .collect::<Vec<_>>();
     sim_assert_eq!(have: have, want: want, "{schema:#}");
     Ok(())
+}
+
+/// Emits a full-profile K8s-backed schema for a single-template chart and checks every coalesced
+/// overlay against real Helm 4.2.3 + Kubernetes 1.29 verdicts.
+fn assert_k8s_tpl_cases(
+    defaults: &Value,
+    template: &str,
+    cases: &[(&str, Value, bool)],
+) -> eyre::Result<()> {
+    let bundle = test_util::workspace_testdata().join("provider-bundle");
+    let crds = bundle.join("crds-catalog-cache");
+    let chart_dir = vfs::VfsPath::new(vfs::MemoryFS::new());
+    test_util::write(
+        &chart_dir.join("Chart.yaml")?,
+        indoc::indoc! {"
+            apiVersion: v2
+            name: tpl-law
+            version: 0.1.0
+        "},
+    )?;
+    test_util::write(
+        &chart_dir.join("values.yaml")?,
+        &serde_json::to_string(defaults)?,
+    )?;
+    test_util::write(&chart_dir.join("templates/cm.yaml")?, template)?;
+    let session = crate::AnalysisSession::new(crate::GenerateOptions {
+        chart_source: chart_dir.into(),
+        include_tests: false,
+        include_subchart_values: true,
+        values_files: Vec::new(),
+        infer_required: false,
+        emission: crate::generation::SchemaProfile::default().into(),
+        authoring: crate::generation::AuthoringPolicy {
+            declared_types: crate::generation::DeclaredTypes::Annotate,
+            ..Default::default()
+        },
+        provider: crate::provider::ProviderOptions {
+            k8s_versions: vec!["v1.29.0-standalone-strict".to_owned()],
+            k8s_schema_cache_dir: Some(bundle.join("kubernetes-json-schema-cache")),
+            crd_catalog_cache_dir: Some(crds.clone()),
+            crd_override_dir: Some(crds),
+            allow_net: false,
+            ..Default::default()
+        },
+    });
+    let schema = session.emit(crate::output::EmitRequest {
+        reference_policy: crate::output::ReferencePolicy::SelfContained,
+        output: crate::output::OutputPipelineOptions {
+            strip_descriptions: false,
+            minimize: true,
+            definition_names: crate::output::DefinitionNames::Source,
+        },
+    })?;
+    let validator = jsonschema::validator_for(&schema)?;
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| {
+            (
+                *label,
+                validator.is_valid(&test_util::helm_values::coalesce_tables(overlay, defaults)),
+            )
+        })
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+#[test]
+fn guarded_tpl_default_program_quoted_accepts_default_override_and_rejects_non_string()
+-> eyre::Result<()> {
+    let defaults = json!({
+        "http": "web",
+        "m": {
+            "enabled": false,
+            "port": "{{ .Values.http }}",
+        },
+    });
+    let template = indoc::indoc! {"
+        {{- if .Values.m.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: c
+        data:
+          p: {{ tpl .Values.m.port $ | quote }}
+        {{- end }}
+    "};
+    assert_k8s_tpl_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_disabled", json!({}), true),
+            (
+                "enabled_default_program",
+                json!({"m": {"enabled": true}}),
+                true,
+            ),
+            (
+                "port_plain_text",
+                json!({"m": {"enabled": true, "port": "plain"}}),
+                true,
+            ),
+            (
+                "port_quoted_bool_text",
+                json!({"m": {"enabled": true, "port": "true"}}),
+                true,
+            ),
+            (
+                "port_quoted_hash_text",
+                json!({"m": {"enabled": true, "port": "#not-a-comment"}}),
+                true,
+            ),
+            (
+                "port_other_program",
+                json!({"m": {"enabled": true, "port": r#"{{ print "other" }}"#}}),
+                true,
+            ),
+            (
+                "port_int_aborts",
+                json!({"m": {"enabled": true, "port": 8080}}),
+                false,
+            ),
+            (
+                "port_bool_aborts",
+                json!({"m": {"enabled": true, "port": true}}),
+                false,
+            ),
+            (
+                "port_object_aborts",
+                json!({"m": {"enabled": true, "port": {}}}),
+                false,
+            ),
+            (
+                "port_array_aborts",
+                json!({"m": {"enabled": true, "port": []}}),
+                false,
+            ),
+            (
+                "port_null_deleted_aborts",
+                json!({"m": {"enabled": true, "port": null}}),
+                false,
+            ),
+            (
+                "disabled_port_int_ok",
+                json!({"m": {"enabled": false, "port": 8080}}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn guarded_tpl_default_program_two_level_guard_preserves_exclusive_outcomes() -> eyre::Result<()> {
+    let defaults = json!({
+        "a": false,
+        "http": "web",
+        "m": {
+            "enabled": false,
+            "port": "{{ .Values.http }}",
+        },
+    });
+    let template = indoc::indoc! {"
+        {{- if .Values.a }}
+        {{- if .Values.m.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: c
+        data:
+          p: {{ tpl .Values.m.port $ | quote }}
+        {{- end }}
+        {{- end }}
+    "};
+    assert_k8s_tpl_cases(
+        &defaults,
+        template,
+        &[
+            (
+                "both_enabled_default_program",
+                json!({"a": true, "m": {"enabled": true}}),
+                true,
+            ),
+            (
+                "outer_disabled_port_int_ok",
+                json!({"a": false, "m": {"enabled": true, "port": 8080}}),
+                true,
+            ),
+            (
+                "both_enabled_port_int_aborts",
+                json!({"a": true, "m": {"enabled": true, "port": 8080}}),
+                false,
+            ),
+            (
+                "both_enabled_port_plain",
+                json!({"a": true, "m": {"enabled": true, "port": "plain"}}),
+                true,
+            ),
+            (
+                "both_enabled_port_quoted_bool",
+                json!({"a": true, "m": {"enabled": true, "port": "true"}}),
+                true,
+            ),
+            (
+                "both_enabled_port_other_program",
+                json!({"a": true, "m": {"enabled": true, "port": r#"{{ print "x" }}"#}}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn guarded_tpl_default_program_unquoted_and_upper_keep_three_exclusive_cases() -> eyre::Result<()> {
+    let defaults = json!({
+        "http": "web",
+        "m": {
+            "enabled": false,
+            "port": "{{ .Values.http }}",
+        },
+    });
+    for expr in ["tpl .Values.m.port $", "tpl .Values.m.port $ | upper"] {
+        let template = indoc::formatdoc! {"
+            {{{{- if .Values.m.enabled }}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: c
+            data:
+              p: {{{{ {expr} }}}}
+            {{{{- end }}}}
+        "};
+        assert_k8s_tpl_cases(
+            &defaults,
+            &template,
+            &[
+                (
+                    "enabled_default_program",
+                    json!({"m": {"enabled": true}}),
+                    true,
+                ),
+                (
+                    "default_program_renders_bool_rejected",
+                    json!({"http": "true", "m": {"enabled": true}}),
+                    false,
+                ),
+                (
+                    "port_plain_text",
+                    json!({"m": {"enabled": true, "port": "plain"}}),
+                    true,
+                ),
+                (
+                    "port_yaml_bool_text_rejected",
+                    json!({"m": {"enabled": true, "port": "true"}}),
+                    false,
+                ),
+                (
+                    "port_marker_stripped_string_accepted",
+                    json!({"m": {"enabled": true, "port": "1<no value>a"}}),
+                    true,
+                ),
+                (
+                    "port_other_program",
+                    json!({"m": {"enabled": true, "port": r#"{{ print "other" }}"#}}),
+                    true,
+                ),
+                (
+                    "port_int_aborts",
+                    json!({"m": {"enabled": true, "port": 8080}}),
+                    false,
+                ),
+                (
+                    "port_null_deleted_aborts",
+                    json!({"m": {"enabled": true, "port": null}}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn guarded_tpl_readonly_context_does_not_constrain_default_program_as_literal() -> eyre::Result<()>
+{
+    let defaults = json!({
+        "m": {
+            "enabled": false,
+            "port": "{{ .a }}",
+        },
+    });
+    let quoted = indoc::indoc! {r#"
+        {{- if .Values.m.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: c
+        data:
+          p: {{ tpl .Values.m.port (dict "a" "ok") | quote }}
+        {{- end }}
+    "#};
+    assert_k8s_tpl_cases(
+        &defaults,
+        quoted,
+        &[
+            (
+                "quoted_default_program",
+                json!({"m": {"enabled": true}}),
+                true,
+            ),
+            (
+                "quoted_plain",
+                json!({"m": {"enabled": true, "port": "plain"}}),
+                true,
+            ),
+            (
+                "quoted_bool_text",
+                json!({"m": {"enabled": true, "port": "true"}}),
+                true,
+            ),
+            (
+                "quoted_other_program",
+                json!({"m": {"enabled": true, "port": r#"{{ print "other" }}"#}}),
+                true,
+            ),
+            (
+                "quoted_int_aborts",
+                json!({"m": {"enabled": true, "port": 8080}}),
+                false,
+            ),
+        ],
+    )?;
+    let upper = indoc::indoc! {r#"
+        {{- if .Values.m.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: c
+        data:
+          p: {{ tpl .Values.m.port (dict "a" "ok") | upper }}
+        {{- end }}
+    "#};
+    assert_k8s_tpl_cases(
+        &defaults,
+        upper,
+        &[
+            (
+                "upper_default_program",
+                json!({"m": {"enabled": true}}),
+                true,
+            ),
+            (
+                "upper_plain",
+                json!({"m": {"enabled": true, "port": "plain"}}),
+                true,
+            ),
+            (
+                "upper_bool_text_rejected",
+                json!({"m": {"enabled": true, "port": "true"}}),
+                false,
+            ),
+            (
+                "upper_other_program",
+                json!({"m": {"enabled": true, "port": r#"{{ print "other" }}"#}}),
+                true,
+            ),
+            (
+                "upper_int_aborts",
+                json!({"m": {"enabled": true, "port": 8080}}),
+                false,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn nested_tpl_default_program_quoted_accepts_enabled_defaults_and_rejects_non_string()
+-> eyre::Result<()> {
+    let defaults = json!({
+        "http": {"rel": "/auth"},
+        "m": {
+            "enabled": false,
+            "path": r#"{{ tpl .Values.http.rel $ | trimSuffix "/" }}/metrics"#,
+        },
+    });
+    let template = indoc::indoc! {"
+        {{- if .Values.m.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: c
+        data:
+          p: {{ tpl .Values.m.path $ | quote }}
+        {{- end }}
+    "};
+    assert_k8s_tpl_cases(
+        &defaults,
+        template,
+        &[
+            (
+                "enabled_default_nested_program",
+                json!({"m": {"enabled": true}}),
+                true,
+            ),
+            (
+                "path_plain",
+                json!({"m": {"enabled": true, "path": "/metrics"}}),
+                true,
+            ),
+            (
+                "path_other_program",
+                json!({"m": {"enabled": true, "path": r#"{{ print "/x" }}"#}}),
+                true,
+            ),
+            (
+                "path_int_aborts",
+                json!({"m": {"enabled": true, "path": 123}}),
+                false,
+            ),
+        ],
+    )
 }

@@ -76,9 +76,6 @@ pub enum ValuePattern {
     /// [`ValuePattern::CONTAINED_KEY_MAX_CHARACTERS`] characters. A sufficient condition, never
     /// a necessary one.
     Contained,
-    /// [`ValuePattern::Contained`] for text that `tpl` executes: additionally no string or
-    /// mapping key contains a template action opener.
-    TemplateContained,
     /// Every string and mapping key has a spelling stable in a YAML flow node.
     YamlFlowStable,
     /// A nullable map of nullable strings, as decoded by Helm's metadata reader.
@@ -190,8 +187,11 @@ impl ValuePattern {
             Self::TemplateActionFree => {
                 Some(serialized_texts_match(value, |text| !text.contains("{{")))
             }
-            Self::Contained => Some(serialized_text_contained(value, false)),
-            Self::TemplateContained => Some(serialized_text_contained(value, true)),
+            Self::Contained => Some(serialized_entries_match(
+                value,
+                Self::is_contained_key,
+                Self::is_contained_string,
+            )),
             Self::YamlFlowStable => {
                 static PATTERN: std::sync::LazyLock<Result<regex::Regex, regex::Error>> =
                     std::sync::LazyLock::new(|| {
@@ -309,17 +309,6 @@ fn quantify(
         }
     }
     (!unknown).then_some(!decisive)
-}
-
-fn serialized_text_contained(value: &Value, templated: bool) -> bool {
-    let preserved = |text: &str| {
-        ValuePattern::is_contained_string(text) && (!templated || !text.contains("{{"))
-    };
-    serialized_entries_match(
-        value,
-        |key| ValuePattern::is_contained_key(key) && (!templated || !key.contains("{{")),
-        preserved,
-    )
 }
 
 fn serialized_texts_match(value: &Value, preserved: impl Fn(&str) -> bool) -> bool {

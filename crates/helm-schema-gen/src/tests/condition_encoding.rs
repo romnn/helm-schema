@@ -7,12 +7,11 @@ use helm_schema_core::{
     CollectionDomain, CollectionQuantifier, ConditionalGuard, Guard, GuardValue,
     RequirementConditionBuilder, ValuePattern, ValuesPath,
 };
-use indoc::indoc;
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 
 use crate::condition_encoding::{
-    AbsenceDefaults, ConditionFragmentCache, ConditionPolarity, guard_encodes_fully,
+    AbsenceDefaults, ConditionFragmentCache, ConditionPolarity, evaluate_guard_set_on_values,
 };
 use crate::schema_node::SchemaNode;
 use crate::schema_tree::TypePartitionMemo;
@@ -24,7 +23,8 @@ pub(super) fn build_condition_clauses(
     absence: AbsenceDefaults<'_>,
     polarity: ConditionPolarity,
 ) -> Vec<crate::schema_node::SchemaNode> {
-    ConditionFragmentCache::default().clauses(
+    fragments(
+        &mut ConditionFragmentCache::default(),
         guards,
         ancestor_segments,
         values_yaml_doc,
@@ -33,194 +33,311 @@ pub(super) fn build_condition_clauses(
     )
 }
 
+/// The fragments of the guards this polarity can state, each encoded on its own.
+pub(super) fn fragments(
+    cache: &mut ConditionFragmentCache,
+    guards: &[ConditionalGuard],
+    ancestor: &[String],
+    values: &serde_yaml::Value,
+    absence: AbsenceDefaults<'_>,
+    polarity: ConditionPolarity,
+) -> Vec<SchemaNode> {
+    guards
+        .iter()
+        .filter_map(|guard| cache.fragment(guard, ancestor, values, absence, polarity))
+        .collect()
+}
+
+/// Only a merge that runs after coalescing can fill an empty map again, so the refill document is
+/// part of a cached fragment's identity, and only the necessary condition admits the empty map.
 #[test]
-fn condition_cache_separates_selected_values_documents() -> eyre::Result<()> {
-    let base = serde_yaml::from_str("feature: {}")?;
-    let guarded = serde_yaml::from_str("feature: {enabled: true}")?;
-    let absent = serde_yaml::Value::Null;
+fn condition_cache_separates_refill_documents() -> eyre::Result<()> {
+    let empty = serde_yaml::from_str("feature: {}")?;
+    let filled = serde_yaml::from_str("feature: {enabled: true}")?;
     let dependency_roots = BTreeSet::new();
-    let absence = AbsenceDefaults {
-        runtime_defaults: &absent,
-        dependency_refill: &absent,
-        dependency_roots: &dependency_roots,
-    };
-    let guards = vec![ConditionalGuard::Truthy {
+    let guards = [ConditionalGuard::Truthy {
         path: ValuesPath::parse("feature"),
     }];
-    let ancestor = Vec::new();
     let mut cache = ConditionFragmentCache::new();
-
-    let base_fragments =
-        cache.clauses(&guards, &ancestor, &base, absence, ConditionPolarity::Widen);
-    let guarded_fragments = cache.clauses(
-        &guards,
-        &ancestor,
-        &guarded,
-        absence,
-        ConditionPolarity::Widen,
-    );
-    let expected_guarded = build_condition_clauses(
-        &guards,
-        &ancestor,
-        &guarded,
-        absence,
-        ConditionPolarity::Widen,
-    );
-
-    sim_assert_eq!(have: guarded_fragments, want: expected_guarded);
+    let mut encode = |runtime_defaults, polarity| {
+        let absence = AbsenceDefaults {
+            runtime_defaults,
+            dependency_refill: &empty,
+            dependency_roots: &dependency_roots,
+        };
+        let cached = fragments(&mut cache, &guards, &[], &filled, absence, polarity);
+        let fresh = build_condition_clauses(&guards, &[], &filled, absence, polarity);
+        sim_assert_eq!(have: &cached, want: &fresh);
+        cached
+    };
+    let base = encode(&empty, ConditionPolarity::Necessary);
+    let refilled = encode(&filled, ConditionPolarity::Necessary);
+    let sufficient = encode(&empty, ConditionPolarity::Sufficient);
+    sim_assert_eq!(have: &base, want: &sufficient);
     eyre::ensure!(
-        base_fragments != guarded_fragments,
-        "distinct values documents must produce distinct cached fragments"
+        base != refilled,
+        "a refill document must produce its own necessary condition"
     );
     Ok(())
 }
 
-fn reference_guard_encodes_fully(
-    guard: &ConditionalGuard,
-    ancestor: &[String],
-    values: &serde_yaml::Value,
-    absence: AbsenceDefaults<'_>,
-) -> bool {
-    match guard {
-        ConditionalGuard::Decision(graph) => graph.decisions().iter().all(|node| {
-            node.test.is_exact_requirement_atom()
-                && reference_guard_encodes_fully(&node.test, ancestor, values, absence)
-        }),
-        ConditionalGuard::Not(inner) => {
-            reference_guard_encodes_fully(inner, ancestor, values, absence)
-        }
-        ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
-            !guards.is_empty()
-                && guards
-                    .iter()
-                    .all(|guard| reference_guard_encodes_fully(guard, ancestor, values, absence))
-        }
-        other => !build_condition_clauses(
-            std::slice::from_ref(other),
-            ancestor,
-            values,
-            absence,
-            ConditionPolarity::Widen,
-        )
-        .is_empty(),
-    }
+/// Every form of a guard on `subject` and `other` below `scope`, beside one no condition can state.
+fn leaf_guards(scope: &str) -> Vec<ConditionalGuard> {
+    let subject = ValuesPath::parse(&format!("{scope}subject"));
+    vec![
+        // `Absent` counts a present null as absent, and the evaluator does not, so it reads a path
+        // that is never null here.
+        ConditionalGuard::Absent {
+            path: ValuesPath::parse(&format!("{scope}other")),
+        },
+        ConditionalGuard::Truthy {
+            path: subject.clone(),
+        },
+        ConditionalGuard::Eq {
+            path: subject.clone(),
+            value: GuardValue::Null,
+        },
+        ConditionalGuard::NotEq {
+            path: subject.clone(),
+            value: GuardValue::String("a".to_owned()),
+        },
+        ConditionalGuard::TypeIs {
+            path: subject.clone(),
+            schema_type: "object".to_owned(),
+        },
+        ConditionalGuard::HasKey {
+            path: subject.clone(),
+            key: "a".to_owned(),
+        },
+        ConditionalGuard::MatchesPattern {
+            path: subject.clone(),
+            pattern: "^a$".to_owned(),
+        },
+        ConditionalGuard::MatchesPattern {
+            path: subject.clone(),
+            pattern: "[".to_owned(),
+        },
+        ConditionalGuard::CollectionPattern {
+            path: subject.clone(),
+            domain: CollectionDomain::ObjectKeys,
+            quantifier: CollectionQuantifier::All,
+            pattern: "^a$".to_owned(),
+        },
+        ConditionalGuard::MatchesValue {
+            path: subject,
+            pattern: ValuePattern::Array {
+                prefix: vec![ValuePattern::Any],
+                items: Some(Box::new(ValuePattern::Scalar)),
+            }
+            .into(),
+        },
+    ]
 }
 
-fn availability_guards() -> eyre::Result<Vec<ConditionalGuard>> {
-    let mut guards = Vec::new();
-    for path in [
-        "",
-        "subject",
-        "subject.*",
-        r"subject.\*",
-        "dependency.subject",
-    ] {
-        let path = ValuesPath::parse(path);
-        guards.extend([
-            ConditionalGuard::Absent { path: path.clone() },
-            ConditionalGuard::Truthy { path: path.clone() },
-            ConditionalGuard::Eq {
-                path: path.clone(),
-                value: GuardValue::Null,
-            },
-            ConditionalGuard::IntLt {
-                path: path.clone(),
-                bound: 1,
-            },
-            ConditionalGuard::MatchesValue {
-                path: path.clone(),
-                pattern: ValuePattern::Array {
-                    prefix: vec![ValuePattern::Any],
-                    items: Some(Box::new(ValuePattern::TemplateContained)),
-                }
-                .into(),
-            },
-        ]);
-        for pattern in ["^a$", "["] {
-            guards.push(ConditionalGuard::MatchesPattern {
-                path: path.clone(),
-                pattern: pattern.into(),
-            });
-            for domain in [CollectionDomain::ObjectKeys, CollectionDomain::ObjectValues] {
-                for quantifier in [CollectionQuantifier::All, CollectionQuantifier::Any] {
-                    guards.push(ConditionalGuard::CollectionPattern {
-                        path: path.clone(),
-                        domain,
-                        quantifier,
-                        pattern: pattern.into(),
-                    });
-                }
-            }
-        }
-    }
+fn decision_guard() -> eyre::Result<ConditionalGuard> {
     let atom = helm_schema_core::RequirementAtom::Value(Guard::Truthy {
         path: ValuesPath::parse("subject"),
     });
     let atoms = [atom.clone()];
     let mut work = 16_384;
     let mut bdd = helm_schema_core::RequirementBdd::new(&atoms, &mut work)
-        .ok_or_eyre("availability atom inventory exhausted")?;
-    let root = bdd.atom(&atom).ok_or_eyre("availability atom exhausted")?;
-    guards.push(
-        bdd.finish(root)
-            .ok_or_eyre("availability export exhausted")?,
-    );
-    let first = guards
-        .first()
-        .cloned()
-        .ok_or_eyre("availability guard missing")?;
-    guards.extend([
-        ConditionalGuard::AllOf(Vec::new().into()),
-        ConditionalGuard::AnyOf(Vec::new().into()),
-        ConditionalGuard::Not(std::sync::Arc::new(first.clone())),
-        ConditionalGuard::AllOf(vec![first.clone(), first.clone()].into()),
-        ConditionalGuard::AnyOf(vec![first].into()),
-    ]);
-    Ok(guards)
+        .ok_or_eyre("decision inventory")?;
+    let root = bdd.atom(&atom).ok_or_eyre("decision atom")?;
+    bdd.finish(root).ok_or_eyre("decision export")
 }
 
-#[test]
-fn encodability_cache_matches_independent_checks_across_full_contexts() -> eyre::Result<()> {
-    let documents = [
-        serde_yaml::Value::Null,
-        serde_yaml::from_str(indoc! {"
-            subject: {a: alpha, '*': text}
-            dependency: {subject: beta}
-        "})?,
-        serde_yaml::from_str(indoc! {"
-            subject: {a: 7}
-            dependency: {subject: [false]}
-        "})?,
+/// The guards alone, negated, and inside each junction of two.
+fn guard_forms(leaves: &[ConditionalGuard]) -> Vec<ConditionalGuard> {
+    let negated = |guard: &ConditionalGuard| ConditionalGuard::Not(Arc::new(guard.clone()));
+    let mut guards = vec![
+        ConditionalGuard::AllOf(Vec::new().into()),
+        ConditionalGuard::AnyOf(Vec::new().into()),
     ];
-    let roots = [BTreeSet::new(), BTreeSet::from([vec!["dependency".into()]])];
-    let ancestors = [Vec::new(), vec!["subject".into()], vec!["other".into()]];
-    let guards = availability_guards()?;
-    let mut cache = ConditionFragmentCache::default();
-    for _ in 0..2 {
-        for values in &documents {
-            for runtime_defaults in &documents {
-                for dependency_refill in &documents {
-                    for dependency_roots in &roots {
-                        let absence = AbsenceDefaults {
-                            runtime_defaults,
-                            dependency_refill,
-                            dependency_roots,
-                        };
-                        for ancestor in &ancestors {
-                            for guard in &guards {
-                                sim_assert_eq!(
-                                    have: cache.encodes_fully(guard, ancestor, values, absence),
-                                    want: reference_guard_encodes_fully(guard, ancestor, values, absence)
-                                );
-                            }
-                        }
-                    }
-                }
+    for left in leaves {
+        guards.extend([left.clone(), negated(left), negated(&negated(left))]);
+        for right in leaves {
+            for (left, right) in [
+                (left.clone(), right.clone()),
+                (negated(left), right.clone()),
+                (negated(left), negated(right)),
+            ] {
+                let all = ConditionalGuard::AllOf(vec![left.clone(), right.clone()].into());
+                let any = ConditionalGuard::AnyOf(vec![left, right].into());
+                guards.extend([negated(&all), negated(&any), all, any]);
             }
         }
     }
-    assert!(cache.definitions.is_empty());
+    guards
+}
+
+/// Every kind of `subject`, empty and not, beside a present or missing `other`.
+fn guarded_documents() -> Vec<Value> {
+    vec![
+        json!({}),
+        json!({"subject": null}),
+        json!({"subject": {}}),
+        json!({"subject": {"a": 1}}),
+        json!({"subject": []}),
+        json!({"subject": ["b"]}),
+        json!({"subject": "a"}),
+        json!({"subject": "["}),
+        json!({"subject": ""}),
+        json!({"subject": 0}),
+        json!({"subject": true}),
+        json!({"subject": true, "other": 1}),
+        json!({"other": 1}),
+    ]
+}
+
+/// A sufficient fragment holds only where its guard does, and a guard holds only where its
+/// necessary fragment does. A part without an encoding never turns into a weaker condition.
+#[test]
+fn fragments_err_only_the_way_their_polarity_allows() -> eyre::Result<()> {
+    let defaults = serde_yaml::from_str("subject: {enabled: true}")?;
+    let empty = serde_yaml::Value::Null;
+    let roots = BTreeSet::new();
+    let absence = AbsenceDefaults {
+        runtime_defaults: &empty,
+        dependency_refill: &empty,
+        dependency_roots: &roots,
+    };
+    let mut stated = [0_usize; 3];
+    let documents = guarded_documents();
+    let mut leaves = leaf_guards("");
+    leaves.push(decision_guard()?);
+    for guard in guard_forms(&leaves) {
+        for (index, polarity) in [
+            ConditionPolarity::Sufficient,
+            ConditionPolarity::Necessary,
+            ConditionPolarity::Exact,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut cache = test_truthy_cache();
+            let Some(fragment) = cache.fragment(&guard, &[], &defaults, absence, polarity) else {
+                continue;
+            };
+            stated[index] += 1;
+            let validator = fragment_validator(&cache, fragment)?;
+            for document in &documents {
+                let values = serde_yaml::to_value(document)?;
+                // An unreadable pattern leaves the guard's truth open.
+                let Some(holds) = evaluate_guard_set_on_values([&guard], &values) else {
+                    continue;
+                };
+                let fragment_holds = validator.is_valid(document);
+                let allowed = match polarity {
+                    ConditionPolarity::Sufficient => !fragment_holds || holds,
+                    ConditionPolarity::Necessary => !holds || fragment_holds,
+                    ConditionPolarity::Exact => fragment_holds == holds,
+                };
+                assert!(allowed, "{polarity:?} {guard:?} on {document}");
+            }
+        }
+    }
+    assert!(stated.iter().all(|stated| *stated > 100), "{stated:?}");
     Ok(())
+}
+
+/// A fragment scoped to one member states a guard whenever a document of its own could, and holds on
+/// the same members. A decision about a member has lost the member's prefix before it gets here.
+#[test]
+fn a_member_states_its_guards_as_a_document_does() -> eyre::Result<()> {
+    let empty = serde_yaml::Value::Null;
+    let roots = BTreeSet::new();
+    let absence = AbsenceDefaults {
+        runtime_defaults: &empty,
+        dependency_refill: &empty,
+        dependency_roots: &roots,
+    };
+    let documents = guarded_documents();
+    let member = ["sets".to_owned(), "*".to_owned()];
+    let own = guard_forms(&leaf_guards(""));
+    let scoped = guard_forms(&leaf_guards("sets.*."));
+    for (own, scoped) in own.iter().zip(&scoped) {
+        for polarity in [
+            ConditionPolarity::Sufficient,
+            ConditionPolarity::Necessary,
+            ConditionPolarity::Exact,
+        ] {
+            let holds = |guard, ancestor: &[String]| -> eyre::Result<Option<Vec<bool>>> {
+                let mut cache = test_truthy_cache();
+                let Some(fragment) = cache.fragment(guard, ancestor, &empty, absence, polarity)
+                else {
+                    return Ok(None);
+                };
+                let validator = fragment_validator(&cache, fragment)?;
+                Ok(Some(
+                    documents
+                        .iter()
+                        .map(|doc| validator.is_valid(doc))
+                        .collect(),
+                ))
+            };
+            sim_assert_eq!(have: holds(scoped, &member)?, want: holds(own, &[])?, "{polarity:?} {own:?}");
+        }
+    }
+    Ok(())
+}
+
+/// An inexact projection holds on fewer documents than the execution it was taken from, so its
+/// absence says nothing.
+#[test]
+fn an_inexact_projection_is_only_sufficient() -> eyre::Result<()> {
+    // Outside a member no condition states the second guard, and the projection keeps the first.
+    let atoms = ["subject", "sets.*.subject"].map(|path| {
+        helm_schema_core::RequirementAtom::Value(Guard::Truthy {
+            path: ValuesPath::parse(path),
+        })
+    });
+    let [first, second] = &atoms;
+    let mut work = 16_384;
+    let mut bdd = helm_schema_core::RequirementBdd::new(&atoms, &mut work)
+        .ok_or_eyre("decision inventory")?;
+    let first = bdd.atom(first).ok_or_eyre("first atom")?;
+    let second = bdd.atom(second).ok_or_eyre("second atom")?;
+    let either = bdd.or(first, second).ok_or_eyre("either atom")?;
+    let decision = bdd.finish(either).ok_or_eyre("decision export")?;
+    let mut builder = RequirementConditionBuilder::default();
+    let gate = builder.guard(flag_guard("subject"));
+    let requirement = ConditionalGuard::Requirement(builder.freeze().root(gate, false));
+    let empty = serde_yaml::Value::Null;
+    let roots = BTreeSet::new();
+    let absence = AbsenceDefaults {
+        runtime_defaults: &empty,
+        dependency_refill: &empty,
+        dependency_roots: &roots,
+    };
+    for guard in [decision, requirement] {
+        let stated = |guard: &ConditionalGuard| {
+            [
+                ConditionPolarity::Sufficient,
+                ConditionPolarity::Necessary,
+                ConditionPolarity::Exact,
+            ]
+            .map(|polarity| {
+                test_truthy_cache()
+                    .fragment(guard, &[], &empty, absence, polarity)
+                    .is_some()
+            })
+        };
+        sim_assert_eq!(have: stated(&guard), want: [true, false, false], "{guard:?}");
+        let negated = ConditionalGuard::Not(Arc::new(guard));
+        sim_assert_eq!(have: stated(&negated), want: [false, true, false], "{negated:?}");
+    }
+    Ok(())
+}
+
+fn fragment_validator(
+    cache: &ConditionFragmentCache,
+    fragment: SchemaNode,
+) -> eyre::Result<jsonschema::Validator> {
+    Ok(jsonschema::validator_for(&json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": cache.definitions,
+        "allOf": [fragment.into_value()],
+    }))?)
 }
 
 struct CollectionCase {
@@ -433,7 +550,7 @@ fn check_collection_case(case: CollectionCase) -> eyre::Result<()> {
         };
         let expected =
             json!({"type": "object", "required": ["subject"], "properties": {"subject": leaf}});
-        for polarity in [ConditionPolarity::Widen, ConditionPolarity::Narrow] {
+        for polarity in [ConditionPolarity::Sufficient, ConditionPolarity::Necessary] {
             for negated in [false, true] {
                 let guard = if negated {
                     ConditionalGuard::Not(std::sync::Arc::new(guard.clone()))
@@ -521,8 +638,7 @@ fn collection_pattern_quantifiers_abstain_on_current_member_paths() {
             ConditionalGuard::Not(std::sync::Arc::new(guard)),
         ]
     }) {
-        sim_assert_eq!(have: guard_encodes_fully(&guard, &[], &absent, absence), want: false);
-        for polarity in [ConditionPolarity::Widen, ConditionPolarity::Narrow] {
+        for polarity in [ConditionPolarity::Sufficient, ConditionPolarity::Necessary] {
             sim_assert_eq!(have: build_condition_clauses(std::slice::from_ref(&guard), &[], &absent, absence, polarity), want: vec![]);
         }
     }
@@ -729,7 +845,7 @@ fn check_value_pattern(
     };
     let expected =
         &json!({"type": "object", "required": ["subject"], "properties": {"subject": leaf}});
-    for polarity in [ConditionPolarity::Widen, ConditionPolarity::Narrow] {
+    for polarity in [ConditionPolarity::Sufficient, ConditionPolarity::Necessary] {
         for negated in [false, true] {
             let guard = if negated {
                 ConditionalGuard::Not(std::sync::Arc::new(guard.clone()))
@@ -1012,9 +1128,9 @@ fn shared_condition_definitions_preserve_formula_scope_values_and_polarity() -> 
     let mut cache = ConditionFragmentCache::new();
     for values in [&empty, &mapping] {
         for ancestor in [Vec::new(), vec!["feature".to_owned()]] {
-            for polarity in [ConditionPolarity::Widen, ConditionPolarity::Narrow] {
+            for polarity in [ConditionPolarity::Sufficient, ConditionPolarity::Necessary] {
                 let guards = std::slice::from_ref(&guard);
-                let encoded = cache.clauses(guards, &ancestor, values, absence, polarity);
+                let encoded = fragments(&mut cache, guards, &ancestor, values, absence, polarity);
                 let expected =
                     build_condition_clauses(guards, &ancestor, values, absence, polarity);
                 let actual = encoded
@@ -1067,15 +1183,21 @@ fn generated_condition_graph_keeps_shared_boolean_bodies_linear() {
         );
     }
     let mut cache = ConditionFragmentCache::new();
-    let encoded = cache.clauses(
+    let encoded = fragments(
+        &mut cache,
         std::slice::from_ref(&guard),
         &[],
         &empty,
         absence,
-        ConditionPolarity::Widen,
+        ConditionPolarity::Sufficient,
     );
-    let expected =
-        build_condition_clauses(&[guard], &[], &empty, absence, ConditionPolarity::Widen);
+    let expected = build_condition_clauses(
+        &[guard],
+        &[],
+        &empty,
+        absence,
+        ConditionPolarity::Sufficient,
+    );
     sim_assert_eq!(have: encoded.into_iter().map(crate::schema_node::SchemaNode::into_value).map(|value| expand_conditions(value, &cache.definitions)).collect::<Vec<_>>(), want: expected.into_iter().map(crate::schema_node::SchemaNode::into_value).collect::<Vec<_>>());
     assert!(cache.definitions.len() <= 48);
 }
@@ -1094,7 +1216,14 @@ fn private_condition_names_avoid_definitions_and_dangling_references() {
     let guard = ConditionalGuard::Not(std::sync::Arc::new(ConditionalGuard::Truthy {
         path: ValuesPath::parse("flag"),
     }));
-    let encoded = cache.clauses(&[guard], &[], &empty, absence, ConditionPolarity::Widen);
+    let encoded = fragments(
+        &mut cache,
+        &[guard],
+        &[],
+        &empty,
+        absence,
+        ConditionPolarity::Sufficient,
+    );
     sim_assert_eq!(have: encoded.into_iter().map(crate::schema_node::SchemaNode::into_value).collect::<Vec<_>>(), want: vec![serde_json::json!({ "$ref": "#/definitions/helm-condition-2" })]);
     sim_assert_eq!(have: cache.definitions.keys().cloned().collect::<Vec<_>>(), want: vec!["helm-condition-2".to_owned()]);
 }
@@ -1148,20 +1277,22 @@ fn shared_type_partition_conditions_keep_the_original_host_shape() {
     ))];
     let ancestor = vec!["value".to_owned()];
     let mut cache = ConditionFragmentCache::new();
-    let encoded = crate::schema_node::SchemaNode::all_of(cache.clauses(
+    let encoded = crate::schema_node::SchemaNode::all_of(fragments(
+        &mut cache,
         &guards,
         &ancestor,
         &empty,
         absence,
-        ConditionPolarity::Widen,
+        ConditionPolarity::Sufficient,
     ));
     let mut inline_cache = ConditionFragmentCache::default();
-    let original = SchemaNode::all_of(inline_cache.clauses(
+    let original = SchemaNode::all_of(fragments(
+        &mut inline_cache,
         &guards,
         &ancestor,
         &empty,
         absence,
-        ConditionPolarity::Widen,
+        ConditionPolarity::Sufficient,
     ));
     let mut shared = crate::schema_tree::SchemaDocument::new_root_object(crate::RootPolicy::Open);
     let mut inline = shared.clone();
@@ -1187,17 +1318,14 @@ fn shared_type_partition_conditions_keep_the_original_host_shape() {
 #[derive(Clone, Default)]
 struct RequirementVisits {
     encoded: Arc<AtomicU64>,
-    available: Arc<AtomicU64>,
 }
 
 impl tracing::field::Visit for RequirementVisits {
     fn record_debug(&mut self, _: &tracing::field::Field, _: &dyn std::fmt::Debug) {}
 
     fn record_u64(&mut self, field: &tracing::field::Field, value: u64) {
-        match field.name() {
-            "requirement_encoding_visits" => self.encoded.store(value, Ordering::Relaxed),
-            "requirement_availability_visits" => self.available.store(value, Ordering::Relaxed),
-            _ => {}
+        if field.name() == "requirement_encoding_visits" {
+            self.encoded.store(value, Ordering::Relaxed);
         }
     }
 }
@@ -1231,7 +1359,7 @@ fn definition_ref(name: &str) -> Value {
 }
 
 #[test]
-fn requirement_encoding_and_availability_prune_shared_interiors() -> eyre::Result<()> {
+fn requirement_encoding_prunes_shared_interiors() -> eyre::Result<()> {
     use tracing_subscriber::prelude::*;
 
     let width = 1_024_u64;
@@ -1259,13 +1387,13 @@ fn requirement_encoding_and_availability_prune_shared_interiors() -> eyre::Resul
     let mut encoded_roots = Vec::new();
     for id in root_ids {
         let requirement = ConditionalGuard::Requirement(arena.root(id, true));
-        assert!(cache.encodes_fully(&requirement, &[], &empty, absence));
-        let clauses = cache.clauses(
+        let clauses = fragments(
+            &mut cache,
             &[requirement],
             &[],
             &empty,
             absence,
-            ConditionPolarity::Widen,
+            ConditionPolarity::Sufficient,
         );
         encoded_roots.extend(clauses.into_iter().map(SchemaNode::into_value));
     }
@@ -1276,7 +1404,6 @@ fn requirement_encoding_and_availability_prune_shared_interiors() -> eyre::Resul
     // After the first root, each traversal enters only the root, its gate, and the shared cache hit.
     let expected_visits = width + roots * 3;
     sim_assert_eq!(have: visits.encoded.load(Ordering::Relaxed), want: expected_visits);
-    sim_assert_eq!(have: visits.available.load(Ordering::Relaxed), want: expected_visits);
 
     let alternatives = (0..width)
         .map(|index| flag_schema(&format!("shared-{index:04}")))
@@ -1318,9 +1445,20 @@ fn unavailable_requirement_nodes_do_not_poison_other_roots_or_anchors() {
     let available_sibling = ConditionalGuard::Requirement(arena.root(inside, true));
     let anchor = ["inside".to_owned()];
     let mut cache = ConditionFragmentCache::new();
-    assert!(!cache.encodes_fully(&requirement, &anchor, &empty, absence));
-    assert!(cache.encodes_fully(&available_sibling, &anchor, &empty, absence));
-    assert!(cache.encodes_fully(&requirement, &[], &empty, absence));
+    for (guard, ancestor, encodes) in [
+        (&requirement, anchor.as_slice(), false),
+        (&available_sibling, anchor.as_slice(), true),
+        (&requirement, &[], true),
+    ] {
+        let fragment = cache.fragment(
+            guard,
+            ancestor,
+            &empty,
+            absence,
+            ConditionPolarity::Sufficient,
+        );
+        sim_assert_eq!(have: fragment.is_some(), want: encodes);
+    }
 }
 
 #[test]
@@ -1409,19 +1547,20 @@ fn resource_scopes_and_addressed_inline_conditions_keep_bodies_inline() {
     ] {
         let mut cache = ConditionFragmentCache::new();
         cache.reserve(&source);
-        let encoded = cache.clauses(
+        let encoded = fragments(
+            &mut cache,
             std::slice::from_ref(&guard),
             &[],
             &empty,
             absence,
-            ConditionPolarity::Widen,
+            ConditionPolarity::Sufficient,
         );
         let expected = build_condition_clauses(
             std::slice::from_ref(&guard),
             &[],
             &empty,
             absence,
-            ConditionPolarity::Widen,
+            ConditionPolarity::Sufficient,
         );
         sim_assert_eq!(have: encoded.into_iter().map(crate::schema_node::SchemaNode::into_value).collect::<Vec<_>>(), want: expected.into_iter().map(crate::schema_node::SchemaNode::into_value).collect::<Vec<_>>());
         sim_assert_eq!(have: cache.definitions.is_empty(), want: true);
@@ -1441,23 +1580,21 @@ fn current_value_absence_remains_exact_in_both_polarities() -> eyre::Result<()> 
     let root = ConditionalGuard::Absent {
         path: ValuesPath::default(),
     };
-    assert!(!guard_encodes_fully(&root, &[], &defaults, absence));
     let guard = ConditionalGuard::Absent {
         path: ValuesPath::parse("subject"),
     };
-    for polarity in [ConditionPolarity::Widen, ConditionPolarity::Narrow] {
+    for polarity in [ConditionPolarity::Sufficient, ConditionPolarity::Necessary] {
+        let unanchored = std::slice::from_ref(&root);
+        sim_assert_eq!(
+            have: build_condition_clauses(unanchored, &[], &defaults, absence, polarity),
+            want: vec![]
+        );
         for negated in [false, true] {
             let guard = if negated {
                 ConditionalGuard::Not(std::sync::Arc::new(guard.clone()))
             } else {
                 guard.clone()
             };
-            assert!(guard_encodes_fully(
-                &guard,
-                &["subject".to_owned()],
-                &defaults,
-                absence
-            ));
             let fragments = build_condition_clauses(
                 &[guard],
                 &["subject".to_owned()],
@@ -1498,7 +1635,14 @@ fn requirement_decisions_test_coalesced_empty_maps_exactly() -> eyre::Result<()>
         dependency_roots: &dependency_roots,
     };
     let mut cache = ConditionFragmentCache::new();
-    let clauses = cache.clauses(&[guard], &[], &defaults, absence, ConditionPolarity::Widen);
+    let clauses = fragments(
+        &mut cache,
+        &[guard],
+        &[],
+        &defaults,
+        absence,
+        ConditionPolarity::Sufficient,
+    );
     let truthy = json!({"anyOf": [{"const": true}, {"type": "number", "not": {"const": 0}}, {"type": "string", "minLength": 1}, {"type": "array", "minItems": 1}, {"type": "object", "minProperties": 1}]});
     cache.definitions.insert("t".to_owned(), truthy.clone());
     let schema = json!({"$schema": "http://json-schema.org/draft-07/schema#", "definitions": cache.definitions, "allOf": clauses.into_iter().map(crate::schema_node::SchemaNode::into_value).collect::<Vec<_>>()});
@@ -1515,11 +1659,10 @@ fn requirement_decisions_test_coalesced_empty_maps_exactly() -> eyre::Result<()>
     Ok(())
 }
 
-/// Law (`review-fix-1` #7): a validity atom with `ok = None` nested inside `AllOf`/`AnyOf` under
-/// `ConditionPolarity::Widen` must narrow identically to top-level validity atoms instead of being
-/// dropped as valid.
+/// A validity atom with `ok = None` nested inside `AllOf`/`AnyOf` fails wherever its effect is
+/// reached, as a top-level one does.
 #[test]
-fn nested_validity_atom_without_ok_narrows_under_widen() -> eyre::Result<()> {
+fn nested_validity_atom_without_ok_fails_where_reached() -> eyre::Result<()> {
     let reach = helm_schema_core::Predicate::from(Guard::Truthy {
         path: ValuesPath::parse("a"),
     });
@@ -1557,7 +1700,14 @@ fn nested_validity_atom_without_ok_narrows_under_widen() -> eyre::Result<()> {
         dependency_roots: &dependency_roots,
     };
     let mut cache = ConditionFragmentCache::new();
-    let clauses = cache.clauses(&[nested], &[], &defaults, absence, ConditionPolarity::Widen);
+    let clauses = fragments(
+        &mut cache,
+        &[nested],
+        &[],
+        &defaults,
+        absence,
+        ConditionPolarity::Sufficient,
+    );
     let truthy = json!({"anyOf": [{"const": true}, {"type": "number", "not": {"const": 0}}, {"type": "string", "minLength": 1}, {"type": "array", "minItems": 1}, {"type": "object", "minProperties": 1}]});
     cache.definitions.insert("t".to_owned(), truthy);
     let schema = json!({
@@ -1621,12 +1771,13 @@ fn inexact_ok_validity_atom_widens_under_negated_polarity() -> eyre::Result<()> 
         dependency_roots: &dependency_roots,
     };
     let mut cache = ConditionFragmentCache::new();
-    let clauses = cache.clauses(
+    let clauses = fragments(
+        &mut cache,
         &[negated],
         &[],
         &defaults,
         absence,
-        ConditionPolarity::Widen,
+        ConditionPolarity::Sufficient,
     );
     let schema = json!({
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -1752,15 +1903,13 @@ fn encode_validity_clause(
         dependency_roots: &dependency_roots,
     };
     cache
-        .clauses(
-            &[ConditionalGuard::Validity(validity)],
+        .fragment(
+            &ConditionalGuard::Validity(validity),
             &[],
             &defaults,
             absence,
-            ConditionPolarity::Widen,
+            ConditionPolarity::Sufficient,
         )
-        .into_iter()
-        .next()
         .map(SchemaNode::into_value)
         .ok_or_eyre("expected validity clause")
 }

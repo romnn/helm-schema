@@ -7,8 +7,7 @@ use serde_json::json;
 use serde_yaml::Value as YamlValue;
 use test_util::prelude::sim_assert_eq;
 
-use crate::condition_encoding::{AbsenceDefaults, ConditionFragmentCache, ConditionPolarity};
-use crate::schema_node::SchemaNode;
+use crate::condition_encoding::{AbsenceDefaults, ConditionFragmentCache};
 
 fn not_truthy(path: &str) -> ConditionalGuard {
     ConditionalGuard::Not(Arc::new(ConditionalGuard::Truthy {
@@ -22,10 +21,6 @@ fn shared_prefix_encoding_matches_flat_conditions_and_definition_order() -> eyre
         not_truthy("service.middle"),
         ConditionalGuard::Absent {
             path: ValuesPath::parse("service.missing"),
-        },
-        ConditionalGuard::MatchesPattern {
-            path: ValuesPath::parse("service.invalid"),
-            pattern: "[".to_owned(),
         },
     ]);
     let rows = [
@@ -92,23 +87,16 @@ fn shared_prefix_encoding_matches_flat_conditions_and_definition_order() -> eyre
             shared.reserve(&schema);
             flat.reserve(&schema);
         }
-        for polarity in [
-            ConditionPolarity::Widen,
-            ConditionPolarity::Narrow,
-            ConditionPolarity::Exact,
-        ] {
-            for (ancestor, values, absence) in contexts {
-                for row in &rows {
-                    let actual = shared
-                        .planned_conjunction(row, ancestor, values, absence, polarity)
-                        .flat_schema();
-                    let expected = flat.clauses(&row.to_vec(), ancestor, values, absence, polarity);
-                    sim_assert_eq!(
-                        have: actual.into_value(),
-                        want: SchemaNode::all_of(expected).into_value(),
-                    );
-                    sim_assert_eq!(have: &shared.definitions, want: &flat.definitions);
-                }
+        for (ancestor, values, absence) in contexts {
+            for row in &rows {
+                let actual = shared.sufficient_condition(row, ancestor, values, absence);
+                let expected =
+                    flat.sufficient_condition(&row.to_vec().into(), ancestor, values, absence);
+                sim_assert_eq!(
+                    have: actual.map(|condition| condition.flat_schema().into_value()),
+                    want: expected.map(|condition| condition.flat_schema().into_value()),
+                );
+                sim_assert_eq!(have: &shared.definitions, want: &flat.definitions);
             }
         }
         sim_assert_eq!(have: shared.definitions.is_empty(), want: !shared_references);

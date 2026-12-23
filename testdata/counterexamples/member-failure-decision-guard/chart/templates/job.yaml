@@ -1,0 +1,14 @@
+{{- if .Values.passwordUpdateJob.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: update-password
+spec:
+  template:
+    spec:
+      {{- include "common.images.renderPullSecrets" (dict "images" (list .Values.image) "context" .) | nindent 6 }}
+      restartPolicy: OnFailure
+      containers:
+        - name: update
+          image: busybox
+{{- end }}

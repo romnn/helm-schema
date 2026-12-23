@@ -36,14 +36,15 @@ fn encode(
     guard: ConditionalGuard,
     absence: AbsenceDefaults<'_>,
 ) -> Value {
-    let clauses = cache.clauses(
+    crate::schema_node::SchemaNode::all_of(super::condition_encoding::fragments(
+        cache,
         &[guard],
         &[],
         absence.dependency_refill,
         absence,
-        ConditionPolarity::Narrow,
-    );
-    crate::schema_node::SchemaNode::all_of(clauses).into_value()
+        ConditionPolarity::Sufficient,
+    ))
+    .into_value()
 }
 
 #[test]

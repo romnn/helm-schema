@@ -41,7 +41,6 @@ pub(super) fn top_type_preimage(
         | helm_schema_core::ValueKind::Fragment
         | helm_schema_core::ValueKind::Serialized
         | helm_schema_core::ValueKind::YamlSerialized
-        | helm_schema_core::ValueKind::TemplatedYamlSerialized
         | helm_schema_core::ValueKind::WidenedDependency
         | helm_schema_core::ValueKind::WidenedRegion => return super::empty_schema(),
     };

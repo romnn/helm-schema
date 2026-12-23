@@ -469,10 +469,7 @@ impl<'a> Projection<'a, '_> {
                         || arm.capture.is_some()
                         || !arm.output_path.is_empty()
                         || arm.flow_node
-                        || !matches!(
-                            arm.kind,
-                            ValueKind::YamlSerialized | ValueKind::TemplatedYamlSerialized
-                        )
+                        || arm.kind != ValueKind::YamlSerialized
                     {
                         continue;
                     }
@@ -531,7 +528,7 @@ impl<'a> Projection<'a, '_> {
         let mut rows = Vec::new();
         let mut captures = BTreeMap::new();
         for (guard, value) in alternatives {
-            let mut containment_cache = (None, None);
+            let mut containment_cache = None;
             for arm in self.payload(value) {
                 if let Some((graph, _capture)) = arm.capture {
                     let target = path
@@ -614,31 +611,23 @@ impl<'a> Projection<'a, '_> {
         &self,
         arm: &crate::value::use_policy::RelationshipUse<'_>,
         value: &crate::value::FrozenValue,
-        cache: &mut (Option<Predicate>, Option<Predicate>),
+        cache: &mut Option<Predicate>,
     ) -> Option<Predicate> {
-        let row_pattern = match arm.kind {
-            ValueKind::YamlSerialized => ValuePattern::Contained,
-            ValueKind::TemplatedYamlSerialized => ValuePattern::TemplateContained,
-            _ => return None,
-        };
-        let templated = arm.kind == ValueKind::TemplatedYamlSerialized;
-        let slot = if templated {
-            &mut cache.1
-        } else {
-            &mut cache.0
-        };
-        let contained = slot.get_or_insert_with(|| {
+        if arm.kind != ValueKind::YamlSerialized {
+            return None;
+        }
+        let contained = cache.get_or_insert_with(|| {
             self.query
                 .borrow()
-                .serialized_payload_contained(value, templated, PLACEMENT_ALLOWANCE)
+                .serialized_payload_contained(value, PLACEMENT_ALLOWANCE)
         });
         // `resolve_policy` already wraps non-merged, non-text-preimage whole-payload rows in
-        // `MatchesValue(arm.source, row_pattern) => destination`; omit the extra guard only when
+        // `MatchesValue(arm.source, Contained) => destination`; omit the extra guard only when
         // that self-containment already implies whole-payload containment.
         let redundant = arm.merged.is_none()
             && arm.text_preimage.is_none()
             && arm.output_path.is_empty()
-            && implied_by_self_containment(contained, &arm.source, &row_pattern);
+            && implied_by_self_containment(contained, &arm.source);
         (!redundant).then(|| contained.clone())
     }
 
@@ -1203,10 +1192,7 @@ fn apply_capture_omissions(row: &mut ContractUse, omitted: &BTreeSet<String>) ->
             && root_key != DYNAMIC_MAPPING_VALUE_SEGMENT
             && !omitted.contains(root_key);
     }
-    if matches!(
-        row.kind,
-        ValueKind::YamlSerialized | ValueKind::TemplatedYamlSerialized
-    ) {
+    if row.kind == ValueKind::YamlSerialized {
         row.omitted_members
             .extend(omitted.iter().cloned().map(|key| (key, Vec::new())));
         true
@@ -1225,32 +1211,19 @@ fn scalar_placement(whole: bool, suppressed: bool, path: &YamlPath) -> (ValueKin
     }
 }
 
-fn pattern_implies(stronger: &ValuePattern, weaker: &ValuePattern) -> bool {
-    stronger == weaker
-        || (*stronger == ValuePattern::TemplateContained
-            && matches!(
-                weaker,
-                ValuePattern::Contained | ValuePattern::TemplateActionFree
-            ))
-}
-
-fn implied_by_self_containment(
-    predicate: &Predicate,
-    source: &ValuesPath,
-    row_pattern: &ValuePattern,
-) -> bool {
+fn implied_by_self_containment(predicate: &Predicate, source: &ValuesPath) -> bool {
     match predicate.kind() {
         PredicateKind::True => true,
         PredicateKind::Guard(Guard::MatchesValue { path, pattern }) => {
-            path == source && pattern_implies(row_pattern, pattern.as_ref())
+            path == source && **pattern == ValuePattern::Contained
         }
         PredicateKind::Or(items) => items
             .iter()
-            .any(|item| implied_by_self_containment(item, source, row_pattern)),
+            .any(|item| implied_by_self_containment(item, source)),
         PredicateKind::And(items) => items
             .iter()
-            .all(|item| implied_by_self_containment(item, source, row_pattern)),
-        PredicateKind::Not(inner) => refuted_by_self_containment(inner, source, row_pattern),
+            .all(|item| implied_by_self_containment(item, source)),
+        PredicateKind::Not(inner) => refuted_by_self_containment(inner, source),
         PredicateKind::False
         | PredicateKind::Approximate {
             marker: _,
@@ -1262,20 +1235,16 @@ fn implied_by_self_containment(
     }
 }
 
-fn refuted_by_self_containment(
-    predicate: &Predicate,
-    source: &ValuesPath,
-    row_pattern: &ValuePattern,
-) -> bool {
+fn refuted_by_self_containment(predicate: &Predicate, source: &ValuesPath) -> bool {
     match predicate.kind() {
         PredicateKind::False => true,
-        PredicateKind::Not(inner) => implied_by_self_containment(inner, source, row_pattern),
+        PredicateKind::Not(inner) => implied_by_self_containment(inner, source),
         PredicateKind::And(items) => items
             .iter()
-            .any(|item| refuted_by_self_containment(item, source, row_pattern)),
+            .any(|item| refuted_by_self_containment(item, source)),
         PredicateKind::Or(items) => items
             .iter()
-            .all(|item| refuted_by_self_containment(item, source, row_pattern)),
+            .all(|item| refuted_by_self_containment(item, source)),
         PredicateKind::True
         | PredicateKind::Approximate {
             marker: _,

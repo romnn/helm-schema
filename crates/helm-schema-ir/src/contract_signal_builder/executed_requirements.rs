@@ -481,7 +481,7 @@ fn collect_member_failure_parts(
     let mut main_graph: Option<helm_schema_core::RequirementGuard> = None;
 
     for guard in guards {
-        if !tests_member(guard) {
+        if !needs_member_lowering(guard) {
             outer_base.push(guard.clone());
             continue;
         }

@@ -268,7 +268,6 @@ impl ContractIr {
                 | ValueKind::Fragment
                 | ValueKind::Serialized
                 | ValueKind::YamlSerialized
-                | ValueKind::TemplatedYamlSerialized
                 | ValueKind::GoFormattedMap
                 | ValueKind::GoFormattedSequence => ValueKind::Serialized,
                 ValueKind::WidenedDependency => ValueKind::WidenedDependency,

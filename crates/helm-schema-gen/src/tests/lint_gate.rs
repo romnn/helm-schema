@@ -63,7 +63,6 @@ fn anchors_without_instances_do_not_build_validators() -> eyre::Result<()> {
             &[],
             &[],
             json!(true),
-            ConditionPolarity::Widen,
             &NO_DEPENDENCIES,
         )?;
         sim_assert_eq!(have: count.swap(0, Ordering::Relaxed), want: 1);
@@ -85,7 +84,6 @@ fn anchors_without_instances_do_not_build_validators() -> eyre::Result<()> {
                     &anchor,
                     &guards,
                     json!(true),
-                    ConditionPolarity::Widen,
                     &NO_DEPENDENCIES,
                 )?;
                 eyre::ensure!(document.is_some(), "an unjudged constraint was withdrawn");
@@ -106,7 +104,6 @@ fn judge(
     anchor: &[&str],
     guards: &[ConditionalGuard],
     then_schema: Value,
-    polarity: ConditionPolarity,
     dependencies: &Dependencies<'_>,
 ) -> eyre::Result<(Option<Value>, Vec<LintWithdrawal>)> {
     let known = BTreeSet::new();
@@ -114,7 +111,6 @@ fn judge(
         anchor,
         guards,
         then_schema,
-        polarity,
     };
     judge_beside(root, coalesced, constraint, dependencies, &known)
 }
@@ -123,7 +119,6 @@ struct Constraint<'a> {
     anchor: &'a [&'a str],
     guards: &'a [ConditionalGuard],
     then_schema: Value,
-    polarity: ConditionPolarity,
 }
 
 /// [`judge`] with members whose collision winners differ in the lint documents.
@@ -134,7 +129,6 @@ fn judge_beside(
         anchor,
         guards,
         then_schema,
-        polarity,
     }: Constraint<'_>,
     dependencies: &Dependencies<'_>,
     unknown: &BTreeSet<Vec<String>>,
@@ -157,7 +151,7 @@ fn judge_beside(
         &anchor,
         &values_yaml_doc,
         absence,
-        polarity,
+        ConditionPolarity::Sufficient,
     ));
     let mut gate =
         UncoalescedRootGate::new(Some(root), coalesced, &definitions).with_unknown(unknown);
@@ -169,7 +163,6 @@ fn judge_beside(
         GuardEncoding {
             values_yaml_doc: &values_yaml_doc,
             absence,
-            polarity,
         },
     );
     let document = kept.map(|then_schema| {
@@ -208,7 +201,6 @@ fn a_constraint_overlapping_an_unknown_member_is_withdrawn() -> eyre::Result<()>
                 "properties": { "true": { "type": "string" } },
                 "required": ["sibling"],
             }),
-            polarity: ConditionPolarity::Narrow,
         },
         &NO_DEPENDENCIES,
         &unknown,
@@ -243,7 +235,6 @@ fn a_floor_failure_keeps_the_checks_behind_presence() -> eyre::Result<()> {
             "required": ["p"],
             "properties": { "p": { "enum": [true, "on"] } },
         } } }),
-        ConditionPolarity::Widen,
         &NO_DEPENDENCIES,
     )?;
     let document = document.ok_or_eyre("the constraint was withdrawn")?;
@@ -287,7 +278,6 @@ fn a_root_null_the_lint_document_keeps_decides() -> eyre::Result<()> {
             },
         ],
         json!(false),
-        ConditionPolarity::Narrow,
         &NO_DEPENDENCIES,
     )?;
     let document = document.ok_or_eyre("the constraint was withdrawn")?;
@@ -339,7 +329,6 @@ fn an_override_created_table_decides_a_nested_requirement() -> eyre::Result<()> 
             "required": ["port"],
             "properties": { "port": { "type": "integer" } },
         } } } } }),
-        ConditionPolarity::Widen,
         &NO_DEPENDENCIES,
     )?;
     let document = document.ok_or_eyre("the constraint was withdrawn")?;
@@ -393,7 +382,6 @@ fn an_override_created_table_decides_an_absence_guard() -> eyre::Result<()> {
             },
         ],
         json!(false),
-        ConditionPolarity::Widen,
         &Dependencies {
             roots: &BTreeSet::from([vec!["kid".to_string()]]),
             refill: &json!({ "kid": { "grp": { "x": 1 } } }),
@@ -426,7 +414,6 @@ fn a_clause_anchored_at_its_dependency_root_needs_no_root_presence() -> eyre::Re
             path: ValuesPath::parse("kid.webhook"),
         }],
         json!(false),
-        ConditionPolarity::Narrow,
         &Dependencies {
             roots: &BTreeSet::from([vec!["kid".to_string()]]),
             refill: &coalesced,
@@ -466,7 +453,6 @@ fn an_absence_guard_on_the_deciding_path_withdraws() -> eyre::Result<()> {
             path: ValuesPath::parse("kid.grp"),
         }],
         json!(false),
-        ConditionPolarity::Narrow,
         &NO_DEPENDENCIES,
     )?;
     sim_assert_eq!(have: document, want: None);
@@ -501,7 +487,6 @@ fn a_dependency_supplied_member_decides_a_member_requirement() -> eyre::Result<(
                 { "required": ["p"], "properties": { "p": { "type": "integer" } } },
             ] },
         } } } } }),
-        ConditionPolarity::Widen,
         &NO_DEPENDENCIES,
     )?;
     let document = document.ok_or_eyre("the constraint was withdrawn")?;
@@ -550,7 +535,6 @@ fn an_override_created_member_decides_a_ranged_requirement() -> eyre::Result<()>
             path: ValuesPath::parse("kid.entries.*.enabled"),
         }],
         json!({ "required": ["p"], "properties": { "p": { "type": "integer" } } }),
-        ConditionPolarity::Widen,
         &NO_DEPENDENCIES,
     )?;
     let document = document.ok_or_eyre("the constraint was withdrawn")?;
@@ -586,7 +570,6 @@ fn a_constraint_no_lint_document_fails_is_kept() -> eyre::Result<()> {
             path: ValuesPath::parse("kid.p"),
         }],
         then_schema.clone(),
-        ConditionPolarity::Widen,
         &NO_DEPENDENCIES,
     )?;
     let document = document.ok_or_eyre("the constraint was withdrawn")?;
@@ -616,7 +599,6 @@ fn an_uncompilable_constraint_is_kept_without_relaxation() -> eyre::Result<()> {
             path: ValuesPath::parse("kid.p"),
         }],
         then_schema.clone(),
-        ConditionPolarity::Widen,
         &NO_DEPENDENCIES,
     )?;
     let document = document.ok_or_eyre("an uncompilable constraint was withdrawn")?;
@@ -642,7 +624,6 @@ fn a_projection_the_coalesced_defaults_fail_is_kept() -> eyre::Result<()> {
             path: ValuesPath::parse("kid.enabled"),
         }],
         then_schema.clone(),
-        ConditionPolarity::Widen,
         &NO_DEPENDENCIES,
     )?;
     let document = document.ok_or_eyre("a constraint failing the defaults was withdrawn")?;
@@ -676,7 +657,6 @@ fn tuple_guard_lint_projection_uses_the_emitted_draft07_dialect() -> eyre::Resul
         &[],
         &[guard],
         json!(false),
-        ConditionPolarity::Narrow,
         &NO_DEPENDENCIES,
     )?;
     let document = document.ok_or_eyre("tuple condition was withdrawn")?;
@@ -737,7 +717,6 @@ fn a_decision_has_key_keeps_the_dependency_only_member_deciding() -> eyre::Resul
         &["kid"],
         &[decision],
         json!(false),
-        ConditionPolarity::Narrow,
         &Dependencies {
             roots: &BTreeSet::from([vec!["kid".to_owned()]]),
             refill: &defaults,
@@ -895,7 +874,7 @@ fn judge_coalesced_lint(
         &anchor,
         &values_yaml_doc,
         absence,
-        ConditionPolarity::Widen,
+        ConditionPolarity::Sufficient,
     ));
     let mut gate = UncoalescedRootGate::new(Some(raw), coalesced, &definitions)
         .with_coalesced_lint_defaults(Some(coalesced_lint));
@@ -907,7 +886,6 @@ fn judge_coalesced_lint(
         GuardEncoding {
             values_yaml_doc: &values_yaml_doc,
             absence,
-            polarity: ConditionPolarity::Widen,
         },
     );
     Ok((kept, condition.into_value(), gate.into_relaxed()))

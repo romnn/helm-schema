@@ -269,10 +269,9 @@ pub(super) fn serialized_contained(
 }
 
 /// A sufficient input predicate proving that the whole serialized payload rendered by `value`
-/// stays contained (and template-action-free when `templated` is set).
+/// stays contained.
 pub(super) fn serialized_payload_contained(
     value: &FrozenValue,
-    templated: bool,
     inputs: &std::collections::BTreeMap<helm_schema_core::ValuesPath, super::InputBacking>,
     memo: &helm_schema_core::PredicateMemo,
     remaining: &mut usize,
@@ -280,10 +279,7 @@ pub(super) fn serialized_payload_contained(
     let mut query = Query::new(inputs, memo, (*remaining).min(16_384), false);
     let initial = query.remaining;
     let condition = query.payload_contained(
-        PayloadContainment::Serialized {
-            templated,
-            allow_raw: false,
-        },
+        PayloadContainment::Serialized { allow_raw: false },
         value,
         0,
     );
@@ -368,7 +364,7 @@ type DecodedContentsMemo = ahash::AHashMap<
 
 #[derive(Clone, Copy)]
 enum PayloadContainment {
-    Serialized { templated: bool, allow_raw: bool },
+    Serialized { allow_raw: bool },
     Decoded(super::relationship::Decoder),
 }
 
@@ -2623,9 +2619,9 @@ impl<'a> Query<'a> {
                 origin: _,
             }) => self.payload_contained_term(mode, text.term(), depth + 1),
             ValueNode::Leaf(_) => match mode {
-                PayloadContainment::Serialized {
-                    allow_raw: true, ..
-                } => self.scalar_check(ScalarTextCheck::Contained, frozen, depth + 1, true),
+                PayloadContainment::Serialized { allow_raw: true } => {
+                    self.scalar_check(ScalarTextCheck::Contained, frozen, depth + 1, true)
+                }
                 _ => TruthCondition::Unknown,
             },
         }
@@ -2669,23 +2665,7 @@ impl<'a> Query<'a> {
                     depth + 1,
                     &mut BTreeSet::new(),
                 );
-                let combined = match mode {
-                    PayloadContainment::Serialized {
-                        templated: true, ..
-                    } => {
-                        let opener = self.contents_with_mode(
-                            value,
-                            ContentsMode::Action {
-                                bytes_as_text: false,
-                            },
-                            depth + 1,
-                            &mut BTreeSet::new(),
-                        );
-                        self.any([contained, opener])
-                    }
-                    _ => contained,
-                };
-                self.only_false(&combined)
+                self.only_false(&contained)
             }
             TextTerm::Tpl { source, result } => {
                 let from_result = self.payload_contained(mode, result, depth + 1);
@@ -2693,10 +2673,7 @@ impl<'a> Query<'a> {
                 let source_clean = match mode {
                     PayloadContainment::Serialized { .. } => {
                         let source_payload = self.payload_contained(
-                            PayloadContainment::Serialized {
-                                templated: false,
-                                allow_raw: true,
-                            },
+                            PayloadContainment::Serialized { allow_raw: true },
                             source,
                             depth + 1,
                         );

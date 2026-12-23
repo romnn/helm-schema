@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  hostNetwork: {{ tpl .Values.flag $ | upper }}
+  containers:
+  - name: a
+    image: nginx
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: x
+data:
+  text: {{ tpl .Values.text $ | trimSuffix "." }}

@@ -18,7 +18,7 @@ use serde_yaml::Value as YamlValue;
 
 use crate::condition_encoding::{
     AbsenceDefaults, CompoundGuardId, ConditionFragmentCache, ConditionPolarity,
-    DependencyPresence, EncodedConditionPlan, EncodedConjunction, input_path_present_condition,
+    DependencyPresence, EncodedConditionPlan, SufficientCondition, input_path_present_condition,
 };
 use crate::emission_report::{LintDocument, LintOutcome, LintWithdrawal};
 use crate::lint_validators::{ConstraintValidator, LintValidators};
@@ -34,7 +34,6 @@ static KNOWN: BTreeSet<Vec<String>> = BTreeSet::new();
 pub(crate) struct GuardEncoding<'a> {
     pub(crate) values_yaml_doc: &'a YamlValue,
     pub(crate) absence: AbsenceDefaults<'a>,
-    pub(crate) polarity: ConditionPolarity,
 }
 
 struct FloorPrefixFacts {
@@ -78,7 +77,7 @@ struct FloorOverrideCache {
 /// A condition whose successful or failed compilation is shared by one fact's checks.
 enum LintCondition {
     Flat(Value),
-    Planned(EncodedConjunction),
+    Planned(SufficientCondition),
 }
 
 impl LintCondition {
@@ -415,67 +414,31 @@ impl<'a> UncoalescedRootGate<'a> {
         self.conditions.borrow_mut().reserve(schema);
     }
 
-    pub(crate) fn condition_clauses(
-        &self,
-        guards: &[ConditionalGuard],
-        ancestor: &[String],
-        values: &YamlValue,
-        absence: AbsenceDefaults<'_>,
-        polarity: ConditionPolarity,
-    ) -> Vec<SchemaNode> {
-        self.conditions
-            .borrow_mut()
-            .conjunction_clauses(guards, ancestor, values, absence, polarity)
-    }
-
-    pub(crate) fn planned_conjunction(
+    /// The condition under which every guard of `guards` holds, or `None` when one of them cannot
+    /// be stated: a claim about their execution must then be left out.
+    pub(crate) fn sufficient_condition(
         &self,
         guards: &GuardConjunction,
         ancestor: &[String],
-        values: &YamlValue,
-        absence: AbsenceDefaults<'_>,
-        polarity: ConditionPolarity,
-    ) -> EncodedConjunction {
-        self.conditions
-            .borrow_mut()
-            .planned_conjunction(guards, ancestor, values, absence, polarity)
-    }
-
-    pub(crate) fn supports_scope_guards<'guard>(
-        &self,
-        guards: impl IntoIterator<Item = &'guard ConditionalGuard>,
-    ) -> bool {
-        self.conditions.borrow().supports_scope_guards(guards)
-    }
-
-    pub(crate) fn requirements_encode_fully<'guard>(
-        &self,
-        guards: impl IntoIterator<Item = &'guard ConditionalGuard>,
-        ancestor: &[String],
         encoding: GuardEncoding<'_>,
-    ) -> bool {
+    ) -> Option<SufficientCondition> {
         let GuardEncoding {
             values_yaml_doc,
             absence,
-            polarity,
         } = encoding;
-        let mut conditions = self.conditions.borrow_mut();
-        guards.into_iter().all(|guard| {
-            conditions.requirements_encode_fully(
-                guard,
-                ancestor,
-                values_yaml_doc,
-                absence,
-                polarity,
-            )
-        })
+        self.conditions.borrow_mut().sufficient_condition(
+            guards,
+            ancestor,
+            values_yaml_doc,
+            absence,
+        )
     }
 
     pub(crate) fn allows_terminal_coalescing(&self) -> bool {
         self.conditions.borrow().allows_shared_conditions()
     }
 
-    pub(crate) fn conjunction_is_type_partition(&self, condition: &EncodedConjunction) -> bool {
+    pub(crate) fn conjunction_is_type_partition(&self, condition: &SufficientCondition) -> bool {
         let mut conditions = self.conditions.borrow_mut();
         condition.legacy_type_partition(|fragment| conditions.is_type_partition(fragment))
     }
@@ -595,7 +558,7 @@ impl<'a> UncoalescedRootGate<'a> {
         &mut self,
         ancestor_segments: &[String],
         guard_row: &GuardConjunction,
-        condition: &EncodedConjunction,
+        condition: &SufficientCondition,
         then_value: Value,
         encoding: GuardEncoding<'_>,
     ) -> Option<Value> {
@@ -1064,24 +1027,25 @@ impl<'a> UncoalescedRootGate<'a> {
         if instances.is_empty() {
             return LintProofVerdict::default();
         }
-        let condition = SchemaNode::all_of(self.condition_clauses(
-            std::slice::from_ref(guard),
+        let condition = self.conditions.borrow_mut().fragment(
+            guard,
             ancestor,
             encoding.values_yaml_doc,
             encoding.absence,
             match role {
-                ProofGuardRole::Leaf => encoding.polarity,
+                ProofGuardRole::Leaf => ConditionPolarity::Sufficient,
                 ProofGuardRole::SplitTest => ConditionPolarity::Exact,
             },
-        ))
-        .into_value();
+        );
         let projected_away = !self.guard_holds_on_floor(guard, floor);
         let definitions = self.conditions.borrow();
-        let Some(validator) = self.validators.constraint_validator(
-            &condition,
-            &Value::Bool(false),
-            &definitions.definitions,
-        ) else {
+        let Some(validator) = condition.and_then(|condition| {
+            self.validators.constraint_validator(
+                &condition.into_value(),
+                &Value::Bool(false),
+                &definitions.definitions,
+            )
+        }) else {
             return LintProofVerdict {
                 raw_uncompiled: true,
                 projection_uncompiled: !projected_away,
@@ -2135,13 +2099,11 @@ impl<'a> UncoalescedRootGate<'a> {
             held_extras.into()
         };
         let projected = LintConstraint {
-            condition: LintCondition::Planned(self.planned_conjunction(
+            condition: LintCondition::Planned(self.sufficient_condition(
                 &held_row,
                 ancestor_segments,
-                encoding.values_yaml_doc,
-                encoding.absence,
-                encoding.polarity,
-            )),
+                encoding,
+            )?),
             validator: OnceCell::new(),
         };
         let constraint = if projected.condition.matches(&constraint.condition) {

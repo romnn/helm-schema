@@ -1032,7 +1032,7 @@ fn requirement_fold_retains_portable_matches_value_and_drops_non_portable() -> e
     for dropped in [
         Guard::MatchesValue {
             path: ValuesPath::parse("text"),
-            pattern: std::sync::Arc::new(crate::ValuePattern::TemplateContained),
+            pattern: std::sync::Arc::new(crate::ValuePattern::Contained),
         },
         Guard::MatchesValue {
             path: ValuesPath::parse("text"),

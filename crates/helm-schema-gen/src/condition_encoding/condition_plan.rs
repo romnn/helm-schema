@@ -40,35 +40,19 @@ impl EncodedFragment {
 
 pub(crate) struct EncodedPrefix {
     fragments: Vec<Arc<EncodedFragment>>,
-    preceding_counts: Vec<usize>,
     byte_len: OnceLock<usize>,
 }
 
 impl EncodedPrefix {
-    pub(super) fn new(guards: Vec<Option<Arc<EncodedFragment>>>) -> Self {
-        let mut fragments = Vec::with_capacity(guards.len());
-        let mut preceding_counts = Vec::with_capacity(guards.len() + 1);
-        preceding_counts.push(0);
-        for fragment in guards {
-            fragments.extend(fragment);
-            preceding_counts.push(fragments.len());
-        }
+    pub(super) fn new(fragments: Vec<Arc<EncodedFragment>>) -> Self {
         Self {
             fragments,
-            preceding_counts,
             byte_len: OnceLock::new(),
         }
     }
 
     pub(super) fn is_single(&self) -> bool {
         self.fragments.len() == 1
-    }
-
-    pub(super) fn preceding_count(&self, index: usize) -> usize {
-        self.preceding_counts
-            .get(index)
-            .copied()
-            .unwrap_or(self.fragments.len())
     }
 
     fn byte_len(&self) -> usize {
@@ -96,14 +80,18 @@ pub(super) struct PositionedFragment {
     pub(super) fragment: Arc<EncodedFragment>,
 }
 
-/// An encoded conjunction with its original flat fragment order.
+/// A condition that implies every guard it was encoded from, in their original order.
+///
+/// [`ConditionFragmentCache::sufficient_condition`] is the only constructor, and it returns nothing
+/// when one guard cannot be stated. So whoever holds one may emit `if` it `then` any claim about
+/// the guarded execution.
 #[derive(Clone)]
-pub(crate) struct EncodedConjunction {
+pub(crate) struct SufficientCondition {
     prefix: Option<Arc<EncodedPrefix>>,
     extras: Vec<PositionedFragment>,
 }
 
-impl EncodedConjunction {
+impl SufficientCondition {
     pub(crate) fn has_shared_prefix(&self) -> bool {
         self.prefix
             .as_ref()
@@ -116,6 +104,11 @@ impl EncodedConjunction {
 
     pub(super) fn new(prefix: Option<Arc<EncodedPrefix>>, extras: Vec<PositionedFragment>) -> Self {
         Self { prefix, extras }
+    }
+
+    /// The condition of an unguarded claim.
+    fn always() -> Self {
+        Self::new(None, Vec::new())
     }
 
     fn prefix_fragments(&self) -> &[Arc<EncodedFragment>] {
@@ -163,7 +156,7 @@ impl EncodedConjunction {
         )
     }
 
-    fn flat_clauses(&self) -> Vec<SchemaNode> {
+    pub(crate) fn flat_clauses(&self) -> Vec<SchemaNode> {
         let mut clauses = Vec::with_capacity(self.len());
         clauses.extend(self.fragments().map(|fragment| fragment.schema.clone()));
         clauses
@@ -222,12 +215,12 @@ impl EncodedConjunction {
 
 #[derive(Default)]
 struct ResidualRows<'a> {
-    rows: Vec<&'a EncodedConjunction>,
+    rows: Vec<&'a SufficientCondition>,
     seen: BTreeSet<Vec<u8>>,
 }
 
 enum MaterializedDisjunct<'a> {
-    Flat(&'a EncodedConjunction),
+    Flat(&'a SufficientCondition),
     Shared {
         reference: Arc<SchemaNode>,
         residuals: Option<ResidualRows<'a>>,
@@ -235,7 +228,7 @@ enum MaterializedDisjunct<'a> {
 }
 
 impl<'a> MaterializedDisjunct<'a> {
-    fn add_residual(&mut self, row: &'a EncodedConjunction) {
+    fn add_residual(&mut self, row: &'a SufficientCondition) {
         let Self::Shared {
             reference: _,
             residuals,
@@ -267,7 +260,7 @@ impl<'a> MaterializedDisjunct<'a> {
                 drop(seen);
                 let extras = SchemaNode::any_of(
                     rows.into_iter()
-                        .map(EncodedConjunction::extras_schema)
+                        .map(SufficientCondition::extras_schema)
                         .collect(),
                 );
                 SchemaNode::all_of(vec![reference.as_ref().clone(), extras])
@@ -279,17 +272,28 @@ impl<'a> MaterializedDisjunct<'a> {
 /// The exact legacy encoded disjunction and its compact materialization plan.
 #[derive(Clone)]
 pub(crate) struct EncodedConditionPlan {
-    rows: Arc<Vec<EncodedConjunction>>,
+    rows: Arc<Vec<SufficientCondition>>,
     legacy_len: usize,
 }
 
 impl EncodedConditionPlan {
-    pub(crate) fn any_of(rows: Vec<EncodedConjunction>) -> Self {
-        let row_bytes = rows.iter().map(EncodedConjunction::legacy_len).sum();
-        let legacy_len = junction_len(ANY_OF, rows.len(), row_bytes);
+    /// Where one of `rows` holds, or `None` without any row: an empty disjunction never holds.
+    pub(crate) fn any_of(rows: Vec<SufficientCondition>) -> Option<Self> {
+        (!rows.is_empty()).then(|| {
+            let row_bytes = rows.iter().map(SufficientCondition::legacy_len).sum();
+            let legacy_len = junction_len(ANY_OF, rows.len(), row_bytes);
+            Self {
+                rows: Arc::new(rows),
+                legacy_len,
+            }
+        })
+    }
+
+    pub(crate) fn always() -> Self {
+        let row = SufficientCondition::always();
         Self {
-            rows: Arc::new(rows),
-            legacy_len,
+            legacy_len: row.legacy_len(),
+            rows: Arc::new(vec![row]),
         }
     }
 
@@ -297,7 +301,7 @@ impl EncodedConditionPlan {
         junction_chunks(
             ANY_OF,
             self.rows.len(),
-            self.rows.iter().map(EncodedConjunction::legacy_chunks),
+            self.rows.iter().map(SufficientCondition::legacy_chunks),
         )
     }
 
@@ -305,7 +309,7 @@ impl EncodedConditionPlan {
         SchemaNode::any_of(
             self.rows
                 .iter()
-                .map(EncodedConjunction::flat_schema)
+                .map(SufficientCondition::flat_schema)
                 .collect(),
         )
     }
@@ -315,13 +319,12 @@ impl EncodedConditionPlan {
         &self,
         mut fragment_is_partition: impl FnMut(&SchemaNode) -> bool,
     ) -> bool {
-        !self.rows.is_empty()
-            && self.rows.iter().all(|row| {
-                row.len() != 0
-                    && row
-                        .fragments()
-                        .all(|fragment| fragment_is_partition(&fragment.schema))
-            })
+        self.rows.iter().all(|row| {
+            row.len() != 0
+                && row
+                    .fragments()
+                    .all(|fragment| fragment_is_partition(&fragment.schema))
+        })
     }
 
     #[tracing::instrument(skip_all, fields(rows = self.rows.len(), sharing = cache.shared))]

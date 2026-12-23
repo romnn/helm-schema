@@ -31,7 +31,14 @@ struct PatternContext {
 }
 
 thread_local! {
-    static PATTERN_PREIMAGES: RefCell<BTreeMap<PatternContext, Option<String>>> = RefCell::default();
+    static PATTERN_PREIMAGES: RefCell<BTreeMap<PatternContext, Option<AsciiLanguage>>> = RefCell::default();
+}
+
+/// The ASCII sources a relation maps into a pattern's language.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum AsciiLanguage {
+    Empty,
+    Pattern(String),
 }
 
 struct SchemaBound {
@@ -154,12 +161,12 @@ impl TextPreimage {
         for (keyword, value) in object {
             let part = match keyword.as_str() {
                 "$dynamicRef" | "$recursiveRef" | "if" | "then" | "else" | "format" => None,
-                "pattern" => value.as_str().and_then(|pattern|self.pattern(pattern)).map(|pattern|json!({"pattern":pattern})),
+                "pattern" => value.as_str().and_then(|pattern| self.pattern_schema(pattern)),
                 "const" => self.finite(std::iter::once(value)),
                 "enum" => value.as_array().and_then(|values|self.finite(values.iter())),
                 "minLength" | "maxLength" => value.as_u64().and_then(|width| {
                     let pattern = if keyword == "minLength" { format!(r"^[\s\S]{{{width},}}$") } else { format!(r"^[\s\S]{{0,{width}}}$") };
-                    self.pattern(&pattern).map(|pattern|json!({"pattern":pattern}))
+                    self.pattern_schema(&pattern)
                 }),
                 "not" => {
                     // Negation reverses the error polarity and therefore requires exactness.
@@ -191,9 +198,10 @@ impl TextPreimage {
     }
 
     fn finite<'a>(&self, values: impl Iterator<Item = &'a Value>) -> Option<Value> {
-        let patterns = values.filter_map(Value::as_str).map(|text| {
-            Some(json!({"pattern": self.pattern(&format!("^{}$",crate::escape_regex_literal(text)))?}))
-        }).collect::<Option<Vec<_>>>()?;
+        let patterns = values
+            .filter_map(Value::as_str)
+            .map(|text| self.pattern_schema(&format!("^{}$", crate::escape_regex_literal(text))))
+            .collect::<Option<Vec<_>>>()?;
         Some(if patterns.is_empty() {
             Value::Bool(false)
         } else {
@@ -201,7 +209,14 @@ impl TextPreimage {
         })
     }
 
-    fn pattern(&self, pattern: &str) -> Option<String> {
+    fn pattern_schema(&self, pattern: &str) -> Option<Value> {
+        Some(match self.pattern(pattern)? {
+            AsciiLanguage::Empty => Value::Bool(false),
+            AsciiLanguage::Pattern(pattern) => json!({"pattern": pattern}),
+        })
+    }
+
+    fn pattern(&self, pattern: &str) -> Option<AsciiLanguage> {
         if pattern.len() > 16 * 1024
             || self.before.len() + self.after.len() > 4096
             || self.characters.len() > 128
@@ -232,7 +247,7 @@ impl TextPreimage {
     }
 
     #[tracing::instrument(skip_all)]
-    fn compile_pattern(&self, pattern: &str) -> Option<String> {
+    fn compile_pattern(&self, pattern: &str) -> Option<AsciiLanguage> {
         let dfa = pattern_automaton(pattern)?;
         let mut start = dfa
             .start_state_forward(&Input::new(b"").anchored(Anchored::Yes))
@@ -282,11 +297,13 @@ impl TextPreimage {
             to: 0,
             pattern: String::new(),
         });
+        let mut empty = true;
         for (index, mut state) in states.iter().copied().enumerate() {
             for byte in self.after.bytes() {
                 state = dfa.next_state(state, byte);
             }
             if dfa.is_match_state(dfa.next_eoi_state(state)) {
+                empty = false;
                 edges.push(RegularTransition {
                     from: index,
                     to: exit,
@@ -294,7 +311,10 @@ impl TextPreimage {
                 });
             }
         }
-        Some(format!(
+        if empty {
+            return Some(AsciiLanguage::Empty);
+        }
+        Some(AsciiLanguage::Pattern(format!(
             "^(?:{})$",
             RegularLanguage {
                 transitions: edges,
@@ -303,7 +323,7 @@ impl TextPreimage {
                 states: states.len()
             }
             .eliminate()?
-        ))
+        )))
     }
 }
 

@@ -4,7 +4,14 @@ use test_util::prelude::sim_assert_eq;
 
 use std::collections::BTreeSet;
 
-use super::{TextPreimage, pattern_end_states};
+use super::{AsciiLanguage, TextPreimage, pattern_end_states};
+
+fn language(relation: &TextPreimage, pattern: &str) -> eyre::Result<regress::Regex> {
+    let Some(AsciiLanguage::Pattern(pattern)) = relation.pattern(pattern) else {
+        eyre::bail!("no language for {pattern:?}");
+    };
+    Ok(regress::Regex::new(&pattern)?)
+}
 
 #[test]
 fn literal_boundaries_and_expanding_characters_compose() -> eyre::Result<()> {
@@ -13,10 +20,7 @@ fn literal_boundaries_and_expanding_characters_compose() -> eyre::Result<()> {
         after: "post".to_owned(),
         characters: [(b'x', "yz".to_owned())].into_iter().collect(),
     };
-    let pattern = relation
-        .pattern("^pre(yz){2}post$")
-        .ok_or_eyre("missing bounded language")?;
-    let pattern = regress::Regex::new(&pattern)?;
+    let pattern = language(&relation, "^pre(yz){2}post$")?;
     for (text, want) in [
         ("xx", true),
         ("x", false),
@@ -47,13 +51,31 @@ fn composition_maps_literal_affixes_once() -> eyre::Result<()> {
     };
     let relation = inner.then(&outer).ok_or_eyre("missing composed relation")?;
     sim_assert_eq!(have: relation.apply("x", 32), want: Some("[AxB]".to_owned()));
-    let pattern = relation
-        .pattern(r"^\[AxB\]$")
-        .ok_or_eyre("missing composed language")?;
-    let pattern = regress::Regex::new(&pattern)?;
+    let pattern = language(&relation, r"^\[AxB\]$")?;
     sim_assert_eq!(have: pattern.find("x").is_some(), want: true);
     sim_assert_eq!(have: pattern.find("xx").is_some(), want: false);
     Ok(())
+}
+
+/// A relation that writes no text of a pattern's language refuses every ASCII source, which is a
+/// known answer: `upper` never writes a lowercase letter.
+#[test]
+fn a_language_no_source_reaches_is_empty_rather_than_unknown() {
+    let upper = TextPreimage {
+        characters: (b'a'..=b'z')
+            .map(|byte| (byte, char::from(byte.to_ascii_uppercase()).to_string()))
+            .collect(),
+        ..TextPreimage::default()
+    };
+    sim_assert_eq!(have: upper.pattern("^ab$"), want: Some(AsciiLanguage::Empty));
+    sim_assert_eq!(
+        have: upper.schema_preimage(&serde_json::json!({"enum": ["ab"]})),
+        want: serde_json::json!({"anyOf": [
+            {"anyOf": [false]},
+            {"type": "string", "pattern": r"[^\x00-\x7f]"},
+            {"not": {"type": "string"}},
+        ]})
+    );
 }
 
 #[test]
@@ -62,10 +84,7 @@ fn suffixes_after_a_comment_keep_the_prefix_language() -> eyre::Result<()> {
         after: ":tag".to_owned(),
         ..TextPreimage::default()
     };
-    let pattern = relation
-        .pattern(r"^true[ \t]+#[\s\S]*$")
-        .ok_or_eyre("missing comment language")?;
-    let pattern = regress::Regex::new(&pattern)?;
+    let pattern = language(&relation, r"^true[ \t]+#[\s\S]*$")?;
     for (text, want) in [
         ("true #b", true),
         ("true", false),
@@ -97,10 +116,7 @@ fn unsupported_regexes_and_unicode_sources_remain_unknown() {
 #[test]
 fn pattern_preimages_preserve_dot_line_break_semantics() -> eyre::Result<()> {
     let relation = TextPreimage::default();
-    let pattern = relation
-        .pattern("^a.b$")
-        .ok_or_eyre("missing dot language")?;
-    let pattern = regress::Regex::new(&pattern)?;
+    let pattern = language(&relation, "^a.b$")?;
     for (text, want) in [
         ("axb", true),
         ("a b", true),

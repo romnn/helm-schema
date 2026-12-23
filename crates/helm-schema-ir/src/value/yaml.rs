@@ -8180,7 +8180,7 @@ impl PayloadFacts for MergedPayload<'_, '_> {
         self.every_layer(super::use_policy::flow_condition_at)
     }
     fn unchanged(&self) -> Bounds {
-        self.every_layer(|source| self.arm.unchanged_condition_at(source))
+        self.every_layer(super::use_policy::unchanged_condition_at)
     }
     fn flow_node(&self) -> bool {
         self.arm.flow_node
@@ -9457,10 +9457,7 @@ fn serialization_transfer(
         {
             if payload.capture.is_some()
                 || !payload.output_path.is_empty()
-                || !matches!(
-                    payload.kind,
-                    crate::ValueKind::YamlSerialized | crate::ValueKind::TemplatedYamlSerialized
-                )
+                || payload.kind != crate::ValueKind::YamlSerialized
             {
                 continue;
             }

@@ -78,7 +78,7 @@ impl Hasher for FastPairHasher {
 type FastPairMap<K, V> = HashMap<K, V, BuildHasherDefault<FastPairHasher>>;
 
 use crate::condition_encoding::{
-    EncodedConjunction, EncodedPrefix, HELM_TRUTHY_DEFINITION_NAME, helm_truthy_definition_schema,
+    EncodedPrefix, HELM_TRUTHY_DEFINITION_NAME, SufficientCondition, helm_truthy_definition_schema,
     value_references_helm_truthy,
 };
 use crate::resolve_policy::scalar_preimage::{
@@ -791,7 +791,7 @@ impl<'a> LintValidators<'a> {
     /// Judges the legacy condition while reusing a prefix with closed reference scope.
     pub(crate) fn planned_constraint_validator(
         &self,
-        condition: &EncodedConjunction,
+        condition: &SufficientCondition,
         then_value: &Value,
         conditions: &BTreeMap<String, Value>,
     ) -> Option<ConstraintValidator> {

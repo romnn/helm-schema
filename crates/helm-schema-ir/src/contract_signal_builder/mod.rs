@@ -333,7 +333,6 @@ fn is_coalesce_preserved_free_pattern(pattern: &helm_schema_core::ValuePattern) 
         pattern,
         helm_schema_core::ValuePattern::TemplateActionFree
             | helm_schema_core::ValuePattern::Contained
-            | helm_schema_core::ValuePattern::TemplateContained
             | helm_schema_core::ValuePattern::YamlFlowStable
     )
 }

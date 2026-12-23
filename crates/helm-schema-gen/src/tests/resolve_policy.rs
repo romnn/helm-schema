@@ -1,7 +1,8 @@
 use super::*;
 use crate::condition_encoding::HELM_TRUTHY_DEFINITION_NAME;
 use crate::resolve_policy::{
-    ConditionalSchemaAcceptanceMemo, schema_covers_strict_plain_scalar_string,
+    ConditionalSchemaAcceptanceMemo, PLAIN_SCALAR_BOOL_TOKEN_PATTERN,
+    PLAIN_SCALAR_NULL_TOKEN_PATTERN, schema_covers_strict_plain_scalar_string,
 };
 use color_eyre::eyre::{self, OptionExt as _};
 use test_util::prelude::sim_assert_eq;
@@ -231,7 +232,7 @@ fn bounded_numeric_preimage_preserves_native_one_of_exclusivity() -> eyre::Resul
             serde_json::json!({"oneOf": [
                 {"type": "integer", "minimum": 1},
                 {"anyOf": [
-                    {"type": "string", "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"},
+                    {"type": "string", "pattern": PLAIN_SCALAR_BOOL_TOKEN_PATTERN},
                     {"type": "boolean"}
                 ]}
             ]}),
@@ -257,9 +258,8 @@ fn bounded_numeric_preimage_preserves_native_one_of_exclusivity() -> eyre::Resul
             false,
             serde_json::json!({"anyOf": [
                 {"type": "integer", "minimum": 1}, {"type": "null", "minimum": 1},
-                {"type": "string", "pattern": "^&[A-Za-z0-9_-]+[ \\t]*(#.*)?$"},
-                {"type": "string", "pattern": "^(~|null|Null|NULL)([ \\t]+#.*)?$"},
-                {"type": "string", "pattern": "^[ \\t]*(#.*)?$"}
+                {"type": "string", "pattern": r"^[ \t]*&[A-Za-z0-9_-]+([ \t]+(#.*)?)?$"},
+                {"type": "string", "pattern": PLAIN_SCALAR_NULL_TOKEN_PATTERN}
             ]}),
         ),
     ] {
@@ -344,22 +344,21 @@ fn expected_plain_string_preimage() -> Value {
     serde_json::json!({"anyOf": [
         expected_mapping_preimage(),
         {"type": "string", "allOf": [
-            {"not": {"pattern": "^[!&*#{}\\[\\],|>@`%]"}},
-            {"not": {"pattern": "^[-?:]([ \\t]|$)"}},
-            {"not": {"pattern": ":[ \\t]|:$"}},
-            {"not": {"pattern": "[ \\t]#"}},
-            {"not": {"pattern": "[\\r\\n]"}},
-            {"not": {"pattern": "^(|~|null|Null|NULL)$"}},
-            {"not": {"pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"}},
-            {"not": {"pattern": r"^([0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"}},
-            {"not": {"pattern": r"^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$"}},
-            {"not": {"pattern": r"^([+-]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))$"}}
+            {"not": {"pattern": r"^[ \t]*[!&*#{}\[\],|>@`%]"}},
+            {"not": {"pattern": r"^[ \t]*[-?:]([ \t]|$)"}},
+            {"anyOf": [
+                {"not": {"pattern": r":[ \t]|:$"}},
+                {"pattern": r"^([^:]|:[^ \t])*[ \t]#"}
+            ]},
+            {"not": {"pattern": r"[\r\n]"}},
+            {"not": {"pattern": r"^[ \t]*(|~|null|Null|NULL|#.*)([ \t]+(#.*)?)?$"}},
+            {"not": {"pattern": r"^[ \t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \t]+(#.*)?)?$"}},
+            {"not": {"pattern": r"^[ \t]*([0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \t]+(#.*)?)?$"}},
+            {"not": {"pattern": r"^[ \t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\.[0_]{0,50}|(\.[0-9_]{0,50})?[eE][+-]?[0-9]{1,2})?|([+-]_*\._*[0-9][0-9_]{0,50}|\.[0-9]{1,50})[eE][+-]?[0-9]{1,2})([ \t]+(#.*)?)?$"}},
+            {"not": {"pattern": r"^[ \t]*([+-]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))([ \t]+(#.*)?)?$"}}
         ]},
-        {"type": "string", "allOf": [
-            {"pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"},
-            {"not": {"pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \\t]+#"}},
-            {"not": {"pattern": "^(null|Null|NULL)[ \\t]+#"}}
-        ]}
+        // A block scalar header without a body is the empty string.
+        {"type": "string", "pattern": r"^[ \t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \t]*(#.*)?$"}
     ]})
 }
 
@@ -417,8 +416,8 @@ fn bounded_numeric_preimage_preserves_mapping_inputs_of_string_siblings() -> eyr
         (
             serde_json::json!({"type": ["integer", "string"], "minimum": 1}),
             serde_json::json!({"anyOf": [
-                bounded_string["anyOf"][0], bounded_string["anyOf"][1], bounded_string["anyOf"][2],
-                {"type": "integer", "minimum": 1}
+                bounded_string["anyOf"][0], bounded_string["anyOf"][1],
+                {"type": "integer", "minimum": 1}, bounded_string["anyOf"][2]
             ]}),
         ),
     ] {
@@ -554,7 +553,12 @@ fn bounded_numeric_preimage_inherits_only_proven_numeric_parent_type() -> eyre::
     let actual_string = ResolvePolicy::provider_schema_for_value_use(&string_parent, &policy)
         .ok_or_eyre("string parent preimage")?;
     sim_assert_eq!(have: actual_string, want: serde_json::json!({
-        "anyOf": [string_parent, {"type": "string", "pattern": "[\\r\\n]"}]
+        "anyOf": [
+            string_parent,
+            {"type": "string", "pattern": "<no value>"},
+            {"type": "string", "pattern": "[\\r\\n]"},
+            {"type": "string", "pattern": r"^[ \t]*(!|&[A-Za-z0-9_-]+([ \t]+[^ \t#]|[?:]))"}
+        ]
     }));
     assert!(!jsonschema::validator_for(&actual_string)?.is_valid(&serde_json::json!("4")));
     // A newline may replace the parent mapping and omit this optional, impossible string leaf.
@@ -640,6 +644,44 @@ fn plain_string_comment_preimage_tracks_the_parsed_prefix() -> eyre::Result<()> 
         );
     }
 
+    Ok(())
+}
+
+/// The parser drops white space, a comment and quotes around a scalar before a demand on its
+/// spelling reads it.
+#[test]
+fn a_spelling_demand_reads_the_scalar_inside_its_text() -> eyre::Result<()> {
+    let policy = ProviderValueUsePolicy::new(
+        ValueKind::Scalar,
+        false,
+        false,
+        BTreeSet::new(),
+        None,
+        BTreeMap::new(),
+    );
+    let schema = ResolvePolicy::provider_schema_for_value_use(
+        &serde_json::json!({"type": "string", "enum": ["HTTP"]}),
+        &policy,
+    )
+    .ok_or_eyre("scalar provider preimage")?;
+    for (text, accepted) in [
+        ("HTTP", true),
+        (" HTTP ", true),
+        ("HTTP # default", true),
+        ("\"HTTP\"", true),
+        ("!!str HTTP", true),
+        ("HT<no value>TP", true),
+        ("TCP", false),
+        ("TCP # default", false),
+        ("true # default", false),
+        ("HTTP: # default", false),
+    ] {
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &serde_json::json!(text)),
+            want: accepted,
+            "{text:?}: {schema}"
+        );
+    }
     Ok(())
 }
 
@@ -769,19 +811,15 @@ fn common_plain_string_survives_all_provider_evidence_merges() {
             "anyOf": [
                 {
                     "type": "string",
-                    "allOf": [{ "not": { "pattern": "^[!&*#{}\\[\\],|>@`%]" } }]
+                    "allOf": [{ "not": { "pattern": r"^[ \t]*[!&*#{}\[\],|>@`%]" } }]
                 },
                 {
                     "type": "string",
                     "allOf": [{
                         "not": {
-                            "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"
+                            "pattern": PLAIN_SCALAR_BOOL_TOKEN_PATTERN
                         }
                     }]
-                },
-                {
-                    "type": "string",
-                    "pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"
                 },
                 { "type": "null" },
             ]
@@ -794,7 +832,8 @@ fn common_plain_string_survives_all_provider_evidence_merges() {
         type_hint_schema: SchemaNode::from_value(serde_json::json!({ "type": "string" })),
         guarded_type_hint_schema: SchemaNode::empty(),
         fallback_type_hint_schema: SchemaNode::empty(),
-    }).schema;
+    })
+    .schema;
 
     sim_assert_eq!(
         have: schema_covers_strict_plain_scalar_string(&resolved),
@@ -955,12 +994,12 @@ fn declared_scalar_default_survives_active_conjunctive_branch() {
         "allOf": [
             {
                 "not": {
-                    "pattern": "^(|~|null|Null|NULL)$"
+                    "pattern": PLAIN_SCALAR_NULL_TOKEN_PATTERN
                 }
             },
             {
                 "not": {
-                    "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"
+                    "pattern": PLAIN_SCALAR_BOOL_TOKEN_PATTERN
                 }
             }
         ],
@@ -1026,12 +1065,12 @@ fn declared_empty_default_survives_ranged_map_member_projection() {
                 "allOf": [
                     {
                         "not": {
-                            "pattern": "^(|~|null|Null|NULL)$"
+                            "pattern": PLAIN_SCALAR_NULL_TOKEN_PATTERN
                         }
                     },
                     {
                         "not": {
-                            "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"
+                            "pattern": PLAIN_SCALAR_BOOL_TOKEN_PATTERN
                         }
                     }
                 ],
@@ -1325,6 +1364,7 @@ fn composed_text_preimages_retain_provider_demands() -> eyre::Result<()> {
                 ("HTTPS", true),
                 ("a #b", false),
                 ("&anchor", false),
+                ("8080", false),
             ],
         ),
         (

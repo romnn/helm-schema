@@ -1,0 +1,5 @@
+# Helm strips `<no value>`, which leaves an empty effect.
+pods:
+  web:
+    tolerations: [{operator: Exists, effect: "<no value>"}]
+    nodeSelector: {disk: ssd}

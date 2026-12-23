@@ -183,13 +183,42 @@ impl<'a> Transfer<'a> {
                 }
                 self.result.merged = Some(Rc::clone(member));
             }
-            Preimage::TemplateSource(_) => {
-                self.result.kind = crate::ValueKind::TemplatedYamlSerialized;
-            }
+            // The relationship's condition excludes the sources that `tpl` executes.
+            Preimage::TemplateSource(_) => self.strip_nil_marker(inner),
             Preimage::Operation(edge) => self.operation(&edge.operation, inner)?,
-            Preimage::Text(text) => self.text(text.term(), capture)?,
+            Preimage::Text(text) => {
+                if let TextTerm::Capture {
+                    graph: _,
+                    strip_marker: true,
+                } = text.term()
+                {
+                    self.strip_nil_marker(inner);
+                }
+                self.text(text.term(), capture)?;
+            }
         }
         Ok(())
+    }
+
+    /// `tpl` removes Helm's nil marker from the text it returns. The destination's own pullback
+    /// covers a marker that reaches it, but an edit outside the call may respell the marker.
+    fn strip_nil_marker(&mut self, inner: &[Preimage<'a>]) {
+        if self.result.text_preimage.is_none() {
+            return;
+        }
+        let source = self.result.source.as_ref();
+        if inner_steps_preserve_string_identity(inner, source) {
+            self.result.condition = Predicate::all(vec![
+                self.result.condition.clone(),
+                Predicate::from(Guard::NotMatchesPattern {
+                    path: source.clone(),
+                    pattern: "<no value>".to_owned(),
+                }),
+            ]);
+        } else {
+            self.opaque_text();
+            self.result.kind = crate::ValueKind::Serialized;
+        }
     }
 
     fn operation(
@@ -349,15 +378,16 @@ impl<'a> Transfer<'a> {
                 // YAML decoders interpret `<<` merge keys at any depth; keep the non-flow-stable
                 // region open instead of cancelling `Decode(Yaml)` against `toYaml` / `toJson`.
                 conditions.push(self.result.flow_condition());
+            } else if json == Some(false) {
+                // Unescaped JSON keeps Helm's nil marker readable, and a `tpl` in between drops it.
+                conditions.push(self.result.unchanged_condition());
             }
             self.result.condition = Predicate::all(conditions);
         } else {
             if self.serialized {
                 return Err(lost!(pullback Serialize));
             }
-            if self.result.kind != crate::ValueKind::TemplatedYamlSerialized {
-                self.result.kind = crate::ValueKind::YamlSerialized;
-            }
+            self.result.kind = crate::ValueKind::YamlSerialized;
             self.serialized = true;
             self.result.stringified = false;
             self.result.strip_marker = !json.unwrap_or(false);
@@ -433,11 +463,12 @@ impl<'a> Transfer<'a> {
                 value: _,
                 width: _,
                 newline: _,
-            }
-            | TextTerm::Tpl {
+            } => {}
+            // `tpl` takes a string and returns one, so no container is printed here.
+            TextTerm::Tpl {
                 source: _,
                 result: _,
-            } => {}
+            } => self.result.stringified |= !self.serialized,
         }
         Ok(())
     }
@@ -504,29 +535,8 @@ impl RelationshipUse<'_> {
             }
     }
 
-    /// Where the serialization writes this payload as itself inside its block: absent, or
-    /// contained ([`ValuePattern::Contained`]; templated text also free of template actions).
     pub(crate) fn unchanged_condition(&self) -> Predicate {
-        self.unchanged_condition_at(self.source.as_ref())
-    }
-
-    /// Where this use's transforms write the input at `source` as itself inside its block: absent,
-    /// or contained ([`ValuePattern::Contained`]; templated text also free of template actions).
-    pub(crate) fn unchanged_condition_at(&self, source: &ValuesPath) -> Predicate {
-        Predicate::Or(vec![
-            Predicate::from(Guard::Absent {
-                path: source.clone(),
-            }),
-            Predicate::from(Guard::MatchesValue {
-                path: source.clone(),
-                pattern: if self.kind == crate::ValueKind::TemplatedYamlSerialized {
-                    ValuePattern::TemplateContained
-                } else {
-                    ValuePattern::Contained
-                }
-                .into(),
-            }),
-        ])
+        unchanged_condition_at(self.source.as_ref())
     }
     pub(crate) fn flow_condition(&self) -> Predicate {
         flow_condition_at(self.source.as_ref())
@@ -545,6 +555,20 @@ impl RelationshipUse<'_> {
         )
         .negated()
     }
+}
+
+/// Where a serialization writes the input at `source` as itself inside its block: absent, or
+/// contained ([`ValuePattern::Contained`]).
+pub(super) fn unchanged_condition_at(source: &ValuesPath) -> Predicate {
+    Predicate::Or(vec![
+        Predicate::from(Guard::Absent {
+            path: source.clone(),
+        }),
+        Predicate::from(Guard::MatchesValue {
+            path: source.clone(),
+            pattern: ValuePattern::Contained.into(),
+        }),
+    ])
 }
 
 /// Where every string and key of the input at `source` keeps its spelling in a YAML flow node.
@@ -702,6 +726,11 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
                 value: _,
                 width: 0,
                 newline: false,
+            }
+            // The relationship's condition excludes the sources that `tpl` executes.
+            | TextTerm::Tpl {
+                source: _,
+                result: _,
             } => true,
             TextTerm::Capture {
                 graph: _,
@@ -730,13 +759,10 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
             | TextTerm::Resolved {
                 term: _,
                 literal: _,
-            }
-            | TextTerm::Tpl {
-                source: _,
-                result: _,
             } => false,
         },
-        Preimage::TemplateSource(_) | Preimage::Merged(_) => false,
+        Preimage::TemplateSource(_) => true,
+        Preimage::Merged(_) => false,
     })
 }
 

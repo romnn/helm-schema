@@ -14,7 +14,7 @@ use crate::RootPolicy;
 use crate::condition_encoding::{AbsenceDefaults, helm_truthy_definition_schema};
 use crate::schema_tree::SchemaDocument;
 use crate::terminal_conditions::TerminalEmissions;
-use crate::uncoalesced_root::UncoalescedRootGate;
+use crate::uncoalesced_root::{GuardEncoding, UncoalescedRootGate};
 
 #[test]
 fn unrepresentable_decisions_never_turn_terminals_into_unconditional_rejections() -> eyre::Result<()>
@@ -40,6 +40,10 @@ fn unrepresentable_decisions_never_turn_terminals_into_unconditional_rejections(
         dependency_refill: &values,
         dependency_roots: &roots,
     };
+    let encoding = GuardEncoding {
+        values_yaml_doc: &values,
+        absence,
+    };
     for unsupported in [
         None,
         Some(json!({"$id":"urn:terminal-test"})),
@@ -52,7 +56,7 @@ fn unrepresentable_decisions_never_turn_terminals_into_unconditional_rejections(
         }
         let mut document = SchemaDocument::new_root_object(RootPolicy::Open);
         let mut emissions = TerminalEmissions::default();
-        append_terminal_clause(&mut emissions, &mut gate, &row, &[], &values, absence);
+        append_terminal_clause(&mut emissions, &mut gate, &row, &[], encoding);
         emissions.append(&mut document, &gate);
         let schema = document.into_value();
         let generated = gate.take_condition_definitions();
@@ -106,6 +110,10 @@ fn a_requirement_dag_shares_children_and_has_a_whole_fact_scope_barrier() -> eyr
         dependency_refill: &values,
         dependency_roots: &roots,
     };
+    let encoding = GuardEncoding {
+        values_yaml_doc: &values,
+        absence,
+    };
     let coalesced = json!({});
     let definitions = BTreeMap::new();
     for shared in [true, false] {
@@ -115,7 +123,7 @@ fn a_requirement_dag_shares_children_and_has_a_whole_fact_scope_barrier() -> eyr
         }
         let mut document = SchemaDocument::new_root_object(RootPolicy::Open);
         let mut emissions = TerminalEmissions::default();
-        append_terminal_clause(&mut emissions, &mut gate, &row, &[], &values, absence);
+        append_terminal_clause(&mut emissions, &mut gate, &row, &[], encoding);
         emissions.append(&mut document, &gate);
         let mut schema = document.into_value();
         let private = gate.take_condition_definitions();
