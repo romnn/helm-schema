@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dated
+data:
+  text: |-
+    {{- tpl (toYaml (dict "args" .Values.dated "year" (now | date "2006"))) . | nindent 4 }}

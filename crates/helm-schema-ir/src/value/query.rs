@@ -504,7 +504,62 @@ impl State {
         }
         if let Some(path) = self.untouched_consumed_child_identity(value, key) {
             self.record_value_read(&Value::input(path), super::ReadCoverage::ExactPath);
+        } else {
+            self.name_values_key(value, key);
         }
+    }
+
+    /// Names `key` as read from every chart's `.Values` that `value`, whose own contents nothing
+    /// knows, may be. A key no read names is refused as undeclared.
+    fn name_values_key(&mut self, value: &Value, key: &str) {
+        if value.identity().is_some() {
+            return;
+        }
+        let reach = super::heap::values_reach([value]);
+        let read: BTreeSet<ValuesPath> = {
+            let roots = self.heap.arena.instance_objects.borrow();
+            let inputs = self.heap.arena.input_objects.borrow();
+            roots
+                .values()
+                .filter(|root| {
+                    let map = inputs.get(*root).map(|backing| &backing.object);
+                    match &reach {
+                        // Nothing records what the value may be. Before an unknown writer runs,
+                        // only values that name the map hold it.
+                        super::Reach::Top => map
+                            .and_then(|map| self.heap.version.object(map))
+                            .is_some_and(|object| {
+                                !matches!(
+                                    object.data,
+                                    ObjectData::Map {
+                                        fields: _,
+                                        remainder: super::Remainder::Input,
+                                    }
+                                )
+                            }),
+                        super::Reach::Bounded(reach) => {
+                            reach.inputs.contains(*root)
+                                || map.is_some_and(|map| reach.objects.contains(map))
+                        }
+                    }
+                })
+                .map(|root| {
+                    let mut path = root.clone();
+                    path.push(key);
+                    path
+                })
+                .collect()
+        };
+        if read.is_empty() {
+            return;
+        }
+        let (condition, validity) = self.read_condition(|| read.clone());
+        self.record_inputs_under(
+            read,
+            super::ReadCoverage::ExactPath,
+            &condition,
+            validity.as_ref(),
+        );
     }
 
     pub(super) fn record_container_read(&mut self, value: &Value) {
@@ -1785,6 +1840,13 @@ impl State {
         }) = value.node.as_ref()
         {
             return self.values_method(value, key, target.as_ref(), enclosing);
+        }
+        if let ValueNode::Leaf(Leaf {
+            datum: Datum::Unknown(_),
+            origin: _,
+        }) = value.node.as_ref()
+        {
+            self.name_values_key(value, key);
         }
         self.field_under(value, key, enclosing)
     }
