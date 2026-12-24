@@ -1826,7 +1826,8 @@ pub struct ContractPathSchemaEvidence {
     pub is_referenced_value_path: bool,
     /// Aggregate behavioral facts observed for the path.
     pub facts: ContractValuePathFacts,
-    /// Unconditional guard facts attached to the path.
+    /// Tests of the path in the guards of rows. They tell arms apart and demand nothing, so they may
+    /// widen the path's typing and never supply it.
     pub guard_predicates: Vec<ConditionalGuard>,
     /// Kubernetes metadata field roles reached from the path.
     pub metadata_field_kinds: BTreeSet<MetadataFieldKind>,

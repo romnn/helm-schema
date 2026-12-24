@@ -237,7 +237,7 @@ struct MergedValuePathInputs {
     facts: ValuePathSchemaFacts,
     provider_schema: Value,
     values_yaml_schema: Value,
-    guard_predicate_schema: Value,
+    partial_scalar_schema: Value,
     type_hint_schema: Value,
 }
 
@@ -568,31 +568,27 @@ impl ResolvePolicy {
         } else {
             values_yaml_schema
         };
-        // The same argument defers guard-derived typing on serialized
-        // paths: a `typeIs "string"` guard partitions branches, and a
-        // serialized sibling branch proves the complement renders too, so
-        // the guard's type may only WIDEN an otherwise-typed base below —
-        // never stand alone as its typing.
-        // A guard records a domain the chart knows how to dispatch, not an
-        // escape from another consumer. When any occurrence renders
-        // unconditionally, that occurrence's contract applies to every
-        // input and the guarded alternative cannot widen it. Paths whose
-        // uses are all conditional still use the guard domain to replace a
-        // declared fallback shape in the selected arm.
-        let mut guard_predicate_schema = if facts.contract.has_unconditional_render_use {
+        // A guard records a domain the chart knows how to dispatch and demands
+        // nothing, so it may only widen a base that another channel types: the
+        // arms' consumers state what they need under their own conditions. When
+        // any occurrence renders unconditionally, that occurrence's contract
+        // applies to every input and the guarded alternative cannot widen it.
+        let guard_predicate_schema = if facts.contract.has_unconditional_render_use {
             guard_domain.discard(DropReason::UnconditionalRenderUse);
             empty_schema()
         } else {
+            guard_domain.defer_to_widening();
             guard_predicate_schema
         };
-        // A branch can inspect a value without consuming it. Its dispatch domain
-        // can widen an independent contract, even when only a descendant is consumed.
-        let deferred_guard_schema =
+        let widening_schema =
+            merge_two_schemas(guarded_type_hint_schema, guard_predicate_schema.clone());
+        // On a serialized path, or one that only descendants consume, the guard
+        // says nothing about the text that a consumer reads.
+        let guard_predicate_schema =
             if facts.contract.used_as_serialized || !facts.contract.has_non_control_use {
-                guard_domain.defer_to_widening();
-                std::mem::replace(&mut guard_predicate_schema, empty_schema())
-            } else {
                 empty_schema()
+            } else {
+                guard_predicate_schema
             };
         let preserve_explicit_null_default_by_contract =
             facts.preserve_explicit_null_default(&type_hint_schema, &guard_predicate_schema);
@@ -626,14 +622,12 @@ impl ResolvePolicy {
         if !is_empty_schema(&partial_scalar_schema) {
             rules.push(PolicyRule::PartialScalarDomain);
         }
-        let guard_predicate_schema =
-            merge_schema_list(vec![guard_predicate_schema, partial_scalar_schema]);
         let (merged, merge_base) = Self::resolve_merged_schema_for_value_path(
             MergedValuePathInputs {
                 facts,
                 provider_schema,
                 values_yaml_schema,
-                guard_predicate_schema,
+                partial_scalar_schema,
                 type_hint_schema,
             },
             preserve_empty_string_fallback,
@@ -645,7 +639,6 @@ impl ResolvePolicy {
             } else {
                 merged
             };
-        let widening_schema = merge_two_schemas(guarded_type_hint_schema, deferred_guard_schema);
         let widened = !is_empty_schema(&merged) && !is_empty_schema(&widening_schema);
         guarded_type_hints.settle_widening(widened);
         guard_domain.settle_widening(widened);
@@ -845,7 +838,7 @@ impl ResolvePolicy {
             facts,
             provider_schema,
             values_yaml_schema,
-            guard_predicate_schema,
+            partial_scalar_schema,
             type_hint_schema,
         } = input;
         let (base, merge_base) = if !is_empty_schema(&provider_schema) {
@@ -921,15 +914,10 @@ impl ResolvePolicy {
         };
 
         let base = merge_two_schemas(base, type_hint_schema);
-        // Condition guards are MAY-BE dispatch evidence (`kindIs "map" x`
-        // arms prove the chart handles maps), never a requirement: a
-        // declared default shape must not erase a structurally handled
-        // alternative, so the guard domain unions with the base instead of
-        // intersecting it.
-        let merged = if is_empty_schema(&base) || is_empty_schema(&guard_predicate_schema) {
-            merge_two_schemas(base, guard_predicate_schema)
+        let merged = if is_empty_schema(&base) || is_empty_schema(&partial_scalar_schema) {
+            merge_two_schemas(base, partial_scalar_schema)
         } else {
-            union_schema_list(vec![base, guard_predicate_schema])
+            union_schema_list(vec![base, partial_scalar_schema])
         };
         (merged, merge_base)
     }

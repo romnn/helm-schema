@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: x
+secrets:
+  {{- range .Values.hosts }}
+  - name: {{ .name }}
+    {{- if kindIs "map" $.Values.backend }}
+    namespace: {{ $.Values.backend.name }}
+    {{- else }}
+    namespace: {{ $.Values.backend }}
+    {{- end }}
+  {{- end }}
