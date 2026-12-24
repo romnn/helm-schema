@@ -4,12 +4,12 @@ use std::fs;
 use std::path::Path;
 
 use color_eyre::eyre::{self, OptionExt as _};
-use helm_schema_k8s::cache::{CACHE_LAYOUT_VERSION, LAYOUT_MARKER_FILENAME, k8s_cache_path};
 use helm_schema_test_support::helm::adjudication::{
     DefaultsComparison, KUBERNETES_RELEASE, KubernetesVerdict, OfflineKubernetesValidator,
     PinnedHelmChart,
 };
 use helm_schema_test_support::helm::invocation::HelmRunner;
+use helm_schema_test_support::helm::open_schema::write_open_schema;
 use indoc::indoc;
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
@@ -51,19 +51,7 @@ fn write_schema(cache: &Path, schema: &Value) -> eyre::Result<()> {
             "x-kubernetes-group-version-kind".into(),
             json!([{"group": "", "version": "v1", "kind": "ConfigMap"}]),
         );
-    fs::write(
-        cache.join(LAYOUT_MARKER_FILENAME),
-        CACHE_LAYOUT_VERSION.to_string(),
-    )?;
-    let path = k8s_cache_path(
-        cache,
-        helm_schema_k8s::default_source_id(),
-        KUBERNETES_RELEASE,
-        "configmap-v1.json",
-    );
-    fs::create_dir_all(path.parent().ok_or_eyre("schema has no parent")?)?;
-    fs::write(path, serde_json::to_vec(&schema)?)?;
-    Ok(())
+    write_open_schema(cache, "configmap-v1.json", &schema)
 }
 
 #[test]
@@ -403,6 +391,7 @@ fn changing_an_invalid_values_json_type_preserves_the_canonical_assertion() -> e
 fn ambiguous_unevaluated_members_block_attribution_despite_a_known_fixed_failure()
 -> eyre::Result<()> {
     // The validator groups forbidden names and invalid dynamic values into the same error kind.
+    // A pattern states the fixed member, because an object with `properties` has no others.
     for unevaluated in [json!(false), json!({"type": "string"})] {
         let root = ScratchDir::new("canonical-unevaluated-ambiguity")?;
         let cache = ScratchDir::new("canonical-unevaluated-ambiguity")?;
@@ -414,7 +403,7 @@ fn ambiguous_unevaluated_members_block_attribution_despite_a_known_fixed_failure
                 "type": "object",
                 "properties": {"data": {
                     "type": "object",
-                    "properties": {"fixed": {"type": "string"}},
+                    "patternProperties": {"^fixed$": {"type": "string"}},
                     "unevaluatedProperties": unevaluated
                 }}
             }),

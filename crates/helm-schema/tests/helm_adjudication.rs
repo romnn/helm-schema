@@ -10,7 +10,7 @@ use color_eyre::eyre::{self, OptionExt as _};
 use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
-use helm_schema_k8s::cache::{CACHE_LAYOUT_VERSION, LAYOUT_MARKER_FILENAME, k8s_cache_path};
+use helm_schema_k8s::cache::LAYOUT_MARKER_FILENAME;
 use indoc::{formatdoc, indoc};
 use serde_json::json;
 use test_util::helm_values::AcceptanceDocument;
@@ -20,6 +20,7 @@ use test_util::scratch::ScratchDir;
 use helm_schema_test_support::helm::adjudication as helm_adjudication;
 use helm_schema_test_support::helm::invocation as helm_invocation;
 use helm_schema_test_support::helm::kubernetes_version::chart_kubernetes_version;
+use helm_schema_test_support::helm::open_schema::write_open_schema;
 
 use helm_adjudication::{KubernetesVerdict, OfflineKubernetesValidator, PinnedHelmChart};
 use helm_invocation::{Outcome, stage_totals};
@@ -196,12 +197,12 @@ fn compiled_schemas_are_shared_by_bundle_content() -> eyre::Result<()> {
         ScratchDir::new("helm_adjudication")?,
         ScratchDir::new("helm_adjudication")?,
     ];
-    write_cached_schema(original.path(), "configmap-v1.json", &strict)?;
-    write_cached_schema(copy.path(), "configmap-v1.json", &strict)?;
+    write_open_schema(original.path(), "configmap-v1.json", &strict)?;
+    write_open_schema(copy.path(), "configmap-v1.json", &strict)?;
     let loose = json!({"properties": {
         "apiVersion": {"const": "v1"}, "kind": {"const": "ConfigMap"}
     }});
-    write_cached_schema(different.path(), "configmap-v1.json", &loose)?;
+    write_open_schema(different.path(), "configmap-v1.json", &loose)?;
     let original =
         OfflineKubernetesValidator::new(original.path(), helm_adjudication::KUBERNETES_RELEASE)?;
     let copy_validator =
@@ -340,7 +341,7 @@ fn defaults_violations_are_keyed_by_resource_not_position() -> eyre::Result<()> 
     );
     sim_assert_eq!(
         have: comparison.inherited_violations.iter().map(ToString::to_string).collect::<Vec<_>>(),
-        want: vec![r#"document 1: v1/ConfigMap invalid: /data/token: true is not of type "string""#.to_string()],
+        want: vec![r#"document 1: v1/ConfigMap invalid: /data/token: true is not of types "null", "string""#.to_string()],
     );
     Ok(())
 }
@@ -430,7 +431,7 @@ fn a_different_invalid_value_inherits_the_same_assertion() -> eyre::Result<()> {
     );
     sim_assert_eq!(
         have: comparison.inherited_violations.iter().map(ToString::to_string).collect::<Vec<_>>(),
-        want: vec![r#"document 0: v1/ConfigMap revalued: /data/token: 5 is not of type "string""#.to_string()],
+        want: vec![r#"document 0: v1/ConfigMap revalued: /data/token: 5 is not of types "null", "string""#.to_string()],
     );
     Ok(())
 }
@@ -508,13 +509,13 @@ fn inexact_documents_stay_uncertain() -> eyre::Result<()> {
 }
 
 fn write_configmap_schema(cache: &Path) -> eyre::Result<()> {
-    write_cached_schema(
+    write_open_schema(
         cache,
         "configmap-v1.json",
         &json!({
             "type": "object", "properties": {
                 "apiVersion": {"const": "v1"}, "kind": {"const": "ConfigMap"},
-                "data": {"type": "object", "additionalProperties": {"type": "string"}}
+                "data": {"type": "object", "additionalProperties": {"type": ["string", "null"]}}
             }
         }),
     )
@@ -823,7 +824,7 @@ fn offline_validator_distinguishes_invalid_resources_from_missing_schemas() -> e
         "apiVersion": {"const": "v1"}, "kind": {"const": "ConfigMap"},
         "metadata": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}}
     }, "required": ["apiVersion", "kind", "metadata"]});
-    write_cached_schema(cache.path(), "configmap-v1.json", &schema)?;
+    write_open_schema(cache.path(), "configmap-v1.json", &schema)?;
     let validator =
         OfflineKubernetesValidator::new(cache.path(), helm_adjudication::KUBERNETES_RELEASE)?;
     let valid = json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "valid"}});
@@ -863,7 +864,7 @@ fn offline_validator_distinguishes_invalid_resources_from_missing_schemas() -> e
 #[test]
 fn unresolved_schema_references_do_not_fetch_or_prove_validity() -> eyre::Result<()> {
     let cache = ScratchDir::new("helm_adjudication")?;
-    write_cached_schema(
+    write_open_schema(
         cache.path(),
         "configmap-v1.json",
         &json!({"properties": {"apiVersion": {"const": "v1"}, "kind": {"const": "ConfigMap"}}, "allOf": [{"$ref": "https://invalid.example.test/not-cached.json"}]}),
@@ -895,7 +896,7 @@ fn helm_yaml_decoding_preserves_boolean_keys_octal_scalars_and_unicode_boundarie
     let cache = ScratchDir::new("helm_adjudication")?;
     let expected = json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "café"}, "data": {"true": 10, "plain": true, "quoted": "on", "config": "---\nyes\n"}});
     // An exact schema makes every decoded scalar and key part of the assertion.
-    write_cached_schema(
+    write_open_schema(
         cache.path(),
         "configmap-v1.json",
         &json!({"const": expected}),
@@ -965,7 +966,7 @@ fn helm_yaml_decoder_errors_remain_uncertain() -> eyre::Result<()> {
 fn raw_document_transport_preserves_unicode_line_breaks() -> eyre::Result<()> {
     let cache = ScratchDir::new("helm_adjudication")?;
     let expected = json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "transport"}, "data": {"nel": "before\nafter\n", "ls": "before\u{2028}after\n", "ps": "before\u{2029}after\n"}});
-    write_cached_schema(
+    write_open_schema(
         cache.path(),
         "configmap-v1.json",
         &json!({"const": expected}),
@@ -994,7 +995,7 @@ fn raw_document_transport_preserves_unicode_line_breaks() -> eyre::Result<()> {
 fn kubernetes_document_framing_preserves_unicode_yaml_and_physical_boundaries() -> eyre::Result<()>
 {
     let cache = ScratchDir::new("helm_adjudication")?;
-    write_cached_schema(
+    write_open_schema(
         cache.path(),
         "configmap-v1.json",
         &json!({"properties": {
@@ -1070,7 +1071,7 @@ fn kubernetes_document_framing_preserves_unicode_yaml_and_physical_boundaries() 
 fn integers_that_helm_normalization_can_round_remain_uncertain() -> eyre::Result<()> {
     let cache = ScratchDir::new("helm_adjudication")?;
     let expected = json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "number"}, "value": 9_007_199_254_740_993_u64});
-    write_cached_schema(
+    write_open_schema(
         cache.path(),
         "configmap-v1.json",
         &json!({"const": expected}),
@@ -1118,7 +1119,7 @@ fn schema_identity_must_match_the_exact_resource_group() -> eyre::Result<()> {
         "apiVersion": {"enum": ["apps/v1"]}, "kind": {"enum": ["Deployment"]},
         "spec": {"properties": {"replicas": {"type": "integer"}}}
     }});
-    write_cached_schema(cache.path(), "deployment-apps-v1.json", &schema)?;
+    write_open_schema(cache.path(), "deployment-apps-v1.json", &schema)?;
     let validator =
         OfflineKubernetesValidator::new(cache.path(), helm_adjudication::KUBERNETES_RELEASE)?;
     // The inference provider's short filename fallback must not establish schema ownership.
@@ -1170,7 +1171,7 @@ fn schema_identity_metadata_must_be_complete_and_consistent() -> eyre::Result<()
         ),
     ] {
         let cache = ScratchDir::new("helm_adjudication")?;
-        write_cached_schema(cache.path(), "configmap-v1.json", &schema)?;
+        write_open_schema(cache.path(), "configmap-v1.json", &schema)?;
         let validator =
             OfflineKubernetesValidator::new(cache.path(), helm_adjudication::KUBERNETES_RELEASE)?;
         let verdict = validator.validate(
@@ -1266,26 +1267,6 @@ fn template_exclusions_only_apply_to_actual_chart_roots() -> eyre::Result<()> {
         String::from_utf8_lossy(&probe.rendered.stderr)
     );
     sim_assert_eq!(have: serde_yaml::from_slice::<serde_json::Value>(&probe.rendered.stdout)?, want: json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "files"}, "data": {"payload": "kept", "schema": "asset"}}));
-    Ok(())
-}
-
-fn write_cached_schema(
-    cache: &Path,
-    filename: &str,
-    schema: &serde_json::Value,
-) -> eyre::Result<()> {
-    fs::write(
-        cache.join(LAYOUT_MARKER_FILENAME),
-        CACHE_LAYOUT_VERSION.to_string(),
-    )?;
-    let path = k8s_cache_path(
-        cache,
-        helm_schema_k8s::default_source_id(),
-        "v1.29.0-standalone-strict",
-        filename,
-    );
-    fs::create_dir_all(path.parent().ok_or_eyre("schema has no parent")?)?;
-    fs::write(path, serde_json::to_vec(schema)?)?;
     Ok(())
 }
 

@@ -13,7 +13,6 @@ use flate2::read::GzDecoder;
 use flate2::{Compression, GzBuilder};
 use helm_schema::output::LoadBudget;
 use helm_schema_core::{ProviderSchemaFragment, ResourceRef, YamlPath};
-use helm_schema_json_schema_walk::schema_refs_point_inside;
 use helm_schema_k8s::{
     CrdsCatalogSchemaProvider, K8sSchemaProvider as _, K8sVersionChain,
     KubernetesJsonSchemaProvider, ProviderLookupResult, ReleaseDefinition, ReleaseSchemaSource,
@@ -2220,14 +2219,14 @@ fn compile_document_validator(
             "original schema does not prove exact identity {api_version}/{kind}"
         ));
     }
-    let schema = if schema_refs_point_inside(source.source_schema()) {
-        source.source_schema().clone()
-    } else {
+    let schema = if definitions::refers_to_release(source.source_schema()) {
         let catalog = catalog.ok_or("the bundle pins no release definitions")?;
         definitions::derive(
             definitions::catalog_definitions(catalog)?,
             source.source_schema(),
         )?
+    } else {
+        source.source_schema().clone()
     };
     ResourceSchema::compile(&schema, draft)
         .map_err(|error| format!("original resource schema did not compile: {error}"))

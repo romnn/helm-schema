@@ -11,3 +11,4 @@ pub(crate) mod definitions;
 pub mod invocation;
 pub mod kubernetes_version;
 pub mod lint;
+pub mod open_schema;

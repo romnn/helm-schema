@@ -8,10 +8,12 @@
 
 use std::collections::BTreeMap;
 
+use helm_schema_json_schema_walk::{ReferenceSiblings, visit_subschemas};
 use helm_schema_k8s::REQUIRED_DEFINITION_SUFFIX;
 use serde_json::{Map, Value, json};
 
 const DEFINITIONS_PREFIX: &str = "#/definitions/";
+const RELEASE_CATALOG: &str = "_definitions.json";
 
 /// The release catalog's definition `name`, the root of a resource, as a strict standalone schema.
 pub(crate) fn resource_schema(catalog: &Value, name: &str) -> Result<Value, String> {
@@ -168,7 +170,20 @@ impl<'a> Derivation<'a> {
 /// The definition a reference names, in its own document or in the release's `_definitions.json`.
 fn definition_name(reference: &str) -> Option<&str> {
     let (document, name) = reference.split_once(DEFINITIONS_PREFIX)?;
-    (document.is_empty() || document.ends_with("_definitions.json")).then_some(name)
+    (document.is_empty() || document.ends_with(RELEASE_CATALOG)).then_some(name)
+}
+
+/// Whether `schema` refers to its release's definitions instead of holding them itself.
+pub(crate) fn refers_to_release(schema: &Value) -> bool {
+    let mut refers = schema
+        .get("$ref")
+        .and_then(Value::as_str)
+        .and_then(|reference| reference.split_once(DEFINITIONS_PREFIX))
+        .is_some_and(|(document, _)| document.ends_with(RELEASE_CATALOG));
+    visit_subschemas(schema, ReferenceSiblings::Visit, &mut |subschema| {
+        refers = refers || refers_to_release(subschema);
+    });
+    refers
 }
 
 /// The `apiVersion` and `kind` alternatives a definition's group-version-kinds fix.

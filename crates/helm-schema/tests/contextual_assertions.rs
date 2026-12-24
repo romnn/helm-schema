@@ -5,11 +5,11 @@ use std::fs;
 use std::path::Path;
 
 use color_eyre::eyre::{self, OptionExt as _};
-use helm_schema_k8s::cache::{CACHE_LAYOUT_VERSION, LAYOUT_MARKER_FILENAME, k8s_cache_path};
 use helm_schema_test_support::helm::adjudication::{
     KUBERNETES_RELEASE, OfflineKubernetesValidator, PinnedHelmChart,
 };
 use helm_schema_test_support::helm::invocation::HelmRunner;
+use helm_schema_test_support::helm::open_schema::write_open_schema;
 use indoc::indoc;
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
@@ -39,23 +39,7 @@ fn write_schema(cache: &Path, schema: &Value) -> eyre::Result<()> {
             "x-kubernetes-group-version-kind".into(),
             json!([{"group": "", "version": "v1", "kind": "ConfigMap"}]),
         );
-    write_cached_schema(cache, "configmap-v1.json", &schema)
-}
-
-fn write_cached_schema(cache: &Path, filename: &str, schema: &Value) -> eyre::Result<()> {
-    fs::write(
-        cache.join(LAYOUT_MARKER_FILENAME),
-        CACHE_LAYOUT_VERSION.to_string(),
-    )?;
-    let path = k8s_cache_path(
-        cache,
-        helm_schema_k8s::default_source_id(),
-        KUBERNETES_RELEASE,
-        filename,
-    );
-    fs::create_dir_all(path.parent().ok_or_eyre("schema has no parent")?)?;
-    fs::write(path, serde_json::to_vec(schema)?)?;
-    Ok(())
+    write_open_schema(cache, "configmap-v1.json", &schema)
 }
 
 const DATA_TEMPLATE: &str = indoc! {r"
@@ -190,7 +174,7 @@ fn catalog_list_members_retain_legacy_decisions() -> eyre::Result<()> {
         }]
     });
     write_chart(root.path(), &json!({}), &serde_json::to_string(&document)?)?;
-    write_cached_schema(
+    write_open_schema(
         cache.path(),
         "list-v1.json",
         &json!({
@@ -303,7 +287,7 @@ fn unidentified_list_members_retain_each_missing_identity_field() -> eyre::Resul
                 {{ end }}
         "},
     )?;
-    write_cached_schema(
+    write_open_schema(
         cache.path(),
         "list-v1.json",
         &json!({
