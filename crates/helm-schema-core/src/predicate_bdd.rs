@@ -57,6 +57,7 @@ pub struct PredicateMemo {
     normalized: RefCell<AHashMap<Predicate, Predicate>>,
     simplified: RefCell<AHashMap<Predicate, Predicate>>,
     normal_forms: RefCell<AHashMap<Predicate, Predicate>>,
+    irredundant_forms: RefCell<AHashMap<Predicate, Predicate>>,
     /// Exact normal forms proved idempotent under `normalize_simplified` (no domain drops).
     idempotent_normal_forms: RefCell<AHashSet<Predicate>>,
     implications: RefCell<AHashMap<(Predicate, Predicate), bool>>,
@@ -127,7 +128,40 @@ impl PredicateMemo {
         predicate: Predicate,
         remaining: &mut usize,
     ) -> Option<Predicate> {
-        self.normalize_bounded_inner(predicate, remaining, true)
+        self.normalize_bounded_inner(predicate, remaining, true, Alternatives::Disjoint)
+    }
+
+    /// Normalizes like [`Self::normalize`], and drops the tests an alternative repeats only to
+    /// stay apart from the others.
+    ///
+    /// The alternatives may overlap, so this is not the normal form other queries share. A
+    /// predicate that exhausts the Boolean budgets comes back unchanged.
+    #[must_use]
+    pub fn normalize_irredundant(&self, predicate: Predicate) -> Predicate {
+        if normalization_leaf(&predicate) {
+            return predicate;
+        }
+        if let Some(cached) = self.irredundant_forms.borrow().get(&predicate) {
+            return cached.clone();
+        }
+        let mut remaining = MAX_BDD_WORK;
+        let shortest = self
+            .normalize_bounded_inner(
+                predicate.clone(),
+                &mut remaining,
+                true,
+                Alternatives::Irredundant,
+            )
+            .map_or_else(
+                || predicate.clone(),
+                |shortest| simplify_structure(shortest, self),
+            );
+        bounded_insert(
+            &mut self.irredundant_forms.borrow_mut(),
+            predicate,
+            shortest.clone(),
+        );
+        shortest
     }
 
     fn normalize_bounded_inner(
@@ -135,6 +169,7 @@ impl PredicateMemo {
         predicate: Predicate,
         remaining: &mut usize,
         allow_split: bool,
+        alternatives: Alternatives,
     ) -> Option<Predicate> {
         let Some(size) = predicate.node_work(*remaining) else {
             *remaining = 0;
@@ -150,7 +185,8 @@ impl PredicateMemo {
         if normalization_leaf(&predicate) {
             return Some(predicate);
         }
-        if let Some(cached) = self.normal_forms.borrow().get(&predicate).cloned() {
+        let shared = alternatives == Alternatives::Disjoint;
+        if shared && let Some(cached) = self.normal_forms.borrow().get(&predicate).cloned() {
             let Some(size) = cached.node_work(*remaining) else {
                 *remaining = 0;
                 return None;
@@ -166,7 +202,8 @@ impl PredicateMemo {
             {
                 let mut normalized = Vec::with_capacity(components.len());
                 for component in components {
-                    let part = self.normalize_bounded_inner(component, remaining, false)?;
+                    let part =
+                        self.normalize_bounded_inner(component, remaining, false, alternatives)?;
                     if part == Predicate::False {
                         return Some(Predicate::False);
                     }
@@ -176,18 +213,20 @@ impl PredicateMemo {
                 }
                 return Some(Predicate::all(normalized));
             }
-            normalize_simplified_with_work(predicate.clone(), remaining)
+            normalize_simplified_with_work(predicate.clone(), remaining, alternatives)
                 .map(|(normalized, _)| normalized)
         });
         if result.is_none() {
             tracing::debug!("widen exhausted predicate normalization");
         }
         let result = result?;
-        bounded_insert(
-            &mut self.normal_forms.borrow_mut(),
-            predicate,
-            result.clone(),
-        );
+        if shared {
+            bounded_insert(
+                &mut self.normal_forms.borrow_mut(),
+                predicate,
+                result.clone(),
+            );
+        }
         Some(result)
     }
 
@@ -2171,12 +2210,33 @@ fn normalize_simplified(predicate: Predicate) -> Predicate {
 
 fn normalize_simplified_checked(predicate: Predicate) -> (Predicate, bool) {
     let mut remaining = MAX_BDD_WORK;
-    normalize_simplified_with_work(predicate.clone(), &mut remaining).unwrap_or((predicate, false))
+    normalize_simplified_with_work(predicate.clone(), &mut remaining, Alternatives::Disjoint)
+        .unwrap_or((predicate, false))
+}
+
+/// Whether the alternatives of a normal form exclude each other, as the paths of its decision
+/// diagram do, or leave out what another alternative covers.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Alternatives {
+    Disjoint,
+    Irredundant,
+}
+
+impl Alternatives {
+    fn shorten(self, rows: Vec<Vec<u32>>, atom_count: u32) -> Vec<Vec<u32>> {
+        match self {
+            Self::Disjoint => rows,
+            Self::Irredundant => {
+                crate::guard_algebra::irredundant_ranked_u32_disjunction(rows, atom_count)
+            }
+        }
+    }
 }
 
 fn normalize_simplified_with_work(
     predicate: Predicate,
     remaining: &mut usize,
+    alternatives: Alternatives,
 ) -> Option<(Predicate, bool)> {
     if predicate.contains_approximation() {
         return Some((predicate, false));
@@ -2256,6 +2316,7 @@ fn normalize_simplified_with_work(
             has_eq_atom,
             &mut dropped_any,
         )?;
+        let minimized = alternatives.shorten(minimized, atom_count);
         let dnf_size = ranked_dnf_syntax_size(&minimized, atom_count);
         if dnf_size <= best_size {
             let dnf = materialize_ranked_dnf(&bdd, &minimized, &atom_order, atom_count)?;

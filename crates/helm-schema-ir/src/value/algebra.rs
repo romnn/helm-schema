@@ -303,6 +303,13 @@ impl Arena {
         {
             return test;
         }
+        // Every join a certificate passes composes it again, and gives up on a large one.
+        let [when_true, when_false] = if coverage == Coverage::CertifiedPartial {
+            [when_true, when_false]
+                .map(|certificate| self.predicate_memo.normalize_irredundant(certificate))
+        } else {
+            [when_true, when_false]
+        };
         let id = self.next_decision.get();
         self.next_decision.set(id + 1);
         let test = Rc::new(FrozenTest {

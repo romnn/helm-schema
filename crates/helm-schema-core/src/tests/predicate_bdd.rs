@@ -1506,6 +1506,65 @@ fn path_literal_prototypes_charge_unexportable_choices() -> eyre::Result<()> {
     Ok(())
 }
 
+fn holds(predicate: &Predicate, atoms: &[Predicate], values: usize) -> bool {
+    if let Some(index) = atoms.iter().position(|atom| atom == predicate) {
+        return values >> index & 1 == 1;
+    }
+    match predicate.kind() {
+        PredicateKind::True => true,
+        PredicateKind::Not(inner) => !holds(inner, atoms, values),
+        PredicateKind::And(parts) => parts.iter().all(|part| holds(part, atoms, values)),
+        PredicateKind::Or(parts) => parts.iter().any(|part| holds(part, atoms, values)),
+        PredicateKind::False | PredicateKind::Guard(_) | PredicateKind::Approximate { .. } => false,
+    }
+}
+
+/// Every boolean function of three independent atoms, written as the disjunction of its rows of
+/// the truth table and as the conjunction of the rows it excludes.
+#[test]
+fn normal_forms_agree_with_the_truth_table_of_every_function_of_three_atoms() {
+    let atoms = [guard(0), guard(1), guard(2)];
+    let row = |values: usize| {
+        Predicate::all(
+            atoms
+                .iter()
+                .enumerate()
+                .map(|(index, atom)| {
+                    if values >> index & 1 == 1 {
+                        atom.clone()
+                    } else {
+                        atom.clone().negated()
+                    }
+                })
+                .collect(),
+        )
+    };
+    for function in 0_usize..256 {
+        let held = |values: usize| function >> values & 1 == 1;
+        let as_rows = Predicate::Or((0..8).filter(|&values| held(values)).map(row).collect());
+        let as_exclusions = Predicate::all(
+            (0..8)
+                .rev()
+                .filter(|&values| !held(values))
+                .map(|values| row(values).negated())
+                .collect(),
+        );
+        for written in [as_rows, as_exclusions] {
+            let memo = PredicateMemo::new();
+            let normal = memo.normalize(written.clone());
+            let short = memo.normalize_irredundant(written.clone());
+            for values in 0..8 {
+                sim_assert_eq!(have: holds(&normal, &atoms, values), want: held(values));
+                sim_assert_eq!(have: holds(&short, &atoms, values), want: held(values));
+            }
+            assert!(short.syntax_size() <= normal.syntax_size());
+            sim_assert_eq!(have: memo.normalize_irredundant(short.clone()), want: short);
+            // The shared normal form is not the shortened one.
+            sim_assert_eq!(have: memo.normalize(written), want: normal);
+        }
+    }
+}
+
 #[test]
 fn domain_contradictory_false_paths_collapse_exhaustive_equality_tautology() {
     let eq_false = Predicate::from(Guard::Eq {

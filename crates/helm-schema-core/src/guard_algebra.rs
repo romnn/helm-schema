@@ -339,6 +339,81 @@ pub(crate) fn minimize_ranked_u32_disjunction(
     minimize_ranked_disjunction(keys, are_complementary, u32_rank_mask)
 }
 
+/// Minimizes a ranked disjunction to rows that repeat nothing another row already covers.
+///
+/// The rows of a decision diagram are disjoint, so each repeats the tests that led past the
+/// others: `a | (!a & b)` says no more than `a | b`. Rows may overlap afterwards; each still
+/// holds only where the disjunction does.
+pub(crate) fn irredundant_ranked_u32_disjunction(
+    keys: Vec<Vec<u32>>,
+    atom_count: u32,
+) -> Vec<Vec<u32>> {
+    let mut rows = minimize_ranked_u32_disjunction(keys, atom_count);
+    while let Some(shorter) = without_covered_literals(&rows, atom_count) {
+        rows = minimize_ranked_u32_disjunction(shorter, atom_count);
+    }
+    rows
+}
+
+/// `rows` without each literal whose complement leads into another row: dropping it adds only
+/// cases that row covers.
+///
+/// `None` when no literal can go, or when comparing the rows would cost more than a fixed number
+/// of steps per literal.
+fn without_covered_literals(rows: &[Vec<u32>], atom_count: u32) -> Option<Vec<Vec<u32>>> {
+    const MAX_STEPS_PER_LITERAL: usize = 64;
+    if rows.len() < 2 || atom_count == 0 || atom_count > 64 {
+        return None;
+    }
+    let complement = |rank: u32| (rank + atom_count) % (2 * atom_count);
+    let mut masks = Vec::with_capacity(rows.len());
+    let mut holders = [const { Vec::new() }; 128];
+    for (index, row) in rows.iter().enumerate() {
+        masks.push(u32_rank_mask(row)?);
+        for &rank in row {
+            holders.get_mut(rank as usize)?.push(index);
+        }
+    }
+    let literals = rows.iter().map(Vec::len).sum::<usize>();
+    let steps = (0..2 * atom_count)
+        .map(|rank| {
+            let held_by = |rank: u32| holders.get(rank as usize).map_or(0, Vec::len);
+            held_by(rank) * held_by(complement(rank))
+        })
+        .sum::<usize>();
+    if steps > literals.saturating_mul(MAX_STEPS_PER_LITERAL) {
+        return None;
+    }
+    let mut shortened = false;
+    for (index, row) in rows.iter().enumerate() {
+        // The last ranks are negations, the tests a diagram adds to lead past another row.
+        for &rank in row.iter().rev() {
+            let shorter = *masks.get(index)? & !(1_u128 << rank);
+            let across = shorter | 1_u128 << complement(rank);
+            let covered = holders
+                .get(complement(rank) as usize)?
+                .iter()
+                .any(|&other| {
+                    other != index && masks.get(other).is_some_and(|row| row & !across == 0)
+                });
+            if covered {
+                *masks.get_mut(index)? = shorter;
+                shortened = true;
+            }
+        }
+    }
+    shortened.then(|| {
+        masks
+            .into_iter()
+            .map(|mask| {
+                (0..2 * atom_count)
+                    .filter(|rank| mask >> rank & 1 == 1)
+                    .collect()
+            })
+            .collect()
+    })
+}
+
 #[cfg(test)]
 pub(crate) fn minimize_ranked_u32_disjunction_reference(
     keys: Vec<Vec<u32>>,

@@ -1030,6 +1030,113 @@ fn ranked_u32_mask_minimizer_matches_reference_across_random_and_boundary_cases(
     sim_assert_eq!(have: have, want: want);
 }
 
+/// Literals `0..4` test four atoms and `4..8` their complements.
+#[test]
+fn irredundant_rows_drop_the_tests_that_only_keep_them_disjoint() {
+    use crate::guard_algebra::irredundant_ranked_u32_disjunction;
+
+    // a | (!a & b) | (!a & !b & c & d)
+    let disjoint = vec![vec![0], vec![1, 4], vec![2, 3, 4, 5]];
+    sim_assert_eq!(
+        have: irredundant_ranked_u32_disjunction(disjoint, 4),
+        want: vec![vec![0], vec![1], vec![2, 3]]
+    );
+    // (a & b) | (!a & c): each row holds where the other does not.
+    let exclusive = vec![vec![0, 1], vec![2, 4]];
+    sim_assert_eq!(
+        have: irredundant_ranked_u32_disjunction(exclusive.clone(), 4),
+        want: exclusive
+    );
+}
+
+/// Every consistent row over `atoms` atoms: each atom is tested, negated or left out.
+fn every_row(atoms: u32) -> Vec<Vec<u32>> {
+    let mut rows = vec![Vec::new()];
+    for atom in 0..atoms {
+        rows = rows
+            .into_iter()
+            .flat_map(|row: Vec<u32>| {
+                [None, Some(atom), Some(atom + atoms)].map(|literal| {
+                    let mut row = row.clone();
+                    row.extend(literal);
+                    row.sort_unstable();
+                    row
+                })
+            })
+            .collect();
+    }
+    rows
+}
+
+/// Checks one disjunction in every order: the same meaning, no longer than its minimized form,
+/// one result, and nothing left for a second pass.
+fn check_irredundant(rows: &[Vec<u32>], atoms: u32) {
+    use crate::guard_algebra::{
+        irredundant_ranked_u32_disjunction, minimize_ranked_u32_disjunction,
+    };
+
+    let row_holds = |row: &[u32], values: u32| {
+        row.iter()
+            .all(|&rank| (values >> (rank % atoms) & 1 == 1) == (rank < atoms))
+    };
+    let holds = |rows: &[Vec<u32>], values: u32| rows.iter().any(|row| row_holds(row, values));
+    let have = irredundant_ranked_u32_disjunction(rows.to_vec(), atoms);
+    for values in 0..1 << atoms {
+        sim_assert_eq!(have: holds(&have, values), want: holds(rows, values));
+    }
+    let literals = |rows: &[Vec<u32>]| rows.iter().map(Vec::len).sum::<usize>();
+    assert!(literals(&have) <= literals(&minimize_ranked_u32_disjunction(rows.to_vec(), atoms)));
+    sim_assert_eq!(have: irredundant_ranked_u32_disjunction(have.clone(), atoms), want: have.clone());
+    for order in orders(rows) {
+        sim_assert_eq!(have: irredundant_ranked_u32_disjunction(order, atoms), want: have.clone());
+    }
+}
+
+/// Every order of up to three rows; the rows reversed and rotated beyond that.
+fn orders(rows: &[Vec<u32>]) -> Vec<Vec<Vec<u32>>> {
+    match rows {
+        [one, two, three] => [[one, two, three], [one, three, two], [two, one, three]]
+            .into_iter()
+            .chain([[two, three, one], [three, one, two], [three, two, one]])
+            .map(|order| order.map(Clone::clone).to_vec())
+            .collect(),
+        rows => {
+            let reversed = rows.iter().rev().cloned().collect();
+            let mut rotated = rows.to_vec();
+            rotated.rotate_left(rows.len() / 2);
+            vec![rows.to_vec(), reversed, rotated]
+        }
+    }
+}
+
+/// All 512 disjunctions over two atoms, and all with up to four rows over three atoms.
+#[test]
+fn irredundant_rows_keep_the_meaning_of_every_small_disjunction() {
+    let rows = every_row(2);
+    for chosen in 0_u32..1 << rows.len() {
+        let disjunction: Vec<_> = rows
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| chosen >> index & 1 == 1)
+            .map(|(_, row)| row.clone())
+            .collect();
+        check_irredundant(&disjunction, 2);
+    }
+    let rows = every_row(3);
+    for (first, one) in rows.iter().enumerate() {
+        check_irredundant(std::slice::from_ref(one), 3);
+        for (second, two) in rows.iter().enumerate().skip(first + 1) {
+            check_irredundant(&[one.clone(), two.clone()], 3);
+            for (third, three) in rows.iter().enumerate().skip(second + 1) {
+                check_irredundant(&[one.clone(), two.clone(), three.clone()], 3);
+                for four in rows.iter().skip(third + 1) {
+                    check_irredundant(&[one.clone(), two.clone(), three.clone(), four.clone()], 3);
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn guard_dnf_cached_hash_and_singletons_match_structural_equality() {
     use std::hash::{DefaultHasher, Hash, Hasher};
