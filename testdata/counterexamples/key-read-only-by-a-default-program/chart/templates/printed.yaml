@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: printed
+data:
+  text: |-
+    {{- tpl (toYaml .Values.printed) . | nindent 4 }}

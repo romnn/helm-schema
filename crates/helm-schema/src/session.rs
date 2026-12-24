@@ -104,7 +104,11 @@ impl PreparedSession {
         } else {
             serde_yaml::Value::Null
         };
-        let values_roots = values_roots::ValuesRoots::from_values_document(&composed_values);
+        let mut values_roots = values_roots::ValuesRoots::from_values_document(&composed_values);
+        if !opts.include_subchart_values {
+            // Helm runs a dependency's templates on its own defaults, declared here or not.
+            values_roots.set_defaults(&chart::build_composed_values_document(charts, true)?);
+        }
         let values_descriptions = chart::build_composed_values_descriptions(
             charts,
             opts.include_subchart_values,

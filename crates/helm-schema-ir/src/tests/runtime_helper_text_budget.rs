@@ -52,6 +52,7 @@ pub(in crate::value) fn run_capture(
         argument,
         &[],
         None,
+        &[],
     );
     sim_assert_eq!(have: executions.len(), want: 1);
     let Exit { state, flow } = executions.into_iter().next().ok_or_eyre("missing exit")?;

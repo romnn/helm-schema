@@ -233,33 +233,11 @@ impl Executor<'_> {
         }
 
         // Clean-path summary execution
-        let Some(mut call_frame) = state.frames.last().cloned() else {
+        let Some(summary_state) = state.detached() else {
             return self.execute_program_direct(program, state);
         };
         let entry_heap = Rc::clone(&state.heap.version);
         let root_template = root_template_watch(argument, &entry_heap, &arena);
-        // The summary is evaluated independently of its caller's choice of program.
-        Rc::make_mut(&mut call_frame).target_validity = None;
-        let summary_state = State {
-            heap: state.heap.fork(),
-            frames: vec![call_frame],
-            active: super::path::Path::default(),
-            validity: super::validity::Heads::default(),
-            output: TextBuffer::default(),
-            output_widened: false,
-            observation_count: super::output::BranchCounts::default(),
-            invocation_count: super::output::BranchCounts::default(),
-            sites: super::history::History::default(),
-            text_sites: super::history::History::default(),
-            reads: super::read_set::ReadSet::default(),
-            consumptions: super::history::History::default(),
-            calls: state.calls.clone(),
-            program: state.program,
-            namespace: Rc::clone(&state.namespace),
-            invocations: super::history::History::default(),
-            invocation_records_complete: true,
-            loops: Vec::new(),
-        };
         let scope = MemoScope::enter(root_template.as_ref().map(|(_, template)| template.ordinal));
         let summary_exits = self.execute_program_direct(program, summary_state);
         let outcome = scope.finish();
@@ -298,6 +276,35 @@ impl Executor<'_> {
 
     fn execute_program_direct(&self, program: &Rc<ParsedProgram>, state: State) -> Vec<Exit> {
         self.parsed_body(program, state)
+    }
+}
+
+impl State {
+    /// This call on its own: the same heap, program scope and frame, with no path, output or
+    /// facts of the caller, and independent of the caller's choice of program.
+    pub(super) fn detached(&self) -> Option<Self> {
+        let mut call_frame = self.frames.last().cloned()?;
+        Rc::make_mut(&mut call_frame).target_validity = None;
+        Some(Self {
+            heap: self.heap.fork(),
+            frames: vec![call_frame],
+            active: super::path::Path::default(),
+            validity: super::validity::Heads::default(),
+            output: TextBuffer::default(),
+            output_widened: false,
+            observation_count: super::output::BranchCounts::default(),
+            invocation_count: super::output::BranchCounts::default(),
+            sites: super::history::History::default(),
+            text_sites: super::history::History::default(),
+            reads: super::read_set::ReadSet::default(),
+            consumptions: super::history::History::default(),
+            calls: self.calls.clone(),
+            program: self.program,
+            namespace: Rc::clone(&self.namespace),
+            invocations: super::history::History::default(),
+            invocation_records_complete: true,
+            loops: Vec::new(),
+        })
     }
 }
 

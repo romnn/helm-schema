@@ -1527,3 +1527,14 @@ variant:value/yaml/superpose.rs:LocalRegionKind::Arm	D	superposed branch arm hol
 variant:value/yaml/superpose.rs:StructuralOutcome::Certified	D	certified superposed layout and parsed chunks ready for sealing	transient return of certify_superposed	keep		layout-s1	""
 variant:value/yaml/superpose.rs:StructuralOutcome::Pin	D	first structural decision to split in the 32-pin loop	transient return of certify_superposed	keep		layout-s1	""
 variant:value/yaml/superpose.rs:StructuralOutcome::Widen	X	loss site recording why an unpinnable superposed context widened	transient return of certify_superposed	keep		layout-s1	""
+field:value/default_reads.rs:DefaultReads.named	K	inputs each chart default program reads, by program, helpers and root	per-analysis memo of executed default programs	keep		tpl-lineage-s1	
+field:value/default_reads.rs:DefaultReads.nested	K	default programs met by the default run in progress	worklist of one default run	keep		tpl-lineage-s1	
+field:value/default_reads.rs:DefaultNames.paths	K	input names one default program read	per-analysis memo of executed default programs	keep		tpl-lineage-s1	
+field:value/default_reads.rs:DefaultCall.argument	K	context one default program runs against	ephemeral run parameter over canonical values	keep		tpl-lineage-s1	
+field:value/default_reads.rs:DefaultCall.heap	K	heap one default program runs against	ephemeral run parameter over canonical heap versions	keep		tpl-lineage-s1	
+field:value/default_reads.rs:DefaultCall.state	K	state of the call that may hold the default program	ephemeral run parameter over the canonical state	keep		tpl-lineage-s1	
+field:value/eval.rs:Executor.default_reads	K	inputs the chart default programs read	per-analysis memo of executed default programs	keep		tpl-lineage-s1	
+field:value/mod.rs:Arena.default_programs	K	chart default strings that hold a template action	per-session index of the chart defaults document	keep		tpl-lineage-s1	
+field:value/mod.rs:Arena.first_heap	V	heap that holds every chart root before any template writes	session heap version	keep		tpl-lineage-s1	
+field:value/read_only_defaults.rs:DefaultPrograms.defaults	K	composed chart defaults document	shared input document	keep		tpl-lineage-s1	
+field:value/read_only_defaults.rs:DefaultPrograms.programs	K	parsed chart default programs by text	per-session index of the chart defaults document	keep		tpl-lineage-s1	

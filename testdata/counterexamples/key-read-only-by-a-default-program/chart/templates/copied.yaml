@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: copied
+data:
+  text: |-
+    {{- $copy := dict }}
+    {{- range $key, $value := .Values.copied }}
+    {{- $_ := set $copy $key $value }}
+    {{- end }}
+    {{- tpl (toYaml $copy) . | nindent 4 }}

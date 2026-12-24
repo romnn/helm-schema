@@ -2811,6 +2811,35 @@ fn deserialize_buffer(
     }
 }
 
+/// The maps a value may be, over its choices.
+pub(super) fn map_leaves(value: &Value) -> Vec<super::ObjectId> {
+    let mut maps = Vec::new();
+    let mut seen = ahash::AHashSet::new();
+    let mut pending = vec![value];
+    while let Some(value) = pending.pop() {
+        if !seen.insert(Rc::as_ptr(&value.node)) {
+            continue;
+        }
+        match value.node.as_ref() {
+            ValueNode::Select {
+                decision: _,
+                yes,
+                no,
+            } => pending.extend([yes, no]),
+            ValueNode::Leaf(Leaf {
+                datum:
+                    Datum::Map {
+                        view: _,
+                        target: Some(target),
+                    },
+                origin: _,
+            }) => maps.push(target.clone()),
+            ValueNode::Leaf(_) => {}
+        }
+    }
+    maps
+}
+
 fn deserialize_encoded_snapshot(
     decoder: Decoder,
     function: &str,

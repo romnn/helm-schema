@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: x
+      image: x
+      ports:
+        - containerPort: {{ .Values.port }}
+      args:
+        {{- range .Values.args }}
+        - {{ tpl . $ | quote }}
+        {{- end }}

@@ -124,6 +124,11 @@ fn execute_chart_files(
     let file_catalogs = super::hosts::file_catalogs(db, &mut state);
     let root = state.read_root().cloned().unwrap_or_else(Value::unknown);
     let roots = render_roots(&mut state, &root, charts, &file_catalogs);
+    let _ = state
+        .heap
+        .arena
+        .first_heap
+        .set(Rc::clone(&state.heap.version));
     let mut seen = BTreeSet::new();
     let roster = db
         .template_sources()
@@ -747,6 +752,9 @@ fn initial_state(db: &IrAnalysisDb, render_graph: bool) -> State {
         Value::nil(),
         super::Heap::with_predicate_memo(Rc::clone(db.predicate_memo())),
     );
+    if let Some(programs) = super::read_only_defaults::DefaultPrograms::new(db) {
+        let _ = state.heap.arena.default_programs.set(programs);
+    }
     let root = state.heap.map(Remainder::Closed);
     let Some(id) = state.map_target(&root) else {
         return state;

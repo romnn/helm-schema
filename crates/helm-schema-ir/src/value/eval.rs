@@ -10,6 +10,7 @@ pub(super) struct Executor<'a> {
     pub(super) db: &'a crate::analysis_db::IrAnalysisDb,
     /// Cached observations retain the arena, so the render executor owns their cache.
     pub(super) tpl_memo: RefCell<super::tpl_memo::MemoTable>,
+    pub(super) default_reads: RefCell<super::default_reads::DefaultReads>,
 }
 
 impl<'a> Executor<'a> {
@@ -17,6 +18,7 @@ impl<'a> Executor<'a> {
         Self {
             db,
             tpl_memo: RefCell::default(),
+            default_reads: RefCell::default(),
         }
     }
 }

@@ -11,11 +11,11 @@ use crate::analysis_db::{ParsedProgram, ParsedTemplateSource};
 use crate::losses::lost;
 use helm_schema_core::{Guard, GuardValue, Predicate, Segment, ValuesPath};
 
-struct HelperBranch {
-    state: State,
-    target: HelperTarget,
+pub(super) struct HelperBranch {
+    pub(super) state: State,
+    pub(super) target: HelperTarget,
     /// The program as read before the body runs, specialized to exact bytes when available.
-    tpl_source: Option<FrozenValue>,
+    pub(super) tpl_source: Option<FrozenValue>,
 }
 
 struct CallerFrame {
@@ -25,14 +25,19 @@ struct CallerFrame {
     loops: Vec<LoopFrame>,
 }
 
-enum HelperTarget {
+pub(super) enum HelperTarget {
     Program(Rc<ParsedProgram>),
     Abort(AbortReason),
     Unknown,
 }
 
 impl HelperTarget {
-    fn call_key(&self, state: &State, function: &str, operand: Option<&Value>) -> CallKey {
+    pub(super) fn call_key(
+        &self,
+        state: &State,
+        function: &str,
+        operand: Option<&Value>,
+    ) -> CallKey {
         let caller = state.calls.last().and_then(|call| call.provenance.as_ref());
         let (program, provenance) = match self {
             Self::Program(program) => {
@@ -96,6 +101,14 @@ impl Executor<'_> {
         } else {
             Self::named_branches(arguments.first(), state, target_validity.as_ref())
         };
+        // Programs known in full; the other branches of this call need not run them again.
+        let executed: Vec<_> = branches
+            .iter()
+            .filter_map(|branch| match &branch.target {
+                HelperTarget::Program(program) if tpl_operand.is_some() => Some(Rc::clone(program)),
+                HelperTarget::Program(_) | HelperTarget::Abort(_) | HelperTarget::Unknown => None,
+            })
+            .collect();
         let mut exits = super::ExitBuffer::default();
         for branch in branches {
             let tpl_source = branch.tpl_source.clone();
@@ -105,6 +118,7 @@ impl Executor<'_> {
                 &argument,
                 &arguments,
                 target_validity.clone(),
+                &executed,
             );
             restore_caller(&function, &caller, tpl_source.as_ref(), &mut branch_exits);
             exits.extend(branch_exits);
@@ -183,7 +197,7 @@ impl Executor<'_> {
         branches
     }
 
-    fn tpl_program_branches(
+    pub(super) fn tpl_program_branches(
         source: &ParsedTemplateSource,
         state: State,
         tpl_source: &FrozenValue,
@@ -212,6 +226,7 @@ impl Executor<'_> {
         argument: &Value,
         arguments: &[Value],
         target_validity: Option<super::validity::Heads>,
+        executed: &[Rc<ParsedProgram>],
     ) -> Vec<Exit> {
         let HelperBranch {
             mut state,
@@ -275,6 +290,9 @@ impl Executor<'_> {
                 // validity chain of the scopes its context can write (ADR 0072 §2, §5). Where no
                 // satisfiable atom can be stated, fall back to widening the subchart's `.Values`
                 // or `argument`'s full reach.
+                let named = program
+                    .map(|program| self.default_program_reads(program, argument, &state, executed))
+                    .unwrap_or_default();
                 let write = program
                     .map_or(super::state::OpaqueTplWrite::WidenArgument, |program| {
                         state.write_opaque_tpl(program, argument, self.db)
@@ -297,6 +315,7 @@ impl Executor<'_> {
                 states
                     .into_iter()
                     .flat_map(|mut state| {
+                        state.reads = state.reads.union(&named);
                         let value = unknown_helper_text(influences.clone(), lost);
                         state.output.emit(state.heap.freeze(&value));
                         normal(state, value)

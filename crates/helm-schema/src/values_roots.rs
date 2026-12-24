@@ -29,13 +29,18 @@ pub(crate) struct ValuesRoots {
 }
 
 impl ValuesRoots {
+    /// Takes `doc` for the defaults Helm coalesces.
+    pub(crate) fn set_defaults(&mut self, doc: &YamlValue) {
+        let mut defaults = yaml_to_json(doc);
+        clean_default_nils(&mut defaults);
+        self.defaults_document = Some(std::sync::Arc::new(defaults));
+    }
+
     pub(crate) fn from_values_document(doc: &YamlValue) -> Self {
         let mut roots = Self::default();
 
         if let YamlValue::Mapping(mapping) = doc {
-            let mut defaults = yaml_to_json(doc);
-            clean_default_nils(&mut defaults);
-            roots.defaults_document = Some(std::sync::Arc::new(defaults));
+            roots.set_defaults(doc);
             for key in mapping.keys() {
                 let Some(key) = key.as_str() else {
                     continue;

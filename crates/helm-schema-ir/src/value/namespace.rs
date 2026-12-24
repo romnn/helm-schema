@@ -15,6 +15,9 @@ pub(super) struct NamespaceId {
 
 pub(super) struct Namespace {
     id: NamespaceId,
+    /// The namespace this one took its named templates from: a `tpl` program that defines none
+    /// adds only its own body.
+    helpers: NamespaceId,
     definitions: BTreeMap<String, Vec<Definition>>,
     /// Priority-ordered definitions with adjacent identical-body entries coalesced.
     resolved: BTreeMap<String, Vec<Definition>>,
@@ -137,6 +140,11 @@ impl Namespace {
         self.id
     }
 
+    /// The same for every namespace that resolves the same named templates.
+    pub(super) fn helpers(&self) -> NamespaceId {
+        self.helpers
+    }
+
     pub(super) fn unknown(arena: &Arena) -> Rc<Self> {
         Self::from_sources(Vec::new(), DefinitionInventory::Unknown, arena).namespace
     }
@@ -163,8 +171,10 @@ impl Namespace {
         }
         let mut sources: Vec<_> = by_name.into_values().collect();
         sources.sort_by(|left, right| helm_template_order(&left.name, &right.name));
+        let id = arena.namespace_id();
         let mut namespace = Self {
-            id: arena.namespace_id(),
+            id,
+            helpers: id,
             definitions: BTreeMap::new(),
             resolved: BTreeMap::new(),
             inventory,
@@ -202,8 +212,12 @@ impl Namespace {
         if let Some(cached) = arena.namespace_overlays.borrow().get(&key) {
             return cached.clone();
         }
+        let id = arena.namespace_id();
+        let adds_none =
+            source.declarations.is_empty() && source.inventory == DefinitionInventory::Complete;
         let mut namespace = Self {
-            id: arena.namespace_id(),
+            id,
+            helpers: if adds_none { self.helpers } else { id },
             definitions: self.definitions.clone(),
             resolved: self.resolved.clone(),
             inventory: self.inventory,

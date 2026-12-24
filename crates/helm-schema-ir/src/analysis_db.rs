@@ -578,8 +578,8 @@ impl IrAnalysisDb {
         condition
     }
 
-    pub(crate) fn chart_defaults(&self) -> Option<&serde_json::Value> {
-        self.chart_defaults.as_deref()
+    pub(crate) fn chart_defaults(&self) -> Option<&std::sync::Arc<serde_json::Value>> {
+        self.chart_defaults.as_ref()
     }
 
     pub(crate) fn static_root_strings(&self) -> &BTreeMap<Vec<String>, String> {
@@ -610,7 +610,7 @@ impl IrAnalysisDb {
         path: &helm_schema_core::ValuesPath,
     ) -> Option<std::borrow::Cow<'_, serde_json::Value>> {
         if let Some(defaults) = self.chart_defaults() {
-            let mut value = defaults;
+            let mut value = &**defaults;
             for segment in path.segments() {
                 value = value.as_object()?.get(segment.literal()?)?;
             }

@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ranged
+data:
+  text: |-
+    {{- range .Values.ranged }}
+    {{ tpl . $ }}
+    {{- end }}

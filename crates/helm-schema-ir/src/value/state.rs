@@ -208,6 +208,11 @@ impl State {
         self.read_local("$")
     }
 
+    /// The context the running file was rendered with.
+    pub(super) fn executing_root(&self) -> Option<&Value> {
+        self.frames.first()?.bindings.get("$")
+    }
+
     pub(super) fn dot(&self) -> Option<&Value> {
         for frame in self.frames.iter().rev() {
             if let Some(dot) = &frame.dot {
@@ -561,7 +566,7 @@ impl State {
             &record_scopes,
             atom,
             write_scope,
-            db.chart_defaults(),
+            db.chart_defaults().map(std::sync::Arc::as_ref),
         ) {
             super::validity::AppendValidity::Appended(next) => {
                 self.validity = next;

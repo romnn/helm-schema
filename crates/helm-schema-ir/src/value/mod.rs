@@ -2,6 +2,7 @@ mod algebra;
 mod consumption;
 mod control;
 mod decode_yaml;
+mod default_reads;
 pub(crate) use consumption::{
     Consumption, ConsumptionDomain, ConsumptionKey, FrozenConsumption, GuardImports, GuardWalk,
     RequirementGuardInterner, RequirementIdentities, RequirementOrderKey,
@@ -35,6 +36,7 @@ pub(crate) mod output;
 pub(crate) mod path;
 mod query;
 mod quoted;
+mod read_only_defaults;
 mod read_set;
 pub(crate) mod relationship;
 pub(crate) mod scalar_value;
@@ -489,6 +491,8 @@ struct Arena {
     exact_decisions: RefCell<AHashMap<guard::ExactDecisionKey, std::rc::Weak<FrozenTest>>>,
     exact_decisions_limit: Cell<usize>,
     empty_snapshot: std::cell::OnceCell<Rc<HeapVersion>>,
+    /// The heap no template has written yet, which holds every chart's own root.
+    first_heap: std::cell::OnceCell<Rc<HeapVersion>>,
     input_queries: RefCell<input_cache::InputCache>,
     input_unions: RefCell<heap::InputUnions>,
     next_object: Cell<u64>,
@@ -517,6 +521,8 @@ struct Arena {
     /// The fold scope of the requirements the executing chart instance records: each
     /// instance's failures prove a rejection on their own, so instances fold apart.
     requirement_identity: RefCell<consumption::RequirementScope>,
+    /// The chart defaults that are programs, once the render's templates are known.
+    default_programs: std::cell::OnceCell<read_only_defaults::DefaultPrograms>,
     /// Whether any object has a layered remainder; reads skip derivation until one does.
     layered: Cell<bool>,
     /// Whether any input-backed object has been widened or given an unknown remainder.

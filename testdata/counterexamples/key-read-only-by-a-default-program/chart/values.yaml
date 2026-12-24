@@ -1,0 +1,12 @@
+account:
+  create: true
+printed:
+  - run
+  - "{{ .Values.printedKey }}"
+ranged:
+  - run
+  - "{{ .Values.rangedKey }}"
+copied:
+  args:
+    - run
+    - '{{ include "command" . }}'
