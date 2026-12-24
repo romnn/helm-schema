@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers: [{name: a, image: b}]
+{{- if .Values.withVolumes }}
+  volumes:
+{{ toYaml .Values.volumes | nindent 4 }}
+{{- end }}

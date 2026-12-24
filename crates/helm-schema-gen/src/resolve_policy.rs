@@ -1243,7 +1243,6 @@ fn conditional_target_schema_inner(
                 |default_value| {
                     default_compatible_branch_schema(
                         &branch_schema,
-                        values_yaml_schema,
                         default_value,
                         overlay.evidence.facts.is_nullable,
                     )
@@ -1279,25 +1278,30 @@ fn conditional_target_schema_inner(
     }
 
     // A row that depends on nothing but its own value holds for the shipped default like an
-    // unconditional one; only a foreign condition can make the default another branch's concern.
+    // unconditional one.
     let depends_on_own_value = overlay
         .guards
         .iter()
         .all(|guard| tests_only_path(guard, target_value_path));
-    if !depends_on_own_value && rejects_declared_default(&branch_schema) {
-        declared_default
-            .as_ref()
-            .map_or(resolved_fallback.clone(), |default_value| {
-                open_objects_rejecting_declared_members(resolved_fallback, default_value)
-            })
-    } else {
-        branch_schema
+    if depends_on_own_value || !rejects_declared_default(&branch_schema) {
+        return branch_schema;
     }
+    match declared_default {
+        Some(default_value) => accept_exact_default(branch_schema, default_value),
+        None => branch_schema,
+    }
+}
+
+/// The chart ships its default, so that one value stays accepted. It says nothing about others.
+fn accept_exact_default(branch_schema: Value, default_value: Value) -> Value {
+    union_schema_list(vec![
+        branch_schema,
+        SchemaNode::const_value(default_value).into_value(),
+    ])
 }
 
 fn default_compatible_branch_schema(
     branch_schema: &Value,
-    values_yaml_schema: &Value,
     default_value: &Value,
     nullable: bool,
 ) -> Value {
@@ -1306,21 +1310,7 @@ fn default_compatible_branch_schema(
     if default_value.is_null() && nullable {
         return union_schema_list(vec![branch_schema.clone(), type_schema("null")]);
     }
-    let declared_type = if default_value.is_object() {
-        Some("object")
-    } else if default_value.is_array() {
-        Some("array")
-    } else {
-        None
-    };
-    if declared_type.is_some_and(|schema_type| !schema_allows_type(branch_schema, schema_type)) {
-        union_schema_list(vec![
-            branch_schema.clone(),
-            open_objects_rejecting_declared_members(values_yaml_schema.clone(), default_value),
-        ])
-    } else {
-        open_objects_rejecting_declared_members(branch_schema.clone(), default_value)
-    }
+    open_objects_rejecting_declared_members(branch_schema.clone(), default_value)
 }
 
 fn self_guards_exclude_declared_default(
