@@ -8,9 +8,10 @@ use test_util::prelude::sim_assert_eq;
 use super::read_as_api_server;
 
 /// A place admits null unless it is a property its object requires, which holds through a
-/// reference too: the required one names a copy of the definition that refuses null.
+/// reference too: the required one names a copy of the definition that refuses null. A type that
+/// declares its fields has no others, unless it says that it keeps them.
 #[test]
-fn every_place_but_a_required_property_admits_null() {
+fn a_document_reads_as_the_api_server_reads_an_object() {
     let published = json!({"definitions": {
         "Container": {
             "type": "object",
@@ -26,12 +27,19 @@ fn every_place_but_a_required_property_admits_null() {
                 "raw": {"type": "null"},
             },
         },
+        "Extension": {"type": "object"},
+        "Preserving": {
+            "type": "object",
+            "properties": {},
+            "x-kubernetes-preserve-unknown-fields": true,
+        },
         "Probe": {"type": "object", "properties": {"path": {"type": "string"}}},
     }});
     let probe = |declared: Value| {
         json!({
             "type": declared,
             "properties": {"path": {"type": ["string", "null"]}},
+            "additionalProperties": false,
         })
     };
     let read = read_as_api_server(published);
@@ -52,6 +60,13 @@ fn every_place_but_a_required_property_admits_null() {
                 "startup": {"$ref": "#/definitions/Probe"},
                 "raw": {"type": "null"},
             },
+            "additionalProperties": false,
+        },
+        "Extension": {"type": ["object", "null"]},
+        "Preserving": {
+            "type": ["object", "null"],
+            "properties": {},
+            "x-kubernetes-preserve-unknown-fields": true,
         },
         "Probe": probe(json!(["object", "null"])),
         "Probe@required": probe(json!("object")),
@@ -79,7 +94,7 @@ fn bundled_documents() -> eyre::Result<Vec<(PathBuf, Value)>> {
     Ok(documents)
 }
 
-/// The standalone-strict flavour spells the rule out itself, and reading any document again
+/// The standalone-strict flavour spells both rules out itself, and reading any document again
 /// changes nothing, so a document means the same however often and in whichever flavour it is read.
 #[test]
 fn the_reading_is_idempotent_and_leaves_the_standalone_strict_flavour_alone() -> eyre::Result<()> {

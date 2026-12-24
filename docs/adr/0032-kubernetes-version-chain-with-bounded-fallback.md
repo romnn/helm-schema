@@ -24,12 +24,20 @@ non-primary answer emits `ResolvedFromFallbackVersion`.
 
 A version names a Kubernetes release. Which upstream flavour holds the
 documents never changes a verdict: `v1.35.0`, `v1.35.0-standalone` and
-`v1.35.0-standalone-strict` declare the same fields, and only the standalone
-ones say everywhere that a place admits null. The API server reads null as the
-empty value of the place's type, which leaves a field unset. The provider
-therefore reads every Kubernetes document by one rule before anything else sees
-it: a place admits null unless it is a property its object requires. The rule
-leaves a standalone document as it is.
+`v1.35.0-standalone-strict` declare the same fields, and differ in how far they
+spell out two rules of the API server. The provider therefore reads every
+Kubernetes document by both rules before anything else sees it:
+
+- null is the empty value of a place's type and leaves a field unset, so a place
+  admits null unless it is a property its object requires;
+- strict field validation, which `helm install` and `helm upgrade` ask for,
+  refuses a field the type does not declare, so an object that declares
+  properties has no others. Types without declared properties (`RawExtension`,
+  `FieldsV1`, `JSON`), maps, and `x-kubernetes-preserve-unknown-fields` stay
+  open.
+
+The rules leave a `-standalone-strict` document as it is, so the CLI's default
+and the corpus's release mean the same thing.
 
 ## Consequences
 
@@ -42,7 +50,7 @@ leaves a standalone document as it is.
   mutually exclusive with `--strict-k8s-version`.
 - Cache files keep upstream's bytes under the version directory the user named,
   so offline runs, plain-only mirrors and `--strict-k8s-version` behave as
-  before. The rule has no switch, so no cache key names it.
+  before. The rules have no switch, so no cache key names them.
 - Reading `-standalone-strict` first instead was rejected: it drops the
   self-referencing `CustomResourceDefinition`, answers differently on a warm
   plain cache, and inlines the definitions whose names the output shows.
@@ -50,6 +58,8 @@ leaves a standalone document as it is.
   a place for an int-or-string or a quantity refuses null, because null matches
   both or neither alternative of the `oneOf` that upstream writes there. The
   server accepts it (open question F37/F39).
+- A misspelled field below a Kubernetes object is refused at every version. Before
+  2026-12-24 the default version accepted it.
 - Two differences between the flavours remain: only the standalone ones fix the
   `apiVersion` of a StatefulSet's `volumeClaimTemplates` and of list items, and
   only the others publish the CustomResourceDefinition kinds.

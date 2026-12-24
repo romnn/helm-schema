@@ -19,6 +19,8 @@ helm-schema ./mychart --k8s-version v1.34.0
 
 A null, or an empty string printed without quotes, leaves an optional field unset. The schema accepts both there, as Kubernetes does. Two kinds of field are an exception: a quantity such as `resources.limits.cpu`, and a field that takes a number or a name such as `targetPort`. The schema still rejects a null there, although Kubernetes accepts it.
 
+A field the Kubernetes type does not declare, such as `runAsUsr` in a security context, is rejected: `helm install` asks the API server for strict field validation, which refuses it.
+
 The flag is **repeatable** and order matters: the first value is the primary version, and any further values are explicit fallbacks consulted in order when the primary doesn't hold a resource.
 
 ```bash

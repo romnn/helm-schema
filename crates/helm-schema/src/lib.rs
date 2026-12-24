@@ -56,7 +56,7 @@ pub mod output {
 
 /// Kubernetes and CRD provider configuration types.
 pub mod provider {
-    pub use crate::provider_builder::ProviderOptions;
+    pub use crate::provider_builder::{DEFAULT_KUBERNETES_VERSION, ProviderOptions};
     pub use helm_schema_k8s::{K8sVersionChain, LocalSchemaUniverse};
 }
 

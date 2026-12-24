@@ -543,6 +543,8 @@ fn assert_dependency_render_verdicts(validator: &jsonschema::Validator) {
             false,
         ),
     ]
+    // Red: the schema accepts any text with a line break at `enableServiceLinks`, so also the three
+    // that Helm or Kubernetes rejects here. It does not judge the lines such a text adds.
     .map(|(value, accepted)| {
         let instance = serde_json::json!({
             "global": {},

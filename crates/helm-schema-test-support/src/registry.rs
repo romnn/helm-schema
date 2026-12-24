@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use color_eyre::eyre;
 use helm_schema::generation::{AuthoringPolicy, DeclaredTypes, RootPolicy, SchemaProfile};
 use helm_schema::output::ReferencePolicy;
+use helm_schema::provider::DEFAULT_KUBERNETES_VERSION;
 use indoc::indoc;
 use serde_json::{Value, json};
 
@@ -1392,9 +1393,9 @@ impl ArtifactId {
             ArtifactId::Chart(chart) => {
                 let name = chart.relative_path();
                 let mut recipe = ChartRecipe::corpus(name, SchemaProfile::Full);
-                // Strict non-nullable provider facts keep the partial-umbrella regression visible.
+                // One umbrella chart is generated at the release a user gets by default.
                 if chart == ChartId::Daskhub {
-                    recipe.k8s_version = "v1.35.0";
+                    recipe.k8s_version = DEFAULT_KUBERNETES_VERSION;
                 }
                 ArtifactSpec {
                     id: self,

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use clap::Args;
+use helm_schema::provider::DEFAULT_KUBERNETES_VERSION;
 
 /// `--k8s-version-fallback` accepts either `auto` or a window size `<n>`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,7 +33,7 @@ pub struct K8sArgs {
     /// Kubernetes minor version directory(s) to consult, in
     /// user-supplied priority order. The first value is the primary;
     /// any further values are explicit fallbacks.
-    #[arg(long = "k8s-version", default_values_t = vec![String::from("v1.35.0")])]
+    #[arg(long = "k8s-version", default_values_t = vec![DEFAULT_KUBERNETES_VERSION.to_string()])]
     pub k8s_version: Vec<String>,
 
     /// Auto-extend the (single explicit) `--k8s-version` with older

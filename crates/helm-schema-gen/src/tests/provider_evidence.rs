@@ -1126,63 +1126,38 @@ fn values_selected_kind_partitions_provider_contracts() {
     "};
     let signals = parse_ir(src).finalize().into_schema_signals();
     let schema = schema_for_values_yaml(signals, Some(values_yaml));
-    let stateful_only = serde_json::json!({
-        "rollingUpdate": { "partition": "not-an-integer" }
-    });
-    let deployment_only = serde_json::json!({
-        "rollingUpdate": { "maxSurge": false }
-    });
-
-    assert!(
-        !schema_accepts_instance(
-            &schema,
-            &serde_json::json!({
-                "workloadKind": "Deployment",
-                "updateStrategy": deployment_only.clone()
-            })
+    for (kind, rolling_update, want) in [
+        ("Deployment", serde_json::json!({ "maxSurge": 1 }), true),
+        (
+            "Deployment",
+            serde_json::json!({ "maxSurge": false }),
+            false,
         ),
-        "DeploymentStrategy types rollingUpdate.maxSurge as a string or integer: {schema}"
-    );
-    assert!(
-        schema_accepts_instance(
-            &schema,
-            &serde_json::json!({
-                "workloadKind": "StatefulSet",
-                "updateStrategy": deployment_only
-            })
+        ("Deployment", serde_json::json!({ "partition": 1 }), false),
+        ("StatefulSet", serde_json::json!({ "partition": 1 }), true),
+        (
+            "StatefulSet",
+            serde_json::json!({ "partition": "x" }),
+            false,
         ),
-        "StatefulSetStrategy leaves Deployment-only rollingUpdate fields open: {schema}"
-    );
-    assert!(
-        !schema_accepts_instance(
-            &schema,
-            &serde_json::json!({
-                "workloadKind": "StatefulSet",
-                "updateStrategy": stateful_only.clone()
-            })
+        ("StatefulSet", serde_json::json!({ "maxSurge": 1 }), false),
+        // An unknown kind remains an explicit unconstrained complement.
+        (
+            "CustomWorkload",
+            serde_json::json!({ "partition": "x" }),
+            true,
         ),
-        "StatefulSetStrategy types rollingUpdate.partition as an integer: {schema}"
-    );
-    assert!(
-        schema_accepts_instance(
-            &schema,
-            &serde_json::json!({
-                "workloadKind": "Deployment",
-                "updateStrategy": stateful_only.clone()
-            })
-        ),
-        "DeploymentStrategy leaves StatefulSet-only rollingUpdate fields open: {schema}"
-    );
-    assert!(
-        schema_accepts_instance(
-            &schema,
-            &serde_json::json!({
-                "workloadKind": "CustomWorkload",
-                "updateStrategy": stateful_only
-            })
-        ),
-        "an unknown kind remains an explicit unconstrained complement: {schema}"
-    );
+    ] {
+        let instance = serde_json::json!({
+            "workloadKind": kind,
+            "updateStrategy": { "rollingUpdate": rolling_update },
+        });
+        assert!(
+            schema_accepts_instance(&schema, &instance) == want,
+            "each kind's own strategy types its fields: \
+             instance={instance}; want={want}; schema={schema}"
+        );
+    }
 }
 
 #[test]

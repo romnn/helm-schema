@@ -13,7 +13,7 @@ use super::{
 /// `podSecurityContext` into a Deployment's pod security context. A legacy
 /// member is typed exactly where the preferred object does not supply it,
 /// the preferred layer keeps its whole payload typing under its own
-/// truthiness, and custom legacy keys stay open.
+/// truthiness, and a legacy key the pod security context lacks is refused.
 #[test]
 fn shadowed_merge_layer_binds_members_only_where_unshadowed() {
     let src = indoc! {r"
@@ -80,10 +80,10 @@ fn shadowed_merge_layer_binds_members_only_where_unshadowed() {
             serde_json::json!({ "podSecurityContext": { "runAsUser": 1000 } }),
             true,
         ),
-        // Keys outside the provider payload stay open.
+        // A pod's security context has no such field, and strict field validation refuses it.
         (
             serde_json::json!({ "securityContext": { "customExtra": "x" } }),
-            true,
+            false,
         ),
         (serde_json::json!({}), true),
     ] {

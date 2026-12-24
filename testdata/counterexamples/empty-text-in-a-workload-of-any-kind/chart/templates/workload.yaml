@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+{{- if eq .Values.kind "deployment" }}
+kind: Deployment
+{{- else if eq .Values.kind "daemonset" }}
+kind: DaemonSet
+{{- else }}
+kind: StatefulSet
+{{- end }}
+metadata:
+  name: {{ .Values.name }}
+spec:
+  selector:
+    matchLabels:
+      app: x
+{{- if eq .Values.kind "statefulset" }}
+  serviceName: x
+{{- end }}
+  template:
+    metadata:
+      labels:
+        app: x
+    spec:
+      priorityClassName: {{ .Values.priorityClassName }}
+      containers:
+        - name: a
+          image: nginx

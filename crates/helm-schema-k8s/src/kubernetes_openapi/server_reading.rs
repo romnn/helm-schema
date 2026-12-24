@@ -1,10 +1,14 @@
 //! Reads a published Kubernetes schema the way the API server reads an object.
 //!
 //! Upstream publishes every release in several flavours. They declare the same fields and differ
-//! in how far they spell out what null means. The server reads it as the empty value of the
-//! place's type, which leaves a field unset, so every place but a required property admits it.
-//! Reading every document by this rule makes a version name a Kubernetes release, whichever
-//! flavour's directory holds the document.
+//! in how far they spell out two rules of the server:
+//!
+//! - null is the empty value of a place's type and leaves a field unset, so every place but a
+//!   required property admits it;
+//! - strict field validation, which Helm asks for, refuses a field its type does not declare.
+//!
+//! Only `-standalone-strict` spells out both. Reading every document by them makes a version
+//! name a Kubernetes release, whichever flavour's directory holds the document.
 //!
 //! In one point the documents stay stricter than the server, as every flavour is: a place for an
 //! int-or-string or a quantity refuses null, although the server accepts it.
@@ -20,8 +24,8 @@ const DEFINITIONS_PREFIX: &str = "#/definitions/";
 /// A definition admits null, because most places that refer to it do; the copy does not.
 pub const REQUIRED_DEFINITION_SUFFIX: &str = "@required";
 
-/// `document`, a resource schema or a release's `_definitions.json`, with the null rule spelled
-/// out. A document that spells it out already is unchanged.
+/// `document`, a resource schema or a release's `_definitions.json`, with both rules spelled
+/// out. A document that spells them out already is unchanged.
 pub(crate) fn read_as_api_server(mut document: Value) -> Value {
     let mut required = BTreeSet::new();
     read_subschemas(&mut document, &mut required);
@@ -48,7 +52,7 @@ pub(crate) fn read_as_api_server(mut document: Value) -> Value {
     document
 }
 
-/// Applies the rule below `schema`, whose own place decides whether it admits null itself.
+/// Applies the rules below `schema`, whose own place decides whether it admits null itself.
 /// Collects into `required` the local definitions that required properties refer to.
 ///
 /// These are all the keywords with subschemas that upstream writes.
@@ -68,6 +72,11 @@ fn read_subschemas(schema: &mut Value, required: &mut BTreeSet<String>) {
             } else {
                 admit_null(property);
             }
+        }
+        if schema.get("x-kubernetes-preserve-unknown-fields") != Some(&Value::Bool(true)) {
+            schema
+                .entry("additionalProperties")
+                .or_insert(Value::Bool(false));
         }
     }
     for keyword in ["items", "additionalProperties"] {

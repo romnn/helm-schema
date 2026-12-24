@@ -8,6 +8,9 @@ use helm_schema_k8s::{
 };
 use tracing::instrument;
 
+/// The Kubernetes release a caller gets without naming one.
+pub const DEFAULT_KUBERNETES_VERSION: &str = "v1.35.0";
+
 /// Options consumed by `build_provider`. Comes from the CLI surface or
 /// from library callers.
 #[derive(Debug, Clone, Default)]

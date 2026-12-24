@@ -53,9 +53,9 @@ fn admit_null_in_root_property(property: &mut Value) {
 
 /// `root` with every reference to `definitions` expanded in the standalone-strict shape.
 ///
-/// The product's reader has already spelled out which places admit null. The rest of the shape is
-/// added here: objects with properties reject undeclared ones, and a single-kind definition fixes
-/// its `apiVersion` and `kind`. A definition that refers back to itself stays a local reference.
+/// The product's reader has already spelled out which places admit null and which fields are
+/// unknown. A single-kind definition also fixes its `apiVersion` and `kind`. A definition that
+/// refers back to itself stays a local reference.
 pub(crate) fn derive(definitions: &Map<String, Value>, root: &Value) -> Result<Value, String> {
     let mut derivation = Derivation {
         definitions,
@@ -160,9 +160,6 @@ impl<'a> Derivation<'a> {
                 _ => value.clone(),
             };
             derived.insert(keyword.clone(), value);
-        }
-        if derived.contains_key("properties") && !derived.contains_key("additionalProperties") {
-            derived.insert("additionalProperties".to_string(), Value::Bool(false));
         }
         Ok(Value::Object(derived))
     }

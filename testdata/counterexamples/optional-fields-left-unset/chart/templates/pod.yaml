@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+  labels: {{ toJson .Values.labels }}
+spec:
+  enableServiceLinks: {{ .Values.enableServiceLinks }}
+  priorityClassName: {{ .Values.priorityClassName }}
+  tolerations: {{ toJson .Values.tolerations }}
+  securityContext: {{ toJson .Values.securityContext }}
+  containers:
+  - name: a
+    image: nginx
+    args: {{ toJson .Values.args }}
+    resources:
+      limits:
+        cpu: {{ .Values.cpu }}
