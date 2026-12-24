@@ -2144,266 +2144,6 @@
                   "enabled"
                 ],
                 "type": "object"
-              }
-            ]
-          },
-          "then": {
-            "additionalProperties": {},
-            "properties": {
-              "maxUnavailable": {
-                "anyOf": [
-                  {
-                    "additionalProperties": {
-                      "anyOf": [
-                        {
-                          "type": "boolean"
-                        },
-                        {
-                          "type": "integer"
-                        },
-                        {
-                          "type": "null"
-                        },
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "not": {
-                                "pattern": ":[ \\t]|:$"
-                              }
-                            },
-                            {
-                              "not": {
-                                "pattern": "[ \\t]#"
-                              }
-                            },
-                            {
-                              "not": {
-                                "pattern": "[\\r\\n]"
-                              }
-                            }
-                          ],
-                          "type": "string"
-                        },
-                        {
-                          "maxItems": 0,
-                          "type": "array"
-                        },
-                        {
-                          "maxProperties": 0,
-                          "type": "object"
-                        }
-                      ]
-                    },
-                    "propertyNames": {
-                      "allOf": [
-                        {
-                          "not": {
-                            "pattern": ":[ \\t]|:$"
-                          }
-                        },
-                        {
-                          "not": {
-                            "pattern": "[ \\t]#"
-                          }
-                        },
-                        {
-                          "not": {
-                            "pattern": "[\\r\\n]"
-                          }
-                        }
-                      ],
-                      "type": "string"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/t"
-                    }
-                  },
-                  {
-                    "oneOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "additionalProperties": {
-                              "anyOf": [
-                                {
-                                  "type": "boolean"
-                                },
-                                {
-                                  "type": "integer"
-                                },
-                                {
-                                  "type": "null"
-                                },
-                                {
-                                  "type": "number"
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "not": {
-                                        "pattern": ":[ \\t]|:$"
-                                      }
-                                    },
-                                    {
-                                      "not": {
-                                        "pattern": "[ \\t]#"
-                                      }
-                                    },
-                                    {
-                                      "not": {
-                                        "pattern": "[\\r\\n]"
-                                      }
-                                    }
-                                  ],
-                                  "type": "string"
-                                },
-                                {
-                                  "maxItems": 0,
-                                  "type": "array"
-                                },
-                                {
-                                  "maxProperties": 0,
-                                  "type": "object"
-                                }
-                              ]
-                            },
-                            "propertyNames": {
-                              "allOf": [
-                                {
-                                  "not": {
-                                    "pattern": ":[ \\t]|:$"
-                                  }
-                                },
-                                {
-                                  "not": {
-                                    "pattern": "[ \\t]#"
-                                  }
-                                },
-                                {
-                                  "not": {
-                                    "pattern": "[\\r\\n]"
-                                  }
-                                }
-                              ],
-                              "type": "string"
-                            },
-                            "type": "object"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "not": {
-                                  "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
-                                }
-                              },
-                              {
-                                "not": {
-                                  "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
-                                }
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "not": {
-                                      "pattern": ":[ \\t]|:$"
-                                    }
-                                  },
-                                  {
-                                    "pattern": "^([^:]|:[^ \\t])*[ \\t]#"
-                                  }
-                                ]
-                              },
-                              {
-                                "not": {
-                                  "pattern": "[\\r\\n]"
-                                }
-                              },
-                              {
-                                "not": {
-                                  "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$"
-                                }
-                              },
-                              {
-                                "not": {
-                                  "pattern": "^[ \\t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \\t]+(#.*)?)?$"
-                                }
-                              },
-                              {
-                                "not": {
-                                  "pattern": "^[ \\t]*(([+-]_*)?[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \\t]+(#.*)?)?$"
-                                }
-                              },
-                              {
-                                "not": {
-                                  "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
-                                }
-                              },
-                              {
-                                "not": {
-                                  "pattern": "^[ \\t]*([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))([ \\t]+(#.*)?)?$"
-                                }
-                              }
-                            ],
-                            "type": "string"
-                          },
-                          {
-                            "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
-                            "type": "string"
-                          }
-                        ]
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$",
-                            "type": "string"
-                          },
-                          {
-                            "type": "integer"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "pattern": "<no value>",
-                    "type": "string"
-                  },
-                  {
-                    "pattern": "[\\r\\n]",
-                    "type": "string"
-                  },
-                  {
-                    "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
-                    "type": "string"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/helm-validity-atom-0"
-              },
-              {
-                "properties": {
-                  "enabled": {
-                    "$ref": "#/definitions/t"
-                  }
-                },
-                "required": [
-                  "enabled"
-                ],
-                "type": "object"
               },
               {
                 "properties": {
@@ -2569,87 +2309,32 @@
         },
         {
           "if": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
+            "allOf": [
+              {
+                "$ref": "#/definitions/helm-validity-atom-0"
+              },
+              {
+                "properties": {
+                  "enabled": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "type": "object"
               }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
+            ]
           },
           "then": {
             "additionalProperties": {},
             "properties": {
-              "minAvailable": {
+              "maxUnavailable": {
                 "anyOf": [
                   {
-                    "additionalProperties": {
-                      "anyOf": [
-                        {
-                          "type": "boolean"
-                        },
-                        {
-                          "type": "integer"
-                        },
-                        {
-                          "type": "null"
-                        },
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "not": {
-                                "pattern": ":[ \\t]|:$"
-                              }
-                            },
-                            {
-                              "not": {
-                                "pattern": "[ \\t]#"
-                              }
-                            },
-                            {
-                              "not": {
-                                "pattern": "[\\r\\n]"
-                              }
-                            }
-                          ],
-                          "type": "string"
-                        },
-                        {
-                          "maxItems": 0,
-                          "type": "array"
-                        },
-                        {
-                          "maxProperties": 0,
-                          "type": "object"
-                        }
-                      ]
-                    },
-                    "propertyNames": {
-                      "allOf": [
-                        {
-                          "not": {
-                            "pattern": ":[ \\t]|:$"
-                          }
-                        },
-                        {
-                          "not": {
-                            "pattern": "[ \\t]#"
-                          }
-                        },
-                        {
-                          "not": {
-                            "pattern": "[\\r\\n]"
-                          }
-                        }
-                      ],
-                      "type": "string"
-                    },
-                    "type": "object"
+                    "not": {
+                      "$ref": "#/definitions/t"
+                    }
                   },
                   {
                     "oneOf": [
@@ -2780,19 +2465,244 @@
                             "type": "string"
                           },
                           {
+                            "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+                            "type": "string"
+                          },
+                          {
+                            "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
+                            "type": "string"
+                          },
+                          {
                             "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
                             "type": "string"
+                          },
+                          {
+                            "type": "null"
                           }
                         ]
                       },
                       {
                         "anyOf": [
                           {
+                            "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+                            "type": "string"
+                          },
+                          {
                             "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$",
                             "type": "string"
                           },
                           {
+                            "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
+                            "type": "string"
+                          },
+                          {
                             "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "pattern": "<no value>",
+                    "type": "string"
+                  },
+                  {
+                    "pattern": "[\\r\\n]",
+                    "type": "string"
+                  },
+                  {
+                    "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
+                    "type": "string"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "minAvailable": {
+                "anyOf": [
+                  {
+                    "oneOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "anyOf": [
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "not": {
+                                        "pattern": ":[ \\t]|:$"
+                                      }
+                                    },
+                                    {
+                                      "not": {
+                                        "pattern": "[ \\t]#"
+                                      }
+                                    },
+                                    {
+                                      "not": {
+                                        "pattern": "[\\r\\n]"
+                                      }
+                                    }
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "maxItems": 0,
+                                  "type": "array"
+                                },
+                                {
+                                  "maxProperties": 0,
+                                  "type": "object"
+                                }
+                              ]
+                            },
+                            "propertyNames": {
+                              "allOf": [
+                                {
+                                  "not": {
+                                    "pattern": ":[ \\t]|:$"
+                                  }
+                                },
+                                {
+                                  "not": {
+                                    "pattern": "[ \\t]#"
+                                  }
+                                },
+                                {
+                                  "not": {
+                                    "pattern": "[\\r\\n]"
+                                  }
+                                }
+                              ],
+                              "type": "string"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "not": {
+                                  "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
+                                }
+                              },
+                              {
+                                "not": {
+                                  "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
+                                }
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "not": {
+                                      "pattern": ":[ \\t]|:$"
+                                    }
+                                  },
+                                  {
+                                    "pattern": "^([^:]|:[^ \\t])*[ \\t]#"
+                                  }
+                                ]
+                              },
+                              {
+                                "not": {
+                                  "pattern": "[\\r\\n]"
+                                }
+                              },
+                              {
+                                "not": {
+                                  "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$"
+                                }
+                              },
+                              {
+                                "not": {
+                                  "pattern": "^[ \\t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \\t]+(#.*)?)?$"
+                                }
+                              },
+                              {
+                                "not": {
+                                  "pattern": "^[ \\t]*(([+-]_*)?[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \\t]+(#.*)?)?$"
+                                }
+                              },
+                              {
+                                "not": {
+                                  "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
+                                }
+                              },
+                              {
+                                "not": {
+                                  "pattern": "^[ \\t]*([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))([ \\t]+(#.*)?)?$"
+                                }
+                              }
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+                            "type": "string"
+                          },
+                          {
+                            "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
+                            "type": "string"
+                          },
+                          {
+                            "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+                            "type": "string"
+                          },
+                          {
+                            "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$",
+                            "type": "string"
+                          },
+                          {
+                            "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
                           }
                         ]
                       }

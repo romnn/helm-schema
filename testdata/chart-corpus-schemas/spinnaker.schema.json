@@ -73224,6 +73224,11 @@
     }
   },
   "properties": {
+    "Name": {},
+    "Namespace": {},
+    "Service": {},
+    "Version": {},
+    "additionalConfigMaps": {},
     "azs": {
       "description": "Azure Storage Account",
       "properties": {
@@ -73235,6 +73240,8 @@
         "storageAccountName": {}
       }
     },
+    "create": {},
+    "data": {},
     "dockerRegistries": {
       "description": "Configure your Docker registries here"
     },
@@ -73254,28 +73261,7 @@
         }
       }
     },
-    "global": {
-      "properties": {
-        "imagePullSecrets": {},
-        "imageRegistry": {},
-        "redis": true,
-        "storageClass": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "type": "string"
-            },
-            {
-              "enum": [
-                "-"
-              ]
-            }
-          ]
-        }
-      }
-    },
+    "global": true,
     "halyard": {
       "allOf": [
         {
@@ -87327,15 +87313,20 @@
             "type": {}
           }
         },
+        "Name": {},
+        "Namespace": {},
+        "Service": {},
         "StatefulSetUpdate": {
           "description": "Update strategy for StatefulSets",
           "properties": {
             "updateStrategy": {}
           }
         },
+        "Version": {},
         "accessKey": {
           "description": "Set default accesskey, secretkey, Minio config file path, volume mount path and\nnumber of nodes (only used for Minio distributed mode)\nAccessKey and secretKey is generated when not set\nDistributed Minio ref: https://docs.minio.io/docs/distributed-minio-quickstart-guide"
         },
+        "additionalConfigMaps": {},
         "affinity": {},
         "azuregateway": {
           "description": "Use minio as an azure blob gateway, you should disable data persistence so no volume claim are created.\nhttps://docs.minio.io/docs/minio-gateway-for-azure",
@@ -87357,6 +87348,8 @@
           "description": "set kubernetes cluster domain where minio is running"
         },
         "configPathmc": {},
+        "create": {},
+        "data": {},
         "defaultBucket": {
           "description": "Create a bucket after minio install",
           "properties": {
@@ -87414,6 +87407,7 @@
           }
         },
         "global": true,
+        "halyard": {},
         "helmKubectlJqImage": {
           "description": "Set default image, imageTag, and imagePullPolicy for the `jq` (the JSON\nprocess used to create secret for prometheus ServiceMonitor).",
           "properties": {
@@ -94569,6 +94563,11 @@
       ],
       "description": "Redis password to use for the in-cluster redis service\nEnable redis to use in-cluster redis",
       "properties": {
+        "Name": {},
+        "Namespace": {},
+        "Service": {},
+        "Version": {},
+        "additionalConfigMaps": {},
         "cluster": {
           "description": "Cluster settings",
           "properties": {
@@ -94584,6 +94583,8 @@
         "configmap": {
           "description": "Redis config file\nref: https://redis.io/topics/config"
         },
+        "create": {},
+        "data": {},
         "enabled": {},
         "existingSecret": {},
         "existingSecretPasswordKey": {},
@@ -94610,6 +94611,7 @@
             "storageClass": {}
           }
         },
+        "halyard": {},
         "image": {
           "description": "Bitnami Redis image version\nref: https://hub.docker.com/r/bitnami/redis/tags/",
           "properties": {

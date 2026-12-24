@@ -1135,6 +1135,323 @@
       "condition": [
         [
           {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "BasePath",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "BasePath",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "BasePath",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "Name",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "Namespace",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "Service",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "Version",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "accessModes",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "affinity",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "annotations",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "args",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "auth",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "auth",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "auth",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "auth",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
             "alternatives": [
               [
                 {
@@ -1340,6 +1657,16 @@
             "type": "any_of"
           }
         ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "auth",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
       ],
       "kind": "WidenedDependency",
       "path": [],
@@ -1625,6 +1952,374 @@
       "path": [],
       "resource": null,
       "source_expr": "auth.quorum.existingSecret",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "autoGenerated",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "autopurge",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "client",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "path": "tls.client.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "tls.client.enabled",
+                  "type": "truthy"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "client",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "client",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "client",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "client",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "clientUser",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "client_cert_pem_path",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "client_key_pem_path",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "clusterDomain",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "command",
       "validity": "d388845c0b2d71bd"
     },
     {
@@ -3713,6 +4408,397 @@
     },
     {
       "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "containerPort",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "containerPorts",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "containerSecurityContext",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "create",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "customLivenessProbe",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "customReadinessProbe",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "customStartupProbe",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "dataLogDir",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "debug",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "diagnosticMode",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "digest",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "disableBaseClientPort",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "election",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "enabled",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "enabled",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "tls.client.passwordsSecretName",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
+                }
+              ],
+              [
+                {
+                  "path": "tls.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "enabled",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "enabled",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "enabled",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "existingClaim",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
         [
           {
             "path": "configuration",
@@ -3724,6 +4810,221 @@
       "path": [],
       "resource": null,
       "source_expr": "existingConfigmap",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "existingConfigmap",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "existingSecret",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "existingSecret",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "existingSecret",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "extraEnvVars",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "extraEnvVarsCM",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "extraEnvVarsSecret",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "extraVolumeMounts",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "extraVolumes",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "follower",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "fourlwCommandsWhitelist",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "fsGroup",
       "validity": "d388845c0b2d71bd"
     },
     {
@@ -3800,10 +5101,30 @@
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
+      "source_expr": "fullnameOverride",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
       "source_expr": "global"
     },
     {
       "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "global",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
         [
           {
             "path": "global",
@@ -3860,6 +5181,116 @@
       "path": [],
       "resource": null,
       "source_expr": "global.kubeVersion"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "heapSize",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "hostAliases",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "image",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "imagePullSecrets",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "imageRegistry",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "initContainers",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "initLimit",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "jvmFlags",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "key",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "keystorePassword",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "keystorePath",
+      "validity": "d388845c0b2d71bd"
     },
     {
       "condition": [
@@ -3960,6 +5391,116 @@
     },
     {
       "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "labels",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "learnerUser",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "lifecycleHooks",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "listenOnAllIPs",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "livenessProbe",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "logLevel",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "maxClientCnxns",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "maxSessionTimeout",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "metrics",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "minServerId",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "name",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
         [
           {
             "path": "nameOverride",
@@ -4122,6 +5663,16 @@
     },
     {
       "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
         [
           {
             "path": "namespaceOverride",
@@ -4165,6 +5716,312 @@
       "path": [],
       "resource": null,
       "source_expr": "namespaceOverride"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "namespaceOverride",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nodeAffinityPreset",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nodeSelector",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "passwordsSecretKeystoreKey",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "path": "tls.quorum.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "tls.quorum.enabled",
+                  "type": "truthy"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "tls.client.passwordsSecretName",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
+                }
+              ],
+              [
+                {
+                  "path": "tls.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "passwordsSecretName",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "path": "tls.client.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "tls.client.enabled",
+                  "type": "truthy"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "passwordsSecretName",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "passwordsSecretName",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "passwordsSecretTruststoreKey",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "persistence",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "podAffinityPreset",
+      "validity": "d388845c0b2d71bd"
     },
     {
       "condition": [
@@ -5204,6 +7061,26 @@
       "condition": [
         []
       ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "podAntiAffinityPreset",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "podLabels",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
       "kind": "Serialized",
       "path": [],
       "resource": null,
@@ -5234,6 +7111,390 @@
       "condition": [
         []
       ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "podSecurityContext",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "preAllocSize",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "priorityClassName",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "probeCommandTimeout",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "pullPolicy",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "purgeInterval",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "quorum",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "tls.client.passwordsSecretName",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
+                }
+              ],
+              [
+                {
+                  "path": "tls.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "quorum",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "path": "tls.quorum.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "tls.quorum.enabled",
+                  "type": "truthy"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "tls.client.passwordsSecretName",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
+                }
+              ],
+              [
+                {
+                  "path": "tls.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "quorum",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "quorum",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "quorum",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "readinessProbe",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "registry",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
       "kind": "Serialized",
       "path": [],
       "resource": null,
@@ -5254,11 +7515,91 @@
       "condition": [
         []
       ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "replicaCount",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
       "kind": "WidenedRegion",
       "path": [],
       "resource": null,
       "source_expr": "replicaCount",
       "validity": "6de69f41d305213b"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "repository",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "resources",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "runAsUser",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "schedulerName",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "selector",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "serverUsers",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "service",
+      "validity": "d388845c0b2d71bd"
     },
     {
       "condition": [
@@ -5307,6 +7648,508 @@
     },
     {
       "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "serviceAccount",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "sidecars",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "size",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "snapCount",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "snapRetainCount",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "startupProbe",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "storageClass",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "syncLimit",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tag",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tickTime",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "tls.client.passwordsSecretName",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
+                }
+              ],
+              [
+                {
+                  "path": "tls.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "path": "tls.quorum.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "tls.quorum.enabled",
+                  "type": "truthy"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "tls.client.passwordsSecretName",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
+                }
+              ],
+              [
+                {
+                  "path": "tls.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "configuration",
+            "type": "truthy"
+          },
+          {
+            "path": "existingConfigmap",
+            "type": "not"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.client.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.client.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "auth.quorum.existingSecret",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "auth.quorum.enabled",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "path": "tls.client.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "tls.client.enabled",
+                  "type": "truthy"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
         [
           {
             "alternatives": [
@@ -5736,6 +8579,16 @@
             "type": "any_of"
           }
         ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
       ],
       "kind": "WidenedDependency",
       "path": [],
@@ -6359,6 +9212,56 @@
     },
     {
       "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tolerations",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "topologySpreadConstraints",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "truststorePassword",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "truststorePath",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "type",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
         [
           {
             "path": "updateStrategy",
@@ -6411,6 +9314,26 @@
       "resource": null,
       "source_expr": "updateStrategy",
       "validity": "6de69f41d305213b"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "values",
+      "validity": "d388845c0b2d71bd"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "volumePermissions",
+      "validity": "d388845c0b2d71bd"
     }
   ],
   "version": 3

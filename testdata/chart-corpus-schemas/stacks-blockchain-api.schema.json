@@ -230496,9 +230496,11 @@
     "postgresql": {
       "description": "Postgresql Subchart",
       "properties": {
+        "adminPasswordKey": {},
         "architecture": {
           "description": "PostgreSQL architecture (`standalone` or `replication`)"
         },
+        "args": {},
         "audit": {
           "properties": {
             "clientMinMessages": {
@@ -230656,6 +230658,7 @@
         "clusterDomain": {
           "description": "Kubernetes Cluster Domain"
         },
+        "command": {},
         "common": {
           "type": "object"
         },
@@ -230672,6 +230675,9 @@
             }
           }
         },
+        "containerSecurityContext": {},
+        "create": {},
+        "database": {},
         "diagnosticMode": {
           "description": "Enable diagnostic mode in the statefulset",
           "properties": {
@@ -230686,7 +230692,10 @@
             }
           }
         },
+        "digest": {},
+        "enablePostgresUser": {},
         "enabled": {},
+        "existingSecret": {},
         "extraDeploy": {
           "description": "Array of extra objects to deploy with the release (evaluated as a template)"
         },
@@ -230966,6 +230975,7 @@
             "startupProbe": {}
           }
         },
+        "name": {},
         "nameOverride": {
           "description": "String to partially override common.names.fullname template (will maintain the release name)"
         },
@@ -231038,6 +231048,10 @@
             }
           }
         },
+        "password": {},
+        "ports": {},
+        "postgresPassword": {},
+        "postgresql": {},
         "postgresqlDataDir": {
           "description": "PostgreSQL data dir folder"
         },
@@ -231557,6 +231571,7 @@
             }
           }
         },
+        "registry": {},
         "replication": {
           "description": "Replication configuration\nIgnored if `architecture` is `standalone`",
           "properties": {
@@ -231571,6 +231586,11 @@
             }
           }
         },
+        "repository": {},
+        "runAsUser": {},
+        "secretKeys": {},
+        "server": {},
+        "service": {},
         "serviceAccount": {
           "description": "Service account for PostgreSQL to use.\nref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
           "properties": {
@@ -231607,6 +231627,7 @@
             }
           }
         },
+        "tag": {},
         "tls": {
           "description": "TLS configuration",
           "properties": {
@@ -231636,6 +231657,10 @@
             }
           }
         },
+        "type": {},
+        "url": {},
+        "userPasswordKey": {},
+        "username": {},
         "volumePermissions": {
           "description": "Init containers parameters:\nvolumePermissions: Change the owner and group of the persistent volume(s) mountpoint(s) to 'runAsUser:fsGroup' on each node",
           "properties": {

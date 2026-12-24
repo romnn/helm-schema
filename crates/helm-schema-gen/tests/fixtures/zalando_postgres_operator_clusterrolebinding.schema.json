@@ -186,6 +186,10 @@
                 "type": "string"
               },
               {
+                "description": "Name must be unique within a namespace. Is required when creating resources, although some resources may allow a client to request the generation of an appropriate name automatically. Name is primarily intended for creation idempotence and configuration definition. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names#names",
+                "type": "null"
+              },
+              {
                 "not": {
                   "$ref": "#/definitions/t"
                 }
@@ -199,7 +203,15 @@
                 "type": "string"
               },
               {
+                "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+                "type": "string"
+              },
+              {
                 "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
+                "type": "string"
+              },
+              {
+                "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
                 "type": "string"
               },
               {
@@ -420,12 +432,23 @@
                 "type": "string"
               },
               {
+                "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+                "type": "string"
+              },
+              {
                 "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
+                "type": "string"
+              },
+              {
+                "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
                 "type": "string"
               },
               {
                 "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ]
           }
@@ -601,6 +624,10 @@
                         "type": "string"
                       },
                       {
+                        "description": "Name must be unique within a namespace. Is required when creating resources, although some resources may allow a client to request the generation of an appropriate name automatically. Name is primarily intended for creation idempotence and configuration definition. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names#names",
+                        "type": "null"
+                      },
+                      {
                         "not": {
                           "$ref": "#/definitions/t"
                         }
@@ -614,7 +641,15 @@
                         "type": "string"
                       },
                       {
+                        "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+                        "type": "string"
+                      },
+                      {
                         "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
+                        "type": "string"
+                      },
+                      {
+                        "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
                         "type": "string"
                       },
                       {

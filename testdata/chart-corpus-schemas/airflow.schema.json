@@ -92704,7 +92704,25 @@
     }
   },
   "properties": {
+    "AIRFLOW_CONN_AIRFLOW_DB": {},
+    "AIRFLOW__API_AUTH__JWT_SECRET": {},
+    "AIRFLOW__API__SECRET_KEY": {},
+    "AIRFLOW__CELERY__BROKER_URL": {},
+    "AIRFLOW__CELERY__RESULT_BACKEND": {},
+    "AIRFLOW__CORE__FERNET_KEY": {},
+    "AIRFLOW__DATABASE__SQL_ALCHEMY_CONN": {},
+    "AIRFLOW__ELASTICSEARCH__HOST": {},
+    "AIRFLOW__OPENSEARCH__HOST": {},
+    "AIRFLOW__WEBSERVER__SECRET_KEY": {},
+    "BasePath": {},
+    "Name": {},
+    "Namespace": {},
+    "Service": {},
+    "Version": {},
+    "accessMode": {},
+    "advanced": {},
     "affinity": {},
+    "airflow": {},
     "airflowConfigAnnotations": {
       "description": "Extra annotations to apply to main Airflow ConfigMap"
     },
@@ -92717,6 +92735,7 @@
     "airflowPodAnnotations": {
       "description": "Extra annotations to apply to all Airflow pods (templated)"
     },
+    "airflowUI": {},
     "airflowVersion": {
       "description": "Airflow version (Used to make some decisions based on Airflow Version being deployed)\nVersion 3.1.0 and above is supported."
     },
@@ -92724,6 +92743,8 @@
     "allowPodLaunching": {
       "description": "If this is true and using LocalExecutor/KubernetesExecutor/CeleryKubernetesExecutor, the scheduler's\nService Account will have access to communicate with the api-server and launch pods/jobs.\nIf this is true and using CeleryExecutor/KubernetesExecutor/CeleryKubernetesExecutor, the workers\nwill be able to launch pods/jobs."
     },
+    "allowPodLogReading": {},
+    "annotations": {},
     "apiSecretAnnotations": {
       "description": "Add custom annotations to the api secret"
     },
@@ -92734,18 +92755,57 @@
       "description": "If set, the secret must contain a key 'api-secret-key' with a base64-encoded key value\nAPI secret key example:\nkind: Secret\napiVersion: v1\nmetadata:\nname: custom-api-secret\ntype: Opaque\ndata:\napi-secret-key: <base64_encoded_api_secret_key>"
     },
     "apiServer": {},
+    "apiServerConfig": {},
+    "apiServerConfigConfigMapName": {},
+    "applyCustomEnv": {},
+    "args": {},
+    "auth_file": {},
+    "auth_type": {},
+    "automountServiceAccountToken": {},
+    "base_url": {},
+    "batchSize": {},
+    "behavior": {},
+    "branch": {},
+    "brokerUrl": {},
+    "brokerUrlSecretAnnotations": {},
+    "brokerUrlSecretName": {},
+    "ca": {},
+    "cache": {},
+    "ccacheFileName": {},
+    "ccacheMountPath": {},
+    "celery": {},
+    "celery_kubernetes_executor": {},
+    "cert": {},
+    "certificatesSecretAnnotations": {},
+    "ciphers": {},
     "cleanup": {
       "description": "This runs as a CronJob to cleanup old pods spawned by the KubernetesExecutor.\nIt is required to have KubernetesExecutor enabled."
     },
+    "clusterIP": {},
+    "clusterIp": {},
+    "command": {},
     "config": {
       "description": "Config settings to go into the mounted airflow.cfg\nPlease note that these values are passed through the `tpl` function, so are\nall subject to being rendered as go templates. If you need to include a\nliteral `{{` in a value, it must be expressed like this:\na: '{{ \"{{ not a template }}\" }}'\nDo not set config containing secrets via plain text values, use Env Var or k8s secret object\nyamllint disable rule:line-length"
     },
+    "configMapAnnotations": {},
+    "configSecretAnnotations": {},
+    "configSecretName": {},
+    "connection": {},
+    "container": {},
     "containerLifecycleHooks": {
       "description": "Global container lifecycle hooks for Airflow containers"
     },
+    "containerName": {},
+    "containers": {},
+    "cooldownPeriod": {},
+    "core": {},
+    "create": {},
+    "createSCCRoleBinding": {},
     "createUserJob": {
       "description": "Airflow create user job settings"
     },
+    "credentialsSecret": {},
+    "dagBundleConfigList": {},
     "dagProcessor": {
       "description": "Airflow Dag Processor Config"
     },
@@ -92756,6 +92816,7 @@
     "databaseCleanup": {
       "description": "This runs as a CronJob to cleanup database for old entries."
     },
+    "db": {},
     "defaultAirflowDigest": {
       "description": "Default Airflow digest. If specified, it takes precedence over tag"
     },
@@ -92765,33 +92826,55 @@
     "defaultAirflowTag": {
       "description": "Default Airflow tag to deploy"
     },
+    "defaultUser": {},
+    "depth": {},
+    "digest": {},
     "elasticsearch": {
       "description": "Elasticsearch logging configuration"
     },
+    "email": {},
+    "emptyDirConfig": {},
     "enableBuiltInSecretEnvVars": {
       "description": "Enables selected built-in secrets that are set via environment variables by default.\nThose secrets are provided by the Helm Chart secrets by default but in some cases you\nmight want to provide some of those variables with _CMD or _SECRET variable, and you should\nin this case disable setting of those variables by setting the relevant configuration to 'false'."
     },
+    "enableDefault": {},
     "enableServiceLinks": {
       "description": "Whenever service links should be added to each pod."
     },
+    "enabled": {},
     "env": {
       "description": "Environment variables for all Airflow containers\n- name: \"\"\nvalue: \"\""
     },
+    "envFrom": {},
     "executor": {
       "description": "Airflow executor\nOne or multiple of: LocalExecutor, CeleryExecutor, KubernetesExecutor\nFor Airflow <3.0, LocalKubernetesExecutor and CeleryKubernetesExecutor are supported.\nSpecify executors in a prioritized list to leverage multiple execution environments as needed:\nhttps://airflow.apache.org/docs/apache-airflow/stable/core-concepts/executor/index.html#using-multiple-executors-concurrently"
     },
+    "existingClaim": {},
+    "extraAnnotations": {},
     "extraConfigMaps": {
       "description": "Extra ConfigMaps that will be managed by the chart\n(You can use them with `extraEnv` or `extraEnvFrom` or some of the `extraVolumes` values).\nThe format for ConfigMap data is \"key/value\" where\n* key (templated) is the name of the ConfigMap that will be created\n* value: an object with the standard 'data' key.\nThe value associated with this keys must be a string (templated)\nextraConfigMaps:\n'{{ .Release.Name }}-airflow-variables':\nlabels:\nmy.custom.label/v2: my_custom_label_value_2\ndata: |\nAIRFLOW_VAR_HELLO_MESSAGE: \"Hi!\"\nAIRFLOW_VAR_KUBERNETES_NAMESPACE: \"{{ .Release.Namespace }}\""
     },
+    "extraContainers": {},
     "extraEnv": {
       "description": "Extra env 'items' that will be added to the definition of Airflow containers\na string is expected (templated).\nTODO: difference from `env`? This is a templated string. Probably should template `env` and remove this.\nextraEnv: |\n- name: AIRFLOW__CORE__LOAD_EXAMPLES\nvalue: 'True'"
     },
     "extraEnvFrom": {
       "description": "Extra envFrom 'items' that will be added to the definition of Airflow containers\nA string is expected (templated).\nextraEnvFrom: |\n- secretRef:\nname: '{{ .Release.Name }}-airflow-connections'\n- configMapRef:\nname: '{{ .Release.Name }}-airflow-variables'"
     },
+    "extraIni": {},
+    "extraIniMetadata": {},
+    "extraIniResultBackend": {},
+    "extraInitContainers": {},
+    "extraMappings": {},
+    "extraNetworkPolicies": {},
+    "extraPorts": {},
     "extraSecrets": {
       "description": "Extra secrets that will be managed by the chart\n(You can use them with `extraEnv` or `extraEnvFrom` or some of the `extraVolumes` values).\nThe format for secret data is \"key/value\" where\n* key (templated) is the name of the secret that will be created\n* value: an object with the standard 'data' or 'stringData' key (or both).\nThe value associated with those keys must be a string (templated)\nextraSecrets:\n'{{ .Release.Name }}-airflow-connections':\ntype: 'Opaque'\nlabels:\nmy.custom.label/v1: my_custom_label_value_1\ndata: |\nAIRFLOW_CONN_GCP: 'base64_encoded_gcp_conn_string'\nAIRFLOW_CONN_AWS: 'base64_encoded_aws_conn_string'\nstringData: |\nAIRFLOW_CONN_OTHER: 'other_conn'\n'{{ .Release.Name }}-other-secret-name-suffix':\ndata: |\n...\n'proxy-config':\nstringData: |\nHTTP_PROXY: http://proxy_user:proxy_password@192.168.0.10:2080\nHTTPS_PROXY: http://proxy_user:proxy_password@192.168.0.10:2080\nNO_PROXY: \"localhost,127.0.0.1,.svc.cluster.local,kubernetes.default.svc\""
     },
+    "extraVolumeMounts": {},
+    "extraVolumes": {},
+    "failedJobsHistoryLimit": {},
+    "failureThreshold": {},
     "fernetKey": {
       "description": "Fernet key settings\nNote: `fernetKey` can only be set during 'helm install', not 'helm upgrade' command"
     },
@@ -92801,14 +92884,25 @@
     "fernetKeySecretName": {
       "description": "If set, the secret must contain a 'fernet-key' key with a base64-encoded key value\nFernet key secret example:\nkind: Secret\napiVersion: v1\nmetadata:\nname: custom-fernet-key-secret\ntype: Opaque\ndata:\nfernet-key: <base64_encoded_fernet_key>"
     },
+    "firstName": {},
+    "fixPermissions": {},
     "flower": {
       "description": "Flower settings"
     },
+    "flowerUI": {},
+    "frequencyMinutes": {},
+    "from": {},
     "fullnameOverride": {
       "description": "Provide a name to substitute for the full names of resources"
     },
     "gid": {},
+    "gitSync": {},
     "global": true,
+    "host": {},
+    "hostAliases": {},
+    "hosts": {},
+    "hpa": {},
+    "httpPort": {},
     "imagePullSecrets": {
       "description": "List of existing Kubernetes secrets containing Base64 encoded credentials to connect to private\nregistries. Items can be either strings or {name: secret} objects."
     },
@@ -92816,6 +92910,9 @@
     "ingress": {
       "description": "Ingress configuration"
     },
+    "ingressClassName": {},
+    "initialDelaySeconds": {},
+    "jobAnnotations": {},
     "jwtSecret": {
       "description": "Secret key used to encode and decode JWTs: '[api_auth] jwt_secret' in airflow.cfg\nNote: It is not advised to use in production as during helm upgrade it will be changed\nwhich can cause dag failures during component rollouts"
     },
@@ -92825,30 +92922,69 @@
     "jwtSecretName": {
       "description": "If set, the secret must contain a key 'jwt-secret' with a base64-encoded key value\nJWT secret example:\nkind: Secret\napiVersion: v1\nmetadata:\nname: custom-jwt-secret\ntype: Opaque\ndata:\njwt-secret: <base64_encoded_jwt_secret>"
     },
+    "keda": {},
     "kerberos": {
       "description": "In order to use kerberos you need to create secret containing the keytab file.\nThe secret name should follow naming convention of the application where resources are\nname '{{ .Release.Name }}-<postfix>'. In case of the keytab file, the '<postfix>' is \"kerberos-keytab\".\nIf your release is named \"my-release\" the name of the secret should be \"my-release-kerberos-keytab\".\nThe Keytab content should be available in the \"kerberos.keytab\" key of the secret.\napiVersion: v1\nkind: Secret\ndata:\nkerberos.keytab: <base64_encoded keytab file content>\ntype: Opaque\nIf you have keytab file you can do it with similar:\nkubectl create secret generic {{ .Release.Name }}-kerberos-keytab --from-file=kerberos.keytab\nAlternatively, instead of manually creating the secret, it is possible to specify\n`kerberos.keytabBase64Content` parameter. This parameter should contain base64 encoded keytab."
     },
+    "kerberosInitContainer": {},
+    "kerberosSidecar": {},
+    "key": {},
+    "keytabBase64Content": {},
+    "keytabPath": {},
+    "knownHosts": {},
+    "kubernetes": {},
+    "kubernetes_queue": {},
     "labels": {
       "description": "Add common labels to all objects and pods defined in this chart."
     },
+    "lastName": {},
     "limits": {
       "description": "Define default/max/min values for pods and containers in namespace"
     },
+    "livenessProbe": {},
+    "loadBalancerIP": {},
+    "loadBalancerSourceRanges": {},
+    "logConnections": {},
+    "logDisconnections": {},
+    "logGroomerSidecar": {},
+    "logging": {},
     "logs": {
       "description": "Configuration for empty dir volume (if `logs.persistence.enabled` == 'false')\nemptyDirConfig:\nsizeLimit: 1Gi\nmedium: Memory"
     },
+    "maxClientConn": {},
+    "maxFailures": {},
+    "maxReplicaCount": {},
+    "maxSizeBytes": {},
+    "maxSizePercent": {},
+    "maxUnavailable": {},
+    "metadataConnection": {},
+    "metadataPoolSize": {},
+    "metadataSecretName": {},
+    "metricExportIntervalMs": {},
+    "metrics": {},
+    "metricsEnabled": {},
+    "metricsExporterSidecar": {},
     "migrateDatabaseJob": {
       "description": "Airflow database migration job settings"
     },
+    "migrationsWaitTimeout": {},
+    "minAvailable": {},
+    "minReplicaCount": {},
+    "mountConfigSecret": {},
+    "mountPath": {},
     "multiNamespaceMode": {
       "description": "Whether Airflow can launch workers and/or pods in multiple namespaces\nIf true, it creates ClusterRole/ClusterRolebinding (with access to entire cluster)"
     },
+    "name": {},
     "nameOverride": {
       "description": "Provide a name to substitute for the name of the chart"
     },
+    "namespaceLabels": {},
     "networkPolicies": {
       "description": "Network policy configuration"
     },
+    "networkPolicy": {},
+    "nodePort": {},
     "nodeSelector": {
       "description": "Select certain nodes for Airflow pods."
     },
@@ -92858,12 +92994,33 @@
     "otelCollector": {
       "description": "OpenTelemetry Collector settings"
     },
+    "otelCollectorOtlpGrpc": {},
+    "otelCollectorOtlpHttp": {},
+    "overrideMappings": {},
+    "pass": {},
+    "password": {},
+    "passwordSecretAnnotations": {},
+    "passwordSecretName": {},
+    "path": {},
+    "pathType": {},
+    "period": {},
+    "periodSeconds": {},
+    "persistence": {},
+    "persistentVolumeClaimRetentionPolicy": {},
     "pgbouncer": {
       "description": "PgBouncer settings"
     },
+    "pgbouncerExporter": {},
+    "pgbouncerScrape": {},
+    "pod": {},
+    "podAnnotations": {},
+    "podDisruptionBudget": {},
+    "podManagementPolicy": {},
     "podTemplate": {
       "description": "`podTemplate` is a templated string which overwrites the content of `pod_template_file.yaml` used by\nKubernetesExecutor. The default `podTemplate` will use `workers` configuration parameters\n(e.g. `workers.resources`). As such, you normally won't need to override this directly, however,\nyou can still provide a completely custom `pod_template_file.yaml` if desired.\nIf not set, a default one is created using `files/pod-template-file.kubernetes-helm-yaml`.\nThe following example is NOT functional, but meant to be illustrative of how you can provide a custom\n`pod_template_file`. You're better off starting with the default in\n`files/pod-template-file.kubernetes-helm-yaml` and modifying from there.\nWe will set `priorityClassName` in this example:\npodTemplate: |\napiVersion: v1\nkind: Pod\nmetadata:\nname: placeholder-name\nlabels:\ntier: airflow\ncomponent: worker\nrelease: {{ .Release.Name }}\nspec:\npriorityClassName: high-priority\ncontainers:\n- name: base\n..."
     },
+    "pollingInterval": {},
+    "port": {},
     "ports": {
       "description": "All ports used by chart"
     },
@@ -94316,9 +94473,46 @@
       ],
       "description": "Configuration for postgresql subchart\nUses bitnamilegacy images to avoid Bitnami licensing restrictions\nNot recommended for production - use external database instead",
       "properties": {
+        "AIRFLOW_CONN_AIRFLOW_DB": {},
+        "AIRFLOW__API_AUTH__JWT_SECRET": {},
+        "AIRFLOW__API__SECRET_KEY": {},
+        "AIRFLOW__CELERY__BROKER_URL": {},
+        "AIRFLOW__CELERY__RESULT_BACKEND": {},
+        "AIRFLOW__CORE__FERNET_KEY": {},
+        "AIRFLOW__DATABASE__SQL_ALCHEMY_CONN": {},
+        "AIRFLOW__ELASTICSEARCH__HOST": {},
+        "AIRFLOW__OPENSEARCH__HOST": {},
+        "AIRFLOW__WEBSERVER__SECRET_KEY": {},
+        "BasePath": {},
+        "Name": {},
+        "Namespace": {},
+        "Service": {},
+        "Version": {},
+        "accessMode": {},
+        "advanced": {},
+        "affinity": {},
+        "airflow": {},
+        "airflowConfigAnnotations": {},
+        "airflowHome": {},
+        "airflowLocalSettings": {},
+        "airflowPodAnnotations": {},
+        "airflowUI": {},
+        "airflowVersion": {},
+        "allowJobLaunching": {},
+        "allowPodLaunching": {},
+        "allowPodLogReading": {},
+        "annotations": {},
+        "apiSecretAnnotations": {},
+        "apiSecretKey": {},
+        "apiSecretKeySecretName": {},
+        "apiServer": {},
+        "apiServerConfig": {},
+        "apiServerConfigConfigMapName": {},
+        "applyCustomEnv": {},
         "architecture": {
           "description": "PostgreSQL architecture (`standalone` or `replication`)"
         },
+        "args": {},
         "audit": {
           "properties": {
             "clientMinMessages": {
@@ -94392,6 +94586,9 @@
             }
           }
         },
+        "auth_file": {},
+        "auth_type": {},
+        "automountServiceAccountToken": {},
         "backup": {
           "description": "This section implements a trivial logical dump cronjob of the database.\nThis only comes with the consistency guarantees of the dump program.\nThis is not a snapshot based roll forward/backward recovery backup.\nref: https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/",
           "properties": {
@@ -94474,9 +94671,29 @@
             }
           }
         },
+        "base_url": {},
+        "batchSize": {},
+        "behavior": {},
+        "branch": {},
+        "brokerUrl": {},
+        "brokerUrlSecretAnnotations": {},
+        "brokerUrlSecretName": {},
+        "ca": {},
+        "cache": {},
+        "ccacheFileName": {},
+        "ccacheMountPath": {},
+        "celery": {},
+        "celery_kubernetes_executor": {},
+        "cert": {},
+        "certificatesSecretAnnotations": {},
+        "ciphers": {},
+        "cleanup": {},
         "clusterDomain": {
           "description": "Kubernetes Cluster Domain"
         },
+        "clusterIP": {},
+        "clusterIp": {},
+        "command": {},
         "common": {
           "type": "object"
         },
@@ -94486,6 +94703,14 @@
         "commonLabels": {
           "description": "Add labels to all the deployed resources"
         },
+        "config": {},
+        "configMapAnnotations": {},
+        "configSecretAnnotations": {},
+        "configSecretName": {},
+        "connection": {},
+        "container": {},
+        "containerLifecycleHooks": {},
+        "containerName": {},
         "containerPorts": {
           "properties": {
             "postgresql": {
@@ -94493,6 +94718,24 @@
             }
           }
         },
+        "containers": {},
+        "cooldownPeriod": {},
+        "core": {},
+        "create": {},
+        "createSCCRoleBinding": {},
+        "createUserJob": {},
+        "credentialsSecret": {},
+        "dagBundleConfigList": {},
+        "dagProcessor": {},
+        "dags": {},
+        "data": {},
+        "databaseCleanup": {},
+        "db": {},
+        "defaultAirflowDigest": {},
+        "defaultAirflowRepository": {},
+        "defaultAirflowTag": {},
+        "defaultUser": {},
+        "depth": {},
         "diagnosticMode": {
           "description": "Enable diagnostic mode in the statefulset",
           "properties": {
@@ -94507,13 +94750,51 @@
             }
           }
         },
+        "digest": {},
+        "elasticsearch": {},
+        "email": {},
+        "emptyDirConfig": {},
+        "enableBuiltInSecretEnvVars": {},
+        "enableDefault": {},
+        "enableServiceLinks": {},
         "enabled": {},
+        "env": {},
+        "envFrom": {},
+        "executor": {},
+        "existingClaim": {},
+        "extraAnnotations": {},
+        "extraConfigMaps": {},
+        "extraContainers": {},
         "extraDeploy": {
           "description": "Array of extra objects to deploy with the release (evaluated as a template)"
         },
+        "extraEnv": {},
+        "extraEnvFrom": {},
+        "extraIni": {},
+        "extraIniMetadata": {},
+        "extraIniResultBackend": {},
+        "extraInitContainers": {},
+        "extraMappings": {},
+        "extraNetworkPolicies": {},
+        "extraPorts": {},
+        "extraSecrets": {},
+        "extraVolumeMounts": {},
+        "extraVolumes": {},
+        "failedJobsHistoryLimit": {},
+        "failureThreshold": {},
+        "fernetKey": {},
+        "fernetKeySecretAnnotations": {},
+        "fernetKeySecretName": {},
+        "firstName": {},
+        "fixPermissions": {},
+        "flower": {},
+        "flowerUI": {},
+        "frequencyMinutes": {},
+        "from": {},
         "fullnameOverride": {
           "description": "String to fully override common.names.fullname template"
         },
+        "gitSync": {},
         "global": {
           "description": "Please, note that this will override the parameters, including dependencies, configured to use the global value",
           "properties": {
@@ -94576,6 +94857,11 @@
             }
           }
         },
+        "host": {},
+        "hostAliases": {},
+        "hosts": {},
+        "hpa": {},
+        "httpPort": {},
         "image": {
           "properties": {
             "debug": {
@@ -94599,9 +94885,30 @@
             "tag": {}
           }
         },
+        "imagePullSecrets": {},
+        "images": {},
+        "ingress": {},
+        "ingressClassName": {},
+        "initialDelaySeconds": {},
+        "jobAnnotations": {},
+        "jwtSecret": {},
+        "jwtSecretAnnotations": {},
+        "jwtSecretName": {},
+        "keda": {},
+        "kerberos": {},
+        "kerberosInitContainer": {},
+        "kerberosSidecar": {},
+        "key": {},
+        "keytabBase64Content": {},
+        "keytabPath": {},
+        "knownHosts": {},
         "kubeVersion": {
           "description": "Override Kubernetes version"
         },
+        "kubernetes": {},
+        "kubernetes_queue": {},
+        "labels": {},
+        "lastName": {},
         "ldap": {
           "properties": {
             "baseDN": {},
@@ -94655,6 +94962,25 @@
             "url": {}
           }
         },
+        "limits": {},
+        "livenessProbe": {},
+        "loadBalancerIP": {},
+        "loadBalancerSourceRanges": {},
+        "logConnections": {},
+        "logDisconnections": {},
+        "logGroomerSidecar": {},
+        "logging": {},
+        "logs": {},
+        "maxClientConn": {},
+        "maxFailures": {},
+        "maxReplicaCount": {},
+        "maxSizeBytes": {},
+        "maxSizePercent": {},
+        "maxUnavailable": {},
+        "metadataConnection": {},
+        "metadataPoolSize": {},
+        "metadataSecretName": {},
+        "metricExportIntervalMs": {},
         "metrics": {
           "properties": {
             "collectors": {
@@ -94785,10 +95111,22 @@
             "startupProbe": {}
           }
         },
+        "metricsEnabled": {},
+        "metricsExporterSidecar": {},
+        "migrateDatabaseJob": {},
+        "migrationsWaitTimeout": {},
+        "minAvailable": {},
+        "minReplicaCount": {},
+        "mountConfigSecret": {},
+        "mountPath": {},
+        "multiNamespaceMode": {},
+        "name": {},
         "nameOverride": {
           "description": "String to partially override common.names.fullname template (will maintain the release name)"
         },
+        "namespaceLabels": {},
         "namespaceOverride": {},
+        "networkPolicies": {},
         "networkPolicy": {
           "description": "Add networkpolicies",
           "properties": {
@@ -94857,12 +95195,44 @@
             }
           }
         },
+        "nodePort": {},
+        "nodeSelector": {},
+        "opensearch": {},
+        "otelCollector": {},
+        "otelCollectorOtlpGrpc": {},
+        "otelCollectorOtlpHttp": {},
+        "overrideMappings": {},
+        "pass": {},
+        "password": {},
+        "passwordSecretAnnotations": {},
+        "passwordSecretName": {},
+        "path": {},
+        "pathType": {},
+        "period": {},
+        "periodSeconds": {},
+        "persistence": {},
+        "persistentVolumeClaimRetentionPolicy": {},
+        "pgbouncer": {},
+        "pgbouncerExporter": {},
+        "pgbouncerScrape": {},
+        "pod": {},
+        "podAnnotations": {},
+        "podDisruptionBudget": {},
+        "podManagementPolicy": {},
+        "podTemplate": {},
+        "pollingInterval": {},
+        "port": {},
+        "ports": {},
+        "postgresql": {},
         "postgresqlDataDir": {
           "description": "PostgreSQL data dir folder"
         },
+        "postgresqlPassword": {},
         "postgresqlSharedPreloadLibraries": {
           "description": "Shared preload libraries (comma-separated list)"
         },
+        "postgresqlUsername": {},
+        "precedingPaths": {},
         "primary": {
           "properties": {
             "affinity": {
@@ -95135,6 +95505,10 @@
             }
           }
         },
+        "principal": {},
+        "priorityClassName": {},
+        "priorityClasses": {},
+        "protocol": {},
         "psp": {
           "properties": {
             "create": {
@@ -95142,6 +95516,10 @@
             }
           }
         },
+        "pullPolicy": {},
+        "query": {},
+        "queue": {},
+        "quotas": {},
         "rbac": {
           "properties": {
             "create": {
@@ -95376,6 +95754,15 @@
             }
           }
         },
+        "readinessProbe": {},
+        "recommendedProbeSetting": {},
+        "redis": {},
+        "redisDB": {},
+        "ref": {},
+        "registry": {},
+        "reinitFrequency": {},
+        "remote_logging": {},
+        "replicas": {},
         "replication": {
           "description": "Replication configuration\nIgnored if `architecture` is `standalone`",
           "properties": {
@@ -95390,6 +95777,31 @@
             }
           }
         },
+        "repo": {},
+        "repository": {},
+        "resources": {},
+        "restartPolicy": {},
+        "resultBackendConnection": {},
+        "resultBackendConnectionSecretAnnotations": {},
+        "resultBackendPoolSize": {},
+        "resultBackendSecretName": {},
+        "retentionDays": {},
+        "retentionMinutes": {},
+        "rev": {},
+        "revisionHistoryLimit": {},
+        "role": {},
+        "runtimeClassName": {},
+        "safeToEvict": {},
+        "schedule": {},
+        "scheduler": {},
+        "schedulerName": {},
+        "scheme": {},
+        "secret": {},
+        "secretAnnotations": {},
+        "secretName": {},
+        "securityContext": {},
+        "securityContexts": {},
+        "service": {},
         "serviceAccount": {
           "description": "Service account for PostgreSQL to use.\nref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
           "properties": {
@@ -95415,6 +95827,7 @@
             }
           }
         },
+        "sets": {},
         "shmVolume": {
           "description": "Start PostgreSQL pod(s) without limitations on shm memory.\nBy default docker and containerd (and possibly other container runtimes) limit `/dev/shm` to `64M`\nref: https://github.com/docker-library/postgres/issues/416\nref: https://github.com/containerd/containerd/issues/3654",
           "properties": {
@@ -95426,6 +95839,28 @@
             }
           }
         },
+        "size": {},
+        "skipArchive": {},
+        "sshKey": {},
+        "sshKeySecret": {},
+        "ssl": {},
+        "sslmode": {},
+        "startupProbe": {},
+        "statsSecretAnnotations": {},
+        "statsSecretKey": {},
+        "statsSecretName": {},
+        "statsd": {},
+        "statsdIngest": {},
+        "statsdScrape": {},
+        "storageClassName": {},
+        "strategy": {},
+        "subPath": {},
+        "succeedingPaths": {},
+        "successfulJobsHistoryLimit": {},
+        "tables": {},
+        "tag": {},
+        "terminationGracePeriodSeconds": {},
+        "timeoutSeconds": {},
         "tls": {
           "description": "TLS configuration",
           "properties": {
@@ -95455,6 +95890,24 @@
             }
           }
         },
+        "tolerations": {},
+        "topologySpreadConstraints": {},
+        "tracesEnabled": {},
+        "triggerer": {},
+        "triggererLogs": {},
+        "ttl": {},
+        "ttlSecondsAfterFinished": {},
+        "type": {},
+        "updateStrategy": {},
+        "useDefaultImageForMigration": {},
+        "useHelmHooks": {},
+        "usePgbouncer": {},
+        "useStandardNaming": {},
+        "user": {},
+        "username": {},
+        "verbose": {},
+        "volumeClaimTemplates": {},
+        "volumeMounts": {},
         "volumePermissions": {
           "description": "Init containers parameters:\nvolumePermissions: Change the owner and group of the persistent volume(s) mountpoint(s) to 'runAsUser:fsGroup' on each node",
           "properties": {
@@ -95484,64 +95937,154 @@
             },
             "resources": {}
           }
-        }
+        },
+        "volumes": {},
+        "wait": {},
+        "waitForMigrations": {},
+        "web": {},
+        "webserver": {},
+        "webserverConfig": {},
+        "webserverConfigConfigMapName": {},
+        "webserverSecretAnnotations": {},
+        "webserverSecretKey": {},
+        "webserverSecretKeySecretName": {},
+        "workerLogs": {},
+        "worker_concurrency": {},
+        "workers": {}
       }
     },
+    "postgresqlPassword": {},
+    "postgresqlUsername": {},
+    "precedingPaths": {},
+    "principal": {},
+    "priorityClassName": {},
     "priorityClasses": {
       "description": "Priority Classes that will be installed by charts.\nIdeally, there should be an entry for dagProcessor, flower,\npgbouncer, scheduler, statsd, triggerer, webserver/api-server, worker.\nThe format for priorityClasses is an array with each element having:\n* name is the name of the priorityClass. Ensure the same name is given to the respective section as well\n* preemptionPolicy for the priorityClass\n* value is the preemption value for the priorityClass\n- name: class1 (if this is for dagProcessor, ensure overriding `dagProcessor.priorityClass` too)\npreemptionPolicy: PreemptLowerPriority\nvalue: 10000\n- name: class2\npreemptionPolicy: Never\nvalue: 100000"
     },
+    "protocol": {},
+    "pullPolicy": {},
+    "query": {},
+    "queue": {},
     "quotas": {
       "description": "Define any ResourceQuotas for namespace"
     },
     "rbac": {
       "description": "Enable RBAC (default on most clusters these days)"
     },
+    "readinessProbe": {},
+    "recommendedProbeSetting": {},
     "redis": {
       "description": "Configuration for the redis provisioned by the chart"
     },
+    "redisDB": {},
+    "ref": {},
     "registry": {
       "description": "Auth secret for a private registry (deprecated, use `imagePullSecrets` instead)\nThis is used if pulling Airflow images from a private registry"
     },
+    "reinitFrequency": {},
+    "remote_logging": {},
+    "replicas": {},
+    "repo": {},
+    "repository": {},
+    "resources": {},
+    "restartPolicy": {},
+    "resultBackendConnection": {},
+    "resultBackendConnectionSecretAnnotations": {},
+    "resultBackendPoolSize": {},
+    "resultBackendSecretName": {},
+    "retentionDays": {},
+    "retentionMinutes": {},
+    "rev": {},
     "revisionHistoryLimit": {
       "description": "Max number of old replicasets to retain. Can be overridden by each Deployment's revisionHistoryLimit"
     },
+    "role": {},
+    "runtimeClassName": {},
+    "safeToEvict": {},
+    "schedule": {},
     "scheduler": {
       "description": "Airflow scheduler settings"
     },
     "schedulerName": {},
+    "scheme": {},
     "secret": {
       "description": "Secrets for all Airflow containers\n- envName: \"\"\nsecretName: \"\"\nsecretKey: \"\""
     },
+    "secretAnnotations": {},
+    "secretName": {},
     "securityContext": {
       "description": "Default security context for Airflow (deprecated, use `securityContexts` instead)\nrunAsUser: 50000\nfsGroup: 0\nrunAsGroup: 0"
     },
     "securityContexts": {
       "description": "Detailed default security context for Airflow Deployments"
     },
+    "service": {},
+    "serviceAccount": {},
+    "sets": {},
+    "size": {},
+    "skipArchive": {},
+    "sshKey": {},
+    "sshKeySecret": {},
+    "ssl": {},
+    "sslmode": {},
+    "startupProbe": {},
+    "statsSecretAnnotations": {},
+    "statsSecretKey": {},
+    "statsSecretName": {},
     "statsd": {
       "description": "StatsD settings"
     },
+    "statsdIngest": {},
+    "statsdScrape": {},
+    "storageClassName": {},
+    "strategy": {},
+    "subPath": {},
+    "succeedingPaths": {},
+    "successfulJobsHistoryLimit": {},
+    "tables": {},
+    "tag": {},
     "tags": true,
+    "terminationGracePeriodSeconds": {},
+    "timeoutSeconds": {},
+    "tls": {},
     "tolerations": {},
     "topologySpreadConstraints": {},
+    "tracesEnabled": {},
     "triggerer": {
       "description": "Airflow Triggerer Config"
     },
+    "triggererLogs": {},
+    "ttl": {},
+    "ttlSecondsAfterFinished": {},
+    "type": {},
     "uid": {
       "description": "User and group of Airflow user"
     },
+    "updateStrategy": {},
+    "useDefaultImageForMigration": {},
+    "useHelmHooks": {},
+    "usePgbouncer": {},
     "useStandardNaming": {
       "description": "Use standard naming for all resources using airflow.fullname template\nConsider removing this later and default it to true\nto make this chart follow standard naming conventions using the fullname template.\nFor now this is an opt-in switch for backwards compatibility to leverage the standard naming convention\nand being able to use fully fullnameOverride and nameOverride in all resources\nFor new installations - it is recommended to set it to True to follow standard naming conventions\nFor existing installations, this will rename and redeploy your resources with the new names. Be aware that\nthis will recreate your Deployment/StatefulSets along with their persistent volume claims and data storage\nmigration may be needed to keep your old data"
     },
+    "user": {},
+    "username": {},
+    "verbose": {},
+    "volumeClaimTemplates": {},
     "volumeMounts": {
       "description": "VolumeMounts for all Airflow containers"
     },
     "volumes": {
       "description": "Volumes for all Airflow containers"
     },
+    "wait": {},
+    "waitForMigrations": {},
+    "web": {},
     "webserver": {
       "description": "Airflow webserver settings (only Airflow<3.0)"
     },
+    "webserverConfig": {},
+    "webserverConfigConfigMapName": {},
     "webserverSecretAnnotations": {
       "description": "Add custom annotations to the webserver secret\n(deprecated, use `apiSecretAnnotations` instead (Airflow 3+))"
     },
@@ -95551,6 +96094,8 @@
     "webserverSecretKeySecretName": {
       "description": "If set, the secret must contain a key 'webserver-secret-key' with a base64-encoded key value\n(deprecated, use `apiSecretKeySecretName` instead (Airflow 3+))\nWebserver secret key secret example:\nkind: Secret\napiVersion: v1\nmetadata:\nname: custom-webserver-secret\ntype: Opaque\ndata:\nwebserver-secret-key: <base64_encoded_secret_key>"
     },
+    "workerLogs": {},
+    "worker_concurrency": {},
     "workers": {
       "allOf": [
         {

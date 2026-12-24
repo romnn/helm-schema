@@ -12024,7 +12024,7 @@
                           {
                             "properties": {
                               "image": {
-                                "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=true+image.tag+4more~1not~1anyOf~1:t+object"
+                                "$ref": "#/definitions/constrains~1gateway.listener:t~1not~1anyOf~1:t+object"
                               }
                             }
                           }
@@ -16463,7 +16463,46 @@
           {
             "anyOf": [
               {
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1enabled!=false+knative.enabled:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1affinity+autoscaling.enabled+deployment+deployment.labels+enabled!=false+86more"
+                    }
+                  ]
+                }
+              },
+              {
                 "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1ollama.gpu.draEnabled:t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1ollama.gpu.type!=amd+ollama.gpu.type!=nvidia+ollama.gpu.type:t+resources+1more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1ollama.gpu.enabled:t"
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1ollama.gpu.enabled+ollama.gpu.enabled:t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1resources@4"
+                          }
+                        ]
+                      }
+                    ]
+                  },
                   {
                     "$ref": "#/definitions/constrains~1knative.enabled:t@2"
                   },
@@ -16493,47 +16532,8 @@
                         }
                       }
                     ]
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1ollama.gpu.enabled+ollama.gpu.enabled:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1resources@4"
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1ollama.gpu.draEnabled:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1ollama.gpu.type!=amd+ollama.gpu.type!=nvidia+ollama.gpu.type:t+resources+1more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1ollama.gpu.enabled:t"
-                          }
-                        ]
-                      }
-                    ]
                   }
                 ]
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1enabled!=false+knative.enabled:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1affinity+autoscaling.enabled+deployment+deployment.labels+enabled!=false+86more"
-                    }
-                  ]
-                }
               }
             ]
           }
@@ -16591,6 +16591,9 @@
     "constrains/affinity+autoscaling.enabled+deployment+deployment.labels+extraArgs+extraEnv+83more": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+namespaceOverride"
+        },
+        {
           "allOf": [
             {
               "anyOf": [
@@ -16613,9 +16616,6 @@
               "$ref": "#/definitions/constrains~1autoscaling.enabled+deployment+deployment.labels+extraArgs+extraEnv+extraEnvFrom+44more"
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+namespaceOverride"
         },
         {
           "allOf": [
@@ -18253,10 +18253,7 @@
             "add": {
               "description": "Added capabilities",
               "items": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "$ref": "#/definitions/constrains~1@items.hostnames+@items.ip~1anyOf~1null+string"
               },
               "type": [
                 "array",
@@ -18266,10 +18263,7 @@
             "drop": {
               "description": "Removed capabilities",
               "items": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "$ref": "#/definitions/constrains~1@items.hostnames+@items.ip~1anyOf~1null+string"
               },
               "type": [
                 "array",
@@ -18717,10 +18711,7 @@
     },
     "constrains/annotations/object,null": {
       "additionalProperties": {
-        "type": [
-          "string",
-          "null"
-        ]
+        "$ref": "#/definitions/constrains~1@items.hostnames+@items.ip~1anyOf~1null+string"
       },
       "type": [
         "object",
@@ -19003,10 +18994,7 @@
     "constrains/args+command+env@items.name+env@items.value+87more/array,null;arguments-to-the-entrypoint": {
       "description": "Arguments to the entrypoint. The container image's CMD is used if this is not provided. Variable references $(VAR_NAME) are expanded using the container's environment. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Cannot be updated. More info: https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/#running-a-command-in-a-shell",
       "items": {
-        "type": [
-          "string",
-          "null"
-        ]
+        "$ref": "#/definitions/constrains~1@items.hostnames+@items.ip~1anyOf~1null+string"
       },
       "type": [
         "array",
@@ -19016,10 +19004,7 @@
     "constrains/args+command+env@items.name+env@items.value+87more/array,null;entrypoint-array-not-executed": {
       "description": "Entrypoint array. Not executed within a shell. The container image's ENTRYPOINT is used if this is not provided. Variable references $(VAR_NAME) are expanded using the container's environment. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Cannot be updated. More info: https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/#running-a-command-in-a-shell",
       "items": {
-        "type": [
-          "string",
-          "null"
-        ]
+        "$ref": "#/definitions/constrains~1@items.hostnames+@items.ip~1anyOf~1null+string"
       },
       "type": [
         "array",
@@ -23233,10 +23218,7 @@
         "command": {
           "description": "Command is the command line to execute inside the container, the working directory for the command  is root ('/') in the container's filesystem. The command is simply exec'd, it is not run inside a shell, so traditional shell instructions ('|', etc) won't work. To use a shell, you need to explicitly call out to that shell. Exit status of 0 is treated as live/healthy and non-zero is unhealthy.",
           "items": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "$ref": "#/definitions/constrains~1@items.hostnames+@items.ip~1anyOf~1null+string"
           },
           "type": [
             "array",
@@ -26196,29 +26178,8 @@
         ]
       }
     },
-    "constrains/enabled!=false+extraObjects+initContainers+2more": {
+    "constrains/enabled!=false+extraObjects+extraObjects:helm-no-template-actions+extraObjects:t+2more": {
       "allOf": [
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1initContainers+initContainers:helm-no-template-actions"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1enabled!=false+knative.enabled:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1initContainers:t"
-                    }
-                  }
-                ]
-              }
-            }
-          ]
-        },
         {
           "anyOf": [
             {
@@ -26248,6 +26209,27 @@
                   }
                 ]
               }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1enabled!=false+knative.enabled:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1initContainers:t"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1initContainers+initContainers:helm-no-template-actions"
             }
           ]
         }
@@ -27382,7 +27364,7 @@
           ]
         },
         "port": {
-          "$ref": "#/definitions/constrains~1endPort+port+protocol~1oneOf~1integer,null+string,null"
+          "$ref": "#/definitions/constrains~1endPort+port+protocol~1oneOf~1anyOf~1null+string+integer,null"
         },
         "protocol": {
           "description": "protocol represents the protocol (TCP, UDP, or SCTP) which traffic must match. If not specified, this field defaults to TCP.",
@@ -27397,13 +27379,10 @@
         "null"
       ]
     },
-    "constrains/endPort+port+protocol/oneOf/integer,null+string,null": {
+    "constrains/endPort+port+protocol/oneOf/anyOf/null+string+integer,null": {
       "oneOf": [
         {
-          "type": [
-            "string",
-            "null"
-          ]
+          "$ref": "#/definitions/constrains~1@items.hostnames+@items.ip~1anyOf~1null+string"
         },
         {
           "type": [
@@ -32610,8 +32589,31 @@
         }
       ]
     },
-    "constrains/gateway+gateway.listener+gateway.listener.port+gateway.listener.port!=false+1more": {
+    "constrains/gateway+gateway.listener+gateway.listener.port+gateway.listener.port!=false+2more": {
       "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1gateway.listener:t@2"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1gateway.listener+gateway.listener.port"
+            },
+            {
+              "not": {
+                "properties": {
+                  "gateway": {
+                    "properties": {
+                      "listener": {
+                        "$ref": "#/definitions/constrains~1port@3"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
         {
           "not": {
             "allOf": [
@@ -32666,26 +32668,6 @@
               }
             ]
           }
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1gateway.listener+gateway.listener.port"
-            },
-            {
-              "not": {
-                "properties": {
-                  "gateway": {
-                    "properties": {
-                      "listener": {
-                        "$ref": "#/definitions/constrains~1port@3"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          ]
         }
       ]
     },
@@ -32850,6 +32832,29 @@
         }
       }
     },
+    "constrains/gateway.listener:t/not/anyOf/:t+object": {
+      "not": {
+        "anyOf": [
+          {
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/t"
+          }
+        ]
+      }
+    },
+    "constrains/gateway.listener:t@2": {
+      "properties": {
+        "gateway": {
+          "properties": {
+            "listener": {
+              "$ref": "#/definitions/constrains~1gateway.listener:t~1not~1anyOf~1:t+object"
+            }
+          }
+        }
+      }
+    },
     "constrains/gateway.name": {
       "not": {
         "properties": {
@@ -32942,7 +32947,7 @@
           "$ref": "#/definitions/constrains~1volumeMounts@3"
         },
         {
-          "$ref": "#/definitions/constrains~1enabled!=false+extraObjects+initContainers+2more"
+          "$ref": "#/definitions/constrains~1enabled!=false+extraObjects+extraObjects:helm-no-template-actions+extraObjects:t+2more"
         },
         {
           "$ref": "#/definitions/constrains~1hostIPC+hostNetwork+hostPID+persistentVolume.enabled+persistentVolume.subPath+6more"
@@ -32999,7 +33004,13 @@
           "$ref": "#/definitions/constrains~1ollama.image.tag"
         },
         {
-          "$ref": "#/definitions/constrains~1ollama.livenessProbe.enabled+ollama.livenessProbe.failureThreshold+1more"
+          "$ref": "#/definitions/constrains~1ollama.livenessProbe.enabled"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ollama.livenessProbe.failureThreshold"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ollama.livenessProbe.initialDelaySeconds"
         },
         {
           "$ref": "#/definitions/constrains~1ollama.ollama.gpu.draEnabled"
@@ -33008,7 +33019,13 @@
           "$ref": "#/definitions/constrains~1ollama.ollama.gpu.enabled"
         },
         {
-          "$ref": "#/definitions/constrains~1ollama.ollama.mountPath+ollama.ollama.port+ollama.persistentVolume.enabled"
+          "$ref": "#/definitions/constrains~1ollama.ollama.mountPath"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ollama.ollama.port"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ollama.persistentVolume.enabled"
         },
         {
           "$ref": "#/definitions/constrains~1ollama.resources.limits@3"
@@ -33082,7 +33099,7 @@
           ]
         },
         "port": {
-          "$ref": "#/definitions/constrains~1endPort+port+protocol~1oneOf~1integer,null+string,null"
+          "$ref": "#/definitions/constrains~1endPort+port+protocol~1oneOf~1anyOf~1null+string+integer,null"
         },
         "scheme": {
           "description": "Scheme to use for connecting to the host. Defaults to HTTP.",
@@ -33112,7 +33129,7 @@
           ]
         },
         "port": {
-          "$ref": "#/definitions/constrains~1endPort+port+protocol~1oneOf~1integer,null+string,null"
+          "$ref": "#/definitions/constrains~1endPort+port+protocol~1oneOf~1anyOf~1null+string+integer,null"
         }
       },
       "required": [
@@ -33961,23 +33978,11 @@
         {
           "properties": {
             "image": {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=true+image.tag+4more~1not~1anyOf~1:t+object"
+              "$ref": "#/definitions/constrains~1gateway.listener:t~1not~1anyOf~1:t+object"
             }
           }
         }
       ]
-    },
-    "constrains/image+image.repository+image.repository!=false+image.repository!=true+image.tag+4more/not/anyOf/:t+object": {
-      "not": {
-        "anyOf": [
-          {
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/t"
-          }
-        ]
-      }
     },
     "constrains/image+image.repository+image.repository!=false+image.repository!=true+image.tag+8more": {
       "allOf": [
@@ -41388,6 +41393,9 @@
                 "scheme": {
                   "allOf": [
                     {
+                      "$ref": "#/definitions/constrains~1livenessProbe.scheme+livenessProbe.scheme!=true+livenessProbe.scheme=false~1allOf~1allOf~1allOf~1not~1string;pattern-x20+not~1object+not~1string;pattern-x20+1more"
+                    },
+                    {
                       "not": {
                         "anyOf": [
                           {
@@ -41400,9 +41408,6 @@
                           }
                         ]
                       }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1livenessProbe.scheme+livenessProbe.scheme!=true+livenessProbe.scheme=false~1allOf~1allOf~1allOf~1not~1string;pattern-x20+not~1object+not~1string;pattern-x20+1more"
                     }
                   ]
                 }
@@ -41798,10 +41803,10 @@
       "description": "Spec to control the desired behavior of rolling update.",
       "properties": {
         "maxSurge": {
-          "$ref": "#/definitions/constrains~1endPort+port+protocol~1oneOf~1integer,null+string,null"
+          "$ref": "#/definitions/constrains~1endPort+port+protocol~1oneOf~1anyOf~1null+string+integer,null"
         },
         "maxUnavailable": {
-          "$ref": "#/definitions/constrains~1endPort+port+protocol~1oneOf~1integer,null+string,null"
+          "$ref": "#/definitions/constrains~1endPort+port+protocol~1oneOf~1anyOf~1null+string+integer,null"
         }
       },
       "type": [
@@ -43145,12 +43150,36 @@
                       {
                         "allOf": [
                           {
+                            "$ref": "#/definitions/constrains~1ollama.ollama.gpu.enabled+ollama.ollama.gpu.enabled:t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1ollama.resources"
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1ollama.ollama.gpu.draEnabled:t"
+                            }
+                          },
+                          {
                             "anyOf": [
                               {
                                 "allOf": [
                                   {
-                                    "$ref": "#/definitions/constrains~1ollama.ollama.gpu.type!=amd"
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1ollama.resources.limits+ollama.resources.limits:t"
+                                    }
                                   },
+                                  {
+                                    "$ref": "#/definitions/constrains~1ollama.ollama.gpu.type!=nvidia+ollama.ollama.gpu.type:t"
+                                  }
+                                ]
+                              },
+                              {
+                                "allOf": [
                                   {
                                     "not": {
                                       "anyOf": [
@@ -43165,40 +43194,16 @@
                                         }
                                       ]
                                     }
-                                  }
-                                ]
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "not": {
-                                      "$ref": "#/definitions/constrains~1ollama.resources.limits+ollama.resources.limits:t"
-                                    }
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1ollama.ollama.gpu.type!=nvidia+ollama.ollama.gpu.type:t"
+                                    "$ref": "#/definitions/constrains~1ollama.ollama.gpu.type!=amd"
                                   }
                                 ]
                               }
                             ]
                           },
                           {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1ollama.ollama.gpu.draEnabled:t"
-                            }
-                          },
-                          {
                             "$ref": "#/definitions/constrains~1ollama.ollama.gpu.enabled:t"
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1ollama.ollama.gpu.enabled+ollama.ollama.gpu.enabled:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1ollama.resources"
                           }
                         ]
                       }
@@ -47876,7 +47881,7 @@
           "not": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ollama.livenessProbe.initialDelaySeconds"
+                "$ref": "#/definitions/constrains~1ollama.livenessProbe.initialDelaySeconds@2"
               },
               {
                 "properties": {
@@ -47954,7 +47959,7 @@
           "not": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ollama.livenessProbe.failureThreshold"
+                "$ref": "#/definitions/constrains~1ollama.livenessProbe.failureThreshold@2"
               },
               {
                 "properties": {
@@ -48544,7 +48549,7 @@
           "not": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ollama.ollama.port"
+                "$ref": "#/definitions/constrains~1ollama.ollama.port@2"
               },
               {
                 "properties": {
@@ -48571,7 +48576,7 @@
           "not": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ollama.ollama.port"
+                "$ref": "#/definitions/constrains~1ollama.ollama.port@2"
               },
               {
                 "properties": {
@@ -51179,7 +51184,7 @@
       "not": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1ollama.livenessProbe.failureThreshold"
+            "$ref": "#/definitions/constrains~1ollama.livenessProbe.failureThreshold@2"
           },
           {
             "properties": {
@@ -51195,7 +51200,7 @@
       "not": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1ollama.livenessProbe.initialDelaySeconds"
+            "$ref": "#/definitions/constrains~1ollama.livenessProbe.initialDelaySeconds@2"
           },
           {
             "properties": {
@@ -51271,23 +51276,13 @@
         ]
       }
     },
-    "constrains/ollama.livenessProbe.enabled+ollama.livenessProbe.failureThreshold+1more": {
+    "constrains/ollama.livenessProbe.enabled": {
       "not": {
         "properties": {
           "ollama": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1livenessProbe.initialDelaySeconds@11"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1livenessProbe.enabled"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1livenessProbe.failureThreshold@11"
-              }
-            ]
+            "not": {
+              "$ref": "#/definitions/constrains~1livenessProbe.enabled"
+            }
           }
         }
       }
@@ -51310,12 +51305,30 @@
       "not": {
         "properties": {
           "ollama": {
+            "$ref": "#/definitions/constrains~1livenessProbe.failureThreshold@11"
+          }
+        }
+      }
+    },
+    "constrains/ollama.livenessProbe.failureThreshold@2": {
+      "not": {
+        "properties": {
+          "ollama": {
             "$ref": "#/definitions/constrains~1livenessProbe.failureThreshold@6"
           }
         }
       }
     },
     "constrains/ollama.livenessProbe.initialDelaySeconds": {
+      "not": {
+        "properties": {
+          "ollama": {
+            "$ref": "#/definitions/constrains~1livenessProbe.initialDelaySeconds@11"
+          }
+        }
+      }
+    },
+    "constrains/ollama.livenessProbe.initialDelaySeconds@2": {
       "not": {
         "properties": {
           "ollama": {
@@ -51875,7 +51888,7 @@
       "not": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1ollama.ollama.port"
+            "$ref": "#/definitions/constrains~1ollama.ollama.port@2"
           },
           {
             "properties": {
@@ -52407,31 +52420,13 @@
         }
       }
     },
-    "constrains/ollama.ollama.mountPath+ollama.ollama.port+ollama.persistentVolume.enabled": {
+    "constrains/ollama.ollama.mountPath": {
       "not": {
         "properties": {
           "ollama": {
-            "anyOf": [
-              {
-                "properties": {
-                  "persistentVolume": {
-                    "$ref": "#/definitions/constrains~1enabled@3"
-                  }
-                }
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1ollama.mountPath@6"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1ollama.port@2"
-                    }
-                  ]
-                }
-              }
-            ]
+            "not": {
+              "$ref": "#/definitions/constrains~1ollama.mountPath@6"
+            }
           }
         }
       }
@@ -52448,6 +52443,17 @@
       }
     },
     "constrains/ollama.ollama.port": {
+      "not": {
+        "properties": {
+          "ollama": {
+            "not": {
+              "$ref": "#/definitions/constrains~1ollama.port@2"
+            }
+          }
+        }
+      }
+    },
+    "constrains/ollama.ollama.port@2": {
       "not": {
         "properties": {
           "ollama": {
@@ -52500,6 +52506,19 @@
             }
           }
         ]
+      }
+    },
+    "constrains/ollama.persistentVolume.enabled": {
+      "not": {
+        "properties": {
+          "ollama": {
+            "properties": {
+              "persistentVolume": {
+                "$ref": "#/definitions/constrains~1enabled@3"
+              }
+            }
+          }
+        }
       }
     },
     "constrains/ollama.persistentVolume.enabled:t": {
@@ -53937,7 +53956,7 @@
                 "orchestrator": {
                   "properties": {
                     "livenessProbe": {
-                      "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=true+image.tag+4more~1not~1anyOf~1:t+object"
+                      "$ref": "#/definitions/constrains~1gateway.listener:t~1not~1anyOf~1:t+object"
                     }
                   }
                 }
@@ -54330,7 +54349,7 @@
             "orchestrator": {
               "properties": {
                 "readinessProbe": {
-                  "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=true+image.tag+4more~1not~1anyOf~1:t+object"
+                  "$ref": "#/definitions/constrains~1gateway.listener:t~1not~1anyOf~1:t+object"
                 }
               }
             }
@@ -55035,14 +55054,7 @@
                 "properties": {
                   "provider": {
                     "not": {
-                      "anyOf": [
-                        {
-                          "type": "null"
-                        },
-                        {
-                          "type": "string"
-                        }
-                      ]
+                      "$ref": "#/definitions/constrains~1@items.hostnames+@items.ip~1anyOf~1null+string"
                     }
                   }
                 }
@@ -58485,12 +58497,12 @@
                 "scheme": {
                   "allOf": [
                     {
+                      "$ref": "#/definitions/constrains~1livenessProbe.scheme+livenessProbe.scheme!=true+livenessProbe.scheme=false~1allOf~1allOf~1allOf~1not~1string;pattern-x20+not~1object+not~1string;pattern-x20+1more"
+                    },
+                    {
                       "not": {
                         "type": "number"
                       }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1livenessProbe.scheme+livenessProbe.scheme!=true+livenessProbe.scheme=false~1allOf~1allOf~1allOf~1not~1string;pattern-x20+not~1object+not~1string;pattern-x20+1more"
                     }
                   ]
                 }
@@ -59161,7 +59173,7 @@
     "constrains/resources:t": {
       "properties": {
         "resources": {
-          "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=true+image.tag+4more~1not~1anyOf~1:t+object"
+          "$ref": "#/definitions/constrains~1gateway.listener:t~1not~1anyOf~1:t+object"
         }
       }
     },
@@ -63738,45 +63750,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1tika+tika.fullnameOverride+tika.nameOverride+tika.nameOverride:t+2more"
-            },
-            {
-              "anyOf": [
-                {
-                  "not": {
-                    "properties": {
-                      "tika": {
-                        "$ref": "#/definitions/constrains~1namespaceOverride@9"
-                      }
-                    }
-                  }
-                },
-                {
-                  "allOf": [
-                    {
-                      "not": {
-                        "properties": {
-                          "tika": {
-                            "$ref": "#/definitions/constrains~1namespaceOverride@6"
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1tika+tika.namespaceOverride"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1tika.namespaceOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "anyOf": [
                 {
                   "allOf": [
@@ -63913,31 +63886,6 @@
                         {
                           "allOf": [
                             {
-                              "not": {
-                                "properties": {
-                                  "tika": {
-                                    "$ref": "#/definitions/constrains~1service.port@5"
-                                  }
-                                }
-                              }
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1tika.service+tika.service.port"
-                            }
-                          ]
-                        },
-                        {
-                          "not": {
-                            "properties": {
-                              "tika": {
-                                "$ref": "#/definitions/constrains~1service.port@11"
-                              }
-                            }
-                          }
-                        },
-                        {
-                          "allOf": [
-                            {
                               "anyOf": [
                                 {
                                   "allOf": [
@@ -63979,42 +63927,6 @@
                                     },
                                     {
                                       "anyOf": [
-                                        {
-                                          "allOf": [
-                                            {
-                                              "anyOf": [
-                                                {
-                                                  "not": {
-                                                    "properties": {
-                                                      "tika": {
-                                                        "$ref": "#/definitions/constrains~1livenessProbe.timeoutSeconds@7"
-                                                      }
-                                                    }
-                                                  }
-                                                },
-                                                {
-                                                  "allOf": [
-                                                    {
-                                                      "not": {
-                                                        "properties": {
-                                                          "tika": {
-                                                            "$ref": "#/definitions/constrains~1livenessProbe.timeoutSeconds@8"
-                                                          }
-                                                        }
-                                                      }
-                                                    },
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1tika.livenessProbe+tika.livenessProbe.timeoutSeconds"
-                                                    }
-                                                  ]
-                                                }
-                                              ]
-                                            },
-                                            {
-                                              "$ref": "#/definitions/constrains~1tika.livenessProbe.timeoutSeconds:t"
-                                            }
-                                          ]
-                                        },
                                         {
                                           "allOf": [
                                             {
@@ -64393,42 +64305,6 @@
                                                               ]
                                                             },
                                                             {
-                                                              "anyOf": [
-                                                                {
-                                                                  "not": {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1tika.livenessProbe.periodSeconds:t"
-                                                                      },
-                                                                      {
-                                                                        "properties": {
-                                                                          "tika": {
-                                                                            "$ref": "#/definitions/constrains~1livenessProbe+livenessProbe.periodSeconds+livenessProbe.periodSeconds=false+1more"
-                                                                          }
-                                                                        }
-                                                                      }
-                                                                    ]
-                                                                  }
-                                                                },
-                                                                {
-                                                                  "allOf": [
-                                                                    {
-                                                                      "not": {
-                                                                        "properties": {
-                                                                          "tika": {
-                                                                            "$ref": "#/definitions/constrains~1livenessProbe.periodSeconds@8"
-                                                                          }
-                                                                        }
-                                                                      }
-                                                                    },
-                                                                    {
-                                                                      "$ref": "#/definitions/constrains~1tika.livenessProbe+tika.livenessProbe.periodSeconds"
-                                                                    }
-                                                                  ]
-                                                                }
-                                                              ]
-                                                            },
-                                                            {
                                                               "not": {
                                                                 "allOf": [
                                                                   {
@@ -64499,6 +64375,42 @@
                                                                   }
                                                                 ]
                                                               }
+                                                            },
+                                                            {
+                                                              "anyOf": [
+                                                                {
+                                                                  "not": {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1tika.livenessProbe.periodSeconds:t"
+                                                                      },
+                                                                      {
+                                                                        "properties": {
+                                                                          "tika": {
+                                                                            "$ref": "#/definitions/constrains~1livenessProbe+livenessProbe.periodSeconds+livenessProbe.periodSeconds=false+1more"
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                {
+                                                                  "allOf": [
+                                                                    {
+                                                                      "not": {
+                                                                        "properties": {
+                                                                          "tika": {
+                                                                            "$ref": "#/definitions/constrains~1livenessProbe.periodSeconds@8"
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    {
+                                                                      "$ref": "#/definitions/constrains~1tika.livenessProbe+tika.livenessProbe.periodSeconds"
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
                                                             }
                                                           ]
                                                         }
@@ -64579,6 +64491,42 @@
                                                   ]
                                                 }
                                               ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "allOf": [
+                                            {
+                                              "anyOf": [
+                                                {
+                                                  "not": {
+                                                    "properties": {
+                                                      "tika": {
+                                                        "$ref": "#/definitions/constrains~1livenessProbe.timeoutSeconds@7"
+                                                      }
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "allOf": [
+                                                    {
+                                                      "not": {
+                                                        "properties": {
+                                                          "tika": {
+                                                            "$ref": "#/definitions/constrains~1livenessProbe.timeoutSeconds@8"
+                                                          }
+                                                        }
+                                                      }
+                                                    },
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1tika.livenessProbe+tika.livenessProbe.timeoutSeconds"
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "$ref": "#/definitions/constrains~1tika.livenessProbe.timeoutSeconds:t"
                                             }
                                           ]
                                         }
@@ -64748,6 +64696,31 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "not": {
+                                "properties": {
+                                  "tika": {
+                                    "$ref": "#/definitions/constrains~1service.port@5"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1tika.service+tika.service.port"
+                            }
+                          ]
+                        },
+                        {
+                          "not": {
+                            "properties": {
+                              "tika": {
+                                "$ref": "#/definitions/constrains~1service.port@11"
+                              }
+                            }
+                          }
                         }
                       ]
                     },
@@ -64760,6 +64733,45 @@
             },
             {
               "$ref": "#/definitions/constrains~1tika+tika.autoscaling.enabled+tika.fullnameOverride+tika.imagePullSecrets+16more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1tika+tika.fullnameOverride+tika.nameOverride+tika.nameOverride:t+2more"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "properties": {
+                      "tika": {
+                        "$ref": "#/definitions/constrains~1namespaceOverride@9"
+                      }
+                    }
+                  }
+                },
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "properties": {
+                          "tika": {
+                            "$ref": "#/definitions/constrains~1namespaceOverride@6"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1tika+tika.namespaceOverride"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1tika.namespaceOverride:t"
             }
           ]
         },
@@ -69632,7 +69644,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/constrains~1enabled!=false+extraObjects+initContainers+2more"
+                    "$ref": "#/definitions/constrains~1enabled!=false+extraObjects+extraObjects:helm-no-template-actions+extraObjects:t+2more"
                   }
                 ]
               },
@@ -70799,7 +70811,7 @@
                                     "$ref": "#/definitions/constrains~1knative.enabled"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1enabled!=false+extraObjects+initContainers+2more"
+                                    "$ref": "#/definitions/constrains~1enabled!=false+extraObjects+extraObjects:helm-no-template-actions+extraObjects:t+2more"
                                   }
                                 ]
                               },
@@ -73904,7 +73916,7 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride+gateway+gateway.annotations+8more"
               },
               {
-                "$ref": "#/definitions/constrains~1gateway+gateway.listener+gateway.listener.port+gateway.listener.port!=false+1more"
+                "$ref": "#/definitions/constrains~1gateway+gateway.listener+gateway.listener.port+gateway.listener.port!=false+2more"
               }
             ]
           },
@@ -74155,6 +74167,9 @@
                     }
                   },
                   {
+                    "$ref": "#/definitions/constrains~1gateway.listener:t@2"
+                  },
+                  {
                     "allOf": [
                       {
                         "anyOf": [
@@ -74218,7 +74233,7 @@
                 "$ref": "#/definitions/constrains~1enabled!=false+fullnameOverride+gateway+gateway.enabled:t+gateway.labels+4more"
               },
               {
-                "$ref": "#/definitions/constrains~1gateway+gateway.listener+gateway.listener.port+gateway.listener.port!=false+1more"
+                "$ref": "#/definitions/constrains~1gateway+gateway.listener+gateway.listener.port+gateway.listener.port!=false+2more"
               },
               {
                 "not": {
@@ -77117,31 +77132,6 @@
           "description": "Additional labels to add to the PVC"
         },
         "provider": {
-          "anyOf": [
-            {
-              "enum": [
-                "azure"
-              ]
-            },
-            {
-              "enum": [
-                "gcs"
-              ]
-            },
-            {
-              "enum": [
-                "local"
-              ]
-            },
-            {
-              "enum": [
-                "s3"
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1@items.hostnames+@items.ip~1anyOf~1null+string"
-            }
-          ],
           "description": "Sets the storage provider, availables values are `local`, `s3`, `gcs` or `azure`"
         },
         "s3": {

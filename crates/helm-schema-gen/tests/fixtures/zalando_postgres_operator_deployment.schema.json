@@ -265,7 +265,9 @@
     }
   },
   "properties": {
+    "Name": {},
     "affinity": {},
+    "api_port": {},
     "configAwsOrGcp": {},
     "configConnectionPooler": {},
     "configDebug": {},
@@ -282,12 +284,16 @@
     "configTimeouts": {},
     "configUsers": {},
     "controllerID": {},
+    "create": {},
     "enableJsonLogging": {},
     "enableStreams": {},
     "extraEnvs": {},
     "fullnameOverride": {},
     "global": {},
     "image": {},
+    "imagePullSecrets": {},
+    "initialDelaySeconds": {},
+    "name": {},
     "nameOverride": {
       "allOf": [
         {
@@ -445,12 +451,23 @@
                 "type": "string"
               },
               {
+                "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+                "type": "string"
+              },
+              {
                 "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
+                "type": "string"
+              },
+              {
+                "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
                 "type": "string"
               },
               {
                 "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ]
           }
@@ -458,16 +475,21 @@
       ]
     },
     "nodeSelector": {},
+    "periodSeconds": {},
     "podAnnotations": {},
     "podLabels": {},
     "podPriorityClassName": {},
     "podServiceAccount": {},
     "priorityClassName": {},
+    "pullPolicy": {},
     "rbac": {},
     "readinessProbe": {},
+    "registry": {},
+    "repository": {},
     "resources": {},
     "securityContext": {},
     "serviceAccount": {},
+    "tag": {},
     "tolerations": {}
   },
   "type": "object"
