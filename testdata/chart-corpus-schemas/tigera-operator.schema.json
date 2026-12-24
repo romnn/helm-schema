@@ -547,17 +547,7 @@
                     "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
                   },
                   {
-                    "additionalProperties": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "description": "Map of string keys and values that can be used to organize and categorize (scope and select) objects. May match selectors of replication controllers and services. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels",
-                    "type": [
-                      "object",
-                      "null"
-                    ]
+                    "$ref": "#/definitions/values~1object,null;map-of-string-keys"
                   },
                   {
                     "$ref": "#/definitions/values~1not~1:t"
@@ -11010,6 +11000,19 @@
       },
       "type": "object"
     },
+    "values/object,null;map-of-string-keys": {
+      "additionalProperties": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "description": "Map of string keys and values that can be used to organize and categorize (scope and select) objects. May match selectors of replication controllers and services. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels",
+      "type": [
+        "object",
+        "null"
+      ]
+    },
     "values/object;limits-describes-the-maximum": {
       "additionalProperties": {
         "$ref": "#/definitions/constrains~1claims@items.name+claims@items.request+limits+requests~1anyOf~1integer+string"
@@ -11110,22 +11113,40 @@
           "then": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
-              },
-              {
-                "additionalProperties": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "description": "Map of string keys and values that can be used to organize and categorize (scope and select) objects. May match selectors of replication controllers and services. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels",
-                "properties": {
-                  "k8s-app": {}
-                },
-                "type": [
-                  "object",
-                  "null"
+                "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+                      },
+                      {
+                        "additionalProperties": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "description": "Map of string keys and values that can be used to organize and categorize (scope and select) objects. May match selectors of replication controllers and services. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels",
+                        "properties": {
+                          "k8s-app": {}
+                        },
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1object,null;map-of-string-keys"
+                      }
+                    ]
+                  }
                 ]
               },
               {

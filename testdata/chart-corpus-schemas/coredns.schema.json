@@ -11590,6 +11590,32 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1prometheus.service.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations!=null+customAnnotations:helm-yaml-contained+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+isClusterService+10more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "prometheus": {
+            "$ref": "#/definitions/constrains~1service.selector:helm-yaml-contained+service.selector:t"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -11637,127 +11663,12 @@
             "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
           },
           {
-            "$ref": "#/definitions/constrains~1autoscaler+customAnnotations+customAnnotations!=null+28more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1rollingUpdate+rollingUpdate.maxSurge+rollingUpdate.maxSurge!=false+2more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-no-template-actions+affinity:t+3more@2"
+            "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations!=null+customLabels+customLabels!=null+16more"
           }
         ]
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "deployment": {
-            "additionalProperties": {},
-            "properties": {
-              "selector": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-no-template-actions+deployment.dnsConfig+7more~1not~1:helm-yaml-contained"
-                  },
-                  {
-                    "additionalProperties": false,
-                    "description": "A label selector is a label query over a set of resources. The result of matchLabels and matchExpressions are ANDed. An empty label selector matches all objects. A null label selector matches no objects.",
-                    "properties": {
-                      "matchExpressions": {
-                        "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values@3"
-                      },
-                      "matchLabels": {}
-                    },
-                    "type": "object",
-                    "x-kubernetes-map-type": "atomic"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-no-template-actions+affinity:t+3more~1not~1:t"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations!=null+customAnnotations:helm-yaml-contained+16more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1prometheus.monitor.enabled:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "prometheus": {
-            "additionalProperties": {},
-            "properties": {
-              "monitor": {
-                "additionalProperties": {},
-                "properties": {
-                  "selector": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-no-template-actions+deployment.dnsConfig+7more~1not~1:helm-yaml-contained"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-no-template-actions+affinity:t+3more~1not~1:t"
-                      },
-                      {
-                        "additionalProperties": false,
-                        "description": "selector defines the label selector to select the Kubernetes `Endpoints` objects to scrape metrics from.",
-                        "properties": {
-                          "matchExpressions": {
-                            "description": "matchExpressions is a list of label selector requirements. The requirements are ANDed.",
-                            "items": {
-                              "additionalProperties": false,
-                              "description": "A label selector requirement is a selector that contains values, a key, and an operator that\nrelates the key and values.",
-                              "properties": {
-                                "key": {
-                                  "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values~1string;key-is-the-label"
-                                },
-                                "operator": {
-                                  "description": "operator represents a key's relationship to a set of values.\nValid operators are In, NotIn, Exists and DoesNotExist.",
-                                  "type": "string"
-                                },
-                                "values": {
-                                  "description": "values is an array of string values. If the operator is In or NotIn,\nthe values array must be non-empty. If the operator is Exists or DoesNotExist,\nthe values array must be empty. This array is replaced during a strategic\nmerge patch.",
-                                  "items": {
-                                    "type": "string"
-                                  },
-                                  "type": "array",
-                                  "x-kubernetes-list-type": "atomic"
-                                }
-                              },
-                              "required": [
-                                "key",
-                                "operator"
-                              ],
-                              "type": "object"
-                            },
-                            "type": "array",
-                            "x-kubernetes-list-type": "atomic"
-                          },
-                          "matchLabels": {}
-                        },
-                        "type": "object",
-                        "x-kubernetes-map-type": "atomic"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        }
+        "$ref": "#/definitions/constrains~1service.selector:helm-yaml-contained+service.selector:t"
       }
     },
     {
@@ -13220,6 +13131,92 @@
             }
           }
         ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations!=null+customAnnotations:helm-yaml-contained+16more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1prometheus.monitor.enabled:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "prometheus": {
+            "additionalProperties": {},
+            "properties": {
+              "monitor": {
+                "additionalProperties": {},
+                "properties": {
+                  "selector": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-no-template-actions+deployment.dnsConfig+7more~1not~1:helm-yaml-contained"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "description": "selector defines the label selector to select the Kubernetes `Endpoints` objects to scrape metrics from.",
+                        "properties": {
+                          "matchExpressions": {
+                            "description": "matchExpressions is a list of label selector requirements. The requirements are ANDed.",
+                            "items": {
+                              "additionalProperties": false,
+                              "description": "A label selector requirement is a selector that contains values, a key, and an operator that\nrelates the key and values.",
+                              "properties": {
+                                "key": {
+                                  "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values~1string;key-is-the-label"
+                                },
+                                "operator": {
+                                  "description": "operator represents a key's relationship to a set of values.\nValid operators are In, NotIn, Exists and DoesNotExist.",
+                                  "type": "string"
+                                },
+                                "values": {
+                                  "description": "values is an array of string values. If the operator is In or NotIn,\nthe values array must be non-empty. If the operator is Exists or DoesNotExist,\nthe values array must be empty. This array is replaced during a strategic\nmerge patch.",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "type": "array",
+                                  "x-kubernetes-list-type": "atomic"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "operator"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array",
+                            "x-kubernetes-list-type": "atomic"
+                          },
+                          "matchLabels": {
+                            "additionalProperties": {
+                              "type": "string"
+                            },
+                            "description": "matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels\nmap is equivalent to an element of matchExpressions, whose key field is \"key\", the\noperator is \"In\", and the values array contains only \"value\". The requirements are ANDed.",
+                            "type": "object"
+                          }
+                        },
+                        "type": "object",
+                        "x-kubernetes-map-type": "atomic"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-no-template-actions+affinity:t+3more~1not~1:t"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     {
@@ -14708,32 +14705,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1prometheus.service.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations!=null+customAnnotations:helm-yaml-contained+1more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+isClusterService+10more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "prometheus": {
-            "$ref": "#/definitions/constrains~1service.selector.'app.kubernetes.io~1instance'+4more"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
           },
           {
@@ -15640,6 +15611,58 @@
                     "$ref": "#/definitions/constrains~1image.pullPolicy~1not~1array"
                   }
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1autoscaler+customAnnotations+customAnnotations!=null+28more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1rollingUpdate+rollingUpdate.maxSurge+rollingUpdate.maxSurge!=false+2more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-no-template-actions+affinity:t+3more@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "deployment": {
+            "additionalProperties": {},
+            "properties": {
+              "selector": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-no-template-actions+deployment.dnsConfig+7more~1not~1:helm-yaml-contained"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "A label selector is a label query over a set of resources. The result of matchLabels and matchExpressions are ANDed. An empty label selector matches all objects. A null label selector matches no objects.",
+                    "properties": {
+                      "matchExpressions": {
+                        "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values@3"
+                      },
+                      "matchLabels": {
+                        "$ref": "#/definitions/constrains~1matchExpressions@items.key+matchExpressions@items.operator+2more~1object,null;matchlabels-is-a-map"
+                      }
+                    },
+                    "type": "object",
+                    "x-kubernetes-map-type": "atomic"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-no-template-actions+affinity:t+3more~1not~1:t"
+                  }
+                ]
               }
             }
           }
@@ -18260,21 +18283,6 @@
             }
           }
         }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations!=null+customLabels+customLabels!=null+16more"
-          }
-        ]
-      },
-      "then": {
-        "$ref": "#/definitions/constrains~1service.selector.'app.kubernetes.io~1instance'+4more"
       }
     },
     {
@@ -39629,17 +39637,7 @@
           "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values@3"
         },
         "matchLabels": {
-          "additionalProperties": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "description": "matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels map is equivalent to an element of matchExpressions, whose key field is \"key\", the operator is \"In\", and the values array contains only \"value\". The requirements are ANDed.",
-          "type": [
-            "object",
-            "null"
-          ]
+          "$ref": "#/definitions/constrains~1matchExpressions@items.key+matchExpressions@items.operator+2more~1object,null;matchlabels-is-a-map"
         }
       },
       "type": [
@@ -39647,6 +39645,19 @@
         "null"
       ],
       "x-kubernetes-map-type": "atomic"
+    },
+    "constrains/matchExpressions@items.key+matchExpressions@items.operator+2more/object,null;matchlabels-is-a-map": {
+      "additionalProperties": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "description": "matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels map is equivalent to an element of matchExpressions, whose key field is \"key\", the operator is \"In\", and the values array contains only \"value\". The requirements are ANDed.",
+      "type": [
+        "object",
+        "null"
+      ]
     },
     "constrains/monitor.additionalLabels:t": {
       "properties": {
@@ -44222,7 +44233,7 @@
         }
       ]
     },
-    "constrains/service.selector.'app.kubernetes.io/instance'+4more": {
+    "constrains/service.selector:helm-yaml-contained+service.selector:t": {
       "additionalProperties": {},
       "properties": {
         "service": {
@@ -44241,11 +44252,6 @@
                     ]
                   },
                   "description": "Route service traffic to pods with label keys and values matching this selector. If empty or not present, the service is assumed to have an external process managing its endpoints, which Kubernetes will not modify. Only applies to types ClusterIP, NodePort, and LoadBalancer. Ignored if type is ExternalName. More info: https://kubernetes.io/docs/concepts/services-networking/service/",
-                  "properties": {
-                    "app.kubernetes.io/instance": {},
-                    "app.kubernetes.io/name": {},
-                    "k8s-app": {}
-                  },
                   "type": [
                     "object",
                     "null"

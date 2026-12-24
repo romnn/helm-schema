@@ -26,9 +26,6 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling.enabled!=0+autoscaling.enabled=true+3more"
-                  },
-                  {
                     "allOf": [
                       {
                         "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+global.networkPolicy.enabled!=0+3more@2"
@@ -52,7 +49,10 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+name+name!=false+name!=true+serviceAccount+3more"
+                    "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling.enabled!=0+autoscaling.enabled=true+4more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+name+name!=0+name!=false+name!=true+4more"
                   },
                   {
                     "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+name+name!=false+name!=true+5more"
@@ -72,9 +72,6 @@
                               "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service+service.type"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?@2"
-                            },
-                            {
                               "anyOf": [
                                 {
                                   "allOf": [
@@ -86,22 +83,22 @@
                                         {
                                           "allOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1service.ports!=0+service.ports=true"
+                                              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+networkGateway!=0+networkGateway=true"
                                             },
                                             {
-                                              "not": {
-                                                "$ref": "#/definitions/constrains~1networkGateway!=0+networkGateway=true"
-                                              }
+                                              "$ref": "#/definitions/constrains~1networkGatewayPorts+networkGatewayPorts.status-port+7more"
                                             }
                                           ]
                                         },
                                         {
                                           "allOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+networkGateway!=0+networkGateway=true"
+                                              "not": {
+                                                "$ref": "#/definitions/constrains~1networkGateway!=0+networkGateway=true"
+                                              }
                                             },
                                             {
-                                              "$ref": "#/definitions/constrains~1networkGatewayPorts+networkGatewayPorts.status-port+7more"
+                                              "$ref": "#/definitions/constrains~1service.ports!=0+service.ports=true"
                                             }
                                           ]
                                         },
@@ -135,6 +132,9 @@
                                   ]
                                 }
                               ]
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?@2"
                             }
                           ]
                         }
@@ -144,6 +144,26 @@
                 ]
               }
             ]
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+networkGateway+service+service.clusterIP+4more"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true@3"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+kind+labels?+networkGateway+service+5more"
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1compatibilityVersion!=0+compatibilityVersion=true"
+                  }
+                }
+              ]
+            }
           },
           {
             "not": {
@@ -262,268 +282,12 @@
             }
           },
           {
-            "else": {
-              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+networkGateway+service+service.clusterIP+4more"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true@3"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+kind+labels?+networkGateway+service+5more"
-                },
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1compatibilityVersion!=0+compatibilityVersion=true"
-                  }
-                }
-              ]
-            }
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "networkGatewayPorts": {}
-                      },
-                      "required": [
-                        "networkGatewayPorts"
-                      ]
-                    }
-                  },
-                  {
-                    "properties": {
-                      "networkGatewayPorts": {
-                        "type": "null"
-                      }
-                    },
-                    "required": [
-                      "networkGatewayPorts"
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+networkGateway!=0+networkGateway=true+3more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount"
-              },
-              {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+rbac.enabled!=0+rbac.enabled=true+1more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "properties": {
-                    "annotations": {
-                      "not": {
-                        "type": "null"
-                      }
-                    }
-                  }
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+service+service.type!=None"
-              }
-            ]
-          },
-          {
             "allOf": [
               {
                 "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
               },
               {
                 "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1name@13"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true+autoscaling.minReplicas+1more"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1name@17"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true+autoscaling.minReplicas+1more"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1name@14"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true+autoscaling.minReplicas+1more"
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "not": {
-                                                          "$ref": "#/definitions/constrains~1name@14"
-                                                        }
-                                                      },
-                                                      {
-                                                        "anyOf": [
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1replicaCount"
-                                                              },
-                                                              {
-                                                                "anyOf": [
-                                                                  {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1name@2"
-                                                                      },
-                                                                      {
-                                                                        "anyOf": [
-                                                                          {
-                                                                            "$ref": "#/definitions/constrains~1name@20"
-                                                                          },
-                                                                          {
-                                                                            "$ref": "#/definitions/constrains~1name@22"
-                                                                          },
-                                                                          {
-                                                                            "$ref": "#/definitions/constrains~1name@21"
-                                                                          }
-                                                                        ]
-                                                                      }
-                                                                    ]
-                                                                  },
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1name@5"
-                                                                  }
-                                                                ]
-                                                              },
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true"
-                                                              }
-                                                            ]
-                                                          },
-                                                          {
-                                                            "allOf": [
-                                                              {
-                                                                "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true+autoscaling.minReplicas"
-                                                              },
-                                                              {
-                                                                "anyOf": [
-                                                                  {
-                                                                    "allOf": [
-                                                                      {
-                                                                        "$ref": "#/definitions/constrains~1name@2"
-                                                                      },
-                                                                      {
-                                                                        "anyOf": [
-                                                                          {
-                                                                            "$ref": "#/definitions/constrains~1name@21"
-                                                                          },
-                                                                          {
-                                                                            "$ref": "#/definitions/constrains~1name@20"
-                                                                          },
-                                                                          {
-                                                                            "$ref": "#/definitions/constrains~1name@22"
-                                                                          }
-                                                                        ]
-                                                                      }
-                                                                    ]
-                                                                  },
-                                                                  {
-                                                                    "$ref": "#/definitions/constrains~1name@5"
-                                                                  }
-                                                                ]
-                                                              }
-                                                            ]
-                                                          }
-                                                        ]
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "not": {
-                                                  "$ref": "#/definitions/constrains~1name@17"
-                                                }
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1name@13"
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1name@11"
-                                }
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1name@11"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true+autoscaling.minReplicas+1more"
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1podDisruptionBudget!=0+podDisruptionBudget=true"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1name!=0+name=true"
-                      }
-                    ]
-                  },
                   {
                     "allOf": [
                       {
@@ -537,102 +301,10 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.app+name+name!=0+name=true"
+                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+rbac.enabled!=0+rbac.enabled=true"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name!=true+name=true@2"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling.enabled!=0+autoscaling.enabled=true+3more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+name+name!=false+name!=true+serviceAccount+3more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+name+name!=false+name!=true+5more"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.type!=None"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service?"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1service+service.annotations"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1networkGateway!=0+networkGateway=true"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1networkGatewayPorts+networkGatewayPorts.status-port+7more"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1service.ports!=0+service.ports=true"
-                                      },
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+networkGateway!=0+networkGateway=true"
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?@2"
-                              },
-                              {
-                                "not": {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service+service.annotations"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+annotations"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service+service.clusterIP"
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+serviceAccount.create!=0+1more@2"
+                        "$ref": "#/definitions/constrains~1serviceAccount@2"
                       },
                       {
                         "anyOf": [
@@ -647,16 +319,26 @@
                                     "$ref": "#/definitions/constrains~1serviceAccount.name@4"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1serviceAccount.name@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1serviceAccount.name"
-                                  },
-                                  {
                                     "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1serviceAccount.name@7"
+                                    "allOf": [
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@3"
+                                        }
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1serviceAccount.name@7"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@2"
+                                          }
+                                        ]
+                                      }
+                                    ]
                                   },
                                   {
                                     "allOf": [
@@ -664,7 +346,17 @@
                                         "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@3"
                                       },
                                       {
-                                        "$ref": "#/definitions/constrains~1serviceAccount.name@3"
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1serviceAccount.name@3"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1serviceAccount.name@7"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@2"
+                                          }
+                                        ]
                                       }
                                     ]
                                   }
@@ -675,41 +367,103 @@
                           {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name"
+                                "$ref": "#/definitions/constrains~1name!=0+name=true"
                               },
                               {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.name!=0+serviceAccount.name=true"
-                                }
+                                "$ref": "#/definitions/constrains~1serviceAccount.create!=0+serviceAccount.create=true+serviceAccount.name"
                               },
                               {
-                                "$ref": "#/definitions/constrains~1name+name!=0+name=true@4"
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1name@7"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1name@21"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1name"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1name@10"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1name@14"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1name@8"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1name@6"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1name@11"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1name@13"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1name@12"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1name@16"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1name@7"
+                                        }
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1name@10"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1name@8"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1name@21"
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1name@6"
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
                               }
                             ]
                           }
                         ]
                       },
                       {
-                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+serviceAccount.create!=0+1more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global.networkPolicy.enabled!=0+global.networkPolicy.enabled=true"
-                      },
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1revision@15"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1revision"
-                            }
-                          ]
-                        }
+                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+rbac.enabled!=0+rbac.enabled=true"
                       }
                     ]
                   },
@@ -738,6 +492,12 @@
                           },
                           {
                             "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name!=true+name=true@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name!=true+name=true+revision+1more@2"
+                              },
                               {
                                 "anyOf": [
                                   {
@@ -799,13 +559,7 @@
                                 ]
                               },
                               {
-                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name!=true+name=true@2"
-                              },
-                              {
                                 "$ref": "#/definitions/constrains~1ownerName!=0+ownerName=true"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name!=true+name=true+revision+1more@2"
                               }
                             ]
                           },
@@ -822,7 +576,7 @@
                                         "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name!=true+name=true"
                                       },
                                       {
-                                        "$ref": "#/definitions/constrains~1revision@4"
+                                        "$ref": "#/definitions/constrains~1revision@3"
                                       }
                                     ]
                                   },
@@ -836,150 +590,7 @@
                                           {
                                             "allOf": [
                                               {
-                                                "$ref": "#/definitions/constrains~1name@25"
-                                              },
-                                              {
-                                                "not": {
-                                                  "properties": {
-                                                    "revision": {
-                                                      "not": {
-                                                        "anyOf": [
-                                                          {
-                                                            "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|(?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)))$",
-                                                            "type": "string"
-                                                          },
-                                                          {
-                                                            "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x3a](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|(?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x3a](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x3a](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)))$",
-                                                            "type": "string"
-                                                          }
-                                                        ]
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "not": {
-                                              "properties": {
-                                                "name": {
-                                                  "not": {
-                                                    "pattern": "^(?:(?:[\\x20])*(?:[\\x7b](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x7d](?:[\\x09\\x20])*|[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*)))$",
-                                                    "type": "string"
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1name@24"
-                                                      },
-                                                      {
-                                                        "anyOf": [
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1revision@5"
-                                                          },
-                                                          {
-                                                            "not": {
-                                                              "properties": {
-                                                                "revision": {
-                                                                  "not": {
-                                                                    "pattern": "^(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
-                                                                    "type": "string"
-                                                                  }
-                                                                }
-                                                              }
-                                                            }
-                                                          }
-                                                        ]
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1name@3"
-                                                      },
-                                                      {
-                                                        "anyOf": [
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1revision@5"
-                                                          },
-                                                          {
-                                                            "not": {
-                                                              "properties": {
-                                                                "revision": {
-                                                                  "not": {
-                                                                    "pattern": "^(?:(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
-                                                                    "type": "string"
-                                                                  }
-                                                                }
-                                                              }
-                                                            }
-                                                          }
-                                                        ]
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1name@25"
-                                                      },
-                                                      {
-                                                        "not": {
-                                                          "properties": {
-                                                            "revision": {
-                                                              "not": {
-                                                                "anyOf": [
-                                                                  {
-                                                                    "propertyNames": true,
-                                                                    "type": "object"
-                                                                  },
-                                                                  {
-                                                                    "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|(?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
-                                                                    "type": "string"
-                                                                  },
-                                                                  {
-                                                                    "items": true,
-                                                                    "type": "array"
-                                                                  }
-                                                                ]
-                                                              }
-                                                            }
-                                                          }
-                                                        }
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1name@12"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1revision@4"
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1revision@7"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1name@9"
+                                                "$ref": "#/definitions/constrains~1name@8"
                                               },
                                               {
                                                 "not": {
@@ -1059,6 +670,149 @@
                                                 }
                                               }
                                             ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1revision@7"
+                                              },
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1name@25"
+                                                      },
+                                                      {
+                                                        "not": {
+                                                          "properties": {
+                                                            "revision": {
+                                                              "not": {
+                                                                "anyOf": [
+                                                                  {
+                                                                    "propertyNames": true,
+                                                                    "type": "object"
+                                                                  },
+                                                                  {
+                                                                    "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|(?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
+                                                                    "type": "string"
+                                                                  },
+                                                                  {
+                                                                    "items": true,
+                                                                    "type": "array"
+                                                                  }
+                                                                ]
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1name@15"
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1revision@3"
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1name@24"
+                                                      },
+                                                      {
+                                                        "anyOf": [
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1revision@5"
+                                                          },
+                                                          {
+                                                            "not": {
+                                                              "properties": {
+                                                                "revision": {
+                                                                  "not": {
+                                                                    "pattern": "^(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
+                                                                    "type": "string"
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1name@2"
+                                                      },
+                                                      {
+                                                        "anyOf": [
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1revision@5"
+                                                          },
+                                                          {
+                                                            "not": {
+                                                              "properties": {
+                                                                "revision": {
+                                                                  "not": {
+                                                                    "pattern": "^(?:(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
+                                                                    "type": "string"
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1name@25"
+                                              },
+                                              {
+                                                "not": {
+                                                  "properties": {
+                                                    "revision": {
+                                                      "not": {
+                                                        "anyOf": [
+                                                          {
+                                                            "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|(?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)))$",
+                                                            "type": "string"
+                                                          },
+                                                          {
+                                                            "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x3a](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|(?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x3a](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x3a](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)))$",
+                                                            "type": "string"
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "not": {
+                                              "properties": {
+                                                "name": {
+                                                  "not": {
+                                                    "pattern": "^(?:(?:[\\x20])*(?:[\\x7b](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x7d](?:[\\x09\\x20])*|[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*)))$",
+                                                    "type": "string"
+                                                  }
+                                                }
+                                              }
+                                            }
                                           }
                                         ]
                                       }
@@ -1090,209 +844,6 @@
                             "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name=true@2"
                           }
                         ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+rbac.enabled!=0+rbac.enabled=true"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount@2"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1serviceAccount.name!=0+serviceAccount.name=true"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1serviceAccount.name@3"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1serviceAccount.name@7"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@2"
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@3"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1serviceAccount.name@4"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@3"
-                                        }
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1serviceAccount.name@7"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@2"
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1name!=0+name=true"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1name@17"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1name@11"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1name@13"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1name@14"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1name@8"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1name@16"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1name@10"
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1name@20"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1name@2"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1name@9"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1name@7"
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1name@8"
-                                        }
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1name@10"
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1name@9"
-                                              },
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1name@20"
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1name@7"
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1serviceAccount.create!=0+serviceAccount.create=true+serviceAccount.name"
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+rbac.enabled!=0+rbac.enabled=true"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "properties": {
-                                "rbac": {}
-                              },
-                              "required": [
-                                "rbac"
-                              ]
-                            }
-                          },
-                          {
-                            "properties": {
-                              "rbac": {
-                                "type": "null"
-                              }
-                            },
-                            "required": [
-                              "rbac"
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "required": [
-                          "rbac"
-                        ],
-                        "type": "object"
                       }
                     ]
                   },
@@ -1349,28 +900,399 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1labels?"
+                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+serviceAccount.create!=0+1more@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.name!=0+serviceAccount.name=true"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1name+name!=0+name=true@4"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1serviceAccount.name!=0+serviceAccount.name=true"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceAccount.name"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceAccount.name@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceAccount.name@4"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1serviceAccount.name@7"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@3"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1serviceAccount.name@3"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+serviceAccount.create!=0+1more"
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1serviceAccount?"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1autoscaling?"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1labels?"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global@2"
+                        },
+                        {
+                          "properties": {
+                            "autoscaling": {
+                              "not": {
+                                "type": "null"
+                              }
+                            },
+                            "labels": {}
+                          },
+                          "required": [
+                            "labels"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "rbac",
+                            "resources",
+                            "service"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.type!=None"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1service+service.annotations"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1networkGateway!=0+networkGateway=true"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1networkGatewayPorts+networkGatewayPorts.status-port+7more"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1service.ports!=0+service.ports=true"
+                                      },
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+networkGateway!=0+networkGateway=true"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service?"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service"
+                              },
+                              {
+                                "not": {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service+service.annotations"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service+service.clusterIP"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+annotations"
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?@2"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1podDisruptionBudget!=0+podDisruptionBudget=true"
                       },
                       {
                         "anyOf": [
                           {
                             "not": {
-                              "properties": {
-                                "labels": {}
-                              },
-                              "required": [
-                                "labels"
-                              ]
+                              "$ref": "#/definitions/constrains~1autoscaling?"
                             }
                           },
                           {
-                            "properties": {
-                              "labels": {
-                                "type": "null"
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1name!=0+name=true"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1labels?"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1name@12"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true+autoscaling.minReplicas+1more"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "anyOf": [
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "anyOf": [
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1name@13"
+                                                              },
+                                                              {
+                                                                "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true+autoscaling.minReplicas+1more"
+                                                              }
+                                                            ]
+                                                          },
+                                                          {
+                                                            "allOf": [
+                                                              {
+                                                                "not": {
+                                                                  "$ref": "#/definitions/constrains~1name@13"
+                                                                }
+                                                              },
+                                                              {
+                                                                "anyOf": [
+                                                                  {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1replicaCount"
+                                                                      },
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true"
+                                                                      },
+                                                                      {
+                                                                        "anyOf": [
+                                                                          {
+                                                                            "allOf": [
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1name"
+                                                                              },
+                                                                              {
+                                                                                "anyOf": [
+                                                                                  {
+                                                                                    "$ref": "#/definitions/constrains~1name@21"
+                                                                                  },
+                                                                                  {
+                                                                                    "$ref": "#/definitions/constrains~1name@20"
+                                                                                  },
+                                                                                  {
+                                                                                    "$ref": "#/definitions/constrains~1name@22"
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ]
+                                                                          },
+                                                                          {
+                                                                            "$ref": "#/definitions/constrains~1name@5"
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  },
+                                                                  {
+                                                                    "allOf": [
+                                                                      {
+                                                                        "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true+autoscaling.minReplicas"
+                                                                      },
+                                                                      {
+                                                                        "anyOf": [
+                                                                          {
+                                                                            "allOf": [
+                                                                              {
+                                                                                "anyOf": [
+                                                                                  {
+                                                                                    "$ref": "#/definitions/constrains~1name@22"
+                                                                                  },
+                                                                                  {
+                                                                                    "$ref": "#/definitions/constrains~1name@20"
+                                                                                  },
+                                                                                  {
+                                                                                    "$ref": "#/definitions/constrains~1name@21"
+                                                                                  }
+                                                                                ]
+                                                                              },
+                                                                              {
+                                                                                "$ref": "#/definitions/constrains~1name"
+                                                                              }
+                                                                            ]
+                                                                          },
+                                                                          {
+                                                                            "$ref": "#/definitions/constrains~1name@5"
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      },
+                                                      {
+                                                        "not": {
+                                                          "$ref": "#/definitions/constrains~1name@16"
+                                                        }
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "allOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1name@16"
+                                                      },
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true+autoscaling.minReplicas+1more"
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "not": {
+                                                  "$ref": "#/definitions/constrains~1name@12"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1name@11"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1name@11"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true+autoscaling.minReplicas+1more"
+                                      }
+                                    ]
+                                  }
+                                ]
                               }
-                            },
-                            "required": [
-                              "labels"
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true+autoscaling.minReplicas"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1replicaCount"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true@2"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1autoscaling.minReplicas"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1labels?"
+                                }
+                              }
                             ]
                           }
                         ]
@@ -1397,41 +1319,151 @@
                     ]
                   },
                   {
-                    "not": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1autoscaling?"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1serviceAccount?"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1labels?"
-                        },
-                        {
-                          "properties": {
-                            "autoscaling": {
-                              "not": {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "properties": {
+                                "rbac": {}
+                              },
+                              "required": [
+                                "rbac"
+                              ]
+                            }
+                          },
+                          {
+                            "properties": {
+                              "rbac": {
                                 "type": "null"
                               }
-                            }
+                            },
+                            "required": [
+                              "rbac"
+                            ]
                           }
-                        },
-                        {
-                          "required": [
-                            "rbac",
-                            "resources",
-                            "service"
-                          ],
-                          "type": "object"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "rbac"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global.networkPolicy.enabled!=0+global.networkPolicy.enabled=true"
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1revision@15"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1revision"
+                            }
+                          ]
                         }
-                      ]
-                    }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.app+name+name!=0+name=true"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name!=true+name=true@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling.enabled!=0+autoscaling.enabled=true+4more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+name+name!=0+name!=false+name!=true+4more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+name+name!=false+name!=true+5more"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "labels": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "labels"
+                    ]
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "networkGatewayPorts": {}
+                      },
+                      "required": [
+                        "networkGatewayPorts"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "networkGatewayPorts": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "networkGatewayPorts"
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+networkGateway!=0+networkGateway=true+3more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount"
+              },
+              {
+                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+rbac.enabled!=0+rbac.enabled=true+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "properties": {
+                    "annotations": {
+                      "not": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+service+service.type!=None"
               }
             ]
           },
@@ -1585,9 +1617,6 @@
                           "then": {
                             "anyOf": [
                               {
-                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+global+global.networkPolicy+revision"
-                              },
-                              {
                                 "else": {
                                   "allOf": [
                                     {
@@ -1671,6 +1700,9 @@
                                     "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+compatibilityVersion+kind+labels?+4more"
                                   }
                                 }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+global+global.networkPolicy+revision"
                               }
                             ]
                           }
@@ -1734,9 +1766,6 @@
           {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1serviceAccount.create!=0+serviceAccount.create=true+serviceAccount.name"
-              },
-              {
                 "allOf": [
                   {
                     "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled!=0+3more"
@@ -1758,6 +1787,9 @@
                     "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service.type!=None"
                   }
                 ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create!=0+serviceAccount.create=true+serviceAccount.name"
               },
               {
                 "allOf": [
@@ -1925,59 +1957,24 @@
             "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled!=0+3more"
           },
           {
-            "$ref": "#/definitions/constrains~1labels+labels.app"
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling?"
           },
           {
-            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling?"
+            "$ref": "#/definitions/constrains~1labels+labels.app"
           },
           {
             "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling.enabled+autoscaling.minReplicas+3more"
           },
           {
-            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+6more"
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+8more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?"
           },
           {
             "anyOf": [
               {
                 "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
-              },
-              {
-                "allOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1autoscaling.minReplicas"
-                            }
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1autoscaling+autoscaling.minReplicas"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true@2"
-                      }
-                    ]
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1replicaCount+replicaCount?"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1autoscaling?"
-                        }
-                      }
-                    ]
-                  }
-                ]
               },
               {
                 "not": {
@@ -1994,6 +1991,44 @@
               {
                 "allOf": [
                   {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1replicaCount+replicaCount?"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1autoscaling?"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true@2"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1autoscaling.minReplicas"
+                            }
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1autoscaling+autoscaling.minReplicas"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
                     "not": {
                       "$ref": "#/definitions/constrains~1podDisruptionBudget.selector?"
                     }
@@ -2001,10 +2036,10 @@
                   {
                     "anyOf": [
                       {
-                        "$ref": "#/definitions/constrains~1podDisruptionBudget:helm-yaml-contained"
+                        "$ref": "#/definitions/constrains~1podDisruptionBudget.selector?"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1podDisruptionBudget.selector?"
+                        "$ref": "#/definitions/constrains~1podDisruptionBudget:helm-yaml-contained"
                       }
                     ]
                   }
@@ -2013,10 +2048,10 @@
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?"
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+6more"
           },
           {
-            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+6more@2"
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+8more@2"
           }
         ]
       },
@@ -2106,52 +2141,17 @@
             "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling.enabled+autoscaling.minReplicas+3more"
           },
           {
-            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+6more"
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+8more"
           },
           {
             "anyOf": [
               {
+                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
+              },
+              {
                 "allOf": [
                   {
                     "$ref": "#/definitions/constrains~1podDisruptionBudget!=0+podDisruptionBudget=true"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1autoscaling+autoscaling.minReplicas"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1autoscaling.minReplicas"
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true@3"
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1replicaCount?"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true"
-                          },
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1replicaCount+replicaCount?"
-                            }
-                          }
-                        ]
-                      }
-                    ]
                   },
                   {
                     "anyOf": [
@@ -2178,11 +2178,46 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true@3"
+                          },
+                          {
+                            "anyOf": [
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1autoscaling+autoscaling.minReplicas"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1autoscaling.minReplicas"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1replicaCount?"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true"
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1replicaCount+replicaCount?"
+                            }
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
               }
             ]
           }
@@ -2415,6 +2450,9 @@
     "constrains/_internal_defaults_do_not_set+autoscaling+autoscaling.enabled!=0+2more": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
+        },
+        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true@3"
@@ -2425,9 +2463,6 @@
               }
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
         },
         {
           "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling.enabled!=0+autoscaling.enabled=true+1more"
@@ -2524,26 +2559,19 @@
         }
       ]
     },
-    "constrains/_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+6more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+6more@2"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled!=0+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-              }
-            ]
+    "constrains/_internal_defaults_do_not_set+autoscaling+autoscaling.enabled!=0+3more@3": {
+      "not": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled!=0+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
           }
-        }
-      ]
+        ]
+      }
     },
-    "constrains/_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+6more@2": {
+    "constrains/_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+6more": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name=true@6"
@@ -2561,16 +2589,42 @@
         }
       ]
     },
-    "constrains/_internal_defaults_do_not_set+autoscaling+compatibilityVersion+kind+labels?+4more": {
+    "constrains/_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+8more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+6more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled!=0+3more@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+8more@2"
+        }
+      ]
+    },
+    "constrains/_internal_defaults_do_not_set+autoscaling+autoscaling.enabled+8more@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+kind"
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.istio"
         },
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.istio+name+name!=0+name!=true+1more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+autoscaling.enabled!=0+3more@3"
+        }
+      ]
+    },
+    "constrains/_internal_defaults_do_not_set+autoscaling+compatibilityVersion+kind+labels?+4more": {
+      "anyOf": [
         {
           "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+service+service.type+service.type!=None"
         },
         {
           "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+service+service.clusterIP+1more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+kind"
         },
         {
           "not": {
@@ -2632,10 +2686,10 @@
     "constrains/_internal_defaults_do_not_set+autoscaling+kind+labels?+networkGateway+service+5more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+kind"
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+networkGateway+service+service.clusterIP+4more"
         },
         {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+networkGateway+service+service.clusterIP+4more"
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling+kind"
         }
       ]
     },
@@ -2649,8 +2703,26 @@
         }
       ]
     },
-    "constrains/_internal_defaults_do_not_set+autoscaling.enabled!=0+autoscaling.enabled=true+3more": {
+    "constrains/_internal_defaults_do_not_set+autoscaling.enabled!=0+autoscaling.enabled=true+4more": {
       "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+autoscaling?"
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true@2"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1kind!=Deployment"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?@2"
+            }
+          ]
+        },
         {
           "anyOf": [
             {
@@ -2675,21 +2747,6 @@
             },
             {
               "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1autoscaling.enabled!=0+autoscaling.enabled=true@2"
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1kind!=Deployment"
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?@2"
             }
           ]
         }
@@ -2826,6 +2883,9 @@
                 "$ref": "#/definitions/constrains~1revision@15"
               },
               {
+                "$ref": "#/definitions/constrains~1revision"
+              },
+              {
                 "not": {
                   "properties": {
                     "global": {
@@ -2839,9 +2899,6 @@
                     }
                   }
                 }
-              },
-              {
-                "$ref": "#/definitions/constrains~1revision"
               },
               {
                 "properties": {
@@ -2904,6 +2961,9 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?@2"
+            },
+            {
               "anyOf": [
                 {
                   "$ref": "#/definitions/constrains~1revision@15"
@@ -2918,9 +2978,6 @@
                   "$ref": "#/definitions/constrains~1revision"
                 }
               ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?@2"
             }
           ]
         }
@@ -2936,6 +2993,47 @@
         },
         {
           "$ref": "#/definitions/constrains~1name+name!=0+name=true@4"
+        }
+      ]
+    },
+    "constrains/_internal_defaults_do_not_set+labels+labels.istio": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1labels+labels.istio"
+          }
+        }
+      ]
+    },
+    "constrains/_internal_defaults_do_not_set+labels+labels.istio+name+name!=0+name!=true+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name!=0+name=true"
+        },
+        {
+          "$ref": "#/definitions/constrains~1labels+labels.istio"
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1name!=true"
+            },
+            {
+              "not": {
+                "properties": {
+                  "name": {
+                    "not": {
+                      "pattern": "^(?:[\\x2f-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2f-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*)$",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       ]
     },
@@ -2966,25 +3064,19 @@
                             "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.istio+name+name!=0+name!=true+4more~1not~1string;pattern-x20@3"
                           },
                           {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.istio+name+name!=0+name!=true+4more~1null,boolean,number"
-                            }
-                          },
-                          {
                             "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.istio+name+name!=0+name!=true+4more~1not~1string;pattern-x20"
                           },
                           {
                             "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.istio+name+name!=0+name!=true+4more~1not~1string;pattern-x20@2"
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.istio+name+name!=0+name!=true+4more~1null,boolean,number"
+                            }
                           }
                         ]
                       }
                     }
-                  },
-                  {
-                    "required": [
-                      "ownerName"
-                    ],
-                    "type": "object"
                   }
                 ]
               }
@@ -3012,45 +3104,10 @@
         {
           "anyOf": [
             {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-                },
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1labels+labels.istio"
-                  }
-                }
-              ]
+              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.istio"
             },
             {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name!=0+name=true"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1labels+labels.istio"
-                },
-                {
-                  "anyOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1name!=true"
-                    },
-                    {
-                      "not": {
-                        "properties": {
-                          "name": {
-                            "not": {
-                              "pattern": "^(?:[\\x2f-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2f-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*)$",
-                              "type": "string"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  ]
-                }
-              ]
+              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.istio+name+name!=0+name!=true+1more"
             }
           ]
         }
@@ -3255,6 +3312,64 @@
         }
       ]
     },
+    "constrains/_internal_defaults_do_not_set+labels?+name+name!=0+name!=false+name!=true+4more": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name!=false+name!=true+name=true+2more"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name+serviceAccount.name!=0+2more"
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1name@15"
+                            },
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1name!=0+name=true"
+                              }
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name=true"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1name+name!=false+name!=true"
+                            }
+                          ]
+                        },
+                        {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1serviceAccount.name!=0+serviceAccount.name=true"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+serviceAccount.create!=0+1more@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+serviceAccount.create!=0+1more"
+        }
+      ]
+    },
     "constrains/_internal_defaults_do_not_set+labels?+name+name!=false+name!=true+5more": {
       "allOf": [
         {
@@ -3267,9 +3382,6 @@
             },
             {
               "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-                },
                 {
                   "anyOf": [
                     {
@@ -3302,10 +3414,10 @@
                         {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/constrains~1name@6"
+                              "$ref": "#/definitions/constrains~1name@4"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1name@12"
+                              "$ref": "#/definitions/constrains~1name@15"
                             },
                             {
                               "$ref": "#/definitions/constrains~1name+name!=false+name!=true"
@@ -3318,6 +3430,9 @@
                       ]
                     }
                   ]
+                },
+                {
+                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
                 }
               ]
             }
@@ -3325,64 +3440,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+rbac.enabled!=0+rbac.enabled=true"
-        }
-      ]
-    },
-    "constrains/_internal_defaults_do_not_set+labels?+name+name!=false+name!=true+serviceAccount+3more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+serviceAccount.create!=0+1more@2"
-        },
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name!=false+name!=true+name=true+2more"
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-                },
-                {
-                  "anyOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name+serviceAccount.name!=0+2more"
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1name@12"
-                            },
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1name!=0+name=true"
-                              }
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name=true"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1name+name!=false+name!=true"
-                            }
-                          ]
-                        },
-                        {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1serviceAccount.name!=0+serviceAccount.name=true"
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels?+serviceAccount.create!=0+1more"
         }
       ]
     },
@@ -3459,6 +3516,18 @@
     "constrains/_internal_defaults_do_not_set+labels?+service+service.clusterIP+1more": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1service.type!=None"
+        },
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
+        },
+        {
+          "$ref": "#/definitions/constrains~1service"
+        },
+        {
+          "$ref": "#/definitions/constrains~1labels?"
+        },
+        {
           "not": {
             "anyOf": [
               {
@@ -3474,15 +3543,6 @@
               }
             ]
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1service.type!=None"
-        },
-        {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-        },
-        {
-          "$ref": "#/definitions/constrains~1labels?"
         }
       ]
     },
@@ -3579,6 +3639,9 @@
           "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name!=0+name=true"
         },
         {
+          "$ref": "#/definitions/constrains~1serviceAccount.create!=0+serviceAccount.create=true+serviceAccount.name"
+        },
+        {
           "anyOf": [
             {
               "$ref": "#/definitions/constrains~1name!=true"
@@ -3589,26 +3652,20 @@
                   "$ref": "#/definitions/constrains~1name!=false+name!=true"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1name@4"
+                  "$ref": "#/definitions/constrains~1name@3"
                 }
               ]
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.create!=0+serviceAccount.create=true+serviceAccount.name"
         }
       ]
     },
     "constrains/_internal_defaults_do_not_set+name+name!=0+name!=true+name=true": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-        },
-        {
           "anyOf": [
             {
-              "$ref": "#/definitions/constrains~1name@15"
+              "$ref": "#/definitions/constrains~1name@17"
             },
             {
               "$ref": "#/definitions/constrains~1name!=true"
@@ -3616,7 +3673,7 @@
             {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1name@8"
+                  "$ref": "#/definitions/constrains~1name@7"
                 },
                 {
                   "$ref": "#/definitions/constrains~1name@23"
@@ -3624,7 +3681,7 @@
               ]
             },
             {
-              "$ref": "#/definitions/constrains~1name@4"
+              "$ref": "#/definitions/constrains~1name@3"
             },
             {
               "not": {
@@ -3632,6 +3689,9 @@
               }
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
         }
       ]
     },
@@ -3672,7 +3732,7 @@
                       "$ref": "#/definitions/constrains~1revision@7"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1revision@3"
+                      "$ref": "#/definitions/constrains~1revision@4"
                     }
                   ]
                 }
@@ -3683,10 +3743,20 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-            },
-            {
               "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1revision@11"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name!=true+name=true"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1revision+revision!=''"
+                    }
+                  ]
+                },
                 {
                   "allOf": [
                     {
@@ -3697,7 +3767,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1name@3"
+                              "$ref": "#/definitions/constrains~1name@2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+revision+revision!=''"
@@ -3706,9 +3776,6 @@
                         },
                         {
                           "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1name@12"
-                            },
                             {
                               "anyOf": [
                                 {
@@ -3721,17 +3788,42 @@
                                   "$ref": "#/definitions/constrains~1revision!=''"
                                 }
                               ]
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1name@15"
                             }
                           ]
                         },
                         {
                           "allOf": [
                             {
+                              "$ref": "#/definitions/constrains~1revision+revision!=''"
+                            },
+                            {
                               "anyOf": [
                                 {
                                   "allOf": [
                                     {
-                                      "$ref": "#/definitions/constrains~1name@3"
+                                      "$ref": "#/definitions/constrains~1name@24"
+                                    },
+                                    {
+                                      "not": {
+                                        "properties": {
+                                          "revision": {
+                                            "not": {
+                                              "pattern": "^(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*[\\x3a](?:[\\x3a])*)$",
+                                              "type": "string"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1name@2"
                                     },
                                     {
                                       "not": {
@@ -3754,16 +3846,6 @@
                                     },
                                     {
                                       "anyOf": [
-                                        {
-                                          "allOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1name@12"
-                                            },
-                                            {
-                                              "$ref": "#/definitions/constrains~1revision@3"
-                                            }
-                                          ]
-                                        },
                                         {
                                           "allOf": [
                                             {
@@ -3793,7 +3875,17 @@
                                         {
                                           "allOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1name@3"
+                                              "$ref": "#/definitions/constrains~1name@15"
+                                            },
+                                            {
+                                              "$ref": "#/definitions/constrains~1revision@4"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1name@2"
                                             },
                                             {
                                               "anyOf": [
@@ -3822,51 +3914,19 @@
                                       ]
                                     }
                                   ]
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1name@24"
-                                    },
-                                    {
-                                      "not": {
-                                        "properties": {
-                                          "revision": {
-                                            "not": {
-                                              "pattern": "^(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*[\\x3a](?:[\\x3a])*)$",
-                                              "type": "string"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  ]
                                 }
                               ]
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1revision+revision!=''"
                             }
                           ]
                         }
                       ]
                     }
                   ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1revision@11"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name+name!=0+name!=true+name=true"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1revision+revision!=''"
-                    }
-                  ]
                 }
               ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
             }
           ]
         }
@@ -3888,7 +3948,7 @@
     "constrains/_internal_defaults_do_not_set+name+name!=0+name=true": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1name@6"
+          "$ref": "#/definitions/constrains~1name@4"
         },
         {
           "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name!=0+name=true"
@@ -3904,7 +3964,7 @@
           "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name!=0+name=true"
         },
         {
-          "$ref": "#/definitions/constrains~1name@12"
+          "$ref": "#/definitions/constrains~1name@15"
         },
         {
           "$ref": "#/definitions/constrains~1revision+revision!=''"
@@ -3917,10 +3977,10 @@
     "constrains/_internal_defaults_do_not_set+name+name!=0+name=true@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1name@17"
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name!=0+name=true"
         },
         {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name!=0+name=true"
+          "$ref": "#/definitions/constrains~1name@16"
         }
       ]
     },
@@ -3960,7 +4020,7 @@
           "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+name!=0+name=true"
         },
         {
-          "$ref": "#/definitions/constrains~1name@12"
+          "$ref": "#/definitions/constrains~1name@15"
         }
       ]
     },
@@ -4264,10 +4324,10 @@
             "$ref": "#/definitions/constrains~1autoscaling?"
           },
           {
-            "$ref": "#/definitions/constrains~1global@2"
+            "$ref": "#/definitions/constrains~1labels?"
           },
           {
-            "$ref": "#/definitions/constrains~1labels?"
+            "$ref": "#/definitions/constrains~1global@2"
           }
         ]
       }
@@ -4528,7 +4588,9 @@
           "$ref": "#/definitions/constrains~1name@8"
         },
         {
-          "$ref": "#/definitions/constrains~1name@16"
+          "not": {
+            "$ref": "#/definitions/constrains~1name@10"
+          }
         }
       ]
     },
@@ -4582,10 +4644,6 @@
           "type": "string"
         },
         {
-          "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
-          "type": "string"
-        },
-        {
           "additionalProperties": {
             "anyOf": [
               {
@@ -4613,6 +4671,10 @@
             "$ref": "#/definitions/constrains~1name!=0+name=true~1string"
           },
           "type": "object"
+        },
+        {
+          "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
+          "type": "string"
         },
         {
           "pattern": "<no value>",
@@ -4753,22 +4815,22 @@
                   "$ref": "#/definitions/constrains~1name@27"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1name@13"
+                  "$ref": "#/definitions/constrains~1name@12"
                 }
               ]
             },
             {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1name@9"
+                  "$ref": "#/definitions/constrains~1name@8"
                 },
                 {
                   "anyOf": [
                     {
-                      "$ref": "#/definitions/constrains~1name@21"
+                      "$ref": "#/definitions/constrains~1name@22"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1name@13"
+                      "$ref": "#/definitions/constrains~1name@12"
                     }
                   ]
                 }
@@ -4791,22 +4853,22 @@
                   "$ref": "#/definitions/constrains~1name@27"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1name@14"
+                  "$ref": "#/definitions/constrains~1name@13"
                 }
               ]
             },
             {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1name@9"
+                  "$ref": "#/definitions/constrains~1name@8"
                 },
                 {
                   "anyOf": [
                     {
-                      "$ref": "#/definitions/constrains~1name@22"
+                      "$ref": "#/definitions/constrains~1name@20"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1name@14"
+                      "$ref": "#/definitions/constrains~1name@13"
                     }
                   ]
                 }
@@ -4826,6 +4888,31 @@
             {
               "allOf": [
                 {
+                  "$ref": "#/definitions/constrains~1name@8"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1name@10"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1name@21"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1name@11"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1name@9"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
                   "$ref": "#/definitions/constrains~1name@27"
                 },
                 {
@@ -4837,32 +4924,11 @@
                       "$ref": "#/definitions/constrains~1name@11"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1name"
+                      "not": {
+                        "$ref": "#/definitions/constrains~1name@9"
+                      }
                     }
                   ]
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "anyOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1name@20"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1name@10"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1name@11"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1name"
-                    }
-                  ]
-                },
-                {
-                  "$ref": "#/definitions/constrains~1name@9"
                 }
               ]
             }
@@ -4875,7 +4941,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1name@17"
+              "$ref": "#/definitions/constrains~1name@16"
             },
             {
               "$ref": "#/definitions/constrains~1name!=0+name=true"
@@ -4899,26 +4965,33 @@
           "$ref": "#/definitions/constrains~1name!=false+name!=true"
         },
         {
+          "not": {
+            "$ref": "#/definitions/constrains~1name@3"
+          }
+        },
+        {
           "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1name@15"
-            },
             {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1name@8"
+                  "$ref": "#/definitions/constrains~1name@7"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1name@23"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1name@17"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1name@23"
+                    }
+                  ]
                 }
               ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1name@17"
             }
           ]
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1name@4"
-          }
         }
       ]
     },
@@ -5581,7 +5654,7 @@
       "not": {
         "properties": {
           "name": {
-            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.istio+name+name!=0+name!=true+4more~1not~1string;pattern-x20@2"
+            "$ref": "#/definitions/constrains~1name~1not~1string;pattern-x20@2"
           }
         }
       }
@@ -5590,7 +5663,7 @@
       "not": {
         "properties": {
           "name": {
-            "$ref": "#/definitions/constrains~1name~1not~1string;pattern-x20@2"
+            "$ref": "#/definitions/constrains~1name~1not~1string;pattern-x20-x5b"
           }
         }
       }
@@ -5599,7 +5672,7 @@
       "not": {
         "properties": {
           "name": {
-            "$ref": "#/definitions/constrains~1name~1not~1string;pattern-x20-x5b"
+            "$ref": "#/definitions/constrains~1name~1not~1allOf~1not~1object+object"
           }
         }
       }
@@ -5608,7 +5681,7 @@
       "not": {
         "properties": {
           "name": {
-            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.istio+name+name!=0+name!=true+4more~1not~1object"
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.istio+name+name!=0+name!=true+4more~1not~1string;pattern-x20@2"
           }
         }
       }
@@ -5617,7 +5690,7 @@
       "not": {
         "properties": {
           "name": {
-            "$ref": "#/definitions/constrains~1name~1not~1allOf~1not~1object+object"
+            "$ref": "#/definitions/constrains~1name~1not~1string;pattern-x20-x25"
           }
         }
       }
@@ -5626,7 +5699,7 @@
       "not": {
         "properties": {
           "name": {
-            "$ref": "#/definitions/constrains~1name~1not~1string;pattern-x20-x25"
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels.istio+name+name!=0+name!=true+4more~1not~1object"
           }
         }
       }
@@ -5652,11 +5725,13 @@
     "constrains/name@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1name@9"
+          "$ref": "#/definitions/constrains~1name@4"
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1name@10"
+            "properties": {
+              "name": false
+            }
           }
         }
       ]
@@ -5666,7 +5741,7 @@
         "properties": {
           "name": {
             "not": {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1array@3"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1array@2"
             }
           }
         }
@@ -5677,7 +5752,7 @@
         "properties": {
           "name": {
             "not": {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1array"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1array@3"
             }
           }
         }
@@ -5688,7 +5763,7 @@
         "properties": {
           "name": {
             "not": {
-              "$ref": "#/definitions/constrains~1name~1anyOf~1array@2"
+              "$ref": "#/definitions/constrains~1name~1anyOf~1array"
             }
           }
         }
@@ -5752,47 +5827,16 @@
       }
     },
     "constrains/name@3": {
-      "allOf": [
+      "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1name@6"
+          "$ref": "#/definitions/constrains~1name@18"
         },
         {
-          "not": {
-            "properties": {
-              "name": false
-            }
-          }
+          "$ref": "#/definitions/constrains~1name@26"
         }
       ]
     },
     "constrains/name@4": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1name@26"
-        },
-        {
-          "$ref": "#/definitions/constrains~1name@18"
-        }
-      ]
-    },
-    "constrains/name@5": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1name@10"
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1name@8"
-            },
-            {
-              "$ref": "#/definitions/constrains~1name@16"
-            }
-          ]
-        }
-      ]
-    },
-    "constrains/name@6": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1name@19"
@@ -5815,24 +5859,36 @@
         }
       ]
     },
-    "constrains/name@7": {
+    "constrains/name@5": {
       "anyOf": [
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1name@22"
+              "$ref": "#/definitions/constrains~1name@7"
             },
             {
-              "not": {
-                "$ref": "#/definitions/constrains~1name@14"
-              }
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1name@10"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1name@14"
+                }
+              ]
             }
           ]
         },
         {
+          "$ref": "#/definitions/constrains~1name@10"
+        }
+      ]
+    },
+    "constrains/name@6": {
+      "anyOf": [
+        {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1name@21"
+              "$ref": "#/definitions/constrains~1name@20"
             },
             {
               "not": {
@@ -5840,10 +5896,22 @@
               }
             }
           ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1name@22"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1name@12"
+              }
+            }
+          ]
         }
       ]
     },
-    "constrains/name@8": {
+    "constrains/name@7": {
       "anyOf": [
         {
           "not": {
@@ -5864,9 +5932,21 @@
         }
       ]
     },
-    "constrains/name@9": {
+    "constrains/name@8": {
       "not": {
         "$ref": "#/definitions/constrains~1name@27"
+      }
+    },
+    "constrains/name@9": {
+      "not": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1name@7"
+          },
+          {
+            "$ref": "#/definitions/constrains~1name@14"
+          }
+        ]
       }
     },
     "constrains/networkGateway!=0+networkGateway=true": {
@@ -5881,25 +5961,25 @@
     "constrains/networkGatewayPorts+networkGatewayPorts.status-port+7more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1networkGatewayPorts.status-port!=''"
-        },
-        {
           "$ref": "#/definitions/constrains~1networkGatewayPorts.tls!=''"
         },
         {
           "$ref": "#/definitions/constrains~1networkGatewayPorts.tls"
         },
         {
-          "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-istiod!=''"
+          "$ref": "#/definitions/constrains~1networkGatewayPorts.status-port!=''"
         },
         {
-          "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-istiod"
+          "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-istiod!=''"
         },
         {
           "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-webhook"
         },
         {
           "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-webhook!=''"
+        },
+        {
+          "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-istiod"
         },
         {
           "$ref": "#/definitions/constrains~1networkGatewayPorts.status-port+networkGatewayPorts.tls+2more"
@@ -5912,10 +5992,10 @@
           "$ref": "#/definitions/constrains~1networkGatewayPorts.tls"
         },
         {
-          "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-istiod"
+          "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-webhook"
         },
         {
-          "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-webhook"
+          "$ref": "#/definitions/constrains~1networkGatewayPorts.tls-istiod"
         },
         {
           "$ref": "#/definitions/constrains~1networkGatewayPorts.status-port+networkGatewayPorts.tls+2more"
@@ -6704,128 +6784,6 @@
             {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1revision@6"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1revision@9"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1revision@14"
-              }
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1revision@12"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1revision@6"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1revision@9"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1revision@13"
-                },
-                {
-                  "not": {
-                    "properties": {
-                      "revision": {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "additionalItems": false,
-                              "items": [
-                                {
-                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22@2"
-                                }
-                              ],
-                              "minItems": 4,
-                              "type": "array"
-                            },
-                            {
-                              "additionalItems": false,
-                              "items": [
-                                {
-                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22@2"
-                                }
-                              ],
-                              "minItems": 2,
-                              "type": "array"
-                            },
-                            {
-                              "additionalItems": false,
-                              "items": [
-                                {
-                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22@2"
-                                }
-                              ],
-                              "minItems": 3,
-                              "type": "array"
-                            },
-                            {
-                              "additionalItems": false,
-                              "items": [
-                                {
-                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22@2"
-                                }
-                              ],
-                              "minItems": 1,
-                              "type": "array"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1revision~1array"
-                            }
-                          ]
-                        }
-                      }
-                    }
-                  }
-                },
-                {
-                  "$ref": "#/definitions/constrains~1revision"
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "constrains/revision@4": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1revision@14"
-            },
-            {
-              "anyOf": [
-                {
                   "$ref": "#/definitions/constrains~1revision@5"
                 },
                 {
@@ -6837,11 +6795,6 @@
         },
         {
           "allOf": [
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1revision@14"
-              }
-            },
             {
               "anyOf": [
                 {
@@ -6984,6 +6937,133 @@
                       }
                     }
                   }
+                }
+              ]
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1revision@14"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/revision@4": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1revision@14"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1revision@6"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1revision@9"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1revision@14"
+              }
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1revision@12"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1revision@6"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1revision@13"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1revision@9"
+                },
+                {
+                  "not": {
+                    "properties": {
+                      "revision": {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "additionalItems": false,
+                              "items": [
+                                {
+                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22@2"
+                                }
+                              ],
+                              "minItems": 4,
+                              "type": "array"
+                            },
+                            {
+                              "additionalItems": false,
+                              "items": [
+                                {
+                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22@2"
+                                }
+                              ],
+                              "minItems": 2,
+                              "type": "array"
+                            },
+                            {
+                              "additionalItems": false,
+                              "items": [
+                                {
+                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22@2"
+                                }
+                              ],
+                              "minItems": 3,
+                              "type": "array"
+                            },
+                            {
+                              "additionalItems": false,
+                              "items": [
+                                {
+                                  "$ref": "#/definitions/constrains~1revision~1anyOf~1anyOf~1array+object+string;pattern-x20-x22@2"
+                                }
+                              ],
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1revision~1array"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "$ref": "#/definitions/constrains~1revision"
                 }
               ]
             }
@@ -7415,7 +7495,7 @@
             "properties": {
               "serviceAccount": {
                 "not": {
-                  "$ref": "#/definitions/constrains~1name@17"
+                  "$ref": "#/definitions/constrains~1name@16"
                 }
               }
             }
@@ -7455,7 +7535,7 @@
                     "not": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/constrains~1name@12"
+                          "$ref": "#/definitions/constrains~1name@15"
                         },
                         {
                           "$ref": "#/definitions/constrains~1name!=true"
@@ -7467,7 +7547,7 @@
                           "$ref": "#/definitions/constrains~1name@19"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1name@15"
+                          "$ref": "#/definitions/constrains~1name@17"
                         },
                         {
                           "$ref": "#/definitions/constrains~1name@26"
@@ -7569,7 +7649,7 @@
         "properties": {
           "serviceAccount": {
             "not": {
-              "$ref": "#/definitions/constrains~1name@21"
+              "$ref": "#/definitions/constrains~1name@22"
             }
           }
         }
@@ -7591,7 +7671,7 @@
         "properties": {
           "serviceAccount": {
             "not": {
-              "$ref": "#/definitions/constrains~1name@22"
+              "$ref": "#/definitions/constrains~1name@20"
             }
           }
         }
@@ -7602,7 +7682,7 @@
         "properties": {
           "serviceAccount": {
             "not": {
-              "$ref": "#/definitions/constrains~1name@16"
+              "$ref": "#/definitions/constrains~1name@14"
             }
           }
         }
@@ -7624,7 +7704,7 @@
         "properties": {
           "serviceAccount": {
             "not": {
-              "$ref": "#/definitions/constrains~1name@13"
+              "$ref": "#/definitions/constrains~1name@12"
             }
           }
         }
@@ -7635,7 +7715,7 @@
         "properties": {
           "serviceAccount": {
             "not": {
-              "$ref": "#/definitions/constrains~1name@14"
+              "$ref": "#/definitions/constrains~1name@13"
             }
           }
         }
@@ -7648,10 +7728,10 @@
             "not": {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1name@20"
+                  "$ref": "#/definitions/constrains~1name@10"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1name@10"
+                  "$ref": "#/definitions/constrains~1name@21"
                 }
               ]
             }

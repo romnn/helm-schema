@@ -430,6 +430,59 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "properties": {
+              "volumes": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "volumes"
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1autoscaling.enabled+commonLabels+commonLabels!=null+configSecret+65more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1image+image.digest+image.repository+image.tag+ingress+ingress.enabled:t+8more"
+          },
+          {
+            "properties": {
+              "volumes": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "volumes"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "volumes": {
+            "additionalProperties": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1awsElasticBlockStore.fsType+awsElasticBlockStore.partition+185more"
+                }
+              ]
+            },
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1awsElasticBlockStore.fsType+awsElasticBlockStore.partition+185more"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.hosts+ingress.hosts!=null+6more@2"
       },
       "then": {
@@ -2082,7 +2135,7 @@
                   "honorLabels": {
                     "anyOf": [
                       {
-                        "$ref": "#/definitions/values~1boolean;honorlabels-defines-when-true"
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1boolean;honorlabels-defines-when-true"
                       },
                       {
                         "$ref": "#/definitions/constrains~1nodePort:t~1string;pattern-t-a-za-z0"
@@ -8412,10 +8465,10 @@
                     "$ref": "#/definitions/constrains~1group-3"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1image.repository@13"
+                    "$ref": "#/definitions/constrains~1image.repository"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1image.repository@16"
+                    "$ref": "#/definitions/constrains~1image.repository@14"
                   }
                 ]
               },
@@ -10536,7 +10589,7 @@
                               {
                                 "anyOf": [
                                   {
-                                    "$ref": "#/definitions/constrains~1image.repository@13"
+                                    "$ref": "#/definitions/constrains~1image.repository@14"
                                   },
                                   {
                                     "not": {
@@ -10558,7 +10611,7 @@
                           {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1image.repository@16"
+                                "$ref": "#/definitions/constrains~1image.repository"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1image.repository@21"
@@ -12718,59 +12771,6 @@
       "if": {
         "allOf": [
           {
-            "properties": {
-              "volumes": {
-                "type": "array"
-              }
-            },
-            "required": [
-              "volumes"
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1autoscaling.enabled+commonLabels+commonLabels!=null+configSecret+65more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1image+image.digest+image.repository+image.tag+ingress+ingress.enabled:t+8more"
-          },
-          {
-            "properties": {
-              "volumes": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "volumes"
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "volumes": {
-            "additionalProperties": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1awsElasticBlockStore.fsType+awsElasticBlockStore.partition+185more"
-                }
-              ]
-            },
-            "items": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1awsElasticBlockStore.fsType+awsElasticBlockStore.partition+185more"
-                }
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.enabled:t+serviceMonitor.metricRelabelings+2more"
           },
           {
@@ -12874,6 +12874,85 @@
             "properties": {
               "scrapeTimeout": {
                 "$ref": "#/definitions/constrains~1nodePort:t~1anyOf~1not~1:t+not~1array"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.metricRelabelings+serviceMonitor.metricRelabelings!=null+1more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.enabled:t+serviceMonitor.metricRelabelings+2more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+fullnameOverride+nameOverride+44more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t@3"
+          },
+          {
+            "properties": {
+              "serviceMonitor": {
+                "properties": {
+                  "metricRelabelings": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "metricRelabelings"
+                ]
+              }
+            },
+            "required": [
+              "serviceMonitor"
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.enabled+serviceMonitor.tlsConfig:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t+serviceMonitor.relabelings"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.metricRelabelings+serviceMonitor.metricRelabelings!=null+1more"
+          },
+          {
+            "properties": {
+              "serviceMonitor": {
+                "properties": {
+                  "metricRelabelings": {
+                    "minProperties": 1,
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "metricRelabelings"
+                ]
+              }
+            },
+            "required": [
+              "serviceMonitor"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceMonitor": {
+            "additionalProperties": {},
+            "properties": {
+              "metricRelabelings": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more"
+                  }
+                ]
               }
             }
           }
@@ -13340,6 +13419,82 @@
         "properties": {
           "ingress": {
             "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "serviceMonitor": {
+                "properties": {
+                  "relabelings": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "relabelings"
+                ]
+              }
+            },
+            "required": [
+              "serviceMonitor"
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.enabled:t+serviceMonitor.metricRelabelings+2more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+fullnameOverride+nameOverride+47more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t@3"
+          },
+          {
+            "properties": {
+              "serviceMonitor": {
+                "properties": {
+                  "relabelings": {
+                    "minProperties": 1,
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "relabelings"
+                ]
+              }
+            },
+            "required": [
+              "serviceMonitor"
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.enabled+serviceMonitor.tlsConfig:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t+serviceMonitor.metricRelabelings@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.relabelings+serviceMonitor.relabelings!=null+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceMonitor": {
+            "additionalProperties": {},
+            "properties": {
+              "relabelings": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more"
+                  }
+                ]
+              }
+            }
           }
         }
       }
@@ -14237,157 +14392,6 @@
         "properties": {
           "image": {
             "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.enabled:t+serviceMonitor.metricRelabelings+2more"
-          },
-          {
-            "properties": {
-              "serviceMonitor": {
-                "properties": {
-                  "tlsConfig": {
-                    "minProperties": 1,
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "tlsConfig"
-                ]
-              }
-            },
-            "required": [
-              "serviceMonitor"
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+fullnameOverride+nameOverride+30more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t@3"
-          },
-          {
-            "properties": {
-              "serviceMonitor": {
-                "properties": {
-                  "tlsConfig": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "tlsConfig"
-                ]
-              }
-            },
-            "required": [
-              "serviceMonitor"
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t+serviceMonitor.relabelings"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t+serviceMonitor.metricRelabelings@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.tlsConfig+serviceMonitor.tlsConfig!=null+1more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceMonitor": {
-            "additionalProperties": {},
-            "properties": {
-              "tlsConfig": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:helm-yaml-contained"
-                  },
-                  {
-                    "additionalProperties": false,
-                    "description": "Endpoint defines an endpoint serving Prometheus metrics to be scraped by\nPrometheus.",
-                    "properties": {
-                      "authorization": {
-                        "$ref": "#/definitions/constrains~1credentials.key+credentials.name+credentials.optional+type"
-                      },
-                      "basicAuth": {
-                        "$ref": "#/definitions/constrains~1password.key+password.name+password.optional+username.key+username.name+1more"
-                      },
-                      "bearerTokenFile": {
-                        "$ref": "#/definitions/values~1string;bearertokenfile-defines-the-file"
-                      },
-                      "bearerTokenSecret": {
-                        "$ref": "#/definitions/constrains~1key+name+optional"
-                      },
-                      "enableHttp2": {
-                        "$ref": "#/definitions/values~1boolean;enablehttp2-can-be-used"
-                      },
-                      "filterRunning": {
-                        "$ref": "#/definitions/values~1boolean;filterrunning-when-true-the"
-                      },
-                      "followRedirects": {
-                        "$ref": "#/definitions/values~1boolean;followredirects-defines-whether-the"
-                      },
-                      "honorLabels": {},
-                      "honorTimestamps": {
-                        "$ref": "#/definitions/values~1boolean;honortimestamps-defines-whether-prometheus"
-                      },
-                      "interval": {
-                        "$ref": "#/definitions/values~1string;interval-at-which-prometheus"
-                      },
-                      "metricRelabelings": {},
-                      "noProxy": {
-                        "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more~1string;noproxy-defines-a-comma-separated"
-                      },
-                      "oauth2": {
-                        "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more"
-                      },
-                      "params": {
-                        "$ref": "#/definitions/values~1object;params-define-optional-http"
-                      },
-                      "path": {},
-                      "port": {
-                        "$ref": "#/definitions/values~1string;port-defines-the-name"
-                      },
-                      "proxyConnectHeader": {
-                        "$ref": "#/definitions/constrains~1@*@items.key+@*@items.name+@*@items.optional"
-                      },
-                      "proxyFromEnvironment": {
-                        "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more~1boolean;proxyfromenvironment-defines-whether-to"
-                      },
-                      "proxyUrl": {
-                        "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more~1string;proxyurl-defines-the-http"
-                      },
-                      "relabelings": {},
-                      "scheme": {
-                        "$ref": "#/definitions/values~1string=http,https,HTTP,+1more;scheme-defines-the-http"
-                      },
-                      "scrapeTimeout": {},
-                      "targetPort": {
-                        "$ref": "#/definitions/values~1anyOf~1integer+string"
-                      },
-                      "tlsConfig": {
-                        "$ref": "#/definitions/constrains~1ca.configMap.key+ca.configMap.name+ca.configMap.optional+ca.secret.key+14more"
-                      },
-                      "trackTimestampsStaleness": {
-                        "$ref": "#/definitions/values~1boolean;tracktimestampsstaleness-defines-whether-prometheus"
-                      }
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-                  }
-                ]
-              }
-            }
           }
         }
       }
@@ -15412,171 +15416,6 @@
       "if": {
         "allOf": [
           {
-            "properties": {
-              "serviceMonitor": {
-                "properties": {
-                  "relabelings": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "relabelings"
-                ]
-              }
-            },
-            "required": [
-              "serviceMonitor"
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.enabled:t+serviceMonitor.metricRelabelings+2more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+fullnameOverride+nameOverride+47more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t@3"
-          },
-          {
-            "properties": {
-              "serviceMonitor": {
-                "properties": {
-                  "relabelings": {
-                    "minProperties": 1,
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "relabelings"
-                ]
-              }
-            },
-            "required": [
-              "serviceMonitor"
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.enabled+serviceMonitor.tlsConfig:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t+serviceMonitor.metricRelabelings@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.relabelings+serviceMonitor.relabelings!=null+1more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceMonitor": {
-            "additionalProperties": {},
-            "properties": {
-              "relabelings": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:helm-yaml-contained"
-                  },
-                  {
-                    "additionalProperties": false,
-                    "description": "Endpoint defines an endpoint serving Prometheus metrics to be scraped by\nPrometheus.",
-                    "properties": {
-                      "authorization": {
-                        "$ref": "#/definitions/constrains~1credentials.key+credentials.name+credentials.optional+type"
-                      },
-                      "basicAuth": {
-                        "$ref": "#/definitions/constrains~1password.key+password.name+password.optional+username.key+username.name+1more"
-                      },
-                      "bearerTokenFile": {
-                        "$ref": "#/definitions/values~1string;bearertokenfile-defines-the-file"
-                      },
-                      "bearerTokenSecret": {
-                        "$ref": "#/definitions/constrains~1key+name+optional"
-                      },
-                      "enableHttp2": {
-                        "$ref": "#/definitions/values~1boolean;enablehttp2-can-be-used"
-                      },
-                      "filterRunning": {
-                        "$ref": "#/definitions/values~1boolean;filterrunning-when-true-the"
-                      },
-                      "followRedirects": {
-                        "$ref": "#/definitions/values~1boolean;followredirects-defines-whether-the"
-                      },
-                      "honorLabels": {
-                        "$ref": "#/definitions/values~1boolean;honorlabels-defines-when-true"
-                      },
-                      "honorTimestamps": {
-                        "$ref": "#/definitions/values~1boolean;honortimestamps-defines-whether-prometheus"
-                      },
-                      "interval": {
-                        "$ref": "#/definitions/values~1string;interval-at-which-prometheus"
-                      },
-                      "metricRelabelings": {
-                        "$ref": "#/definitions/constrains~1@items.action=replace,Replace,keep,+19more+@items.modulus+@items.regex+4more"
-                      },
-                      "noProxy": {
-                        "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more~1string;noproxy-defines-a-comma-separated"
-                      },
-                      "oauth2": {
-                        "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more"
-                      },
-                      "params": {
-                        "$ref": "#/definitions/values~1object;params-define-optional-http"
-                      },
-                      "path": {
-                        "$ref": "#/definitions/values~1string;path-defines-the-http"
-                      },
-                      "port": {
-                        "$ref": "#/definitions/values~1string;port-defines-the-name"
-                      },
-                      "proxyConnectHeader": {
-                        "$ref": "#/definitions/constrains~1@*@items.key+@*@items.name+@*@items.optional"
-                      },
-                      "proxyFromEnvironment": {
-                        "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more~1boolean;proxyfromenvironment-defines-whether-to"
-                      },
-                      "proxyUrl": {
-                        "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more~1string;proxyurl-defines-the-http"
-                      },
-                      "relabelings": {
-                        "description": "relabelings defines the relabeling rules to apply the target's\nmetadata labels.\n\nThe Operator automatically adds relabelings for a few standard Kubernetes fields.\n\nThe original scrape job's name is available via the `__tmp_prometheus_job_name` label.\n\nMore info: https://prometheus.io/docs/prometheus/latest/configuration/configuration/#relabel_config",
-                        "items": {
-                          "$ref": "#/definitions/constrains~1action=replace,Replace,keep,+19more+modulus+regex+replacement+separator+2more"
-                        },
-                        "type": "array"
-                      },
-                      "scheme": {
-                        "$ref": "#/definitions/values~1string=http,https,HTTP,+1more;scheme-defines-the-http"
-                      },
-                      "scrapeTimeout": {
-                        "$ref": "#/definitions/values~1string;scrapetimeout-defines-the-timeout"
-                      },
-                      "targetPort": {
-                        "$ref": "#/definitions/values~1anyOf~1integer+string"
-                      },
-                      "tlsConfig": {
-                        "$ref": "#/definitions/constrains~1ca.configMap.key+ca.configMap.name+ca.configMap.optional+ca.secret.key+14more"
-                      },
-                      "trackTimestampsStaleness": {
-                        "$ref": "#/definitions/values~1boolean;tracktimestampsstaleness-defines-whether-prometheus"
-                      }
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
           },
           {
@@ -16276,6 +16115,162 @@
             "properties": {
               "path": {
                 "$ref": "#/definitions/constrains~1nodePort:t~1not~1array"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.enabled:t+serviceMonitor.metricRelabelings+2more"
+          },
+          {
+            "properties": {
+              "serviceMonitor": {
+                "properties": {
+                  "tlsConfig": {
+                    "minProperties": 1,
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "tlsConfig"
+                ]
+              }
+            },
+            "required": [
+              "serviceMonitor"
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+fullnameOverride+nameOverride+30more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t@3"
+          },
+          {
+            "properties": {
+              "serviceMonitor": {
+                "properties": {
+                  "tlsConfig": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "tlsConfig"
+                ]
+              }
+            },
+            "required": [
+              "serviceMonitor"
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t+serviceMonitor.relabelings"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t+serviceMonitor.metricRelabelings@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.tlsConfig+serviceMonitor.tlsConfig!=null+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceMonitor": {
+            "additionalProperties": {},
+            "properties": {
+              "tlsConfig": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:helm-yaml-contained"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Endpoint defines an endpoint serving Prometheus metrics to be scraped by\nPrometheus.",
+                    "properties": {
+                      "authorization": {
+                        "$ref": "#/definitions/constrains~1credentials.key+credentials.name+credentials.optional+type"
+                      },
+                      "basicAuth": {
+                        "$ref": "#/definitions/constrains~1password.key+password.name+password.optional+username.key+username.name+1more"
+                      },
+                      "bearerTokenFile": {
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string;bearertokenfile-defines-the-file"
+                      },
+                      "bearerTokenSecret": {
+                        "$ref": "#/definitions/constrains~1key+name+optional"
+                      },
+                      "enableHttp2": {
+                        "description": "enableHttp2 can be used to disable HTTP2.",
+                        "type": "boolean"
+                      },
+                      "filterRunning": {
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1boolean;filterrunning-when-true-the"
+                      },
+                      "followRedirects": {
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1boolean;followredirects-defines-whether-the"
+                      },
+                      "honorLabels": {},
+                      "honorTimestamps": {
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1boolean;honortimestamps-defines-whether-prometheus"
+                      },
+                      "interval": {
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string;interval-at-which-prometheus"
+                      },
+                      "metricRelabelings": {
+                        "$ref": "#/definitions/constrains~1@items.action=replace,Replace,keep,+19more+@items.modulus+@items.regex+4more"
+                      },
+                      "noProxy": {
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string;noproxy-defines-a-comma-separated"
+                      },
+                      "oauth2": {
+                        "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more"
+                      },
+                      "params": {
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1object;params-define-optional-http"
+                      },
+                      "path": {},
+                      "port": {
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string;port-defines-the-name"
+                      },
+                      "proxyConnectHeader": {
+                        "$ref": "#/definitions/constrains~1@*@items.key+@*@items.name+@*@items.optional"
+                      },
+                      "proxyFromEnvironment": {
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1boolean;proxyfromenvironment-defines-whether-to"
+                      },
+                      "proxyUrl": {
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string;proxyurl-defines-the-http"
+                      },
+                      "relabelings": {
+                        "$ref": "#/definitions/constrains~1@items.action=replace,Replace,keep,+19more+@items.modulus+@items.regex+4more@2"
+                      },
+                      "scheme": {
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string=http,https,HTTP,+1more;scheme-defines-the-http"
+                      },
+                      "scrapeTimeout": {},
+                      "targetPort": {
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1anyOf~1integer+string"
+                      },
+                      "tlsConfig": {
+                        "$ref": "#/definitions/constrains~1ca.configMap.key+ca.configMap.name+ca.configMap.optional+ca.secret.key+14more"
+                      },
+                      "trackTimestampsStaleness": {
+                        "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1boolean;tracktimestampsstaleness-defines-whether-prometheus"
+                      }
+                    },
+                    "type": "object"
+                  }
+                ]
               }
             }
           }
@@ -17412,168 +17407,6 @@
             "properties": {
               "maxUnavailable": {
                 "$ref": "#/definitions/values~1anyOf~1not~1:t+4more"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.metricRelabelings+serviceMonitor.metricRelabelings!=null+1more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.enabled:t+serviceMonitor.metricRelabelings+2more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+fullnameOverride+nameOverride+44more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t@3"
-          },
-          {
-            "properties": {
-              "serviceMonitor": {
-                "properties": {
-                  "metricRelabelings": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "metricRelabelings"
-                ]
-              }
-            },
-            "required": [
-              "serviceMonitor"
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.enabled+serviceMonitor.tlsConfig:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t+serviceMonitor.relabelings"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.metricRelabelings+serviceMonitor.metricRelabelings!=null+1more"
-          },
-          {
-            "properties": {
-              "serviceMonitor": {
-                "properties": {
-                  "metricRelabelings": {
-                    "minProperties": 1,
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "metricRelabelings"
-                ]
-              }
-            },
-            "required": [
-              "serviceMonitor"
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceMonitor": {
-            "additionalProperties": {},
-            "properties": {
-              "metricRelabelings": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:helm-yaml-contained"
-                  },
-                  {
-                    "additionalProperties": false,
-                    "description": "Endpoint defines an endpoint serving Prometheus metrics to be scraped by\nPrometheus.",
-                    "properties": {
-                      "authorization": {
-                        "$ref": "#/definitions/constrains~1credentials.key+credentials.name+credentials.optional+type"
-                      },
-                      "basicAuth": {
-                        "$ref": "#/definitions/constrains~1password.key+password.name+password.optional+username.key+username.name+1more"
-                      },
-                      "bearerTokenFile": {
-                        "$ref": "#/definitions/values~1string;bearertokenfile-defines-the-file"
-                      },
-                      "bearerTokenSecret": {
-                        "$ref": "#/definitions/constrains~1key+name+optional"
-                      },
-                      "enableHttp2": {
-                        "$ref": "#/definitions/values~1boolean;enablehttp2-can-be-used"
-                      },
-                      "filterRunning": {
-                        "$ref": "#/definitions/values~1boolean;filterrunning-when-true-the"
-                      },
-                      "followRedirects": {
-                        "$ref": "#/definitions/values~1boolean;followredirects-defines-whether-the"
-                      },
-                      "honorLabels": {
-                        "$ref": "#/definitions/values~1boolean;honorlabels-defines-when-true"
-                      },
-                      "honorTimestamps": {
-                        "$ref": "#/definitions/values~1boolean;honortimestamps-defines-whether-prometheus"
-                      },
-                      "interval": {
-                        "$ref": "#/definitions/values~1string;interval-at-which-prometheus"
-                      },
-                      "metricRelabelings": {
-                        "$ref": "#/definitions/constrains~1@items.action=replace,Replace,keep,+19more+@items.modulus+@items.regex+4more"
-                      },
-                      "noProxy": {
-                        "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more~1string;noproxy-defines-a-comma-separated"
-                      },
-                      "oauth2": {
-                        "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more"
-                      },
-                      "params": {
-                        "$ref": "#/definitions/values~1object;params-define-optional-http"
-                      },
-                      "path": {
-                        "$ref": "#/definitions/values~1string;path-defines-the-http"
-                      },
-                      "port": {
-                        "$ref": "#/definitions/values~1string;port-defines-the-name"
-                      },
-                      "proxyConnectHeader": {
-                        "$ref": "#/definitions/constrains~1@*@items.key+@*@items.name+@*@items.optional"
-                      },
-                      "proxyFromEnvironment": {
-                        "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more~1boolean;proxyfromenvironment-defines-whether-to"
-                      },
-                      "proxyUrl": {
-                        "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more~1string;proxyurl-defines-the-http"
-                      },
-                      "relabelings": {},
-                      "scheme": {
-                        "$ref": "#/definitions/values~1string=http,https,HTTP,+1more;scheme-defines-the-http"
-                      },
-                      "scrapeTimeout": {
-                        "$ref": "#/definitions/values~1string;scrapetimeout-defines-the-timeout"
-                      },
-                      "targetPort": {
-                        "$ref": "#/definitions/values~1anyOf~1integer+string"
-                      },
-                      "tlsConfig": {
-                        "$ref": "#/definitions/constrains~1ca.configMap.key+ca.configMap.name+ca.configMap.optional+ca.secret.key+14more"
-                      },
-                      "trackTimestampsStaleness": {
-                        "$ref": "#/definitions/values~1boolean;tracktimestampsstaleness-defines-whether-prometheus"
-                      }
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-                  }
-                ]
               }
             }
           }
@@ -19838,6 +19671,13 @@
       },
       "type": "array"
     },
+    "constrains/@items.action=replace,Replace,keep,+19more+@items.modulus+@items.regex+4more@2": {
+      "description": "relabelings defines the relabeling rules to apply the target's\nmetadata labels.\n\nThe Operator automatically adds relabelings for a few standard Kubernetes fields.\n\nThe original scrape job's name is available via the `__tmp_prometheus_job_name` label.\n\nMore info: https://prometheus.io/docs/prometheus/latest/configuration/configuration/#relabel_config",
+      "items": {
+        "$ref": "#/definitions/constrains~1action=replace,Replace,keep,+19more+modulus+regex+replacement+separator+2more"
+      },
+      "type": "array"
+    },
     "constrains/@items.key+@items.mode+@items.path": {
       "description": "items if unspecified, each key-value pair in the Data field of the referenced ConfigMap will be projected into the volume as a file whose name is the key and content is the value. If specified, the listed keys will be projected into the specified paths, and unlisted keys will not be present. If a key is specified which is not present in the ConfigMap, the volume setup will error unless it is marked optional. Paths must be relative and may not contain the '..' path or start with '..'.",
       "items": {
@@ -20146,6 +19986,180 @@
         "null"
       ],
       "x-kubernetes-map-type": "atomic"
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:helm-yaml-contained"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Endpoint defines an endpoint serving Prometheus metrics to be scraped by\nPrometheus.",
+          "properties": {
+            "authorization": {
+              "$ref": "#/definitions/constrains~1credentials.key+credentials.name+credentials.optional+type"
+            },
+            "basicAuth": {
+              "$ref": "#/definitions/constrains~1password.key+password.name+password.optional+username.key+username.name+1more"
+            },
+            "bearerTokenFile": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string;bearertokenfile-defines-the-file"
+            },
+            "bearerTokenSecret": {
+              "$ref": "#/definitions/constrains~1key+name+optional"
+            },
+            "enableHttp2": {
+              "description": "enableHttp2 can be used to disable HTTP2.",
+              "type": "boolean"
+            },
+            "filterRunning": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1boolean;filterrunning-when-true-the"
+            },
+            "followRedirects": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1boolean;followredirects-defines-whether-the"
+            },
+            "honorLabels": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1boolean;honorlabels-defines-when-true"
+            },
+            "honorTimestamps": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1boolean;honortimestamps-defines-whether-prometheus"
+            },
+            "interval": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string;interval-at-which-prometheus"
+            },
+            "metricRelabelings": {
+              "$ref": "#/definitions/constrains~1@items.action=replace,Replace,keep,+19more+@items.modulus+@items.regex+4more"
+            },
+            "noProxy": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string;noproxy-defines-a-comma-separated"
+            },
+            "oauth2": {
+              "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more"
+            },
+            "params": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1object;params-define-optional-http"
+            },
+            "path": {
+              "description": "path defines the HTTP path from which to scrape for metrics.\n\nIf empty, Prometheus uses the default value (e.g. `/metrics`).",
+              "type": "string"
+            },
+            "port": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string;port-defines-the-name"
+            },
+            "proxyConnectHeader": {
+              "$ref": "#/definitions/constrains~1@*@items.key+@*@items.name+@*@items.optional"
+            },
+            "proxyFromEnvironment": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1boolean;proxyfromenvironment-defines-whether-to"
+            },
+            "proxyUrl": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string;proxyurl-defines-the-http"
+            },
+            "relabelings": {
+              "$ref": "#/definitions/constrains~1@items.action=replace,Replace,keep,+19more+@items.modulus+@items.regex+4more@2"
+            },
+            "scheme": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string=http,https,HTTP,+1more;scheme-defines-the-http"
+            },
+            "scrapeTimeout": {
+              "description": "scrapeTimeout defines the timeout after which Prometheus considers the scrape to be failed.\n\nIf empty, Prometheus uses the global scrape timeout unless it is less\nthan the target's scrape interval value in which the latter is used.\nThe value cannot be greater than the scrape interval otherwise the operator will reject the resource.",
+              "pattern": "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$",
+              "type": "string"
+            },
+            "targetPort": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1anyOf~1integer+string"
+            },
+            "tlsConfig": {
+              "$ref": "#/definitions/constrains~1ca.configMap.key+ca.configMap.name+ca.configMap.optional+ca.secret.key+14more"
+            },
+            "trackTimestampsStaleness": {
+              "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1boolean;tracktimestampsstaleness-defines-whether-prometheus"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
+        }
+      ]
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/anyOf/integer+string": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "targetPort defines the name or number of the target port of the `Pod` object behind the\nService. The port must be specified with the container's port property.",
+      "x-kubernetes-int-or-string": true
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/boolean;filterrunning-when-true-the": {
+      "description": "filterRunning when true, the pods which are not running (e.g. either in Failed or\nSucceeded state) are dropped during the target discovery.\n\nIf unset, the filtering is enabled.\n\nMore info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-phase",
+      "type": "boolean"
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/boolean;followredirects-defines-whether-the": {
+      "description": "followRedirects defines whether the client should follow HTTP 3xx\nredirects.",
+      "type": "boolean"
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/boolean;honorlabels-defines-when-true": {
+      "description": "honorLabels defines when true the metric's labels when they collide\nwith the target's labels.",
+      "type": "boolean"
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/boolean;honortimestamps-defines-whether-prometheus": {
+      "description": "honorTimestamps defines whether Prometheus preserves the timestamps\nwhen exposed by the target.",
+      "type": "boolean"
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/boolean;proxyfromenvironment-defines-whether-to": {
+      "description": "proxyFromEnvironment defines whether to use the proxy configuration defined by environment variables (HTTP_PROXY, HTTPS_PROXY, and NO_PROXY).\n\nIt requires Prometheus >= v2.43.0, Alertmanager >= v0.25.0 or Thanos >= v0.32.0.",
+      "type": "boolean"
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/boolean;tracktimestampsstaleness-defines-whether-prometheus": {
+      "description": "trackTimestampsStaleness defines whether Prometheus tracks staleness of\nthe metrics that have an explicit timestamp present in scraped data.\nHas no effect if `honorTimestamps` is false.\n\nIt requires Prometheus >= v2.48.0.",
+      "type": "boolean"
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/object;params-define-optional-http": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "description": "params define optional HTTP URL parameters.",
+      "type": "object"
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/string;bearertokenfile-defines-the-file": {
+      "description": "bearerTokenFile defines the file to read bearer token for scraping the target.\n\nDeprecated: use `authorization` instead.",
+      "type": "string"
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/string;interval-at-which-prometheus": {
+      "description": "interval at which Prometheus scrapes the metrics from the target.\n\nIf empty, Prometheus uses the global scrape interval.",
+      "pattern": "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$",
+      "type": "string"
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/string;noproxy-defines-a-comma-separated": {
+      "description": "noProxy defines a comma-separated string that can contain IPs, CIDR notation, domain names\nthat should be excluded from proxying. IP and domain names can\ncontain port numbers.\n\nIt requires Prometheus >= v2.43.0, Alertmanager >= v0.25.0 or Thanos >= v0.32.0.",
+      "type": "string"
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/string;port-defines-the-name": {
+      "description": "port defines the name of the Service port which this endpoint refers to.\n\nIt takes precedence over `targetPort`.",
+      "type": "string"
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/string;proxyurl-defines-the-http": {
+      "description": "proxyUrl defines the HTTP proxy server to use.",
+      "pattern": "^(http|https|socks5)://.+$",
+      "type": "string"
+    },
+    "constrains/authorization.credentials.key+authorization.credentials.name+76more/string=http,https,HTTP,+1more;scheme-defines-the-http": {
+      "description": "scheme defines the HTTP scheme to use when scraping the metrics.",
+      "enum": [
+        "http",
+        "https",
+        "HTTP",
+        "HTTPS"
+      ],
+      "type": "string"
     },
     "constrains/autoscaling+autoscaling.maxReplicas": {
       "allOf": [
@@ -23775,16 +23789,16 @@
           "type": "object"
         },
         "noProxy": {
-          "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more~1string;noproxy-defines-a-comma-separated"
+          "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string;noproxy-defines-a-comma-separated"
         },
         "proxyConnectHeader": {
           "$ref": "#/definitions/constrains~1@*@items.key+@*@items.name+@*@items.optional"
         },
         "proxyFromEnvironment": {
-          "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more~1boolean;proxyfromenvironment-defines-whether-to"
+          "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1boolean;proxyfromenvironment-defines-whether-to"
         },
         "proxyUrl": {
-          "$ref": "#/definitions/constrains~1clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more~1string;proxyurl-defines-the-http"
+          "$ref": "#/definitions/constrains~1authorization.credentials.key+authorization.credentials.name+76more~1string;proxyurl-defines-the-http"
         },
         "scopes": {
           "description": "scopes defines the OAuth2 scopes used for the token request.",
@@ -23833,19 +23847,6 @@
         "tokenUrl"
       ],
       "type": "object"
-    },
-    "constrains/clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more/boolean;proxyfromenvironment-defines-whether-to": {
-      "description": "proxyFromEnvironment defines whether to use the proxy configuration defined by environment variables (HTTP_PROXY, HTTPS_PROXY, and NO_PROXY).\n\nIt requires Prometheus >= v2.43.0, Alertmanager >= v0.25.0 or Thanos >= v0.32.0.",
-      "type": "boolean"
-    },
-    "constrains/clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more/string;noproxy-defines-a-comma-separated": {
-      "description": "noProxy defines a comma-separated string that can contain IPs, CIDR notation, domain names\nthat should be excluded from proxying. IP and domain names can\ncontain port numbers.\n\nIt requires Prometheus >= v2.43.0, Alertmanager >= v0.25.0 or Thanos >= v0.32.0.",
-      "type": "string"
-    },
-    "constrains/clientId.configMap.key+clientId.configMap.name+clientId.configMap.optional+26more/string;proxyurl-defines-the-http": {
-      "description": "proxyUrl defines the HTTP proxy server to use.",
-      "pattern": "^(http|https|socks5)://.+$",
-      "type": "string"
     },
     "constrains/commonLabels": {
       "not": {
@@ -28124,9 +28125,6 @@
     "constrains/group-3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository"
-        },
-        {
           "$ref": "#/definitions/constrains~1image.repository@10"
         },
         {
@@ -28136,10 +28134,13 @@
           "$ref": "#/definitions/constrains~1image.repository@12"
         },
         {
-          "$ref": "#/definitions/constrains~1image.repository@14"
+          "$ref": "#/definitions/constrains~1image.repository@13"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@15"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image.repository@16"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@2"
@@ -29708,7 +29709,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@8"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@3"
               }
             }
           }
@@ -29829,7 +29830,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@13"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@11"
               }
             }
           }
@@ -29842,7 +29843,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@12"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@13"
               }
             }
           }
@@ -29855,7 +29856,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@7"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@12"
               }
             }
           }
@@ -29868,7 +29869,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@4"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@7"
               }
             }
           }
@@ -29881,7 +29882,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@10"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@4"
               }
             }
           }
@@ -29894,7 +29895,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@9"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@10"
               }
             }
           }
@@ -29907,7 +29908,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@3"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@9"
               }
             }
           }
@@ -29962,7 +29963,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@17"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@8"
               }
             }
           }
@@ -30005,7 +30006,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@18"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@17"
               }
             }
           }
@@ -30018,7 +30019,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@16"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@18"
               }
             }
           }
@@ -30031,7 +30032,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@15"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@16"
               }
             }
           }
@@ -30044,7 +30045,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@14"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@15"
               }
             }
           }
@@ -30057,7 +30058,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@6"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@14"
               }
             }
           }
@@ -30070,7 +30071,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@5"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@6"
               }
             }
           }
@@ -30083,7 +30084,7 @@
           "image": {
             "properties": {
               "repository": {
-                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@11"
+                "$ref": "#/definitions/constrains~1image.repository~1not~1string;pattern-x09-x@5"
               }
             }
           }
@@ -37748,18 +37749,6 @@
         }
       ]
     },
-    "values/anyOf/integer+string": {
-      "anyOf": [
-        {
-          "type": "integer"
-        },
-        {
-          "type": "string"
-        }
-      ],
-      "description": "targetPort defines the name or number of the target port of the `Pod` object behind the\nService. The port must be specified with the container's port property.",
-      "x-kubernetes-int-or-string": true
-    },
     "values/anyOf/integer:int32;averageutilization-is-the-target+not/:t+7more": {
       "anyOf": [
         {
@@ -38103,30 +38092,6 @@
         }
       ]
     },
-    "values/boolean;enablehttp2-can-be-used": {
-      "description": "enableHttp2 can be used to disable HTTP2.",
-      "type": "boolean"
-    },
-    "values/boolean;filterrunning-when-true-the": {
-      "description": "filterRunning when true, the pods which are not running (e.g. either in Failed or\nSucceeded state) are dropped during the target discovery.\n\nIf unset, the filtering is enabled.\n\nMore info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-phase",
-      "type": "boolean"
-    },
-    "values/boolean;followredirects-defines-whether-the": {
-      "description": "followRedirects defines whether the client should follow HTTP 3xx\nredirects.",
-      "type": "boolean"
-    },
-    "values/boolean;honorlabels-defines-when-true": {
-      "description": "honorLabels defines when true the metric's labels when they collide\nwith the target's labels.",
-      "type": "boolean"
-    },
-    "values/boolean;honortimestamps-defines-whether-prometheus": {
-      "description": "honorTimestamps defines whether Prometheus preserves the timestamps\nwhen exposed by the target.",
-      "type": "boolean"
-    },
-    "values/boolean;tracktimestampsstaleness-defines-whether-prometheus": {
-      "description": "trackTimestampsStaleness defines whether Prometheus tracks staleness of\nthe metrics that have an explicit timestamp present in scraped data.\nHas no effect if `honorTimestamps` is false.\n\nIt requires Prometheus >= v2.48.0.",
-      "type": "boolean"
-    },
     "values/not/keywords/pattern": {
       "not": {
         "pattern": "[\\r\\n]"
@@ -38206,16 +38171,6 @@
       },
       "type": "object"
     },
-    "values/object;params-define-optional-http": {
-      "additionalProperties": {
-        "items": {
-          "type": "string"
-        },
-        "type": "array"
-      },
-      "description": "params define optional HTTP URL parameters.",
-      "type": "object"
-    },
     "values/oneOf/integer,null+string,null": {
       "oneOf": [
         {
@@ -38264,40 +38219,8 @@
       ],
       "type": "string"
     },
-    "values/string;bearertokenfile-defines-the-file": {
-      "description": "bearerTokenFile defines the file to read bearer token for scraping the target.\n\nDeprecated: use `authorization` instead.",
-      "type": "string"
-    },
-    "values/string;interval-at-which-prometheus": {
-      "description": "interval at which Prometheus scrapes the metrics from the target.\n\nIf empty, Prometheus uses the global scrape interval.",
-      "pattern": "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$",
-      "type": "string"
-    },
-    "values/string;path-defines-the-http": {
-      "description": "path defines the HTTP path from which to scrape for metrics.\n\nIf empty, Prometheus uses the default value (e.g. `/metrics`).",
-      "type": "string"
-    },
     "values/string;pattern-t-1": {
       "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
-      "type": "string"
-    },
-    "values/string;port-defines-the-name": {
-      "description": "port defines the name of the Service port which this endpoint refers to.\n\nIt takes precedence over `targetPort`.",
-      "type": "string"
-    },
-    "values/string;scrapetimeout-defines-the-timeout": {
-      "description": "scrapeTimeout defines the timeout after which Prometheus considers the scrape to be failed.\n\nIf empty, Prometheus uses the global scrape timeout unless it is less\nthan the target's scrape interval value in which the latter is used.\nThe value cannot be greater than the scrape interval otherwise the operator will reject the resource.",
-      "pattern": "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$",
-      "type": "string"
-    },
-    "values/string=http,https,HTTP,+1more;scheme-defines-the-http": {
-      "description": "scheme defines the HTTP scheme to use when scraping the metrics.",
-      "enum": [
-        "http",
-        "https",
-        "HTTP",
-        "HTTPS"
-      ],
       "type": "string"
     },
     "values/string@2": {
