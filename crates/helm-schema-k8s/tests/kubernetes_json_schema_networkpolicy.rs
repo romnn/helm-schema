@@ -142,10 +142,8 @@ fn chain_infers_networkpolicy_matchlabels_schema_from_empty_api_version() {
         .into_schema();
 
     sim_assert_eq!(
-        have: schema
-            .pointer("/additionalProperties/type")
-            .and_then(serde_json::Value::as_str),
-        want: Some("string"),
+        have: schema.pointer("/additionalProperties/type"),
+        want: Some(&serde_json::json!(["string", "null"])),
         "expected inferred matchLabels leaf schema, got {schema}"
     );
 }

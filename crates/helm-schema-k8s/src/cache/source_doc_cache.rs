@@ -38,8 +38,7 @@ where
     }
 }
 
-pub(crate) fn read_cached_json_doc(path: &Path) -> Option<SchemaDoc> {
+pub(crate) fn read_cached_json_doc(path: &Path) -> Option<Value> {
     let bytes = fs::read(path).ok()?;
-    let doc = serde_json::from_slice::<Value>(&bytes).ok()?;
-    Some(SchemaDoc::new(doc))
+    serde_json::from_slice(&bytes).ok()
 }

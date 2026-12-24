@@ -495,10 +495,12 @@ fn type_hints_for(source: impl SchemaSignalSource) -> BTreeMap<String, BTreeSet<
 }
 
 fn schema_contains_open_string_map(schema: &Value) -> bool {
+    // A Kubernetes map also admits null for a value, which leaves it unset.
     if schema
         .pointer("/additionalProperties/type")
-        .and_then(Value::as_str)
-        == Some("string")
+        .is_some_and(|declared| {
+            declared == "string" || *declared == serde_json::json!(["string", "null"])
+        })
     {
         return true;
     }

@@ -15,7 +15,9 @@ Schemas are fetched on demand from the upstream catalog and cached locally. The 
 helm-schema ./mychart --k8s-version v1.34.0
 ```
 
-`--k8s-version` selects the Kubernetes minor version whose schemas are consulted. The default is **`v1.35.0`**.
+`--k8s-version` selects the Kubernetes minor version whose schemas are consulted. The default is **`v1.35.0`**. The upstream catalog also publishes `-standalone` and `-standalone-strict` directories per version; a plain version covers everything they do.
+
+A null, or an empty string printed without quotes, leaves an optional field unset. The schema accepts both there, as Kubernetes does. Two kinds of field are an exception: a quantity such as `resources.limits.cpu`, and a field that takes a number or a name such as `targetPort`. The schema still rejects a null there, although Kubernetes accepts it.
 
 The flag is **repeatable** and order matters: the first value is the primary version, and any further values are explicit fallbacks consulted in order when the primary doesn't hold a resource.
 

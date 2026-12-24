@@ -4,7 +4,6 @@ use std::io::Write;
 use serde_json::Value;
 
 use crate::cache::{PortableCachePath, write_meta_sidecar};
-use crate::schema_doc::SchemaDoc;
 
 pub(crate) fn write_atomic_file(local: PortableCachePath<'_>, bytes: &[u8]) -> std::io::Result<()> {
     let local = local.path();
@@ -38,16 +37,10 @@ pub(crate) fn write_fetched_schema_doc(
     url: &str,
     bytes: &[u8],
     record_source: bool,
-) -> Option<SchemaDoc> {
+) -> Option<Value> {
     write_atomic_file(local, bytes).ok()?;
     if record_source {
         write_meta_sidecar(local, url);
     }
-    parse_schema_doc(bytes)
-}
-
-pub(crate) fn parse_schema_doc(bytes: &[u8]) -> Option<SchemaDoc> {
-    serde_json::from_slice::<Value>(bytes)
-        .ok()
-        .map(SchemaDoc::new)
+    serde_json::from_slice(bytes).ok()
 }

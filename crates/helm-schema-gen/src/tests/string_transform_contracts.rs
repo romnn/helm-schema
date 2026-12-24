@@ -610,14 +610,15 @@ fn case_mapping_keeps_the_plain_slot_language_beside_its_string_contract() {
     "};
     let schema = schema_for_values_yaml(parse_ir(src), Some("scheme: http\n"));
 
-    for value in ["http", "HTTPS", "a #b", "HTTP #comment"] {
+    // A bare `&ANCHOR` marks an empty node, and Kubernetes reads that null as an unset scheme.
+    for value in ["http", "HTTPS", "a #b", "HTTP #comment", "&anchor"] {
         let instance = serde_json::json!({ "scheme": value });
         assert!(
             schema_accepts_instance(&schema, &instance),
             "ordinary string schemes render: instance={instance}; schema={schema}"
         );
     }
-    for value in ["a: b", "true #b", "&anchor"] {
+    for value in ["a: b", "true #b"] {
         let instance = serde_json::json!({ "scheme": value });
         assert!(
             !schema_accepts_instance(&schema, &instance),

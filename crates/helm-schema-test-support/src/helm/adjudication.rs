@@ -13,6 +13,7 @@ use flate2::read::GzDecoder;
 use flate2::{Compression, GzBuilder};
 use helm_schema::output::LoadBudget;
 use helm_schema_core::{ProviderSchemaFragment, ResourceRef, YamlPath};
+use helm_schema_json_schema_walk::schema_refs_point_inside;
 use helm_schema_k8s::{
     CrdsCatalogSchemaProvider, K8sSchemaProvider as _, K8sVersionChain,
     KubernetesJsonSchemaProvider, ProviderLookupResult, ReleaseDefinition, ReleaseSchemaSource,
@@ -1286,7 +1287,7 @@ pub const NOT_SERVED: &str = "is not served by the pinned Kubernetes version";
 
 /// How resource schemas are resolved, compiled and judged. Changing the resolution, the
 /// compilation options or the identity proof must change this.
-const VALIDATOR_POLICY: &str = "helm-schema/offline-kubernetes-validator/v13";
+const VALIDATOR_POLICY: &str = "helm-schema/offline-kubernetes-validator/v14";
 
 /// The `ObjectMeta` every Kubernetes object carries, whether or not a schema decides the rest.
 const OBJECT_META: &str = "io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta";
@@ -2174,7 +2175,8 @@ fn compile_resource_validator(
         .ok_or("pinned resource schema not found")?;
     let schema = match source {
         ReleaseSchemaSource::Document(fragment) => {
-            compile_document_validator(*fragment, api_version, kind)?
+            let catalog = provider.release_catalog(&release);
+            compile_document_validator(*fragment, catalog.as_deref(), api_version, kind)?
         }
         ReleaseSchemaSource::Catalog {
             catalog,
@@ -2189,8 +2191,11 @@ fn compile_resource_validator(
     })
 }
 
+/// Only the standalone flavours publish self-contained documents. The others refer to `catalog`,
+/// the release's definitions, and are expanded from it.
 fn compile_document_validator(
     fragment: ProviderSchemaFragment,
+    catalog: Option<&Value>,
     api_version: &str,
     kind: &str,
 ) -> Result<ResourceSchema, String> {
@@ -2215,7 +2220,16 @@ fn compile_document_validator(
             "original schema does not prove exact identity {api_version}/{kind}"
         ));
     }
-    ResourceSchema::compile(source.source_schema(), draft)
+    let schema = if schema_refs_point_inside(source.source_schema()) {
+        source.source_schema().clone()
+    } else {
+        let catalog = catalog.ok_or("the bundle pins no release definitions")?;
+        definitions::derive(
+            definitions::catalog_definitions(catalog)?,
+            source.source_schema(),
+        )?
+    };
+    ResourceSchema::compile(&schema, draft)
         .map_err(|error| format!("original resource schema did not compile: {error}"))
 }
 

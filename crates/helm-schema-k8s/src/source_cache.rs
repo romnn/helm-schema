@@ -2,13 +2,16 @@ use std::fs;
 use std::hash::Hash;
 use std::path::Path;
 
+use serde_json::Value;
+
 use crate::cache::{
     CacheEntry, NegativeCache, SourceDocCache, not_found_marker_exists, not_found_marker_path,
     read_cached_json_doc, write_not_found_marker,
 };
-use crate::cache_write::{parse_schema_doc, write_fetched_schema_doc};
+use crate::cache_write::write_fetched_schema_doc;
 use crate::diagnostic::DiagnosticSink;
 use crate::fetch::HttpFetcher;
+use crate::kubernetes_openapi::server_reading::read_as_api_server;
 use crate::schema_doc::SchemaDoc;
 
 pub(crate) struct CachedSchemaDocRequest<'a> {
@@ -60,6 +63,14 @@ impl SchemaCachePolicy {
     fn use_not_found_marker(self) -> bool {
         matches!(self, Self::Kubernetes { .. })
     }
+
+    /// The document every lookup sees. The cache file keeps the bytes upstream published.
+    fn schema_doc(self, document: Value) -> SchemaDoc {
+        SchemaDoc::new(match self {
+            Self::Kubernetes { use_cache: _ } => read_as_api_server(document),
+            Self::CrdCatalog { record_source: _ } => document,
+        })
+    }
 }
 
 /// Tri-state outcome of one `(source, cache slot)` schema-doc probe.
@@ -101,6 +112,7 @@ where
             && local.path().exists()
             && let Some(doc) = read_cached_json_doc(local.path())
         {
+            let doc = request.cache_policy.schema_doc(doc);
             mem.write(mem_key, doc.clone());
             return SourceDocOutcome::Found(doc);
         }
@@ -150,7 +162,7 @@ where
                 )
             } else {
                 request.warn_skipped_write();
-                parse_schema_doc(&bytes)
+                serde_json::from_slice(&bytes).ok()
             };
             let Some(doc) = doc else {
                 // Couldn't persist or parse — we still proved the
@@ -159,6 +171,7 @@ where
                 // cache miss.
                 return SourceDocOutcome::Uncertain;
             };
+            let doc = request.cache_policy.schema_doc(doc);
             mem.write(mem_key, doc.clone());
             SourceDocOutcome::Found(doc)
         }

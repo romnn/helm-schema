@@ -6,43 +6,67 @@
 //! the declaring definition. Deriving the bundle's strict, nullable shape from it validates such a
 //! resource as a real installation's strict field validation would, instead of skipping it.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
+use helm_schema_k8s::REQUIRED_DEFINITION_SUFFIX;
 use serde_json::{Map, Value, json};
 
 const DEFINITIONS_PREFIX: &str = "#/definitions/";
 
 /// The release catalog's definition `name`, the root of a resource, as a strict standalone schema.
 pub(crate) fn resource_schema(catalog: &Value, name: &str) -> Result<Value, String> {
-    let definitions = catalog
+    let definitions = catalog_definitions(catalog)?;
+    let mut root = definitions
+        .get(name)
+        .cloned()
+        .ok_or_else(|| format!("unresolved definition {name}"))?;
+    if let Some(root) = root.as_object_mut() {
+        root.insert("type".to_string(), json!("object"));
+        if let Some(Value::Object(properties)) = root.get_mut("properties") {
+            for property in properties.values_mut() {
+                admit_null_in_root_property(property);
+            }
+        }
+    }
+    derive(definitions, &root)
+}
+
+pub(crate) fn catalog_definitions(catalog: &Value) -> Result<&Map<String, Value>, String> {
+    catalog
         .get("definitions")
         .and_then(Value::as_object)
-        .ok_or("release definitions lack a definitions object")?;
-    derive(
-        definitions,
-        &json!({"$ref": format!("{DEFINITIONS_PREFIX}{name}")}),
-    )
+        .ok_or_else(|| "release definitions lack a definitions object".to_string())
+}
+
+/// The bundle's document of a kind admits null in each of the kind's own fields, required or not.
+fn admit_null_in_root_property(property: &mut Value) {
+    if let Some(Value::String(reference)) = property.get_mut("$ref") {
+        if let Some(definition) = reference.strip_suffix(REQUIRED_DEFINITION_SUFFIX) {
+            *reference = definition.to_string();
+        }
+    } else if let Some(declared) = property.get_mut("type")
+        && declared.is_string()
+    {
+        *declared = json!([declared.take(), "null"]);
+    }
 }
 
 /// `root` with every reference to `definitions` expanded in the standalone-strict shape.
 ///
-/// The shape is the bundle's: objects with properties reject undeclared ones, `int-or-string`
-/// accepts either, a single-kind definition fixes its `apiVersion` and `kind`, and every type
-/// admits null except the root's and a property its enclosing nested object requires.
-/// A definition that refers back to itself stays a local reference, one per nullability.
+/// The product's reader has already spelled out which places admit null. The rest of the shape is
+/// added here: objects with properties reject undeclared ones, and a single-kind definition fixes
+/// its `apiVersion` and `kind`. A definition that refers back to itself stays a local reference.
 pub(crate) fn derive(definitions: &Map<String, Value>, root: &Value) -> Result<Value, String> {
     let mut derivation = Derivation {
         definitions,
         recursive: BTreeMap::new(),
         pending: Vec::new(),
     };
-    let mut schema = derivation.schema(root, false, true, &mut Vec::new())?;
-    while let Some((name, nullable)) = derivation.pending.pop() {
+    let mut schema = derivation.schema(root, &mut Vec::new())?;
+    while let Some(name) = derivation.pending.pop() {
         let definition = derivation.definition(&name)?;
-        let derived = derivation.schema(definition, nullable, false, &mut vec![name.clone()])?;
-        derivation
-            .recursive
-            .insert(local_name(&name, nullable), Some(derived));
+        let derived = derivation.schema(definition, &mut vec![name.clone()])?;
+        derivation.recursive.insert(name, Some(derived));
     }
     if !derivation.recursive.is_empty() {
         let mut local = Map::new();
@@ -62,9 +86,9 @@ pub(crate) fn derive(definitions: &Map<String, Value>, root: &Value) -> Result<V
 
 struct Derivation<'a> {
     definitions: &'a Map<String, Value>,
-    /// Local definitions by name and nullability; `None` until derived.
+    /// Local definitions by name; `None` until derived.
     recursive: BTreeMap<String, Option<Value>>,
-    pending: Vec<(String, bool)>,
+    pending: Vec<String>,
 }
 
 impl<'a> Derivation<'a> {
@@ -74,57 +98,38 @@ impl<'a> Derivation<'a> {
             .ok_or_else(|| format!("unresolved definition {name}"))
     }
 
-    fn schema(
-        &mut self,
-        node: &Value,
-        nullable: bool,
-        root: bool,
-        stack: &mut Vec<String>,
-    ) -> Result<Value, String> {
+    fn schema(&mut self, node: &Value, stack: &mut Vec<String>) -> Result<Value, String> {
         let Value::Object(node) = node else {
             return Ok(node.clone());
         };
         if let Some(reference) = node.get("$ref") {
             let name = reference
                 .as_str()
-                .and_then(|reference| reference.strip_prefix(DEFINITIONS_PREFIX))
+                .and_then(definition_name)
                 .ok_or_else(|| format!("unsupported reference {reference}"))?
                 .to_string();
             if stack.contains(&name) {
-                let local = local_name(&name, nullable);
-                if !self.recursive.contains_key(&local) {
-                    self.recursive.insert(local.clone(), None);
-                    self.pending.push((name, nullable));
+                let local = json!({"$ref": format!("{DEFINITIONS_PREFIX}{name}")});
+                if !self.recursive.contains_key(&name) {
+                    self.recursive.insert(name.clone(), None);
+                    self.pending.push(name);
                 }
-                return Ok(json!({"$ref": format!("{DEFINITIONS_PREFIX}{local}")}));
+                return Ok(local);
             }
             let definition = self.definition(&name)?;
             stack.push(name);
-            let derived = self.schema(definition, nullable, root, stack);
+            let derived = self.schema(definition, stack);
             stack.pop();
             return derived;
         }
-        if node.get("format").and_then(Value::as_str) == Some("int-or-string") {
-            let alternatives = json!({"oneOf": [{"type": "string"}, {"type": "integer"}]});
-            return self.schema(&alternatives, nullable, root, stack);
-        }
         let identities = fixed_identities(node)?;
-        let required: BTreeSet<&str> = node
-            .get("required")
-            .and_then(Value::as_array)
-            .map(|required| required.iter().filter_map(Value::as_str).collect())
-            .unwrap_or_default();
         let mut derived = Map::new();
         for (keyword, value) in node {
             let value = match (keyword.as_str(), value) {
-                ("type", Value::String(name)) if nullable && name != "null" => {
-                    json!([name, "null"])
-                }
                 ("properties", Value::Object(properties)) => {
                     let mut derived_properties = Map::new();
                     for (property, schema) in properties {
-                        let property_nullable = root || !required.contains(property.as_str());
-                        let mut schema = self.schema(schema, property_nullable, false, stack)?;
+                        let mut schema = self.schema(schema, stack)?;
                         if let Some((api_versions, kinds)) = &identities
                             && let Some(schema) = schema.as_object_mut()
                         {
@@ -143,12 +148,12 @@ impl<'a> Derivation<'a> {
                     Value::Object(derived_properties)
                 }
                 ("items" | "additionalProperties" | "not", Value::Object(_)) => {
-                    self.schema(value, true, false, stack)?
+                    self.schema(value, stack)?
                 }
                 ("oneOf" | "anyOf" | "allOf", Value::Array(alternatives)) => {
                     let mut derived_alternatives = Vec::new();
                     for alternative in alternatives {
-                        derived_alternatives.push(self.schema(alternative, true, false, stack)?);
+                        derived_alternatives.push(self.schema(alternative, stack)?);
                     }
                     Value::Array(derived_alternatives)
                 }
@@ -161,6 +166,12 @@ impl<'a> Derivation<'a> {
         }
         Ok(Value::Object(derived))
     }
+}
+
+/// The definition a reference names, in its own document or in the release's `_definitions.json`.
+fn definition_name(reference: &str) -> Option<&str> {
+    let (document, name) = reference.split_once(DEFINITIONS_PREFIX)?;
+    (document.is_empty() || document.ends_with("_definitions.json")).then_some(name)
 }
 
 /// The `apiVersion` and `kind` alternatives a definition's group-version-kinds fix.
@@ -189,12 +200,4 @@ fn fixed_identities(node: &Map<String, Value>) -> Result<Option<(Value, Value)>,
         kinds.push(Value::String(kind.to_string()));
     }
     Ok(Some((Value::Array(api_versions), Value::Array(kinds))))
-}
-
-fn local_name(name: &str, nullable: bool) -> String {
-    if nullable {
-        name.to_string()
-    } else {
-        format!("{name}.required")
-    }
 }
