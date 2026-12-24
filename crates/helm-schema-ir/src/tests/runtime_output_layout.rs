@@ -4,7 +4,7 @@ use color_eyre::eyre::{self, OptionExt as _};
 
 use std::rc::Rc;
 
-use helm_schema_core::{PlainScalarPlacement, Predicate, PredicateMemo, ValuesPath};
+use helm_schema_core::{PlainScalarPlacement, Predicate, PredicateKind, PredicateMemo, ValuesPath};
 use helm_schema_syntax::Span;
 use test_util::prelude::sim_assert_eq;
 
@@ -151,6 +151,55 @@ fn flow_quoted_partial_key_and_root_positions_never_gain_a_block_certificate() {
         let fixture = fixture(prefix, suffix);
         sim_assert_eq!(have: placement(&fixture), want: PlainScalarPlacement::Unknown, "prefix={prefix:?}; suffix={suffix:?}");
     }
+}
+
+/// The Boolean work limits count predicate nodes by address. A node kept from an earlier analysis
+/// moves the point at which a later one runs out, and the same chart then gets other bytes.
+#[test]
+fn a_placement_shares_no_predicate_node_with_an_earlier_analysis() {
+    fn collect(predicate: &Predicate, nodes: &mut BTreeSet<usize>) {
+        if predicate.is_trivial() || !nodes.insert(predicate.node_id()) {
+            return;
+        }
+        match predicate.kind() {
+            PredicateKind::Not(inner) => collect(inner, nodes),
+            PredicateKind::And(parts) | PredicateKind::Or(parts) => {
+                for part in parts {
+                    collect(part, nodes);
+                }
+            }
+            PredicateKind::True
+            | PredicateKind::False
+            | PredicateKind::Guard(_)
+            | PredicateKind::Approximate {
+                marker: _,
+                paths: _,
+                role: _,
+                sound_subset: _,
+            } => {}
+        }
+    }
+    let invalid = || {
+        let fixture = fixture("value: \"", "\"\n");
+        OutputPlacement::new(
+            &Rc::new(fixture.state.output.clone()),
+            &Predicate::True,
+            &fixture.memo,
+            crate::value::FileOutput::Manifest,
+            &mut super::SyntaxContexts::default(),
+            &fixture.state.heap.arena.input_paths.borrow(),
+            &fixture.state.heap.arena.input_objects.borrow(),
+        )
+        .invalid(&fixture.memo)
+    };
+    // Both results stay alive, so no address is given out twice.
+    let (first, second) = (invalid(), invalid());
+    assert_ne!(first, Predicate::False);
+    sim_assert_eq!(have: &second, want: &first);
+    let (mut earlier, mut later) = (BTreeSet::new(), BTreeSet::new());
+    collect(&first, &mut earlier);
+    collect(&second, &mut later);
+    sim_assert_eq!(have: earlier.intersection(&later).count(), want: 0);
 }
 
 #[test]

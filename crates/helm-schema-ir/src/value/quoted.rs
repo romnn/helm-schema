@@ -1035,17 +1035,6 @@ pub(super) fn range_key(
         .collect()
 }
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-struct FormatContext {
-    state: LexicalState,
-    kind: GoType,
-    path: ValuesPath,
-}
-
-thread_local! {
-    static FORMATTED: Cache<FormatContext, States> = RefCell::default();
-}
-
 #[tracing::instrument(skip_all)]
 pub(super) fn formatted_input(
     states: States,
@@ -1059,15 +1048,7 @@ pub(super) fn formatted_input(
             if state.is_absorbing() {
                 return States::from([(state, Predicate::True)]);
             }
-            let context = FormatContext {
-                state,
-                kind,
-                path: path.clone(),
-            };
-            FORMATTED
-                .with(|cache| cached(cache, context, || build_formatted(path, state, kind, memo)))
-                .as_ref()
-                .clone()
+            build_formatted(path, state, kind, memo)
         },
         memo,
     )
