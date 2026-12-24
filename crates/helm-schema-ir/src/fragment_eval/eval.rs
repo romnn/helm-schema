@@ -319,11 +319,17 @@ impl<'a> Projection<'a, '_> {
             .iter()
             .filter(|pair| !payloads.contains_key(pair))
             .filter_map(|pair| {
-                self.document
-                    .mapping_key(*pair)
-                    .and_then(|key| self.literal_key(key))
+                let key = self.document.mapping_key(*pair)?;
+                Some(LiteralSibling {
+                    pair: *pair,
+                    name: self.literal_key(key)?,
+                    written: self
+                        .db
+                        .predicate_memo()
+                        .normalize(self.document.selection_guard(key)),
+                })
             })
-            .collect::<BTreeSet<_>>();
+            .collect::<Vec<_>>();
         let active = payloads
             .keys()
             .filter_map(|index| {
@@ -387,10 +393,9 @@ impl<'a> Projection<'a, '_> {
         pairs: &[NodeIx],
         rows: Vec<ContractUse>,
         active: &BTreeMap<NodeIx, Predicate>,
-        siblings: &BTreeSet<String>,
+        siblings: &[LiteralSibling],
         contract: &mut Vec<ContractUse>,
     ) {
-        let mut later_keys = BTreeSet::new();
         let mut inactive_others = Vec::new();
         for other in pairs {
             if *other == pair {
@@ -404,15 +409,11 @@ impl<'a> Projection<'a, '_> {
                 inactive_others.push(self.document.selection_guard(*other).negated());
                 continue;
             }
-            if let Some(key) = self.document.mapping_key(*other) {
-                if let Some(literal) = self.literal_key(key) {
-                    if *other > pair {
-                        later_keys.insert(literal);
-                    }
-                } else {
-                    // A non-literal sibling key can overwrite or supply unknown members when live.
-                    inactive_others.push(self.document.selection_guard(key).negated());
-                }
+            if let Some(key) = self.document.mapping_key(*other)
+                && self.literal_key(key).is_none()
+            {
+                // A non-literal sibling key can overwrite or supply unknown members when live.
+                inactive_others.push(self.document.selection_guard(key).negated());
             }
         }
         // A whole-input claim requires every other unknown member contribution to be inactive.
@@ -429,12 +430,31 @@ impl<'a> Projection<'a, '_> {
         }
         for mut row in rows {
             row.condition = self.guard(&row.condition, &unique);
-            row.omitted_members
-                .extend(later_keys.iter().cloned().map(|key| (key, Vec::new())));
-            row.template_supplied_member_keys = siblings.clone();
-            if !row.condition.is_never() {
-                contract.push(row);
+            if row.condition.is_never() {
+                continue;
             }
+            let printed = condition_predicate(&row.condition);
+            for LiteralSibling {
+                pair: sibling,
+                name,
+                written,
+            } in siblings
+            {
+                // A key of the opposite branch is never beside this splice.
+                if *written != Predicate::True
+                    && !self
+                        .db
+                        .predicate_memo()
+                        .may_be_true(Predicate::all(vec![printed.clone(), written.clone()]))
+                {
+                    continue;
+                }
+                if *sibling > pair && self.document.serialization(*sibling).is_none() {
+                    row.omitted_members.insert(name.clone(), Vec::new());
+                }
+                row.template_supplied_member_keys.insert(name.clone());
+            }
+            contract.push(row);
         }
     }
 
@@ -1238,6 +1258,14 @@ fn source_selection_guards(condition: &GuardDnf, source: &ValuesPath) -> GuardDn
         }));
     }
     condition.clone()
+}
+
+/// A key the template itself writes into the mapping of a splice.
+struct LiteralSibling {
+    pair: NodeIx,
+    name: String,
+    /// Where the template writes it.
+    written: Predicate,
 }
 
 fn condition_predicate(condition: &GuardDnf) -> Predicate {

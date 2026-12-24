@@ -274,6 +274,13 @@ impl ProviderValueUsePolicy {
         }
     }
 
+    fn spliced_members(&self) -> SplicedMembers<'_> {
+        SplicedMembers {
+            supplied: &self.template_supplied_member_keys,
+            omitted: &self.omitted_members,
+        }
+    }
+
     pub(crate) fn with_text_preimage(
         mut self,
         preimage: Option<helm_schema_core::TextPreimage>,
@@ -321,13 +328,7 @@ impl ResolvePolicy {
             // projects back through containment. Opaque fragment output does not provide that
             // identity guarantee; only a sequence placement is structurally load-bearing there.
             ValueKind::YamlSerialized => Some(scalar_preimage::serialized_yaml_provider_preimage(
-                subtract_omitted_members(
-                    relax_template_supplied_required(
-                        schema.clone(),
-                        &policy.template_supplied_member_keys,
-                    ),
-                    &policy.omitted_members,
-                ),
+                policy.spliced_members().necessary(schema.clone()),
             )),
             // A self-ranged FRAGMENT use renders loop-body ITEMS derived
             // from the members, so the slot's item schema types the
@@ -934,80 +935,162 @@ impl ResolvePolicy {
     }
 }
 
-/// Drop provider `required` entries the template already satisfies with
-/// literal sibling keys in the splice's own mapping: the rendered object
-/// carries them regardless of the user value (metrics-server's `- name:
-/// tmp` beside `toYaml .Values.tmpVolume` at a Volume slot).
-fn relax_template_supplied_required(
-    mut schema: Value,
-    supplied: &std::collections::BTreeSet<String>,
-) -> Value {
-    if supplied.is_empty() {
-        return schema;
+/// What the template does to the members of a map between the input and the sink.
+struct SplicedMembers<'a> {
+    /// Literal sibling keys in the splice's own mapping (metrics-server's `- name: tmp` beside
+    /// `toYaml .Values.tmpVolume` at a Volume slot). A sibling may be conditional, so the sink
+    /// holds these members or lacks them.
+    supplied: &'a std::collections::BTreeSet<String>,
+    /// Members a guard-scoped `omit` may remove before the sink reads the map (external-secrets'
+    /// OpenShift-adapted `runAsUser`). Keys with lowerable retain guards come back as dedicated
+    /// conditional arms.
+    omitted: &'a std::collections::BTreeMap<String, Vec<ConditionalGuard>>,
+}
+
+impl SplicedMembers<'_> {
+    fn changes(&self, key: &str) -> bool {
+        self.supplied.contains(key) || self.omitted.contains_key(key)
     }
-    if let Some(object) = schema.as_object_mut() {
+
+    /// The demand a sink's `schema` makes on the source: every source the sink can accept meets it.
+    ///
+    /// An omitted key stays an ACCEPTED, untyped member rather than an unknown one: the sink never
+    /// sees it, so a closed payload must not reject the source for carrying it — and a key the
+    /// provider does not know at all (sealed-secrets' `containerSecurityContext.enabled`) would
+    /// otherwise force the whole object open through the declared-default rescue.
+    fn necessary(&self, mut schema: Value) -> Value {
+        if self.supplied.is_empty() && self.omitted.is_empty() {
+            return schema;
+        }
+        let Some(object) = schema.as_object_mut() else {
+            return schema;
+        };
+        if !self.omitted.is_empty() {
+            self.forget_omitted(object);
+        }
         if let Some(required) = object.get_mut("required").and_then(Value::as_array_mut) {
-            required.retain(|key| key.as_str().is_none_or(|key| !supplied.contains(key)));
+            required.retain(|key| key.as_str().is_none_or(|key| !self.changes(key)));
             if required.is_empty() {
                 object.remove("required");
             }
         }
-        for arms_key in ["allOf", "anyOf", "oneOf"] {
+        if let Some(refused) = object.get("not") {
+            match self.sufficient(refused) {
+                Value::Bool(false) => object.remove("not"),
+                refused => object.insert("not".to_owned(), refused),
+            };
+        }
+        for arms_key in ["allOf", "anyOf"] {
             if let Some(arms) = object.get_mut(arms_key).and_then(Value::as_array_mut) {
                 for arm in arms {
-                    *arm = relax_template_supplied_required(arm.take(), supplied);
+                    *arm = self.necessary(arm.take());
                 }
             }
         }
+        self.keep_exclusive(object);
+        schema
     }
-    schema
-}
 
-/// Strip the typing of members a guard-scoped `omit` may remove before the
-/// sink reads the map: the rendered object lacks them in the omitting
-/// states, so their unconditional payload typing would reject documents
-/// the chart renders fine (external-secrets' OpenShift-adapted
-/// `runAsUser`). Keys with lowerable retain guards come back as dedicated
-/// conditional arms.
-///
-/// An omitted key stays an ACCEPTED, untyped member rather than an unknown
-/// one: the sink never sees it, so a closed payload must not reject the
-/// source for carrying it — and a key the provider does not know at all
-/// (sealed-secrets' `containerSecurityContext.enabled`) would otherwise
-/// force the whole object open through the declared-default rescue.
-fn subtract_omitted_members(
-    mut schema: Value,
-    omitted: &std::collections::BTreeMap<String, Vec<helm_schema_core::ConditionalGuard>>,
-) -> Value {
-    if omitted.is_empty() {
-        return schema;
-    }
-    if let Some(object) = schema.as_object_mut() {
+    /// An omitted key takes any value, and a demand on the object as a whole (its size, the shape
+    /// of its keys) does not carry over: only the retained members are the same on both sides.
+    fn forget_omitted(&self, object: &mut serde_json::Map<String, Value>) {
         if object.contains_key("properties") || object.contains_key("additionalProperties") {
             let properties = object
                 .entry("properties")
                 .or_insert_with(|| Value::Object(serde_json::Map::new()));
             if let Some(properties) = properties.as_object_mut() {
-                for key in omitted.keys() {
+                for key in self.omitted.keys() {
                     properties.insert(key.clone(), empty_schema());
                 }
             }
         }
-        if let Some(required) = object.get_mut("required").and_then(Value::as_array_mut) {
-            required.retain(|key| key.as_str().is_none_or(|key| !omitted.contains_key(key)));
-            if required.is_empty() {
-                object.remove("required");
-            }
+        for whole in [
+            "minProperties",
+            "maxProperties",
+            "propertyNames",
+            "dependencies",
+            "if",
+            "then",
+            "else",
+        ] {
+            object.remove(whole);
         }
-        for arms_key in ["allOf", "anyOf", "oneOf"] {
-            if let Some(arms) = object.get_mut(arms_key).and_then(Value::as_array_mut) {
-                for arm in arms {
-                    *arm = subtract_omitted_members(arm.take(), omitted);
-                }
+        if let Some(patterns) = object
+            .get_mut("patternProperties")
+            .and_then(Value::as_object_mut)
+        {
+            // An omitted key may match any pattern.
+            for pattern in patterns.values_mut() {
+                *pattern = empty_schema();
             }
         }
     }
-    schema
+
+    /// Exactly one arm holds at the sink: one of those that can hold, and no two that surely do.
+    fn keep_exclusive(&self, object: &mut serde_json::Map<String, Value>) {
+        let Some(arms) = object.get("oneOf").and_then(Value::as_array) else {
+            return;
+        };
+        let possible: Vec<Value> = arms
+            .iter()
+            .cloned()
+            .map(|arm| self.necessary(arm))
+            .collect();
+        let mut certain: Vec<Value> = arms.iter().map(|arm| self.sufficient(arm)).collect();
+        if &possible == arms && &certain == arms {
+            return;
+        }
+        object.remove("oneOf");
+        certain.retain(|arm| arm != &Value::Bool(false));
+        let mut demands = vec![serde_json::json!({ "anyOf": possible })];
+        if certain.len() > 1 {
+            let none = serde_json::json!({ "not": { "anyOf": certain } });
+            certain.push(none);
+            demands.push(serde_json::json!({ "oneOf": certain }));
+        }
+        if let Some(all) = object
+            .entry("allOf")
+            .or_insert_with(|| Value::Array(Vec::new()))
+            .as_array_mut()
+        {
+            all.extend(demands);
+        }
+    }
+
+    /// A demand on the source that no sink object built from it can fail: `false` where the
+    /// members the template changes leave that open.
+    fn sufficient(&self, schema: &Value) -> Value {
+        let Some(object) = schema.as_object() else {
+            return schema.clone();
+        };
+        let mut demand = serde_json::Map::new();
+        for (keyword, operand) in object {
+            let kept = match (keyword.as_str(), operand) {
+                ("type" | "description", _) => Some(operand.clone()),
+                ("required", Value::Array(keys)) => keys
+                    .iter()
+                    .all(|key| {
+                        key.as_str()
+                            .is_some_and(|key| !self.omitted.contains_key(key))
+                    })
+                    .then(|| operand.clone()),
+                ("properties", Value::Object(members)) => members
+                    .iter()
+                    .all(|(key, member)| !self.supplied.contains(key) || is_empty_schema(member))
+                    .then(|| operand.clone()),
+                ("not", refused) => Some(self.necessary(refused.clone())),
+                ("allOf" | "anyOf", Value::Array(arms)) => Some(Value::Array(
+                    arms.iter().map(|arm| self.sufficient(arm)).collect(),
+                )),
+                _ => None,
+            };
+            let Some(kept) = kept else {
+                return Value::Bool(false);
+            };
+            demand.insert(keyword.clone(), kept);
+        }
+        Value::Object(demand)
+    }
 }
 
 mod go_format;

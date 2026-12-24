@@ -1376,3 +1376,88 @@ fn inexact_text_bounds_do_not_become_rejections_under_negation() -> eyre::Result
     }
     Ok(())
 }
+
+/// The sink of `toYaml` over a map that lacks some members, or that the template completes, in an
+/// object of which at most one of `simple` and `hash` may be set.
+#[test]
+fn an_exclusive_choice_admits_what_the_template_omits_or_supplies() -> eyre::Result<()> {
+    let provider = serde_json::json!({
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "simple": { "type": "string" },
+            "hash": { "type": "object" },
+            "warmup": { "type": "string" },
+        },
+        "oneOf": [
+            { "not": { "anyOf": [{ "required": ["simple"] }, { "required": ["hash"] }] } },
+            { "required": ["simple"] },
+            { "required": ["hash"] },
+        ],
+    });
+    let both = serde_json::json!({ "simple": "a", "hash": {} });
+    for (omitted, supplied, cases) in [
+        // The choice says nothing about the omitted member, so it still holds.
+        (
+            vec!["enabled"],
+            vec![],
+            vec![
+                (serde_json::json!({ "enabled": true }), true),
+                (serde_json::json!({ "enabled": true, "simple": "a" }), true),
+                (both.clone(), false),
+                (serde_json::json!({ "hash": "text" }), false),
+            ],
+        ),
+        // The sink sees `hash` alone.
+        (
+            vec!["simple"],
+            vec![],
+            vec![
+                (both.clone(), true),
+                (serde_json::json!({ "simple": 1 }), true),
+                (serde_json::json!({ "hash": "text" }), false),
+            ],
+        ),
+        // The sink may hold `simple` beside each of these. A sibling can be conditional, so
+        // `hash` alone stays accepted; both together never are.
+        (
+            vec![],
+            vec!["simple"],
+            vec![
+                (serde_json::json!({ "warmup": "5s" }), true),
+                (serde_json::json!({}), true),
+                (serde_json::json!({ "hash": {} }), true),
+                (both, false),
+                (serde_json::json!({ "warmup": 5 }), false),
+            ],
+        ),
+    ] {
+        let policy = ProviderValueUsePolicy::new(
+            ValueKind::YamlSerialized,
+            false,
+            false,
+            supplied.into_iter().map(str::to_owned).collect(),
+            None,
+            omitted
+                .into_iter()
+                .map(|key| (key.to_owned(), Vec::new()))
+                .collect(),
+        );
+        let mut schema = ResolvePolicy::provider_schema_for_value_use(&provider, &policy)
+            .ok_or_eyre("missing provider preimage")?;
+        schema
+            .as_object_mut()
+            .ok_or_eyre("the preimage is not a keyword schema")?
+            .insert(
+                "definitions".to_owned(),
+                serde_json::json!({ "helm-yaml-contained": true }),
+            );
+        let validator = jsonschema::validator_for(&schema)?;
+        let have: Vec<_> = cases
+            .iter()
+            .map(|(instance, _)| (instance.clone(), validator.is_valid(instance)))
+            .collect();
+        sim_assert_eq!(have: have, want: cases);
+    }
+    Ok(())
+}

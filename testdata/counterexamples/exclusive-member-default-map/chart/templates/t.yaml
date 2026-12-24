@@ -1,0 +1,9 @@
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: x
+spec:
+  host: h
+  trafficPolicy:
+    loadBalancer:
+{{ toYaml (default (dict "simple" "RANDOM") .Values.lb) | nindent 6 }}
