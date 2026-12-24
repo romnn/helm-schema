@@ -172,15 +172,19 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         "seq" => Ok(transfer_seq(input)),
         "set" | "unset" => transfer_write_map(input, state),
         "get" => {
-            let Some(GuardValue::String(key)) = input.arguments.get(1).and_then(Value::constant)
-            else {
-                return Ok(Value::influenced(input.first.inputs(), lost!(ComputedKey)));
-            };
-            Ok(state.get_field(&input.first, key))
+            if let Some(GuardValue::String(key)) = input.last.constant() {
+                return Ok(state.get_field(&input.first, key));
+            }
+            let receiver = &input.first;
+            Ok(state
+                .at_symbolic_key(receiver, &input.last, |state, key| {
+                    state.get_field(receiver, key)
+                })
+                .unwrap_or_else(|lost| Value::influenced(input.influences, lost)))
         }
         "dig" => return transfer_dig(input, state),
         "toStrings" | "sortAlpha" => return string_slice(input.function, &input.first, state),
-        "index" => transfer_index(input, state),
+        "index" => return transfer_index(input, state),
         "first" | "last" => transfer_sequence_edge(input, state),
         "without" | "mustWithout" => return transfer_without(input, state),
         "append" | "mustAppend" | "push" | "prepend" | "mustPrepend" | "reverse"
@@ -1094,7 +1098,7 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
     Ok(returned)
 }
 
-fn transfer_index(input: TransferInput<'_>, state: &mut State) -> Result<Value, AbortReason> {
+fn transfer_index(input: TransferInput<'_>, state: &mut State) -> Result<Value, TransferDemand> {
     let TransferInput {
         function: _,
         arguments,
@@ -1121,22 +1125,108 @@ fn transfer_index(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
                     | super::kinds::GoType::Int
                     | super::kinds::GoType::Int64
                     | super::kinds::GoType::Uint64
-                    | super::kinds::GoType::Float64 => return Err(AbortReason::Type),
+                    | super::kinds::GoType::Float64 => {
+                        return Err(TransferDemand::Abort(AbortReason::Type));
+                    }
                 }
                 state.field(&value, key)
             }
-            Some(GuardValue::Int(index)) => transfer_int_index(&value, *index, &influences, state)?,
+            Some(GuardValue::Int(index)) => transfer_int_index(&value, *index, &influences, state)
+                .map_err(TransferDemand::Abort)?,
             Some(GuardValue::Null | GuardValue::Bool(_) | GuardValue::Float(_)) | None => {
-                super::heap::unknown_member(
-                    std::slice::from_ref(&value),
-                    influences.clone(),
-                    lost!(flat Index),
-                )
+                index_symbolic_key(&value, key, &influences, state)?
             }
         };
     }
     state.record_value_read(&value, super::ReadCoverage::ExactPath);
     Ok(value)
+}
+
+/// `index` at a key the analysis does not know. A map converts no key: any other key than a string
+/// aborts, and a string it does not hold reads the zero value of its element type.
+fn index_symbolic_key(
+    value: &Value,
+    key: &Value,
+    influences: &BTreeSet<helm_schema_core::ValuesPath>,
+    state: &mut State,
+) -> Result<Value, TransferDemand> {
+    let value = state.consumed(value);
+    if let ValueNode::Select {
+        decision,
+        yes: _,
+        no: _,
+    } = value.node.as_ref()
+    {
+        return Err(TransferDemand::Choice(Rc::clone(decision)));
+    }
+    let mut lost = lost!(flat Index);
+    if state.heap.freeze(&value).go_type() == super::kinds::GoType::Map {
+        match state.heap.freeze(key).go_type() {
+            super::kinds::GoType::String | super::kinds::GoType::Unknown => {}
+            super::kinds::GoType::Nil
+            | super::kinds::GoType::Bool
+            | super::kinds::GoType::Int
+            | super::kinds::GoType::Int64
+            | super::kinds::GoType::Uint64
+            | super::kinds::GoType::Float64
+            | super::kinds::GoType::Map
+            | super::kinds::GoType::Slice => {
+                state.record_failure(&Predicate::True);
+                return Err(TransferDemand::Abort(AbortReason::Type));
+            }
+        }
+        state.record_requirement(
+            key,
+            &Predicate::True,
+            super::query::RequirementKind::StrictArgument {
+                kind: super::kinds::GoType::String,
+                allows_nil: false,
+            },
+        );
+        demand_input_type(key, "string", state)?;
+        match state.at_symbolic_key(&value, key, |state, key| state.field(&value, key)) {
+            Ok(member) => return Ok(member),
+            Err(unanswered) => lost = unanswered,
+        }
+    }
+    Ok(super::heap::unknown_member(
+        std::slice::from_ref(&value),
+        influences.clone(),
+        lost,
+    ))
+}
+
+/// The call survives only where an untyped input operand has `schema_type`.
+fn demand_input_type(
+    subject: &Value,
+    schema_type: &str,
+    state: &State,
+) -> Result<(), TransferDemand> {
+    let Some(path) = subject
+        .identity()
+        .filter(|_| state.heap.freeze(subject).go_type() == super::kinds::GoType::Unknown)
+    else {
+        return Ok(());
+    };
+    let accepted = Predicate::from(Guard::TypeIs {
+        path: path.clone(),
+        schema_type: schema_type.to_owned(),
+    });
+    let test =
+        state
+            .heap
+            .arena
+            .decision(accepted.clone(), accepted.negated(), super::Coverage::Exact);
+    match state
+        .heap
+        .arena
+        .path_guard(&state.active)
+        .implies_test(&test)
+    {
+        Some(true) => Ok(()),
+        Some(false) => Err(TransferDemand::Abort(AbortReason::Type)),
+        None => Err(TransferDemand::Survival(test)),
+    }
 }
 
 fn transfer_int_index(
@@ -1388,29 +1478,7 @@ fn transfer_initial(input: TransferInput<'_>, state: &mut State) -> Result<Value
             allows_nil: false,
         },
     );
-    if let Some(path) = subject.identity()
-        && state.heap.freeze(subject).go_type() == GoType::Unknown
-    {
-        let array = Predicate::from(Guard::TypeIs {
-            path: path.clone(),
-            schema_type: "array".to_owned(),
-        });
-        let test =
-            state
-                .heap
-                .arena
-                .decision(array.clone(), array.negated(), super::Coverage::Exact);
-        match state
-            .heap
-            .arena
-            .path_guard(&state.active)
-            .implies_test(&test)
-        {
-            Some(true) => {}
-            Some(false) => return Err(TransferDemand::Abort(AbortReason::Type)),
-            None => return Err(TransferDemand::Survival(test)),
-        }
-    }
+    demand_input_type(subject, "array", state)?;
     transfer_sequence_edit(input, state).map_err(TransferDemand::Abort)
 }
 
@@ -6627,7 +6695,7 @@ pub(super) struct MapFields {
     pub(super) remainder: Remainder,
 }
 
-fn map_fields(value: &Value, state: &State) -> Option<MapFields> {
+pub(super) fn map_fields(value: &Value, state: &State) -> Option<MapFields> {
     let value = state.consumed_contents(value);
     match value.node.as_ref() {
         ValueNode::Leaf(Leaf {
@@ -6764,11 +6832,53 @@ fn select_map(function: &str, arguments: &[Value], state: &mut State) -> Value {
         return Value::influenced(influences, lost!(flat PickOmit));
     };
     let first = state.consumed(first);
-    select_map_value(function, &first, &keys, &influences, state, 0)
+    if function == "omit" {
+        let mut budget = super::work::WorkBudget::new(MAX_OMIT_WORK);
+        omit(&first, &keys, &influences, state, &mut budget)
+    } else {
+        pick(&first, &keys, &influences, state, 0)
+    }
 }
 
-fn select_map_value(
-    function: &str,
+/// Steps one `omit` may take over the alternatives and written members of its operand.
+const MAX_OMIT_WORK: usize = 256;
+
+/// A shallow copy without `keys`. A choice of maps stays one map with guarded members.
+fn omit(
+    map: &Value,
+    keys: &BTreeSet<String>,
+    influences: &BTreeSet<ValuesPath>,
+    state: &mut State,
+    budget: &mut super::work::WorkBudget,
+) -> Value {
+    if let Some(mut view) = state.map_view(map, budget) {
+        for key in keys {
+            view.fields.insert(key.clone(), Field::Absent);
+        }
+        return fresh_map(view, influences.clone(), state);
+    }
+    // Alternatives whose sources a write separates stay a choice of copies; an exhausted budget
+    // abstains.
+    let choice = match map.node.as_ref() {
+        ValueNode::Select { decision, yes, no } if budget.charge(1) => (decision, yes, no),
+        ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        }
+        | ValueNode::Leaf(_) => {
+            return Value::influenced(influences.clone(), lost!(flat PickOmit, Alternatives));
+        }
+    };
+    let (decision, yes, no) = choice;
+    Value::select(
+        Rc::clone(decision),
+        omit(yes, keys, influences, state, budget),
+        omit(no, keys, influences, state, budget),
+    )
+}
+
+fn pick(
     first: &Value,
     keys: &BTreeSet<String>,
     influences: &BTreeSet<ValuesPath>,
@@ -6784,42 +6894,20 @@ fn select_map_value(
             .path_guard(&state.active)
             .implies_test(decision)
         {
-            Some(true) => select_map_value(function, yes, keys, influences, state, depth + 1),
-            Some(false) => select_map_value(function, no, keys, influences, state, depth + 1),
+            Some(true) => pick(yes, keys, influences, state, depth + 1),
+            Some(false) => pick(no, keys, influences, state, depth + 1),
             None => Value::select(
                 Rc::clone(decision),
-                select_map_value(function, yes, keys, influences, state, depth + 1),
-                select_map_value(function, no, keys, influences, state, depth + 1),
+                pick(yes, keys, influences, state, depth + 1),
+                pick(no, keys, influences, state, depth + 1),
             ),
         };
     }
-    let first = if function == "pick" {
-        if state.map_target(first).is_some() {
-            state.consumed(first)
-        } else {
-            first.clone()
-        }
+    let first = if state.map_target(first).is_some() {
+        state.consumed(first)
     } else {
         first.clone()
     };
-    if function == "omit" {
-        let mut map = map_fields(&first, state).unwrap_or_else(|| MapFields {
-            fields: BTreeMap::new(),
-            remainder: if first.constant() == Some(&GuardValue::Null) {
-                Remainder::Closed
-            } else {
-                Remainder::Open
-            },
-        });
-        if map.remainder != Remainder::Closed {
-            map.remainder = super::layers::shallow_map_remainder(state.heap.freeze(&first));
-        }
-        for key in keys {
-            map.fields.insert(key.clone(), Field::Absent);
-        }
-        return fresh_map(map, influences.clone(), state);
-    }
-
     let frozen = state.heap.freeze(&first);
     let operation = ValueOperation::Pick(keys.clone());
     let Some(mut map) = map_fields(&first, state) else {

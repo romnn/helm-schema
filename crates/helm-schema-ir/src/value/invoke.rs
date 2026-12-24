@@ -542,6 +542,9 @@ impl Executor<'_> {
             if index >= 1 && skip_merge_sources && select_within_budget(&value, 64) {
                 continue;
             }
+            if index == 0 && reads_choice_whole(function_name, &value, &state) {
+                continue;
+            }
             if preserves_map_lookup_select(
                 function_name,
                 index,
@@ -693,15 +696,16 @@ impl Executor<'_> {
         let first = arguments.first().cloned().unwrap_or_else(Value::unknown);
         match function {
             "hasKey" => {
-                let Some(GuardValue::String(key)) = arguments.get(1).and_then(Value::constant)
-                else {
-                    return normal(
-                        state,
-                        Value::influenced(
-                            input_views.into_iter().flatten().collect(),
-                            lost!(ComputedKey),
-                        ),
-                    );
+                let key = arguments.get(1).cloned().unwrap_or_else(Value::unknown);
+                let Some(GuardValue::String(key)) = key.constant() else {
+                    let presence = state
+                        .at_symbolic_key(&first, &key, |state, key| {
+                            state.field_presence(&first, key)
+                        })
+                        .unwrap_or_else(|lost| {
+                            Value::influenced(input_views.into_iter().flatten().collect(), lost)
+                        });
+                    return normal(state, presence);
                 };
                 let presence = state.field_presence(&first, key);
                 normal(state, presence)
@@ -885,6 +889,38 @@ fn operand_stored_verbatim(function: Option<&str>, index: usize) -> bool {
         Some("dict") => index % 2 == 1,
         Some("append" | "mustAppend" | "push" | "prepend" | "mustPrepend") => index == 1,
         _ => false,
+    }
+}
+
+/// Whether a transfer keeps the choice of its first operand inside its result, so that splitting
+/// the call gains nothing: `omit` answers per member, and a list edit names items only where every
+/// alternative of the list does.
+fn reads_choice_whole(function: Option<&str>, value: &Value, state: &State) -> bool {
+    match function {
+        Some("omit") => true,
+        Some("append" | "mustAppend" | "push" | "prepend" | "mustPrepend") => {
+            !every_alternative_names_items(value, state, &mut 64)
+        }
+        _ => false,
+    }
+}
+
+/// Whether every alternative of `value` is a list whose items are known one by one.
+fn every_alternative_names_items(value: &Value, state: &State, budget: &mut usize) -> bool {
+    let Some(next) = budget.checked_sub(1) else {
+        return false;
+    };
+    *budget = next;
+    match value.node.as_ref() {
+        ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } => {
+            every_alternative_names_items(yes, state, budget)
+                && every_alternative_names_items(no, state, budget)
+        }
+        ValueNode::Leaf(_) => super::operations::sequence_items(value, state).is_some(),
     }
 }
 
@@ -2331,6 +2367,11 @@ fn compatible_input_predicate(
 
 fn integer_type(kind: GoType) -> bool {
     matches!(kind, GoType::Int | GoType::Int64 | GoType::Uint64)
+}
+
+/// Whether a string `value` equals `text`.
+pub(super) fn string_equality(state: &State, value: &Value, text: &str) -> Value {
+    scalar_equality(state, value, &Value::string(text), false)
 }
 
 fn scalar_equality(state: &State, left: &Value, right: &Value, negated: bool) -> Value {

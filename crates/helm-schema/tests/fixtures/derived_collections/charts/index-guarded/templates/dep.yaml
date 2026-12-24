@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: x
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      a: b
+  template:
+    metadata:
+      labels:
+        a: b
+    spec:
+      containers:
+        - name: c
+          image: nginx
+          {{- if ne .Values.preset "none" }}
+          resources: {{- include "preset" (dict "type" .Values.preset) | nindent 12 }}
+          {{- end }}
+          tty: {{ .Values.tty }}
+      hostNetwork: {{ .Values.hostNetwork }}

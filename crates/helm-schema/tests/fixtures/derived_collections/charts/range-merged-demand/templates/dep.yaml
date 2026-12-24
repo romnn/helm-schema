@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: x
+  annotations:
+    {{- range $k, $v := (mergeOverwrite (deepCopy .Values.g) .Values.l) }}
+    {{ $k }}: {{ toJson $v }}
+    {{- end }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      a: b
+  template:
+    metadata:
+      labels:
+        a: b
+    spec:
+      containers:
+        - name: c
+          image: nginx
+          tty: {{ .Values.tty }}
+      hostNetwork: {{ .Values.hostNetwork }}

@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: x
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      a: b
+  template:
+    metadata:
+      labels:
+        a: b
+    spec:
+      {{- $l := include "merged" (dict "values" (list .Values.a .Values.b)) }}
+      nodeSelector: {{- include "match" (dict "labels" $l) | nindent 8 }}
+      containers:
+        - name: c
+          image: nginx
+          tty: {{ .Values.tty }}
+      hostNetwork: {{ .Values.hostNetwork }}

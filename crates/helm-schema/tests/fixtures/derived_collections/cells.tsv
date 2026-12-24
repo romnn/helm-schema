@@ -1,0 +1,285 @@
+cell_id	chart	values	kube_version	expect
+index-guarded.defaults	charts/index-guarded	{}	1.29.0	helm_class=pass k8s=valid
+index-guarded.replicas-bad	charts/index-guarded	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-guarded.tty-bad	charts/index-guarded	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-guarded.host-bad	charts/index-guarded	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-guarded.micro	charts/index-guarded	{"preset": "micro"}	1.29.0	helm_class=pass k8s=valid
+index-guarded.micro-tty-bad	charts/index-guarded	{"preset": "micro", "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-guarded.off	charts/index-guarded	{"preset": "off"}	1.29.0	helm_class=pass k8s=valid
+index-guarded.none	charts/index-guarded	{"preset": "none"}	1.29.0	helm_class=pass k8s=valid
+index-guarded.none-tty-bad	charts/index-guarded	{"preset": "none", "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-guarded.unknown-key	charts/index-guarded	{"preset": "bogus"}	1.29.0	helm_class=reject
+index-guarded.empty-key	charts/index-guarded	{"preset": ""}	1.29.0	helm_class=reject
+index-guarded.int-key	charts/index-guarded	{"preset": 5}	1.29.0	helm_class=reject
+index-guarded.null-key	charts/index-guarded	{"preset": null}	1.29.0	helm_class=reject
+index-guarded.map-key	charts/index-guarded	{"preset": {"nano": 1}}	1.29.0	helm_class=reject
+index-missing-is-nil.defaults	charts/index-missing-is-nil	{}	1.29.0	helm_class=pass k8s=valid
+index-missing-is-nil.replicas-bad	charts/index-missing-is-nil	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-missing-is-nil.tty-bad	charts/index-missing-is-nil	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-missing-is-nil.host-bad	charts/index-missing-is-nil	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-missing-is-nil.micro-tty-bad	charts/index-missing-is-nil	{"preset": "micro", "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-missing-is-nil.unknown-key	charts/index-missing-is-nil	{"preset": "bogus"}	1.29.0	helm_class=pass k8s=valid
+index-missing-is-nil.unknown-key-tty-bad	charts/index-missing-is-nil	{"preset": "bogus", "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-missing-is-nil.empty-key	charts/index-missing-is-nil	{"preset": ""}	1.29.0	helm_class=pass k8s=valid
+index-missing-is-nil.int-key	charts/index-missing-is-nil	{"preset": 5}	1.29.0	helm_class=reject
+index-missing-is-nil.bool-key	charts/index-missing-is-nil	{"preset": true}	1.29.0	helm_class=reject
+index-missing-is-nil.null-key	charts/index-missing-is-nil	{"preset": null}	1.29.0	helm_class=reject
+index-missing-is-nil.list-key	charts/index-missing-is-nil	{"preset": ["nano"]}	1.29.0	helm_class=reject
+index-input-members.defaults	charts/index-input-members	{}	1.29.0	helm_class=pass k8s=valid
+index-input-members.replicas-bad	charts/index-input-members	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-input-members.tty-bad	charts/index-input-members	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-input-members.host-bad	charts/index-input-members	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-input-members.x-bad-selected	charts/index-input-members	{"x": {"limits": 5}}	1.29.0	helm_class=pass k8s=invalid
+index-input-members.x-bad-unselected	charts/index-input-members	{"x": {"limits": 5}, "sel": "b"}	1.29.0	helm_class=pass k8s=valid
+index-input-members.y-bad-selected	charts/index-input-members	{"y": {"limits": 5}, "sel": "b"}	1.29.0	helm_class=pass k8s=invalid
+index-input-members.y-bad-unselected	charts/index-input-members	{"y": {"limits": 5}}	1.29.0	helm_class=pass k8s=valid
+index-input-members.neither	charts/index-input-members	{"y": {"limits": 5}, "x": {"limits": 5}, "sel": "c"}	1.29.0	helm_class=pass k8s=valid
+index-input-members.x-scalar	charts/index-input-members	{"x": "q"}	1.29.0	helm_class=pass k8s=invalid
+index-input-members.x-ok	charts/index-input-members	{"x": {"limits": {"cpu": "1"}}}	1.29.0	helm_class=pass k8s=valid
+index-input-members.sel-b-tty-bad	charts/index-input-members	{"sel": "b", "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-nested-symbolic.defaults	charts/index-nested-symbolic	{}	1.29.0	helm_class=pass k8s=valid
+index-nested-symbolic.replicas-bad	charts/index-nested-symbolic	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-nested-symbolic.tty-bad	charts/index-nested-symbolic	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-nested-symbolic.host-bad	charts/index-nested-symbolic	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-nested-symbolic.other	charts/index-nested-symbolic	{"arch": "amd", "size": "l"}	1.29.0	helm_class=pass k8s=valid
+index-nested-symbolic.other-tty-bad	charts/index-nested-symbolic	{"arch": "amd", "size": "l", "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-nested-symbolic.inner-missing	charts/index-nested-symbolic	{"arch": "arm", "size": "l"}	1.29.0	helm_class=pass k8s=valid
+index-nested-symbolic.outer-missing	charts/index-nested-symbolic	{"arch": "mips"}	1.29.0	helm_class=reject
+index-written-map.defaults	charts/index-written-map	{}	1.29.0	helm_class=pass k8s=valid
+index-written-map.replicas-bad	charts/index-written-map	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-written-map.tty-bad	charts/index-written-map	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-written-map.host-bad	charts/index-written-map	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-written-map.written-bad	charts/index-written-map	{"sel": "b", "x": {"limits": 5}, "on": true}	1.29.0	helm_class=pass k8s=invalid
+index-written-map.unwritten	charts/index-written-map	{"sel": "b", "x": {"limits": 5}}	1.29.0	helm_class=pass k8s=valid
+index-written-map.overwritten	charts/index-written-map	{"sel": "a", "x": {"limits": 5}, "on": true}	1.29.0	helm_class=pass k8s=valid
+index-written-map.removed-tty-bad	charts/index-written-map	{"sel": "c", "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-written-map.removed	charts/index-written-map	{"sel": "c"}	1.29.0	helm_class=pass k8s=valid
+get-symbolic.defaults	charts/get-symbolic	{}	1.29.0	helm_class=pass k8s=valid
+get-symbolic.replicas-bad	charts/get-symbolic	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+get-symbolic.tty-bad	charts/get-symbolic	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+get-symbolic.host-bad	charts/get-symbolic	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+get-symbolic.missing-is-empty	charts/get-symbolic	{"sel": "zz"}	1.29.0	helm_class=pass k8s=valid
+get-symbolic.missing-tty-bad	charts/get-symbolic	{"sel": "zz", "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+get-symbolic.other	charts/get-symbolic	{"sel": "b"}	1.29.0	helm_class=pass k8s=valid
+get-symbolic.value-bad	charts/get-symbolic	{"w": 5}	1.29.0	helm_class=pass k8s=valid
+get-symbolic.int-key	charts/get-symbolic	{"sel": 3}	1.29.0	helm_class=reject
+omit-conditional.defaults	charts/omit-conditional	{}	1.29.0	helm_class=pass k8s=valid
+omit-conditional.replicas-bad	charts/omit-conditional	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-conditional.tty-bad	charts/omit-conditional	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-conditional.host-bad	charts/omit-conditional	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-conditional.kept-bad	charts/omit-conditional	{"sc": {"runAsUser": "x"}}	1.29.0	helm_class=pass k8s=invalid
+omit-conditional.omitted-bad	charts/omit-conditional	{"sc": {"runAsUser": "x"}, "c": true}	1.29.0	helm_class=pass k8s=valid
+omit-conditional.other-bad	charts/omit-conditional	{"sc": {"privileged": "x"}, "c": true}	1.29.0	helm_class=pass k8s=invalid
+omit-conditional.other-bad-kept	charts/omit-conditional	{"sc": {"privileged": "x"}}	1.29.0	helm_class=pass k8s=invalid
+omit-conditional.kept-null	charts/omit-conditional	{"sc": {"runAsUser": null}}	1.29.0	helm_class=pass k8s=valid
+omit-conditional.omitted-tty-bad	charts/omit-conditional	{"c": true, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-conditional.unknown-field	charts/omit-conditional	{"sc": {"zz": 1}}	1.29.0	helm_class=pass k8s=invalid
+omit-conditional.sc-null	charts/omit-conditional	{"sc": null}	1.29.0	helm_class=pass k8s=valid
+omit-conditional.sc-null-omit	charts/omit-conditional	{"sc": null, "c": true}	1.29.0	helm_class=pass k8s=valid
+omit-conditional.sc-empty	charts/omit-conditional	{"sc": {"enabled": null, "runAsUser": null, "privileged": null, "seLinuxOptions": null}, "c": true}	1.29.0	helm_class=pass k8s=valid
+omit-chain.defaults	charts/omit-chain	{}	1.29.0	helm_class=pass k8s=valid
+omit-chain.replicas-bad	charts/omit-chain	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-chain.tty-bad	charts/omit-chain	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-chain.host-bad	charts/omit-chain	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-chain.kept-bad	charts/omit-chain	{"sc": {"runAsUser": "x"}}	1.29.0	helm_class=pass k8s=invalid
+omit-chain.kept-bad-d	charts/omit-chain	{"sc": {"runAsUser": "x"}, "d": true}	1.29.0	helm_class=pass k8s=invalid
+omit-chain.omitted-c	charts/omit-chain	{"sc": {"runAsUser": "x"}, "c": true}	1.29.0	helm_class=pass k8s=valid
+omit-chain.omitted-d	charts/omit-chain	{"sc": {"seLinuxOptions": "x"}, "d": true}	1.29.0	helm_class=pass k8s=valid
+omit-chain.kept-se	charts/omit-chain	{"sc": {"seLinuxOptions": "x"}, "c": true}	1.29.0	helm_class=pass k8s=invalid
+omit-chain.both	charts/omit-chain	{"sc": {"seLinuxOptions": "x", "runAsUser": "x"}, "c": true, "d": true}	1.29.0	helm_class=pass k8s=valid
+omit-chain.privileged-drops-caps	charts/omit-chain	{"sc": {"privileged": true, "capabilities": 5}}	1.29.0	helm_class=pass k8s=valid
+omit-chain.unprivileged-caps	charts/omit-chain	{"sc": {"capabilities": 5}}	1.29.0	helm_class=pass k8s=invalid
+omit-chain.other-bad	charts/omit-chain	{"sc": {"readOnlyRootFilesystem": "x"}, "c": true, "d": true}	1.29.0	helm_class=pass k8s=invalid
+omit-chain.both-tty-bad	charts/omit-chain	{"c": true, "d": true, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-chain.caps-tty-bad	charts/omit-chain	{"sc": {"privileged": true}, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-capability.defaults	charts/omit-capability	{}	1.29.0	helm_class=pass k8s=valid
+omit-capability.replicas-bad	charts/omit-capability	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-capability.tty-bad	charts/omit-capability	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-capability.host-bad	charts/omit-capability	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-capability.kept-bad-disabled	charts/omit-capability	{"sc": {"runAsUser": "x"}, "adapt": "off"}	1.29.0	helm_class=pass k8s=invalid
+omit-capability.forced	charts/omit-capability	{"sc": {"runAsUser": "x"}, "adapt": "force"}	1.29.0	helm_class=pass k8s=valid
+omit-capability.other-bad	charts/omit-capability	{"sc": {"privileged": "x"}}	1.29.0	helm_class=pass k8s=invalid
+omit-capability.other-bad-forced	charts/omit-capability	{"sc": {"privileged": "x"}, "adapt": "force"}	1.29.0	helm_class=pass k8s=invalid
+omit-capability.forced-tty-bad	charts/omit-capability	{"adapt": "force", "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-capability.off-tty-bad	charts/omit-capability	{"adapt": "off", "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-capability.unknown-field	charts/omit-capability	{"sc": {"zz": 1}}	1.29.0	helm_class=pass k8s=invalid
+serialized-text-is-truthy.defaults	charts/serialized-text-is-truthy	{}	1.29.0	helm_class=pass k8s=valid
+serialized-text-is-truthy.replicas-bad	charts/serialized-text-is-truthy	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+serialized-text-is-truthy.tty-bad	charts/serialized-text-is-truthy	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+serialized-text-is-truthy.host-bad	charts/serialized-text-is-truthy	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+serialized-text-is-truthy.custom	charts/serialized-text-is-truthy	{"a": {"app": "z"}, "b": {"q": "r"}}	1.29.0	helm_class=pass k8s=valid
+serialized-text-is-truthy.custom-tty-bad	charts/serialized-text-is-truthy	{"a": {"app": "z"}, "b": {"q": "r"}, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+serialized-text-is-truthy.picked-bad	charts/serialized-text-is-truthy	{"a": {"app": {"z": 1}}}	1.29.0	helm_class=pass k8s=invalid
+serialized-text-is-truthy.dropped	charts/serialized-text-is-truthy	{"a": {"other": {"z": 1}}}	1.29.0	helm_class=pass k8s=valid
+serialized-text-is-truthy.unencodable	charts/serialized-text-is-truthy	{"a": {"app": "\u0080"}}	1.29.0	helm_class=pass k8s=valid
+serialized-text-is-truthy.unencodable-other	charts/serialized-text-is-truthy	{"b": {"q": "\u0080"}}	1.29.0	helm_class=pass k8s=valid
+appended-names.defaults	charts/appended-names	{}	1.29.0	helm_class=pass k8s=valid
+appended-names.replicas-bad	charts/appended-names	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+appended-names.tty-bad	charts/appended-names	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+appended-names.host-bad	charts/appended-names	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+appended-names.one	charts/appended-names	{"i": {"p": ["r"]}}	1.29.0	helm_class=pass k8s=valid
+appended-names.one-tty-bad	charts/appended-names	{"i": {"p": ["r"]}, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+appended-names.all-tty-bad	charts/appended-names	{"global": {"p": ["g"]}, "i": {"p": [{"name": "r"}]}, "j": {"p": ["s"]}, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+appended-names.named	charts/appended-names	{"i": {"p": [{"name": "r"}]}}	1.29.0	helm_class=pass k8s=valid
+appended-names.name-missing	charts/appended-names	{"i": {"p": [{"x": "r"}]}}	1.29.0	helm_class=pass k8s=valid
+appended-names.name-number	charts/appended-names	{"i": {"p": [5]}}	1.29.0	helm_class=pass k8s=invalid
+range-copied-map.defaults	charts/range-copied-map	{}	1.29.0	helm_class=pass k8s=valid
+range-copied-map.replicas-bad	charts/range-copied-map	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+range-copied-map.tty-bad	charts/range-copied-map	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+range-copied-map.host-bad	charts/range-copied-map	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+range-copied-map.one	charts/range-copied-map	{"g": {"k": "v"}}	1.29.0	helm_class=pass k8s=valid
+range-copied-map.one-tty-bad	charts/range-copied-map	{"g": {"k": "v"}, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+range-copied-map.nested-value	charts/range-copied-map	{"g": {"k": {"z": 1}}}	1.29.0	helm_class=pass k8s=valid
+range-copied-map.g-null	charts/range-copied-map	{"g": null}	1.29.0	helm_class=reject
+range-copied-map.g-list	charts/range-copied-map	{"g": ["v"]}	1.29.0	helm_class=pass k8s=valid
+range-copied-map.breaking-key	charts/range-copied-map	{"g": {"a: b": "v"}}	1.29.0	helm_class=reject
+range-merged-map.defaults	charts/range-merged-map	{}	1.29.0	helm_class=pass k8s=valid
+range-merged-map.replicas-bad	charts/range-merged-map	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+range-merged-map.tty-bad	charts/range-merged-map	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+range-merged-map.host-bad	charts/range-merged-map	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+range-merged-map.both	charts/range-merged-map	{"g": {"k": "v"}, "l": {"q": "r"}}	1.29.0	helm_class=pass k8s=valid
+range-merged-map.collision	charts/range-merged-map	{"g": {"k": "v"}, "l": {"k": "r"}}	1.29.0	helm_class=pass k8s=valid
+range-merged-map.both-tty-bad	charts/range-merged-map	{"g": {"k": "v"}, "l": {"q": "r"}, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+range-merged-map.collision-tty-bad	charts/range-merged-map	{"g": {"k": "v"}, "l": {"k": "r"}, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+range-merged-map.defaults-tty-bad	charts/range-merged-map	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+range-merged-map.breaking-key	charts/range-merged-map	{"l": {"a: b": "v"}}	1.29.0	helm_class=reject
+range-merged-map.null-member	charts/range-merged-map	{"l": {"k": null}}	1.29.0	helm_class=pass k8s=valid
+range-merged-demand.defaults	charts/range-merged-demand	{}	1.29.0	helm_class=pass k8s=valid
+range-merged-demand.replicas-bad	charts/range-merged-demand	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+range-merged-demand.tty-bad	charts/range-merged-demand	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+range-merged-demand.host-bad	charts/range-merged-demand	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+range-merged-demand.g-bad	charts/range-merged-demand	{"g": {"k": 5}}	1.29.0	helm_class=pass k8s=invalid
+range-merged-demand.l-bad	charts/range-merged-demand	{"l": {"k": 5}}	1.29.0	helm_class=pass k8s=invalid
+range-merged-demand.g-bad-shadowed	charts/range-merged-demand	{"g": {"k": 5}, "l": {"k": "ok"}}	1.29.0	helm_class=pass k8s=valid
+range-merged-demand.l-bad-shadows	charts/range-merged-demand	{"g": {"k": "ok"}, "l": {"k": 5}}	1.29.0	helm_class=pass k8s=invalid
+range-merged-demand.ok	charts/range-merged-demand	{"g": {"k": "v"}, "l": {"q": "r"}}	1.29.0	helm_class=pass k8s=valid
+index-first-item.defaults	charts/index-first-item	{}	1.29.0	helm_class=pass k8s=valid
+index-first-item.replicas-bad	charts/index-first-item	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-first-item.tty-bad	charts/index-first-item	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-first-item.host-bad	charts/index-first-item	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-first-item.tty-bad-custom	charts/index-first-item	{"hosts": ["/a", "/b"], "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-first-item.number	charts/index-first-item	{"hosts": [5]}	1.29.0	helm_class=pass k8s=invalid
+index-first-item.second-number	charts/index-first-item	{"hosts": ["/w", 5]}	1.29.0	helm_class=pass k8s=valid
+index-first-item.empty	charts/index-first-item	{"hosts": []}	1.29.0	helm_class=reject
+index-first-item.null	charts/index-first-item	{"hosts": null}	1.29.0	helm_class=reject
+index-first-item.map	charts/index-first-item	{"hosts": {"a": 1}}	1.29.0	helm_class=reject
+index-first-item.null-item	charts/index-first-item	{"hosts": [null]}	1.29.0	helm_class=pass k8s=valid
+index-first-item-quoted.defaults	charts/index-first-item-quoted	{}	1.29.0	helm_class=pass k8s=valid
+index-first-item-quoted.replicas-bad	charts/index-first-item-quoted	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-first-item-quoted.tty-bad	charts/index-first-item-quoted	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-first-item-quoted.host-bad	charts/index-first-item-quoted	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-first-item-quoted.tty-bad-custom	charts/index-first-item-quoted	{"hosts": ["a", "b"], "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-first-item-quoted.number	charts/index-first-item-quoted	{"hosts": [5]}	1.29.0	helm_class=pass k8s=valid
+index-first-item-quoted.null-item	charts/index-first-item-quoted	{"hosts": [null]}	1.29.0	helm_class=pass k8s=valid
+index-first-item-quoted.null-item-tty-bad	charts/index-first-item-quoted	{"hosts": [null], "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-key-choice.defaults	charts/index-key-choice	{}	1.29.0	helm_class=pass k8s=valid
+index-key-choice.replicas-bad	charts/index-key-choice	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-key-choice.tty-bad	charts/index-key-choice	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-key-choice.host-bad	charts/index-key-choice	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-key-choice.non-string-key	charts/index-key-choice	{"on": false}	1.29.0	helm_class=reject
+index-key-choice.value-bad	charts/index-key-choice	{"x": {"limits": 5}}	1.29.0	helm_class=pass k8s=invalid
+index-string-map.defaults	charts/index-string-map	{}	1.29.0	helm_class=pass k8s=valid
+index-string-map.replicas-bad	charts/index-string-map	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-string-map.tty-bad	charts/index-string-map	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-string-map.host-bad	charts/index-string-map	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-string-map.second	charts/index-string-map	{"k": "_1"}	1.29.0	helm_class=pass k8s=valid
+index-string-map.missing-is-empty	charts/index-string-map	{"k": "_2"}	1.29.0	helm_class=pass k8s=valid
+index-string-map.missing-tty-bad	charts/index-string-map	{"k": "_2", "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+index-string-map.not-nil	charts/index-string-map	{"k": "_1", "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+overwrite-with-nil.defaults	charts/overwrite-with-nil	{}	1.29.0	helm_class=pass k8s=valid
+overwrite-with-nil.replicas-bad	charts/overwrite-with-nil	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+overwrite-with-nil.tty-bad	charts/overwrite-with-nil	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+overwrite-with-nil.host-bad	charts/overwrite-with-nil	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+overwrite-with-nil.a-bad-overwritten	charts/overwrite-with-nil	{"a": 5}	1.29.0	helm_class=pass k8s=valid
+overwrite-with-nil.a-bad-overwritten-by-nil	charts/overwrite-with-nil	{"a": 5, "b": null}	1.29.0	helm_class=pass k8s=valid
+overwrite-with-nil.b-bad	charts/overwrite-with-nil	{"b": 5}	1.29.0	helm_class=pass k8s=invalid
+overwrite-with-nil.b-nil-tty-bad	charts/overwrite-with-nil	{"b": null, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+overwrite-with-nil.b-nil-has-key	charts/overwrite-with-nil	{"b": null, "k": "limits"}	1.29.0	helm_class=pass k8s=valid
+overwrite-with-nil.other-key	charts/overwrite-with-nil	{"k": "requests"}	1.29.0	helm_class=reject
+merge-skips-nil.defaults	charts/merge-skips-nil	{}	1.29.0	helm_class=pass k8s=valid
+merge-skips-nil.replicas-bad	charts/merge-skips-nil	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+merge-skips-nil.tty-bad	charts/merge-skips-nil	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+merge-skips-nil.host-bad	charts/merge-skips-nil	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+merge-skips-nil.b-bad-kept-a	charts/merge-skips-nil	{"b": 5}	1.29.0	helm_class=pass k8s=valid
+merge-skips-nil.a-nil-takes-b	charts/merge-skips-nil	{"a": null, "b": 5}	1.29.0	helm_class=pass k8s=invalid
+merge-skips-nil.a-empty-takes-b	charts/merge-skips-nil	{"a": "", "b": 5}	1.29.0	helm_class=pass k8s=invalid
+merge-skips-nil.a-bad	charts/merge-skips-nil	{"a": 5}	1.29.0	helm_class=pass k8s=invalid
+merge-skips-nil.both-nil	charts/merge-skips-nil	{"a": null, "b": null}	1.29.0	helm_class=pass k8s=valid
+omit-receiver-choice.defaults	charts/omit-receiver-choice	{}	1.29.0	helm_class=pass k8s=valid
+omit-receiver-choice.replicas-bad	charts/omit-receiver-choice	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-receiver-choice.tty-bad	charts/omit-receiver-choice	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-receiver-choice.host-bad	charts/omit-receiver-choice	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-receiver-choice.a-bad-kept	charts/omit-receiver-choice	{"a": 5, "c": true}	1.29.0	helm_class=pass k8s=invalid
+omit-receiver-choice.a-bad-replaced	charts/omit-receiver-choice	{"a": 5}	1.29.0	helm_class=pass k8s=valid
+omit-receiver-choice.b-bad-written	charts/omit-receiver-choice	{"b": 5}	1.29.0	helm_class=pass k8s=invalid
+omit-receiver-choice.b-bad-to-copy	charts/omit-receiver-choice	{"b": 5, "c": true}	1.29.0	helm_class=pass k8s=valid
+omit-receiver-choice.copy-tty-bad	charts/omit-receiver-choice	{"c": true, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-shares-nested.defaults	charts/omit-shares-nested	{}	1.29.0	helm_class=pass k8s=valid
+omit-shares-nested.replicas-bad	charts/omit-shares-nested	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-shares-nested.tty-bad	charts/omit-shares-nested	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-shares-nested.host-bad	charts/omit-shares-nested	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-shares-nested.nested-write-seen	charts/omit-shares-nested	{"b": {"z": 1}}	1.29.0	helm_class=pass k8s=invalid
+omit-shares-nested.nested-write-seen-through-copy	charts/omit-shares-nested	{"b": {"z": 1}, "c": true}	1.29.0	helm_class=pass k8s=invalid
+omit-shares-nested.a-bad-replaced	charts/omit-shares-nested	{"a": {"cpu": 5.5}, "c": true}	1.29.0	helm_class=pass k8s=valid
+list-edit-order.defaults	charts/list-edit-order	{}	1.29.0	helm_class=pass k8s=valid
+list-edit-order.replicas-bad	charts/list-edit-order	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+list-edit-order.tty-bad	charts/list-edit-order	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+list-edit-order.host-bad	charts/list-edit-order	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+list-edit-order.w-bad-first	charts/list-edit-order	{"w": 5}	1.29.0	helm_class=pass k8s=invalid
+list-edit-order.w-bad-second	charts/list-edit-order	{"names": ["/a"], "w": 5}	1.29.0	helm_class=pass k8s=valid
+list-edit-order.name-bad-first	charts/list-edit-order	{"names": [5]}	1.29.0	helm_class=pass k8s=invalid
+list-edit-order.name-bad-second	charts/list-edit-order	{"names": ["/a", 5]}	1.29.0	helm_class=pass k8s=valid
+list-edit-order.null-list	charts/list-edit-order	{"names": null}	1.29.0	helm_class=reject
+list-edit-order.string-list	charts/list-edit-order	{"names": "a"}	1.29.0	helm_class=reject
+omit-after-write.defaults	charts/omit-after-write	{}	1.29.0	helm_class=pass k8s=valid
+omit-after-write.replicas-bad	charts/omit-after-write	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-after-write.tty-bad	charts/omit-after-write	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-after-write.host-bad	charts/omit-after-write	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-after-write.a-bad-replaced	charts/omit-after-write	{"a": {"limits": 5}}	1.29.0	helm_class=pass k8s=valid
+omit-after-write.a-bad-copied	charts/omit-after-write	{"a": {"limits": 5}, "c": true}	1.29.0	helm_class=pass k8s=invalid
+omit-after-write.b-bad-seen	charts/omit-after-write	{"b": 5}	1.29.0	helm_class=pass k8s=invalid
+omit-after-write.b-bad-after-copy	charts/omit-after-write	{"b": 5, "c": true}	1.29.0	helm_class=pass k8s=valid
+omit-after-write.requests-bad	charts/omit-after-write	{"a": {"requests": 5}}	1.29.0	helm_class=pass k8s=invalid
+omit-after-write.requests-bad-copied	charts/omit-after-write	{"a": {"requests": 5}, "c": true}	1.29.0	helm_class=pass k8s=invalid
+omit-after-write.copy-tty-bad	charts/omit-after-write	{"c": true, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-other-source.defaults	charts/omit-other-source	{}	1.29.0	helm_class=pass k8s=valid
+omit-other-source.replicas-bad	charts/omit-other-source	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-other-source.tty-bad	charts/omit-other-source	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-other-source.host-bad	charts/omit-other-source	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-other-source.a-bad-unread	charts/omit-other-source	{"a": {"limits": 5}, "c": true}	1.29.0	helm_class=pass k8s=valid
+omit-other-source.a-bad-read	charts/omit-other-source	{"a": {"limits": 5}}	1.29.0	helm_class=pass k8s=invalid
+omit-other-source.b-bad-unread	charts/omit-other-source	{"b": {"limits": 5}}	1.29.0	helm_class=pass k8s=valid
+omit-other-source.b-bad-read	charts/omit-other-source	{"b": {"limits": 5}, "c": true}	1.29.0	helm_class=pass k8s=invalid
+omit-other-source.omitted-in-a	charts/omit-other-source	{"a": {"requests": 5}}	1.29.0	helm_class=pass k8s=valid
+omit-other-source.kept-in-b	charts/omit-other-source	{"b": {"requests": 5}, "c": true}	1.29.0	helm_class=pass k8s=invalid
+omit-other-source.a-null	charts/omit-other-source	{"a": null}	1.29.0	helm_class=reject
+omit-other-source.b-null-unread	charts/omit-other-source	{"b": null}	1.29.0	helm_class=pass k8s=valid
+omit-other-source.b-null-tty-bad	charts/omit-other-source	{"b": null, "c": true, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+omit-whole-object-limit.defaults	charts/omit-whole-object-limit	{}	1.29.0	helm_class=pass k8s=valid
+omit-whole-object-limit.other-one	charts/omit-whole-object-limit	{"c": true}	1.29.0	helm_class=pass k8s=valid
+omit-whole-object-limit.kept-bad	charts/omit-whole-object-limit	{"p": {"storeRef": 5}}	1.29.0	helm_class=pass k8s=invalid
+omit-whole-object-limit.dropped-bad	charts/omit-whole-object-limit	{"p": {"generatorRef": 5}}	1.29.0	helm_class=pass k8s=valid
+omit-whole-object-limit.kept-bad-other	charts/omit-whole-object-limit	{"p": {"generatorRef": 5}, "c": true}	1.29.0	helm_class=pass k8s=invalid
+omit-whole-object-limit.dropped-bad-other	charts/omit-whole-object-limit	{"p": {"storeRef": 5}, "c": true}	1.29.0	helm_class=pass k8s=valid
+omit-whole-object-limit.none-left	charts/omit-whole-object-limit	{"p": {"storeRef": null}}	1.29.0	helm_class=pass k8s=invalid
+omit-whole-object-limit-by-capability.defaults	charts/omit-whole-object-limit-by-capability	{}	1.29.0	helm_class=pass k8s=valid
+omit-whole-object-limit-by-capability.one-given	charts/omit-whole-object-limit-by-capability	{"p": {"generatorRef": null}}	1.29.0	helm_class=pass k8s=valid
+omit-whole-object-limit-by-capability.dropped-bad	charts/omit-whole-object-limit-by-capability	{"p": {"generatorRef": 5}}	1.29.0	helm_class=pass k8s=valid
+omit-whole-object-limit-by-capability.unknown-field	charts/omit-whole-object-limit-by-capability	{"p": {"zz": 1}}	1.29.0	helm_class=pass k8s=invalid
+omit-whole-object-choice.defaults	charts/omit-whole-object-choice	{}	1.29.0	helm_class=pass k8s=valid
+omit-whole-object-choice.one-given	charts/omit-whole-object-choice	{"spec": {"identityRefs": null}}	1.29.0	helm_class=pass k8s=valid
+omit-whole-object-choice.dropped-bad	charts/omit-whole-object-choice	{"spec": {"identityRefs": 5}}	1.29.0	helm_class=pass k8s=valid
+default-of-merged-labels.defaults	charts/default-of-merged-labels	{}	1.29.0	helm_class=pass k8s=valid
+default-of-merged-labels.replicas-bad	charts/default-of-merged-labels	{"replicas": "x"}	1.29.0	helm_class=pass k8s=invalid
+default-of-merged-labels.tty-bad	charts/default-of-merged-labels	{"tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+default-of-merged-labels.host-bad	charts/default-of-merged-labels	{"hostNetwork": "x"}	1.29.0	helm_class=pass k8s=invalid
+default-of-merged-labels.labels	charts/default-of-merged-labels	{"podLabels": {"app": "a"}, "commonLabels": {"team": "b"}}	1.29.0	helm_class=pass k8s=valid
+default-of-merged-labels.templated	charts/default-of-merged-labels	{"podLabels": {"app": "{{ .Release.Name }}"}}	1.29.0	helm_class=pass k8s=valid
+default-of-merged-labels.both-tty-bad	charts/default-of-merged-labels	{"podLabels": {"app": "a"}, "commonLabels": {"team": "b"}, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid
+default-of-merged-labels.app-number	charts/default-of-merged-labels	{"podLabels": {"app": 5}}	1.29.0	helm_class=pass k8s=invalid
+default-of-merged-labels.other-number	charts/default-of-merged-labels	{"podLabels": {"zz": 5}}	1.29.0	helm_class=pass k8s=valid
+default-of-merged-labels.common-number	charts/default-of-merged-labels	{"commonLabels": {"app": 5}}	1.29.0	helm_class=pass k8s=invalid
+default-of-merged-labels.pod-labels-win	charts/default-of-merged-labels	{"podLabels": {"app": "a"}, "commonLabels": {"app": 5}}	1.29.0	helm_class=pass k8s=valid
+default-of-merged-labels.list	charts/default-of-merged-labels	{"podLabels": ["a"]}	1.29.0	helm_class=pass k8s=valid
+default-of-merged-labels.null	charts/default-of-merged-labels	{"podLabels": null, "commonLabels": null}	1.29.0	helm_class=pass k8s=valid
+default-of-merged-labels.null-tty-bad	charts/default-of-merged-labels	{"podLabels": null, "commonLabels": null, "tty": "x"}	1.29.0	helm_class=pass k8s=invalid

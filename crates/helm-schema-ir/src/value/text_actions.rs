@@ -2173,8 +2173,22 @@ impl<'a> Query<'a> {
         if !encodable || pretty {
             opener = self.only_false(&opener);
         }
+        // `toYaml` returns an empty text only where its encoding fails, which a contained value's
+        // never does; every other value, nil and empty collections included, has a spelling.
+        let empty = if pretty {
+            TruthCondition::Unknown
+        } else {
+            let contained = self.contents_with_mode(
+                value,
+                ContentsMode::Contained,
+                depth + 1,
+                &mut BTreeSet::new(),
+            );
+            self.only_false(&contained)
+        };
         TextShape {
             opener,
+            empty,
             ..TextShape::unknown()
         }
     }

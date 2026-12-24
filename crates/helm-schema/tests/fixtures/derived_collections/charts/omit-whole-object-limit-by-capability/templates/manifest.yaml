@@ -1,0 +1,12 @@
+{{- $p := .Values.p }}
+{{- if .Capabilities.APIVersions.Has "security.openshift.io/v1" }}{{- $p = omit $p "storeRef" }}{{- else }}{{- $p = omit $p "generatorRef" }}{{- end }}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: x
+spec:
+  data:
+    - secretKey: k
+      remoteRef:
+        key: k
+      sourceRef: {{- toYaml $p | nindent 8 }}

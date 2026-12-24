@@ -1,0 +1,7 @@
+{{- $p := .Values.spec }}
+{{- if .Capabilities.APIVersions.Has "security.openshift.io/v1" }}{{- $p = omit $p "identities" }}{{- else }}{{- $p = omit $p "identityRefs" }}{{- end }}
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata:
+  name: x
+spec: {{- toYaml $p | nindent 2 }}

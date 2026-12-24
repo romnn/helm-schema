@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: c
+      image: nginx
+      resources: {{- toYaml (mergeOverwrite (dict "limits" .Values.limits) (dict "limits" .Values.override)) | nindent 8 }}

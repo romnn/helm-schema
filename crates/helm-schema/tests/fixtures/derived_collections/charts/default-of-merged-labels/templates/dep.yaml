@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: x
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      a: b
+  template:
+    metadata:
+      labels:
+        a: b
+    spec:
+      {{- $labels := include "merged" (dict "values" (list .Values.podLabels .Values.commonLabels) "context" .) }}
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: x
+              labelSelector:
+                matchLabels: {{- include "selector" (dict "labels" $labels "context" .) | nindent 18 }}
+      containers:
+        - name: c
+          image: nginx
+          tty: {{ .Values.tty }}
+      hostNetwork: {{ .Values.hostNetwork }}

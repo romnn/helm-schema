@@ -1,0 +1,24 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: x
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      a: b
+  template:
+    metadata:
+      labels:
+        a: b
+    spec:
+      containers:
+        - name: c
+          image: nginx
+          {{- $x := .Values.sc }}
+          {{- if .Values.c }}{{- $x = omit $x "runAsUser" "fsGroup" }}{{- end }}
+          {{- if .Values.d }}{{- $x = omit $x "seLinuxOptions" }}{{- end }}
+          {{- if $x.privileged }}{{- $x = omit $x "capabilities" }}{{- end }}
+          securityContext: {{- omit $x "enabled" | toYaml | nindent 12 }}
+          tty: {{ .Values.tty }}
+      hostNetwork: {{ .Values.hostNetwork }}

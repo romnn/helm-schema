@@ -1911,7 +1911,7 @@ impl State {
     ) -> Value {
         let path = self.heap.arena.input_paths.borrow().get(id).cloned();
         let (field, unknown) = self.read_field(Some(id), path.as_ref(), key);
-        let field = self.layered_field(id, key).unwrap_or(field);
+        let field = self.layered_field(id, key, enclosing).unwrap_or(field);
         let field = self.consumed_field(&field);
         let unknown = if field_needs_unknown(&field) {
             self.unknown_map_child(value, path.as_ref(), key, unknown)
@@ -1985,7 +1985,7 @@ impl State {
                 let (field, unknown) = self.read_field(id.as_ref(), Some(path), key);
                 let field = id
                     .as_ref()
-                    .and_then(|id| self.layered_field(id, key))
+                    .and_then(|id| self.layered_field(id, key, enclosing))
                     .unwrap_or(field);
                 let field = self.consumed_field(&field);
                 self.consumed_under(&field_value(field, &unknown, &Value::nil()), enclosing)

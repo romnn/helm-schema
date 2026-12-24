@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: x
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      a: b
+  template:
+    metadata:
+      labels:
+        a: b
+    spec:
+      containers:
+        - name: c
+          image: nginx
+          {{- $m := dict "limits" (dict) }}
+          {{- $x := $m }}
+          {{- if .Values.c }}{{- $x = omit $x "zz" }}{{- end }}
+          {{- $_ := mergeOverwrite $x (dict "limits" (dict "cpu" (dict "z" .Values.a))) }}
+          {{- $_ := set $x.limits "cpu" .Values.b }}
+          resources: {{- toYaml $m | nindent 12 }}
+          tty: {{ .Values.tty }}
+      hostNetwork: {{ .Values.hostNetwork }}

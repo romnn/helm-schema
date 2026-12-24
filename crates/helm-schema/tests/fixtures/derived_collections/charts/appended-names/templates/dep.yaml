@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: x
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      a: b
+  template:
+    metadata:
+      labels:
+        a: b
+    spec:
+      {{- include "secrets" (dict "global" .Values.global "images" (list .Values.i .Values.j)) | nindent 6 }}
+      containers:
+        - name: c
+          image: nginx
+          tty: {{ .Values.tty }}
+      hostNetwork: {{ .Values.hostNetwork }}

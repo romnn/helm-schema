@@ -15,6 +15,8 @@ use ahash::AHashMap;
 use helm_schema_core::{Guard, Predicate, ValuesPath};
 
 use super::merged::Bounds;
+use super::operations::MapFields;
+use super::work::WorkBudget;
 use super::{
     Coverage, Datum, Field, FrozenTest, FrozenValue, Leaf, MapType, Multiplicity, ObjectData,
     ObjectId, ObjectVersion, Remainder, State, TypeCoverage, UnknownValue, Value, ValueNode,
@@ -75,6 +77,10 @@ impl Default for NestedMergeWork {
         }
     }
 }
+
+/// Work one lookup at a symbolic key may take over the map's keys and the key's alternatives; past
+/// it the whole lookup reads unknown (ADR 0072 §10).
+const MAX_KEY_CHOICES: usize = 128;
 
 /// Layers one object keeps; past it the object's unwritten keys widen to unknown (ADR 0072 §10).
 const MAX_LAYERS: usize = 64;
@@ -325,6 +331,17 @@ enum MemberVisit {
     },
 }
 
+/// How a merge reads a source slot. `mergeOverwrite` writes every member its source holds, nil
+/// included, so whether the slot exists is read apart from the value stored in it: a stored value
+/// may itself read an absent input. `merge` skips a nil and a missing member alike.
+fn merge_source_slot(key: Option<&str>, overwrite: bool) -> InputSlot {
+    if overwrite && key.is_some() {
+        InputSlot::PreservePresence
+    } else {
+        InputSlot::SymbolicValue
+    }
+}
+
 struct MemberRead<'key> {
     key: Option<&'key str>,
     work: super::work::WorkBudget,
@@ -374,7 +391,14 @@ impl<'key> MemberRead<'key> {
 
 impl State {
     /// The field `key` of `object` when its remainder is layered and the key is unwritten.
-    pub(super) fn layered_field(&mut self, object: &ObjectId, key: &str) -> Option<Field> {
+    ///
+    /// `enclosing` are the choices the reader sits under, which leave some layers out.
+    pub(super) fn layered_field(
+        &mut self,
+        object: &ObjectId,
+        key: &str,
+        enclosing: &[(Rc<FrozenTest>, bool)],
+    ) -> Option<Field> {
         let storage = self.heap.version.object(object)?;
         let ObjectData::Map {
             fields,
@@ -387,7 +411,22 @@ impl State {
             return None;
         }
         let path = self.heap.version.input_paths.get(object).cloned();
-        let field = self.resolve_layers(object, path.as_ref(), layers, key);
+        let mut query = MemberRead::new(Some(key));
+        query.active = (!enclosing.is_empty()).then(|| {
+            let arena = &self.heap.arena;
+            enclosing.iter().fold(
+                arena.path_guard(&self.active),
+                |active, (decision, taken)| {
+                    let edge = super::DecisionEdge {
+                        test: Rc::clone(decision),
+                        taken: *taken,
+                    };
+                    arena.conjoin_edge(&active, &edge)
+                },
+            )
+        });
+        let heap = Rc::clone(&self.heap.version);
+        let field = self.resolve_layers_at(object, &heap, path.as_ref(), layers, &mut query, 0);
         let arena = &self.heap.arena;
         Some(match field {
             Field::Select { decision, yes, no } => {
@@ -562,7 +601,10 @@ impl State {
                 if skipped {
                     continue;
                 }
+                let slot = query.slot;
+                query.slot = merge_source_slot(query.key, *overwrite);
                 let member = self.member_of(&source.heap, &source.value, query, depth + 1);
+                query.slot = slot;
                 if matches!(member, Field::Absent) {
                     continue;
                 }
@@ -589,6 +631,13 @@ impl State {
             &mut MemberRead::new(Some(key)),
             0,
         )
+    }
+
+    /// The slot `key` of a merge source, frozen at the merge.
+    fn merge_source_member(&mut self, source: &FrozenValue, key: &str, overwrite: bool) -> Field {
+        let mut query = MemberRead::new(Some(key));
+        query.slot = merge_source_slot(query.key, overwrite);
+        self.member_of(&source.heap, &source.value, &mut query, 0)
     }
 
     fn copied_slot(
@@ -643,6 +692,12 @@ impl State {
         match query.slot {
             InputSlot::SymbolicValue => Field::Present(Value::input(child)),
             InputSlot::PreservePresence => {
+                let active = query
+                    .active
+                    .get_or_insert_with(|| self.heap.arena.path_guard(&self.active));
+                if self.input_is_missing(path, active) {
+                    return Field::Absent;
+                }
                 let present = self.input_decision(Guard::HasKey {
                     path: path.clone(),
                     key: key.to_owned(),
@@ -655,6 +710,30 @@ impl State {
                 Field::select(present, Field::Present(member), Field::Absent)
             }
         }
+    }
+
+    /// Whether the input at `path` lies below a key that is missing wherever `active` holds. The
+    /// guard solver keeps the presence of a key and of its parent apart, so each ancestor is asked.
+    fn input_is_missing(&self, path: &ValuesPath, active: &super::guard::RuntimeGuard) -> bool {
+        let mut slot = path.clone();
+        while let Some(parent) = slot.parent() {
+            let key = slot
+                .segments()
+                .next_back()
+                .and_then(helm_schema_core::Segment::literal)
+                .map(str::to_owned);
+            if let Some(key) = key {
+                let present = self.input_decision(Guard::HasKey {
+                    path: parent.clone(),
+                    key,
+                });
+                if active.implies_test(&present) == Some(false) {
+                    return true;
+                }
+            }
+            slot = parent;
+        }
+        false
     }
 
     fn member_of(
@@ -992,7 +1071,7 @@ impl State {
                 Field::Unknown | Field::Select { .. } => Field::Unknown,
                 Field::Present(src_val) => {
                     let skipped = if overwrite {
-                        self.absent_test(src_val)
+                        self.absent_test(src_val, false)
                     } else {
                         self.nil_test(src_val)
                     };
@@ -1045,7 +1124,7 @@ impl State {
         });
         let Some(value) = destination_value else {
             return if overwrite {
-                Field::select(self.absent_test(source), kept, assigned)
+                Field::select(self.absent_test(source, payload), kept, assigned)
             } else {
                 Field::select(self.nil_test(source), kept, assigned)
             };
@@ -1062,7 +1141,7 @@ impl State {
         );
         if destination_is_nil_map {
             let skipped = if overwrite {
-                self.absent_test(source)
+                self.absent_test(source, payload)
             } else {
                 self.nil_test(source)
             };
@@ -1111,7 +1190,7 @@ impl State {
             nonmap_replacement,
         );
         let skipped = if overwrite {
-            self.absent_test(source)
+            self.absent_test(source, payload)
         } else {
             self.nil_test(source)
         };
@@ -1132,7 +1211,7 @@ impl State {
             )
         };
         Field::select(
-            self.absent_test(source),
+            self.absent_test(source, payload),
             Field::Unknown,
             Field::select(self.map_test(source), map, Field::Present(assigned)),
         )
@@ -1289,10 +1368,10 @@ impl State {
         }
     }
 
-    /// Whether a source member is absent: its key is not in the source map. A present null is a
-    /// member mergo writes, so a literal key tests key presence; a member wildcard keeps the
+    /// Whether a source member is absent: its key is not in the source map. A literal key reads
+    /// its slot's presence with the member ([`merge_source_slot`]); a member wildcard keeps the
     /// absence atom, which the merged member table reads as the absent class.
-    fn absent_test(&self, value: &Value) -> Rc<FrozenTest> {
+    fn absent_test(&self, value: &Value, wildcard: bool) -> Rc<FrozenTest> {
         let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
             return self.unknown_test();
         };
@@ -1311,28 +1390,16 @@ impl State {
                 {
                     return self.constant_test(false);
                 }
-                origin.identity.as_ref().map_or_else(
-                    || self.unknown_test(),
-                    |path| {
-                        let key = path
-                            .segments()
-                            .next_back()
-                            .and_then(helm_schema_core::Segment::literal);
-                        let absent = match (path.parent(), key) {
-                            (Some(parent), Some(key)) => Predicate::from(Guard::HasKey {
-                                path: parent,
-                                key: key.to_owned(),
-                            })
-                            .negated(),
-                            (None, _) | (_, None) => {
-                                Predicate::from(Guard::Absent { path: path.clone() })
-                            }
-                        };
+                match &origin.identity {
+                    None => self.unknown_test(),
+                    Some(_) if !wildcard => self.constant_test(false),
+                    Some(path) => {
+                        let absent = Predicate::from(Guard::Absent { path: path.clone() });
                         self.heap
                             .arena
                             .decision(absent.clone(), absent.negated(), Coverage::Exact)
-                    },
-                )
+                    }
+                }
             }
             Datum::Text(_)
             | Datum::Scalar {
@@ -1632,7 +1699,7 @@ impl State {
         for key in &explicit {
             let destination =
                 self.merge_destination_field(target, path.as_ref(), fields, remainder, key);
-            let member = self.member_at(&frozen, key);
+            let member = self.merge_source_member(&frozen, key, overwrite);
             if matches!(member, Field::Absent) {
                 continue;
             }
@@ -4236,6 +4303,310 @@ fn nearest_allocated_ancestor(
     (None, Vec::new())
 }
 
+impl State {
+    /// A map as the one source its unwritten keys read and the members written over it.
+    ///
+    /// A choice between maps is one map whose members carry the choice, and whose other keys read
+    /// the choice between their sources. `None` when a write separates those sources, or the
+    /// budget runs out.
+    pub(super) fn map_view(&mut self, value: &Value, budget: &mut WorkBudget) -> Option<MapFields> {
+        if !budget.charge(1) {
+            return None;
+        }
+        if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+            let implied = self
+                .heap
+                .arena
+                .path_guard(&self.active)
+                .implies_test(decision);
+            if let Some(taken) = implied {
+                return self.map_view(if taken { yes } else { no }, budget);
+            }
+            let yes = self.map_view(yes, budget)?;
+            let no = self.map_view(no, budget)?;
+            return self.join_map_views(decision, &yes, &no, budget);
+        }
+        let mut view = super::operations::map_fields(value, self).unwrap_or_else(|| MapFields {
+            fields: BTreeMap::new(),
+            remainder: if value.constant() == Some(&helm_schema_core::GuardValue::Null) {
+                Remainder::Closed
+            } else {
+                Remainder::Open
+            },
+        });
+        let reads_one_source = match &view.remainder {
+            Remainder::Closed => true,
+            Remainder::Layered(layers) => layers.shallow_source().is_some(),
+            Remainder::Open
+            | Remainder::Input
+            | Remainder::Decoded {
+                decoder: _,
+                source: _,
+            }
+            | Remainder::Unknown { inputs: _ } => false,
+        };
+        if !reads_one_source {
+            view.remainder = shallow_map_remainder(self.heap.freeze(value));
+        }
+        Some(view)
+    }
+
+    /// A lookup at a key known only as a value: over the keys the map can hold, the choice of the
+    /// one equal to it, each answered by `read`; any other key reads as a missing one. The loss
+    /// tells a map that may hold a key it does not name from a lookup that ran out of work.
+    pub(super) fn at_symbolic_key(
+        &mut self,
+        map: &Value,
+        key: &Value,
+        read: impl Fn(&mut Self, &str) -> Value,
+    ) -> Result<Value, &'static crate::losses::Lost> {
+        let mut budget = WorkBudget::new(MAX_KEY_CHOICES);
+        self.member_at_symbolic_key(map, key, read, &mut budget)
+            .ok_or_else(|| {
+                if budget.is_exhausted() {
+                    lost!(ComputedKey, Alternatives)
+                } else {
+                    lost!(ComputedKey)
+                }
+            })
+    }
+
+    fn member_at_symbolic_key(
+        &mut self,
+        map: &Value,
+        key: &Value,
+        read: impl Fn(&mut Self, &str) -> Value,
+        budget: &mut WorkBudget,
+    ) -> Option<Value> {
+        let MapFields { fields, remainder } = self.map_view(map, budget)?;
+        if remainder != Remainder::Closed {
+            return None;
+        }
+        let mut missing = String::from("\0");
+        while fields.contains_key(&missing) {
+            missing.push('\0');
+        }
+        let missing = read(self, &missing);
+        let mut members = Vec::with_capacity(fields.len());
+        for name in fields.into_keys().rev() {
+            if !budget.charge(1) {
+                return None;
+            }
+            let member = read(self, &name);
+            members.push((name, member));
+        }
+        self.member_equal_to(key, &members, &missing, budget)
+    }
+
+    fn member_equal_to(
+        &mut self,
+        key: &Value,
+        members: &[(String, Value)],
+        missing: &Value,
+        budget: &mut WorkBudget,
+    ) -> Option<Value> {
+        if let ValueNode::Select { decision, yes, no } = key.node.as_ref() {
+            let yes = self.member_equal_to(yes, members, missing, budget)?;
+            let no = self.member_equal_to(no, members, missing, budget)?;
+            return Some(Value::select(Rc::clone(decision), yes, no));
+        }
+        let mut result = missing.clone();
+        for (name, member) in members {
+            if !budget.charge(1) {
+                return None;
+            }
+            let equal = super::invoke::string_equality(self, key, name);
+            result = Value::select(self.test(&equal), member.clone(), result);
+        }
+        Some(result)
+    }
+
+    fn join_map_views(
+        &mut self,
+        decision: &Rc<FrozenTest>,
+        yes: &MapFields,
+        no: &MapFields,
+        budget: &mut WorkBudget,
+    ) -> Option<MapFields> {
+        let remainder = self.join_sources(decision, &yes.remainder, &no.remainder, budget)?;
+        let keys: BTreeSet<String> = yes.fields.keys().chain(no.fields.keys()).cloned().collect();
+        let mut fields = BTreeMap::new();
+        for key in keys {
+            if !budget.charge(1) {
+                return None;
+            }
+            let [yes, no] = [yes, no].map(|view| self.view_member(view, &key));
+            fields.insert(
+                key,
+                bounded_member(Field::select(Rc::clone(decision), yes, no)),
+            );
+        }
+        Some(MapFields { fields, remainder })
+    }
+
+    /// What the unwritten keys of a choice between two map views read: the source both copy, or
+    /// one copy of the choice between their sources. `None` when no single read holds both.
+    fn join_sources(
+        &self,
+        decision: &Rc<FrozenTest>,
+        yes: &Remainder,
+        no: &Remainder,
+        budget: &mut WorkBudget,
+    ) -> Option<Remainder> {
+        if let (Remainder::Closed, Remainder::Closed) = (yes, no) {
+            return Some(Remainder::Closed);
+        }
+        let left = self.view_source(yes)?;
+        let right = self.view_source(no)?;
+        if self.same_slots(&left, &right, budget) {
+            return Some(yes.clone());
+        }
+        let heap = if self.same_slots(
+            &left,
+            &FrozenValue::at(Rc::clone(&right.heap), left.value.clone()),
+            budget,
+        ) {
+            right.heap
+        } else if self.same_slots(
+            &right,
+            &FrozenValue::at(Rc::clone(&left.heap), right.value.clone()),
+            budget,
+        ) {
+            left.heap
+        } else {
+            return None;
+        };
+        let source = Value::select(Rc::clone(decision), left.value, right.value);
+        Some(shallow_map_remainder(FrozenValue::at(heap, source)))
+    }
+
+    /// The value the unwritten keys of a map view copy: no map where the view names every key.
+    fn view_source(&self, remainder: &Remainder) -> Option<FrozenValue> {
+        match remainder {
+            Remainder::Closed => Some(self.heap.freeze(&Value::leaf(Datum::Map {
+                view: super::MapType::Interface,
+                target: None,
+            }))),
+            Remainder::Layered(layers) => layers.shallow_source().cloned(),
+            Remainder::Open
+            | Remainder::Input
+            | Remainder::Decoded {
+                decoder: _,
+                source: _,
+            }
+            | Remainder::Unknown { inputs: _ } => None,
+        }
+    }
+
+    /// The member `view` holds at `key`: the one written, or the slot its source had.
+    fn view_member(&mut self, view: &MapFields, key: &str) -> Field {
+        let MapFields { fields, remainder } = view;
+        if let Some(field) = fields.get(key) {
+            return field.clone();
+        }
+        match remainder {
+            Remainder::Closed => Field::Absent,
+            Remainder::Layered(layers) => {
+                layers.shallow_source().map_or(Field::Unknown, |source| {
+                    let mut query = MemberRead::new(Some(key));
+                    query.slot = InputSlot::PreservePresence;
+                    self.member_of(&source.heap, &source.value, &mut query, 0)
+                })
+            }
+            Remainder::Open
+            | Remainder::Input
+            | Remainder::Decoded {
+                decoder: _,
+                source: _,
+            }
+            | Remainder::Unknown { inputs: _ } => Field::Unknown,
+        }
+    }
+
+    /// Whether two shallow copies read the same slots: they copy one value, and no write changed
+    /// that value's own storage between the two reads.
+    fn same_slots(&self, left: &FrozenValue, right: &FrozenValue, budget: &mut WorkBudget) -> bool {
+        if super::heap_equality::values(&left.value, &right.value, budget) != Some(true) {
+            return false;
+        }
+        if Rc::ptr_eq(&left.heap, &right.heap) {
+            return true;
+        }
+        if left.heap.unknown_writes != right.heap.unknown_writes {
+            return false;
+        }
+        let mut pending = vec![&left.value];
+        while let Some(value) = pending.pop() {
+            if !budget.charge(1) {
+                return false;
+            }
+            match value.node.as_ref() {
+                ValueNode::Select {
+                    decision: _,
+                    yes,
+                    no,
+                } => pending.extend([yes, no]),
+                ValueNode::Leaf(Leaf { datum, origin }) => {
+                    let same = match datum {
+                        Datum::Map {
+                            view: _,
+                            target: Some(id),
+                        } => same_storage(&left.heap, &right.heap, id),
+                        Datum::Unknown(_) => origin
+                            .identity
+                            .as_ref()
+                            .is_some_and(|path| self.same_input_slots(left, right, path)),
+                        Datum::Map {
+                            view: _,
+                            target: None,
+                        }
+                        | Datum::Text(_)
+                        | Datum::Scalar {
+                            go_type: _,
+                            content: _,
+                        } => true,
+                        Datum::Sequence(_)
+                        | Datum::Strings(_)
+                        | Datum::Slot {
+                            backing: _,
+                            index: _,
+                        } => false,
+                    };
+                    if !same {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    }
+
+    /// Whether the input map at `path` holds the same members at both reads: neither the map nor
+    /// an ancestor whose writes it would inherit changed.
+    fn same_input_slots(&self, left: &FrozenValue, right: &FrozenValue, path: &ValuesPath) -> bool {
+        let inputs = self.heap.arena.input_objects.borrow();
+        let mut current = Some(path.clone());
+        while let Some(path) = current {
+            if let Some(backing) = inputs.get(&path)
+                && !same_storage(&left.heap, &right.heap, &backing.object)
+            {
+                return false;
+            }
+            current = path.parent();
+        }
+        true
+    }
+}
+
+/// Whether no write changed `id` between the two heap versions.
+fn same_storage(left: &super::HeapVersion, right: &super::HeapVersion, id: &ObjectId) -> bool {
+    match (left.object(id), right.object(id)) {
+        (Some(left), Some(right)) => Rc::ptr_eq(&left, &right) || left.revision == right.revision,
+        (None, None) => true,
+        (Some(_), None) | (None, Some(_)) => false,
+    }
+}
+
 fn layers_depend_on_key(layers: &Layers) -> bool {
     !layers.merges.is_empty()
         || match &layers.base {
@@ -4767,11 +5138,11 @@ impl State {
                         target: Some(id),
                     },
                 origin: _,
-            }) => self.layered_field(&id.clone(), key),
+            }) => self.layered_field(&id.clone(), key, &[]),
             ValueNode::Leaf(Leaf { datum: _, origin }) => {
                 let path = origin.identity.clone()?;
                 let id = self.layered_input(&path)?;
-                self.layered_field(&id, key)
+                self.layered_field(&id, key, &[])
             }
             ValueNode::Select {
                 decision: _,

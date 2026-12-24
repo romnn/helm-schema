@@ -578,6 +578,9 @@ pub(crate) struct RelationshipQuery<'a, 'inputs> {
     members: BTreeMap<MemberKey, (MemberPresence, usize)>,
 }
 
+/// Steps a search for the inputs of one map may take before the map counts as reading some.
+const MAX_CONSTANT_MAP_WORK: usize = 256;
+
 impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
     pub(super) fn new(
         inputs: &'inputs BTreeMap<ValuesPath, InputBacking>,
@@ -1182,48 +1185,57 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             budgets,
             common_depth + 1,
         );
-        for Relationship {
+        for left in &yes_common {
+            for right in &no_common {
+                known.extend(self.shared_relationship(left, right, &remainder));
+            }
+        }
+    }
+
+    /// The relationship both alternatives of a choice have while neither is known to be taken.
+    /// Members only one of them omits may be missing, so neither one's demand on them is shared.
+    fn shared_relationship(
+        &self,
+        left: &Relationship<'a>,
+        right: &Relationship<'a>,
+        remainder: &Predicate,
+    ) -> Option<Relationship<'a>> {
+        let Relationship {
             condition: left_condition,
             source,
             output_path,
             omitted_members,
             capture,
             preimage,
-        } in &yes_common
+        } = left;
+        let Relationship {
+            condition: right_condition,
+            source: right_source,
+            output_path: right_output_path,
+            omitted_members: right_omitted_members,
+            capture: right_capture,
+            preimage: right_preimage,
+        } = right;
+        if source != right_source
+            || output_path != right_output_path
+            || preimage != right_preimage
+            || !same_capture(*capture, *right_capture)
         {
-            for Relationship {
-                condition: right_condition,
-                source: right_source,
-                output_path: right_output_path,
-                omitted_members: right_omitted_members,
-                capture: right_capture,
-                preimage: right_preimage,
-            } in &no_common
-            {
-                if source == right_source
-                    && output_path == right_output_path
-                    && omitted_members == right_omitted_members
-                    && preimage == right_preimage
-                    && same_capture(*capture, *right_capture)
-                {
-                    let shared = self.predicates.normalize(Predicate::all(vec![
-                        remainder.clone(),
-                        left_condition.clone(),
-                        right_condition.clone(),
-                    ]));
-                    if shared != Predicate::False {
-                        known.push(Relationship {
-                            condition: shared,
-                            source: source.clone(),
-                            output_path: output_path.clone(),
-                            omitted_members: omitted_members.clone(),
-                            capture: *capture,
-                            preimage: preimage.clone(),
-                        });
-                    }
-                }
-            }
+            return None;
         }
+        let condition = self.predicates.normalize(Predicate::all(vec![
+            remainder.clone(),
+            left_condition.clone(),
+            right_condition.clone(),
+        ]));
+        (condition != Predicate::False).then(|| Relationship {
+            condition,
+            source: source.clone(),
+            output_path: output_path.clone(),
+            omitted_members: omitted_members | right_omitted_members,
+            capture: *capture,
+            preimage: preimage.clone(),
+        })
     }
 
     fn node(
@@ -1303,6 +1315,24 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     |query| query.node(yes, heap, members, depth + 1),
                     |query| query.node(no, heap, members, depth + 1),
                 )
+            }
+            // A map no input reaches, such as a table of presets, relates to none. An inventory
+            // that runs out names the root, so a map too large to search takes the long way.
+            ValueNode::Leaf(Leaf {
+                datum:
+                    Datum::Map {
+                        view: _,
+                        target: Some(_),
+                    },
+                origin: _,
+            }) if FrozenValue::at(Rc::clone(heap), value.clone())
+                .collect_inputs_with_budget(
+                    true,
+                    &mut super::work::WorkBudget::new(MAX_CONSTANT_MAP_WORK),
+                )
+                .is_empty() =>
+            {
+                Relationships::none()
             }
             ValueNode::Leaf(Leaf { datum, origin }) => {
                 self.leaf(datum, origin, heap, members, depth)
@@ -2365,50 +2395,13 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             unknown: remainder,
             lost: Vec::new(),
         };
-        for Relationship {
-            condition: left_condition,
-            source,
-            output_path,
-            omitted_members,
-            capture,
-            preimage,
-        } in &yes.known
-        {
-            for Relationship {
-                condition: right_condition,
-                source: right_source,
-                output_path: right_output_path,
-                omitted_members: right_omitted_members,
-                capture: right_capture,
-                preimage: right_preimage,
-            } in &no.known
-            {
-                if !self.charge(1 + preimage.len() + right_preimage.len()) {
+        for left in &yes.known {
+            for right in &no.known {
+                if !self.charge(1 + left.preimage.len() + right.preimage.len()) {
                     return view;
                 }
-                if source == right_source
-                    && output_path == right_output_path
-                    && omitted_members == right_omitted_members
-                    && preimage == right_preimage
-                    && same_capture(*capture, *right_capture)
-                {
-                    let condition = self.predicates.normalize(Predicate::all(vec![
-                        view.unknown.clone(),
-                        left_condition.clone(),
-                        right_condition.clone(),
-                    ]));
-                    if condition != Predicate::False {
-                        view.known.push(Relationship {
-                            condition,
-                            source: source.clone(),
-                            output_path: output_path.clone(),
-                            omitted_members: omitted_members.clone(),
-                            capture: *capture,
-                            preimage: preimage.clone(),
-                        });
-                    }
-                    break;
-                }
+                view.known
+                    .extend(self.shared_relationship(left, right, &view.unknown));
             }
         }
         view

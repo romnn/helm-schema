@@ -1,0 +1,292 @@
+# cell_matrix v1
+# helm: v4.2.3 sha256=e8fe1a6caf4091026ad776eb2fe059a2d7a82fc69c22bd08cbcb3689d93e5c0d
+# helmsweep: build 491be9cc6ec572c6fa99f3a329b2d2f0e8c710e027f508547734c355fbd95f9a
+# bundle: kubernetes=af56b70fb41ba4af2dee50e64faea36922e9ee2235401ea81fd8bc0f9be3d661 crds=66b0bcb14b0c51eb5fe443b727c39956bb10aa7c10e5e69603bb6acd7f0cba5a validate=v1.29.0-standalone-strict
+# generation: <chart> --no-config --k8s-version v1.29.0-standalone-strict --strict-k8s-version --offline --k8s-schema-cache-dir <bundle>/kubernetes-json-schema-cache --crd-catalog-cache-dir <bundle>/crds-catalog-cache --profile full --exclude-tests --output <out>
+# versions: helm renders each cell at its kube_version; every schema is generated at v1.29.0-standalone-strict; k8s validates against v1.29.0-standalone-strict (a verdict for a cell at another minor is marked @1.29)
+# bin base: commit=f1d96ee51cb087b8d915279c6eee74a02cefdb07 sha256=0a55a306eb9d5a319cd688d6db09d98fd26c963b437fd8a973113a4ad8aadafd
+cell_id	prep_sha256	values_src	base	helm_rc	helm_class	helm_abort	k8s	expect_ok
+appended-names.all-tty-bad	c44267b332f79cfc334886a3906594b3489f429a40b705456164e6514cb17056	helm	accept	0	pass	-	invalid	yes
+appended-names.defaults	c44267b332f79cfc334886a3906594b3489f429a40b705456164e6514cb17056	helm	accept	0	pass	-	valid	yes
+appended-names.host-bad	c44267b332f79cfc334886a3906594b3489f429a40b705456164e6514cb17056	helm	accept	0	pass	-	invalid	yes
+appended-names.name-missing	c44267b332f79cfc334886a3906594b3489f429a40b705456164e6514cb17056	helm	accept	0	pass	-	valid	yes
+appended-names.name-number	c44267b332f79cfc334886a3906594b3489f429a40b705456164e6514cb17056	helm	accept	0	pass	-	invalid	yes
+appended-names.named	c44267b332f79cfc334886a3906594b3489f429a40b705456164e6514cb17056	helm	accept	0	pass	-	valid	yes
+appended-names.one	c44267b332f79cfc334886a3906594b3489f429a40b705456164e6514cb17056	helm	accept	0	pass	-	valid	yes
+appended-names.one-tty-bad	c44267b332f79cfc334886a3906594b3489f429a40b705456164e6514cb17056	helm	accept	0	pass	-	invalid	yes
+appended-names.replicas-bad	c44267b332f79cfc334886a3906594b3489f429a40b705456164e6514cb17056	helm	reject	0	pass	-	invalid	yes
+appended-names.tty-bad	c44267b332f79cfc334886a3906594b3489f429a40b705456164e6514cb17056	helm	accept	0	pass	-	invalid	yes
+default-of-merged-labels.app-number	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	accept	0	pass	-	invalid	yes
+default-of-merged-labels.both-tty-bad	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	accept	0	pass	-	invalid	yes
+default-of-merged-labels.common-number	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	accept	0	pass	-	invalid	yes
+default-of-merged-labels.defaults	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	accept	0	pass	-	valid	yes
+default-of-merged-labels.host-bad	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	accept	0	pass	-	invalid	yes
+default-of-merged-labels.labels	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	accept	0	pass	-	valid	yes
+default-of-merged-labels.list	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	accept	0	pass	-	valid	yes
+default-of-merged-labels.null	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	accept	0	pass	-	valid	yes
+default-of-merged-labels.null-tty-bad	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	accept	0	pass	-	invalid	yes
+default-of-merged-labels.other-number	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	accept	0	pass	-	valid	yes
+default-of-merged-labels.pod-labels-win	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	accept	0	pass	-	valid	yes
+default-of-merged-labels.replicas-bad	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	reject	0	pass	-	invalid	yes
+default-of-merged-labels.templated	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	accept	0	pass	-	valid	yes
+default-of-merged-labels.tty-bad	e8d21cf9a464e4f80761001e59ccd267117306586dd48c6397ad42a750e5b3a4	helm	accept	0	pass	-	invalid	yes
+get-symbolic.defaults	c1b267b32d646455118c6bc919847f22b0397c87a88c139f5d0d300e40ed0024	helm	accept	0	pass	-	valid	yes
+get-symbolic.host-bad	c1b267b32d646455118c6bc919847f22b0397c87a88c139f5d0d300e40ed0024	helm	accept	0	pass	-	invalid	yes
+get-symbolic.int-key	c1b267b32d646455118c6bc919847f22b0397c87a88c139f5d0d300e40ed0024	helm	reject	1	reject	Error: get-symbolic/templates/dep.yaml:18:66	-	yes
+get-symbolic.missing-is-empty	c1b267b32d646455118c6bc919847f22b0397c87a88c139f5d0d300e40ed0024	helm	accept	0	pass	-	valid	yes
+get-symbolic.missing-tty-bad	c1b267b32d646455118c6bc919847f22b0397c87a88c139f5d0d300e40ed0024	helm	accept	0	pass	-	invalid	yes
+get-symbolic.other	c1b267b32d646455118c6bc919847f22b0397c87a88c139f5d0d300e40ed0024	helm	accept	0	pass	-	valid	yes
+get-symbolic.replicas-bad	c1b267b32d646455118c6bc919847f22b0397c87a88c139f5d0d300e40ed0024	helm	reject	0	pass	-	invalid	yes
+get-symbolic.tty-bad	c1b267b32d646455118c6bc919847f22b0397c87a88c139f5d0d300e40ed0024	helm	accept	0	pass	-	invalid	yes
+get-symbolic.value-bad	c1b267b32d646455118c6bc919847f22b0397c87a88c139f5d0d300e40ed0024	helm	accept	0	pass	-	valid	yes
+index-first-item-quoted.defaults	df57255fec10092f5787c2471c1e67bdcaed154b3c145fc833b2453590427747	helm	accept	0	pass	-	valid	yes
+index-first-item-quoted.host-bad	df57255fec10092f5787c2471c1e67bdcaed154b3c145fc833b2453590427747	helm	accept	0	pass	-	invalid	yes
+index-first-item-quoted.null-item	df57255fec10092f5787c2471c1e67bdcaed154b3c145fc833b2453590427747	helm	accept	0	pass	-	valid	yes
+index-first-item-quoted.null-item-tty-bad	df57255fec10092f5787c2471c1e67bdcaed154b3c145fc833b2453590427747	helm	accept	0	pass	-	invalid	yes
+index-first-item-quoted.number	df57255fec10092f5787c2471c1e67bdcaed154b3c145fc833b2453590427747	helm	accept	0	pass	-	valid	yes
+index-first-item-quoted.replicas-bad	df57255fec10092f5787c2471c1e67bdcaed154b3c145fc833b2453590427747	helm	reject	0	pass	-	invalid	yes
+index-first-item-quoted.tty-bad	df57255fec10092f5787c2471c1e67bdcaed154b3c145fc833b2453590427747	helm	accept	0	pass	-	invalid	yes
+index-first-item-quoted.tty-bad-custom	df57255fec10092f5787c2471c1e67bdcaed154b3c145fc833b2453590427747	helm	accept	0	pass	-	invalid	yes
+index-first-item.defaults	d914a4f376ecdfb1aa1a7adaf6c2988136277348759750bd7af8e3ccfcfb83d5	helm	accept	0	pass	-	valid	yes
+index-first-item.empty	d914a4f376ecdfb1aa1a7adaf6c2988136277348759750bd7af8e3ccfcfb83d5	helm	accept	1	reject	Error: template: index-first-item/templates/dep.yaml:18:25: executing "index-first-item/templates/dep.yaml" at <index .Values.hosts 0>: error calling index: reflect: slice index out of range	-	yes
+index-first-item.host-bad	d914a4f376ecdfb1aa1a7adaf6c2988136277348759750bd7af8e3ccfcfb83d5	helm	accept	0	pass	-	invalid	yes
+index-first-item.map	d914a4f376ecdfb1aa1a7adaf6c2988136277348759750bd7af8e3ccfcfb83d5	helm	accept	1	reject	Error: template: index-first-item/templates/dep.yaml:18:25: executing "index-first-item/templates/dep.yaml" at <index .Values.hosts 0>: error calling index: value has type int; should be string	-	yes
+index-first-item.null	d914a4f376ecdfb1aa1a7adaf6c2988136277348759750bd7af8e3ccfcfb83d5	helm	accept	1	reject	Error: template: index-first-item/templates/dep.yaml:18:25: executing "index-first-item/templates/dep.yaml" at <index .Values.hosts 0>: error calling index: index of untyped nil	-	yes
+index-first-item.null-item	d914a4f376ecdfb1aa1a7adaf6c2988136277348759750bd7af8e3ccfcfb83d5	helm	accept	0	pass	-	valid	yes
+index-first-item.number	d914a4f376ecdfb1aa1a7adaf6c2988136277348759750bd7af8e3ccfcfb83d5	helm	accept	0	pass	-	invalid	yes
+index-first-item.replicas-bad	d914a4f376ecdfb1aa1a7adaf6c2988136277348759750bd7af8e3ccfcfb83d5	helm	reject	0	pass	-	invalid	yes
+index-first-item.second-number	d914a4f376ecdfb1aa1a7adaf6c2988136277348759750bd7af8e3ccfcfb83d5	helm	accept	0	pass	-	valid	yes
+index-first-item.tty-bad	d914a4f376ecdfb1aa1a7adaf6c2988136277348759750bd7af8e3ccfcfb83d5	helm	accept	0	pass	-	invalid	yes
+index-first-item.tty-bad-custom	d914a4f376ecdfb1aa1a7adaf6c2988136277348759750bd7af8e3ccfcfb83d5	helm	accept	0	pass	-	invalid	yes
+index-guarded.defaults	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	accept	0	pass	-	valid	yes
+index-guarded.empty-key	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	accept	1	reject	Error: execution error at (index-guarded/templates/dep.yaml:19:25): invalid preset 	-	yes
+index-guarded.host-bad	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	accept	0	pass	-	invalid	yes
+index-guarded.int-key	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	reject	1	reject	Error: template: index-guarded/templates/dep.yaml:18:17: executing "index-guarded/templates/dep.yaml" at <ne .Values.preset "none">: error calling ne: incompatible types for comparison: float64 and string	-	yes
+index-guarded.map-key	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	reject	1	reject	Error: template: index-guarded/templates/dep.yaml:18:17: executing "index-guarded/templates/dep.yaml" at <ne .Values.preset "none">: error calling ne: incompatible types for comparison: map[string]interface {} and string	-	yes
+index-guarded.micro	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	accept	0	pass	-	valid	yes
+index-guarded.micro-tty-bad	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	accept	0	pass	-	invalid	yes
+index-guarded.none	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	accept	0	pass	-	valid	yes
+index-guarded.none-tty-bad	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	reject	0	pass	-	invalid	yes
+index-guarded.null-key	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	reject	1	reject	Error: index-guarded/templates/dep.yaml:19:25	-	yes
+index-guarded.off	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	accept	0	pass	-	valid	yes
+index-guarded.replicas-bad	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	reject	0	pass	-	invalid	yes
+index-guarded.tty-bad	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	accept	0	pass	-	invalid	yes
+index-guarded.unknown-key	24ce847f77bf255dbc72ec48f39561892ba1d19049174ba4310293f8ababa2cb	helm	accept	1	reject	Error: execution error at (index-guarded/templates/dep.yaml:19:25): invalid preset bogus	-	yes
+index-input-members.defaults	d56cad4f587c2138a06093009d7841675b69f1a4dc34f86acd2c3ed8493dd13e	helm	accept	0	pass	-	valid	yes
+index-input-members.host-bad	d56cad4f587c2138a06093009d7841675b69f1a4dc34f86acd2c3ed8493dd13e	helm	accept	0	pass	-	invalid	yes
+index-input-members.neither	d56cad4f587c2138a06093009d7841675b69f1a4dc34f86acd2c3ed8493dd13e	helm	accept	0	pass	-	valid	yes
+index-input-members.replicas-bad	d56cad4f587c2138a06093009d7841675b69f1a4dc34f86acd2c3ed8493dd13e	helm	reject	0	pass	-	invalid	yes
+index-input-members.sel-b-tty-bad	d56cad4f587c2138a06093009d7841675b69f1a4dc34f86acd2c3ed8493dd13e	helm	accept	0	pass	-	invalid	yes
+index-input-members.tty-bad	d56cad4f587c2138a06093009d7841675b69f1a4dc34f86acd2c3ed8493dd13e	helm	accept	0	pass	-	invalid	yes
+index-input-members.x-bad-selected	d56cad4f587c2138a06093009d7841675b69f1a4dc34f86acd2c3ed8493dd13e	helm	accept	0	pass	-	invalid	yes
+index-input-members.x-bad-unselected	d56cad4f587c2138a06093009d7841675b69f1a4dc34f86acd2c3ed8493dd13e	helm	accept	0	pass	-	valid	yes
+index-input-members.x-ok	d56cad4f587c2138a06093009d7841675b69f1a4dc34f86acd2c3ed8493dd13e	helm	accept	0	pass	-	valid	yes
+index-input-members.x-scalar	d56cad4f587c2138a06093009d7841675b69f1a4dc34f86acd2c3ed8493dd13e	helm	accept	0	pass	-	invalid	yes
+index-input-members.y-bad-selected	d56cad4f587c2138a06093009d7841675b69f1a4dc34f86acd2c3ed8493dd13e	helm	accept	0	pass	-	invalid	yes
+index-input-members.y-bad-unselected	d56cad4f587c2138a06093009d7841675b69f1a4dc34f86acd2c3ed8493dd13e	helm	accept	0	pass	-	valid	yes
+index-key-choice.defaults	ae96d8160c2c4a4c83ec693a91a0d8421c097d5cd709f0915fe2206415e142b8	helm	accept	0	pass	-	valid	yes
+index-key-choice.host-bad	ae96d8160c2c4a4c83ec693a91a0d8421c097d5cd709f0915fe2206415e142b8	helm	reject	0	pass	-	invalid	yes
+index-key-choice.non-string-key	ae96d8160c2c4a4c83ec693a91a0d8421c097d5cd709f0915fe2206415e142b8	helm	accept	1	reject	Error: template: index-key-choice/templates/dep.yaml:18:25: executing "index-key-choice/templates/dep.yaml" at <index (dict "x" .Values.x) (ternary "x" false .Values.on)>: error calling index: value has type bool; should be string	-	yes
+index-key-choice.replicas-bad	ae96d8160c2c4a4c83ec693a91a0d8421c097d5cd709f0915fe2206415e142b8	helm	reject	0	pass	-	invalid	yes
+index-key-choice.tty-bad	ae96d8160c2c4a4c83ec693a91a0d8421c097d5cd709f0915fe2206415e142b8	helm	reject	0	pass	-	invalid	yes
+index-key-choice.value-bad	ae96d8160c2c4a4c83ec693a91a0d8421c097d5cd709f0915fe2206415e142b8	helm	reject	0	pass	-	invalid	yes
+index-missing-is-nil.bool-key	93c96f21932980c54a8df382756059f8abdb2f73985870d881567af630f4a1ce	helm	accept	1	reject	Error: template: index-missing-is-nil/templates/dep.yaml:18:25: executing "index-missing-is-nil/templates/dep.yaml" at <include "preset" (dict "type" .Values.preset)>: error calling include: template: index-missing-is-nil/templates/_helpers.tpl:2:4: executing "preset" at <index $p .type>: error calling index: value has type bool; should be string	-	yes
+index-missing-is-nil.defaults	93c96f21932980c54a8df382756059f8abdb2f73985870d881567af630f4a1ce	helm	accept	0	pass	-	valid	yes
+index-missing-is-nil.empty-key	93c96f21932980c54a8df382756059f8abdb2f73985870d881567af630f4a1ce	helm	accept	0	pass	-	valid	yes
+index-missing-is-nil.host-bad	93c96f21932980c54a8df382756059f8abdb2f73985870d881567af630f4a1ce	helm	accept	0	pass	-	invalid	yes
+index-missing-is-nil.int-key	93c96f21932980c54a8df382756059f8abdb2f73985870d881567af630f4a1ce	helm	accept	1	reject	Error: template: index-missing-is-nil/templates/dep.yaml:18:25: executing "index-missing-is-nil/templates/dep.yaml" at <include "preset" (dict "type" .Values.preset)>: error calling include: template: index-missing-is-nil/templates/_helpers.tpl:2:4: executing "preset" at <index $p .type>: error calling index: value has type float64; should be string	-	yes
+index-missing-is-nil.list-key	93c96f21932980c54a8df382756059f8abdb2f73985870d881567af630f4a1ce	helm	accept	1	reject	Error: template: index-missing-is-nil/templates/dep.yaml:18:25: executing "index-missing-is-nil/templates/dep.yaml" at <include "preset" (dict "type" .Values.preset)>: error calling include: template: index-missing-is-nil/templates/_helpers.tpl:2:4: executing "preset" at <index $p .type>: error calling index: value has type []interface {}; should be string	-	yes
+index-missing-is-nil.micro-tty-bad	93c96f21932980c54a8df382756059f8abdb2f73985870d881567af630f4a1ce	helm	accept	0	pass	-	invalid	yes
+index-missing-is-nil.null-key	93c96f21932980c54a8df382756059f8abdb2f73985870d881567af630f4a1ce	helm	accept	1	reject	Error: template: index-missing-is-nil/templates/dep.yaml:18:25: executing "index-missing-is-nil/templates/dep.yaml" at <include "preset" (dict "type" .Values.preset)>: error calling include: template: index-missing-is-nil/templates/_helpers.tpl:2:4: executing "preset" at <index $p .type>: error calling index: value is nil; should be of type string	-	yes
+index-missing-is-nil.replicas-bad	93c96f21932980c54a8df382756059f8abdb2f73985870d881567af630f4a1ce	helm	reject	0	pass	-	invalid	yes
+index-missing-is-nil.tty-bad	93c96f21932980c54a8df382756059f8abdb2f73985870d881567af630f4a1ce	helm	accept	0	pass	-	invalid	yes
+index-missing-is-nil.unknown-key	93c96f21932980c54a8df382756059f8abdb2f73985870d881567af630f4a1ce	helm	accept	0	pass	-	valid	yes
+index-missing-is-nil.unknown-key-tty-bad	93c96f21932980c54a8df382756059f8abdb2f73985870d881567af630f4a1ce	helm	accept	0	pass	-	invalid	yes
+index-nested-symbolic.defaults	45da95b434345bbed1b22074f476e3e36d80dc3a678dd3c496be9f27ef4f6392	helm	accept	0	pass	-	valid	yes
+index-nested-symbolic.host-bad	45da95b434345bbed1b22074f476e3e36d80dc3a678dd3c496be9f27ef4f6392	helm	accept	0	pass	-	invalid	yes
+index-nested-symbolic.inner-missing	45da95b434345bbed1b22074f476e3e36d80dc3a678dd3c496be9f27ef4f6392	helm	accept	0	pass	-	valid	yes
+index-nested-symbolic.other	45da95b434345bbed1b22074f476e3e36d80dc3a678dd3c496be9f27ef4f6392	helm	accept	0	pass	-	valid	yes
+index-nested-symbolic.other-tty-bad	45da95b434345bbed1b22074f476e3e36d80dc3a678dd3c496be9f27ef4f6392	helm	accept	0	pass	-	invalid	yes
+index-nested-symbolic.outer-missing	45da95b434345bbed1b22074f476e3e36d80dc3a678dd3c496be9f27ef4f6392	helm	accept	1	reject	Error: template: index-nested-symbolic/templates/dep.yaml:19:25: executing "index-nested-symbolic/templates/dep.yaml" at <index $m .Values.arch .Values.size>: error calling index: index of nil pointer	-	yes
+index-nested-symbolic.replicas-bad	45da95b434345bbed1b22074f476e3e36d80dc3a678dd3c496be9f27ef4f6392	helm	reject	0	pass	-	invalid	yes
+index-nested-symbolic.tty-bad	45da95b434345bbed1b22074f476e3e36d80dc3a678dd3c496be9f27ef4f6392	helm	accept	0	pass	-	invalid	yes
+index-string-map.defaults	85f54df00b79760066785cf3cef3d3887bcc1303e41e4fe41314ab5816874aa3	helm	accept	0	pass	-	valid	yes
+index-string-map.host-bad	85f54df00b79760066785cf3cef3d3887bcc1303e41e4fe41314ab5816874aa3	helm	accept	0	pass	-	invalid	yes
+index-string-map.missing-is-empty	85f54df00b79760066785cf3cef3d3887bcc1303e41e4fe41314ab5816874aa3	helm	accept	0	pass	-	valid	yes
+index-string-map.missing-tty-bad	85f54df00b79760066785cf3cef3d3887bcc1303e41e4fe41314ab5816874aa3	helm	accept	0	pass	-	invalid	yes
+index-string-map.not-nil	85f54df00b79760066785cf3cef3d3887bcc1303e41e4fe41314ab5816874aa3	helm	accept	0	pass	-	invalid	yes
+index-string-map.replicas-bad	85f54df00b79760066785cf3cef3d3887bcc1303e41e4fe41314ab5816874aa3	helm	reject	0	pass	-	invalid	yes
+index-string-map.second	85f54df00b79760066785cf3cef3d3887bcc1303e41e4fe41314ab5816874aa3	helm	accept	0	pass	-	valid	yes
+index-string-map.tty-bad	85f54df00b79760066785cf3cef3d3887bcc1303e41e4fe41314ab5816874aa3	helm	accept	0	pass	-	invalid	yes
+index-written-map.defaults	a085c7a30ab8857d6ac3cef3b8990e271374575efd31f7c87d489bbb34c0df7a	helm	accept	0	pass	-	valid	yes
+index-written-map.host-bad	a085c7a30ab8857d6ac3cef3b8990e271374575efd31f7c87d489bbb34c0df7a	helm	accept	0	pass	-	invalid	yes
+index-written-map.overwritten	a085c7a30ab8857d6ac3cef3b8990e271374575efd31f7c87d489bbb34c0df7a	helm	accept	0	pass	-	valid	yes
+index-written-map.removed	a085c7a30ab8857d6ac3cef3b8990e271374575efd31f7c87d489bbb34c0df7a	helm	accept	0	pass	-	valid	yes
+index-written-map.removed-tty-bad	a085c7a30ab8857d6ac3cef3b8990e271374575efd31f7c87d489bbb34c0df7a	helm	accept	0	pass	-	invalid	yes
+index-written-map.replicas-bad	a085c7a30ab8857d6ac3cef3b8990e271374575efd31f7c87d489bbb34c0df7a	helm	reject	0	pass	-	invalid	yes
+index-written-map.tty-bad	a085c7a30ab8857d6ac3cef3b8990e271374575efd31f7c87d489bbb34c0df7a	helm	accept	0	pass	-	invalid	yes
+index-written-map.unwritten	a085c7a30ab8857d6ac3cef3b8990e271374575efd31f7c87d489bbb34c0df7a	helm	accept	0	pass	-	valid	yes
+index-written-map.written-bad	a085c7a30ab8857d6ac3cef3b8990e271374575efd31f7c87d489bbb34c0df7a	helm	accept	0	pass	-	invalid	yes
+list-edit-order.defaults	91f2fe0f8db5400b031daa1296634ca7f316675e1061a72a2940da94194d1fd5	helm	accept	0	pass	-	valid	yes
+list-edit-order.host-bad	91f2fe0f8db5400b031daa1296634ca7f316675e1061a72a2940da94194d1fd5	helm	accept	0	pass	-	invalid	yes
+list-edit-order.name-bad-first	91f2fe0f8db5400b031daa1296634ca7f316675e1061a72a2940da94194d1fd5	helm	accept	0	pass	-	invalid	yes
+list-edit-order.name-bad-second	91f2fe0f8db5400b031daa1296634ca7f316675e1061a72a2940da94194d1fd5	helm	accept	0	pass	-	valid	yes
+list-edit-order.null-list	91f2fe0f8db5400b031daa1296634ca7f316675e1061a72a2940da94194d1fd5	helm	accept	1	reject	Error: template: list-edit-order/templates/dep.yaml:18:32: executing "list-edit-order/templates/dep.yaml" at <append .Values.names .Values.w>: error calling append: runtime error: invalid memory address or nil pointer dereference	-	yes
+list-edit-order.replicas-bad	91f2fe0f8db5400b031daa1296634ca7f316675e1061a72a2940da94194d1fd5	helm	reject	0	pass	-	invalid	yes
+list-edit-order.string-list	91f2fe0f8db5400b031daa1296634ca7f316675e1061a72a2940da94194d1fd5	helm	accept	1	reject	Error: template: list-edit-order/templates/dep.yaml:18:32: executing "list-edit-order/templates/dep.yaml" at <append .Values.names .Values.w>: error calling append: Cannot push on type string	-	yes
+list-edit-order.tty-bad	91f2fe0f8db5400b031daa1296634ca7f316675e1061a72a2940da94194d1fd5	helm	accept	0	pass	-	invalid	yes
+list-edit-order.w-bad-first	91f2fe0f8db5400b031daa1296634ca7f316675e1061a72a2940da94194d1fd5	helm	accept	0	pass	-	invalid	yes
+list-edit-order.w-bad-second	91f2fe0f8db5400b031daa1296634ca7f316675e1061a72a2940da94194d1fd5	helm	accept	0	pass	-	valid	yes
+merge-skips-nil.a-bad	1b15dc9f21387cf3d87d913f005a6d15e693b8b3e9a8855708defa2acdf40d22	helm	reject	0	pass	-	invalid	yes
+merge-skips-nil.a-empty-takes-b	1b15dc9f21387cf3d87d913f005a6d15e693b8b3e9a8855708defa2acdf40d22	helm	reject	0	pass	-	invalid	yes
+merge-skips-nil.a-nil-takes-b	1b15dc9f21387cf3d87d913f005a6d15e693b8b3e9a8855708defa2acdf40d22	helm	reject	0	pass	-	invalid	yes
+merge-skips-nil.b-bad-kept-a	1b15dc9f21387cf3d87d913f005a6d15e693b8b3e9a8855708defa2acdf40d22	helm	accept	0	pass	-	valid	yes
+merge-skips-nil.both-nil	1b15dc9f21387cf3d87d913f005a6d15e693b8b3e9a8855708defa2acdf40d22	helm	accept	0	pass	-	valid	yes
+merge-skips-nil.defaults	1b15dc9f21387cf3d87d913f005a6d15e693b8b3e9a8855708defa2acdf40d22	helm	accept	0	pass	-	valid	yes
+merge-skips-nil.host-bad	1b15dc9f21387cf3d87d913f005a6d15e693b8b3e9a8855708defa2acdf40d22	helm	accept	0	pass	-	invalid	yes
+merge-skips-nil.replicas-bad	1b15dc9f21387cf3d87d913f005a6d15e693b8b3e9a8855708defa2acdf40d22	helm	reject	0	pass	-	invalid	yes
+merge-skips-nil.tty-bad	1b15dc9f21387cf3d87d913f005a6d15e693b8b3e9a8855708defa2acdf40d22	helm	accept	0	pass	-	invalid	yes
+omit-after-write.a-bad-copied	40f59204b847e52786ff9f2b91ab257932fcaf7a1b8699bc9c1022a089bab4c6	helm	accept	0	pass	-	invalid	yes
+omit-after-write.a-bad-replaced	40f59204b847e52786ff9f2b91ab257932fcaf7a1b8699bc9c1022a089bab4c6	helm	accept	0	pass	-	valid	yes
+omit-after-write.b-bad-after-copy	40f59204b847e52786ff9f2b91ab257932fcaf7a1b8699bc9c1022a089bab4c6	helm	accept	0	pass	-	valid	yes
+omit-after-write.b-bad-seen	40f59204b847e52786ff9f2b91ab257932fcaf7a1b8699bc9c1022a089bab4c6	helm	reject	0	pass	-	invalid	yes
+omit-after-write.copy-tty-bad	40f59204b847e52786ff9f2b91ab257932fcaf7a1b8699bc9c1022a089bab4c6	helm	reject	0	pass	-	invalid	yes
+omit-after-write.defaults	40f59204b847e52786ff9f2b91ab257932fcaf7a1b8699bc9c1022a089bab4c6	helm	accept	0	pass	-	valid	yes
+omit-after-write.host-bad	40f59204b847e52786ff9f2b91ab257932fcaf7a1b8699bc9c1022a089bab4c6	helm	reject	0	pass	-	invalid	yes
+omit-after-write.replicas-bad	40f59204b847e52786ff9f2b91ab257932fcaf7a1b8699bc9c1022a089bab4c6	helm	reject	0	pass	-	invalid	yes
+omit-after-write.requests-bad	40f59204b847e52786ff9f2b91ab257932fcaf7a1b8699bc9c1022a089bab4c6	helm	reject	0	pass	-	invalid	yes
+omit-after-write.requests-bad-copied	40f59204b847e52786ff9f2b91ab257932fcaf7a1b8699bc9c1022a089bab4c6	helm	accept	0	pass	-	invalid	yes
+omit-after-write.tty-bad	40f59204b847e52786ff9f2b91ab257932fcaf7a1b8699bc9c1022a089bab4c6	helm	reject	0	pass	-	invalid	yes
+omit-capability.defaults	fd85f7e3133cecef70d080626083e0e2cd195b7d3da95eb6c63ed86ae952475b	helm	accept	0	pass	-	valid	yes
+omit-capability.forced	fd85f7e3133cecef70d080626083e0e2cd195b7d3da95eb6c63ed86ae952475b	helm	accept	0	pass	-	valid	yes
+omit-capability.forced-tty-bad	fd85f7e3133cecef70d080626083e0e2cd195b7d3da95eb6c63ed86ae952475b	helm	reject	0	pass	-	invalid	yes
+omit-capability.host-bad	fd85f7e3133cecef70d080626083e0e2cd195b7d3da95eb6c63ed86ae952475b	helm	reject	0	pass	-	invalid	yes
+omit-capability.kept-bad-disabled	fd85f7e3133cecef70d080626083e0e2cd195b7d3da95eb6c63ed86ae952475b	helm	accept	0	pass	-	invalid	yes
+omit-capability.off-tty-bad	fd85f7e3133cecef70d080626083e0e2cd195b7d3da95eb6c63ed86ae952475b	helm	reject	0	pass	-	invalid	yes
+omit-capability.other-bad	fd85f7e3133cecef70d080626083e0e2cd195b7d3da95eb6c63ed86ae952475b	helm	accept	0	pass	-	invalid	yes
+omit-capability.other-bad-forced	fd85f7e3133cecef70d080626083e0e2cd195b7d3da95eb6c63ed86ae952475b	helm	accept	0	pass	-	invalid	yes
+omit-capability.replicas-bad	fd85f7e3133cecef70d080626083e0e2cd195b7d3da95eb6c63ed86ae952475b	helm	reject	0	pass	-	invalid	yes
+omit-capability.tty-bad	fd85f7e3133cecef70d080626083e0e2cd195b7d3da95eb6c63ed86ae952475b	helm	reject	0	pass	-	invalid	yes
+omit-capability.unknown-field	fd85f7e3133cecef70d080626083e0e2cd195b7d3da95eb6c63ed86ae952475b	helm	accept	0	pass	-	invalid	yes
+omit-chain.both	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	accept	0	pass	-	valid	yes
+omit-chain.both-tty-bad	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	reject	0	pass	-	invalid	yes
+omit-chain.caps-tty-bad	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	reject	0	pass	-	invalid	yes
+omit-chain.defaults	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	accept	0	pass	-	valid	yes
+omit-chain.host-bad	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	reject	0	pass	-	invalid	yes
+omit-chain.kept-bad	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	accept	0	pass	-	invalid	yes
+omit-chain.kept-bad-d	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	accept	0	pass	-	invalid	yes
+omit-chain.kept-se	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	accept	0	pass	-	invalid	yes
+omit-chain.omitted-c	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	accept	0	pass	-	valid	yes
+omit-chain.omitted-d	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	accept	0	pass	-	valid	yes
+omit-chain.other-bad	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	accept	0	pass	-	invalid	yes
+omit-chain.privileged-drops-caps	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	accept	0	pass	-	valid	yes
+omit-chain.replicas-bad	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	reject	0	pass	-	invalid	yes
+omit-chain.tty-bad	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	reject	0	pass	-	invalid	yes
+omit-chain.unprivileged-caps	ee8e2a9faa615ce6783014c8a0b76baaa4f08750bf0ff268ddb844c5ae86d22c	helm	accept	0	pass	-	invalid	yes
+omit-conditional.defaults	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	accept	0	pass	-	valid	yes
+omit-conditional.host-bad	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	reject	0	pass	-	invalid	yes
+omit-conditional.kept-bad	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	accept	0	pass	-	invalid	yes
+omit-conditional.kept-null	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	accept	0	pass	-	valid	yes
+omit-conditional.omitted-bad	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	accept	0	pass	-	valid	yes
+omit-conditional.omitted-tty-bad	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	reject	0	pass	-	invalid	yes
+omit-conditional.other-bad	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	reject	0	pass	-	invalid	yes
+omit-conditional.other-bad-kept	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	reject	0	pass	-	invalid	yes
+omit-conditional.replicas-bad	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	reject	0	pass	-	invalid	yes
+omit-conditional.sc-empty	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	accept	0	pass	-	valid	yes
+omit-conditional.sc-null	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	accept	0	pass	-	valid	yes
+omit-conditional.sc-null-omit	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	accept	0	pass	-	valid	yes
+omit-conditional.tty-bad	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	reject	0	pass	-	invalid	yes
+omit-conditional.unknown-field	6c7eefbff160c98e239202f94e269d1ef5755163b0e6a6d9558acc3bcca901db	helm	reject	0	pass	-	invalid	yes
+omit-other-source.a-bad-read	a3a10787979c5d2a6190745e5751d3f286a14d63144118d97e32e2114375af7c	helm	reject	0	pass	-	invalid	yes
+omit-other-source.a-bad-unread	a3a10787979c5d2a6190745e5751d3f286a14d63144118d97e32e2114375af7c	helm	accept	0	pass	-	valid	yes
+omit-other-source.a-null	a3a10787979c5d2a6190745e5751d3f286a14d63144118d97e32e2114375af7c	helm	reject	1	reject	Error: omit-other-source/templates/dep.yaml:18:32	-	yes
+omit-other-source.b-bad-read	a3a10787979c5d2a6190745e5751d3f286a14d63144118d97e32e2114375af7c	helm	reject	0	pass	-	invalid	yes
+omit-other-source.b-bad-unread	a3a10787979c5d2a6190745e5751d3f286a14d63144118d97e32e2114375af7c	helm	accept	0	pass	-	valid	yes
+omit-other-source.b-null-tty-bad	a3a10787979c5d2a6190745e5751d3f286a14d63144118d97e32e2114375af7c	helm	reject	0	pass	-	invalid	yes
+omit-other-source.b-null-unread	a3a10787979c5d2a6190745e5751d3f286a14d63144118d97e32e2114375af7c	helm	accept	0	pass	-	valid	yes
+omit-other-source.defaults	a3a10787979c5d2a6190745e5751d3f286a14d63144118d97e32e2114375af7c	helm	accept	0	pass	-	valid	yes
+omit-other-source.host-bad	a3a10787979c5d2a6190745e5751d3f286a14d63144118d97e32e2114375af7c	helm	reject	0	pass	-	invalid	yes
+omit-other-source.kept-in-b	a3a10787979c5d2a6190745e5751d3f286a14d63144118d97e32e2114375af7c	helm	reject	0	pass	-	invalid	yes
+omit-other-source.omitted-in-a	a3a10787979c5d2a6190745e5751d3f286a14d63144118d97e32e2114375af7c	helm	accept	0	pass	-	valid	yes
+omit-other-source.replicas-bad	a3a10787979c5d2a6190745e5751d3f286a14d63144118d97e32e2114375af7c	helm	reject	0	pass	-	invalid	yes
+omit-other-source.tty-bad	a3a10787979c5d2a6190745e5751d3f286a14d63144118d97e32e2114375af7c	helm	reject	0	pass	-	invalid	yes
+omit-receiver-choice.a-bad-kept	3ca194ffa9b1d65c115bbe8c852e34774aa08f00318733be11a818954f881efd	helm	reject	0	pass	-	invalid	yes
+omit-receiver-choice.a-bad-replaced	3ca194ffa9b1d65c115bbe8c852e34774aa08f00318733be11a818954f881efd	helm	accept	0	pass	-	valid	yes
+omit-receiver-choice.b-bad-to-copy	3ca194ffa9b1d65c115bbe8c852e34774aa08f00318733be11a818954f881efd	helm	accept	0	pass	-	valid	yes
+omit-receiver-choice.b-bad-written	3ca194ffa9b1d65c115bbe8c852e34774aa08f00318733be11a818954f881efd	helm	reject	0	pass	-	invalid	yes
+omit-receiver-choice.copy-tty-bad	3ca194ffa9b1d65c115bbe8c852e34774aa08f00318733be11a818954f881efd	helm	reject	0	pass	-	invalid	yes
+omit-receiver-choice.defaults	3ca194ffa9b1d65c115bbe8c852e34774aa08f00318733be11a818954f881efd	helm	accept	0	pass	-	valid	yes
+omit-receiver-choice.host-bad	3ca194ffa9b1d65c115bbe8c852e34774aa08f00318733be11a818954f881efd	helm	reject	0	pass	-	invalid	yes
+omit-receiver-choice.replicas-bad	3ca194ffa9b1d65c115bbe8c852e34774aa08f00318733be11a818954f881efd	helm	reject	0	pass	-	invalid	yes
+omit-receiver-choice.tty-bad	3ca194ffa9b1d65c115bbe8c852e34774aa08f00318733be11a818954f881efd	helm	reject	0	pass	-	invalid	yes
+omit-shares-nested.a-bad-replaced	f2be436c0f8d9fafbdc5e15a7a7757592a1a242068a42623d264119c2fc6c354	helm	accept	0	pass	-	valid	yes
+omit-shares-nested.defaults	f2be436c0f8d9fafbdc5e15a7a7757592a1a242068a42623d264119c2fc6c354	helm	accept	0	pass	-	valid	yes
+omit-shares-nested.host-bad	f2be436c0f8d9fafbdc5e15a7a7757592a1a242068a42623d264119c2fc6c354	helm	reject	0	pass	-	invalid	yes
+omit-shares-nested.nested-write-seen	f2be436c0f8d9fafbdc5e15a7a7757592a1a242068a42623d264119c2fc6c354	helm	reject	0	pass	-	invalid	yes
+omit-shares-nested.nested-write-seen-through-copy	f2be436c0f8d9fafbdc5e15a7a7757592a1a242068a42623d264119c2fc6c354	helm	reject	0	pass	-	invalid	yes
+omit-shares-nested.replicas-bad	f2be436c0f8d9fafbdc5e15a7a7757592a1a242068a42623d264119c2fc6c354	helm	reject	0	pass	-	invalid	yes
+omit-shares-nested.tty-bad	f2be436c0f8d9fafbdc5e15a7a7757592a1a242068a42623d264119c2fc6c354	helm	reject	0	pass	-	invalid	yes
+omit-whole-object-choice.defaults	c611655bc4f59e56af726c0afc1f62cc2683d5c8f2778a978b709d31bb286cf0	helm	accept	0	pass	-	valid	yes
+omit-whole-object-choice.dropped-bad	c611655bc4f59e56af726c0afc1f62cc2683d5c8f2778a978b709d31bb286cf0	helm	accept	0	pass	-	valid	yes
+omit-whole-object-choice.one-given	c611655bc4f59e56af726c0afc1f62cc2683d5c8f2778a978b709d31bb286cf0	helm	accept	0	pass	-	valid	yes
+omit-whole-object-limit-by-capability.defaults	294eacc2285e9c3aeb68d75ba19d500d221bd5a688860012bfbb11118d982e05	helm	accept	0	pass	-	valid	yes
+omit-whole-object-limit-by-capability.dropped-bad	294eacc2285e9c3aeb68d75ba19d500d221bd5a688860012bfbb11118d982e05	helm	accept	0	pass	-	valid	yes
+omit-whole-object-limit-by-capability.one-given	294eacc2285e9c3aeb68d75ba19d500d221bd5a688860012bfbb11118d982e05	helm	accept	0	pass	-	valid	yes
+omit-whole-object-limit-by-capability.unknown-field	294eacc2285e9c3aeb68d75ba19d500d221bd5a688860012bfbb11118d982e05	helm	accept	0	pass	-	invalid	yes
+omit-whole-object-limit.defaults	4913c41e709a7c7917631f3f1a42c23e47dda43715d5dbda9fbd393628409a64	helm	accept	0	pass	-	valid	yes
+omit-whole-object-limit.dropped-bad	4913c41e709a7c7917631f3f1a42c23e47dda43715d5dbda9fbd393628409a64	helm	accept	0	pass	-	valid	yes
+omit-whole-object-limit.dropped-bad-other	4913c41e709a7c7917631f3f1a42c23e47dda43715d5dbda9fbd393628409a64	helm	accept	0	pass	-	valid	yes
+omit-whole-object-limit.kept-bad	4913c41e709a7c7917631f3f1a42c23e47dda43715d5dbda9fbd393628409a64	helm	accept	0	pass	-	invalid	yes
+omit-whole-object-limit.kept-bad-other	4913c41e709a7c7917631f3f1a42c23e47dda43715d5dbda9fbd393628409a64	helm	accept	0	pass	-	invalid	yes
+omit-whole-object-limit.none-left	4913c41e709a7c7917631f3f1a42c23e47dda43715d5dbda9fbd393628409a64	helm	accept	0	pass	-	invalid	yes
+omit-whole-object-limit.other-one	4913c41e709a7c7917631f3f1a42c23e47dda43715d5dbda9fbd393628409a64	helm	accept	0	pass	-	valid	yes
+overwrite-with-nil.a-bad-overwritten	69f667fefd698369554af1ba7214defae66652019d49bb6ddf29001de5a29cb5	helm	accept	0	pass	-	valid	yes
+overwrite-with-nil.a-bad-overwritten-by-nil	69f667fefd698369554af1ba7214defae66652019d49bb6ddf29001de5a29cb5	helm	reject	0	pass	-	valid	yes
+overwrite-with-nil.b-bad	69f667fefd698369554af1ba7214defae66652019d49bb6ddf29001de5a29cb5	helm	reject	0	pass	-	invalid	yes
+overwrite-with-nil.b-nil-has-key	69f667fefd698369554af1ba7214defae66652019d49bb6ddf29001de5a29cb5	helm	accept	0	pass	-	valid	yes
+overwrite-with-nil.b-nil-tty-bad	69f667fefd698369554af1ba7214defae66652019d49bb6ddf29001de5a29cb5	helm	accept	0	pass	-	invalid	yes
+overwrite-with-nil.defaults	69f667fefd698369554af1ba7214defae66652019d49bb6ddf29001de5a29cb5	helm	accept	0	pass	-	valid	yes
+overwrite-with-nil.host-bad	69f667fefd698369554af1ba7214defae66652019d49bb6ddf29001de5a29cb5	helm	accept	0	pass	-	invalid	yes
+overwrite-with-nil.other-key	69f667fefd698369554af1ba7214defae66652019d49bb6ddf29001de5a29cb5	helm	accept	1	reject	Error: execution error at (overwrite-with-nil/templates/dep.yaml:19:48): missing	-	yes
+overwrite-with-nil.replicas-bad	69f667fefd698369554af1ba7214defae66652019d49bb6ddf29001de5a29cb5	helm	reject	0	pass	-	invalid	yes
+overwrite-with-nil.tty-bad	69f667fefd698369554af1ba7214defae66652019d49bb6ddf29001de5a29cb5	helm	accept	0	pass	-	invalid	yes
+range-copied-map.breaking-key	6c14f6f8e6b36f20f6a2a1bb8ec06644cce183202dbdd47c753c09e3c02c6ed9	helm	accept	1	reject	Error: YAML parse error on range-copied-map/templates/dep.yaml: error converting YAML to JSON: yaml: line 6: mapping values are not allowed in this context	-	yes
+range-copied-map.defaults	6c14f6f8e6b36f20f6a2a1bb8ec06644cce183202dbdd47c753c09e3c02c6ed9	helm	accept	0	pass	-	valid	yes
+range-copied-map.g-list	6c14f6f8e6b36f20f6a2a1bb8ec06644cce183202dbdd47c753c09e3c02c6ed9	helm	accept	0	pass	-	valid	yes
+range-copied-map.g-null	6c14f6f8e6b36f20f6a2a1bb8ec06644cce183202dbdd47c753c09e3c02c6ed9	helm	reject	1	reject	Error: template: range-copied-map/templates/dep.yaml:6:25: executing "range-copied-map/templates/dep.yaml" at <deepCopy .Values.g>: error calling deepCopy: reflect: call of reflect.Value.Type on zero Value	-	yes
+range-copied-map.host-bad	6c14f6f8e6b36f20f6a2a1bb8ec06644cce183202dbdd47c753c09e3c02c6ed9	helm	accept	0	pass	-	invalid	yes
+range-copied-map.nested-value	6c14f6f8e6b36f20f6a2a1bb8ec06644cce183202dbdd47c753c09e3c02c6ed9	helm	accept	0	pass	-	valid	yes
+range-copied-map.one	6c14f6f8e6b36f20f6a2a1bb8ec06644cce183202dbdd47c753c09e3c02c6ed9	helm	accept	0	pass	-	valid	yes
+range-copied-map.one-tty-bad	6c14f6f8e6b36f20f6a2a1bb8ec06644cce183202dbdd47c753c09e3c02c6ed9	helm	accept	0	pass	-	invalid	yes
+range-copied-map.replicas-bad	6c14f6f8e6b36f20f6a2a1bb8ec06644cce183202dbdd47c753c09e3c02c6ed9	helm	accept	0	pass	-	invalid	yes
+range-copied-map.tty-bad	6c14f6f8e6b36f20f6a2a1bb8ec06644cce183202dbdd47c753c09e3c02c6ed9	helm	accept	0	pass	-	invalid	yes
+range-merged-demand.defaults	d18f60e512b6d9b41fbfc41bd31670b46ad26568f5a637e4663c768e74f0fee9	helm	accept	0	pass	-	valid	yes
+range-merged-demand.g-bad	d18f60e512b6d9b41fbfc41bd31670b46ad26568f5a637e4663c768e74f0fee9	helm	accept	0	pass	-	invalid	yes
+range-merged-demand.g-bad-shadowed	d18f60e512b6d9b41fbfc41bd31670b46ad26568f5a637e4663c768e74f0fee9	helm	accept	0	pass	-	valid	yes
+range-merged-demand.host-bad	d18f60e512b6d9b41fbfc41bd31670b46ad26568f5a637e4663c768e74f0fee9	helm	accept	0	pass	-	invalid	yes
+range-merged-demand.l-bad	d18f60e512b6d9b41fbfc41bd31670b46ad26568f5a637e4663c768e74f0fee9	helm	accept	0	pass	-	invalid	yes
+range-merged-demand.l-bad-shadows	d18f60e512b6d9b41fbfc41bd31670b46ad26568f5a637e4663c768e74f0fee9	helm	accept	0	pass	-	invalid	yes
+range-merged-demand.ok	d18f60e512b6d9b41fbfc41bd31670b46ad26568f5a637e4663c768e74f0fee9	helm	accept	0	pass	-	valid	yes
+range-merged-demand.replicas-bad	d18f60e512b6d9b41fbfc41bd31670b46ad26568f5a637e4663c768e74f0fee9	helm	accept	0	pass	-	invalid	yes
+range-merged-demand.tty-bad	d18f60e512b6d9b41fbfc41bd31670b46ad26568f5a637e4663c768e74f0fee9	helm	accept	0	pass	-	invalid	yes
+range-merged-map.both	3afd73c47af0046f42d38b21908748580738c500f2335b3c1a65c14eb2b76d6a	helm	accept	0	pass	-	valid	yes
+range-merged-map.both-tty-bad	3afd73c47af0046f42d38b21908748580738c500f2335b3c1a65c14eb2b76d6a	helm	accept	0	pass	-	invalid	yes
+range-merged-map.breaking-key	3afd73c47af0046f42d38b21908748580738c500f2335b3c1a65c14eb2b76d6a	helm	accept	1	reject	Error: YAML parse error on range-merged-map/templates/dep.yaml: error converting YAML to JSON: yaml: line 6: mapping values are not allowed in this context	-	yes
+range-merged-map.collision	3afd73c47af0046f42d38b21908748580738c500f2335b3c1a65c14eb2b76d6a	helm	accept	0	pass	-	valid	yes
+range-merged-map.collision-tty-bad	3afd73c47af0046f42d38b21908748580738c500f2335b3c1a65c14eb2b76d6a	helm	accept	0	pass	-	invalid	yes
+range-merged-map.defaults	3afd73c47af0046f42d38b21908748580738c500f2335b3c1a65c14eb2b76d6a	helm	accept	0	pass	-	valid	yes
+range-merged-map.defaults-tty-bad	3afd73c47af0046f42d38b21908748580738c500f2335b3c1a65c14eb2b76d6a	helm	accept	0	pass	-	invalid	yes
+range-merged-map.host-bad	3afd73c47af0046f42d38b21908748580738c500f2335b3c1a65c14eb2b76d6a	helm	accept	0	pass	-	invalid	yes
+range-merged-map.null-member	3afd73c47af0046f42d38b21908748580738c500f2335b3c1a65c14eb2b76d6a	helm	accept	0	pass	-	valid	yes
+range-merged-map.replicas-bad	3afd73c47af0046f42d38b21908748580738c500f2335b3c1a65c14eb2b76d6a	helm	accept	0	pass	-	invalid	yes
+range-merged-map.tty-bad	3afd73c47af0046f42d38b21908748580738c500f2335b3c1a65c14eb2b76d6a	helm	accept	0	pass	-	invalid	yes
+serialized-text-is-truthy.custom	55eab913bd44999faf05c0d4536fc029982542d4b4d9d70dc26cb353a6ec0a0f	helm	accept	0	pass	-	valid	yes
+serialized-text-is-truthy.custom-tty-bad	55eab913bd44999faf05c0d4536fc029982542d4b4d9d70dc26cb353a6ec0a0f	helm	reject	0	pass	-	invalid	yes
+serialized-text-is-truthy.defaults	55eab913bd44999faf05c0d4536fc029982542d4b4d9d70dc26cb353a6ec0a0f	helm	accept	0	pass	-	valid	yes
+serialized-text-is-truthy.dropped	55eab913bd44999faf05c0d4536fc029982542d4b4d9d70dc26cb353a6ec0a0f	helm	accept	0	pass	-	valid	yes
+serialized-text-is-truthy.host-bad	55eab913bd44999faf05c0d4536fc029982542d4b4d9d70dc26cb353a6ec0a0f	helm	reject	0	pass	-	invalid	yes
+serialized-text-is-truthy.picked-bad	55eab913bd44999faf05c0d4536fc029982542d4b4d9d70dc26cb353a6ec0a0f	helm	accept	0	pass	-	invalid	yes
+serialized-text-is-truthy.replicas-bad	55eab913bd44999faf05c0d4536fc029982542d4b4d9d70dc26cb353a6ec0a0f	helm	reject	0	pass	-	invalid	yes
+serialized-text-is-truthy.tty-bad	55eab913bd44999faf05c0d4536fc029982542d4b4d9d70dc26cb353a6ec0a0f	helm	reject	0	pass	-	invalid	yes
+serialized-text-is-truthy.unencodable	55eab913bd44999faf05c0d4536fc029982542d4b4d9d70dc26cb353a6ec0a0f	helm	accept	0	pass	-	valid	yes
+serialized-text-is-truthy.unencodable-other	55eab913bd44999faf05c0d4536fc029982542d4b4d9d70dc26cb353a6ec0a0f	helm	accept	0	pass	-	valid	yes

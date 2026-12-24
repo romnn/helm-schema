@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: x
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      a: b
+  template:
+    metadata:
+      labels:
+        a: b
+    spec:
+      containers:
+        - name: c
+          image: nginx
+          {{- $m := dict "a" (dict) "c" .Values.x }}
+          {{- if .Values.on }}{{- $_ := set $m "b" .Values.x }}{{- end }}
+          {{- $_ := unset $m "c" }}
+          resources: {{- index $m .Values.sel | toYaml | nindent 12 }}
+          tty: {{ .Values.tty }}
+      hostNetwork: {{ .Values.hostNetwork }}
