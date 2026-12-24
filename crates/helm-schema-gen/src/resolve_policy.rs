@@ -1278,7 +1278,13 @@ fn conditional_target_schema_inner(
         }
     }
 
-    if rejects_declared_default(&branch_schema) {
+    // A row that depends on nothing but its own value holds for the shipped default like an
+    // unconditional one; only a foreign condition can make the default another branch's concern.
+    let depends_on_own_value = overlay
+        .guards
+        .iter()
+        .all(|guard| tests_only_path(guard, target_value_path));
+    if !depends_on_own_value && rejects_declared_default(&branch_schema) {
         declared_default
             .as_ref()
             .map_or(resolved_fallback.clone(), |default_value| {
@@ -1328,14 +1334,16 @@ fn self_guards_exclude_declared_default(
     let self_guards = overlay
         .guards
         .iter()
-        .filter(|guard| {
-            let paths = guard.value_paths();
-            !paths.is_empty() && paths.iter().all(|path| path == target_value_path)
-        })
+        .filter(|guard| tests_only_path(guard, target_value_path))
         .cloned()
         .collect::<Vec<_>>();
     !self_guards.is_empty()
         && evaluate_guard_set_on_values(&self_guards, values_yaml_doc) == Some(false)
+}
+
+fn tests_only_path(guard: &ConditionalGuard, path: &ValuesPath) -> bool {
+    let tested = guard.value_paths();
+    !tested.is_empty() && tested.iter().all(|tested| tested == path)
 }
 
 fn preserve_positive_self_type_domains(

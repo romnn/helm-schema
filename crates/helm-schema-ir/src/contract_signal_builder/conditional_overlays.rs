@@ -276,19 +276,12 @@ fn extend_lowerable_predicate(
         helm_schema_core::PredicateKind::Guard(Guard::Default { path }) if path == target => {}
         // The row's own truthiness is nullability evidence (captured as
         // source null-tolerance), not a conditional shape over *other*
-        // paths; like the self-default and self-negation arms it must not
-        // poison the foreign overlay keys. Root-to-leaf guard stacks put it
-        // on every `with .Values.x`-wrapped render since the fragment
-        // interpreter landed.
+        // paths; like the self-default arm it must not poison the foreign
+        // overlay keys. Root-to-leaf guard stacks put it on every
+        // `with .Values.x`-wrapped render since the fragment interpreter
+        // landed. Its negation stays on the key: a row printed only where
+        // its source is falsy says nothing about any other value.
         helm_schema_core::PredicateKind::Guard(Guard::Truthy { path }) if path == target => {}
-        // Self-negation carries the branch's own-arm exclusion, not a
-        // conditional shape over *other* paths; the overlay keys stay on the
-        // foreign conditions.
-        helm_schema_core::PredicateKind::Not(inner)
-            if matches!(
-                inner.kind(),
-                helm_schema_core::PredicateKind::Guard(Guard::Truthy { path }) if path == target
-            ) => {}
         // A type test on the row's own path (also negated or a disjunction
         // of such tests) partitions its domain (a type-switch arm). The
         // partition is load-bearing: the arm's sink typing holds only for

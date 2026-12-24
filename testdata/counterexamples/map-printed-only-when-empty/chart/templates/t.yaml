@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers: [{name: a, image: b}]
+  volumes:
+    -
+{{- with .Values.v }}
+      name: d
+{{- else }}
+{{ toYaml .Values.v | nindent 6 }}
+{{- end }}

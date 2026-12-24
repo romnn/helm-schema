@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: a
+      image: b
+      securityContext:
+{{- if .Values.sc }}
+{{ toYaml (omit .Values.sc "enabled") | nindent 8 }}
+{{- else }}
+{{ toYaml .Values.sc | nindent 8 }}
+{{- end }}
