@@ -9,6 +9,7 @@ mod definition_graph;
 mod junction_groups;
 mod naming;
 mod single_use;
+mod test_order;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
@@ -71,6 +72,7 @@ pub fn minimize_schema(
     name_definitions(&mut minimized, &anonymous, names);
     if has_private_definitions {
         junction_groups::share_reference_groups_with_scope(&mut minimized, has_scoped);
+        test_order::put_cheap_tests_first_with_scope(&mut minimized, has_scoped);
     }
     minimized
 }
