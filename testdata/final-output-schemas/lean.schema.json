@@ -52,17 +52,6 @@
         {
           "not": {
             "additionalProperties": {
-              "$ref": "#/definitions/values~1replicas~1anyOf~1array+null,boolean,number+object+string"
-            },
-            "propertyNames": {
-              "$ref": "#/definitions/values~1replicas~1string"
-            },
-            "type": "object"
-          }
-        },
-        {
-          "not": {
-            "additionalProperties": {
               "not": {
                 "pattern": "[^A-Za-z0-9_.$/+: \t-]"
               },
@@ -80,37 +69,31 @@
             },
             "type": "object"
           }
+        },
+        {
+          "not": {
+            "additionalProperties": {
+              "$ref": "#/definitions/values~1replicas~1anyOf~1array+null,boolean,number+object+string"
+            },
+            "propertyNames": {
+              "$ref": "#/definitions/values~1replicas~1string"
+            },
+            "type": "object"
+          }
         }
       ]
     },
     "values/replicas/anyOf/array+null,boolean,number+object+string": {
       "anyOf": [
         {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "type": [
-                  "null",
-                  "boolean",
-                  "number"
-                ]
-              },
-              {
-                "$ref": "#/definitions/values~1replicas~1string"
-              }
-            ]
-          },
-          "propertyNames": {
-            "$ref": "#/definitions/values~1replicas~1string"
-          },
-          "type": "object"
-        },
-        {
           "type": [
             "null",
             "boolean",
             "number"
           ]
+        },
+        {
+          "$ref": "#/definitions/values~1replicas~1string"
         },
         {
           "items": {
@@ -130,7 +113,24 @@
           "type": "array"
         },
         {
-          "$ref": "#/definitions/values~1replicas~1string"
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": [
+                  "null",
+                  "boolean",
+                  "number"
+                ]
+              },
+              {
+                "$ref": "#/definitions/values~1replicas~1string"
+              }
+            ]
+          },
+          "propertyNames": {
+            "$ref": "#/definitions/values~1replicas~1string"
+          },
+          "type": "object"
         }
       ]
     },
@@ -217,17 +217,8 @@
       ],
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1replicas~1string;pattern-t-0"
-        },
-        {
           "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
           "type": "string"
-        },
-        {
-          "$ref": "#/definitions/values~1replicas~1integer:int32;number-of-desired-pods"
-        },
-        {
-          "$ref": "#/definitions/values~1replicas~1null:int32;number-of-desired-pods"
         },
         {
           "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
@@ -244,6 +235,15 @@
         {
           "pattern": "<no value>",
           "type": "string"
+        },
+        {
+          "$ref": "#/definitions/values~1replicas~1string;pattern-t-0"
+        },
+        {
+          "$ref": "#/definitions/values~1replicas~1integer:int32;number-of-desired-pods"
+        },
+        {
+          "$ref": "#/definitions/values~1replicas~1null:int32;number-of-desired-pods"
         }
       ]
     },
@@ -254,34 +254,6 @@
       "allOf": [
         {
           "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enabled=false"
-              },
-              {
-                "properties": {
-                  "replicas": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "replicas"
-                ],
-                "type": "object"
-              }
-            ]
-          },
-          "then": {
-            "additionalProperties": {},
-            "properties": {
-              "replicas": {
-                "$ref": "#/definitions/values~1replicas~1allOf~1not~1object"
-              }
-            }
-          }
-        },
-        {
-          "if": {
             "$ref": "#/definitions/constrains~1enabled=false"
           },
           "then": {
@@ -290,17 +262,8 @@
               "replicas": {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/values~1replicas~1string;pattern-t-0"
-                  },
-                  {
                     "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
                     "type": "string"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1replicas~1integer:int32;number-of-desired-pods"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1replicas~1null:int32;number-of-desired-pods"
                   },
                   {
                     "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
@@ -317,6 +280,15 @@
                   {
                     "pattern": "<no value>",
                     "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1replicas~1string;pattern-t-0"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1replicas~1integer:int32;number-of-desired-pods"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1replicas~1null:int32;number-of-desired-pods"
                   }
                 ]
               }
@@ -327,9 +299,6 @@
           "if": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1enabled=false"
-              },
-              {
                 "properties": {
                   "replicas": {
                     "type": "array"
@@ -339,6 +308,9 @@
                   "replicas"
                 ],
                 "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled=false"
               }
             ]
           },
@@ -352,6 +324,34 @@
                   },
                   "type": "array"
                 }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "properties": {
+                  "replicas": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "replicas"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled=false"
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "replicas": {
+                "$ref": "#/definitions/values~1replicas~1allOf~1not~1object"
               }
             }
           }

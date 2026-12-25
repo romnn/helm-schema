@@ -4,297 +4,6 @@
   "allOf": [
     {
       "if": {
-        "$ref": "#/definitions/t"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "statefulSet": {
-                "description": "stateful set",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "natsBox": {
-                "additionalProperties": {},
-                "description": "natsBox\nNATS Box Deployment and associated resources",
-                "properties": {
-                  "serviceAccount": {
-                    "description": "service account",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "config": {
-                "additionalProperties": {},
-                "description": "NATS config",
-                "properties": {
-                  "jetstream": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "fileStore": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "promExporter": {
-                "description": "stateful set -> pod template -> prom-exporter container\nconfig.monitor must be enabled",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "natsBox": {
-                "additionalProperties": {},
-                "description": "natsBox\nNATS Box Deployment and associated resources",
-                "properties": {
-                  "contentsSecret": {
-                    "description": "contents secret",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "serviceAccount": {
-                "description": "service account",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "config": {
-                "additionalProperties": {},
-                "description": "NATS config",
-                "properties": {
-                  "jetstream": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "headlessService": {
-                "description": "headless service",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "config": {
-                "additionalProperties": {},
-                "description": "NATS config",
-                "properties": {
-                  "resolver": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "natsBox": {
-                "additionalProperties": {},
-                "description": "natsBox\nNATS Box Deployment and associated resources",
-                "properties": {
-                  "contextsSecret": {
-                    "description": "contexts secret",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "natsBox": {
-                "description": "natsBox\nNATS Box Deployment and associated resources",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "natsBox": {
-                "additionalProperties": {},
-                "description": "natsBox\nNATS Box Deployment and associated resources",
-                "properties": {
-                  "deployment": {
-                    "description": "deployment",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "config": {
-                "additionalProperties": {},
-                "description": "NATS config",
-                "properties": {
-                  "websocket": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "ingress": {
-                        "description": "ingress\nservice must be enabled also",
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "config": {
-                "additionalProperties": {},
-                "description": "NATS config",
-                "properties": {
-                  "resolver": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "pvc": {
-                        "description": "stateful set -> volume claim templates -> resolver pvc",
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "promExporter": {
-                "additionalProperties": {},
-                "description": "stateful set -> pod template -> prom-exporter container\nconfig.monitor must be enabled",
-                "properties": {
-                  "podMonitor": {
-                    "description": "prometheus pod monitor",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "configMap": {
-                "description": "config map",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "config": {
-                "additionalProperties": {},
-                "description": "NATS config",
-                "properties": {
-                  "jetstream": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "fileStore": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "pvc": {
-                            "description": "stateful set -> volume claim templates -> jetstream pvc",
-                            "type": "object"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "podDisruptionBudget": {
-                "description": "pod disruption budget",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "config": {
-                "additionalProperties": {},
-                "description": "NATS config",
-                "properties": {
-                  "websocket": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "service": {
-                "description": "service",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "config": {
-                "description": "NATS config",
-                "type": "object"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
       },
       "then": {
@@ -366,255 +75,575 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "statefulSet": {
+                "description": "stateful set",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "promExporter": {
+                "description": "stateful set -> pod template -> prom-exporter container\nconfig.monitor must be enabled",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "serviceAccount": {
+                "description": "service account",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "headlessService": {
+                "description": "headless service",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "natsBox": {
+                "description": "natsBox\nNATS Box Deployment and associated resources",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "configMap": {
+                "description": "config map",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "podDisruptionBudget": {
+                "description": "pod disruption budget",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "service": {
+                "description": "service",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "description": "NATS config",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "natsBox": {
+                "additionalProperties": {},
+                "description": "natsBox\nNATS Box Deployment and associated resources",
+                "properties": {
+                  "serviceAccount": {
+                    "description": "service account",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "natsBox": {
+                "additionalProperties": {},
+                "description": "natsBox\nNATS Box Deployment and associated resources",
+                "properties": {
+                  "contentsSecret": {
+                    "description": "contents secret",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "description": "NATS config",
+                "properties": {
+                  "jetstream": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "description": "NATS config",
+                "properties": {
+                  "resolver": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "natsBox": {
+                "additionalProperties": {},
+                "description": "natsBox\nNATS Box Deployment and associated resources",
+                "properties": {
+                  "contextsSecret": {
+                    "description": "contexts secret",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "natsBox": {
+                "additionalProperties": {},
+                "description": "natsBox\nNATS Box Deployment and associated resources",
+                "properties": {
+                  "deployment": {
+                    "description": "deployment",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "promExporter": {
+                "additionalProperties": {},
+                "description": "stateful set -> pod template -> prom-exporter container\nconfig.monitor must be enabled",
+                "properties": {
+                  "podMonitor": {
+                    "description": "prometheus pod monitor",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "description": "NATS config",
+                "properties": {
+                  "websocket": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "description": "NATS config",
+                "properties": {
+                  "jetstream": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "fileStore": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "description": "NATS config",
+                "properties": {
+                  "websocket": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "ingress": {
+                        "description": "ingress\nservice must be enabled also",
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "description": "NATS config",
+                "properties": {
+                  "resolver": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "pvc": {
+                        "description": "stateful set -> volume claim templates -> resolver pvc",
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "description": "NATS config",
+                "properties": {
+                  "jetstream": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "fileStore": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "pvc": {
+                            "description": "stateful set -> volume claim templates -> jetstream pvc",
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
               {
                 "anyOf": [
                   {
-                    "not": {
-                      "properties": {
-                        "config": {
-                          "properties": {
-                            "websocket": {
-                              "properties": {
-                                "ingress": {}
-                              },
-                              "required": [
-                                "ingress"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "websocket"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "config"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "config": {
-                        "properties": {
-                          "websocket": {
-                            "properties": {
-                              "ingress": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            },
-                            "required": [
-                              "ingress"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "websocket"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "config"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "config": {
-                          "properties": {
-                            "jetstream": {
-                              "properties": {
-                                "fileStore": {}
-                              },
-                              "required": [
-                                "fileStore"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "jetstream"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "config"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "config": {
-                        "properties": {
-                          "jetstream": {
-                            "properties": {
-                              "fileStore": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            },
-                            "required": [
-                              "fileStore"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "jetstream"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "config"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "natsBox": {
-                          "$ref": "#/definitions/constrains~1serviceAccount@2"
-                        }
-                      },
-                      "required": [
-                        "natsBox"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
                     "properties": {
                       "natsBox": {
-                        "$ref": "#/definitions/constrains~1serviceAccount=null"
+                        "enum": [
+                          null
+                        ]
                       }
                     },
                     "required": [
                       "natsBox"
                     ],
                     "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "natsBox": {}
+                      },
+                      "required": [
+                        "natsBox"
+                      ],
+                      "type": "object"
+                    }
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount"
-              },
-              {
-                "$ref": "#/definitions/constrains~1statefulSet"
               },
               {
                 "$ref": "#/definitions/t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount"
-              },
-              {
-                "$ref": "#/definitions/constrains~1statefulSet"
+                "anyOf": [
+                  {
+                    "properties": {
+                      "service": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "service"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {}
+                      },
+                      "required": [
+                        "service"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
               },
               {
                 "$ref": "#/definitions/t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/values~1not~1:t"
+                "anyOf": [
+                  {
+                    "properties": {
+                      "podDisruptionBudget": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "podDisruptionBudget"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podDisruptionBudget": {}
+                      },
+                      "required": [
+                        "podDisruptionBudget"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1nameOverride"
+                "$ref": "#/definitions/t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "configMap": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "configMap"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "configMap": {}
+                      },
+                      "required": [
+                        "configMap"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                "$ref": "#/definitions/t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "statefulSet": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "statefulSet"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "statefulSet": {}
+                      },
+                      "required": [
+                        "statefulSet"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
+                "$ref": "#/definitions/t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "config": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "config"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "config": {}
+                      },
+                      "required": [
+                        "config"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "promExporter": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "promExporter"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "promExporter": {}
+                      },
+                      "required": [
+                        "promExporter"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "headlessService": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "headlessService"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "headlessService": {}
+                      },
+                      "required": [
+                        "headlessService"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/t"
               }
             ]
           },
@@ -727,9 +756,17 @@
                   {
                     "properties": {
                       "natsBox": {
-                        "enum": [
-                          null
-                        ]
+                        "properties": {
+                          "contextsSecret": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "contextsSecret"
+                        ],
+                        "type": "object"
                       }
                     },
                     "required": [
@@ -737,28 +774,6 @@
                     ],
                     "type": "object"
                   },
-                  {
-                    "not": {
-                      "properties": {
-                        "natsBox": {}
-                      },
-                      "required": [
-                        "natsBox"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
                   {
                     "not": {
                       "properties": {
@@ -777,27 +792,6 @@
                       ],
                       "type": "object"
                     }
-                  },
-                  {
-                    "properties": {
-                      "natsBox": {
-                        "properties": {
-                          "contextsSecret": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "contextsSecret"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "natsBox"
-                    ],
-                    "type": "object"
                   }
                 ]
               },
@@ -854,229 +848,6 @@
               },
               {
                 "$ref": "#/definitions/t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "config": {
-                          "properties": {
-                            "jetstream": {
-                              "properties": {
-                                "fileStore": {
-                                  "properties": {
-                                    "pvc": {}
-                                  },
-                                  "required": [
-                                    "pvc"
-                                  ],
-                                  "type": "object"
-                                }
-                              },
-                              "required": [
-                                "fileStore"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "jetstream"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "config"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "config": {
-                        "properties": {
-                          "jetstream": {
-                            "properties": {
-                              "fileStore": {
-                                "properties": {
-                                  "pvc": {
-                                    "enum": [
-                                      null
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "pvc"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "fileStore"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "jetstream"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "config"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "service": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "service"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {}
-                      },
-                      "required": [
-                        "service"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "podDisruptionBudget": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "podDisruptionBudget"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podDisruptionBudget": {}
-                      },
-                      "required": [
-                        "podDisruptionBudget"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "configMap": {}
-                      },
-                      "required": [
-                        "configMap"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "configMap": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "configMap"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "statefulSet": {}
-                      },
-                      "required": [
-                        "statefulSet"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "statefulSet": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "statefulSet"
-                    ],
-                    "type": "object"
-                  }
-                ]
               }
             ]
           },
@@ -1255,59 +1026,56 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/t"
+              },
+              {
                 "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "config": {}
-                      },
-                      "required": [
-                        "config"
-                      ],
-                      "type": "object"
-                    }
-                  },
                   {
                     "properties": {
                       "config": {
-                        "enum": [
-                          null
-                        ]
+                        "properties": {
+                          "websocket": {
+                            "properties": {
+                              "ingress": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            },
+                            "required": [
+                              "ingress"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "websocket"
+                        ],
+                        "type": "object"
                       }
                     },
                     "required": [
                       "config"
                     ],
                     "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
+                  },
                   {
                     "not": {
                       "properties": {
                         "config": {
                           "properties": {
-                            "resolver": {
+                            "websocket": {
                               "properties": {
-                                "pvc": {}
+                                "ingress": {}
                               },
                               "required": [
-                                "pvc"
+                                "ingress"
                               ],
                               "type": "object"
                             }
                           },
                           "required": [
-                            "resolver"
+                            "websocket"
                           ],
                           "type": "object"
                         }
@@ -1317,7 +1085,120 @@
                       ],
                       "type": "object"
                     }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "config": {
+                        "properties": {
+                          "jetstream": {
+                            "properties": {
+                              "fileStore": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            },
+                            "required": [
+                              "fileStore"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "jetstream"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "config"
+                    ],
+                    "type": "object"
                   },
+                  {
+                    "not": {
+                      "properties": {
+                        "config": {
+                          "properties": {
+                            "jetstream": {
+                              "properties": {
+                                "fileStore": {}
+                              },
+                              "required": [
+                                "fileStore"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "jetstream"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "config"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "natsBox": {
+                        "$ref": "#/definitions/constrains~1serviceAccount=null"
+                      }
+                    },
+                    "required": [
+                      "natsBox"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "natsBox": {
+                          "$ref": "#/definitions/constrains~1serviceAccount@2"
+                        }
+                      },
+                      "required": [
+                        "natsBox"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/t"
+              },
+              {
+                "anyOf": [
                   {
                     "properties": {
                       "config": {
@@ -1346,46 +1227,35 @@
                       "config"
                     ],
                     "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "promExporter": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "promExporter"
-                    ],
-                    "type": "object"
                   },
                   {
                     "not": {
                       "properties": {
-                        "promExporter": {}
+                        "config": {
+                          "properties": {
+                            "resolver": {
+                              "properties": {
+                                "pvc": {}
+                              },
+                              "required": [
+                                "pvc"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "resolver"
+                          ],
+                          "type": "object"
+                        }
                       },
                       "required": [
-                        "promExporter"
+                        "config"
                       ],
                       "type": "object"
                     }
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/t"
               }
             ]
           },
@@ -1398,29 +1268,159 @@
                 "anyOf": [
                   {
                     "properties": {
-                      "headlessService": {
-                        "enum": [
-                          null
-                        ]
+                      "config": {
+                        "properties": {
+                          "jetstream": {
+                            "properties": {
+                              "fileStore": {
+                                "properties": {
+                                  "pvc": {
+                                    "enum": [
+                                      null
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "pvc"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "fileStore"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "jetstream"
+                        ],
+                        "type": "object"
                       }
                     },
                     "required": [
-                      "headlessService"
+                      "config"
                     ],
                     "type": "object"
                   },
                   {
                     "not": {
                       "properties": {
-                        "headlessService": {}
+                        "config": {
+                          "properties": {
+                            "jetstream": {
+                              "properties": {
+                                "fileStore": {
+                                  "properties": {
+                                    "pvc": {}
+                                  },
+                                  "required": [
+                                    "pvc"
+                                  ],
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "fileStore"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "jetstream"
+                          ],
+                          "type": "object"
+                        }
                       },
                       "required": [
-                        "headlessService"
+                        "config"
                       ],
                       "type": "object"
                     }
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount"
+              },
+              {
+                "$ref": "#/definitions/constrains~1statefulSet"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount"
+              },
+              {
+                "$ref": "#/definitions/constrains~1statefulSet"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-1"
               }
             ]
           }
@@ -1562,30 +1562,21 @@
     "constrains/group-0": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1natsBox.serviceAccount"
+          "$ref": "#/definitions/constrains~1podDisruptionBudget"
         },
         {
-          "$ref": "#/definitions/constrains~1podDisruptionBudget"
+          "$ref": "#/definitions/constrains~1service"
         },
         {
           "$ref": "#/definitions/constrains~1promExporter.podMonitor"
         },
         {
-          "$ref": "#/definitions/constrains~1service"
+          "$ref": "#/definitions/constrains~1natsBox.serviceAccount"
         }
       ]
     },
     "constrains/group-1": {
       "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1config.jetstream.fileStore.pvc"
-        },
-        {
-          "$ref": "#/definitions/constrains~1config.resolver.pvc"
-        },
-        {
-          "$ref": "#/definitions/constrains~1config.websocket.ingress"
-        },
         {
           "$ref": "#/definitions/constrains~1configMap"
         },
@@ -1600,6 +1591,15 @@
         },
         {
           "$ref": "#/definitions/constrains~1natsBox.deployment"
+        },
+        {
+          "$ref": "#/definitions/constrains~1config.resolver.pvc"
+        },
+        {
+          "$ref": "#/definitions/constrains~1config.websocket.ingress"
+        },
+        {
+          "$ref": "#/definitions/constrains~1config.jetstream.fileStore.pvc"
         }
       ]
     },
@@ -1798,12 +1798,6 @@
           "type": "object"
         },
         {
-          "not": {
-            "const": 0
-          },
-          "type": "number"
-        },
-        {
           "minLength": 1,
           "type": "string"
         },
@@ -1813,6 +1807,12 @@
         },
         {
           "const": true
+        },
+        {
+          "not": {
+            "const": 0
+          },
+          "type": "number"
         }
       ]
     },

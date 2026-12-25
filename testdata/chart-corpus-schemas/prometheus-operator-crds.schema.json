@@ -18,9 +18,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null@2"
-            },
-            {
               "not": {
                 "allOf": [
                   {
@@ -48,14 +45,14 @@
                   }
                 ]
               }
+            },
+            {
+              "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null@2"
             }
           ]
         },
         {
           "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null@2"
-            },
             {
               "not": {
                 "anyOf": [
@@ -91,13 +88,16 @@
                     "type": "object"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1annotations+annotations=null"
+                    "$ref": "#/definitions/constrains~1annotations"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1annotations"
+                    "$ref": "#/definitions/constrains~1annotations+annotations=null"
                   }
                 ]
               }
+            },
+            {
+              "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null@2"
             }
           ]
         }
@@ -105,6 +105,9 @@
     },
     "constrains/annotations+annotations:helm-yaml-contained+annotations=null@2": {
       "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1annotations+annotations=null"
+        },
         {
           "properties": {
             "annotations": {
@@ -115,9 +118,6 @@
             "annotations"
           ],
           "type": "object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1annotations+annotations=null"
         }
       ]
     },
@@ -217,18 +217,6 @@
     "helm-yaml-contained": {
       "anyOf": [
         {
-          "additionalProperties": {
-            "$ref": "#/definitions/helm-yaml-contained"
-          },
-          "propertyNames": {
-            "maxLength": 170,
-            "not": {
-              "pattern": "^<<$|<no value>|[-  ￾￿]|^\\n|^ [^\\n]*\\n"
-            }
-          },
-          "type": "object"
-        },
-        {
           "type": [
             "null",
             "boolean",
@@ -240,6 +228,18 @@
             "pattern": "<no value>|[-  ￾￿]|^\\n|^ [^\\n]*\\n"
           },
           "type": "string"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/helm-yaml-contained"
+          },
+          "propertyNames": {
+            "maxLength": 170,
+            "not": {
+              "pattern": "^<<$|<no value>|[-  ￾￿]|^\\n|^ [^\\n]*\\n"
+            }
+          },
+          "type": "object"
         },
         {
           "items": {
@@ -256,12 +256,6 @@
           "type": "object"
         },
         {
-          "not": {
-            "const": 0
-          },
-          "type": "number"
-        },
-        {
           "minLength": 1,
           "type": "string"
         },
@@ -271,6 +265,12 @@
         },
         {
           "const": true
+        },
+        {
+          "not": {
+            "const": 0
+          },
+          "type": "number"
         }
       ]
     },
@@ -288,18 +288,8 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
+                    "type": "object"
                   },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1probes.enabled:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
                   {
                     "anyOf": [
                       {
@@ -327,9 +317,6 @@
                         }
                       }
                     ]
-                  },
-                  {
-                    "type": "object"
                   }
                 ]
               },
@@ -371,18 +358,10 @@
               {
                 "allOf": [
                   {
+                    "type": "object"
+                  },
+                  {
                     "anyOf": [
-                      {
-                        "not": {
-                          "properties": {
-                            "alertmanagerconfigs": {}
-                          },
-                          "required": [
-                            "alertmanagerconfigs"
-                          ],
-                          "type": "object"
-                        }
-                      },
                       {
                         "properties": {
                           "alertmanagerconfigs": {
@@ -395,37 +374,19 @@
                           "alertmanagerconfigs"
                         ],
                         "type": "object"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "alertmanagerconfigs": {}
+                          },
+                          "required": [
+                            "alertmanagerconfigs"
+                          ],
+                          "type": "object"
+                        }
                       }
                     ]
-                  },
-                  {
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1podmonitors.enabled:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1prometheusrules.enabled:t"
                   }
                 ]
               },
@@ -467,18 +428,10 @@
               {
                 "allOf": [
                   {
+                    "type": "object"
+                  },
+                  {
                     "anyOf": [
-                      {
-                        "not": {
-                          "properties": {
-                            "scrapeconfigs": {}
-                          },
-                          "required": [
-                            "scrapeconfigs"
-                          ],
-                          "type": "object"
-                        }
-                      },
                       {
                         "properties": {
                           "scrapeconfigs": {
@@ -491,29 +444,29 @@
                           "scrapeconfigs"
                         ],
                         "type": "object"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "scrapeconfigs": {}
+                          },
+                          "required": [
+                            "scrapeconfigs"
+                          ],
+                          "type": "object"
+                        }
                       }
                     ]
-                  },
-                  {
-                    "type": "object"
                   }
                 ]
               },
               {
                 "allOf": [
                   {
+                    "type": "object"
+                  },
+                  {
                     "anyOf": [
-                      {
-                        "not": {
-                          "properties": {
-                            "alertmanagers": {}
-                          },
-                          "required": [
-                            "alertmanagers"
-                          ],
-                          "type": "object"
-                        }
-                      },
                       {
                         "properties": {
                           "alertmanagers": {
@@ -526,11 +479,19 @@
                           "alertmanagers"
                         ],
                         "type": "object"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "alertmanagers": {}
+                          },
+                          "required": [
+                            "alertmanagers"
+                          ],
+                          "type": "object"
+                        }
                       }
                     ]
-                  },
-                  {
-                    "type": "object"
                   }
                 ]
               },
@@ -541,17 +502,6 @@
                   },
                   {
                     "anyOf": [
-                      {
-                        "not": {
-                          "properties": {
-                            "prometheusagents": {}
-                          },
-                          "required": [
-                            "prometheusagents"
-                          ],
-                          "type": "object"
-                        }
-                      },
                       {
                         "properties": {
                           "prometheusagents": {
@@ -564,21 +514,19 @@
                           "prometheusagents"
                         ],
                         "type": "object"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "prometheusagents": {}
+                          },
+                          "required": [
+                            "prometheusagents"
+                          ],
+                          "type": "object"
+                        }
                       }
                     ]
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1servicemonitors.enabled:t"
                   }
                 ]
               },
@@ -589,17 +537,6 @@
                   },
                   {
                     "anyOf": [
-                      {
-                        "not": {
-                          "properties": {
-                            "podmonitors": {}
-                          },
-                          "required": [
-                            "podmonitors"
-                          ],
-                          "type": "object"
-                        }
-                      },
                       {
                         "properties": {
                           "podmonitors": {
@@ -612,6 +549,17 @@
                           "podmonitors"
                         ],
                         "type": "object"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "podmonitors": {}
+                          },
+                          "required": [
+                            "podmonitors"
+                          ],
+                          "type": "object"
+                        }
                       }
                     ]
                   }
@@ -624,17 +572,6 @@
                   },
                   {
                     "anyOf": [
-                      {
-                        "not": {
-                          "properties": {
-                            "thanosrulers": {}
-                          },
-                          "required": [
-                            "thanosrulers"
-                          ],
-                          "type": "object"
-                        }
-                      },
                       {
                         "properties": {
                           "thanosrulers": {
@@ -647,6 +584,17 @@
                           "thanosrulers"
                         ],
                         "type": "object"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "thanosrulers": {}
+                          },
+                          "required": [
+                            "thanosrulers"
+                          ],
+                          "type": "object"
+                        }
                       }
                     ]
                   }
@@ -660,17 +608,6 @@
                   {
                     "anyOf": [
                       {
-                        "not": {
-                          "properties": {
-                            "servicemonitors": {}
-                          },
-                          "required": [
-                            "servicemonitors"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      {
                         "properties": {
                           "servicemonitors": {
                             "enum": [
@@ -682,8 +619,71 @@
                           "servicemonitors"
                         ],
                         "type": "object"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "servicemonitors": {}
+                          },
+                          "required": [
+                            "servicemonitors"
+                          ],
+                          "type": "object"
+                        }
                       }
                     ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1annotations:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1probes.enabled:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1annotations:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1podmonitors.enabled:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1annotations:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1prometheusrules.enabled:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1annotations:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1servicemonitors.enabled:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1annotations+annotations:helm-yaml-contained+annotations=null"
                   }
                 ]
               }
@@ -714,11 +714,6 @@
               "annotations": {
                 "anyOf": [
                   {
-                    "not": {
-                      "$ref": "#/definitions/helm-yaml-contained"
-                    }
-                  },
-                  {
                     "additionalProperties": {
                       "type": [
                         "string",
@@ -737,6 +732,11 @@
                   {
                     "not": {
                       "$ref": "#/definitions/t"
+                    }
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/helm-yaml-contained"
                     }
                   }
                 ],
