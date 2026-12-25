@@ -93,13 +93,15 @@ impl<'a> PathSchemaResolver<'a> {
                 return false;
             }
             if evidence_by_path.get(path).is_some_and(|evidence| {
-                !evidence.facts.has_non_control_use && evidence.facts.has_referenced_descendants
+                evidence.facts.accepted_dependency_values_root_fragment
+                    || !evidence.facts.has_non_control_use
+                        && evidence.facts.has_referenced_descendants
             }) && let Some(properties) = info
                 .schema
                 .get_mut("properties")
                 .and_then(Value::as_object_mut)
             {
-                // A member-access host documents its unread siblings.
+                // A member-access host, like a dependency's section, documents its unread siblings.
                 // The children's own consumptions supply their constraints.
                 for child in properties.values_mut() {
                     *child = crate::values_yaml::property_slots(child);

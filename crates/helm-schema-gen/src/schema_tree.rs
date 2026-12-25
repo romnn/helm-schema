@@ -6,13 +6,13 @@ use helm_schema_core::{Segment, ValuesPath};
 use serde_json::{Map, Value};
 use serde_yaml::Value as YamlValue;
 
+use crate::RootPolicy;
 use crate::merge::merge_two_schemas;
 use crate::schema_node::{JsonSchemaType, SchemaNode, SchemaTypeKeyword, TypedSchemaNode};
 use crate::values_yaml::{
     child_value_path, property_slots, schema_node_from_yaml_value_with_skips,
     yaml_value_at_segments,
 };
-use crate::{DeclaredTypes, RootPolicy};
 
 #[derive(Clone)]
 pub(crate) struct SchemaDocument {
@@ -154,7 +154,6 @@ impl SchemaDocument {
         values_yaml_doc: &YamlValue,
         root_paths: &[Vec<String>],
         skip_paths: &BTreeSet<Vec<String>>,
-        declared_types: DeclaredTypes,
     ) -> usize {
         let mut insertions = Vec::new();
         for root_path in root_paths {
@@ -166,7 +165,6 @@ impl SchemaDocument {
                 root_path,
                 yaml,
                 skip_paths,
-                declared_types,
                 &mut insertions,
             );
         }
@@ -994,12 +992,13 @@ fn add_branch_property_placeholders_to_node(host: &mut SchemaNode, branch: &Sche
     }
 }
 
+/// Names the declared keys that no template reads. Nothing consumes them, so their defaults say
+/// nothing about their types (ADR 0043).
 fn collect_missing_yaml_default_insertions(
     root_schema: &SchemaNode,
     current_path: &[String],
     yaml: &YamlValue,
     skip_paths: &BTreeSet<Vec<String>>,
-    declared_types: DeclaredTypes,
     insertions: &mut Vec<(Vec<String>, SchemaNode)>,
 ) {
     if skip_paths.iter().any(|skip_path| {
@@ -1028,7 +1027,6 @@ fn collect_missing_yaml_default_insertions(
                 &child_path,
                 value_yaml,
                 skip_paths,
-                declared_types,
                 insertions,
             );
         }
@@ -1038,11 +1036,13 @@ fn collect_missing_yaml_default_insertions(
     if !root_schema.path_exists(current_path)
         && let Some(schema) = schema_node_from_yaml_value_with_skips(yaml, current_path, skip_paths)
     {
-        let schema = match declared_types {
-            DeclaredTypes::Assert => schema,
-            DeclaredTypes::Annotate => SchemaNode::foreign(property_slots(&schema.into_value())),
+        let slots = property_slots(&schema.into_value());
+        let slots = if crate::schema_model::is_empty_schema(&slots) {
+            SchemaNode::empty()
+        } else {
+            SchemaNode::foreign(slots)
         };
-        insertions.push((current_path.to_vec(), schema));
+        insertions.push((current_path.to_vec(), slots));
     }
 }
 

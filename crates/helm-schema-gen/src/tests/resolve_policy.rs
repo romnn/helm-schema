@@ -957,14 +957,20 @@ fn pathless_conditional_target_does_not_own_descendant_defaults() {
         "dependency descendants remain valid in the conditional target's off state: {schema}"
     );
     assert!(
-        !schema_accepts_instance(
+        schema
+            .pointer("/properties/dependency/properties/nested")
+            .is_some(),
+        "an empty root target must not suppress the dependency's descendants: {schema}"
+    );
+    assert!(
+        schema_accepts_instance(
             &schema,
             &serde_json::json!({
                 "enabled": false,
                 "dependency": { "nested": "not the declared integer" }
             })
         ),
-        "an empty root target must not suppress dependency descendant typing: {schema}"
+        "Helm renders any value of a key that no template reads: {schema}"
     );
 }
 

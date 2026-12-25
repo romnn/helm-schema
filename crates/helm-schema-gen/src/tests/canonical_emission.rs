@@ -316,7 +316,6 @@ fn canonical_object_conjunction_survives_missing_default_backfill() -> eyre::Res
         &defaults,
         &[Vec::new()],
         &std::collections::BTreeSet::new(),
-        crate::DeclaredTypes::Assert,
     );
     let schema = schema.into_value();
 
@@ -325,8 +324,8 @@ fn canonical_object_conjunction_survives_missing_default_backfill() -> eyre::Res
         want: Some(&provider_payload)
     );
     sim_assert_eq!(
-        have: schema.pointer("/properties/value/properties/member/type"),
-        want: Some(&json!("string"))
+        have: schema.pointer("/properties/value/properties/member"),
+        want: Some(&json!({}))
     );
     let validator = jsonschema::validator_for(&schema)
         .map_err(|error| eyre::eyre!("compile canonical schema: {error}"))?;
@@ -361,7 +360,6 @@ fn canonical_not_null_conjunction_survives_completion_default_backfill() -> eyre
         &defaults,
         &[Vec::new()],
         &std::collections::BTreeSet::new(),
-        crate::DeclaredTypes::Assert,
     );
     let schema = schema.into_value();
 
@@ -374,8 +372,8 @@ fn canonical_not_null_conjunction_survives_completion_default_backfill() -> eyre
         want: Some(&json!({ "not": { "type": "null" } }))
     );
     sim_assert_eq!(
-        have: schema.pointer("/properties/value/properties/member/type"),
-        want: Some(&json!("string"))
+        have: schema.pointer("/properties/value/properties/member"),
+        want: Some(&json!({}))
     );
     let validator = jsonschema::validator_for(&schema)
         .map_err(|error| eyre::eyre!("compile canonical schema: {error}"))?;
@@ -611,7 +609,6 @@ fn mixed_type_not_null_conjunction_survives_default_backfill() -> eyre::Result<(
         &defaults,
         &[Vec::new()],
         &std::collections::BTreeSet::new(),
-        crate::DeclaredTypes::Assert,
     );
     let schema = schema.into_value();
     let validator = jsonschema::validator_for(&schema)
@@ -620,7 +617,7 @@ fn mixed_type_not_null_conjunction_survives_default_backfill() -> eyre::Result<(
     assert!(!validator.is_valid(&json!({ "value": null })));
     assert!(validator.is_valid(&json!({ "value": "configured" })));
     assert!(validator.is_valid(&json!({ "value": { "member": "configured" } })));
-    assert!(!validator.is_valid(&json!({ "value": { "member": 7 } })));
+    assert!(validator.is_valid(&json!({ "value": { "member": 7 } })));
     Ok(())
 }
 

@@ -14,30 +14,35 @@ use crate::output::{
     ReferencePolicy,
 };
 
+/// A custom kind with no resource schema: only the declared default types `replicas`.
+const WIDGET: &str = indoc! {"
+    apiVersion: example.com/v1
+    kind: Widget
+    metadata:
+      name: lone
+    spec:
+      replicas: {{ .Values.replicas }}
+"};
+
 fn session(authoring: AuthoringPolicy) -> eyre::Result<crate::AnalysisSession> {
+    session_over(
+        &[
+            ("Chart.yaml", "{apiVersion: v2, name: lone, version: 0.1.0}"),
+            ("values.yaml", "replicas: 1\n"),
+            ("templates/widget.yaml", WIDGET),
+        ],
+        authoring,
+    )
+}
+
+fn session_over(
+    files: &[(&str, &str)],
+    authoring: AuthoringPolicy,
+) -> eyre::Result<crate::AnalysisSession> {
     let chart_dir = VfsPath::new(vfs::MemoryFS::new());
-    test_util::write(
-        &chart_dir.join("Chart.yaml")?,
-        indoc! {"
-            apiVersion: v2
-            name: lone
-            version: 0.1.0
-        "},
-    )?;
-    test_util::write(&chart_dir.join("values.yaml")?, "replicas: 1\n")?;
-    test_util::write(
-        &chart_dir.join("templates/configmap.yaml")?,
-        // A custom kind with no resource schema: only the declared default
-        // types `replicas`.
-        indoc! {"
-            apiVersion: example.com/v1
-            kind: Widget
-            metadata:
-              name: lone
-            spec:
-              replicas: {{ .Values.replicas }}
-        "},
-    )?;
+    for (path, contents) in files {
+        test_util::write(&chart_dir.join(path)?, contents)?;
+    }
     Ok(crate::AnalysisSession::new(crate::GenerateOptions {
         chart_source: chart_dir.into(),
         include_tests: false,
@@ -109,5 +114,49 @@ fn both_emit_paths_record_the_policy_generation_used() -> eyre::Result<()> {
             ),
         ]
     );
+    Ok(())
+}
+
+/// Helm hands a dependency every key of its section, read or not, so nothing says what an unread
+/// one may hold. The type of a default counts where the value is printed.
+#[test]
+fn a_default_types_no_key_of_a_dependency_that_nobody_reads() -> eyre::Result<()> {
+    let session = session_over(
+        &[
+            ("Chart.yaml", "{apiVersion: v2, name: lone, version: 0.1.0}"),
+            ("values.yaml", "child: {parents: a}\n"),
+            (
+                "charts/child/Chart.yaml",
+                "{apiVersion: v2, name: child, version: 0.1.0}",
+            ),
+            (
+                "charts/child/values.yaml",
+                "{replicas: 1, unread: 1, table: {entry: 1}}\n",
+            ),
+            (
+                "charts/child/templates/text.yaml",
+                indoc! {"
+                    apiVersion: v1
+                    kind: ConfigMap
+                    metadata:
+                      name: lone
+                    data:
+                      text: |
+                        replicas={{ .Values.replicas }}
+                "},
+            ),
+        ],
+        AuthoringPolicy::default(),
+    )?;
+    let validator = jsonschema::validator_for(&session.emit(REQUEST)?)?;
+    let verdicts = [
+        json!({"parents": 1}),
+        json!({"unread": "a"}),
+        json!({"table": 1}),
+        json!({"table": {"entry": "a"}}),
+        json!({"replicas": "a"}),
+    ]
+    .map(|child| validator.is_valid(&json!({ "child": child })));
+    sim_assert_eq!(have: verdicts, want: [true, true, true, true, false]);
     Ok(())
 }

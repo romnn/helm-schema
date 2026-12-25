@@ -636,7 +636,6 @@ impl<'signals> LoweredEmissionPlan<'signals> {
                 &self.documents.input_defaults,
                 &self.support.accepted_values_root_paths,
                 &self.support.default_fill_skip_paths,
-                self.authoring_policy.declared_types,
             );
         projected
     }
