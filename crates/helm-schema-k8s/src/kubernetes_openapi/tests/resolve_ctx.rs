@@ -157,6 +157,47 @@ fn closure_requires_a_definite_object_path() {
     }
 }
 
+/// A key the template computes may be any name: the value below it has a destination only where
+/// every name has the same one, whether that value is a map, a list or a scalar.
+#[test]
+fn value_below_an_unnamed_key_has_the_destination_of_every_name() {
+    let list = json!({"type": "array", "items": {"type": "string"}});
+    let root = SchemaDoc::new(json!({
+        "properties": {
+            "closed": {"properties": {"known": list}, "additionalProperties": false},
+            "empty": {"additionalProperties": false},
+            "beside": {"properties": {"known": {"type": "object"}}, "additionalProperties": list},
+            "every": {"additionalProperties": list}
+        }
+    }));
+    let segment = helm_schema_core::DYNAMIC_MAPPING_VALUE_SEGMENT;
+    for (object, below, want) in [
+        ("closed", segment.to_string(), None),
+        ("closed", format!("{segment}[*]"), None),
+        ("empty", segment.to_string(), None),
+        ("empty", format!("{segment}[*]"), None),
+        ("beside", segment.to_string(), None),
+        ("beside", format!("{segment}[*]"), None),
+        ("every", segment.to_string(), Some(list.clone())),
+        (
+            "every",
+            format!("{segment}[*]"),
+            Some(json!({"type": "string"})),
+        ),
+    ] {
+        let mut ctx = ResolveCtx::new(|_| None, "root.json".to_string(), root.clone());
+        let path = [object.to_string(), below];
+        let have = descend_schema_path_expanding_leaf_with_location(
+            &mut ctx,
+            "root.json",
+            root.root(),
+            &path,
+        )
+        .map(|leaf| leaf.schema().clone());
+        sim_assert_eq!(have: have, want: want, "{path:?}");
+    }
+}
+
 fn descend_schema_path(schema: &Value, path: &[String]) -> Option<Value> {
     let mut current = schema;
     for segment in path {

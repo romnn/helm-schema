@@ -594,19 +594,16 @@ fn descend_resolved_segment<F: FnMut(&str) -> Option<SchemaDoc>>(
         return SegmentDescent::Matched(descend_borrowed_path(ctx, key_node, next_remaining));
     }
 
-    let is_dynamic_mapping_value = segment == DYNAMIC_MAPPING_VALUE_SEGMENT;
     let (key, is_array_item) = segment
         .strip_suffix("[*]")
         .map_or((segment, false), |key| (key, true));
-
-    let direct_property = (!is_dynamic_mapping_value)
-        .then(|| {
-            node.schema
-                .get("properties")
-                .and_then(Value::as_object)
-                .and_then(|properties| properties.get(key))
-        })
-        .flatten();
+    let properties = node.schema.get("properties").and_then(Value::as_object);
+    let is_dynamic_mapping_value = key == DYNAMIC_MAPPING_VALUE_SEGMENT;
+    if is_dynamic_mapping_value && properties.is_some_and(|properties| !properties.is_empty()) {
+        // The key may be one of the declared names, each with a schema of its own.
+        return SegmentDescent::NoMatch;
+    }
+    let direct_property = properties.and_then(|properties| properties.get(key));
 
     let (next_location, next_schema) = if let Some(prop_schema) = direct_property {
         (node.location.child("properties").child(key), prop_schema)
