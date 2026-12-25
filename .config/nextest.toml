@@ -56,6 +56,26 @@ test-threads = -3
 # progress.
 slow-timeout = { period = "120s", terminate-after = 90, grace-period = "10s" }
 
+# The two longest tests start first, so a run does not end with one of them running alone.
+[[profile.integration.overrides]]
+filter = "test(=draft07_dag_validator_matches_jsonschema_on_every_corpus_schema) or test(=live::generated_output_sizes_and_family_report)"
+priority = 100
+
+# For macOS and Windows on CI: the integration profile without its two longest tests, which take two
+# thirds of its time. Linux proves them for every system, and a proof before a push runs them too.
+# - The DAG law compares two validators, both plain Rust code, on the committed schemas, so no
+#   system can change its verdict.
+# - The size report measures schemas that every system already compares with the same fixtures in
+#   `chart_corpus`, so another system could only measure the same sizes again.
+[profile.integration-portable]
+inherits = "integration"
+default-filter = """
+kind(test)
+and not binary(/^network_/)
+and not (binary_id(=helm-schema::family_witnesses) and test(/^(frozen|live)::/))
+and not test(=draft07_dag_validator_matches_jsonschema_on_every_corpus_schema)
+"""
+
 [profile.network]
 default-filter = "binary(/^network_/)"
 fail-fast = { max-fail = "all" }

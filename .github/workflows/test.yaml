@@ -68,10 +68,17 @@ jobs:
     env:
       SCCACHE_GHA_ENABLED: "true"
       RUSTC_WRAPPER: sccache
+      # The profile leaves three cores to other work on a developer's machine. A runner has three or
+      # four and no other work, so there it would run one test at a time.
+      NEXTEST_TEST_THREADS: "-1"
+      INTEGRATION_PROFILE: ${{ matrix.profile }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-latest]
+        include:
+          - { os: ubuntu-24.04, profile: integration }
+          - { os: macos-latest, profile: integration-portable }
+          - { os: windows-latest, profile: integration-portable }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/free-disk-space

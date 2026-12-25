@@ -565,7 +565,8 @@ fn dir_older_than(dir: &Path, cutoff: std::time::SystemTime) -> eyre::Result<boo
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let name = entry.file_name();
-        if name == "target" || name == "helm-schema-test-support" {
+        // No test, and no fixture beside one, reaches the binary.
+        if name == "target" || name == "tests" || name == "helm-schema-test-support" {
             continue;
         }
         let kind = entry.file_type()?;
