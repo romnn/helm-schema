@@ -553,8 +553,15 @@ fn wildcard_source_path_types_both_collection_lanes_without_empty_variant() {
     let arms = pull_secrets
         .get("anyOf")
         .and_then(Value::as_array)
-        .expect("two-lane union");
-    sim_assert_eq!(have: arms.len(), want: 2);
+        .expect("member slot");
+    // Beside the two lanes that hold members stands the one for values that hold none. Whether the
+    // loop takes such a value is the loop's own requirement: Helm 4.2.3 renders the range for
+    // `--set image.pullSecrets=0`, and any value while the loop does not run.
+    sim_assert_eq!(have: arms.len(), want: 3);
+    sim_assert_eq!(
+        have: arms.last(),
+        want: Some(&serde_json::json!({ "type": ["boolean", "integer", "null", "number", "string"] })),
+    );
     assert!(
         arms.iter()
             .all(|arm| !crate::schema_model::is_empty_schema(arm)),

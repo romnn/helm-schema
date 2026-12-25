@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.name }}
+{{- if .Capabilities.APIVersions.Has "example.com/v1" }}
+secrets:
+  {{- range $name, $worker := .Values.workers }}
+  {{- range $index, $secret := $worker.secrets }}
+  - name: {{ $secret.name }}
+  {{- end }}
+  {{- end }}
+{{- end }}

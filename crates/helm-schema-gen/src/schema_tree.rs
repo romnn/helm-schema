@@ -1503,19 +1503,20 @@ fn insert_schema_at_parts_tracking(
 
     if head.is_each_member() {
         if node.is_empty_slot() {
-            // A bare `*` member row proves members exist, not which
-            // collection lane hosts them: `range` iterates arrays and maps
-            // alike, so a slot with no other shape evidence opens both lanes
-            // instead of inventing an array-only shape.
+            // A bare `*` member row types members, not the value that hosts
+            // them: its loop may not run. Arrays and maps hold the members,
+            // every other type holds none. Which types the loop takes is its
+            // own requirement, under its own condition.
             *node = SchemaNode::foreign(serde_json::json!({
                 "anyOf": [
                     { "items": {}, "type": "array" },
                     { "additionalProperties": {}, "type": "object" },
+                    { "type": ["boolean", "integer", "null", "number", "string"] },
                 ]
             }));
             let hosted =
                 insert_map_member_row(node, path_segments, &leaf, ambiguous_union_abstentions);
-            debug_assert!(hosted, "two-lane member seed must host the row");
+            debug_assert!(hosted, "member seed must host the row");
             return;
         }
         if !node.is_array_like() {
