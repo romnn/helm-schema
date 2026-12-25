@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use helm_schema_core::{
-    ConditionalGuard, ConditionalPathOverlay, ContractPathSchemaEvidence, ContractSchemaSignals,
-    GuardConjunction, GuardValue, ProviderSchemaFragment, ValuesPath,
+    ConditionalGuard, ConditionalPathOverlay, ContractSchemaSignals, GuardConjunction, GuardValue,
+    ProviderSchemaFragment, ValuesPath,
 };
 use serde_json::Value;
 use serde_yaml::Value as YamlValue;

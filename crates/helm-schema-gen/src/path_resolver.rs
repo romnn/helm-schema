@@ -200,7 +200,8 @@ fn unobserved_parent_in_unknown_region(
 }
 
 /// What the type of a shipped default may demand of `path`, in every row of it alike: nothing
-/// once some use prints the value as text or replaces it.
+/// once some use prints the value as text or replaces it. An opaque use, such as a print into
+/// block text, still demands the type under its own guard (ADR 0043).
 pub(crate) fn declared_types_at(
     path: &ValuesPath,
     evidence: &ContractPathSchemaEvidence,
