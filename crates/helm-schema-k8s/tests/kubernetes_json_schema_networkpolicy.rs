@@ -1,5 +1,8 @@
-//! Kubernetes schema lookup regression for `NetworkPolicy`.
+//! Kubernetes schema lookup regressions, mostly for `NetworkPolicy`.
 
+use std::fs;
+
+use color_eyre::eyre;
 use helm_schema_core::{ProviderSchemaUse, ResourceRef, ResourceSchemaOracle, ValueKind, YamlPath};
 use helm_schema_k8s::{Chain, K8sSchemaProvider};
 
@@ -18,23 +21,34 @@ fn materialize_schema_for_resource(
         .map(helm_schema_core::ProviderSchemaFragment::into_schema)
 }
 
+/// The release a user gets by default is read from the plain flavour. Expanded, it is what
+/// upstream itself publishes as `-standalone-strict`, the flavour kubeconform judges by.
 #[test]
-fn materialize_networkpolicy_v1_35() {
+fn a_plain_document_reads_as_the_standalone_strict_one() -> eyre::Result<()> {
     let provider = bundled_k8s_provider("v1.35.0");
-
-    let r = ResourceRef::concrete(
-        "networking.k8s.io/v1".to_string(),
-        "NetworkPolicy".to_string(),
-    );
-
-    let schema = materialize_schema_for_resource(&provider, &r).expect("materialize schema");
-
-    let expected: serde_json::Value = serde_json::from_str(include_str!(
-        "fixtures/networkpolicy_v1_35_materialized.json"
-    ))
-    .expect("parse fixture");
-
-    sim_assert_eq!(have: schema, want: expected);
+    let pinned =
+        test_util::workspace_testdata().join("upstream-strict-schemas/v1.35.0-standalone-strict");
+    for (api_version, kind, file) in [
+        ("apps/v1", "Deployment", "deployment-apps-v1.json"),
+        ("v1", "Service", "service-v1.json"),
+        (
+            "policy/v1",
+            "PodDisruptionBudget",
+            "poddisruptionbudget-policy-v1.json",
+        ),
+        (
+            "networking.k8s.io/v1",
+            "NetworkPolicy",
+            "networkpolicy-networking-v1.json",
+        ),
+    ] {
+        let resource = ResourceRef::concrete(api_version.to_string(), kind.to_string());
+        let schema = materialize_schema_for_resource(&provider, &resource)
+            .ok_or_else(|| eyre::eyre!("{api_version}/{kind} is not in the bundle"))?;
+        let expected: serde_json::Value = serde_json::from_slice(&fs::read(pinned.join(file))?)?;
+        sim_assert_eq!(have: schema, want: expected, "{api_version}/{kind}");
+    }
+    Ok(())
 }
 
 #[test]

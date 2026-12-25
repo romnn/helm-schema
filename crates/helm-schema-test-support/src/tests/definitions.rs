@@ -1,8 +1,10 @@
-//! The release-definitions derivation reproduces the pinned standalone-strict bundle.
+//! The release-definitions derivation reproduces upstream's standalone-strict documents.
 
 use std::fs;
+use std::path::Path;
 
 use color_eyre::eyre::{self, OptionExt as _};
+use helm_schema::provider::DEFAULT_KUBERNETES_VERSION;
 use helm_schema_core::ResourceRef;
 use helm_schema_k8s::{KubernetesJsonSchemaProvider, ReleaseDefinition, ReleaseSchemaSource};
 use jsonschema::Draft;
@@ -11,41 +13,52 @@ use test_util::prelude::sim_assert_eq;
 
 use crate::helm::adjudication::{KUBERNETES_RELEASE, ResourceSchema};
 use crate::helm::assertion_identity::{canonical_schema_location, verify_registry_integrity};
-use crate::helm::definitions::resource_schema;
+use crate::helm::definitions::{catalog_definitions, derive, resource_schema};
 
 const ANONYMOUS_SCHEMA_URI: &str = "https://helm-schema.invalid/resource";
 
-/// The vendored v1.29.0 release, which the bundle keeps only as its API catalog.
-fn release_catalog() -> KubernetesJsonSchemaProvider {
-    KubernetesJsonSchemaProvider::new("v1.29.0")
+/// A release of the vendored bundle. It keeps v1.29.0 only as its API catalog, and v1.35.0 as
+/// plain documents, which refer to the catalog, too.
+fn bundled_release(release: &str) -> KubernetesJsonSchemaProvider {
+    KubernetesJsonSchemaProvider::new(release)
         .with_cache_dir(
             test_util::workspace_testdata().join("provider-bundle/kubernetes-json-schema-cache"),
         )
         .with_allow_download(false)
 }
 
-/// The derivation of the catalog definition the product's resolver finds declaring the kind.
+/// The derivation of what the product's resolver finds declaring the kind: its plain document,
+/// or else a definition of the release catalog.
 fn derived(
-    catalog: &KubernetesJsonSchemaProvider,
+    provider: &KubernetesJsonSchemaProvider,
     api_version: &str,
     kind: &str,
 ) -> eyre::Result<Value> {
     let resource = ResourceRef::concrete(api_version.to_string(), kind.to_string());
-    let Some(ReleaseDefinition {
-        source:
-            ReleaseSchemaSource::Catalog {
-                catalog,
-                definitions,
-            },
-        ..
-    }) = catalog.release_definition(&resource)
-    else {
-        eyre::bail!("the release catalog does not declare {api_version}/{kind}");
-    };
-    let [definition] = definitions.as_slice() else {
-        eyre::bail!("{api_version}/{kind} is declared by {definitions:?}");
-    };
-    resource_schema(&catalog, definition).map_err(|error| eyre::eyre!(error))
+    let ReleaseDefinition { release, source } = provider
+        .release_definition(&resource)
+        .ok_or_else(|| eyre::eyre!("the release does not declare {api_version}/{kind}"))?;
+    match source {
+        ReleaseSchemaSource::Document(document) => {
+            let (_, document) = document.into_source_parts();
+            let document = document.ok_or_eyre("the document has no source")?;
+            let catalog = provider
+                .release_catalog(&release)
+                .ok_or_eyre("the bundle has no release catalog")?;
+            catalog_definitions(&catalog)
+                .and_then(|definitions| derive(definitions, document.source_schema()))
+        }
+        ReleaseSchemaSource::Catalog {
+            catalog,
+            definitions,
+        } => {
+            let [definition] = definitions.as_slice() else {
+                eyre::bail!("{api_version}/{kind} is declared by {definitions:?}");
+            };
+            resource_schema(&catalog, definition)
+        }
+    }
+    .map_err(|error| eyre::eyre!(error))
 }
 
 /// `schema` without annotation keywords, which never change what a schema accepts.
@@ -78,14 +91,34 @@ fn validating(schema: &Value) -> Value {
     }
 }
 
-/// Every standalone-strict schema the bundle pins is exactly what the derivation yields from
-/// the same release's definitions, so a kind the bundle omits is judged by the same rules.
+/// Every standalone-strict schema of the corpus's release that the bundle pins is exactly what the
+/// derivation yields from that release's definitions, so a kind the bundle omits is judged by the
+/// same rules.
 #[test]
 fn derived_schemas_equal_every_pinned_standalone_strict_schema() -> eyre::Result<()> {
-    let catalog = release_catalog();
-    let directory = test_util::workspace_testdata()
+    let pinned = test_util::workspace_testdata()
         .join("provider-bundle/kubernetes-json-schema-cache/default")
         .join(KUBERNETES_RELEASE);
+    sim_assert_eq!(have: compare_with_pinned(&bundled_release("v1.29.0"), &pinned)?, want: 36);
+    Ok(())
+}
+
+/// The same holds at the release a user gets by default, whose plain documents are expanded.
+#[test]
+fn derived_schemas_equal_the_pinned_ones_of_the_default_release() -> eyre::Result<()> {
+    let pinned = test_util::workspace_testdata()
+        .join("upstream-strict-schemas")
+        .join(format!("{DEFAULT_KUBERNETES_VERSION}-standalone-strict"));
+    let provider = bundled_release(DEFAULT_KUBERNETES_VERSION);
+    sim_assert_eq!(have: compare_with_pinned(&provider, &pinned)?, want: 4);
+    Ok(())
+}
+
+/// Derives every kind pinned in `directory`, and counts them.
+fn compare_with_pinned(
+    provider: &KubernetesJsonSchemaProvider,
+    directory: &Path,
+) -> eyre::Result<usize> {
     let mut compared = 0;
     let mut entries: Vec<_> = fs::read_dir(directory)?.collect::<Result<_, _>>()?;
     entries.sort_by_key(fs::DirEntry::path);
@@ -108,12 +141,11 @@ fn derived_schemas_equal_every_pinned_standalone_strict_schema() -> eyre::Result
             "" => field("version").to_string(),
             group => format!("{group}/{}", field("version")),
         };
-        let derived = derived(&catalog, &api_version, field("kind"))?;
+        let derived = derived(provider, &api_version, field("kind"))?;
         sim_assert_eq!(have: validating(&derived), want: validating(&pinned));
         compared += 1;
     }
-    sim_assert_eq!(have: compared, want: 36);
-    Ok(())
+    Ok(compared)
 }
 
 /// The CRD the standalone bundle omits derives with its recursion kept as local references,
@@ -121,7 +153,7 @@ fn derived_schemas_equal_every_pinned_standalone_strict_schema() -> eyre::Result
 #[test]
 fn the_custom_resource_definition_kind_derives_a_recursive_strict_schema() -> eyre::Result<()> {
     let schema = derived(
-        &release_catalog(),
+        &bundled_release("v1.29.0"),
         "apiextensions.k8s.io/v1",
         "CustomResourceDefinition",
     )?;

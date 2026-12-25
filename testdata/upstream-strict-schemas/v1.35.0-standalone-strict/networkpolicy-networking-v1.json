@@ -1,30 +1,27 @@
 {
-  "$schema": "http://json-schema.org/schema#",
-  "additionalProperties": false,
   "description": "NetworkPolicy describes what network traffic is allowed for a set of Pods",
   "properties": {
     "apiVersion": {
       "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-      "enum": [
-        "networking.k8s.io/v1"
-      ],
       "type": [
         "string",
         "null"
+      ],
+      "enum": [
+        "networking.k8s.io/v1"
       ]
     },
     "kind": {
       "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-      "enum": [
-        "NetworkPolicy"
-      ],
       "type": [
         "string",
         "null"
+      ],
+      "enum": [
+        "NetworkPolicy"
       ]
     },
     "metadata": {
-      "additionalProperties": false,
       "description": "ObjectMeta is metadata that all persisted resources must have, which includes all objects users must create.",
       "properties": {
         "annotations": {
@@ -110,7 +107,6 @@
         "managedFields": {
           "description": "ManagedFields maps workflow-id and version to the set of fields that are managed by that workflow. This is mostly for internal housekeeping, and users typically shouldn't need to set or understand this field. A workflow can be the user's name, a controller's name, or the name of a specific apply path like \"ci-cd\". The set of fields is always in the version that the workflow used when modifying the object.",
           "items": {
-            "additionalProperties": false,
             "description": "ManagedFieldsEntry is a workflow-id, a FieldSet and the group version of the resource that the fieldset applies to.",
             "properties": {
               "apiVersion": {
@@ -167,7 +163,8 @@
             "type": [
               "object",
               "null"
-            ]
+            ],
+            "additionalProperties": false
           },
           "type": [
             "array",
@@ -192,7 +189,6 @@
         "ownerReferences": {
           "description": "List of objects depended by this object. If ALL objects in the list have been deleted, this object will be garbage collected. If this object is managed by a controller, then an entry in this list will point to this controller, with the controller field set to true. There cannot be more than one managing controller.",
           "items": {
-            "additionalProperties": false,
             "description": "OwnerReference contains enough information to let you identify an owning object. An owning object must be in the same namespace as the dependent, or be cluster-scoped, so there is no namespace field.",
             "properties": {
               "apiVersion": {
@@ -236,7 +232,8 @@
               "object",
               "null"
             ],
-            "x-kubernetes-map-type": "atomic"
+            "x-kubernetes-map-type": "atomic",
+            "additionalProperties": false
           },
           "type": [
             "array",
@@ -274,22 +271,20 @@
       "type": [
         "object",
         "null"
-      ]
+      ],
+      "additionalProperties": false
     },
     "spec": {
-      "additionalProperties": false,
       "description": "NetworkPolicySpec provides the specification of a NetworkPolicy",
       "properties": {
         "egress": {
           "description": "egress is a list of egress rules to be applied to the selected pods. Outgoing traffic is allowed if there are no NetworkPolicies selecting the pod (and cluster policy otherwise allows the traffic), OR if the traffic matches at least one egress rule across all of the NetworkPolicy objects whose podSelector matches the pod. If this field is empty then this NetworkPolicy limits all outgoing traffic (and serves solely to ensure that the pods it selects are isolated by default). This field is beta-level in 1.8",
           "items": {
-            "additionalProperties": false,
             "description": "NetworkPolicyEgressRule describes a particular set of traffic that is allowed out of pods matched by a NetworkPolicySpec's podSelector. The traffic must match both ports and to. This type is beta-level in 1.8",
             "properties": {
               "ports": {
                 "description": "ports is a list of destination ports for outgoing traffic. Each item in this list is combined using a logical OR. If this field is empty or missing, this rule matches all ports (traffic not restricted by port). If this field is present and contains at least one item, then this rule allows traffic only if the traffic matches at least one port in the list.",
                 "items": {
-                  "additionalProperties": false,
                   "description": "NetworkPolicyPort describes a port to allow traffic on",
                   "properties": {
                     "endPort": {
@@ -327,7 +322,8 @@
                   "type": [
                     "object",
                     "null"
-                  ]
+                  ],
+                  "additionalProperties": false
                 },
                 "type": [
                   "array",
@@ -338,11 +334,9 @@
               "to": {
                 "description": "to is a list of destinations for outgoing traffic of pods selected for this rule. Items in this list are combined using a logical OR operation. If this field is empty or missing, this rule matches all destinations (traffic not restricted by destination). If this field is present and contains at least one item, this rule allows traffic only if the traffic matches at least one item in the to list.",
                 "items": {
-                  "additionalProperties": false,
                   "description": "NetworkPolicyPeer describes a peer to allow traffic to/from. Only certain combinations of fields are allowed",
                   "properties": {
                     "ipBlock": {
-                      "additionalProperties": false,
                       "description": "IPBlock describes a particular CIDR (Ex. \"192.168.1.0/24\",\"2001:db8::/64\") that is allowed to the pods matched by a NetworkPolicySpec's podSelector. The except entry describes CIDRs that should not be included within this rule.",
                       "properties": {
                         "cidr": {
@@ -370,16 +364,15 @@
                       "type": [
                         "object",
                         "null"
-                      ]
+                      ],
+                      "additionalProperties": false
                     },
                     "namespaceSelector": {
-                      "additionalProperties": false,
                       "description": "A label selector is a label query over a set of resources. The result of matchLabels and matchExpressions are ANDed. An empty label selector matches all objects. A null label selector matches no objects.",
                       "properties": {
                         "matchExpressions": {
                           "description": "matchExpressions is a list of label selector requirements. The requirements are ANDed.",
                           "items": {
-                            "additionalProperties": false,
                             "description": "A label selector requirement is a selector that contains values, a key, and an operator that relates the key and values.",
                             "properties": {
                               "key": {
@@ -412,7 +405,8 @@
                             "type": [
                               "object",
                               "null"
-                            ]
+                            ],
+                            "additionalProperties": false
                           },
                           "type": [
                             "array",
@@ -438,16 +432,15 @@
                         "object",
                         "null"
                       ],
-                      "x-kubernetes-map-type": "atomic"
+                      "x-kubernetes-map-type": "atomic",
+                      "additionalProperties": false
                     },
                     "podSelector": {
-                      "additionalProperties": false,
                       "description": "A label selector is a label query over a set of resources. The result of matchLabels and matchExpressions are ANDed. An empty label selector matches all objects. A null label selector matches no objects.",
                       "properties": {
                         "matchExpressions": {
                           "description": "matchExpressions is a list of label selector requirements. The requirements are ANDed.",
                           "items": {
-                            "additionalProperties": false,
                             "description": "A label selector requirement is a selector that contains values, a key, and an operator that relates the key and values.",
                             "properties": {
                               "key": {
@@ -480,7 +473,8 @@
                             "type": [
                               "object",
                               "null"
-                            ]
+                            ],
+                            "additionalProperties": false
                           },
                           "type": [
                             "array",
@@ -506,13 +500,15 @@
                         "object",
                         "null"
                       ],
-                      "x-kubernetes-map-type": "atomic"
+                      "x-kubernetes-map-type": "atomic",
+                      "additionalProperties": false
                     }
                   },
                   "type": [
                     "object",
                     "null"
-                  ]
+                  ],
+                  "additionalProperties": false
                 },
                 "type": [
                   "array",
@@ -524,7 +520,8 @@
             "type": [
               "object",
               "null"
-            ]
+            ],
+            "additionalProperties": false
           },
           "type": [
             "array",
@@ -535,17 +532,14 @@
         "ingress": {
           "description": "ingress is a list of ingress rules to be applied to the selected pods. Traffic is allowed to a pod if there are no NetworkPolicies selecting the pod (and cluster policy otherwise allows the traffic), OR if the traffic source is the pod's local node, OR if the traffic matches at least one ingress rule across all of the NetworkPolicy objects whose podSelector matches the pod. If this field is empty then this NetworkPolicy does not allow any traffic (and serves solely to ensure that the pods it selects are isolated by default)",
           "items": {
-            "additionalProperties": false,
             "description": "NetworkPolicyIngressRule describes a particular set of traffic that is allowed to the pods matched by a NetworkPolicySpec's podSelector. The traffic must match both ports and from.",
             "properties": {
               "from": {
                 "description": "from is a list of sources which should be able to access the pods selected for this rule. Items in this list are combined using a logical OR operation. If this field is empty or missing, this rule matches all sources (traffic not restricted by source). If this field is present and contains at least one item, this rule allows traffic only if the traffic matches at least one item in the from list.",
                 "items": {
-                  "additionalProperties": false,
                   "description": "NetworkPolicyPeer describes a peer to allow traffic to/from. Only certain combinations of fields are allowed",
                   "properties": {
                     "ipBlock": {
-                      "additionalProperties": false,
                       "description": "IPBlock describes a particular CIDR (Ex. \"192.168.1.0/24\",\"2001:db8::/64\") that is allowed to the pods matched by a NetworkPolicySpec's podSelector. The except entry describes CIDRs that should not be included within this rule.",
                       "properties": {
                         "cidr": {
@@ -573,16 +567,15 @@
                       "type": [
                         "object",
                         "null"
-                      ]
+                      ],
+                      "additionalProperties": false
                     },
                     "namespaceSelector": {
-                      "additionalProperties": false,
                       "description": "A label selector is a label query over a set of resources. The result of matchLabels and matchExpressions are ANDed. An empty label selector matches all objects. A null label selector matches no objects.",
                       "properties": {
                         "matchExpressions": {
                           "description": "matchExpressions is a list of label selector requirements. The requirements are ANDed.",
                           "items": {
-                            "additionalProperties": false,
                             "description": "A label selector requirement is a selector that contains values, a key, and an operator that relates the key and values.",
                             "properties": {
                               "key": {
@@ -615,7 +608,8 @@
                             "type": [
                               "object",
                               "null"
-                            ]
+                            ],
+                            "additionalProperties": false
                           },
                           "type": [
                             "array",
@@ -641,16 +635,15 @@
                         "object",
                         "null"
                       ],
-                      "x-kubernetes-map-type": "atomic"
+                      "x-kubernetes-map-type": "atomic",
+                      "additionalProperties": false
                     },
                     "podSelector": {
-                      "additionalProperties": false,
                       "description": "A label selector is a label query over a set of resources. The result of matchLabels and matchExpressions are ANDed. An empty label selector matches all objects. A null label selector matches no objects.",
                       "properties": {
                         "matchExpressions": {
                           "description": "matchExpressions is a list of label selector requirements. The requirements are ANDed.",
                           "items": {
-                            "additionalProperties": false,
                             "description": "A label selector requirement is a selector that contains values, a key, and an operator that relates the key and values.",
                             "properties": {
                               "key": {
@@ -683,7 +676,8 @@
                             "type": [
                               "object",
                               "null"
-                            ]
+                            ],
+                            "additionalProperties": false
                           },
                           "type": [
                             "array",
@@ -709,13 +703,15 @@
                         "object",
                         "null"
                       ],
-                      "x-kubernetes-map-type": "atomic"
+                      "x-kubernetes-map-type": "atomic",
+                      "additionalProperties": false
                     }
                   },
                   "type": [
                     "object",
                     "null"
-                  ]
+                  ],
+                  "additionalProperties": false
                 },
                 "type": [
                   "array",
@@ -726,7 +722,6 @@
               "ports": {
                 "description": "ports is a list of ports which should be made accessible on the pods selected for this rule. Each item in this list is combined using a logical OR. If this field is empty or missing, this rule matches all ports (traffic not restricted by port). If this field is present and contains at least one item, then this rule allows traffic only if the traffic matches at least one port in the list.",
                 "items": {
-                  "additionalProperties": false,
                   "description": "NetworkPolicyPort describes a port to allow traffic on",
                   "properties": {
                     "endPort": {
@@ -764,7 +759,8 @@
                   "type": [
                     "object",
                     "null"
-                  ]
+                  ],
+                  "additionalProperties": false
                 },
                 "type": [
                   "array",
@@ -776,7 +772,8 @@
             "type": [
               "object",
               "null"
-            ]
+            ],
+            "additionalProperties": false
           },
           "type": [
             "array",
@@ -785,13 +782,11 @@
           "x-kubernetes-list-type": "atomic"
         },
         "podSelector": {
-          "additionalProperties": false,
           "description": "A label selector is a label query over a set of resources. The result of matchLabels and matchExpressions are ANDed. An empty label selector matches all objects. A null label selector matches no objects.",
           "properties": {
             "matchExpressions": {
               "description": "matchExpressions is a list of label selector requirements. The requirements are ANDed.",
               "items": {
-                "additionalProperties": false,
                 "description": "A label selector requirement is a selector that contains values, a key, and an operator that relates the key and values.",
                 "properties": {
                   "key": {
@@ -824,7 +819,8 @@
                 "type": [
                   "object",
                   "null"
-                ]
+                ],
+                "additionalProperties": false
               },
               "type": [
                 "array",
@@ -850,7 +846,8 @@
             "object",
             "null"
           ],
-          "x-kubernetes-map-type": "atomic"
+          "x-kubernetes-map-type": "atomic",
+          "additionalProperties": false
         },
         "policyTypes": {
           "description": "policyTypes is a list of rule types that the NetworkPolicy relates to. Valid options are [\"Ingress\"], [\"Egress\"], or [\"Ingress\", \"Egress\"]. If this field is not specified, it will default based on the existence of ingress or egress rules; policies that contain an egress section are assumed to affect egress, and all policies (whether or not they contain an ingress section) are assumed to affect ingress. If you want to write an egress-only policy, you must explicitly specify policyTypes [ \"Egress\" ]. Likewise, if you want to write a policy that specifies that no egress is allowed, you must specify a policyTypes value that include \"Egress\" (since such a policy would not include an egress section and would otherwise default to just [ \"Ingress\" ]). This field is beta-level in 1.8",
@@ -870,7 +867,8 @@
       "type": [
         "object",
         "null"
-      ]
+      ],
+      "additionalProperties": false
     }
   },
   "type": "object",
@@ -880,5 +878,7 @@
       "kind": "NetworkPolicy",
       "version": "v1"
     }
-  ]
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/schema#"
 }
