@@ -203,7 +203,7 @@
         "additionalProperties": {},
         "properties": {
           "fullnameOverride": {
-            "$ref": "#/definitions/constrains~1namespace:t~1anyOf~1not~1:t+object+string+string;pattern-no-value+string;pattern-r-n+2more"
+            "$ref": "#/definitions/values~1anyOf~1not~1:t+object+string+string;pattern-no-value+string;pattern-r-n+2more"
           }
         }
       }
@@ -595,68 +595,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1customLabels@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels"
-          },
-          {
-            "properties": {
-              "replicas": {
-                "$ref": "#/definitions/constrains~1replicas~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
-              }
-            },
-            "required": [
-              "replicas"
-            ]
-          },
-          {
-            "properties": {
-              "podDisruptionBudget": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "podDisruptionBudget"
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1replicas@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "customLabels": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained~1object,null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained~1not~1:helm-yaml-contained"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
           },
           {
@@ -696,70 +634,34 @@
     },
     {
       "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1customLabels@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer+enableSqsTerminationDraining+serviceMonitor.create+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained@2"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1customLabels@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t+enableSqsTerminationDraining+podMonitor.create+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained@2"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+11more"
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "customLabels": {
-            "$ref": "#/definitions/values~1anyOf~1allOf~1anyOf~1not~1:helm-yaml-contained+object+anyOf~1not~1:helm-yaml-contained+object,null+1more"
+          "serviceMonitor": {
+            "additionalProperties": {},
+            "properties": {
+              "labels": {
+                "$ref": "#/definitions/values~1anyOf~1not~1:helm-yaml-contained+not~1:t+object,null"
+              }
+            }
           }
         }
       }
@@ -1073,7 +975,7 @@
                     "type": "object"
                   },
                   {
-                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+                    "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-a-za-z0-9"
                   },
                   {
                     "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
@@ -1085,7 +987,7 @@
                     "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
                   },
                   {
-                    "$ref": "#/definitions/values~1string;pattern-t-null-null"
+                    "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-null-null"
                   },
                   {
                     "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
@@ -1247,34 +1149,333 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+nameOverride+11more"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+7more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1enablePrometheusServer:t+enableSqsTerminationDraining+podMonitor.create+1more"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "properties": {
+                          "podMonitor": {
+                            "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?"
+                          }
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1podMonitor.labels:helm-yaml-contained"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1customLabels:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1enablePrometheusServer:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1podMonitor.create:t"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
+                  }
+                ]
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1customLabels:t@2"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+7more@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1enablePrometheusServer+enableSqsTerminationDraining+serviceMonitor.create+1more"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "properties": {
+                          "serviceMonitor": {
+                            "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?"
+                          }
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1serviceMonitor.labels:helm-yaml-contained"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1customLabels:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1enablePrometheusServer:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1serviceMonitor.create:t"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
+                  }
+                ]
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+customLabels:t+5more"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+11more"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1customLabels:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1enablePrometheusServer:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1rbac.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1customLabels:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1rbac.create:t"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1customLabels:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "nameOverride": {
+                    "pattern": "^[\\x00-\\x7f]{0,63}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "nameOverride"
+                ]
+              },
+              {
+                "properties": {
+                  "nameOverride": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "nameOverride"
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@4"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1customLabels:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
+                  }
+                ]
+              }
+            ]
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "serviceMonitor": {
-            "additionalProperties": {},
-            "properties": {
-              "labels": {
-                "$ref": "#/definitions/values~1anyOf~1allOf~1anyOf~1not~1:helm-yaml-contained+object+anyOf~1not~1:helm-yaml-contained+object,null+1more"
-              }
-            }
+          "nameOverride": {
+            "$ref": "#/definitions/constrains~1namespace:t~1anyOf~1not~1:t+null+object+string+string;pattern-no-value+string;pattern-r-n+4more"
           }
         }
       }
@@ -1490,6 +1691,118 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1customLabels@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer+enableSqsTerminationDraining+serviceMonitor.create+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1customLabels@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels"
+              },
+              {
+                "properties": {
+                  "replicas": {
+                    "$ref": "#/definitions/constrains~1replicas~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
+                  }
+                },
+                "required": [
+                  "replicas"
+                ]
+              },
+              {
+                "properties": {
+                  "podDisruptionBudget": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "podDisruptionBudget"
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1replicas@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1customLabels@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t+enableSqsTerminationDraining+podMonitor.create+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained@2"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "customLabels": {
+            "$ref": "#/definitions/values~1anyOf~1not~1:helm-yaml-contained+not~1:t+object,null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "properties": {
@@ -1574,7 +1887,7 @@
                 "$ref": "#/definitions/constrains~1sampleLimit:t~1string;pattern-t-0"
               },
               {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+                "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-a-za-z0-9"
               },
               {
                 "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
@@ -1583,7 +1896,7 @@
                 "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
               },
               {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+                "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-null-null"
               },
               {
                 "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
@@ -2187,234 +2500,34 @@
     },
     {
       "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+nameOverride+11more"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+customLabels:t+5more"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1customLabels:t@2"
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1customLabels:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1enablePrometheusServer:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t"
-                                }
-                              ]
-                            }
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1rbac.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1customLabels:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1rbac.create:t"
-                                }
-                              ]
-                            }
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1customLabels:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t"
-                                }
-                              ]
-                            }
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
+            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
           },
           {
-            "allOf": [
-              {
-                "properties": {
-                  "nameOverride": {
-                    "pattern": "^[\\x00-\\x7f]{0,63}$",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "nameOverride"
-                ]
-              },
-              {
-                "properties": {
-                  "nameOverride": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "nameOverride"
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@4"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1customLabels:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
-                  }
-                ]
-              }
-            ]
+            "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+11more@2"
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "nameOverride": {
-            "anyOf": [
-              {
-                "type": "object"
-              },
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-              },
-              {
-                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
-              },
-              {
-                "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1interval:t~1string"
+          "podMonitor": {
+            "additionalProperties": {},
+            "properties": {
+              "labels": {
+                "$ref": "#/definitions/values~1anyOf~1not~1:helm-yaml-contained+not~1:t+object,null"
               }
-            ]
+            }
           }
         }
       }
@@ -3392,6 +3505,406 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+              },
+              {
+                "anyOf": [
+                  false,
+                  {
+                    "properties": {
+                      "serviceMonitor": {
+                        "properties": {
+                          "sampleLimit": false
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "type": "null"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "enum": [
+                                  false
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@2"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@3"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "serviceMonitor": {
+                        "$ref": "#/definitions/constrains~1sampleLimit:t@4"
+                      }
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.sampleLimit@2"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "serviceMonitor": {
+                              "properties": {
+                                "sampleLimit": {
+                                  "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object@2"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+nameOverride+16more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+              },
+              {
+                "anyOf": [
+                  false,
+                  {
+                    "properties": {
+                      "podMonitor": {
+                        "properties": {
+                          "sampleLimit": false
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "type": "null"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "enum": [
+                                  false
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@3"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@2"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "podMonitor": {
+                        "$ref": "#/definitions/constrains~1sampleLimit:t@4"
+                      }
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1podMonitor+podMonitor.sampleLimit@2"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "podMonitor": {
+                              "properties": {
+                                "sampleLimit": {
+                                  "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object@2"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "$ref": "#/definitions/values~1anyOf~1not~1:t+object+string+string;pattern-no-value+string;pattern-r-n+2more"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
@@ -3492,7 +4005,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+                "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-a-za-z0-9"
               },
               {
                 "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
@@ -3504,7 +4017,7 @@
                 "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
               },
               {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+                "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-null-null"
               },
               {
                 "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
@@ -8656,40 +9169,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+11more@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "podMonitor": {
-            "additionalProperties": {},
-            "properties": {
-              "labels": {
-                "$ref": "#/definitions/values~1anyOf~1allOf~1anyOf~1not~1:helm-yaml-contained+object+anyOf~1not~1:helm-yaml-contained+object,null+1more"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "properties": {
               "podMonitor": {
                 "not": {
@@ -8901,7 +9380,7 @@
                 "$ref": "#/definitions/constrains~1sampleLimit:t~1string;pattern-t-0"
               },
               {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+                "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-a-za-z0-9"
               },
               {
                 "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
@@ -8910,7 +9389,7 @@
                 "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
               },
               {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+                "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-null-null"
               },
               {
                 "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
@@ -9040,536 +9519,6 @@
             }
           }
         ]
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-              },
-              {
-                "anyOf": [
-                  false,
-                  {
-                    "properties": {
-                      "serviceMonitor": {
-                        "properties": {
-                          "sampleLimit": false
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "type": "null"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "type": "number"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "enum": [
-                                  true
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "enum": [
-                                  false
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@2"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@3"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "serviceMonitor": {
-                        "$ref": "#/definitions/constrains~1sampleLimit:t@4"
-                      }
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.sampleLimit@2"
-                      },
-                      {
-                        "not": {
-                          "properties": {
-                            "serviceMonitor": {
-                              "properties": {
-                                "sampleLimit": {
-                                  "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object@2"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+nameOverride+16more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+7more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1enablePrometheusServer:t+enableSqsTerminationDraining+podMonitor.create+1more"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "properties": {
-                          "podMonitor": {
-                            "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?"
-                          }
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1podMonitor.labels:helm-yaml-contained"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1customLabels:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1enablePrometheusServer:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1podMonitor.create:t"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+7more@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1enablePrometheusServer+enableSqsTerminationDraining+serviceMonitor.create+1more"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "properties": {
-                          "serviceMonitor": {
-                            "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?"
-                          }
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceMonitor.labels:helm-yaml-contained"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1customLabels:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1enablePrometheusServer:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1serviceMonitor.create:t"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-              },
-              {
-                "anyOf": [
-                  false,
-                  {
-                    "properties": {
-                      "podMonitor": {
-                        "properties": {
-                          "sampleLimit": false
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "type": "null"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "type": "number"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "enum": [
-                                  true
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "enum": [
-                                  false
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@3"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@2"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "podMonitor": {
-                        "$ref": "#/definitions/constrains~1sampleLimit:t@4"
-                      }
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1podMonitor+podMonitor.sampleLimit@2"
-                      },
-                      {
-                        "not": {
-                          "properties": {
-                            "podMonitor": {
-                              "properties": {
-                                "sampleLimit": {
-                                  "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object@2"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "$ref": "#/definitions/constrains~1namespace:t~1anyOf~1not~1:t+object+string+string;pattern-no-value+string;pattern-r-n+2more"
-          }
-        }
       }
     }
   ],
@@ -10453,20 +10402,17 @@
     },
     "constrains/customLabels+customLabels!=null+customLabels:helm-yaml-contained/not/object,null": {
       "not": {
-        "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained~1object,null"
-      }
-    },
-    "constrains/customLabels+customLabels!=null+customLabels:helm-yaml-contained/object,null": {
-      "additionalProperties": {
+        "additionalProperties": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "type": [
-          "string",
+          "object",
           "null"
         ]
-      },
-      "type": [
-        "object",
-        "null"
-      ]
+      }
     },
     "constrains/customLabels+customLabels!=null+customLabels:helm-yaml-contained@2": {
       "anyOf": [
@@ -13915,7 +13861,7 @@
             "anyOf": [
               false,
               {
-                "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+                "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
               }
             ]
           },
@@ -13935,10 +13881,10 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@2"
+                "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
               },
               {
-                "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+                "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
               }
             ]
           },
@@ -13955,7 +13901,7 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@2"
+                "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
               },
               {
                 "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1anyOf~1null,boolean,number+string;pattern-x20-x22"
@@ -14127,7 +14073,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@2"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
             }
           ],
           "minItems": 1,
@@ -14137,7 +14083,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@2"
             },
             true
           ],
@@ -14148,10 +14094,10 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
             },
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@2"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
             }
           ],
           "minItems": 2,
@@ -14161,10 +14107,10 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
             },
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@2"
             },
             true
           ],
@@ -14175,13 +14121,13 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
             },
             {
               "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@2"
             }
           ],
           "minItems": 3,
@@ -14191,13 +14137,13 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
             },
             {
               "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@2"
             },
             true
           ],
@@ -14208,16 +14154,16 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
             },
             {
               "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@2"
             }
           ],
           "minItems": 4,
@@ -14227,16 +14173,16 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
             },
             {
               "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@2"
             },
             true
           ],
@@ -14306,7 +14252,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
             },
             {
               "$ref": "#/definitions/constrains~1image+image.pullPolicy~1anyOf~1string;pattern-x20-x22"
@@ -14319,10 +14265,10 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
             },
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
             },
             {
               "$ref": "#/definitions/constrains~1image+image.pullPolicy~1anyOf~1string;pattern-x20-x22"
@@ -14335,13 +14281,13 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
             },
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
             },
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
             },
             {
               "$ref": "#/definitions/constrains~1image+image.pullPolicy~1anyOf~1string;pattern-x20-x22"
@@ -14365,21 +14311,21 @@
     "constrains/image+image.repository+image.repository!=false+image.repository!=null+3more/anyOf/string;pattern-x20-x22@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1string;pattern-x20-x22@2"
+          "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1string;pattern-x20-x22"
         }
       ]
     },
     "constrains/image+image.repository+image.repository!=false+image.repository!=null+3more/anyOf/string;pattern-x20-x22@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1string;pattern-x20-x22"
+          "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1string;pattern-x20-x22@2"
         }
       ]
     },
     "constrains/image+image.repository+image.repository!=false+image.repository!=null+3more/anyOf/string;pattern-x20-x22@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1string;pattern-x20-x22@2"
+          "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1string;pattern-x20-x22@2"
         }
       ]
     },
@@ -14392,7 +14338,7 @@
     },
     "constrains/image+image.repository+image.repository!=false+image.repository!=null+3more/array": {
       "items": {
-        "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@4"
+        "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=false+image.repository!=null+3more~1anyOf~1string;pattern-x20-x22@3"
       },
       "type": "array"
     },
@@ -21393,14 +21339,20 @@
       "additionalProperties": {},
       "properties": {
         "namespace": {
-          "$ref": "#/definitions/constrains~1namespace:t~1anyOf~1not~1:t+object+string+string;pattern-no-value+string;pattern-r-n+2more"
+          "$ref": "#/definitions/constrains~1namespace:t~1anyOf~1not~1:t+null+object+string+string;pattern-no-value+string;pattern-r-n+4more"
         }
       }
     },
-    "constrains/namespace:t/anyOf/not/:t+object+string+string;pattern-no-value+string;pattern-r-n+2more": {
+    "constrains/namespace:t/anyOf/not/:t+null+object+string+string;pattern-no-value+string;pattern-r-n+4more": {
       "anyOf": [
         {
           "type": "object"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-a-za-z0-9"
         },
         {
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
@@ -21412,6 +21364,9 @@
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
         },
         {
+          "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-null-null"
+        },
+        {
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
         },
         {
@@ -21421,6 +21376,14 @@
           "$ref": "#/definitions/constrains~1interval:t~1string"
         }
       ]
+    },
+    "constrains/namespace:t/string;pattern-t-a-za-z0-9": {
+      "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
+      "type": "string"
+    },
+    "constrains/namespace:t/string;pattern-t-null-null": {
+      "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
+      "type": "string"
     },
     "constrains/namespace:t@2": {
       "properties": {
@@ -24256,40 +24219,6 @@
         }
       ]
     },
-    "values/anyOf/allOf/anyOf/not/:helm-yaml-contained+object+anyOf/not/:helm-yaml-contained+object,null+1more": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-        },
-        {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained~1object,null"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained~1not~1:helm-yaml-contained"
-                }
-              ]
-            },
-            {
-              "anyOf": [
-                {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "type": "object"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained~1not~1:helm-yaml-contained"
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
     "values/anyOf/integer:int32;number-of-port-to+string;pattern-no-value+string;pattern-r-n+2more": {
       "anyOf": [
         {
@@ -24308,6 +24237,28 @@
         },
         {
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
+        }
+      ]
+    },
+    "values/anyOf/not/:helm-yaml-contained+not/:t+object,null": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained~1not~1:helm-yaml-contained"
         }
       ]
     },
@@ -24377,7 +24328,7 @@
           "type": "null"
         },
         {
-          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+          "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-a-za-z0-9"
         },
         {
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
@@ -24389,7 +24340,7 @@
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
         },
         {
-          "$ref": "#/definitions/values~1string;pattern-t-null-null"
+          "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-null-null"
         },
         {
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
@@ -24444,7 +24395,7 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+          "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-a-za-z0-9"
         },
         {
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
@@ -24456,7 +24407,7 @@
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
         },
         {
-          "$ref": "#/definitions/values~1string;pattern-t-null-null"
+          "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-null-null"
         },
         {
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
@@ -24511,7 +24462,7 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+          "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-a-za-z0-9"
         },
         {
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
@@ -24523,7 +24474,7 @@
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
         },
         {
-          "$ref": "#/definitions/values~1string;pattern-t-null-null"
+          "$ref": "#/definitions/constrains~1namespace:t~1string;pattern-t-null-null"
         },
         {
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
@@ -24565,6 +24516,31 @@
           ],
           "description": "ServiceAccountName is the name of the ServiceAccount to use to run this pod. More info: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
           "type": "string"
+        }
+      ]
+    },
+    "values/anyOf/not/:t+object+string+string;pattern-no-value+string;pattern-r-n+2more": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
+        },
+        {
+          "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string"
         }
       ]
     },
@@ -24640,14 +24616,6 @@
           ]
         }
       ]
-    },
-    "values/string;pattern-t-a-za-z0-9": {
-      "pattern": "^[ \\t]*&[A-Za-z0-9_-]+([ \\t]+(#.*)?)?$",
-      "type": "string"
-    },
-    "values/string;pattern-t-null-null": {
-      "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
-      "type": "string"
     },
     "when/podMonitor.create:t/then/any/else/rbac+serviceAccount": {
       "else": {

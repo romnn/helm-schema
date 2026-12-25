@@ -737,7 +737,7 @@
                                       "$ref": "#/definitions/constrains~1service.extraLabels!=0+service.extraLabels=true"
                                     },
                                     {
-                                      "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@5"
+                                      "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
                                     }
                                   ]
                                 }
@@ -791,7 +791,7 @@
                                       "$ref": "#/definitions/constrains~1prometheusServiceMonitor.extraLabels!=0+1more"
                                     },
                                     {
-                                      "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@5"
+                                      "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
                                     }
                                   ]
                                 }
@@ -893,7 +893,7 @@
                                 "$ref": "#/definitions/constrains~1nameOverride+nameOverride!=0+nameOverride=true@2"
                               },
                               {
-                                "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@5"
+                                "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1extraLabels@3"
@@ -1614,7 +1614,7 @@
                                               "$ref": "#/definitions/constrains~1prometheusRules.extraLabels!=0+prometheusRules.extraLabels=true"
                                             },
                                             {
-                                              "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@5"
+                                              "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
                                             }
                                           ]
                                         }
@@ -3948,7 +3948,7 @@
                                               "$ref": "#/definitions/constrains~1prometheusPodMonitor.extraLabels!=0+prometheusPodMonitor.extraLabels=true"
                                             },
                                             {
-                                              "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@5"
+                                              "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
                                             }
                                           ]
                                         }
@@ -4271,7 +4271,7 @@
                                 "$ref": "#/definitions/constrains~1nameOverride+nameOverride!=0+nameOverride=true@2"
                               },
                               {
-                                "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@5"
+                                "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1extraLabels@3"
@@ -5894,41 +5894,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=0+fullnameOverride=true+nameOverride@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration!=0+webConfiguration=true+webConfigurationExistingSecret"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.create!=0+service.create=true"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1service.extraLabels!=0+service.extraLabels=true"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled!=0+rbacProxy.enabled=true+rbacProxy.tls.existingSecretName"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+namespaceOverride+namespaceOverride!=0+1more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1cabundlesExporter+secretsExporter.enabled!=0+secretsExporter.enabled=true"
               },
               {
@@ -5945,7 +5910,7 @@
                               "$ref": "#/definitions/constrains~1cabundlesExporter+secretsExporter.enabled!=0+secretsExporter.enabled=true"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@5"
+                              "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
                             }
                           ]
                         }
@@ -5971,6 +5936,90 @@
                       },
                       {
                         "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=0+nameOverride=true+4more"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=0+fullnameOverride=true+nameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+namespaceOverride+namespaceOverride!=0+1more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1webConfiguration!=0+webConfiguration=true+webConfigurationExistingSecret"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1prometheusServiceMonitor.create!=0+prometheusServiceMonitor.create=true"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1prometheusServiceMonitor.extraLabels!=0+1more"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.create!=0+service.create=true"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1service.extraLabels!=0+service.extraLabels=true"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1rbacProxy.enabled!=0+rbacProxy.enabled=true+rbacProxy.tls.existingSecretName"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1prometheusPodMonitor.create!=0+prometheusPodMonitor.create=true"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1prometheusPodMonitor.extraLabels!=0+prometheusPodMonitor.extraLabels=true"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1prometheusRules.create!=0+prometheusRules.create=true"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1prometheusRules.extraLabels!=0+prometheusRules.extraLabels=true"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1prometheusRules+prometheusRules.create!=0+prometheusRules.create=true+2more@2"
                       }
                     ]
                   }
@@ -6060,7 +6109,9 @@
                         "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets!=0+hostPathsExporter.daemonSets=true"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
+                        "not": {
+                          "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
+                        }
                       },
                       {
                         "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+rbac+rbac.hostPathsExporter+3more"
@@ -6105,7 +6156,7 @@
                                       "$ref": "#/definitions/constrains~1rbac.create!=0+rbac.create=true"
                                     },
                                     {
-                                      "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@5"
+                                      "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
                                     }
                                   ]
                                 }
@@ -6151,97 +6202,29 @@
     },
     {
       "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=0+fullnameOverride=true+nameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+namespaceOverride+namespaceOverride!=0+1more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1prometheusServiceMonitor.create!=0+prometheusServiceMonitor.create=true"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1prometheusServiceMonitor.extraLabels!=0+1more"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1prometheusPodMonitor.create!=0+prometheusPodMonitor.create=true"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1prometheusPodMonitor.extraLabels!=0+prometheusPodMonitor.extraLabels=true"
-                                }
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1prometheusRules.create!=0+prometheusRules.create=true"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1prometheusRules.extraLabels!=0+prometheusRules.extraLabels=true"
-                                }
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1prometheusRules+prometheusRules.create!=0+prometheusRules.create=true+2more@2"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=0+fullnameOverride=true+nameOverride"
           },
           {
-            "allOf": [
+            "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride!=0+fullnameOverride=true+nameOverride"
-              },
-              {
-                "anyOf": [
+                "allOf": [
                   {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1extraLabels+fullnameOverride+nameOverride+nameOverride!=0+nameOverride=true+4more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1prometheusPodMonitor+prometheusRules+prometheusRules.create!=0+3more"
-                      }
-                    ]
+                    "$ref": "#/definitions/constrains~1extraLabels+fullnameOverride+nameOverride+nameOverride!=0+nameOverride=true+4more@2"
                   },
                   {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1prometheusServiceMonitor.create!=0+prometheusServiceMonitor.create=true"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1extraLabels+fullnameOverride+nameOverride+nameOverride!=0+nameOverride=true+5more"
-                      }
-                    ]
+                    "$ref": "#/definitions/constrains~1prometheusPodMonitor+prometheusRules+prometheusRules.create!=0+3more"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1prometheusServiceMonitor.create!=0+prometheusServiceMonitor.create=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1extraLabels+fullnameOverride+nameOverride+nameOverride!=0+nameOverride=true+5more"
                   }
                 ]
               }
@@ -6400,7 +6383,7 @@
       "then": {
         "properties": {
           "namespaceOverride": {
-            "$ref": "#/definitions/values~1anyOf~1anyOf~1anyOf~1anyOf~1string;pattern-no-value+string;pattern-t-a-za-z0+string;pattern-r-n+1more+1more+2more"
+            "$ref": "#/definitions/values~1anyOf~1anyOf~1anyOf~1anyOf~1anyOf~1string;pattern-no-value+string;pattern-t-a-za-z0+string;pattern-r-n+1more+1more+1more+1more"
           }
         }
       }
@@ -12183,7 +12166,7 @@
       "not": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@5"
+            "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
           },
           {
             "$ref": "#/definitions/constrains~1cabundlesExporter+rbac.create+secretsExporter.enabled!=0+1more"
@@ -12199,7 +12182,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@5"
+              "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
             },
             {
               "anyOf": [
@@ -12267,7 +12250,7 @@
                       "$ref": "#/definitions/constrains~1extraLabels"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@5"
+                      "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
                     },
                     {
                       "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=0+nameOverride=true+rbac+2more"
@@ -13630,7 +13613,7 @@
           "$ref": "#/definitions/constrains~1nameOverride+nameOverride!=0+nameOverride=true@2"
         },
         {
-          "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@5"
+          "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+namespaceOverride+namespaceOverride!=0+1more"
@@ -13799,47 +13782,43 @@
       "type": "string"
     },
     "constrains/extraLabels+extraLabels!=0+extraLabels=true@2": {
-      "anyOf": [
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1extraLabels@6"
-              },
-              {
-                "properties": {
-                  "extraLabels": {
-                    "not": {
-                      "anyOf": [
-                        {
-                          "propertyNames": {
-                            "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true~1string;pattern-x20"
-                          },
-                          "type": "object"
-                        },
-                        {
-                          "propertyNames": {
-                            "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true~1string;pattern-x20@2"
-                          },
-                          "type": "object"
-                        }
-                      ]
+      "not": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1extraLabels@6"
+          },
+          {
+            "properties": {
+              "extraLabels": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "propertyNames": {
+                        "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true~1string;pattern-x20"
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "propertyNames": {
+                        "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true~1string;pattern-x20@2"
+                      },
+                      "type": "object"
                     }
-                  }
+                  ]
                 }
               }
-            ]
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
-        }
-      ]
+        ]
+      }
     },
     "constrains/extraLabels+extraLabels!=0+extraLabels=true@3": {
-      "anyOf": [
-        {
-          "not": {
+      "not": {
+        "allOf": [
+          {
             "properties": {
               "extraLabels": {
                 "not": {
@@ -13878,19 +13857,14 @@
                 }
               }
             }
+          },
+          {
+            "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@4"
-        }
-      ]
-    },
-    "constrains/extraLabels+extraLabels!=0+extraLabels=true@4": {
-      "not": {
-        "$ref": "#/definitions/constrains~1extraLabels+extraLabels!=0+extraLabels=true@5"
+        ]
       }
     },
-    "constrains/extraLabels+extraLabels!=0+extraLabels=true@5": {
+    "constrains/extraLabels+extraLabels!=0+extraLabels=true@4": {
       "not": {
         "allOf": [
           {
@@ -14935,7 +14909,7 @@
           "$ref": "#/definitions/constrains~1prometheusRules+prometheusRules.alertForOverrides+6more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1prometheusRules+prometheusRules.alertForOverrides+5more@8"
+          "$ref": "#/definitions/constrains~1prometheusRules+prometheusRules.alertForOverrides+6more@6"
         },
         {
           "$ref": "#/definitions/constrains~1extraLabels+fullnameOverride+nameOverride+namespaceOverride+prometheusRules+33more@2"
@@ -20239,7 +20213,7 @@
           "$ref": "#/definitions/constrains~1prometheusRules+prometheusRules.alertForOverrides+6more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1prometheusRules+prometheusRules.alertForOverrides+5more@8"
+          "$ref": "#/definitions/constrains~1prometheusRules+prometheusRules.alertForOverrides+6more@6"
         },
         {
           "$ref": "#/definitions/constrains~1prometheusRules+prometheusRules.alertExtraAnnotations+9more"
@@ -21587,59 +21561,6 @@
         }
       ]
     },
-    "constrains/prometheusRules+prometheusRules.alertForOverrides+5more@8": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides!=0+prometheusRules.alertForOverrides=true+1more"
-        },
-        {
-          "allOf": [
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@3"
-              }
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration"
-                },
-                {
-                  "not": {
-                    "allOf": [
-                      {
-                        "properties": {
-                          "prometheusRules": {
-                            "properties": {
-                              "alertForOverrides": {
-                                "properties": {
-                                  "CertificateExpiration": {
-                                    "$ref": "#/definitions/constrains~1extraLabels+fullnameOverride+nameOverride+nameOverride!=0+nameOverride=true+11more~1not~1object@2"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration!=0+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides+1more"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration=false+1more"
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
     "constrains/prometheusRules+prometheusRules.alertForOverrides+6more": {
       "allOf": [
         {
@@ -21736,10 +21657,19 @@
     "constrains/prometheusRules+prometheusRules.alertForOverrides+6more@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@3"
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@5"
         },
         {
-          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@2"
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration!=false"
+        },
+        {
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@4"
+        },
+        {
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration!=true"
+        },
+        {
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@3"
         },
         {
           "not": {
@@ -21753,17 +21683,26 @@
           "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides!=0+prometheusRules.alertForOverrides=true+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration=false+1more"
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@2"
         }
       ]
     },
     "constrains/prometheusRules+prometheusRules.alertForOverrides+6more@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@3"
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@5"
         },
         {
-          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@2"
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale!=false"
+        },
+        {
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@4"
+        },
+        {
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale!=true"
+        },
+        {
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@3"
         },
         {
           "not": {
@@ -21777,7 +21716,7 @@
           "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides!=0+prometheusRules.alertForOverrides=true+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale=false+1more"
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@2"
         }
       ]
     },
@@ -21790,11 +21729,20 @@
           "allOf": [
             {
               "not": {
-                "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@3"
+                "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@5"
               }
             },
             {
               "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale!=false"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@4"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale!=true"
+                },
                 {
                   "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale"
                 },
@@ -21826,7 +21774,69 @@
                   }
                 },
                 {
-                  "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale=false+1more"
+                  "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@2"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/prometheusRules+prometheusRules.alertForOverrides+6more@6": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides!=0+prometheusRules.alertForOverrides=true+1more"
+        },
+        {
+          "allOf": [
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@5"
+              }
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration!=false"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@4"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration!=true"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration"
+                },
+                {
+                  "not": {
+                    "allOf": [
+                      {
+                        "properties": {
+                          "prometheusRules": {
+                            "properties": {
+                              "alertForOverrides": {
+                                "properties": {
+                                  "CertificateExpiration": {
+                                    "$ref": "#/definitions/constrains~1extraLabels+fullnameOverride+nameOverride+nameOverride!=0+nameOverride=true+11more~1not~1object@2"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration!=0+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides+1more"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@2"
                 }
               ]
             }
@@ -23226,10 +23236,10 @@
     "constrains/prometheusRules.alertForOverrides+1more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@3"
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@5"
         },
         {
-          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@2"
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CertificateExpiration@3"
         }
       ]
     },
@@ -23414,10 +23424,10 @@
     "constrains/prometheusRules.alertForOverrides+prometheusRules.alertForOverrides.CRLStale": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@3"
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@5"
         },
         {
-          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@2"
+          "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides.CRLStale@3"
         }
       ]
     },
@@ -23537,6 +23547,46 @@
         }
       }
     },
+    "constrains/prometheusRules.alertForOverrides.CRLStale!=false": {
+      "not": {
+        "properties": {
+          "prometheusRules": {
+            "properties": {
+              "alertForOverrides": {
+                "properties": {
+                  "CRLStale": {
+                    "not": {
+                      "enum": [
+                        false
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "constrains/prometheusRules.alertForOverrides.CRLStale!=true": {
+      "not": {
+        "properties": {
+          "prometheusRules": {
+            "properties": {
+              "alertForOverrides": {
+                "properties": {
+                  "CRLStale": {
+                    "not": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "constrains/prometheusRules.alertForOverrides.CRLStale/allOf/not/number+not/string;pattern-x20": {
       "allOf": [
         {
@@ -23555,7 +23605,7 @@
         }
       ]
     },
-    "constrains/prometheusRules.alertForOverrides.CRLStale=false+1more": {
+    "constrains/prometheusRules.alertForOverrides.CRLStale@2": {
       "not": {
         "properties": {
           "prometheusRules": {
@@ -23563,28 +23613,7 @@
               "alertForOverrides": {
                 "properties": {
                   "CRLStale": {
-                    "allOf": [
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "enum": [
-                                false
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            },
-                            {
-                              "const": true
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1extraLabels+fullnameOverride+nameOverride+nameOverride!=0+nameOverride=true+11more~1not~1object"
-                      }
-                    ]
+                    "$ref": "#/definitions/constrains~1extraLabels+fullnameOverride+nameOverride+nameOverride!=0+nameOverride=true+11more~1not~1object"
                   }
                 }
               }
@@ -23593,7 +23622,7 @@
         }
       }
     },
-    "constrains/prometheusRules.alertForOverrides.CRLStale@2": {
+    "constrains/prometheusRules.alertForOverrides.CRLStale@3": {
       "not": {
         "properties": {
           "prometheusRules": {
@@ -23610,7 +23639,26 @@
         }
       }
     },
-    "constrains/prometheusRules.alertForOverrides.CRLStale@3": {
+    "constrains/prometheusRules.alertForOverrides.CRLStale@4": {
+      "not": {
+        "properties": {
+          "prometheusRules": {
+            "properties": {
+              "alertForOverrides": {
+                "properties": {
+                  "CRLStale": {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "constrains/prometheusRules.alertForOverrides.CRLStale@5": {
       "properties": {
         "prometheusRules": {
           "properties": {
@@ -23721,7 +23769,7 @@
         }
       }
     },
-    "constrains/prometheusRules.alertForOverrides.CertificateExpiration=false+1more": {
+    "constrains/prometheusRules.alertForOverrides.CertificateExpiration!=false": {
       "not": {
         "properties": {
           "prometheusRules": {
@@ -23729,28 +23777,30 @@
               "alertForOverrides": {
                 "properties": {
                   "CertificateExpiration": {
-                    "allOf": [
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "enum": [
-                                false
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            },
-                            {
-                              "const": true
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1extraLabels+fullnameOverride+nameOverride+nameOverride!=0+nameOverride=true+11more~1not~1object"
-                      }
-                    ]
+                    "not": {
+                      "enum": [
+                        false
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "constrains/prometheusRules.alertForOverrides.CertificateExpiration!=true": {
+      "not": {
+        "properties": {
+          "prometheusRules": {
+            "properties": {
+              "alertForOverrides": {
+                "properties": {
+                  "CertificateExpiration": {
+                    "not": {
+                      "const": true
+                    }
                   }
                 }
               }
@@ -23767,7 +23817,7 @@
               "alertForOverrides": {
                 "properties": {
                   "CertificateExpiration": {
-                    "$ref": "#/definitions/constrains~1cabundlesExporter+extraDeploy+extraVolumeMounts+extraVolumes+hostPathsExporter+15more~1not~1keywords~1maxItems+maxProperties"
+                    "$ref": "#/definitions/constrains~1extraLabels+fullnameOverride+nameOverride+nameOverride!=0+nameOverride=true+11more~1not~1object"
                   }
                 }
               }
@@ -23777,6 +23827,42 @@
       }
     },
     "constrains/prometheusRules.alertForOverrides.CertificateExpiration@3": {
+      "not": {
+        "properties": {
+          "prometheusRules": {
+            "properties": {
+              "alertForOverrides": {
+                "properties": {
+                  "CertificateExpiration": {
+                    "$ref": "#/definitions/constrains~1cabundlesExporter+extraDeploy+extraVolumeMounts+extraVolumes+hostPathsExporter+15more~1not~1keywords~1maxItems+maxProperties"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "constrains/prometheusRules.alertForOverrides.CertificateExpiration@4": {
+      "not": {
+        "properties": {
+          "prometheusRules": {
+            "properties": {
+              "alertForOverrides": {
+                "properties": {
+                  "CertificateExpiration": {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "constrains/prometheusRules.alertForOverrides.CertificateExpiration@5": {
       "properties": {
         "prometheusRules": {
           "properties": {

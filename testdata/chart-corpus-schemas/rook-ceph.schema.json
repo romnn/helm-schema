@@ -856,6 +856,12 @@
                         "type": "object"
                       },
                       {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+                      },
+                      {
                         "$ref": "#/definitions/values~1string;pattern-t-1"
                       },
                       {
@@ -863,6 +869,9 @@
                       },
                       {
                         "$ref": "#/definitions/values~1string;pattern-r-n"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-t-null-null"
                       },
                       {
                         "$ref": "#/definitions/values~1string;pattern-no-value"
@@ -3319,6 +3328,59 @@
                         ]
                       }
                     }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1monitoring.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1csi.serviceMonitor.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1csi+csi.serviceMonitor+csi.serviceMonitor.namespace+4more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "csi": {
+            "additionalProperties": {},
+            "properties": {
+              "serviceMonitor": {
+                "additionalProperties": {},
+                "properties": {
+                  "labels": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1annotations+annotations!=null+annotations:helm-yaml-contained+annotations:t~1not~1:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1annotations+annotations!=null+annotations:helm-yaml-contained+annotations:t~1not~1:helm-yaml-contained"
+                      }
+                    ],
+                    "description": "Additional labels for the ServiceMonitor"
                   }
                 }
               }
@@ -17307,80 +17369,6 @@
                     "type": "string"
                   }
                 ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1monitoring.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1csi.serviceMonitor.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1csi+csi.serviceMonitor+csi.serviceMonitor.namespace+4more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "csi": {
-            "additionalProperties": {},
-            "properties": {
-              "serviceMonitor": {
-                "additionalProperties": {},
-                "properties": {
-                  "labels": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1annotations+annotations!=null+annotations:helm-yaml-contained+annotations:t~1not~1:t"
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "additionalProperties": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ]
-                                },
-                                "type": [
-                                  "object",
-                                  "null"
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1annotations+annotations!=null+annotations:helm-yaml-contained+annotations:t~1not~1:helm-yaml-contained"
-                              }
-                            ]
-                          },
-                          {
-                            "anyOf": [
-                              {
-                                "additionalProperties": {
-                                  "type": "string"
-                                },
-                                "type": "object"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1annotations+annotations!=null+annotations:helm-yaml-contained+annotations:t~1not~1:helm-yaml-contained"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ],
-                    "description": "Additional labels for the ServiceMonitor"
-                  }
-                }
               }
             }
           }

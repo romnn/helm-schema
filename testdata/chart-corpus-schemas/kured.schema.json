@@ -565,7 +565,7 @@
             "additionalProperties": {},
             "properties": {
               "namespace": {
-                "$ref": "#/definitions/values~1anyOf~1not~1:t+object+string+string;pattern-no-value+string;pattern-r-n+2more"
+                "$ref": "#/definitions/values~1anyOf~1not~1:t+null+object+string+string;pattern-no-value+string;pattern-r-n+4more"
               }
             }
           }
@@ -2131,579 +2131,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1metrics+service.create:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.name:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.name:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.name:t@2"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+7more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1rbac.create:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1volumes:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackChannel:t+2more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1volumes:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1volumeMounts:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackChannel:t+2more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackChannel:t+2more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "properties": {
-                  "nameOverride": {
-                    "pattern": "^[\\x00-\\x7f]{0,63}$",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "nameOverride"
-                ]
-              },
-              {
-                "properties": {
-                  "nameOverride": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "nameOverride"
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1metrics+service.create:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.name:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.name:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.name:t@2"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  false,
-                  {
-                    "properties": {
-                      "service": {
-                        "properties": {
-                          "nodePort": false
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "service": {
-                        "properties": {
-                          "type": {
-                            "not": {
-                              "enum": [
-                                "NodePort"
-                              ]
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "not": {
-                                "type": "null"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "not": {
-                                "enum": [
-                                  true
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "not": {
-                                "enum": [
-                                  false
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "not": {
-                                "type": "number"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "not": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@3"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@2"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service+service.nodePort@2"
-                      },
-                      {
-                        "not": {
-                          "properties": {
-                            "service": {
-                              "properties": {
-                                "nodePort": {
-                                  "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object@2"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+22more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackChannel:t+2more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1volumes:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1dsAnnotations+dsAnnotations:t+fullnameOverride+maxUnavailable+16more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1volumes:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1volumeMounts:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1dsAnnotations+dsAnnotations:t+fullnameOverride+maxUnavailable+16more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1dsAnnotations+dsAnnotations:t+fullnameOverride+maxUnavailable+16more"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "anyOf": [
-              {
-                "type": "object"
-              },
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-1"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-no-value"
-              },
-              {
-                "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/values~1string"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackChannel:t+2more"
@@ -3293,71 +2720,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1metrics.create:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+metrics+metrics.namespace+metrics.namespace!=false+7more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "metrics": {
-            "additionalProperties": {},
-            "properties": {
-              "labels": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "additionalProperties": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "type": [
-                              "object",
-                              "null"
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:helm-yaml-contained"
-                          }
-                        ]
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "additionalProperties": {
-                              "type": "string"
-                            },
-                            "type": "object"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:helm-yaml-contained"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+5more"
           },
           {
@@ -3384,6 +2746,50 @@
                     ],
                     "x-kubernetes-patch-merge-key": "name",
                     "x-kubernetes-patch-strategy": "merge"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:helm-yaml-contained"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1metrics.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+metrics+metrics.namespace+metrics.namespace!=false+7more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "metrics": {
+            "additionalProperties": {},
+            "properties": {
+              "labels": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "type": [
+                      "object",
+                      "null"
+                    ]
                   },
                   {
                     "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
@@ -4123,262 +3529,196 @@
     },
     {
       "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
+            "$ref": "#/definitions/constrains~1metrics.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+          },
+          {
+            "$ref": "#/definitions/constrains~1metrics+metrics.interval+metrics.interval!=false+metrics.interval!=null+1more"
+          },
+          {
+            "anyOf": [
+              false,
               {
-                "$ref": "#/definitions/constrains~1metrics.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+metrics+metrics.namespace+7more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "not": {
-                            "properties": {
-                              "metrics": {
-                                "properties": {
-                                  "labels": {
-                                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1metrics.create:t"
-                        }
-                      ]
+                "properties": {
+                  "metrics": {
+                    "properties": {
+                      "scrapeTimeout": false
                     }
+                  }
+                }
+              },
+              {
+                "not": {
+                  "properties": {
+                    "metrics": {
+                      "properties": {
+                        "scrapeTimeout": {
+                          "not": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "not": {
+                  "properties": {
+                    "metrics": {
+                      "properties": {
+                        "scrapeTimeout": {
+                          "not": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "not": {
+                  "properties": {
+                    "metrics": {
+                      "properties": {
+                        "scrapeTimeout": {
+                          "not": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "not": {
+                  "properties": {
+                    "metrics": {
+                      "properties": {
+                        "scrapeTimeout": {
+                          "not": {
+                            "enum": [
+                              false
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "not": {
+                  "properties": {
+                    "metrics": {
+                      "properties": {
+                        "scrapeTimeout": {
+                          "not": {
+                            "enum": [
+                              true
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "not": {
+                  "properties": {
+                    "metrics": {
+                      "properties": {
+                        "scrapeTimeout": {
+                          "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@3"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "not": {
+                  "properties": {
+                    "metrics": {
+                      "properties": {
+                        "scrapeTimeout": {
+                          "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "not": {
+                  "properties": {
+                    "metrics": {
+                      "properties": {
+                        "scrapeTimeout": {
+                          "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@2"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "metrics": {
+                    "properties": {
+                      "scrapeTimeout": {
+                        "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1metrics+metrics.scrapeTimeout@2"
                   },
                   {
-                    "allOf": [
-                      {
-                        "properties": {
-                          "metrics": {
-                            "properties": {
-                              "labels": {
-                                "not": {
-                                  "required": [
-                                    "app.kubernetes.io/name"
-                                  ],
-                                  "type": "object"
-                                }
-                              }
+                    "not": {
+                      "properties": {
+                        "metrics": {
+                          "properties": {
+                            "scrapeTimeout": {
+                              "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object@2"
                             }
                           }
                         }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1metrics.labels:helm-yaml-contained"
                       }
-                    ]
+                    }
                   }
                 ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "metrics": {
+                      "properties": {
+                        "scrapeTimeout": {
+                          "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object"
+                        }
+                      }
+                    }
+                  }
+                }
               }
             ]
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1metrics.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics+metrics.interval+metrics.interval!=false+metrics.interval!=null+1more"
-              },
-              {
-                "anyOf": [
-                  false,
-                  {
-                    "properties": {
-                      "metrics": {
-                        "properties": {
-                          "scrapeTimeout": false
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "metrics": {
-                          "properties": {
-                            "scrapeTimeout": {
-                              "not": {
-                                "type": "null"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "metrics": {
-                          "properties": {
-                            "scrapeTimeout": {
-                              "not": {
-                                "type": "number"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "metrics": {
-                          "properties": {
-                            "scrapeTimeout": {
-                              "not": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "metrics": {
-                          "properties": {
-                            "scrapeTimeout": {
-                              "not": {
-                                "enum": [
-                                  false
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "metrics": {
-                          "properties": {
-                            "scrapeTimeout": {
-                              "not": {
-                                "enum": [
-                                  true
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "metrics": {
-                          "properties": {
-                            "scrapeTimeout": {
-                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@3"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "metrics": {
-                          "properties": {
-                            "scrapeTimeout": {
-                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "metrics": {
-                          "properties": {
-                            "scrapeTimeout": {
-                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@2"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "metrics": {
-                        "properties": {
-                          "scrapeTimeout": {
-                            "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1metrics+metrics.scrapeTimeout@2"
-                      },
-                      {
-                        "not": {
-                          "properties": {
-                            "metrics": {
-                              "properties": {
-                                "scrapeTimeout": {
-                                  "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object@2"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "metrics": {
-                          "properties": {
-                            "scrapeTimeout": {
-                              "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+metrics+metrics.labels+metrics.labels!=null+10more"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1fullnameOverride+metrics+metrics.labels+metrics.labels!=null+10more"
           }
         ]
       },
@@ -5165,6 +4505,610 @@
                 "$ref": "#/definitions/values~1not~1array"
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1metrics+service.create:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@6"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.name:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@6"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.name:t@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@6"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.name:t@2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+7more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1rbac.create:t@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1volumes:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackChannel:t+2more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1volumes:t@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1volumeMounts:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackChannel:t+2more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackChannel:t+2more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "nameOverride": {
+                    "pattern": "^[\\x00-\\x7f]{0,63}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "nameOverride"
+                ]
+              },
+              {
+                "properties": {
+                  "nameOverride": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "nameOverride"
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1metrics+service.create:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@6"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.name:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@6"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.name:t@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@6"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.name:t@2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  false,
+                  {
+                    "properties": {
+                      "service": {
+                        "properties": {
+                          "nodePort": false
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "service": {
+                        "properties": {
+                          "type": {
+                            "not": {
+                              "enum": [
+                                "NodePort"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "not": {
+                                "type": "null"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "not": {
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "not": {
+                                "enum": [
+                                  false
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "not": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "not": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@3"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@2"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service+service.nodePort@2"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "service": {
+                              "properties": {
+                                "nodePort": {
+                                  "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object@2"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+22more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackChannel:t+2more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1volumes:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1dsAnnotations+dsAnnotations:t+fullnameOverride+maxUnavailable+16more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1volumes:t@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1volumeMounts:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1dsAnnotations+dsAnnotations:t+fullnameOverride+maxUnavailable+16more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1dsAnnotations+dsAnnotations:t+fullnameOverride+maxUnavailable+16more"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1metrics.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+metrics+metrics.namespace+7more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "allOf": [
+                        {
+                          "not": {
+                            "properties": {
+                              "metrics": {
+                                "properties": {
+                                  "labels": {
+                                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1metrics.create:t"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "properties": {
+                          "metrics": {
+                            "properties": {
+                              "labels": {
+                                "not": {
+                                  "required": [
+                                    "app.kubernetes.io/name"
+                                  ],
+                                  "type": "object"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1metrics.labels:helm-yaml-contained"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "$ref": "#/definitions/values~1anyOf~1not~1:t+null+object+string+string;pattern-no-value+string;pattern-r-n+4more"
           }
         }
       }
@@ -40588,6 +40532,40 @@
         },
         {
           "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
+        }
+      ]
+    },
+    "values/anyOf/not/:t+null+object+string+string;pattern-no-value+string;pattern-r-n+4more": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-1"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-r-n"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-null-null"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-no-value"
+        },
+        {
+          "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
+        },
+        {
+          "$ref": "#/definitions/values~1string"
         }
       ]
     },
