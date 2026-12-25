@@ -132,6 +132,14 @@ pub(crate) fn merge_two_schemas(a: Value, b: Value) -> Value {
     if is_empty_schema(&b) {
         return a;
     }
+    // Documented members are no alternative to a demand: a document must not escape the demand by
+    // having the members `values.yaml` lists.
+    if is_property_slots(&a) {
+        return document_members(b, &a);
+    }
+    if is_property_slots(&b) {
+        return document_members(a, &b);
+    }
 
     if declared_type_is_redundant(&a, &b) {
         return a;
@@ -335,26 +343,36 @@ fn is_exact_empty_object_schema(v: &Value) -> bool {
     schema_type(v) == Some("object") && obj.get("maxProperties").and_then(Value::as_u64) == Some(0)
 }
 
-fn is_empty_properties_slot(value: &Value) -> bool {
-    let Some(object) = value.as_object() else {
-        return false;
+/// The demand of `schema`, with the names of `slots` where it describes members at all.
+fn document_members(schema: Value, slots: &Value) -> Value {
+    let Some(Value::Object(mut documented)) = merge_untyped_member_carrier(&schema, slots) else {
+        return schema;
     };
-    object.len() == 1
-        && object
-            .get("properties")
-            .and_then(Value::as_object)
-            .is_some_and(serde_json::Map::is_empty)
+    if let Some(schema_type) = schema.get("type") {
+        documented.insert("type".to_owned(), schema_type.clone());
+    }
+    Value::Object(documented)
+}
+
+/// Whether the schema only names members, at every depth, and demands nothing of the value
+/// ([`crate::values_yaml::property_slots`]).
+fn is_property_slots(value: &Value) -> bool {
+    value.as_object().is_some_and(|object| {
+        object.len() == 1
+            && object
+                .get("properties")
+                .and_then(Value::as_object)
+                .is_some_and(|members| {
+                    members
+                        .values()
+                        .all(|member| is_empty_schema(member) || is_property_slots(member))
+                })
+    })
 }
 
 fn try_merge_compatible(a: &Value, b: &Value) -> Option<Value> {
     match (schema_type(a), schema_type(b)) {
         (None, Some("object")) | (Some("object"), None) => {
-            return merge_untyped_member_carrier(a, b);
-        }
-        (None, None)
-            if a.get("required") == b.get("required")
-                && (is_empty_properties_slot(a) || is_empty_properties_slot(b)) =>
-        {
             return merge_untyped_member_carrier(a, b);
         }
         _ => {}

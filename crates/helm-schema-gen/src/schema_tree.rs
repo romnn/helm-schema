@@ -1639,6 +1639,20 @@ fn insert_into_nonempty_schema_slot(
         leaf.clone(),
         ambiguous_union_abstentions,
     );
+    if let Some(key) = head.literal()
+        && let Some(member) = fragment.take_property(key)
+        && let Some(members) = node.open_member_host_mut()
+    {
+        // The host claims nothing itself, so its members stand side by side: a union of two hosts
+        // would let a document escape the demand on one member through the other.
+        merge_into_schema_slot(
+            members
+                .entry(key.to_owned())
+                .or_insert_with(SchemaNode::empty),
+            SchemaNode::from_value(member.into_value()),
+        );
+        return true;
+    }
     merge_into_schema_slot(node, fragment);
     true
 }

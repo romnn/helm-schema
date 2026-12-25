@@ -560,10 +560,10 @@ fn annotate_backfills_dependency_defaults_as_documentation() {
                     "properties": {
                         "global": {},
                         "limit": {},
-                        "nested": { "anyOf": [
-                            { "additionalProperties": {}, "properties": { "flag": {} } },
-                            { "properties": { "flag": {} } }
-                        ] }
+                        "nested": {
+                            "additionalProperties": {},
+                            "properties": { "flag": {} }
+                        }
                     },
                     "type": "object"
                 }
@@ -663,10 +663,10 @@ fn annotate_backfills_dependency_defaults_as_documentation() {
                     "properties": {
                         "global": {},
                         "limit": {},
-                        "nested": { "anyOf": [
-                            { "additionalProperties": {}, "properties": { "flag": {} } },
-                            { "properties": { "flag": {} } }
-                        ] }
+                        "nested": {
+                            "additionalProperties": {},
+                            "properties": { "flag": {} }
+                        }
                     },
                     "type": "object"
                 }

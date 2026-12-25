@@ -172,6 +172,35 @@ fn two_untyped_member_carriers_conjoin_without_dropping_either_sibling() {
     );
 }
 
+/// The members that `values.yaml` documents and no template reads say nothing about the others,
+/// at any depth.
+#[test]
+fn documented_members_do_not_open_the_ones_a_template_reads() {
+    let documented = serde_json::json!({
+        "properties": { "create": {}, "labels": { "properties": { "team": {} } } },
+    });
+    let port = serde_json::json!({
+        "additionalProperties": {},
+        "properties": { "port": { "type": "integer" } },
+    });
+    sim_assert_eq!(
+        have: merge_two_schemas(documented.clone(), port),
+        want: serde_json::json!({
+            "additionalProperties": {},
+            "properties": {
+                "create": {},
+                "labels": { "properties": { "team": {} } },
+                "port": { "type": "integer" },
+            },
+        }),
+    );
+
+    let alternatives = serde_json::json!({
+        "anyOf": [{ "type": "integer" }, { "type": "string", "pattern": "^[0-9]+$" }],
+    });
+    sim_assert_eq!(have: merge_two_schemas(alternatives.clone(), documented), want: alternatives);
+}
+
 /// A carrier that says more than "these members are typed" keeps its
 /// alternation: only a plain member carrier can be conjoined this way, and a
 /// non-object domain beside it is a real alternative rather than more

@@ -678,6 +678,28 @@ impl SchemaNode {
         }
     }
 
+    /// The members of a host that demands nothing itself and is open to further members.
+    pub(crate) fn open_member_host_mut(&mut self) -> Option<&mut BTreeMap<String, SchemaNode>> {
+        let Self::Typed(TypedSchemaNode::Keywords(keywords)) = self else {
+            return None;
+        };
+        let properties = keywords.properties.take();
+        let additional_properties = keywords.additional_properties.take();
+        let hosts_members = keywords.is_empty_schema()
+            && additional_properties
+                .as_deref()
+                .is_none_or(Self::is_empty_slot);
+        keywords.properties = properties;
+        keywords.additional_properties = additional_properties;
+        if !hosts_members {
+            return None;
+        }
+        keywords
+            .additional_properties
+            .get_or_insert_with(|| Box::new(Self::empty()));
+        Some(keywords.properties.get_or_insert_with(BTreeMap::new))
+    }
+
     pub(crate) fn is_plain_closed_values_object(&self) -> bool {
         match self {
             Self::Object {
