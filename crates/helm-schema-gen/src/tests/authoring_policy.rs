@@ -949,6 +949,40 @@ fn whole_root_template_reads_follow_authoring_policy() {
     }
 }
 
+/// A guarded contract on the values root (here: what the write into the copied entries needs)
+/// constrains the root and does not withdraw its closure.
+#[test]
+fn guarded_contract_on_the_root_keeps_the_closed_root() {
+    let template = indoc! {r#"
+        {{- if .Values.agent }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: x
+        spec:
+          containers:
+            - name: c
+              image: nginx
+              ports:
+                - name: h
+                  containerPort: {{ .Values.port }}
+        {{- range $name, $entry := deepCopy .Values.entries }}
+        {{- $_ := unset $entry "enabled" }}
+        {{- end }}
+        {{- end }}
+    "#};
+    let schema = schema_with_policy(
+        parse_ir(template),
+        "agent: true\nport: 80\nentries: []\n",
+        STRICT,
+        SchemaProfile::Full,
+    );
+    let read = serde_json::json!({ "agent": true, "port": 80, "entries": { "a": {} } });
+    let unread = serde_json::json!({ "agent": true, "port": 80, "entries": [], "other": 1 });
+    sim_assert_eq!(have: schema_accepts_instance(&schema, &read), want: true);
+    sim_assert_eq!(have: schema_accepts_instance(&schema, &unread), want: false);
+}
+
 #[test]
 fn written_input_member_read_keeps_its_root_name_under_closed_policy() {
     let template = indoc! {r#"

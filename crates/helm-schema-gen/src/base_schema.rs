@@ -249,7 +249,15 @@ impl ConditionalTargetIndex {
     pub(crate) fn from_conditionals(conditionals: &[LoweredConjunct]) -> Self {
         let mut targets = BTreeMap::new();
         let mut required_bases = BTreeSet::new();
-        for conditional in conditionals {
+        // The values root's base is the authoring policy, which no overlay owns.
+        for conditional in conditionals.iter().filter(|conditional| {
+            conditional
+                .carrier
+                .target_value_path
+                .segments()
+                .next()
+                .is_some()
+        }) {
             let preserve_base_schema = match conditional.carrier.base_effect {
                 ConditionalBaseEffect::None => continue,
                 ConditionalBaseEffect::Own => false,
@@ -273,9 +281,7 @@ impl ConditionalTargetIndex {
         }
         let guarded_only_paths = targets
             .iter()
-            .filter(|(path, target)| {
-                path.segments().next().is_some() && !target.preserve_base_schema
-            })
+            .filter(|(_, target)| !target.preserve_base_schema)
             .map(|(path, _)| {
                 path.segments()
                     .map(helm_schema_core::Segment::encode_component)
