@@ -3335,7 +3335,73 @@
             "type": "truthy"
           },
           {
-            "path": "global.commonLabels",
+            "path": "podAnnotations",
+            "type": "truthy"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "^[\\x00-\\x7f]{0,63}$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "-$",
+            "type": "not_matches_pattern"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "global.commonLabels",
+                  "pattern": "contained",
+                  "type": "matches_value"
+                },
+                {
+                  "key": "app",
+                  "path": "global.commonLabels",
+                  "type": "not_has_key"
+                }
+              ],
+              [
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "global.commonLabels",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "podAnnotations",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "nameOverride",
+            "schema_type": "string",
+            "type": "type_is"
+          },
+          {
+            "type": "validity",
+            "validity": "50d27d45971333ba"
+          }
+        ],
+        [
+          {
+            "path": "nameOverride",
+            "type": "truthy"
+          },
+          {
+            "path": "podAnnotations",
             "type": "not"
           },
           {
@@ -3348,6 +3414,42 @@
             "path": "nameOverride",
             "pattern": "-$",
             "type": "not_matches_pattern"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "global.commonLabels",
+                  "pattern": "contained",
+                  "type": "matches_value"
+                },
+                {
+                  "key": "app",
+                  "path": "global.commonLabels",
+                  "type": "not_has_key"
+                }
+              ],
+              [
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "podAnnotations",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "global.commonLabels",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
           },
           {
             "path": "nameOverride",
@@ -3394,7 +3496,83 @@
             "type": "truthy"
           },
           {
-            "path": "global.commonLabels",
+            "path": "podAnnotations",
+            "type": "truthy"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "^(?:[\\x30-\\x39\\x41-\\x5a\\x61-\\x7a](?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e])*)$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "^[\\x00-\\x7f]{0,63}$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "nameOverride",
+            "pattern": "-$",
+            "type": "not_matches_pattern"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "global.commonLabels",
+                  "pattern": "contained",
+                  "type": "matches_value"
+                },
+                {
+                  "key": "app.kubernetes.io/name",
+                  "path": "global.commonLabels",
+                  "type": "not_has_key"
+                }
+              ],
+              [
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "global.commonLabels",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "podAnnotations",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "nameOverride",
+            "schema_type": "string",
+            "type": "type_is"
+          },
+          {
+            "type": "validity",
+            "validity": "50d27d45971333ba"
+          },
+          {
+            "type": "validity",
+            "validity": "8237bf812dac0fea"
+          }
+        ],
+        [
+          {
+            "path": "nameOverride",
+            "type": "truthy"
+          },
+          {
+            "path": "podAnnotations",
             "type": "not"
           },
           {
@@ -3413,6 +3591,42 @@
             "path": "nameOverride",
             "pattern": "-$",
             "type": "not_matches_pattern"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "global.commonLabels",
+                  "pattern": "contained",
+                  "type": "matches_value"
+                },
+                {
+                  "key": "app.kubernetes.io/name",
+                  "path": "global.commonLabels",
+                  "type": "not_has_key"
+                }
+              ],
+              [
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "podAnnotations",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "global.commonLabels",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
           },
           {
             "path": "nameOverride",

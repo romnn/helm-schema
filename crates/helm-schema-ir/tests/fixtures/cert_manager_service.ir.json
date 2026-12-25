@@ -354,15 +354,7 @@
             "type": "truthy"
           },
           {
-            "path": "global.commonLabels",
-            "type": "not"
-          },
-          {
             "path": "prometheus.podmonitor.enabled",
-            "type": "not"
-          },
-          {
-            "path": "serviceLabels",
             "type": "not"
           },
           {
@@ -375,6 +367,90 @@
             "path": "nameOverride",
             "pattern": "-$",
             "type": "not_matches_pattern"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "global.commonLabels",
+                  "pattern": "contained",
+                  "type": "matches_value"
+                },
+                {
+                  "key": "app",
+                  "path": "global.commonLabels",
+                  "type": "not_has_key"
+                }
+              ],
+              [
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "prometheus.podmonitor.enabled",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "global.commonLabels",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "prometheus.enabled",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "serviceLabels",
+                  "pattern": "contained",
+                  "type": "matches_value"
+                },
+                {
+                  "key": "app",
+                  "path": "serviceLabels",
+                  "type": "not_has_key"
+                }
+              ],
+              [
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "prometheus.podmonitor.enabled",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "prometheus.enabled",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "serviceLabels",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
           },
           {
             "path": "nameOverride",
@@ -425,15 +501,7 @@
             "type": "truthy"
           },
           {
-            "path": "global.commonLabels",
-            "type": "not"
-          },
-          {
             "path": "prometheus.podmonitor.enabled",
-            "type": "not"
-          },
-          {
-            "path": "serviceLabels",
             "type": "not"
           },
           {
@@ -452,6 +520,90 @@
             "path": "nameOverride",
             "pattern": "-$",
             "type": "not_matches_pattern"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "global.commonLabels",
+                  "pattern": "contained",
+                  "type": "matches_value"
+                },
+                {
+                  "key": "app.kubernetes.io/name",
+                  "path": "global.commonLabels",
+                  "type": "not_has_key"
+                }
+              ],
+              [
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "prometheus.podmonitor.enabled",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "global.commonLabels",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "prometheus.enabled",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "serviceLabels",
+                  "pattern": "contained",
+                  "type": "matches_value"
+                },
+                {
+                  "key": "app.kubernetes.io/name",
+                  "path": "serviceLabels",
+                  "type": "not_has_key"
+                }
+              ],
+              [
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "prometheus.podmonitor.enabled",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "prometheus.enabled",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "serviceLabels",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
           },
           {
             "path": "nameOverride",

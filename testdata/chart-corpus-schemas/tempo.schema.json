@@ -10922,53 +10922,6 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempo.metricsGenerator.enabled:t+9more"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "tempo": {
-                "additionalProperties": {},
-                "properties": {
-                  "metricsGenerator": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "storage": {
-                        "description": "Storage configuration for metrics generator\nThis section configures the storage path and remote write endpoints",
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "tempo": {
-                "additionalProperties": {},
-                "properties": {
-                  "metricsGenerator": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "traces_storage": {
-                        "description": "Traces storage (WAL) configuration for metrics generator\nThis configures the Write Ahead Log for traces used by the metrics generator",
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
@@ -12023,6 +11976,51 @@
       },
       "then": {
         "$ref": "#/definitions/constrains~1annotations:helm-yaml-contained+annotations:t"
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempo.metricsGenerator.enabled:t+9more"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "tempo": {
+                "additionalProperties": {},
+                "properties": {
+                  "metricsGenerator": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "storage": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "tempo": {
+                "additionalProperties": {},
+                "properties": {
+                  "metricsGenerator": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "traces_storage": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -31611,96 +31609,40 @@
         },
         "memBallastSizeMbs": {},
         "metricsGenerator": {
-          "anyOf": [
-            {
-              "additionalProperties": {},
-              "properties": {
-                "remoteWriteUrl": {}
-              }
+          "additionalProperties": {},
+          "properties": {
+            "enabled": {
+              "description": "If true, enables Tempo's metrics generator (https://grafana.com/docs/tempo/next/metrics-generator/)"
             },
-            {
+            "processor": {
+              "description": "Processor-specific configuration for metrics generator (optional)\nSupports service_graphs, span_metrics, and local_blocks processors\nlocal_blocks:\nflush_to_storage: true\nfilter_server_spans: false\nmax_block_duration: 1m\nservice_graphs:\nwait: 10s\nmax_items: 10000\nspan_metrics:\nenable_target_info: true"
+            },
+            "registry": {
+              "description": "Registry configuration for metrics generator (optional)\ncollection_interval: 15s\nexternal_labels:\ncluster: \"primary\""
+            },
+            "remoteWriteUrl": {},
+            "storage": {
               "additionalProperties": {},
+              "description": "Storage configuration for metrics generator\nThis section configures the storage path and remote write endpoints",
               "properties": {
-                "enabled": {
-                  "description": "If true, enables Tempo's metrics generator (https://grafana.com/docs/tempo/next/metrics-generator/)"
+                "path": {
+                  "description": "Path for storing metrics blocks. Defaults to /tmp/tempo for backward compatibility, but /var/tempo/metrics is recommended for production with persistent storage"
+                },
+                "remote_write": {
+                  "description": "Optional remote write configuration (will use remoteWriteUrl if not specified)\nSupports full Prometheus remote_write config: https://prometheus.io/docs/prometheus/latest/configuration/configuration/#remote_write"
                 }
               }
             },
-            {
+            "traces_storage": {
               "additionalProperties": {},
+              "description": "Traces storage (WAL) configuration for metrics generator\nThis configures the Write Ahead Log for traces used by the metrics generator",
               "properties": {
-                "processor": {
-                  "description": "Processor-specific configuration for metrics generator (optional)\nSupports service_graphs, span_metrics, and local_blocks processors\nlocal_blocks:\nflush_to_storage: true\nfilter_server_spans: false\nmax_block_duration: 1m\nservice_graphs:\nwait: 10s\nmax_items: 10000\nspan_metrics:\nenable_target_info: true"
-                }
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "traces_storage": {
-                  "description": "Traces storage (WAL) configuration for metrics generator\nThis configures the Write Ahead Log for traces used by the metrics generator"
-                }
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "registry": {
-                  "description": "Registry configuration for metrics generator (optional)\ncollection_interval: 15s\nexternal_labels:\ncluster: \"primary\""
-                }
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "storage": {
-                  "description": "Storage configuration for metrics generator\nThis section configures the storage path and remote write endpoints"
-                }
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "storage": {
-                  "additionalProperties": {},
-                  "description": "Storage configuration for metrics generator\nThis section configures the storage path and remote write endpoints",
-                  "properties": {
-                    "remote_write": {
-                      "description": "Optional remote write configuration (will use remoteWriteUrl if not specified)\nSupports full Prometheus remote_write config: https://prometheus.io/docs/prometheus/latest/configuration/configuration/#remote_write"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "storage": {
-                  "additionalProperties": {},
-                  "description": "Storage configuration for metrics generator\nThis section configures the storage path and remote write endpoints",
-                  "properties": {
-                    "path": {
-                      "description": "Path for storing metrics blocks. Defaults to /tmp/tempo for backward compatibility, but /var/tempo/metrics is recommended for production with persistent storage"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "traces_storage": {
-                  "additionalProperties": {},
-                  "description": "Traces storage (WAL) configuration for metrics generator\nThis configures the Write Ahead Log for traces used by the metrics generator",
-                  "properties": {
-                    "path": {
-                      "description": "Path for traces storage WAL used by metrics generator"
-                    }
-                  }
+                "path": {
+                  "description": "Path for traces storage WAL used by metrics generator"
                 }
               }
             }
-          ]
+          }
         },
         "multitenancyEnabled": {},
         "overrides": {

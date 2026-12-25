@@ -16232,21 +16232,12 @@
           }
         },
         "terraformRC": {
-          "anyOf": [
-            {
-              "additionalProperties": {},
-              "properties": {
-                "secretName": {}
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "secretKey": {}
-              }
-            }
-          ],
-          "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token"
+          "additionalProperties": {},
+          "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
+          "properties": {
+            "secretKey": {},
+            "secretName": {}
+          }
         },
         "terraformVersion": {
           "description": "terraformVersion describes the version of Terraform to use for each workspace.\nIf this is not set then it will default to the latest version of Terraform\ncompiled with the operator."

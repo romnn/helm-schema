@@ -124,24 +124,6 @@
         "natskafka": {
           "additionalProperties": {},
           "properties": {
-            "monitoring": {
-              "additionalProperties": {},
-              "properties": {
-                "tls": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "natskafka": {
-          "additionalProperties": {},
-          "properties": {
             "nats": {
               "additionalProperties": {},
               "properties": {
@@ -295,7 +277,6 @@
                 "additionalProperties": {},
                 "properties": {
                   "httpPort": {
-                    "description": "0 means no monitoring, -1 means some available port",
                     "type": "integer"
                   }
                 }
@@ -635,27 +616,7 @@
                 "additionalProperties": {},
                 "properties": {
                   "httpPort": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-t-0"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1integer:int32;the-port-that-will"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-r-n"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-no-value"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-                      }
-                    ],
-                    "description": "0 means no monitoring, -1 means some available port"
+                    "$ref": "#/definitions/values~1anyOf~1integer:int32;the-port-that-will+not~1:t+string;pattern-no-value+3more"
                   }
                 }
               }
@@ -695,8 +656,7 @@
                       {
                         "$ref": "#/definitions/values~1allOf~1not~1object"
                       }
-                    ],
-                    "description": "0 means no monitoring, -1 means some available port"
+                    ]
                   }
                 }
               }
@@ -719,26 +679,7 @@
                 "additionalProperties": {},
                 "properties": {
                   "httpsPort": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-t-0"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1integer:int32;the-port-that-will"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-r-n"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-no-value"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-                      }
-                    ]
+                    "$ref": "#/definitions/values~1anyOf~1integer:int32;the-port-that-will+not~1:t+string;pattern-no-value+3more"
                   }
                 }
               }
@@ -1005,6 +946,53 @@
             "properties": {
               "name": {
                 "$ref": "#/definitions/values~1anyOf~1not~1:t+null;serviceaccountname-is-the-name+object+string;pattern-no-value+6more"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+45more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1natskafka+natskafka.monitoring+natskafka.monitoring.httpPort+4more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+50more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "monitoring": {
+                "additionalProperties": {},
+                "properties": {
+                  "httpPort": {
+                    "$ref": "#/definitions/values~1anyOf~1not~1:t+not~1object"
+                  }
+                }
               }
             }
           }
@@ -2539,7 +2527,7 @@
                                                           {
                                                             "allOf": [
                                                               {
-                                                                "$ref": "#/definitions/constrains~1image.repository@10"
+                                                                "$ref": "#/definitions/constrains~1image.repository@12"
                                                               },
                                                               {
                                                                 "anyOf": [
@@ -2612,7 +2600,7 @@
                                                           {
                                                             "allOf": [
                                                               {
-                                                                "$ref": "#/definitions/constrains~1image.repository@10"
+                                                                "$ref": "#/definitions/constrains~1image.repository@12"
                                                               },
                                                               {
                                                                 "anyOf": [
@@ -2751,7 +2739,7 @@
                                                           {
                                                             "allOf": [
                                                               {
-                                                                "$ref": "#/definitions/constrains~1image.repository@10"
+                                                                "$ref": "#/definitions/constrains~1image.repository@12"
                                                               },
                                                               {
                                                                 "anyOf": [
@@ -2840,7 +2828,7 @@
                                           {
                                             "allOf": [
                                               {
-                                                "$ref": "#/definitions/constrains~1image.repository@10"
+                                                "$ref": "#/definitions/constrains~1image.repository@12"
                                               },
                                               {
                                                 "anyOf": [
@@ -3216,7 +3204,7 @@
                                           {
                                             "allOf": [
                                               {
-                                                "$ref": "#/definitions/constrains~1image.repository@10"
+                                                "$ref": "#/definitions/constrains~1image.repository@12"
                                               },
                                               {
                                                 "anyOf": [
@@ -4245,85 +4233,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "properties": {
-              "natskafka": {
-                "properties": {
-                  "nats": {
-                    "properties": {
-                      "credentials": {
-                        "not": {
-                          "properties": {
-                            "secret": {
-                              "properties": {
-                                "name": {
-                                  "not": {
-                                    "type": "array"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "required": [
-                      "credentials"
-                    ]
-                  }
-                },
-                "required": [
-                  "nats"
-                ]
-              }
-            },
-            "required": [
-              "natskafka"
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1natskafka.nats.credentials+natskafka.nats.credentials!=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1natskafka.nats.credentials:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+61more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "nats": {
-                "additionalProperties": {},
-                "properties": {
-                  "credentials": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "secret": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "name": {
-                            "$ref": "#/definitions/values~1not~1array"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -4408,8 +4317,149 @@
                           }
                         ]
                       }
-                    ],
-                    "description": "0 means no monitoring, -1 means some available port"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "natskafka": {
+                "properties": {
+                  "nats": {
+                    "properties": {
+                      "credentials": {
+                        "not": {
+                          "properties": {
+                            "secret": {
+                              "properties": {
+                                "name": {
+                                  "not": {
+                                    "type": "array"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "credentials"
+                    ]
+                  }
+                },
+                "required": [
+                  "nats"
+                ]
+              }
+            },
+            "required": [
+              "natskafka"
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1natskafka.nats.credentials+natskafka.nats.credentials!=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1natskafka.nats.credentials:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+61more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "nats": {
+                "additionalProperties": {},
+                "properties": {
+                  "credentials": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "secret": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "name": {
+                            "$ref": "#/definitions/values~1not~1array"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "natskafka": {
+                "properties": {
+                  "monitoring": {
+                    "properties": {
+                      "tls": {
+                        "properties": {
+                          "secret": {
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "secret"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "tls"
+                    ]
+                  }
+                },
+                "required": [
+                  "monitoring"
+                ]
+              }
+            },
+            "required": [
+              "natskafka"
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+56more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "monitoring": {
+                "additionalProperties": {},
+                "properties": {
+                  "tls": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "secret": {
+                        "$ref": "#/definitions/values~1anyOf~1not~1:t+not~1array"
+                      }
+                    }
                   }
                 }
               }
@@ -4574,6 +4624,69 @@
             "properties": {
               "natskafka": {
                 "properties": {
+                  "monitoring": {
+                    "properties": {
+                      "tls": {
+                        "properties": {
+                          "secret": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "secret"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "tls"
+                    ]
+                  }
+                },
+                "required": [
+                  "monitoring"
+                ]
+              }
+            },
+            "required": [
+              "natskafka"
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+56more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "monitoring": {
+                "additionalProperties": {},
+                "properties": {
+                  "tls": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "secret": {
+                        "$ref": "#/definitions/values~1anyOf~1not~1:t+not~1object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "natskafka": {
+                "properties": {
                   "nats": {
                     "properties": {
                       "credentials": {
@@ -4722,70 +4835,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "properties": {
-              "natskafka": {
-                "properties": {
-                  "monitoring": {
-                    "properties": {
-                      "tls": {
-                        "not": {
-                          "properties": {
-                            "secret": {
-                              "not": {
-                                "type": "array"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "required": [
-                      "tls"
-                    ]
-                  }
-                },
-                "required": [
-                  "monitoring"
-                ]
-              }
-            },
-            "required": [
-              "natskafka"
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+56more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "monitoring": {
-                "additionalProperties": {},
-                "properties": {
-                  "tls": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "secret": {
-                        "$ref": "#/definitions/values~1anyOf~1not~1:t+not~1array"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+39more"
       },
       "then": {
@@ -4796,74 +4845,6 @@
             "properties": {
               "configPath": {
                 "$ref": "#/definitions/values~1anyOf~1not~1:t+null+object+string+string;pattern-no-value+string;pattern-r-n+4more"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpsPort:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+3more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+45more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1natskafka+natskafka.monitoring+natskafka.monitoring.httpPort+4more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+50more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "monitoring": {
-                "additionalProperties": {},
-                "properties": {
-                  "httpPort": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1array"
-                      }
-                    ],
-                    "description": "0 means no monitoring, -1 means some available port"
-                  }
-                }
               }
             }
           }
@@ -4933,6 +4914,66 @@
             "properties": {
               "podLabels": {
                 "$ref": "#/definitions/values~1anyOf~1not~1:helm-yaml-contained+not~1:t+object,null;map-of-string-keys"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpsPort:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+3more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+45more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1natskafka+natskafka.monitoring+natskafka.monitoring.httpPort+4more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+50more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "monitoring": {
+                "additionalProperties": {},
+                "properties": {
+                  "httpPort": {
+                    "$ref": "#/definitions/values~1anyOf~1not~1:t+not~1array"
+                  }
+                }
               }
             }
           }
@@ -5054,63 +5095,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+45more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1natskafka+natskafka.monitoring+natskafka.monitoring.httpPort+4more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+50more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "monitoring": {
-                "additionalProperties": {},
-                "properties": {
-                  "httpPort": {
-                    "anyOf": [
-                      {
-                        "not": {
-                          "$ref": "#/definitions/values~1object"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-                      }
-                    ],
-                    "description": "0 means no monitoring, -1 means some available port"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1image+image.pullPolicy+image.pullPolicy!=false+image.pullPolicy!=null+1more"
@@ -5176,70 +5160,6 @@
                     "$ref": "#/definitions/constrains~1awsElasticBlockStore.fsType+awsElasticBlockStore.partition+185more~1not~1:helm-yaml-contained"
                   }
                 ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "natskafka": {
-                "properties": {
-                  "monitoring": {
-                    "properties": {
-                      "tls": {
-                        "not": {
-                          "properties": {
-                            "secret": {
-                              "not": {
-                                "type": "object"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "required": [
-                      "tls"
-                    ]
-                  }
-                },
-                "required": [
-                  "monitoring"
-                ]
-              }
-            },
-            "required": [
-              "natskafka"
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+56more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "monitoring": {
-                "additionalProperties": {},
-                "properties": {
-                  "tls": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "secret": {
-                        "$ref": "#/definitions/values~1anyOf~1not~1:t+not~1object"
-                      }
-                    }
-                  }
-                }
               }
             }
           }
@@ -8888,10 +8808,10 @@
     "constrains/group-11": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@12"
+          "$ref": "#/definitions/constrains~1image.repository@6"
         },
         {
-          "$ref": "#/definitions/constrains~1image.repository@11"
+          "$ref": "#/definitions/constrains~1image.repository@5"
         },
         {
           "$ref": "#/definitions/constrains~1group-44"
@@ -8971,7 +8891,7 @@
     "constrains/group-19": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@12"
+          "$ref": "#/definitions/constrains~1image.repository@6"
         },
         {
           "$ref": "#/definitions/constrains~1image+image!=null"
@@ -8997,14 +8917,14 @@
           "$ref": "#/definitions/constrains~1image.tag@9"
         },
         {
-          "$ref": "#/definitions/constrains~1image.repository@11"
+          "$ref": "#/definitions/constrains~1image.repository@5"
         }
       ]
     },
     "constrains/group-21": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@10"
+          "$ref": "#/definitions/constrains~1image.repository@12"
         },
         {
           "$ref": "#/definitions/constrains~1group-62"
@@ -9260,7 +9180,7 @@
     "constrains/group-41": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@5"
+          "$ref": "#/definitions/constrains~1image.repository@7"
         },
         {
           "$ref": "#/definitions/constrains~1group-49"
@@ -9359,7 +9279,7 @@
     "constrains/group-5": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@12"
+          "$ref": "#/definitions/constrains~1image.repository@6"
         },
         {
           "$ref": "#/definitions/constrains~1group-20"
@@ -9418,17 +9338,17 @@
     "constrains/group-54": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@7"
+          "$ref": "#/definitions/constrains~1image.repository@9"
         },
         {
-          "$ref": "#/definitions/constrains~1image.repository@6"
+          "$ref": "#/definitions/constrains~1image.repository@8"
         }
       ]
     },
     "constrains/group-55": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@5"
+          "$ref": "#/definitions/constrains~1image.repository@7"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@20"
@@ -9448,7 +9368,7 @@
     "constrains/group-57": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@5"
+          "$ref": "#/definitions/constrains~1image.repository@7"
         },
         {
           "$ref": "#/definitions/constrains~1image+image.repository@7"
@@ -9510,7 +9430,7 @@
     "constrains/group-61": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@10"
+          "$ref": "#/definitions/constrains~1image.repository@12"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@3"
@@ -9607,10 +9527,10 @@
     "constrains/group-8": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@12"
+          "$ref": "#/definitions/constrains~1image.repository@6"
         },
         {
-          "$ref": "#/definitions/constrains~1image.repository@11"
+          "$ref": "#/definitions/constrains~1image.repository@5"
         },
         {
           "$ref": "#/definitions/constrains~1group-50"
@@ -9620,7 +9540,7 @@
     "constrains/group-9": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@8"
+          "$ref": "#/definitions/constrains~1image.repository@10"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@36"
@@ -10359,7 +10279,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@12"
             },
             {
               "anyOf": [
@@ -10569,7 +10489,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@12"
             },
             {
               "anyOf": [
@@ -10656,7 +10576,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@12"
             },
             {
               "anyOf": [
@@ -10779,7 +10699,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1image.repository@10"
+                              "$ref": "#/definitions/constrains~1image.repository@12"
                             },
                             {
                               "anyOf": [
@@ -11059,7 +10979,7 @@
                       "$ref": "#/definitions/constrains~1image.repository@24"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@5"
+                      "$ref": "#/definitions/constrains~1image.repository@7"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tagOverride:t"
@@ -11165,7 +11085,7 @@
                       "$ref": "#/definitions/constrains~1image.repository@24"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@5"
+                      "$ref": "#/definitions/constrains~1image.repository@7"
                     },
                     {
                       "$ref": "#/definitions/constrains~1group-47"
@@ -11191,7 +11111,7 @@
                       "$ref": "#/definitions/constrains~1image.repository@24"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@5"
+                      "$ref": "#/definitions/constrains~1image.repository@7"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tagOverride:t"
@@ -11243,7 +11163,7 @@
                       "$ref": "#/definitions/constrains~1image.repository@24"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@5"
+                      "$ref": "#/definitions/constrains~1image.repository@7"
                     },
                     {
                       "$ref": "#/definitions/constrains~1group-39"
@@ -11253,10 +11173,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@5"
+                      "$ref": "#/definitions/constrains~1image.repository@7"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@7"
+                      "$ref": "#/definitions/constrains~1image.repository@9"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@25"
@@ -11272,10 +11192,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@5"
+                      "$ref": "#/definitions/constrains~1image.repository@7"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@7"
+                      "$ref": "#/definitions/constrains~1image.repository@9"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@25"
@@ -11291,10 +11211,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@5"
+                      "$ref": "#/definitions/constrains~1image.repository@7"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@7"
+                      "$ref": "#/definitions/constrains~1image.repository@9"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@25"
@@ -11310,7 +11230,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@7"
+                      "$ref": "#/definitions/constrains~1image.repository@9"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tagOverride:t"
@@ -11326,7 +11246,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@7"
+                      "$ref": "#/definitions/constrains~1image.repository@9"
                     },
                     {
                       "$ref": "#/definitions/constrains~1group-49"
@@ -11358,7 +11278,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@7"
+                      "$ref": "#/definitions/constrains~1image.repository@9"
                     },
                     {
                       "$ref": "#/definitions/constrains~1group-39"
@@ -11551,7 +11471,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1image.repository@10"
+                              "$ref": "#/definitions/constrains~1image.repository@12"
                             },
                             {
                               "anyOf": [
@@ -12366,7 +12286,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@12"
             },
             {
               "anyOf": [
@@ -12576,7 +12496,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@12"
                     },
                     {
                       "anyOf": [
@@ -12721,7 +12641,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@12"
             },
             {
               "anyOf": [
@@ -12817,7 +12737,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@12"
             },
             {
               "anyOf": [
@@ -13395,7 +13315,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@12"
             },
             {
               "anyOf": [
@@ -14363,7 +14283,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@9"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@26"
@@ -14376,7 +14296,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@9"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1group-33"
@@ -14389,7 +14309,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@9"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@15"
@@ -14405,7 +14325,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@9"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@29"
@@ -14421,7 +14341,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@9"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@15"
@@ -14498,7 +14418,7 @@
                                         {
                                           "allOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1image.repository@10"
+                                              "$ref": "#/definitions/constrains~1image.repository@12"
                                             },
                                             {
                                               "anyOf": [
@@ -14592,7 +14512,7 @@
                                         {
                                           "allOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1image.repository@10"
+                                              "$ref": "#/definitions/constrains~1image.repository@12"
                                             },
                                             {
                                               "anyOf": [
@@ -14681,7 +14601,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@12"
             },
             {
               "anyOf": [
@@ -15086,7 +15006,7 @@
                   "$ref": "#/definitions/constrains~1image"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1image.repository@10"
+                  "$ref": "#/definitions/constrains~1image.repository@12"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image.repository@3"
@@ -15127,7 +15047,7 @@
                   "$ref": "#/definitions/constrains~1image"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1image.repository@10"
+                  "$ref": "#/definitions/constrains~1image.repository@12"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image.repository+image.repository!=null@2"
@@ -15152,7 +15072,7 @@
                   "$ref": "#/definitions/constrains~1image"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1image.repository@10"
+                  "$ref": "#/definitions/constrains~1image.repository@12"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image+image.repository@8"
@@ -15168,7 +15088,7 @@
                   "$ref": "#/definitions/constrains~1image.repository@45"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1image.repository@10"
+                  "$ref": "#/definitions/constrains~1image.repository@12"
                 },
                 {
                   "$ref": "#/definitions/constrains~1group-31"
@@ -15184,7 +15104,7 @@
                   "$ref": "#/definitions/constrains~1image.repository@43"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1image.repository@10"
+                  "$ref": "#/definitions/constrains~1image.repository@12"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image.repository@4"
@@ -15327,7 +15247,7 @@
                                         {
                                           "allOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1image.repository@10"
+                                              "$ref": "#/definitions/constrains~1image.repository@12"
                                             },
                                             {
                                               "anyOf": [
@@ -15421,7 +15341,7 @@
                                         {
                                           "allOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1image.repository@10"
+                                              "$ref": "#/definitions/constrains~1image.repository@12"
                                             },
                                             {
                                               "anyOf": [
@@ -16230,7 +16150,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@12"
             },
             {
               "anyOf": [
@@ -16317,7 +16237,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@12"
             },
             {
               "anyOf": [
@@ -16404,7 +16324,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@12"
             },
             {
               "anyOf": [
@@ -16718,7 +16638,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@12"
                     },
                     {
                       "anyOf": [
@@ -17764,7 +17684,7 @@
               "$ref": "#/definitions/constrains~1image.repository@42"
             },
             {
-              "$ref": "#/definitions/constrains~1image.repository@11"
+              "$ref": "#/definitions/constrains~1image.repository@5"
             },
             {
               "$ref": "#/definitions/constrains~1group-49"
@@ -18162,7 +18082,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@6"
+              "$ref": "#/definitions/constrains~1image.repository@8"
             },
             {
               "$ref": "#/definitions/constrains~1group-56"
@@ -18188,7 +18108,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@6"
+              "$ref": "#/definitions/constrains~1image.repository@8"
             },
             {
               "$ref": "#/definitions/constrains~1group-42"
@@ -18207,7 +18127,7 @@
               "$ref": "#/definitions/constrains~1image+image.repository@4"
             },
             {
-              "$ref": "#/definitions/constrains~1image.repository@6"
+              "$ref": "#/definitions/constrains~1image.repository@8"
             },
             {
               "$ref": "#/definitions/constrains~1image.repository@20"
@@ -18252,7 +18172,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@6"
+              "$ref": "#/definitions/constrains~1image.repository@8"
             },
             {
               "$ref": "#/definitions/constrains~1group-56"
@@ -18281,7 +18201,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@6"
+              "$ref": "#/definitions/constrains~1image.repository@8"
             },
             {
               "$ref": "#/definitions/constrains~1group-42"
@@ -18300,7 +18220,7 @@
               "$ref": "#/definitions/constrains~1image+image.repository@4"
             },
             {
-              "$ref": "#/definitions/constrains~1image.repository@6"
+              "$ref": "#/definitions/constrains~1image.repository@8"
             },
             {
               "$ref": "#/definitions/constrains~1group-15"
@@ -18347,7 +18267,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@12"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@2"
@@ -18540,7 +18460,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@12"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=null@4"
@@ -18623,7 +18543,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@12"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@2"
@@ -19063,7 +18983,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@12"
             },
             {
               "anyOf": [
@@ -21001,7 +20921,7 @@
                       "$ref": "#/definitions/constrains~1image.repository@24"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@12"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@2"
@@ -21038,7 +20958,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@12"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@2"
@@ -21104,7 +21024,7 @@
                       "$ref": "#/definitions/constrains~1image.repository@42"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@12"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@2"
@@ -21141,7 +21061,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@12"
                     },
                     {
                       "anyOf": [
@@ -21298,7 +21218,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@12"
             },
             {
               "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=null@4"
@@ -22203,17 +22123,17 @@
     },
     "constrains/image.repository@10": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@46"
+        "$ref": "#/definitions/constrains~1image.repository@20"
       }
     },
     "constrains/image.repository@11": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@34"
+        "$ref": "#/definitions/constrains~1image.repository@31"
       }
     },
     "constrains/image.repository@12": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@42"
+        "$ref": "#/definitions/constrains~1image.repository@46"
       }
     },
     "constrains/image.repository@13": {
@@ -22860,27 +22780,27 @@
     },
     "constrains/image.repository@5": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@23"
+        "$ref": "#/definitions/constrains~1image.repository@34"
       }
     },
     "constrains/image.repository@6": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@25"
+        "$ref": "#/definitions/constrains~1image.repository@42"
       }
     },
     "constrains/image.repository@7": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@24"
+        "$ref": "#/definitions/constrains~1image.repository@23"
       }
     },
     "constrains/image.repository@8": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@20"
+        "$ref": "#/definitions/constrains~1image.repository@25"
       }
     },
     "constrains/image.repository@9": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@31"
+        "$ref": "#/definitions/constrains~1image.repository@24"
       }
     },
     "constrains/image.tag": {
@@ -26617,6 +26537,30 @@
         }
       ]
     },
+    "values/anyOf/integer:int32;the-port-that-will+not/:t+string;pattern-no-value+3more": {
+      "anyOf": [
+        {
+          "description": "The port that will be exposed by this service.",
+          "format": "int32",
+          "type": "integer"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-0"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-r-n"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-no-value"
+        },
+        {
+          "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+        }
+      ]
+    },
     "values/anyOf/keywords/pattern+not/keywords/pattern": {
       "anyOf": [
         {
@@ -26813,11 +26757,6 @@
           "type": "string"
         }
       ]
-    },
-    "values/integer:int32;the-port-that-will": {
-      "description": "The port that will be exposed by this service.",
-      "format": "int32",
-      "type": "integer"
     },
     "values/not/array": {
       "not": {
@@ -27247,187 +27186,57 @@
         "connectTimeout": {},
         "deploymentLabels": {},
         "logging": {
-          "anyOf": [
-            {
-              "additionalProperties": {},
-              "properties": {
-                "trace": {}
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "pid": {}
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "debug": {}
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "time": {}
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "colors": {}
-              }
-            }
-          ],
+          "additionalProperties": {},
+          "properties": {
+            "colors": {},
+            "debug": {},
+            "pid": {},
+            "time": {},
+            "trace": {}
+          },
           "type": "object"
         },
         "monitoring": {
-          "anyOf": [
-            {
-              "properties": {
-                "tls": {
-                  "properties": {}
-                }
-              }
+          "additionalProperties": {},
+          "properties": {
+            "httpHost": {},
+            "httpPort": {
+              "description": "0 means no monitoring, -1 means some available port"
             },
-            {
+            "httpsPort": {},
+            "tls": {
               "additionalProperties": {},
               "properties": {
-                "httpPort": {
-                  "description": "0 means no monitoring, -1 means some available port"
-                }
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "tls": {}
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "httpsPort": {}
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "httpHost": {}
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "tls": {
-                  "anyOf": [
-                    {
-                      "additionalProperties": {},
-                      "properties": {
-                        "secret": {}
-                      }
-                    },
-                    {
-                      "additionalProperties": {},
-                      "properties": {
-                        "cert": {}
-                      }
-                    },
-                    {
-                      "additionalProperties": {},
-                      "properties": {
-                        "root": {}
-                      }
-                    },
-                    {
-                      "additionalProperties": {},
-                      "properties": {
-                        "key": {}
-                      }
-                    }
-                  ]
-                }
-              }
+                "cert": {},
+                "key": {},
+                "root": {},
+                "secret": {}
+              },
+              "type": "object"
             }
-          ],
+          },
           "type": "object"
         },
         "nats": {
-          "anyOf": [
-            {
+          "additionalProperties": {},
+          "properties": {
+            "connectTimeout": {},
+            "credentials": {
               "additionalProperties": {},
               "properties": {
-                "reconnectWait": {}
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "connectTimeout": {}
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "servers": {}
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "maxReconnects": {}
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "credentials": {}
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "credentials": {
+                "secret": {
                   "additionalProperties": {},
                   "properties": {
-                    "secret": {}
+                    "key": {},
+                    "name": {}
                   }
                 }
               }
             },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "credentials": {
-                  "additionalProperties": {},
-                  "properties": {
-                    "secret": {
-                      "additionalProperties": {},
-                      "properties": {
-                        "name": {}
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "additionalProperties": {},
-              "properties": {
-                "credentials": {
-                  "additionalProperties": {},
-                  "properties": {
-                    "secret": {
-                      "additionalProperties": {},
-                      "properties": {
-                        "key": {}
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          ],
+            "maxReconnects": {},
+            "reconnectWait": {},
+            "servers": {}
+          },
           "type": "object"
         },
         "nodeSelector": {

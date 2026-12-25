@@ -46426,10 +46426,19 @@
           "description": "Add annotations to all CRD resources, e.g. \"helm.sh/resource-policy\": keep"
         },
         "migration": {
-          "anyOf": [
-            {}
-          ],
           "description": "Enable Flux CRs migration using helm pre upgrade hook job",
+          "properties": {
+            "affinity": {},
+            "annotations": {},
+            "enabled": {},
+            "nodeSelector": {},
+            "resources": {},
+            "securityContext": {},
+            "timeout": {},
+            "tolerations": {},
+            "volumeMounts": {},
+            "volumes": {}
+          },
           "type": "object"
         }
       },
@@ -47773,16 +47782,13 @@
       "description": "Enables podMonitor creation for the Prometheus Operator",
       "properties": {
         "podMonitor": {
-          "anyOf": [
-            {},
-            {
-              "properties": {
-                "create": {
-                  "description": "Enables podMonitor endpoint"
-                }
-              }
-            }
-          ],
+          "properties": {
+            "additionalLabels": {},
+            "create": {
+              "description": "Enables podMonitor endpoint"
+            },
+            "podMetricsEndpoints": {}
+          },
           "type": "object"
         }
       },
