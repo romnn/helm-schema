@@ -4012,7 +4012,9 @@ pub(super) fn preserves_selected_text(invocation: &super::Invocation, state: &St
             for part in parts {
                 match part {
                     PrintfPart::Literal(_) => {}
-                    PrintfPart::Substitution(PrintfVerb::String | PrintfVerb::Value) => {
+                    PrintfPart::Substitution(
+                        PrintfVerb::String | PrintfVerb::Value | PrintfVerb::Quoted,
+                    ) => {
                         if arguments.next().is_none() {
                             return false;
                         }
@@ -4303,6 +4305,9 @@ fn format_printf_values(
                             formatted.derived(frozen, ValueOperation::Format(TextFormat::Value));
                         graph.emit(state.heap.freeze(&formatted));
                     }
+                    (PrintfVerb::Quoted, _) => {
+                        graph.emit(state.heap.freeze(&printf_quoted(value, state, &mut 128)));
+                    }
                     (PrintfVerb::Decimal, _) => {
                         return Value::influenced(fallback_influences.clone(), lost!(flat Printf));
                     }
@@ -4314,6 +4319,65 @@ fn format_printf_values(
         return Value::influenced(fallback_influences.clone(), lost!(flat Printf));
     }
     super::text::capture(&graph, false)
+}
+
+/// `%q` spells a string as `quote` does (Go `fmt/print.go`, `fmtQ`). Any other operand has a
+/// spelling of its own: an integer prints a character literal, a float a `%!q` diagnostic.
+fn printf_quoted(value: &Value, state: &State, remaining: &mut usize) -> Value {
+    let unknown = || {
+        Value::scalar(
+            super::ScalarType::String,
+            Some(super::scalar_value::ScalarContent::StringDomain {
+                pattern: std::borrow::Cow::Borrowed(r"[\s\S]*"),
+                min_bytes: 2,
+                max_bytes: usize::MAX,
+            }),
+        )
+        .with_influences(value.inputs(), lost!(flat Printf))
+    };
+    let Some(next) = remaining.checked_sub(1) else {
+        return unknown();
+    };
+    *remaining = next;
+    if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+        let yes = printf_quoted(yes, state, remaining);
+        let no = printf_quoted(no, state, remaining);
+        return Value::select(Rc::clone(decision), yes, no);
+    }
+    let quoted = |text: Value| {
+        let influences = text.inputs();
+        transfer_quote(
+            TransferInput {
+                function: "quote",
+                first: text.clone(),
+                last: text.clone(),
+                arguments: &[text],
+                influences,
+            },
+            state,
+        )
+    };
+    if state.heap.freeze(value).go_type() == super::kinds::GoType::String {
+        return quoted(value.clone());
+    }
+    let Some(path) = value.identity() else {
+        return unknown();
+    };
+    let string = helm_schema_core::Predicate::from(helm_schema_core::Guard::TypeIs {
+        path: path.clone(),
+        schema_type: "string".to_owned(),
+    });
+    Value::select(
+        state
+            .heap
+            .arena
+            .decision(string.clone(), string.negated(), super::Coverage::Exact),
+        quoted(super::kinds::refined_parameter(
+            value,
+            super::kinds::GoType::String,
+        )),
+        unknown(),
+    )
 }
 
 fn printf_string(value: &Value, state: &State) -> Value {

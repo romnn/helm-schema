@@ -18,9 +18,11 @@ pub enum PrintfVerb {
     Decimal,
     /// An operand rendered with Go's default formatting.
     Value,
+    /// A string operand rendered as a Go string literal.
+    Quoted,
 }
 
-/// Parses `%s`, `%d`, `%v`, and `%%`, declining flags, widths, indexes, and other verbs.
+/// Parses `%s`, `%d`, `%v`, `%q`, and `%%`, declining flags, widths, indexes, and other verbs.
 #[must_use]
 #[expect(
     clippy::indexing_slicing,
@@ -46,6 +48,7 @@ pub fn parse_supported_printf_format(format: &str) -> Option<Vec<PrintfPart<'_>>
             b's' => PrintfPart::Substitution(PrintfVerb::String),
             b'd' => PrintfPart::Substitution(PrintfVerb::Decimal),
             b'v' => PrintfPart::Substitution(PrintfVerb::Value),
+            b'q' => PrintfPart::Substitution(PrintfVerb::Quoted),
             _ => return None,
         };
         parts.push(part);
