@@ -3699,10 +3699,9 @@ impl State {
         } else {
             return Value::influenced(self.heap.freeze(value).inputs(), lost!(flat FieldAccess));
         };
-        let missing = Value::scalar(ScalarType::String, None)
-            .with_influences(child.inputs(), lost!(flat FieldAccess));
         let present = self.presence_of_consumed_field(value, key);
-        Value::select(self.test(&present), child, missing)
+        // Sprig's `get` answers an absent key with the empty string.
+        Value::select(self.test(&present), child, Value::string(""))
     }
 
     pub(super) fn field_presence(&mut self, value: &Value, key: &str) -> Value {

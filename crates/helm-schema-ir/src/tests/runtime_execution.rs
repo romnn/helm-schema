@@ -900,6 +900,22 @@ mod joined_query_cases {
         Ok(())
     }
 
+    /// Sprig's `get` answers "" for a key the untouched document does not have.
+    fn untouched_absence() -> (Predicate, GuardValue) {
+        (
+            Predicate::all(vec![
+                Predicate::truthy_path("choose").negated(),
+                Predicate::from(Guard::HasKey {
+                    path: ValuesPath::default(),
+                    key: "x".to_owned(),
+                })
+                .negated(),
+            ])
+            .normalize_boolean(),
+            GuardValue::string(""),
+        )
+    }
+
     #[test]
     fn joined_get_keeps_conditional_assigned_value_and_original_influence() {
         let execution = execute(
@@ -919,7 +935,7 @@ mod joined_query_cases {
                 }
             }
         }
-        sim_assert_eq!(have: literals, want: BTreeSet::from([(Predicate::truthy_path("choose"), GuardValue::string("new"))]));
+        sim_assert_eq!(have: literals, want: BTreeSet::from([(Predicate::truthy_path("choose"), GuardValue::string("new")), untouched_absence()]));
         assert!(inputs.contains(&ValuesPath::parse("x")));
         assert!(
             execution
@@ -955,7 +971,7 @@ mod joined_query_cases {
                     })
             })
             .collect::<BTreeSet<_>>();
-        sim_assert_eq!(have: literals, want: BTreeSet::from([(Predicate::truthy_path("choose"), GuardValue::string(""))]));
+        sim_assert_eq!(have: literals, want: BTreeSet::from([(Predicate::truthy_path("choose"), GuardValue::string("")), untouched_absence()]));
     }
 }
 
