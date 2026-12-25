@@ -12,6 +12,9 @@ env:
   # Runners sometimes fail release downloads for several seconds, and mise's default three
   # retries are spent within about three; twelve keep retrying for about two minutes.
   MISE_HTTP_RETRIES: "12"
+  # Backtraces keep their files and lines. On Linux every test binary carries the debug info of all
+  # it links, and with the full info the test binaries together fill the runner's disk.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
   test:
@@ -34,13 +37,7 @@ jobs:
         run: |
           "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
           "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
-      # The runner's disk filled up during this job, which killed the runner itself.
-      - name: Free disk space
-        if: runner.os == 'Linux'
-        run: |
-          df -h /
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
-          df -h /
+      - uses: ./.github/actions/free-disk-space
       - uses: jdx/mise-action@v5
         with:
           auto_update: true
@@ -57,11 +54,8 @@ jobs:
       - uses: mozilla-actions/sccache-action@v0.0.11
       - name: Feature-combination tests
         run: task test:fc
-      - name: Disk usage
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
-        run: |
-          df -h /
-          du -h --max-depth=2 target | sort -h | tail -n 15
+      - uses: ./.github/actions/disk-usage
+        if: ${{ !cancelled() }}
       # A failing unit test must not hide a failing doc-test.
       - name: Doc-tests
         if: ${{ !cancelled() }}
@@ -80,6 +74,7 @@ jobs:
         os: [ubuntu-24.04, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/free-disk-space
       - uses: jdx/mise-action@v5
         with:
           auto_update: true
@@ -95,6 +90,8 @@ jobs:
       - uses: mozilla-actions/sccache-action@v0.0.11
       - name: Integration tests
         run: task test:integration
+      - uses: ./.github/actions/disk-usage
+        if: ${{ !cancelled() }}
 
   helmsweep:
     name: helmsweep

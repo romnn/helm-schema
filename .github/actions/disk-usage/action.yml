@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/SchemaStore/schemastore/refs/heads/master/src/schemas/json/github-action.json
+name: Disk usage
+description: Print what is left of a Linux runner's disk and what the build took
+runs:
+  using: composite
+  steps:
+    - name: Disk usage
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        df -h /
+        if [ -d target ]; then du -h --max-depth=2 target | sort -h | tail -n 15; fi

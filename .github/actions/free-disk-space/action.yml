@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/SchemaStore/schemastore/refs/heads/master/src/schemas/json/github-action.json
+name: Free disk space
+description: Remove the preinstalled toolchains of a Linux runner that this repository never uses
+runs:
+  using: composite
+  steps:
+    # A full disk kills the runner itself, which leaves neither a result nor a log.
+    # The trees hold so many small files that deleting them takes minutes, so each one is deleted by
+    # a process of its own while the job goes on.
+    - name: Free disk space
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        # What the job starts with; with the deletions still running, a later reading means nothing.
+        df -h /
+        for tree in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup; do
+          # Without a closed output the runner waits for the deletion to end.
+          sudo rm -rf "$tree" >/dev/null 2>&1 &
+        done
+        disown -a
