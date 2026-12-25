@@ -170,8 +170,10 @@ impl<'a> PathResolver<'a> {
     }
 
     fn resolve(&mut self, directory: &Path, path: &Path) -> Result<PathBuf, ReplayError> {
-        if path.is_relative() {
-            let resolved = directory.join(path);
+        // A path saved on Unix has a root but no drive, so Windows does not call it absolute.
+        if !path.has_root() {
+            // One document has one name, so the saved separators become the platform's.
+            let resolved = directory.join(path.components().collect::<PathBuf>());
             let exists_and_symlink = match std::fs::symlink_metadata(&resolved) {
                 Ok(meta) => Some(meta.file_type().is_symlink()),
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
@@ -408,10 +410,10 @@ fn rejection_index(
             for row in rows {
                 if let Some(reference) = row.get("evidence").and_then(Value::as_str) {
                     let recorded = Path::new(reference);
-                    let owner = if recorded.is_relative() {
-                        root
-                    } else {
+                    let owner = if recorded.has_root() {
                         &chart_root
+                    } else {
+                        root
                     };
                     let resolved = match path_cache.resolve(owner, recorded) {
                         Ok(target) => Some(target),

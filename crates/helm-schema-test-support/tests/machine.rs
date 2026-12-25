@@ -16,6 +16,7 @@ fn the_reference_laptop_keeps_its_tuned_defaults() {
     };
     sim_assert_eq!(have: laptop.corpus_jobs(), want: 4);
     sim_assert_eq!(have: laptop.helm_workers(), want: 6);
+    sim_assert_eq!(have: laptop.validator_workers(), want: 8);
     sim_assert_eq!(have: laptop.helm_memory_bytes(), want: 6144 * 1024 * 1024);
 }
 
@@ -28,6 +29,7 @@ fn a_larger_host_scales_with_memory() {
     };
     sim_assert_eq!(have: workstation.corpus_jobs(), want: 14);
     sim_assert_eq!(have: workstation.helm_workers(), want: 21);
+    sim_assert_eq!(have: workstation.validator_workers(), want: 8);
 
     // Plenty of memory but few cores: the core count caps both.
     let narrow = Machine {
@@ -36,6 +38,7 @@ fn a_larger_host_scales_with_memory() {
     };
     sim_assert_eq!(have: narrow.corpus_jobs(), want: 4);
     sim_assert_eq!(have: narrow.helm_workers(), want: 4);
+    sim_assert_eq!(have: narrow.validator_workers(), want: 4);
 }
 
 /// A tiny host still runs one job and one worker.
@@ -47,6 +50,7 @@ fn a_tiny_host_runs_one_at_a_time() {
     };
     sim_assert_eq!(have: tiny.corpus_jobs(), want: 1);
     sim_assert_eq!(have: tiny.helm_workers(), want: 1);
+    sim_assert_eq!(have: tiny.validator_workers(), want: 1);
 }
 
 #[test]

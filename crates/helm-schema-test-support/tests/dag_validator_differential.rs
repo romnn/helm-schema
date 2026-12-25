@@ -28,6 +28,7 @@ use helm_schema_test_support::acceptance::discovery::{
 };
 use helm_schema_test_support::acceptance::screen::{helm_ready, parse_helm_ready};
 use helm_schema_test_support::helm::adjudication::ValuesViolationKey;
+use helm_schema_test_support::machine::Machine;
 use helm_schema_test_support::registry::{self, ArtifactTarget};
 use jsonschema::Validator;
 use serde_json::{Map, Value};
@@ -562,14 +563,6 @@ fn verify_corpus_schema(entry: &CorpusSchema, config: RunConfig) -> eyre::Result
     })
 }
 
-fn validator_worker_count() -> usize {
-    std::thread::available_parallelism()
-        .map(usize::from)
-        .unwrap_or(4)
-        .saturating_sub(3)
-        .clamp(1, 8)
-}
-
 fn run_small_schemas(schemas: &[CorpusSchema], config: RunConfig) -> eyre::Result<ChartCounts> {
     if schemas.is_empty() {
         return Ok(ChartCounts {
@@ -645,7 +638,7 @@ fn draft07_dag_validator_matches_jsonschema_on_every_corpus_schema() -> eyre::Re
             .ok()
             .and_then(|value| value.parse::<usize>().ok())
             .unwrap_or(DEFAULT_TEMPLATE_SAMPLE_CAP),
-        workers: validator_worker_count(),
+        workers: Machine::detect().validator_workers(),
     };
     let schemas = corpus_schemas()?;
     let schema_count = schemas.len();

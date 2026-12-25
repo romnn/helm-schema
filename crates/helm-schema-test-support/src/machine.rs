@@ -83,6 +83,12 @@ impl Machine {
             .clamp(1, self.spare_cores())
     }
 
+    /// Threads that check documents against one compiled schema, at most eight.
+    #[must_use]
+    pub fn validator_workers(&self) -> usize {
+        self.spare_cores().min(8)
+    }
+
     /// The cores left after two stay free for the host and the coordinating
     /// process.
     fn spare_cores(&self) -> usize {

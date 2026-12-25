@@ -1,7 +1,7 @@
 //! Saved evidence replay preserves oracle uncertainty and compiles with pinned Draft 7.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_test_support::corpus_replay::{
@@ -18,6 +18,13 @@ fn write(path: &Path, value: &Value) -> eyre::Result<()> {
     std::fs::create_dir_all(path.parent().ok_or_eyre("no parent")?)?;
     std::fs::write(path, serde_json::to_vec(value)?)?;
     Ok(())
+}
+
+/// The folder of the saved probe `name`, spelled with the platform's separators.
+fn probe_directory(root: &Path, name: &str) -> PathBuf {
+    ["cases", "chart-demo", "run", name]
+        .iter()
+        .fold(root.to_path_buf(), |directory, part| directory.join(part))
 }
 
 /// The pinned Kubernetes oracle of the corpus.
@@ -287,7 +294,6 @@ fn draft7_local_references_and_invalid_schema_are_decisive() -> eyre::Result<()>
 fn replay_counts_changes_controls_and_unknowns_without_coalescing() -> eyre::Result<()> {
     let kubernetes = oracle()?;
     let root = test_util::scratch::ScratchDir::new("harness-performance")?;
-    let base = root.path().join("cases/chart-demo/run");
     for (name, document, verdict) in [
         ("probe-closed", json!({"value": 0}), json!({"helm_exit": 1})),
         (
@@ -299,11 +305,12 @@ fn replay_counts_changes_controls_and_unknowns_without_coalescing() -> eyre::Res
         ("probe-unknown", json!({"value": 3}), json!({})),
         ("probe-unchanged", json!({}), json!({"helm_exit": 0})),
     ] {
-        write(&base.join(name).join("coalesced.json"), &document)?;
-        write(&base.join(name).join("schema-verdicts.json"), &verdict)?;
+        let probe = probe_directory(root.path(), name);
+        write(&probe.join("coalesced.json"), &document)?;
+        write(&probe.join("schema-verdicts.json"), &verdict)?;
     }
-    let closed = base
-        .join("probe-closed/coalesced.json")
+    let closed = probe_directory(root.path(), "probe-closed")
+        .join("coalesced.json")
         .display()
         .to_string();
     let classes = BTreeMap::from([(closed, vec!["A".into(), "A".into(), "C".into()])]);
@@ -507,7 +514,7 @@ fn preserved_render_inputs_are_not_probe_documents() -> eyre::Result<()> {
 fn audit_ledger_retains_unchanged_verdicts_without_changing_counts() -> eyre::Result<()> {
     let kubernetes = oracle()?;
     let root = test_util::scratch::ScratchDir::new("replay-audit-ledger")?;
-    let probe = root.path().join("cases/chart-demo/run/probe-one");
+    let probe = probe_directory(root.path(), "probe-one");
     write(&probe.join("coalesced.json"), &json!({"saved": true}))?;
     write(
         &probe.join("schema-verdicts.json"),
