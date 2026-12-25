@@ -330,13 +330,14 @@ impl<'a> Projection<'a, '_> {
                 })
             })
             .collect::<Vec<_>>();
-        let active = payloads
-            .keys()
-            .filter_map(|index| {
+        // A payload that is never a map has no row here, and it still names no unknown key.
+        let active = pairs
+            .iter()
+            .filter_map(|pair| {
                 let guard =
                     self.document
-                        .splice_guard(*index, self.execution, self.db.predicate_memo())?;
-                Some((*index, guard))
+                        .splice_guard(*pair, self.execution, self.db.predicate_memo())?;
+                Some((*pair, guard))
             })
             .collect::<BTreeMap<_, _>>();
         let survivors = self.document.mapping_survivors(
