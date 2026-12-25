@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: app
+spec:
+  containers:
+    - name: app
+      image: app
+      env:
+        - name: OUTPUTS
+          value: "{{ join "," .Values.outputs }}"
+        - name: HOSTS
+          value: {{ join "," .Values.hosts }}
+      ports:
+        - containerPort: {{ .Values.port }}

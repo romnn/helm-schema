@@ -1138,6 +1138,57 @@ fn build_formatted(
     result
 }
 
+/// `join` prints a list item by item without its nils, a nil as nothing, and any other value as
+/// itself (Sprig `strslice`, `strings.go`).
+#[tracing::instrument(skip_all)]
+pub(super) fn joined_input(
+    state: LexicalState,
+    path: &ValuesPath,
+    separator: &str,
+    memo: &PredicateMemo,
+) -> States {
+    if state.is_absorbing() {
+        return States::from([(state, Predicate::True)]);
+    }
+    let mut result = build_formatted(path, state, GoType::Map, memo);
+    let suffixes = ["", separator];
+    let items = patterns(state, Domain::Member, 0, &suffixes);
+    let lists = if after(state, &suffixes) == Some(state) {
+        collection_patterns(state, &items, None)
+    } else {
+        let list = |first: Option<&ValuePattern>, others: Option<ValuePattern>| {
+            let present = ValuePattern::Not(Box::new(ValuePattern::Null));
+            ValuePattern::Array {
+                prefix: first
+                    .map(|first| ValuePattern::AllOf(vec![first.clone(), present]))
+                    .into_iter()
+                    .collect(),
+                items: others.map(Box::new),
+            }
+        };
+        let word = scalar_boundary(state).filter(|word| after(*word, &suffixes) == Some(*word));
+        let mut lists = Patterns::from([(state, list(None, None))]);
+        for (end, first) in items.iter() {
+            if end.is_absorbing() {
+                lists.insert(*end, list(Some(first), Some(ValuePattern::Any)));
+            } else if Some(*end) == word
+                && let Some(others) = patterns(*end, Domain::Member, 0, &suffixes).get(end)
+            {
+                lists.insert(*end, list(Some(first), Some(others.as_ref().clone())));
+            }
+        }
+        lists
+    };
+    for (end, pattern) in lists {
+        let guard = Predicate::from(Guard::MatchesValue {
+            path: path.clone(),
+            pattern: Arc::new(pattern),
+        });
+        merge(&mut result, end, guard, memo);
+    }
+    result
+}
+
 // Scalar words preserve these boundaries; escape tails remain unknown.
 fn scalar_boundary(state: LexicalState) -> Option<LexicalState> {
     match state {

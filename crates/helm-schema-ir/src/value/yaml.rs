@@ -3363,6 +3363,9 @@ impl<'a> LexicalTransfers<'a> {
                     States::new()
                 }
             }
+            super::relationship::ValueOperation::Join { separator } => {
+                self.joined(&derivation.source, separator, state, memo)
+            }
             super::relationship::ValueOperation::Trim => self.edited_value(
                 &derivation.source,
                 state,
@@ -3388,7 +3391,6 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::Length { nonempty: _ }
             | super::relationship::ValueOperation::IntProgression { nonempty: _ }
             | super::relationship::ValueOperation::SplitLiteral { separator: _ }
-            | super::relationship::ValueOperation::Join { separator: _ }
             | super::relationship::ValueOperation::DecodedMember(_)
             | super::relationship::ValueOperation::Numeric(_)
             | super::relationship::ValueOperation::Descriptor { kind_only: _ }
@@ -3414,6 +3416,63 @@ impl<'a> LexicalTransfers<'a> {
         }
     }
 
+    /// Where a container read from the input still holds what the document gave it.
+    fn unchanged_guard(&mut self, source: &FrozenValue, memo: &PredicateMemo) -> Option<Predicate> {
+        let Some(path) = source.identity().filter(|_| {
+            matches!(
+                source.go_type(),
+                super::kinds::GoType::Map
+                    | super::kinds::GoType::Slice
+                    | super::kinds::GoType::Unknown
+            )
+        }) else {
+            return Some(Predicate::True);
+        };
+        let mut query = super::relationship::RelationshipQuery::new(
+            self.input_objects,
+            memo,
+            self.remaining.min(1024),
+        );
+        let guard = query.original_unchanged_guard(path, &source.heap);
+        self.remaining = self.remaining.saturating_sub(query.work());
+        guard
+    }
+
+    fn joined(
+        &mut self,
+        source: &FrozenValue,
+        separator: &str,
+        state: LexicalState,
+        memo: &PredicateMemo,
+    ) -> States {
+        if let ValueNode::Select { decision, yes, no } = source.value.node.as_ref() {
+            let Some(remaining) = self.remaining.checked_sub(1) else {
+                return States::new();
+            };
+            self.remaining = remaining;
+            let branches = [yes, no].map(|branch| {
+                let branch = FrozenValue::at(Rc::clone(&source.heap), branch.clone());
+                self.joined(&branch, separator, state, memo)
+            });
+            return Self::choice(decision, branches, memo);
+        }
+        let Some(path) = source.identity().filter(|path| {
+            !path
+                .segments()
+                .any(helm_schema_core::Segment::is_each_member)
+        }) else {
+            return States::new();
+        };
+        let Some(unchanged) = self.unchanged_guard(source, memo) else {
+            return States::new();
+        };
+        let mut states = quoted::joined_input(state, path, separator, memo);
+        for condition in states.values_mut() {
+            *condition = memo.normalize(Predicate::all(vec![condition.clone(), unchanged.clone()]));
+        }
+        states
+    }
+
     fn stringified(
         &mut self,
         source: &FrozenValue,
@@ -3437,27 +3496,9 @@ impl<'a> LexicalTransfers<'a> {
             return Self::choice(decision, branches, memo);
         }
         let path = source.identity();
-        let mut unchanged_guard = Predicate::True;
-        if let Some(path) = path
-            && matches!(
-                source.go_type(),
-                super::kinds::GoType::Map
-                    | super::kinds::GoType::Slice
-                    | super::kinds::GoType::Unknown
-            )
-        {
-            let mut query = super::relationship::RelationshipQuery::new(
-                self.input_objects,
-                memo,
-                self.remaining.min(1024),
-            );
-            let guard = query.original_unchanged_guard(path, &source.heap);
-            self.remaining = self.remaining.saturating_sub(query.work());
-            let Some(guard) = guard else {
-                return States::new();
-            };
-            unchanged_guard = guard;
-        }
+        let Some(unchanged_guard) = self.unchanged_guard(source, memo) else {
+            return States::new();
+        };
         let mut states = self.value(source, state, memo);
         // `toString` / `printf "%v"` prints nil as `<nil>` (literal marker-free `<`).
         if let Some(path) = path {
