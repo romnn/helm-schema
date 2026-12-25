@@ -349,9 +349,17 @@ impl ContractIr {
         let global_sources = dependency_global_sources(prefix);
         if let Some(namespace) = global_sources.last() {
             let namespace = helm_schema_core::ValuesPath::parse(namespace);
-            self.observed_facts
-                .consumptions
-                .retain(|consumption| !consumption.touches_global_namespace(&namespace));
+            self.observed_facts.consumptions.retain_mut(|consumption| {
+                let Some(reads) = consumption.absences_within(&namespace) else {
+                    return false;
+                };
+                let settled = reads
+                    .iter()
+                    .filter_map(|read| settled_global(read, &global_sources))
+                    .collect::<BTreeSet<_>>();
+                consumption.append_activation(&settled.into_iter().collect::<Vec<_>>());
+                true
+            });
         }
         project_global_uses(&mut self.uses, &global_sources);
         project_global_uses(&mut self.dependency_uses, &global_sources);
@@ -623,11 +631,14 @@ fn project_global_fail_captures(
     let mut projected = BTreeSet::new();
     for dependency_capture in std::mem::take(captures) {
         let Some(source_path) = dependency_capture.kind.sole_value_path() else {
-            if let Some(capture) =
-                project_pathless_global_failure(dependency_capture, global_sources)
-            {
-                projected.insert(capture);
-            }
+            projected.extend(settled_global_table_failure(
+                &dependency_capture,
+                global_sources,
+            ));
+            projected.extend(project_pathless_global_failure(
+                dependency_capture,
+                global_sources,
+            ));
             continue;
         };
         if source_path != &dependency_global_path
@@ -726,16 +737,118 @@ fn project_pathless_global_failure(
     })
 }
 
-// Helm recursively merges global tables and can retain a scalar beneath a parent table.
-// Scalar source selection is exact only while every candidate member stays outside that case.
-fn global_failure_non_map_domain(
-    conjunction: &helm_schema_core::Conjunction,
-    global_sources: &[String],
-    budget: &mut usize,
-) -> Option<BTreeSet<helm_schema_core::Predicate>> {
-    use helm_schema_core::{Predicate, PredicateKind, Segment, ValuesPath};
+/// Holds where the document already names the value Helm renders for the dependency's `read`.
+///
+/// Helm validates the document after it has copied every ancestor's globals into the dependency's
+/// own table (`coalesceGlobals`, `pkg/chart/common/util/coalesce.go`), so that table is the source.
+/// Only a document before that step, such as the one `helm lint` checks, can miss a member that an
+/// ancestor supplies.
+fn settled_global(read: &helm_schema_core::ValuesPath, global_sources: &[String]) -> Option<Guard> {
+    use helm_schema_core::ValuesPath;
 
-    let dependency_path = ValuesPath::parse(global_sources.last()?);
+    let (own, ancestors) = global_sources.split_last()?;
+    let chart = ValuesPath::parse(own).parent()?;
+    let member = read
+        .segments()
+        .skip(chart.segments().len())
+        .take_while(|segment| !segment.is_each_member())
+        .cloned()
+        .collect::<Vec<_>>();
+    let (key, table) = member.split_last()?;
+    let key = key.literal()?;
+    let host =
+        |chart: &ValuesPath| ValuesPath::from_segments(chart.segments().chain(table).cloned());
+    let settled = Guard::HasKey {
+        path: host(&chart),
+        key: key.to_owned(),
+    };
+    // Helm gives every dependency a `global` table, whatever its ancestors hold.
+    if table.is_empty() {
+        return Some(settled);
+    }
+    let unsupplied = ancestors.iter().filter_map(|ancestor| {
+        let host = host(&ValuesPath::parse(ancestor).parent()?);
+        let mut supplied = host.clone();
+        supplied.push(key);
+        Some(Guard::AnyOf {
+            alternatives: vec![
+                vec![Guard::NotHasKey {
+                    path: host,
+                    key: key.to_owned(),
+                }],
+                vec![Guard::Eq {
+                    path: supplied,
+                    value: helm_schema_core::GuardValue::Null,
+                }],
+            ],
+        })
+    });
+    Some(Guard::AnyOf {
+        alternatives: vec![vec![settled], unsupplied.collect()],
+    })
+}
+
+/// The failure as the dependency's own `global` table states it, where that table holds a table
+/// under one of the members it reads: there Helm merges tables or keeps the dependency's, which no
+/// choice of one source describes.
+fn settled_global_table_failure(
+    capture: &crate::observed_facts::FailCapture,
+    global_sources: &[String],
+) -> Option<crate::observed_facts::FailCapture> {
+    use helm_schema_core::{Predicate, ValuesPath};
+
+    let own = ValuesPath::parse(global_sources.last()?);
+    let reads = global_failure_paths(&capture.conjunction, &mut 4096)?
+        .into_iter()
+        .filter(|path| path == &own || path.is_descendant_of(&own))
+        .collect::<Vec<_>>();
+    let tables = reads
+        .iter()
+        .filter_map(|read| {
+            let first = read.segments().nth(own.segments().len())?;
+            first.literal()?;
+            Some(Predicate::from(Guard::TypeIs {
+                path: ValuesPath::from_segments(own.segments().chain([first]).cloned()),
+                schema_type: "object".to_owned(),
+            }))
+        })
+        .collect::<BTreeSet<_>>();
+    if tables.is_empty() {
+        return None;
+    }
+    let mut capture = capture.clone();
+    capture.conjunction.extend(
+        reads
+            .iter()
+            .filter_map(|read| settled_global(read, global_sources))
+            .map(Predicate::from)
+            .collect::<BTreeSet<_>>(),
+    );
+    capture
+        .conjunction
+        .extend([Predicate::Or(tables.into_iter().collect()).normalize_boolean()]);
+    Some(capture)
+}
+
+/// The values paths `guard` tests; a test for a key is one of the member it names.
+pub(crate) fn tested_paths(guard: &Guard) -> Vec<helm_schema_core::ValuesPath> {
+    match guard {
+        Guard::HasKey { path, key } | Guard::NotHasKey { path, key } => {
+            let mut member = path.clone();
+            member.push(key);
+            vec![member]
+        }
+        _ => guard.value_paths(),
+    }
+}
+
+/// Every values path the conjunction tests.
+fn global_failure_paths(
+    conjunction: &helm_schema_core::Conjunction,
+    budget: &mut usize,
+) -> Option<BTreeSet<helm_schema_core::ValuesPath>> {
+    use helm_schema_core::{Predicate, PredicateKind};
+
     let mut paths = BTreeSet::new();
     let mut visited = ahash::AHashSet::<&Predicate>::new();
     let mut predicates = conjunction.iter().collect::<Vec<_>>();
@@ -765,19 +878,26 @@ fn global_failure_non_map_domain(
                         Guard::AnyOf { alternatives } => {
                             guards.extend(alternatives.iter().flatten());
                         }
-                        Guard::HasKey { path, key } | Guard::NotHasKey { path, key } => {
-                            paths.insert(ValuesPath::from_segments(
-                                path.segments()
-                                    .cloned()
-                                    .chain([Segment::from(key.as_str())]),
-                            ));
-                        }
-                        _ => paths.extend(guard.value_paths()),
+                        _ => paths.extend(tested_paths(guard)),
                     }
                 }
             }
         }
     }
+    Some(paths)
+}
+
+// Helm recursively merges global tables and can retain a scalar beneath a parent table.
+// Scalar source selection is exact only while every candidate member stays outside that case.
+fn global_failure_non_map_domain(
+    conjunction: &helm_schema_core::Conjunction,
+    global_sources: &[String],
+    budget: &mut usize,
+) -> Option<BTreeSet<helm_schema_core::Predicate>> {
+    use helm_schema_core::{Predicate, Segment, ValuesPath};
+
+    let dependency_path = ValuesPath::parse(global_sources.last()?);
+    let paths = global_failure_paths(conjunction, budget)?;
     let mut domain = BTreeSet::new();
     for path in paths {
         if !path.is_descendant_of(&dependency_path) {

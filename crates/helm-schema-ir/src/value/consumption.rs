@@ -669,28 +669,38 @@ impl FrozenConsumption {
         Some(result)
     }
 
-    pub(crate) fn touches_global_namespace(&self, namespace: &ValuesPath) -> bool {
-        let is_global = |path: &ValuesPath| path == namespace || path.is_descendant_of(namespace);
-        if is_global(&self.path) {
-            return true;
-        }
+    /// The paths at or below `namespace` whose absence could decide this consumption, or `None`
+    /// when its guard is too large to list them. A demand on a value says nothing where the value
+    /// is absent.
+    pub(crate) fn absences_within(&self, namespace: &ValuesPath) -> Option<BTreeSet<ValuesPath>> {
+        let within = |path: &ValuesPath| path == namespace || path.is_descendant_of(namespace);
+        let demanded = match &self.domain {
+            ConsumptionDomain::Known {
+                preimage: _,
+                requires_presence,
+            } => *requires_presence,
+            ConsumptionDomain::KnownFailure => true,
+            ConsumptionDomain::KnownAny | ConsumptionDomain::Opaque { reason: _ } => false,
+        };
         let mut atoms = BTreeSet::new();
         let mut remaining = 16_384;
-        if self
-            .atoms(
-                &mut atoms,
-                &mut remaining,
-                &mut GuardWalk::default(),
-                &mut RequirementIdentities::default(),
-            )
-            .is_none()
-        {
-            return true;
-        }
-        atoms.iter().any(|atom| match atom {
-            RequirementAtom::Value(guard) => guard.value_paths().iter().any(is_global),
-            RequirementAtom::Choice(_) => false,
-        })
+        self.atoms(
+            &mut atoms,
+            &mut remaining,
+            &mut GuardWalk::default(),
+            &mut RequirementIdentities::default(),
+        )?;
+        Some(
+            atoms
+                .iter()
+                .flat_map(|atom| match atom {
+                    RequirementAtom::Value(guard) => crate::contract::tested_paths(guard),
+                    RequirementAtom::Choice(_) => Vec::new(),
+                })
+                .chain(demanded.then(|| self.path.clone()))
+                .filter(within)
+                .collect(),
+        )
     }
 
     pub(crate) fn charge_grouping(&self, remaining: &mut usize, comparisons: usize) -> Option<()> {
