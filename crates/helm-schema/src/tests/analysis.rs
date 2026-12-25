@@ -380,7 +380,7 @@ fn selected_string_contract_preserves_only_live_provider_preimages() -> eyre::Re
                     )
                 })
             }),
-            "the selected transform must retain its exact string requirement: {evidence:#?}"
+            "{chart_name}: the selected transform must retain its exact string requirement"
         );
         sim_assert_eq!(
             have: evidence
@@ -388,7 +388,7 @@ fn selected_string_contract_preserves_only_live_provider_preimages() -> eyre::Re
                 .iter()
                 .any(|use_| use_.kind == ValueKind::Scalar && use_.stringified),
             want: has_stringified_provider,
-            "a serialized sibling suppresses its transformed provider preimage, while an unquoted scalar sink retains the lexical contract: {evidence:#?}"
+            "a serialized sibling suppresses its transformed provider preimage, while an unquoted scalar sink retains the lexical contract: {chart_name}"
         );
     }
     Ok(())
