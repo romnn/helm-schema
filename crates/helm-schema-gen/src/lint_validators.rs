@@ -253,17 +253,13 @@ fn matches_type_mask(mask: u8, instance: &Value) -> bool {
         Value::Array(_) => mask & TYPE_ARRAY != 0,
         Value::Object(_) => mask & TYPE_OBJECT != 0,
         Value::Number(number) => {
-            if mask & TYPE_NUMBER != 0 {
-                true
-            } else if mask & TYPE_INTEGER != 0 {
-                number.is_i64()
-                    || number.is_u64()
-                    || number
-                        .as_f64()
-                        .is_some_and(|float| float.is_finite() && float.fract() == 0.0)
-            } else {
-                false
-            }
+            mask & TYPE_NUMBER != 0
+                || (mask & TYPE_INTEGER != 0
+                    && (number.is_i64()
+                        || number.is_u64()
+                        || number
+                            .as_f64()
+                            .is_some_and(|float| float.is_finite() && float.fract() == 0.0)))
         }
     }
 }

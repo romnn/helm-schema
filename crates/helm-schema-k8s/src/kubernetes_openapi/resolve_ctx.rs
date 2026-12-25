@@ -640,14 +640,11 @@ fn next_remaining_for_parent<'a>(
     next_remaining: RemainingPath<'a>,
     parent_schema: &Value,
 ) -> RemainingPath<'a> {
-    let parent_required_for_final =
-        if next_remaining.segments.is_empty() || next_remaining.depth == 65 {
-            next_remaining
-                .final_required_segment
-                .is_some_and(|leaf| schema_requires_property(parent_schema, leaf))
-        } else {
-            false
-        };
+    let parent_required_for_final = (next_remaining.segments.is_empty()
+        || next_remaining.depth == 65)
+        && next_remaining
+            .final_required_segment
+            .is_some_and(|leaf| schema_requires_property(parent_schema, leaf));
     RemainingPath {
         parent_required_for_final,
         ..next_remaining

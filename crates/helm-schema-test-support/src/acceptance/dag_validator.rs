@@ -138,13 +138,8 @@ impl TypeMask {
             Value::Null => (self.0 & Self::NULL) != 0,
             Value::Bool(_) => (self.0 & Self::BOOLEAN) != 0,
             Value::Number(number) => {
-                if (self.0 & Self::NUMBER) != 0 {
-                    true
-                } else if (self.0 & Self::INTEGER) != 0 {
-                    number_is_integer(number)
-                } else {
-                    false
-                }
+                (self.0 & Self::NUMBER) != 0
+                    || ((self.0 & Self::INTEGER) != 0 && number_is_integer(number))
             }
             Value::String(_) => (self.0 & Self::STRING) != 0,
             Value::Array(_) => (self.0 & Self::ARRAY) != 0,

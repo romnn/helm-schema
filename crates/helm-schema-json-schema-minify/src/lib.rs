@@ -1088,14 +1088,11 @@ pub(crate) fn exact_value_eq(left: &Value, right: &Value) -> bool {
         (Value::Null, Value::Null) => true,
         (Value::Bool(a), Value::Bool(b)) => a == b,
         (Value::Number(a), Value::Number(b)) => {
-            if a == b {
-                match (a.as_f64(), b.as_f64()) {
+            a == b
+                && match (a.as_f64(), b.as_f64()) {
                     (Some(fa), Some(fb)) => fa.to_bits() == fb.to_bits(),
                     _ => true,
                 }
-            } else {
-                false
-            }
         }
         (Value::String(a), Value::String(b)) => a == b,
         (Value::Array(a), Value::Array(b)) => {

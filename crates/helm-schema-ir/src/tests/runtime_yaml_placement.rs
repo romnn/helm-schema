@@ -758,7 +758,7 @@ fn range_boundary_witness_keeps_the_real_suffix_in_its_probe() -> eyre::Result<(
     }
     // Two-variable `range` inside `if .Values.probes` leaves `readinessProbe.httpGet` open to
     // adopt `port:` from after the loop, so `neutral()` refuses to certify the repetition and
-    // widens the non-empty arm instead of mis-placing `readinessPort` under `livenessProbe.grpc`.
+    // widens the non-empty arm instead of misplacing `readinessPort` under `livenessProbe.grpc`.
     let probe = [
         json!({"path": "/first", "grpcService": "first"}),
         json!({"path": "/second", "grpcService": "second"}),
@@ -773,7 +773,7 @@ fn range_boundary_witness_keeps_the_real_suffix_in_its_probe() -> eyre::Result<(
             assert_ne!(
                 path.as_str(),
                 "spec.template.spec.containers.livenessProbe.grpc.port",
-                "mis-placed readinessPort under livenessProbe.grpc at probe count {count}"
+                "misplaced readinessPort under livenessProbe.grpc at probe count {count}"
             );
         }
         assert!(
