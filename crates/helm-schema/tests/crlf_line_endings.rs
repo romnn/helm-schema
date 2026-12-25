@@ -15,8 +15,8 @@ use test_util::prelude::sim_assert_eq;
 use vfs::VfsPath;
 
 /// One small chart exercising the line-ending-sensitive surfaces: values
-/// doc-comments, trim-marked control flow, a helper define plus include,
-/// and a quoted template splice.
+/// doc-comments, trim-marked control flow, a loop, a helper define plus
+/// include, and a quoted template splice.
 fn build_chart(line_ending: &str) -> eyre::Result<VfsPath> {
     let chart_dir = VfsPath::new(vfs::MemoryFS::new());
     let files = [
@@ -35,6 +35,8 @@ fn build_chart(line_ending: &str) -> eyre::Result<VfsPath> {
                 enabled: true
                 replicas: 1
                 nameOverride: null
+                hosts: [a.example]
+                owner: team
             "},
         ),
         (
@@ -57,6 +59,10 @@ fn build_chart(line_ending: &str) -> eyre::Result<VfsPath> {
                   {{- if .Values.replicas }}
                   replicas: {{ .Values.replicas | quote }}
                   {{- end }}
+                  {{- range .Values.hosts }}
+                  {{ . | quote }}: "on"
+                  {{- end }}
+                  owner: {{ .Values.owner }}
             "#},
         ),
     ];

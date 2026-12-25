@@ -2856,7 +2856,7 @@ fn buffer_starts_with_newline(buffer: &TextBuffer, remaining: &mut usize) -> boo
     for part in &buffer.parts {
         match part.content() {
             TextPart::Bytes(bytes) if bytes.is_empty() => {}
-            TextPart::Bytes(bytes) => return bytes.starts_with('\n'),
+            TextPart::Bytes(bytes) => return indented_spelling(bytes, 0).starts_with('\n'),
             TextPart::Frozen(v) => {
                 if let Some(exact) = v.exact_text() {
                     if exact.is_empty() {

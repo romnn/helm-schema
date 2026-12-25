@@ -7144,9 +7144,16 @@ fn judge_constant_arms(
     }
 }
 
+/// Literal text as the YAML reader takes it, at an outer indentation. The decoder reads `\r\n` as
+/// one line break (`read_line` in go-yaml's `scannerc.go`), so a Windows line ending is a `\n`.
 fn indented_spelling(bytes: &str, indentation: usize) -> Cow<'_, str> {
-    if indentation == 0 {
+    let bytes = if bytes.contains("\r\n") {
+        Cow::Owned(bytes.replace("\r\n", "\n"))
+    } else {
         Cow::Borrowed(bytes)
+    };
+    if indentation == 0 {
+        bytes
     } else {
         Cow::Owned(bytes.replace('\n', &format!("\n{}", " ".repeat(indentation))))
     }
@@ -7859,7 +7866,7 @@ fn untemplated_serializer_buffer_preservation(
             TextPart::Bytes(bytes)
                 if bytes
                     .bytes()
-                    .all(|byte| matches!(byte, b' ' | b'\t' | b'\n')) =>
+                    .all(|byte| matches!(byte, b' ' | b'\t' | b'\n' | b'\r')) =>
             {
                 has_tab |= bytes.as_bytes().contains(&b'\t');
                 if single.is_none() {
