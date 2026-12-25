@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+  labels:
+    a: {{ .Values.label }}
+spec:
+  containers:
+    - name: c
+      image: nginx
+  {{ .Values.field }}:
+    - {{ .Values.entry }}

@@ -24,6 +24,7 @@ use super::{
     ChunkParseError, DocumentLayout, LayoutBuilder, LayoutContext, ManifestChunks, NodeRef,
     ParsedDocuments, SelectedCapability, SelectedSpan, SerializerSpelling, SyntaxContexts,
     flow_ancestor, indented_spelling, marker_ranges, possible_layout_guard, segments_in,
+    selection_guard, with_token_budget,
 };
 use crate::losses::lost;
 
@@ -444,8 +445,9 @@ impl LayoutBuilder<'_> {
         if let Some(outcome) = self.first_structural_region(&sup, &parsed.chunks.owned, &removed) {
             return outcome;
         }
+        let merge_reach = self.merge_key_reach(&sup, &parsed.chunks.owned, removed.is_empty());
         let (partial_unknown, all_unknown, mut suffix_guards) =
-            self.collect_partial_slot_guards(&sup, &parsed.chunks.owned);
+            self.collect_partial_slot_guards(&sup, &parsed.chunks.owned, merge_reach);
         for slot in &sup.payload_slots {
             if let Some((decision, taken)) = &slot.select_guard
                 && let Some(seg) = sup.context.skeleton.segments.get(slot.seg_idx)
@@ -465,13 +467,66 @@ impl LayoutBuilder<'_> {
         }))
     }
 
+    /// Where a computed key may render the merge key `<<` over its collection. The merge can
+    /// replace entries written before the key, so nothing of the file is known there.
+    fn merge_key_reach(
+        &mut self,
+        sup: &Superposed,
+        owned_docs: &[DocumentLayout],
+        source_mapped: bool,
+    ) -> Predicate {
+        let mut reach = Vec::new();
+        for doc in owned_docs {
+            let owned = &doc.ownership;
+            for key in owned
+                .computed_keys
+                .iter()
+                .filter_map(|&index| owned.nodes.get(index))
+            {
+                self.lexical.remaining = self.lexical_limit;
+                // The closed quoted sublanguage holds no `<`, so its texts never spell `<<`.
+                let ordinary = with_token_budget(&mut self.lexical, |lexical| {
+                    lexical.range(
+                        owned,
+                        key.span,
+                        &sup.context.terms,
+                        BTreeMap::from([(LexicalState::SingleSafe, Predicate::True)]),
+                        self.memo,
+                    )
+                })
+                .remove(&LexicalState::SingleSafe)
+                .unwrap_or(Predicate::False);
+                let active = if source_mapped {
+                    selection_guard(
+                        &sup.context.selections,
+                        Span::new(doc.offset + key.span.start, doc.offset + key.span.end),
+                    )
+                } else {
+                    Predicate::True
+                };
+                let safe = super::super::validity::under_approximate_unbound_wildcards(
+                    &self
+                        .memo
+                        .normalize(Predicate::Or(vec![active.negated(), ordinary])),
+                    &BTreeSet::new(),
+                );
+                if safe != Predicate::True {
+                    self.lose(lost!(LayoutUnresolved));
+                    reach.push(safe.negated());
+                }
+            }
+        }
+        self.memo.normalize(Predicate::Or(reach))
+    }
+
     fn collect_partial_slot_guards(
         &self,
         sup: &Superposed,
         owned_docs: &[DocumentLayout],
+        merge_reach: Predicate,
     ) -> (Predicate, Predicate, Vec<(Span, Predicate, bool)>) {
-        let mut whole_unknown_parts = Vec::new();
-        let mut all_unknown_parts = Vec::new();
+        let mut whole_unknown_parts = vec![merge_reach.clone()];
+        let mut all_unknown_parts = vec![merge_reach];
         let mut suffix_guards = Vec::new();
         let total_len = sup.context.skeleton.text.len();
         for slot in &sup.payload_slots {

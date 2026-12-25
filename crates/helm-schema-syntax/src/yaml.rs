@@ -200,6 +200,10 @@ pub struct YamlOwnership {
     pub nodes: Vec<YamlNode>,
     /// The block scalars among `nodes`, with their decoded headers.
     pub blocks: Vec<BlockScalarOwnership>,
+    /// The plain keys over a collection that a hole's output can turn into the merge key `<<`,
+    /// as indices into `nodes`. Helm then merges the collection into the enclosing mapping, so
+    /// the layout holds only where the caller proves that no such output is rendered.
+    pub computed_keys: Vec<usize>,
 }
 
 impl YamlOwnership {
@@ -364,6 +368,9 @@ fn layout(body: &RenderedBody<'_>, arm: &RenderedArm) -> Result<YamlOwnership, L
         }
     }
     let owned = skeleton_ownership(skeleton)?;
+    if !owned.computed_keys.is_empty() {
+        return Err(LayoutUncertainty::MergeKey);
+    }
     if may_be_empty {
         // An empty output is a permitted substitution too. It must keep every
         // node and its place; only a placeholder-only mapping value or block
@@ -631,13 +638,12 @@ fn ownership_with_error(
     let flatten_result = tree.flatten(&skeleton, &mut nodes, &mut blocks, scratch);
     scratch.drafts = tree.drafts;
     flatten_result.map_err(no_line)?;
-    if may_form_merge_key(&nodes, &skeleton) {
-        return Err(no_line(LayoutUncertainty::MergeKey));
-    }
+    let computed_keys = computed_merge_keys(&nodes, &skeleton).map_err(no_line)?;
     Ok(YamlOwnership {
         skeleton,
         nodes,
         blocks,
+        computed_keys,
     })
 }
 
@@ -1475,58 +1481,75 @@ fn block_header(text: &str) -> Option<BlockHeader> {
     })
 }
 
-/// Whether a plain mapping key is, or a hole output can make it, the merge
-/// key `<<` over a collection. Helm then merges the collection's entries
-/// into the enclosing mapping; over a scalar or null it refuses the
-/// document, so such a key cannot change a rendered layout.
-fn may_form_merge_key(nodes: &[YamlNode], skeleton: &Skeleton) -> bool {
-    nodes.iter().any(|key| {
-        key.key
-            && key.kind == YamlNodeKind::Scalar(ScalarStyle::Plain)
-            && can_spell_merge_key(skeleton, key.span)
-            && nodes
+/// The plain mapping keys over a collection that a hole's output can turn into the merge key `<<`.
+/// Helm then merges the collection's entries into the enclosing mapping; over a scalar or null it
+/// refuses the document, so such a key cannot change a rendered layout. A key whose literal bytes
+/// already spell `<<` leaves the layout uncertain.
+fn computed_merge_keys(
+    nodes: &[YamlNode],
+    skeleton: &Skeleton,
+) -> Result<Vec<usize>, LayoutUncertainty> {
+    let mut computed = Vec::new();
+    for (index, key) in nodes.iter().enumerate() {
+        if !key.key || key.kind != YamlNodeKind::Scalar(ScalarStyle::Plain) {
+            continue;
+        }
+        let spelling = merge_key_spelling(skeleton, key.span);
+        if spelling == MergeKeySpelling::Never
+            || !nodes
                 .iter()
                 .any(|value| value.parent == key.parent && !value.key && value.kind.is_collection())
-    })
+        {
+            continue;
+        }
+        if spelling == MergeKeySpelling::Literal {
+            return Err(LayoutUncertainty::MergeKey);
+        }
+        computed.push(index);
+    }
+    Ok(computed)
 }
 
-/// Whether the key at `span` is `<<`, or can become it when its holes
-/// render: its literal bytes are at most two `<` and nothing else.
-fn can_spell_merge_key(skeleton: &Skeleton, span: Span) -> bool {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MergeKeySpelling {
+    /// The literal bytes are `<<`.
+    Literal,
+    /// The literal bytes are at most one `<`, and a hole can print the rest.
+    Computed,
+    Never,
+}
+
+/// How the key at `span` can spell `<<`.
+fn merge_key_spelling(skeleton: &Skeleton, span: Span) -> MergeKeySpelling {
     let first = skeleton
         .segments
         .partition_point(|segment| segment.range.end <= span.start);
-    let segments = skeleton
+    let mut literal = 0_usize;
+    let mut computed = false;
+    for segment in skeleton
         .segments
         .get(first..)
         .unwrap_or_default()
         .iter()
-        .take_while(|segment| segment.range.start <= span.end);
-    let mut literal = 0_usize;
-    for segment in segments.clone() {
+        .take_while(|segment| segment.range.start < span.end)
+    {
+        if segment.placeholder {
+            computed = true;
+            continue;
+        }
         let start = segment.range.start.max(span.start);
         let end = segment.range.end.min(span.end);
-        if start < end && !segment.placeholder {
-            let text = skeleton.text.get(start..end).unwrap_or_default();
-            if text.bytes().any(|byte| byte != b'<') {
-                return false;
-            }
-            literal += text.len();
+        let text = skeleton.text.get(start..end).unwrap_or_default();
+        if text.bytes().any(|byte| byte != b'<') {
+            return MergeKeySpelling::Never;
         }
+        literal += text.len();
     }
-    literal <= 2
-        && (literal == 2
-            || skeleton
-                .segments
-                .get(
-                    skeleton
-                        .segments
-                        .partition_point(|segment| segment.range.start < span.start)..,
-                )
-                .unwrap_or_default()
-                .iter()
-                .take_while(|segment| segment.range.start < span.end)
-                .any(|segment| segment.placeholder))
+    match (literal, computed) {
+        (2, _) => MergeKeySpelling::Literal,
+        (0 | 1, true) => MergeKeySpelling::Computed,
+        _ => MergeKeySpelling::Never,
+    }
 }
 
 /// The structure a substitution must preserve: every node's kind, key role

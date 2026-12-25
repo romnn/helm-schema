@@ -3987,3 +3987,62 @@ fn a_ranged_scalar_does_not_hide_an_earlier_lists_failure() -> eyre::Result<()> 
     sim_assert_eq!(have: have, want: want);
     Ok(())
 }
+
+/// A mapping key computed by an action keeps the whole document typed, whatever text the action
+/// chooses from. Only where the text can be the merge key `<<` is the document unknown: Helm then
+/// merges the mapping below the key into the one around it. Every verdict is Helm 4.2.3's.
+#[test]
+fn a_computed_key_over_a_map_keeps_the_document_typed() -> eyre::Result<()> {
+    let template = |key: &str| {
+        formatdoc! {r"
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: x
+            spec:
+              hostPID: {{{{ .Values.before }}}}
+              containers:
+                - name: c
+                  image: nginx
+              volumes:
+                - name: v
+                  projected:
+                    sources:
+                      - {key}:
+                          name: x
+              hostNetwork: {{{{ .Values.after }}}}
+        "}
+    };
+    for (key, default, other) in [
+        (
+            r#"{{ .Values.k | ternary "secret" "configMap" }}"#,
+            json!(false),
+            json!(true),
+        ),
+        (
+            r#"{{ if .Values.k }}{{ "secret" }}{{ else }}{{ "configMap" }}{{ end }}"#,
+            json!(false),
+            json!(true),
+        ),
+        (
+            r#"{{ .Values.k | default "configMap" }}"#,
+            json!(""),
+            json!("secret"),
+        ),
+    ] {
+        let (have, want) = verdicts(
+            &template(key),
+            &json!({"k": default, "before": false, "after": false}),
+            &[
+                ("defaults", json!({}), true),
+                ("other", json!({ "k": other }), true),
+                ("before", json!({"before": "x"}), false),
+                ("after", json!({"after": "x"}), false),
+                ("other-before", json!({"k": other, "before": "x"}), false),
+                ("other-after", json!({"k": other, "after": "x"}), false),
+            ],
+        )?;
+        sim_assert_eq!(have: have, want: want, "{key}");
+    }
+    Ok(())
+}

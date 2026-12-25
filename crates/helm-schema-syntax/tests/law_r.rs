@@ -10,8 +10,9 @@ use base64::Engine as _;
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_goyaml::stages::{SplitEvent, Splitter};
 use helm_schema_syntax::{
-    ManifestChunk, Skeleton, Span, YamlOwnership, first_document_ownership,
-    first_document_ownership_with_error_line, neutral, neutral_group_parent, neutral_manifest,
+    LayoutUncertainty, ManifestChunk, Skeleton, SkeletonSegment, Span, YamlOwnership,
+    first_document_ownership, first_document_ownership_with_error_line, neutral,
+    neutral_group_parent, neutral_manifest,
 };
 use indoc::indoc;
 use serde_json::{Value, json};
@@ -606,6 +607,45 @@ fn ownership_error_reports_go_yaml_line_number() {
     assert!(
         err.line.is_some_and(|line| line >= 2),
         "expected go-yaml error line >= 2, got {err:?}"
+    );
+}
+
+/// Only the caller knows what a hole prints, so a key a hole can complete to the merge key `<<` is
+/// returned with the layout. A key spelled `<<` by literal bytes leaves the layout uncertain.
+#[test]
+fn a_computed_key_over_a_collection_is_left_to_the_caller() {
+    let computed = |before: &str, after: &str| {
+        let hole = Span::new(before.len(), before.len() + "00000000".len());
+        let text = format!("{before}00000000{after}");
+        let segments = [
+            (Span::new(0, hole.start), false),
+            (hole, true),
+            (Span::new(hole.end, text.len()), false),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(piece, (range, placeholder))| SkeletonSegment {
+            range,
+            piece,
+            placeholder,
+        })
+        .collect();
+        first_document_ownership(Skeleton { text, segments }).map(|owned| {
+            owned
+                .computed_keys
+                .iter()
+                .filter_map(|&index| Some(owned.nodes.get(index)?.span))
+                .collect::<Vec<_>>()
+        })
+    };
+    sim_assert_eq!(have: computed("a: 1\n", ":\n  b: 2\n"), want: Ok(vec![Span::new(5, 13)]));
+    sim_assert_eq!(have: computed("a: 1\n<", ": {b: 2}\n"), want: Ok(vec![Span::new(5, 14)]));
+    sim_assert_eq!(have: computed("a: 1\n", ": 2\n"), want: Ok(Vec::new()));
+    sim_assert_eq!(have: computed("a: 1\nx", ":\n  b: 2\n"), want: Ok(Vec::new()));
+    sim_assert_eq!(have: computed("a: 1\n\"", "\":\n  b: 2\n"), want: Ok(Vec::new()));
+    sim_assert_eq!(
+        have: computed("<<:\n  b: ", "\n"),
+        want: Err(LayoutUncertainty::MergeKey)
     );
 }
 
