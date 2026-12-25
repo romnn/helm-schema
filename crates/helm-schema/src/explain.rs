@@ -11,6 +11,10 @@ use helm_schema_core::{ContractPathSchemaEvidence, GuardConjunction, ValuesPath}
 use serde::Serialize;
 use serde_json::Value;
 
+use self::guard_table::GuardTable;
+
+pub(crate) mod guard_table;
+
 pub use helm_schema_gen::{
     BaseOwner, BaseOwnerDecision, BaseOwnerRule, ChannelAdjustment, ChannelDisposition,
     ConditionalBaseEffect, ContainmentCheck, ContainmentDecision, ContainmentShortCircuit,
@@ -21,7 +25,7 @@ pub use helm_schema_gen::{
 };
 
 /// Version of the generation-decision report layout.
-pub const REPORT_FORMAT_VERSION: u32 = 1;
+pub const REPORT_FORMAT_VERSION: u32 = 2;
 
 /// Output format of a generation-decision report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,6 +79,9 @@ struct Coverage {
 /// synthesized during lowering and keep no guard record to reference.
 #[derive(Serialize)]
 struct GuardReferences {
+    /// The compound guards the others cite as `{"guard": position}`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    guards: Vec<Value>,
     overlays: Vec<GuardReference>,
     requirement_implications: Vec<GuardReference>,
 }
@@ -84,13 +91,21 @@ struct GuardReferences {
 #[derive(Serialize)]
 struct GuardReference {
     index: usize,
-    guards: GuardConjunction,
+    guards: Vec<Value>,
 }
 
-fn guard_references(references: BTreeMap<usize, GuardConjunction>) -> Vec<GuardReference> {
+fn guard_references<'a>(
+    references: &'a BTreeMap<usize, GuardConjunction>,
+    table: &mut GuardTable<'a>,
+) -> Result<Vec<GuardReference>, serde_json::Error> {
     references
-        .into_iter()
-        .map(|(index, guards)| GuardReference { index, guards })
+        .iter()
+        .map(|(index, guards)| {
+            Ok(GuardReference {
+                index: *index,
+                guards: table.conjunction(guards)?,
+            })
+        })
         .collect()
 }
 
@@ -117,6 +132,9 @@ pub(crate) fn generation_report(
             }
         }
     }
+    let mut table = GuardTable::default();
+    let overlays = guard_references(&overlays, &mut table)?;
+    let requirement_implications = guard_references(&requirement_implications, &mut table)?;
     let report = GenerationReport {
         format_version: REPORT_FORMAT_VERSION,
         scope: "generation_decisions",
@@ -137,8 +155,9 @@ pub(crate) fn generation_report(
         },
         generation: decision,
         references: GuardReferences {
-            overlays: guard_references(overlays),
-            requirement_implications: guard_references(requirement_implications),
+            overlays,
+            requirement_implications,
+            guards: table.into_entries(),
         },
     };
     // Serializing through `Value` sorts every object's keys.

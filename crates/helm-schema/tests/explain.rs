@@ -306,7 +306,7 @@ fn unobserved_path_reports_its_status() -> eyre::Result<()> {
                 "signals": "not_recorded",
                 "sources": "not_recorded"
               },
-              "format_version": 1,
+              "format_version": 2,
               "generation": null,
               "path": "absent.path",
               "references": {
