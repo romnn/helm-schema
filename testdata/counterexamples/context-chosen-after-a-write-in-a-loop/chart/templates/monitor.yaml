@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: monitors
+data:
+  {{- range $index, $monitor := .Values.monitors }}
+  monitor-{{ $index }}: {{ (merge $monitor $.Values.defaults).path | quote }}
+  {{- end }}

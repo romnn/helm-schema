@@ -4532,9 +4532,8 @@ impl State {
         if Rc::ptr_eq(&left.heap, &right.heap) {
             return true;
         }
-        if left.heap.unknown_writes != right.heap.unknown_writes {
-            return false;
-        }
+        // Only a value that names storage can change with a write.
+        let written = left.heap.unknown_writes != right.heap.unknown_writes;
         let mut pending = vec![&left.value];
         while let Some(value) = pending.pop() {
             if !budget.charge(1) {
@@ -4551,11 +4550,14 @@ impl State {
                         Datum::Map {
                             view: _,
                             target: Some(id),
-                        } => same_storage(&left.heap, &right.heap, id),
-                        Datum::Unknown(_) => origin
-                            .identity
-                            .as_ref()
-                            .is_some_and(|path| self.same_input_slots(left, right, path)),
+                        } => !written && same_storage(&left.heap, &right.heap, id),
+                        Datum::Unknown(_) => {
+                            !written
+                                && origin
+                                    .identity
+                                    .as_ref()
+                                    .is_some_and(|path| self.same_input_slots(left, right, path))
+                        }
                         Datum::Map {
                             view: _,
                             target: None,
