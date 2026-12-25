@@ -9,7 +9,6 @@
 use std::collections::BTreeMap;
 
 use helm_schema_json_schema_walk::{ReferenceSiblings, visit_subschemas};
-use helm_schema_k8s::REQUIRED_DEFINITION_SUFFIX;
 use serde_json::{Map, Value, json};
 
 const DEFINITIONS_PREFIX: &str = "#/definitions/";
@@ -18,19 +17,24 @@ const RELEASE_CATALOG: &str = "_definitions.json";
 /// The release catalog's definition `name`, the root of a resource, as a strict standalone schema.
 pub(crate) fn resource_schema(catalog: &Value, name: &str) -> Result<Value, String> {
     let definitions = catalog_definitions(catalog)?;
-    let mut root = definitions
+    let root = definitions
         .get(name)
-        .cloned()
         .ok_or_else(|| format!("unresolved definition {name}"))?;
-    if let Some(root) = root.as_object_mut() {
-        root.insert("type".to_string(), json!("object"));
-        if let Some(Value::Object(properties)) = root.get_mut("properties") {
+    let mut schema = derive(definitions, root)?;
+    if let Some(schema) = schema.as_object_mut() {
+        schema.insert("type".to_string(), json!("object"));
+        // The bundle's document of a kind admits null in each of its own fields, required or not.
+        if let Some(Value::Object(properties)) = schema.get_mut("properties") {
             for property in properties.values_mut() {
-                admit_null_in_root_property(property);
+                if let Some(declared) = property.get_mut("type")
+                    && declared.is_string()
+                {
+                    *declared = json!([declared.take(), "null"]);
+                }
             }
         }
     }
-    derive(definitions, &root)
+    Ok(schema)
 }
 
 pub(crate) fn catalog_definitions(catalog: &Value) -> Result<&Map<String, Value>, String> {
@@ -38,19 +42,6 @@ pub(crate) fn catalog_definitions(catalog: &Value) -> Result<&Map<String, Value>
         .get("definitions")
         .and_then(Value::as_object)
         .ok_or_else(|| "release definitions lack a definitions object".to_string())
-}
-
-/// The bundle's document of a kind admits null in each of the kind's own fields, required or not.
-fn admit_null_in_root_property(property: &mut Value) {
-    if let Some(Value::String(reference)) = property.get_mut("$ref") {
-        if let Some(definition) = reference.strip_suffix(REQUIRED_DEFINITION_SUFFIX) {
-            *reference = definition.to_string();
-        }
-    } else if let Some(declared) = property.get_mut("type")
-        && declared.is_string()
-    {
-        *declared = json!([declared.take(), "null"]);
-    }
 }
 
 /// `root` with every reference to `definitions` expanded in the standalone-strict shape.

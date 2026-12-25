@@ -33,8 +33,7 @@ Kubernetes document by both rules before anything else sees it:
 - strict field validation, which `helm install` and `helm upgrade` ask for,
   refuses a field the type does not declare, so an object that declares
   properties has no others. Types without declared properties (`RawExtension`,
-  `FieldsV1`, `JSON`), maps, and `x-kubernetes-preserve-unknown-fields` stay
-  open.
+  `FieldsV1`, `JSON`) and maps stay open.
 
 The rules leave a `-standalone-strict` document as it is, so the CLI's default
 and the corpus's release mean the same thing.
@@ -57,7 +56,7 @@ and the corpus's release mean the same thing.
 - The documents stay stricter than the server in one point, in every flavour:
   a place for an int-or-string or a quantity refuses null, because null matches
   both or neither alternative of the `oneOf` that upstream writes there. The
-  server accepts it (open question F37/F39).
+  server accepts it (F37 and F39 in `plan/schema-bug-hunt-v1.md`, open).
 - A misspelled field below a Kubernetes object is refused at every version. Before
   2026-12-24 the default version accepted it.
 - Two differences between the flavours remain: only the standalone ones fix the

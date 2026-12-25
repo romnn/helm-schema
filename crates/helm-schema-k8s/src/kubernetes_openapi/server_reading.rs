@@ -22,10 +22,10 @@ const DEFINITIONS_PREFIX: &str = "#/definitions/";
 /// Ends the name of the copy of a definition that a required property refers to.
 ///
 /// A definition admits null, because most places that refer to it do; the copy does not.
-pub const REQUIRED_DEFINITION_SUFFIX: &str = "@required";
+const REQUIRED_DEFINITION_SUFFIX: &str = "@required";
 
 /// `document`, a resource schema or a release's `_definitions.json`, with both rules spelled
-/// out. A document that spells them out already is unchanged.
+/// out. A `-standalone-strict` document spells them out already and is unchanged.
 pub(crate) fn read_as_api_server(mut document: Value) -> Value {
     let mut required = BTreeSet::new();
     read_subschemas(&mut document, &mut required);
@@ -42,10 +42,8 @@ pub(crate) fn read_as_api_server(mut document: Value) -> Value {
                 ));
             }
         }
-        for (name, definition) in definitions.iter_mut() {
-            if !name.ends_with(REQUIRED_DEFINITION_SUFFIX) {
-                admit_null(definition);
-            }
+        for definition in definitions.values_mut() {
+            admit_null(definition);
         }
         definitions.extend(copies);
     }
@@ -73,11 +71,9 @@ fn read_subschemas(schema: &mut Value, required: &mut BTreeSet<String>) {
                 admit_null(property);
             }
         }
-        if schema.get("x-kubernetes-preserve-unknown-fields") != Some(&Value::Bool(true)) {
-            schema
-                .entry("additionalProperties")
-                .or_insert(Value::Bool(false));
-        }
+        schema
+            .entry("additionalProperties")
+            .or_insert(Value::Bool(false));
     }
     for keyword in ["items", "additionalProperties"] {
         if let Some(member) = schema.get_mut(keyword) {
@@ -96,7 +92,6 @@ fn read_subschemas(schema: &mut Value, required: &mut BTreeSet<String>) {
 fn admit_null(schema: &mut Value) {
     if let Some(declared) = schema.get_mut("type")
         && declared.is_string()
-        && *declared != "null"
     {
         *declared = json!([declared.take(), "null"]);
     }
@@ -107,7 +102,6 @@ fn admit_null(schema: &mut Value) {
 fn require_definition(property: &mut Value, required: &mut BTreeSet<String>) {
     if let Some(Value::String(reference)) = property.get_mut("$ref")
         && let Some(name) = reference.strip_prefix(DEFINITIONS_PREFIX)
-        && !name.ends_with(REQUIRED_DEFINITION_SUFFIX)
     {
         required.insert(name.to_string());
         reference.push_str(REQUIRED_DEFINITION_SUFFIX);
