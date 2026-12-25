@@ -1,66 +1,65 @@
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 pub(crate) fn enrich_root_metadata_schema(mut root: Value) -> Value {
-    let Some(obj) = root.as_object_mut() else {
-        return root;
-    };
-    let Some(properties) = obj.get_mut("properties").and_then(Value::as_object_mut) else {
-        return root;
-    };
-
-    match properties.get_mut("metadata") {
-        Some(metadata) => enrich_metadata_object(metadata),
-        None => {
-            properties.insert("metadata".to_string(), metadata_object_schema());
-        }
+    if let Some(properties) = root.get_mut("properties").and_then(Value::as_object_mut) {
+        enrich_metadata_object(
+            properties
+                .entry("metadata")
+                .or_insert_with(|| Value::Object(Map::new())),
+        );
     }
-
     root
 }
 
 pub(crate) fn enriched_metadata_schema(root: &Value) -> Value {
     let mut metadata = root
         .get("properties")
-        .and_then(Value::as_object)
         .and_then(|properties| properties.get("metadata"))
         .cloned()
-        .unwrap_or_else(metadata_object_schema);
+        .unwrap_or_else(|| Value::Object(Map::new()));
     enrich_metadata_object(&mut metadata);
     metadata
 }
 
 fn enrich_metadata_object(metadata: &mut Value) {
-    let Some(obj) = metadata.as_object_mut() else {
-        *metadata = metadata_object_schema();
-        return;
-    };
-
-    obj.entry("type".to_string())
-        .or_insert_with(|| Value::String("object".to_string()));
-    if obj.get("properties").and_then(Value::as_object).is_none() {
-        obj.insert("properties".to_string(), Value::Object(Map::new()));
+    if !metadata.is_object() {
+        *metadata = Value::Object(Map::new());
     }
-
-    let Some(properties) = obj.get_mut("properties").and_then(Value::as_object_mut) else {
+    let Some(metadata) = metadata.as_object_mut() else {
         return;
     };
-
-    strengthen_property(properties, "name", string_schema);
-    strengthen_property(properties, "namespace", string_schema);
-    strengthen_property(properties, "labels", string_map_schema);
-    strengthen_property(properties, "annotations", string_map_schema);
+    metadata
+        .entry("type")
+        .or_insert_with(|| Value::String("object".to_string()));
+    let properties = metadata.entry("properties").or_insert(Value::Null);
+    if !properties.is_object() {
+        *properties = Value::Object(Map::new());
+    }
+    let Some(properties) = properties.as_object_mut() else {
+        return;
+    };
+    for (name, schema) in object_meta() {
+        match properties.get_mut(name) {
+            Some(existing) if !is_weak_metadata_leaf(existing) => {}
+            Some(existing) => *existing = schema,
+            None => {
+                properties.insert(name.to_string(), schema);
+            }
+        }
+    }
 }
 
-fn strengthen_property(properties: &mut Map<String, Value>, key: &str, desired: fn() -> Value) {
-    match properties.get_mut(key) {
-        Some(existing) if is_weak_metadata_leaf(existing) => {
-            *existing = desired();
-        }
-        Some(_) => {}
-        None => {
-            properties.insert(key.to_string(), desired());
-        }
-    }
+/// The members of `ObjectMeta`. The server reads null there as a field nobody set, and only the
+/// name has to be set.
+fn object_meta() -> [(&'static str, Value); 4] {
+    let text = json!({ "type": ["string", "null"] });
+    let texts = json!({ "type": ["object", "null"], "additionalProperties": text });
+    [
+        ("name", json!({ "type": "string" })),
+        ("namespace", text),
+        ("labels", texts.clone()),
+        ("annotations", texts),
+    ]
 }
 
 fn is_weak_metadata_leaf(schema: &Value) -> bool {
@@ -82,46 +81,4 @@ fn is_weak_metadata_leaf(schema: &Value) -> bool {
     obj.get("additionalProperties")
         .and_then(Value::as_object)
         .is_some_and(Map::is_empty)
-}
-
-fn metadata_object_schema() -> Value {
-    Value::Object(
-        [
-            ("type".to_string(), Value::String("object".to_string())),
-            (
-                "properties".to_string(),
-                Value::Object(
-                    [
-                        ("name".to_string(), string_schema()),
-                        ("namespace".to_string(), string_schema()),
-                        ("labels".to_string(), string_map_schema()),
-                        ("annotations".to_string(), string_map_schema()),
-                    ]
-                    .into_iter()
-                    .collect(),
-                ),
-            ),
-        ]
-        .into_iter()
-        .collect(),
-    )
-}
-
-fn string_schema() -> Value {
-    Value::Object(
-        [("type".to_string(), Value::String("string".to_string()))]
-            .into_iter()
-            .collect(),
-    )
-}
-
-fn string_map_schema() -> Value {
-    Value::Object(
-        [
-            ("type".to_string(), Value::String("object".to_string())),
-            ("additionalProperties".to_string(), string_schema()),
-        ]
-        .into_iter()
-        .collect(),
-    )
 }

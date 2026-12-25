@@ -1,0 +1,13 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: x
+  namespace: {{ .Values.namespace | quote }}
+  labels: {{ .Values.labels | toJson }}
+  annotations:
+    tier: {{ .Values.tier }}
+spec:
+  jobLabel: {{ .Values.job }}
+  selector: {}
+  podMetricsEndpoints:
+    - port: http
