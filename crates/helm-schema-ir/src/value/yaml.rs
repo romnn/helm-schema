@@ -58,18 +58,12 @@ impl NodeRef {
 struct SelectedSpan {
     range: Span,
     condition: Predicate,
-    capability: Option<SelectedCapability>,
+    capability: Option<helm_schema_core::CapabilityGuard>,
     local: bool,
     repeat: bool,
     /// Document-suffix survival guard from an earlier nested serializer slot; guards later YAML
     /// placements without narrowing the template execution guard of later pieces.
     survival_suffix: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct SelectedCapability {
-    guard: helm_schema_core::CapabilityGuard,
-    survival: bool,
 }
 
 impl SelectedSpan {
@@ -104,7 +98,7 @@ impl SelectedSpan {
 
     fn is_proved(&self) -> bool {
         use helm_schema_core::CapabilityGuard;
-        match self.capability.as_ref().map(|selection| &selection.guard) {
+        match &self.capability {
             Some(CapabilityGuard::Has { .. } | CapabilityGuard::NotHas { .. }) => true,
             Some(CapabilityGuard::Opaque { text: _ }) => false,
             None => is_proved_predicate(&self.condition),
@@ -968,7 +962,13 @@ impl<'a> PlacedDocument<'a> {
                     fixed_literal && self.literal_header(*value),
                 )
             })
-            .then(|| self.capability_guards(literal_pair).collect())
+            .then(|| {
+                self.document
+                    .selections
+                    .iter()
+                    .filter_map(|span| span.capability.clone())
+                    .collect()
+            })
     }
 
     fn literal_header(&self, value: NodeIx) -> bool {
@@ -977,21 +977,6 @@ impl<'a> PlacedDocument<'a> {
 
     fn header_span(&self, value: NodeIx) -> Option<Span> {
         self.parent(value).and_then(|pair| self.span(pair))
-    }
-
-    fn capability_guards(
-        &self,
-        literal_pair: bool,
-    ) -> impl Iterator<Item = helm_schema_core::CapabilityGuard> + '_ {
-        self.document.selections.iter().filter_map(move |span| {
-            use helm_schema_core::CapabilityGuard;
-            let SelectedCapability { guard, survival } = span.capability.as_ref()?;
-            // A survival check cannot choose between two co-placed header literals.
-            if literal_pair && *survival && matches!(guard, CapabilityGuard::Opaque { text: _ }) {
-                return None;
-            }
-            Some(guard.clone())
-        })
     }
 
     fn header_selection_known(
@@ -1909,9 +1894,11 @@ fn seal_exit_placement(
             .into_iter()
             .filter_map(|link| {
                 let super::DecisionEdge { test, taken } = link.edge();
-                Some(SelectedCapability {
-                    guard: test.placement_capability(*taken)?,
-                    survival: link.kind().is_survival(),
+                // A passed check only removes documents: one that names no capability neither
+                // selects a header nor weakens what the header demands.
+                test.placement_capability(*taken).filter(|guard| {
+                    !link.kind().is_survival()
+                        || !matches!(guard, helm_schema_core::CapabilityGuard::Opaque { text: _ })
                 })
             })
             .collect::<Vec<_>>();

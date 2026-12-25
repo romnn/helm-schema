@@ -22,9 +22,9 @@ use super::spelling::{
 };
 use super::{
     ChunkParseError, DocumentLayout, LayoutBuilder, LayoutContext, ManifestChunks, NodeRef,
-    ParsedDocuments, SelectedCapability, SelectedSpan, SerializerSpelling, SyntaxContexts,
-    flow_ancestor, indented_spelling, marker_ranges, possible_layout_guard, segments_in,
-    selection_guard, token_query,
+    ParsedDocuments, SelectedSpan, SerializerSpelling, SyntaxContexts, flow_ancestor,
+    indented_spelling, marker_ranges, possible_layout_guard, segments_in, selection_guard,
+    token_query,
 };
 use crate::losses::lost;
 
@@ -347,10 +347,7 @@ impl LayoutBuilder<'_> {
         SelectedSpan {
             range,
             condition,
-            capability: capability.map(|guard| SelectedCapability {
-                guard,
-                survival: false,
-            }),
+            capability,
             local,
             repeat: false,
             survival_suffix: false,

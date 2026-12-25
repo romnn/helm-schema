@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+{{- if .Values.stateful }}
+kind: StatefulSet
+{{- else }}
+kind: Deployment
+{{- end }}
+metadata:
+  name: app
+spec:
+  replicas: {{ .Values.replicas }}
+  {{- if .Values.stateful }}
+  serviceName: app
+  {{- end }}
+  selector:
+    matchLabels: {app: demo}
+  template:
+    metadata:
+      labels: {app: demo}
+    spec:
+      containers:
+      - name: main
+        image: nginx
