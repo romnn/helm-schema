@@ -87,92 +87,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-29"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-28"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-27"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-28"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-25"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-28"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-              },
-              {
-                "$ref": "#/definitions/values~1string;name-must-be-unique"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-1"
-              },
-              {
-                "$ref": "#/definitions/values~1object"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/values~1null;name-must-be-unique"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-no-value"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+8more"
@@ -323,13 +237,58 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/constrains~1managedServiceAccount:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+              },
+              {
+                "$ref": "#/definitions/values~1string;name-must-be-unique"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-1"
+              },
+              {
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/values~1null;name-must-be-unique"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-r-n"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-no-value"
+              }
+            ],
+            "description": "Custom service account override that the pod will use"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "anyOf": [
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1group-24"
+                    "$ref": "#/definitions/constrains~1group-28"
                   },
                   {
                     "$ref": "#/definitions/constrains~1hostAliases+hostAliases:helm-yaml-contained+hostAliases:t+hostAliases=null"
@@ -339,7 +298,7 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1group-23"
+                    "$ref": "#/definitions/constrains~1group-26"
                   },
                   {
                     "$ref": "#/definitions/constrains~1hostAliases+hostAliases:helm-yaml-contained+hostAliases:t+hostAliases=null"
@@ -383,7 +342,121 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-21"
+                        "$ref": "#/definitions/constrains~1group-24"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-23"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-20"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-19"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+              },
+              {
+                "description": "ServiceAccountName is the name of the ServiceAccount to use to run this pod. More info: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+                "type": "null"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                  }
+                ],
+                "description": "ServiceAccountName is the name of the ServiceAccount to use to run this pod. More info: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-1"
+              },
+              {
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-r-n"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-no-value"
+              }
+            ],
+            "description": "Custom service account override that the pod will use"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-23"
                       },
                       {
                         "$ref": "#/definitions/constrains~1serviceAccount@21"
@@ -393,7 +466,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-20"
+                        "$ref": "#/definitions/constrains~1group-24"
                       },
                       {
                         "$ref": "#/definitions/constrains~1serviceAccount@21"
@@ -420,10 +493,10 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-19"
+                "$ref": "#/definitions/constrains~1group-20"
               },
               {
-                "$ref": "#/definitions/constrains~1group-18"
+                "$ref": "#/definitions/constrains~1group-19"
               },
               {
                 "$ref": "#/definitions/constrains~1serviceAccount@21"
@@ -439,7 +512,7 @@
             "anyOf": [
               {
                 "not": {
-                  "$ref": "#/definitions/values~1object@2"
+                  "$ref": "#/definitions/values~1object"
                 }
               },
               {
@@ -477,6 +550,92 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-27"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-18"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-29"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-18"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-21"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-18"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+              },
+              {
+                "$ref": "#/definitions/values~1string;name-must-be-unique"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-1"
+              },
+              {
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/values~1null;name-must-be-unique"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-r-n"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-no-value"
+              }
+            ]
           }
         }
       }
@@ -673,170 +832,12 @@
               "maxUnavailable": {
                 "description": "Only used when updateStrategy is set to \"RollingUpdate\"",
                 "not": {
-                  "$ref": "#/definitions/values~1object@2"
+                  "$ref": "#/definitions/values~1object"
                 }
               }
             }
           }
         }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-16"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-15"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "daemonset": {
-                "additionalProperties": {},
-                "properties": {
-                  "maxUnavailable": {
-                    "description": "Only used when updateStrategy is set to \"RollingUpdate\"",
-                    "not": {
-                      "type": "null"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "daemonset": {
-                "required": [
-                  "maxUnavailable"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "daemonset": {
-                "additionalProperties": {},
-                "properties": {
-                  "maxUnavailable": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-r-n"
-                      },
-                      {
-                        "oneOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1string;pattern-t-1"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1object"
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                                  },
-                                  {
-                                    "not": {
-                                      "pattern": "[\\r\\n]"
-                                    }
-                                  },
-                                  {
-                                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                                  }
-                                ],
-                                "type": "string"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          {
-                            "anyOf": [
-                              {
-                                "$ref": "#/definitions/values~1string;pattern-t-0"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-                              },
-                              {
-                                "type": "integer"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-no-value"
-                      }
-                    ],
-                    "description": "Only used when updateStrategy is set to \"RollingUpdate\""
-                  }
-                }
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -995,7 +996,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1group-25"
+            "$ref": "#/definitions/constrains~1group-21"
           },
           {
             "$ref": "#/definitions/constrains~1deployment+deployment.annotations+deployment.annotations:t+deployment.labels:t+14more"
@@ -1027,10 +1028,10 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-19"
+                "$ref": "#/definitions/constrains~1group-20"
               },
               {
-                "$ref": "#/definitions/constrains~1group-18"
+                "$ref": "#/definitions/constrains~1group-19"
               },
               {
                 "$ref": "#/definitions/constrains~1serviceAccount@20"
@@ -1047,7 +1048,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-21"
+                        "$ref": "#/definitions/constrains~1group-23"
                       },
                       {
                         "$ref": "#/definitions/constrains~1serviceAccount@20"
@@ -1057,7 +1058,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-20"
+                        "$ref": "#/definitions/constrains~1group-24"
                       },
                       {
                         "$ref": "#/definitions/constrains~1serviceAccount@20"
@@ -1134,6 +1135,263 @@
             "$ref": "#/definitions/constrains~1nodeSelector:helm-yaml-contained"
           }
         }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+26more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1daemonset+daemonset.enabled:t+daemonset.extraVolumes:t+deployment+6more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-21"
+              },
+              {
+                "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity:helm-yaml-contained+23more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "priorityClassName": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-1"
+              },
+              {
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-r-n"
+              },
+              {
+                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                  }
+                ],
+                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-no-value"
+              }
+            ],
+            "description": "This is the PriorityClass settings as defined in\nhttps://kubernetes.io/docs/concepts/configuration/pod-priority-preemption/#priorityclass"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1group-16"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1group-15"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "daemonset": {
+                "additionalProperties": {},
+                "properties": {
+                  "maxUnavailable": {
+                    "description": "Only used when updateStrategy is set to \"RollingUpdate\"",
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "daemonset": {
+                "required": [
+                  "maxUnavailable"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "daemonset": {
+                "additionalProperties": {},
+                "properties": {
+                  "maxUnavailable": {
+                    "anyOf": [
+                      {
+                        "oneOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1string;pattern-t-1"
+                              },
+                              {
+                                "type": "object"
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                                  },
+                                  {
+                                    "not": {
+                                      "pattern": "[\\r\\n]"
+                                    }
+                                  },
+                                  {
+                                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                                  }
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          {
+                            "anyOf": [
+                              {
+                                "$ref": "#/definitions/values~1string;pattern-t-0"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-r-n"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-no-value"
+                      }
+                    ],
+                    "description": "Only used when updateStrategy is set to \"RollingUpdate\""
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -1234,7 +1492,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/definitions/values~1object@3"
+                "$ref": "#/definitions/values~1object@2"
               }
             ]
           }
@@ -1274,56 +1532,26 @@
     },
     {
       "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+26more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1daemonset+daemonset.enabled:t+daemonset.extraVolumes:t+deployment+6more"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more@4"
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-25"
-              },
-              {
-                "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity:helm-yaml-contained+23more"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+8more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1managedServiceAccount:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+6more@2"
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "priorityClassName": {
+          "serviceAccount": {
             "anyOf": [
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-1"
-              },
-              {
-                "$ref": "#/definitions/values~1object"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
-                "type": "null"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-              },
               {
                 "allOf": [
                   {
@@ -1356,8 +1584,20 @@
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
                   }
                 ],
-                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
+                "description": "Name of the object being referenced.",
                 "type": "string"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-1"
+              },
+              {
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-r-n"
               },
               {
                 "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
@@ -1366,7 +1606,7 @@
                 "$ref": "#/definitions/values~1string;pattern-no-value"
               }
             ],
-            "description": "This is the PriorityClass settings as defined in\nhttps://kubernetes.io/docs/concepts/configuration/pod-priority-preemption/#priorityclass"
+            "description": "Custom service account override that the pod will use"
           }
         }
       }
@@ -1435,7 +1675,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/definitions/values~1object@3"
+                    "$ref": "#/definitions/values~1object@2"
                   }
                 ],
                 "description": "- name: extras\nmountPath: /usr/share/extras\nreadOnly: true\nsuch as filebeat.yml for deployment"
@@ -1553,7 +1793,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1group-25"
+            "$ref": "#/definitions/constrains~1group-21"
           },
           {
             "$ref": "#/definitions/constrains~1deployment+deployment.annotations+deployment.annotations:t+deployment.labels:t+14more"
@@ -2511,7 +2751,7 @@
                                 {
                                   "properties": {
                                     "deployment": {
-                                      "$ref": "#/definitions/constrains~1labels@8"
+                                      "$ref": "#/definitions/constrains~1labels@7"
                                     }
                                   },
                                   "required": [
@@ -2529,7 +2769,7 @@
                 }
               },
               {
-                "$ref": "#/definitions/constrains~1group-25"
+                "$ref": "#/definitions/constrains~1group-21"
               },
               {
                 "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity:helm-yaml-contained+35more"
@@ -2686,87 +2926,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more@4"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+8more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1managedServiceAccount:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+6more@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccount": {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                  },
-                  {
-                    "not": {
-                      "pattern": "[\\r\\n]"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                  }
-                ],
-                "description": "Name of the object being referenced.",
-                "type": "string"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-1"
-              },
-              {
-                "$ref": "#/definitions/values~1object"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-no-value"
-              }
-            ],
-            "description": "Custom service account override that the pod will use"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
           },
           {
@@ -2800,7 +2959,7 @@
         "properties": {
           "updateStrategy": {
             "not": {
-              "$ref": "#/definitions/values~1object@2"
+              "$ref": "#/definitions/values~1object"
             }
           }
         }
@@ -2875,120 +3034,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-20"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-21"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-19"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-18"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccount": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-              },
-              {
-                "description": "ServiceAccountName is the name of the ServiceAccount to use to run this pod. More info: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
-                "type": "null"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                  },
-                  {
-                    "not": {
-                      "pattern": "[\\r\\n]"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                  }
-                ],
-                "description": "ServiceAccountName is the name of the ServiceAccount to use to run this pod. More info: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
-                "type": "string"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-1"
-              },
-              {
-                "$ref": "#/definitions/values~1object"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-no-value"
-              }
-            ],
-            "description": "Custom service account override that the pod will use"
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
@@ -3042,7 +3087,7 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1group-23"
+                    "$ref": "#/definitions/constrains~1group-26"
                   },
                   {
                     "$ref": "#/definitions/constrains~1daemonset+hostAliases:t"
@@ -3058,7 +3103,7 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1group-24"
+                    "$ref": "#/definitions/constrains~1group-28"
                   },
                   {
                     "$ref": "#/definitions/constrains~1daemonset+hostAliases:t"
@@ -3124,7 +3169,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-25"
+                "$ref": "#/definitions/constrains~1group-21"
               },
               {
                 "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity:helm-yaml-contained+23more"
@@ -3143,7 +3188,7 @@
             "anyOf": [
               {
                 "not": {
-                  "$ref": "#/definitions/values~1object@2"
+                  "$ref": "#/definitions/values~1object"
                 }
               },
               {
@@ -3202,51 +3247,6 @@
                 "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
               }
             ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1managedServiceAccount:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccount": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-              },
-              {
-                "$ref": "#/definitions/values~1string;name-must-be-unique"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-1"
-              },
-              {
-                "$ref": "#/definitions/values~1object"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/values~1null;name-must-be-unique"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-no-value"
-              }
-            ],
-            "description": "Custom service account override that the pod will use"
           }
         }
       }
@@ -3329,7 +3329,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/definitions/values~1object@3"
+                    "$ref": "#/definitions/values~1object@2"
                   }
                 ],
                 "description": "Allows you to add any config files in /usr/share/filebeat\nsuch as filebeat.yml for daemonset"
@@ -3343,7 +3343,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1group-25"
+            "$ref": "#/definitions/constrains~1group-21"
           },
           {
             "$ref": "#/definitions/constrains~1tolerations:t"
@@ -3653,7 +3653,7 @@
               },
               {
                 "not": {
-                  "$ref": "#/definitions/values~1object@2"
+                  "$ref": "#/definitions/values~1object"
                 }
               }
             ],
@@ -3668,7 +3668,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-25"
+                "$ref": "#/definitions/constrains~1group-21"
               },
               {
                 "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity:helm-yaml-contained+23more"
@@ -3772,7 +3772,7 @@
                 "$ref": "#/definitions/values~1string;pattern-t-1"
               },
               {
-                "$ref": "#/definitions/values~1object"
+                "type": "object"
               },
               {
                 "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
@@ -3882,7 +3882,7 @@
               },
               {
                 "not": {
-                  "$ref": "#/definitions/values~1object@2"
+                  "$ref": "#/definitions/values~1object"
                 }
               }
             ],
@@ -3960,7 +3960,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-25"
+                "$ref": "#/definitions/constrains~1group-21"
               },
               {
                 "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-yaml-contained+tolerations:t+tolerations=null@2"
@@ -4658,7 +4658,7 @@
             {
               "properties": {
                 "daemonset": {
-                  "$ref": "#/definitions/constrains~1labels@6"
+                  "$ref": "#/definitions/constrains~1labels@13"
                 }
               },
               "required": [
@@ -4673,7 +4673,7 @@
             {
               "properties": {
                 "daemonset": {
-                  "$ref": "#/definitions/constrains~1labels@7"
+                  "$ref": "#/definitions/constrains~1labels@6"
                 }
               },
               "required": [
@@ -4698,7 +4698,7 @@
             {
               "properties": {
                 "daemonset": {
-                  "$ref": "#/definitions/constrains~1labels@10"
+                  "$ref": "#/definitions/constrains~1labels@9"
                 }
               },
               "required": [
@@ -4709,7 +4709,7 @@
             {
               "properties": {
                 "daemonset": {
-                  "$ref": "#/definitions/constrains~1labels@11"
+                  "$ref": "#/definitions/constrains~1labels@10"
                 }
               },
               "required": [
@@ -4735,10 +4735,10 @@
               "$ref": "#/definitions/constrains~1daemonset.labels:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1labels@6"
+              "$ref": "#/definitions/constrains~1labels@13"
             },
             {
-              "$ref": "#/definitions/constrains~1labels@7"
+              "$ref": "#/definitions/constrains~1labels@6"
             }
           ]
         },
@@ -4752,10 +4752,10 @@
               "$ref": "#/definitions/constrains~1daemonset.labels:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1labels@11"
+              "$ref": "#/definitions/constrains~1labels@10"
             },
             {
-              "$ref": "#/definitions/constrains~1labels@10"
+              "$ref": "#/definitions/constrains~1labels@9"
             }
           ]
         },
@@ -4985,7 +4985,7 @@
               {
                 "properties": {
                   "daemonset": {
-                    "$ref": "#/definitions/constrains~1labels@8"
+                    "$ref": "#/definitions/constrains~1labels@7"
                   }
                 },
                 "required": [
@@ -6997,7 +6997,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1labels@9"
+              "$ref": "#/definitions/constrains~1labels@8"
             },
             {
               "$ref": "#/definitions/constrains~1deployment+deployment.annotations+deployment.annotations:t+deployment.labels:t+14more"
@@ -7080,7 +7080,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1labels@9"
+              "$ref": "#/definitions/constrains~1labels@8"
             },
             {
               "$ref": "#/definitions/constrains~1deployment+deployment.labels+deployment.labels:t+fullnameOverride+6more"
@@ -7099,7 +7099,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1labels@12"
+              "$ref": "#/definitions/constrains~1labels@11"
             },
             {
               "$ref": "#/definitions/constrains~1deployment+deployment.annotations+deployment.annotations:t+deployment.labels:t+14more"
@@ -7118,7 +7118,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1labels@12"
+              "$ref": "#/definitions/constrains~1labels@11"
             },
             {
               "$ref": "#/definitions/constrains~1deployment+deployment.labels+deployment.labels:t+fullnameOverride+6more"
@@ -8335,7 +8335,7 @@
             {
               "properties": {
                 "deployment": {
-                  "$ref": "#/definitions/constrains~1labels@13"
+                  "$ref": "#/definitions/constrains~1labels@12"
                 }
               },
               "required": [
@@ -8361,7 +8361,7 @@
             {
               "properties": {
                 "deployment": {
-                  "$ref": "#/definitions/constrains~1labels@11"
+                  "$ref": "#/definitions/constrains~1labels@10"
                 }
               },
               "required": [
@@ -8372,7 +8372,7 @@
             {
               "properties": {
                 "deployment": {
-                  "$ref": "#/definitions/constrains~1labels@10"
+                  "$ref": "#/definitions/constrains~1labels@9"
                 }
               },
               "required": [
@@ -8397,7 +8397,7 @@
             {
               "properties": {
                 "deployment": {
-                  "$ref": "#/definitions/constrains~1labels@6"
+                  "$ref": "#/definitions/constrains~1labels@13"
                 }
               },
               "required": [
@@ -8408,7 +8408,7 @@
             {
               "properties": {
                 "deployment": {
-                  "$ref": "#/definitions/constrains~1labels@7"
+                  "$ref": "#/definitions/constrains~1labels@6"
                 }
               },
               "required": [
@@ -8745,10 +8745,10 @@
               "$ref": "#/definitions/constrains~1labels+labels:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1labels@11"
+              "$ref": "#/definitions/constrains~1labels@10"
             },
             {
-              "$ref": "#/definitions/constrains~1labels@10"
+              "$ref": "#/definitions/constrains~1labels@9"
             }
           ]
         },
@@ -8765,10 +8765,10 @@
               "$ref": "#/definitions/constrains~1labels@15"
             },
             {
-              "$ref": "#/definitions/constrains~1labels@6"
+              "$ref": "#/definitions/constrains~1labels@13"
             },
             {
-              "$ref": "#/definitions/constrains~1labels@7"
+              "$ref": "#/definitions/constrains~1labels@6"
             }
           ]
         }
@@ -8788,7 +8788,7 @@
     "constrains/deployment.labels@2": {
       "properties": {
         "deployment": {
-          "$ref": "#/definitions/constrains~1labels@9"
+          "$ref": "#/definitions/constrains~1labels@8"
         }
       },
       "required": [
@@ -8810,7 +8810,7 @@
     "constrains/deployment.labels@4": {
       "properties": {
         "deployment": {
-          "$ref": "#/definitions/constrains~1labels@12"
+          "$ref": "#/definitions/constrains~1labels@11"
         }
       },
       "required": [
@@ -9594,7 +9594,7 @@
     "constrains/group-0": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-27"
+          "$ref": "#/definitions/constrains~1group-29"
         },
         {
           "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
@@ -9604,7 +9604,7 @@
     "constrains/group-1": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-29"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
           "$ref": "#/definitions/constrains~1daemonset.enabled:t+deployment+extraContainers+extraContainers:t+2more@2"
@@ -9614,7 +9614,7 @@
     "constrains/group-10": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-29"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
           "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+23more"
@@ -9624,7 +9624,7 @@
     "constrains/group-11": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-27"
+          "$ref": "#/definitions/constrains~1group-29"
         },
         {
           "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+23more"
@@ -9634,7 +9634,7 @@
     "constrains/group-12": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-27"
+          "$ref": "#/definitions/constrains~1group-29"
         },
         {
           "$ref": "#/definitions/constrains~1affinity:t+daemonset+daemonset.affinity+daemonset.affinity:helm-yaml-contained+39more"
@@ -9644,7 +9644,7 @@
     "constrains/group-13": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-29"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
           "$ref": "#/definitions/constrains~1affinity:t+daemonset+daemonset.affinity+daemonset.affinity:helm-yaml-contained+39more"
@@ -9654,7 +9654,7 @@
     "constrains/group-14": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1group-21"
         },
         {
           "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity:helm-yaml-contained+33more"
@@ -9664,7 +9664,7 @@
     "constrains/group-15": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-29"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
           "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+8more"
@@ -9677,7 +9677,7 @@
     "constrains/group-16": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-27"
+          "$ref": "#/definitions/constrains~1group-29"
         },
         {
           "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+8more"
@@ -9690,7 +9690,7 @@
     "constrains/group-17": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1group-21"
         },
         {
           "$ref": "#/definitions/constrains~1deployment+deployment.annotations+deployment.annotations:t+deployment.labels:t+8more"
@@ -9700,6 +9700,19 @@
     "constrains/group-18": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1fullnameOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride@4"
+        }
+      ]
+    },
+    "constrains/group-19": {
+      "allOf": [
+        {
           "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity:helm-yaml-contained+28more"
         },
         {
@@ -9707,23 +9720,10 @@
         }
       ]
     },
-    "constrains/group-19": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-25"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more@4"
-        }
-      ]
-    },
     "constrains/group-2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-29"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
           "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+19more"
@@ -9733,60 +9733,20 @@
     "constrains/group-20": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-27"
+          "$ref": "#/definitions/constrains~1group-21"
         },
         {
-          "$ref": "#/definitions/constrains~1group-22"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more@4"
         }
       ]
     },
     "constrains/group-21": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-29"
-        },
-        {
           "$ref": "#/definitions/constrains~1group-22"
-        }
-      ]
-    },
-    "constrains/group-22": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more@4"
-        },
-        {
-          "$ref": "#/definitions/constrains~1affinity:t+daemonset+daemonset.affinity+daemonset.affinity:helm-yaml-contained+34more"
-        }
-      ]
-    },
-    "constrains/group-23": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-29"
-        },
-        {
-          "$ref": "#/definitions/constrains~1affinity:t+daemonset+daemonset.affinity+daemonset.affinity:helm-yaml-contained+46more"
-        }
-      ]
-    },
-    "constrains/group-24": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-27"
-        },
-        {
-          "$ref": "#/definitions/constrains~1affinity:t+daemonset+daemonset.affinity+daemonset.affinity:helm-yaml-contained+46more"
-        }
-      ]
-    },
-    "constrains/group-25": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-26"
         },
         {
           "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
@@ -9802,7 +9762,7 @@
         }
       ]
     },
-    "constrains/group-26": {
+    "constrains/group-22": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1extraContainers:t@2"
@@ -9821,42 +9781,50 @@
         }
       ]
     },
+    "constrains/group-23": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-27"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-25"
+        }
+      ]
+    },
+    "constrains/group-24": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-29"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-25"
+        }
+      ]
+    },
+    "constrains/group-25": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more@4"
+        },
+        {
+          "$ref": "#/definitions/constrains~1affinity:t+daemonset+daemonset.affinity+daemonset.affinity:helm-yaml-contained+34more"
+        }
+      ]
+    },
+    "constrains/group-26": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-27"
+        },
+        {
+          "$ref": "#/definitions/constrains~1affinity:t+daemonset+daemonset.affinity+daemonset.affinity:helm-yaml-contained+46more"
+        }
+      ]
+    },
     "constrains/group-27": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1extraContainers:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1daemonset+extraVolumes:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1daemonset.extraEnvs:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1extraInitContainers:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1imagePullSecrets:t"
-        }
-      ]
-    },
-    "constrains/group-28": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride@4"
-        }
-      ]
-    },
-    "constrains/group-29": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1extraContainers:t@2"
@@ -9884,10 +9852,42 @@
         }
       ]
     },
+    "constrains/group-28": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-29"
+        },
+        {
+          "$ref": "#/definitions/constrains~1affinity:t+daemonset+daemonset.affinity+daemonset.affinity:helm-yaml-contained+46more"
+        }
+      ]
+    },
+    "constrains/group-29": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1extraContainers:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1daemonset.enabled:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1daemonset+extraVolumes:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1daemonset.extraEnvs:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1extraInitContainers:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1imagePullSecrets:t"
+        }
+      ]
+    },
     "constrains/group-3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-27"
+          "$ref": "#/definitions/constrains~1group-29"
         },
         {
           "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+19more"
@@ -9897,7 +9897,7 @@
     "constrains/group-4": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-29"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
           "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+31more"
@@ -9907,7 +9907,7 @@
     "constrains/group-5": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-27"
+          "$ref": "#/definitions/constrains~1group-29"
         },
         {
           "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+31more"
@@ -9917,7 +9917,7 @@
     "constrains/group-6": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1group-22"
         },
         {
           "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
@@ -9964,7 +9964,7 @@
     "constrains/group-8": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-27"
+          "$ref": "#/definitions/constrains~1group-29"
         },
         {
           "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+13more"
@@ -9977,7 +9977,7 @@
     "constrains/group-9": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-29"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
           "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+13more"
@@ -10264,7 +10264,7 @@
     "constrains/labels@10": {
       "properties": {
         "labels": {
-          "$ref": "#/definitions/constrains~1annotations~1anyOf~1array+object"
+          "$ref": "#/definitions/constrains~1annotations~1anyOf~1array+object@2"
         }
       },
       "required": [
@@ -10275,7 +10275,7 @@
     "constrains/labels@11": {
       "properties": {
         "labels": {
-          "$ref": "#/definitions/constrains~1annotations~1anyOf~1array+object@2"
+          "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity:helm-yaml-contained+35more~1object@2"
         }
       },
       "required": [
@@ -10286,7 +10286,7 @@
     "constrains/labels@12": {
       "properties": {
         "labels": {
-          "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity:helm-yaml-contained+35more~1object@2"
+          "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity:helm-yaml-contained+35more~1object@3"
         }
       },
       "required": [
@@ -10297,7 +10297,7 @@
     "constrains/labels@13": {
       "properties": {
         "labels": {
-          "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity:helm-yaml-contained+35more~1object@3"
+          "$ref": "#/definitions/constrains~1annotations~1object"
         }
       },
       "required": [
@@ -10355,7 +10355,7 @@
           "$ref": "#/definitions/constrains~1labels@16"
         },
         {
-          "$ref": "#/definitions/constrains~1labels@8"
+          "$ref": "#/definitions/constrains~1labels@7"
         }
       ]
     },
@@ -10384,7 +10384,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1labels@13"
+              "$ref": "#/definitions/constrains~1labels@12"
             },
             {
               "$ref": "#/definitions/constrains~1labels@5"
@@ -10401,7 +10401,7 @@
     "constrains/labels@6": {
       "properties": {
         "labels": {
-          "$ref": "#/definitions/constrains~1annotations~1object"
+          "$ref": "#/definitions/constrains~1annotations~1object@2"
         }
       },
       "required": [
@@ -10412,7 +10412,7 @@
     "constrains/labels@7": {
       "properties": {
         "labels": {
-          "$ref": "#/definitions/constrains~1annotations~1object@2"
+          "$ref": "#/definitions/constrains~1annotations~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
         }
       },
       "required": [
@@ -10423,7 +10423,7 @@
     "constrains/labels@8": {
       "properties": {
         "labels": {
-          "$ref": "#/definitions/constrains~1annotations~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
+          "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity:helm-yaml-contained+35more~1object"
         }
       },
       "required": [
@@ -10434,7 +10434,7 @@
     "constrains/labels@9": {
       "properties": {
         "labels": {
-          "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity:helm-yaml-contained+35more~1object"
+          "$ref": "#/definitions/constrains~1annotations~1anyOf~1array+object"
         }
       },
       "required": [
@@ -12954,12 +12954,12 @@
                 ]
               },
               {
-                "$ref": "#/definitions/values~1string@2"
+                "$ref": "#/definitions/values~1string"
               }
             ]
           },
           "propertyNames": {
-            "$ref": "#/definitions/values~1string@2"
+            "$ref": "#/definitions/values~1string"
           },
           "type": "object"
         },
@@ -12981,14 +12981,14 @@
                 ]
               },
               {
-                "$ref": "#/definitions/values~1string@2"
+                "$ref": "#/definitions/values~1string"
               }
             ]
           },
           "type": "array"
         },
         {
-          "$ref": "#/definitions/values~1string@2"
+          "$ref": "#/definitions/values~1string"
         }
       ]
     },
@@ -13054,7 +13054,7 @@
           "$ref": "#/definitions/values~1anyOf~1array+null,boolean,number+object+string"
         },
         "propertyNames": {
-          "$ref": "#/definitions/values~1string@2"
+          "$ref": "#/definitions/values~1string"
         },
         "type": "object"
       }
@@ -13064,39 +13064,6 @@
       "type": "null"
     },
     "values/object": {
-      "additionalProperties": {
-        "anyOf": [
-          {
-            "maxItems": 0,
-            "type": "array"
-          },
-          {
-            "type": "integer"
-          },
-          {
-            "$ref": "#/definitions/values~1string"
-          },
-          {
-            "type": "number"
-          },
-          {
-            "type": "null"
-          },
-          {
-            "type": "boolean"
-          },
-          {
-            "maxProperties": 0,
-            "type": "object"
-          }
-        ]
-      },
-      "propertyNames": {
-        "$ref": "#/definitions/values~1string"
-      },
-      "type": "object"
-    },
-    "values/object@2": {
       "additionalProperties": {
         "not": {
           "pattern": "[^A-Za-z0-9_.$/+: \t-]"
@@ -13115,30 +13082,16 @@
       },
       "type": "object"
     },
-    "values/object@3": {
+    "values/object@2": {
       "additionalProperties": {
         "type": "string"
       },
       "type": "object"
     },
     "values/string": {
-      "allOf": [
-        {
-          "not": {
-            "pattern": "[ \\t]#"
-          }
-        },
-        {
-          "not": {
-            "pattern": ":[ \\t]|:$"
-          }
-        },
-        {
-          "not": {
-            "pattern": "[\\r\\n]"
-          }
-        }
-      ],
+      "not": {
+        "pattern": "[^A-Za-z0-9_./+-]"
+      },
       "type": "string"
     },
     "values/string;name-must-be-unique": {
@@ -13202,12 +13155,6 @@
     },
     "values/string;pattern-t-null-null": {
       "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
-      "type": "string"
-    },
-    "values/string@2": {
-      "not": {
-        "pattern": "[^A-Za-z0-9_./+-]"
-      },
       "type": "string"
     },
     "when/daemonset.filebeatConfig/then/daemonset.filebeatConfig/else/any": {

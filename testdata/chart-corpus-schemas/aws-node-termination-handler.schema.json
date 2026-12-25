@@ -245,6 +245,37 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1rbac.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+customLabels:t+5more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "additionalProperties": {},
+            "properties": {
+              "name": {
+                "$ref": "#/definitions/values~1anyOf~1not~1:t+object+string;name-of-the-object+string;pattern-no-value+3more"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
           },
           {
@@ -496,6 +527,92 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+dnsConfig+dnsConfig!=null+46more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "image": {
+            "additionalProperties": {},
+            "properties": {
+              "pullPolicy": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+                  },
+                  {
+                    "description": "Image pull policy. One of Always, Never, IfNotPresent. Defaults to Always if :latest tag is specified, or IfNotPresent otherwise. Cannot be updated. More info: https://kubernetes.io/docs/concepts/containers/images#updating-images",
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
+                  },
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@6"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@7"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1interval:t~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@5"
+                      },
+                      {
+                        "not": {
+                          "pattern": "[\\r\\n]"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@2"
+                      }
+                    ],
+                    "description": "Image pull policy. One of Always, Never, IfNotPresent. Defaults to Always if :latest tag is specified, or IfNotPresent otherwise. Cannot be updated. More info: https://kubernetes.io/docs/concepts/containers/images#updating-images",
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-null-null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+dnsConfig+dnsConfig!=null+enablePrometheusServer+69more"
           },
           {
@@ -617,6 +734,37 @@
             "properties": {
               "interval": {
                 "$ref": "#/definitions/constrains~1sampleLimit:t~1anyOf~1not~1:t+not~1array"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+image+image.pullSecrets+17more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "additionalProperties": {},
+            "properties": {
+              "name": {
+                "$ref": "#/definitions/values~1anyOf~1not~1:t+null;serviceaccountname-is-the-name+object+string;pattern-no-value+6more"
               }
             }
           }
@@ -1039,32 +1187,6 @@
         "properties": {
           "podLabels": {
             "$ref": "#/definitions/values~1anyOf~1not~1:helm-yaml-contained+not~1:t+object,null;map-of-string-keys"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceMonitor": {
-            "$ref": "#/definitions/constrains~1namespace:t"
           }
         }
       }
@@ -1740,29 +1862,234 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1rbac.create:t@2"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+nameOverride+11more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+customLabels:t+5more"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+customLabels:t+5more"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
+                          },
+                          {
+                            "not": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1customLabels:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1enablePrometheusServer:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1rbac.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
+                          },
+                          {
+                            "not": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1customLabels:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1rbac.create:t"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
+                          },
+                          {
+                            "not": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1customLabels:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "properties": {
+                  "nameOverride": {
+                    "pattern": "^[\\x00-\\x7f]{0,63}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "nameOverride"
+                ]
+              },
+              {
+                "properties": {
+                  "nameOverride": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "nameOverride"
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
+                  },
+                  {
+                    "not": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1customLabels:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@4"
+              }
+            ]
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "fullnameOverride": {
-            "$ref": "#/definitions/values~1anyOf~1not~1:t+object+string;name-of-the-object+string;pattern-no-value+3more"
+          "nameOverride": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+              },
+              {
+                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
+              },
+              {
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
+              },
+              {
+                "$ref": "#/definitions/constrains~1interval:t~1string"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
+              }
+            ]
           }
         }
       }
@@ -2427,6 +2754,71 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@7"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@7"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "$ref": "#/definitions/values~1anyOf~1not~1:t+null;name-must-be-unique+object+string;name-must-be-unique+6more"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "else": {
           "else": {
             "allOf": [
@@ -2548,6 +2940,32 @@
             "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
           },
           {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceMonitor": {
+            "$ref": "#/definitions/constrains~1namespace:t"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
+          },
+          {
             "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
           },
           {
@@ -2560,64 +2978,6 @@
         "properties": {
           "serviceMonitor": {
             "$ref": "#/definitions/constrains~1sampleLimit:t@2"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@7"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "$ref": "#/definitions/constrains~1namespace:t~1anyOf~1not~1:t+object+string+string;pattern-no-value+string;pattern-r-n+2more"
           }
         }
       }
@@ -2692,29 +3052,6 @@
         "properties": {
           "podMonitor": {
             "$ref": "#/definitions/constrains~1sampleLimit:t@3"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+dnsConfig+dnsConfig!=null+enablePrometheusServer+69more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1webhookTemplateConfigMapKey:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "webhookTemplateConfigMapName": {
-            "$ref": "#/definitions/values~1anyOf~1not~1:t+null;name-of-the-referent+object+string;name-of-the-referent+6more"
           }
         }
       }
@@ -2872,664 +3209,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-              },
-              {
-                "anyOf": [
-                  false,
-                  {
-                    "properties": {
-                      "serviceMonitor": {
-                        "properties": {
-                          "sampleLimit": false
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "serviceMonitor": {
-                        "$ref": "#/definitions/constrains~1sampleLimit:t@4"
-                      }
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.sampleLimit@2"
-                      },
-                      {
-                        "not": {
-                          "properties": {
-                            "serviceMonitor": {
-                              "properties": {
-                                "sampleLimit": {
-                                  "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object@2"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "type": "null"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "type": "number"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "enum": [
-                                  true
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "enum": [
-                                  false
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@2"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@3"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+nameOverride+16more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+7more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1podMonitor.labels:helm-yaml-contained"
-                      },
-                      {
-                        "properties": {
-                          "podMonitor": {
-                            "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?"
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enablePrometheusServer:t+enableSqsTerminationDraining+podMonitor.create+1more"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
-                  },
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1customLabels:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1enablePrometheusServer:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1podMonitor.create:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "properties": {
-                          "serviceMonitor": {
-                            "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?"
-                          }
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceMonitor.labels:helm-yaml-contained"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enablePrometheusServer+enableSqsTerminationDraining+serviceMonitor.create+1more"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
-                  },
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1customLabels:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1enablePrometheusServer:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1serviceMonitor.create:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+7more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more"
-              },
-              {
-                "anyOf": [
-                  false,
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@3"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "type": "null"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "type": "number"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "podMonitor": {
-                        "properties": {
-                          "sampleLimit": false
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@2"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "podMonitor": {
-                        "$ref": "#/definitions/constrains~1sampleLimit:t@4"
-                      }
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1podMonitor+podMonitor.sampleLimit@2"
-                      },
-                      {
-                        "not": {
-                          "properties": {
-                            "podMonitor": {
-                              "properties": {
-                                "sampleLimit": {
-                                  "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object@2"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "enum": [
-                                  true
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podMonitor": {
-                          "properties": {
-                            "sampleLimit": {
-                              "not": {
-                                "enum": [
-                                  false
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "$ref": "#/definitions/constrains~1namespace:t~1anyOf~1not~1:t+object+string+string;pattern-no-value+string;pattern-r-n+2more"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1rbac.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@7"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@7"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "$ref": "#/definitions/values~1anyOf~1not~1:t+null;name-must-be-unique+object+string;name-must-be-unique+6more"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+image+image.pullSecrets+24more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "priorityClassName": {
-            "anyOf": [
-              {
-                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
-                "type": "null"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@6"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@7"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@5"
-                  },
-                  {
-                    "not": {
-                      "pattern": "[\\r\\n]"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@2"
-                  }
-                ],
-                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
-                "type": "string"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-63"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+nameOverride+13more"
@@ -3639,6 +3318,32 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "podMonitor": {
+            "$ref": "#/definitions/constrains~1namespace:t"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+nameOverride+13more"
           },
           {
@@ -3659,29 +3364,111 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1rbac.create:t@2"
+            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+image+image.pullSecrets+24more"
           },
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+customLabels:t+5more"
+            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "serviceAccount": {
-            "additionalProperties": {},
-            "properties": {
-              "name": {
-                "$ref": "#/definitions/values~1anyOf~1not~1:t+object+string;name-of-the-object+string;pattern-no-value+3more"
+          "priorityClassName": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+              },
+              {
+                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
+              },
+              {
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
+              },
+              {
+                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@6"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@7"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@4"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@2"
+                  }
+                ],
+                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
               }
-            }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1rbac.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+customLabels:t+5more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "$ref": "#/definitions/values~1anyOf~1not~1:t+object+string;name-of-the-object+string;pattern-no-value+3more"
           }
         }
       }
@@ -3907,10 +3694,10 @@
                             }
                           },
                           {
-                            "$ref": "#/definitions/constrains~1group-62"
+                            "$ref": "#/definitions/constrains~1group-60"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1group-61"
+                            "$ref": "#/definitions/constrains~1group-59"
                           },
                           {
                             "$ref": "#/definitions/constrains~1podMonitor.namespace@7"
@@ -3920,10 +3707,10 @@
                       {
                         "anyOf": [
                           {
-                            "$ref": "#/definitions/constrains~1group-62"
+                            "$ref": "#/definitions/constrains~1group-60"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1group-61"
+                            "$ref": "#/definitions/constrains~1group-59"
                           },
                           {
                             "$ref": "#/definitions/constrains~1podMonitor.namespace@12"
@@ -8768,13 +8555,71 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1rbac.create:t@2"
+            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+dnsConfig+dnsConfig!=null+enablePrometheusServer+69more"
           },
           {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+customLabels:t+5more"
+            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
           },
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t"
+            "$ref": "#/definitions/constrains~1webhookTemplateConfigMapKey:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "webhookTemplateConfigMapName": {
+            "$ref": "#/definitions/values~1anyOf~1not~1:t+null;name-of-the-referent+object+string;name-of-the-referent+6more"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@7"
+              }
+            ]
           }
         ]
       },
@@ -8782,61 +8627,7 @@
         "additionalProperties": {},
         "properties": {
           "fullnameOverride": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespace:t~1object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@6"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@7"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@5"
-                  },
-                  {
-                    "not": {
-                      "pattern": "[\\r\\n]"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@2"
-                  }
-                ],
-                "description": "Name is the name of resource being referenced",
-                "type": "string"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1namespace:t~1anyOf~1not~1:t+object+string+string;pattern-no-value+string;pattern-r-n+2more"
           }
         }
       }
@@ -8871,32 +8662,6 @@
                 "$ref": "#/definitions/values~1anyOf~1allOf~1anyOf~1not~1:helm-yaml-contained+object+anyOf~1not~1:helm-yaml-contained+object,null+1more"
               }
             }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "podMonitor": {
-            "$ref": "#/definitions/constrains~1namespace:t"
           }
         }
       }
@@ -8949,305 +8714,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+dnsConfig+dnsConfig!=null+46more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "image": {
-            "additionalProperties": {},
-            "properties": {
-              "pullPolicy": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-                  },
-                  {
-                    "description": "Image pull policy. One of Always, Never, IfNotPresent. Defaults to Always if :latest tag is specified, or IfNotPresent otherwise. Cannot be updated. More info: https://kubernetes.io/docs/concepts/containers/images#updating-images",
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespace:t~1object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@7"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1interval:t~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@5"
-                      },
-                      {
-                        "not": {
-                          "pattern": "[\\r\\n]"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@2"
-                      }
-                    ],
-                    "description": "Image pull policy. One of Always, Never, IfNotPresent. Defaults to Always if :latest tag is specified, or IfNotPresent otherwise. Cannot be updated. More info: https://kubernetes.io/docs/concepts/containers/images#updating-images",
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-null-null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+nameOverride+11more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+customLabels:t+5more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
-                          },
-                          {
-                            "not": {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1customLabels:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1enablePrometheusServer:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t"
-                                }
-                              ]
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1rbac.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
-                          },
-                          {
-                            "not": {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1customLabels:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1rbac.create:t"
-                                }
-                              ]
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
-                          },
-                          {
-                            "not": {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1customLabels:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t"
-                                }
-                              ]
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "properties": {
-                  "nameOverride": {
-                    "pattern": "^[\\x00-\\x7f]{0,63}$",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "nameOverride"
-                ]
-              },
-              {
-                "properties": {
-                  "nameOverride": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "nameOverride"
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
-                  },
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1customLabels:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@4"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-63"
-              },
-              {
-                "$ref": "#/definitions/constrains~1interval:t~1string"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
           },
           {
@@ -9292,37 +8758,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+image+image.pullSecrets+17more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccount": {
-            "additionalProperties": {},
-            "properties": {
-              "name": {
-                "$ref": "#/definitions/values~1anyOf~1not~1:t+null;serviceaccountname-is-the-name+object+string;pattern-no-value+6more"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+dnsConfig+dnsConfig!=null+fullnameOverride+image+47more"
           },
           {
@@ -9335,6 +8770,83 @@
         "properties": {
           "webhookURLSecretName": {
             "$ref": "#/definitions/values~1anyOf~1not~1:t+null;name-of-the-referent+object+string;name-of-the-referent+6more"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1rbac.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+customLabels:t+5more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
+              },
+              {
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
+              },
+              {
+                "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@6"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@7"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@4"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern@2"
+                  }
+                ],
+                "description": "Name is the name of resource being referenced",
+                "type": "string"
+              }
+            ]
           }
         }
       }
@@ -9528,6 +9040,536 @@
             }
           }
         ]
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+              },
+              {
+                "anyOf": [
+                  false,
+                  {
+                    "properties": {
+                      "serviceMonitor": {
+                        "properties": {
+                          "sampleLimit": false
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "serviceMonitor": {
+                        "$ref": "#/definitions/constrains~1sampleLimit:t@4"
+                      }
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.sampleLimit@2"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "serviceMonitor": {
+                              "properties": {
+                                "sampleLimit": {
+                                  "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object@2"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "type": "null"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "enum": [
+                                  false
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@2"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@3"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+fullnameOverride+nameOverride+16more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+7more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1podMonitor.labels:helm-yaml-contained"
+                      },
+                      {
+                        "properties": {
+                          "podMonitor": {
+                            "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enablePrometheusServer:t+enableSqsTerminationDraining+podMonitor.create+1more"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
+                  },
+                  {
+                    "not": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1customLabels:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1enablePrometheusServer:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1podMonitor.create:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "properties": {
+                          "serviceMonitor": {
+                            "$ref": "#/definitions/constrains~1labels.'app.kubernetes.io~1name'?"
+                          }
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1serviceMonitor.labels:helm-yaml-contained"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enablePrometheusServer+enableSqsTerminationDraining+serviceMonitor.create+1more"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels.'app.kubernetes.io~1name'?+customLabels:helm-yaml-contained"
+                  },
+                  {
+                    "not": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1customLabels:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1enablePrometheusServer:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1serviceMonitor.create:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceMonitor.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+7more@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1enablePrometheusServer:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1podMonitor.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more"
+              },
+              {
+                "anyOf": [
+                  false,
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@3"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "type": "null"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "podMonitor": {
+                        "properties": {
+                          "sampleLimit": false
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1string;pattern-x20@2"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "podMonitor": {
+                        "$ref": "#/definitions/constrains~1sampleLimit:t@4"
+                      }
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1podMonitor+podMonitor.sampleLimit@2"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "podMonitor": {
+                              "properties": {
+                                "sampleLimit": {
+                                  "$ref": "#/definitions/constrains~1customLabels+customLabels!=null+customLabels:helm-yaml-contained+17more~1not~1object@2"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podMonitor": {
+                          "properties": {
+                            "sampleLimit": {
+                              "not": {
+                                "enum": [
+                                  false
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1enableSqsTerminationDraining:t@2"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "$ref": "#/definitions/constrains~1namespace:t~1anyOf~1not~1:t+object+string+string;pattern-no-value+string;pattern-r-n+2more"
+          }
+        }
       }
     }
   ],
@@ -12662,38 +12704,56 @@
             {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@6"
-                },
-                {
                   "$ref": "#/definitions/constrains~1serviceAccount.name"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1group-60"
                 },
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@15"
                 },
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@11"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@10"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name!=true"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name!=false"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@6"
                 }
               ]
             },
             {
               "anyOf": [
                 {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@16"
+                },
+                {
                   "$ref": "#/definitions/constrains~1serviceAccount.name"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1group-60"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@12"
                 },
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@15"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@16"
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@12"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@10"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name!=true"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name!=false"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name:t"
                 }
               ]
             }
@@ -12896,6 +12956,15 @@
     "constrains/group-0": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1serviceAccount.name@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount.name@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount.name@5"
+        },
+        {
           "$ref": "#/definitions/constrains~1serviceAccount.name@6"
         },
         {
@@ -12915,7 +12984,7 @@
           "$ref": "#/definitions/constrains~1group-2"
         },
         {
-          "$ref": "#/definitions/constrains~1group-46"
+          "$ref": "#/definitions/constrains~1group-45"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@34"
@@ -12925,27 +12994,14 @@
     "constrains/group-10": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@11"
+          "$ref": "#/definitions/constrains~1image.repository@24"
         },
         {
-          "$ref": "#/definitions/constrains~1image.repository@12"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image.repository@20"
+          "$ref": "#/definitions/constrains~1group-11"
         }
       ]
     },
     "constrains/group-11": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1image.repository@24"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-12"
-        }
-      ]
-    },
-    "constrains/group-12": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository@21"
@@ -12957,11 +13013,11 @@
           "$ref": "#/definitions/constrains~1image.repository!=null"
         },
         {
-          "$ref": "#/definitions/constrains~1group-13"
+          "$ref": "#/definitions/constrains~1group-12"
         }
       ]
     },
-    "constrains/group-13": {
+    "constrains/group-12": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository@22"
@@ -12971,33 +13027,33 @@
         }
       ]
     },
+    "constrains/group-13": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-47"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-19"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-46"
+        }
+      ]
+    },
     "constrains/group-14": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-48"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-20"
-        },
-        {
           "$ref": "#/definitions/constrains~1group-47"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-19"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-15"
         }
       ]
     },
     "constrains/group-15": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-48"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-20"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-16"
-        }
-      ]
-    },
-    "constrains/group-16": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository@34"
@@ -13010,17 +13066,17 @@
         }
       ]
     },
-    "constrains/group-17": {
+    "constrains/group-16": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-28"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@33"
         }
       ]
     },
-    "constrains/group-18": {
+    "constrains/group-17": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.tag@12"
@@ -13030,13 +13086,23 @@
         }
       ]
     },
+    "constrains/group-18": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-47"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-19"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-44"
+        }
+      ]
+    },
     "constrains/group-19": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-48"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-20"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
           "$ref": "#/definitions/constrains~1group-45"
@@ -13052,34 +13118,24 @@
           "$ref": "#/definitions/constrains~1image.repository!=false@2"
         },
         {
-          "$ref": "#/definitions/constrains~1group-49"
+          "$ref": "#/definitions/constrains~1group-48"
         }
       ]
     },
     "constrains/group-20": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-28"
+          "$ref": "#/definitions/constrains~1group-30"
         },
         {
-          "$ref": "#/definitions/constrains~1group-46"
+          "$ref": "#/definitions/constrains~1group-26"
         }
       ]
     },
     "constrains/group-21": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-31"
-        },
-        {
           "$ref": "#/definitions/constrains~1group-27"
-        }
-      ]
-    },
-    "constrains/group-22": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-28"
         },
         {
           "$ref": "#/definitions/constrains~1image.tag@11"
@@ -13089,57 +13145,57 @@
         }
       ]
     },
-    "constrains/group-23": {
+    "constrains/group-22": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-28"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
           "$ref": "#/definitions/constrains~1image.tag@8"
         }
       ]
     },
+    "constrains/group-23": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-31"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-26"
+        }
+      ]
+    },
     "constrains/group-24": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-32"
+          "$ref": "#/definitions/constrains~1group-25"
         },
         {
-          "$ref": "#/definitions/constrains~1group-27"
+          "$ref": "#/definitions/constrains~1group-54"
         }
       ]
     },
     "constrains/group-25": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-55"
-        }
-      ]
-    },
-    "constrains/group-26": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-28"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@26"
         }
       ]
     },
-    "constrains/group-27": {
+    "constrains/group-26": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-28"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
-          "$ref": "#/definitions/constrains~1group-55"
+          "$ref": "#/definitions/constrains~1group-54"
         }
       ]
     },
-    "constrains/group-28": {
+    "constrains/group-27": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.tag:t"
@@ -13149,20 +13205,33 @@
         }
       ]
     },
+    "constrains/group-28": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-42"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-33"
+        }
+      ]
+    },
     "constrains/group-29": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-43"
+          "$ref": "#/definitions/constrains~1group-42"
         },
         {
-          "$ref": "#/definitions/constrains~1group-34"
+          "$ref": "#/definitions/constrains~1image.repository@15"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image+image.repository@5"
         }
       ]
     },
     "constrains/group-3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-59"
+          "$ref": "#/definitions/constrains~1group-58"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository!=true@2"
@@ -13178,20 +13247,7 @@
     "constrains/group-30": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-43"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image.repository@15"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image+image.repository@5"
-        }
-      ]
-    },
-    "constrains/group-31": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-59"
+          "$ref": "#/definitions/constrains~1group-58"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@32"
@@ -13201,7 +13257,7 @@
         }
       ]
     },
-    "constrains/group-32": {
+    "constrains/group-31": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository+image.repository!=null"
@@ -13220,37 +13276,37 @@
         }
       ]
     },
-    "constrains/group-33": {
+    "constrains/group-32": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository@27"
         },
         {
-          "$ref": "#/definitions/constrains~1group-34"
+          "$ref": "#/definitions/constrains~1group-33"
+        }
+      ]
+    },
+    "constrains/group-33": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1image+image.repository@4"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image.repository@15"
         }
       ]
     },
     "constrains/group-34": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image+image.repository@4"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image.repository@15"
-        }
-      ]
-    },
-    "constrains/group-35": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-36"
+          "$ref": "#/definitions/constrains~1group-35"
         },
         {
           "$ref": "#/definitions/constrains~1image+image.repository@5"
         }
       ]
     },
-    "constrains/group-36": {
+    "constrains/group-35": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository@27"
@@ -13260,17 +13316,17 @@
         }
       ]
     },
-    "constrains/group-37": {
+    "constrains/group-36": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-41"
+          "$ref": "#/definitions/constrains~1group-40"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@8"
         }
       ]
     },
-    "constrains/group-38": {
+    "constrains/group-37": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository@27"
@@ -13280,16 +13336,26 @@
         }
       ]
     },
-    "constrains/group-39": {
+    "constrains/group-38": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-48"
+          "$ref": "#/definitions/constrains~1group-47"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-45"
         },
         {
           "$ref": "#/definitions/constrains~1group-46"
+        }
+      ]
+    },
+    "constrains/group-39": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-40"
         },
         {
-          "$ref": "#/definitions/constrains~1group-47"
+          "$ref": "#/definitions/constrains~1image.repository@7"
         }
       ]
     },
@@ -13309,16 +13375,6 @@
     "constrains/group-40": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-41"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image.repository@7"
-        }
-      ]
-    },
-    "constrains/group-41": {
-      "allOf": [
-        {
           "$ref": "#/definitions/constrains~1image.tag@12"
         },
         {
@@ -13326,17 +13382,17 @@
         }
       ]
     },
-    "constrains/group-42": {
+    "constrains/group-41": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-43"
+          "$ref": "#/definitions/constrains~1group-42"
         },
         {
           "$ref": "#/definitions/constrains~1image+image.repository@4"
         }
       ]
     },
-    "constrains/group-43": {
+    "constrains/group-42": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.tag@12"
@@ -13349,23 +13405,23 @@
         }
       ]
     },
-    "constrains/group-44": {
+    "constrains/group-43": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-48"
+          "$ref": "#/definitions/constrains~1group-47"
         },
         {
           "$ref": "#/definitions/constrains~1image+image.tag@2"
         },
         {
-          "$ref": "#/definitions/constrains~1group-46"
+          "$ref": "#/definitions/constrains~1group-45"
         },
         {
-          "$ref": "#/definitions/constrains~1group-45"
+          "$ref": "#/definitions/constrains~1group-44"
         }
       ]
     },
-    "constrains/group-45": {
+    "constrains/group-44": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository@34"
@@ -13378,7 +13434,7 @@
         }
       ]
     },
-    "constrains/group-46": {
+    "constrains/group-45": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository@33"
@@ -13388,7 +13444,7 @@
         }
       ]
     },
-    "constrains/group-47": {
+    "constrains/group-46": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository@34"
@@ -13398,17 +13454,17 @@
         }
       ]
     },
-    "constrains/group-48": {
+    "constrains/group-47": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-59"
+          "$ref": "#/definitions/constrains~1group-58"
         },
         {
-          "$ref": "#/definitions/constrains~1group-49"
+          "$ref": "#/definitions/constrains~1group-48"
         }
       ]
     },
-    "constrains/group-49": {
+    "constrains/group-48": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository!=true@2"
@@ -13421,6 +13477,16 @@
         },
         {
           "$ref": "#/definitions/constrains~1image+image.repository@6"
+        }
+      ]
+    },
+    "constrains/group-49": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-51"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image.repository@7"
         }
       ]
     },
@@ -13437,10 +13503,10 @@
     "constrains/group-50": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-52"
+          "$ref": "#/definitions/constrains~1group-51"
         },
         {
-          "$ref": "#/definitions/constrains~1image.repository@7"
+          "$ref": "#/definitions/constrains~1image.repository@8"
         }
       ]
     },
@@ -13450,21 +13516,11 @@
           "$ref": "#/definitions/constrains~1group-52"
         },
         {
-          "$ref": "#/definitions/constrains~1image.repository@8"
-        }
-      ]
-    },
-    "constrains/group-52": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-53"
-        },
-        {
           "$ref": "#/definitions/constrains~1image.tag@13"
         }
       ]
     },
-    "constrains/group-53": {
+    "constrains/group-52": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.tag@12"
@@ -13474,17 +13530,17 @@
         }
       ]
     },
-    "constrains/group-54": {
+    "constrains/group-53": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image+image.tag@2"
         },
         {
-          "$ref": "#/definitions/constrains~1group-55"
+          "$ref": "#/definitions/constrains~1group-54"
         }
       ]
     },
-    "constrains/group-55": {
+    "constrains/group-54": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.tag@11"
@@ -13494,7 +13550,7 @@
         }
       ]
     },
-    "constrains/group-56": {
+    "constrains/group-55": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository@24"
@@ -13504,7 +13560,7 @@
         }
       ]
     },
-    "constrains/group-57": {
+    "constrains/group-56": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository@24"
@@ -13514,17 +13570,17 @@
         }
       ]
     },
-    "constrains/group-58": {
+    "constrains/group-57": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-59"
+          "$ref": "#/definitions/constrains~1group-58"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository!=true@2"
         }
       ]
     },
-    "constrains/group-59": {
+    "constrains/group-58": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1image.repository+image.repository!=null"
@@ -13540,40 +13596,8 @@
         }
       ]
     },
-    "constrains/group-6": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-59"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image.repository!=true@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image+image.repository@6"
-        }
-      ]
-    },
-    "constrains/group-60": {
+    "constrains/group-59": {
       "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name!=false"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name!=true"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name@10"
-        }
-      ]
-    },
-    "constrains/group-61": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1podMonitor.namespace@3"
-        },
         {
           "$ref": "#/definitions/constrains~1podMonitor.namespace@4"
         },
@@ -13588,7 +13612,20 @@
         }
       ]
     },
-    "constrains/group-62": {
+    "constrains/group-6": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-58"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image.repository!=true@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image+image.repository@6"
+        }
+      ]
+    },
+    "constrains/group-60": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1podMonitor.namespace"
@@ -13601,47 +13638,22 @@
         },
         {
           "$ref": "#/definitions/constrains~1podMonitor.namespace@2"
-        }
-      ]
-    },
-    "constrains/group-63": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
         },
         {
-          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
-        },
-        {
-          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
-        },
-        {
-          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-        },
-        {
-          "$ref": "#/definitions/values~1string;pattern-t-null-null"
-        },
-        {
-          "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespace:t~1object"
+          "$ref": "#/definitions/constrains~1podMonitor.namespace@3"
         }
       ]
     },
     "constrains/group-7": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-48"
+          "$ref": "#/definitions/constrains~1group-47"
         },
         {
           "$ref": "#/definitions/constrains~1group-8"
         },
         {
-          "$ref": "#/definitions/constrains~1group-47"
+          "$ref": "#/definitions/constrains~1group-46"
         }
       ]
     },
@@ -13651,7 +13663,7 @@
           "$ref": "#/definitions/constrains~1image.tag:t"
         },
         {
-          "$ref": "#/definitions/constrains~1group-46"
+          "$ref": "#/definitions/constrains~1group-45"
         }
       ]
     },
@@ -13673,7 +13685,7 @@
           "$ref": "#/definitions/constrains~1image.repository!=null"
         },
         {
-          "$ref": "#/definitions/constrains~1group-13"
+          "$ref": "#/definitions/constrains~1group-12"
         }
       ]
     },
@@ -14996,23 +15008,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-58"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.tag@8"
-            },
-            {
               "$ref": "#/definitions/constrains~1group-57"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-58"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.repository@26"
             },
             {
               "$ref": "#/definitions/constrains~1image.tag@8"
@@ -15025,29 +15021,26 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-58"
+              "$ref": "#/definitions/constrains~1group-57"
             },
             {
-              "$ref": "#/definitions/constrains~1group-54"
+              "$ref": "#/definitions/constrains~1image.repository@26"
             },
             {
-              "$ref": "#/definitions/constrains~1group-51"
+              "$ref": "#/definitions/constrains~1image.tag@8"
+            },
+            {
+              "$ref": "#/definitions/constrains~1group-55"
             }
           ]
         },
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-58"
+              "$ref": "#/definitions/constrains~1group-57"
             },
             {
-              "$ref": "#/definitions/constrains~1image+image.tag@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.repository@26"
-            },
-            {
-              "$ref": "#/definitions/constrains~1group-55"
+              "$ref": "#/definitions/constrains~1group-53"
             },
             {
               "$ref": "#/definitions/constrains~1group-50"
@@ -15057,13 +15050,32 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-48"
+              "$ref": "#/definitions/constrains~1group-57"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image+image.tag@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image.repository@26"
+            },
+            {
+              "$ref": "#/definitions/constrains~1group-54"
+            },
+            {
+              "$ref": "#/definitions/constrains~1group-49"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-47"
             },
             {
               "$ref": "#/definitions/constrains~1image.repository@33"
             },
             {
-              "$ref": "#/definitions/constrains~1group-47"
+              "$ref": "#/definitions/constrains~1group-46"
             },
             {
               "$ref": "#/definitions/constrains~1image.repository@8"
@@ -15073,10 +15085,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-44"
+              "$ref": "#/definitions/constrains~1group-43"
             },
             {
-              "$ref": "#/definitions/constrains~1group-42"
+              "$ref": "#/definitions/constrains~1group-41"
             },
             {
               "$ref": "#/definitions/constrains~1image.repository@16"
@@ -15086,22 +15098,22 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-44"
+              "$ref": "#/definitions/constrains~1group-43"
             },
             {
-              "$ref": "#/definitions/constrains~1group-40"
+              "$ref": "#/definitions/constrains~1group-39"
             }
           ]
         },
         {
           "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-39"
-            },
             {
               "$ref": "#/definitions/constrains~1group-38"
             },
             {
+              "$ref": "#/definitions/constrains~1group-37"
+            },
+            {
               "$ref": "#/definitions/constrains~1image.repository@16"
             }
           ]
@@ -15109,7 +15121,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-39"
+              "$ref": "#/definitions/constrains~1group-38"
             },
             {
               "$ref": "#/definitions/constrains~1image.repository@7"
@@ -15119,7 +15131,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-48"
+              "$ref": "#/definitions/constrains~1group-47"
             },
             {
               "$ref": "#/definitions/constrains~1image+image.tag@2"
@@ -15128,30 +15140,30 @@
               "$ref": "#/definitions/constrains~1image.repository@33"
             },
             {
-              "$ref": "#/definitions/constrains~1group-45"
+              "$ref": "#/definitions/constrains~1group-44"
             },
             {
-              "$ref": "#/definitions/constrains~1group-37"
+              "$ref": "#/definitions/constrains~1group-36"
             }
           ]
         },
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-39"
+              "$ref": "#/definitions/constrains~1group-38"
             },
             {
-              "$ref": "#/definitions/constrains~1group-35"
+              "$ref": "#/definitions/constrains~1group-34"
             }
           ]
         },
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-39"
+              "$ref": "#/definitions/constrains~1group-38"
             },
             {
-              "$ref": "#/definitions/constrains~1group-33"
+              "$ref": "#/definitions/constrains~1group-32"
             },
             {
               "$ref": "#/definitions/constrains~1image.repository@28"
@@ -15186,13 +15198,13 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-32"
+              "$ref": "#/definitions/constrains~1group-31"
             },
             {
-              "$ref": "#/definitions/constrains~1group-54"
+              "$ref": "#/definitions/constrains~1group-53"
             },
             {
-              "$ref": "#/definitions/constrains~1group-41"
+              "$ref": "#/definitions/constrains~1group-40"
             },
             {
               "$ref": "#/definitions/constrains~1image.repository!=false"
@@ -15202,7 +15214,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-31"
+              "$ref": "#/definitions/constrains~1group-30"
             },
             {
               "$ref": "#/definitions/constrains~1image.tag@8"
@@ -15215,13 +15227,13 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-31"
+              "$ref": "#/definitions/constrains~1group-30"
             },
             {
-              "$ref": "#/definitions/constrains~1group-54"
+              "$ref": "#/definitions/constrains~1group-53"
             },
             {
-              "$ref": "#/definitions/constrains~1group-41"
+              "$ref": "#/definitions/constrains~1group-40"
             },
             {
               "$ref": "#/definitions/constrains~1image.repository!=true"
@@ -15231,20 +15243,20 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-44"
+              "$ref": "#/definitions/constrains~1group-43"
             },
             {
-              "$ref": "#/definitions/constrains~1group-30"
+              "$ref": "#/definitions/constrains~1group-29"
             }
           ]
         },
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-44"
+              "$ref": "#/definitions/constrains~1group-43"
             },
             {
-              "$ref": "#/definitions/constrains~1group-29"
+              "$ref": "#/definitions/constrains~1group-28"
             },
             {
               "$ref": "#/definitions/constrains~1image.repository@28"
@@ -15725,13 +15737,13 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-58"
+                      "$ref": "#/definitions/constrains~1group-57"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-27"
+                      "$ref": "#/definitions/constrains~1group-26"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-53"
+                      "$ref": "#/definitions/constrains~1group-52"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@8"
@@ -15741,13 +15753,13 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-58"
+                      "$ref": "#/definitions/constrains~1group-57"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-25"
+                      "$ref": "#/definitions/constrains~1group-24"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-53"
+                      "$ref": "#/definitions/constrains~1group-52"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@7"
@@ -15757,7 +15769,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-24"
+                      "$ref": "#/definitions/constrains~1group-23"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tag@12"
@@ -15770,10 +15782,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-31"
+                      "$ref": "#/definitions/constrains~1group-30"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-23"
+                      "$ref": "#/definitions/constrains~1group-22"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tag@5"
@@ -15786,10 +15798,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-31"
+                      "$ref": "#/definitions/constrains~1group-30"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-22"
+                      "$ref": "#/definitions/constrains~1group-21"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tag@7"
@@ -15802,7 +15814,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-21"
+                      "$ref": "#/definitions/constrains~1group-20"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tag@12"
@@ -15815,29 +15827,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-58"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1group-23"
-                    },
-                    {
                       "$ref": "#/definitions/constrains~1group-57"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.tag@5"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1group-58"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1group-26"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.tag@8"
+                      "$ref": "#/definitions/constrains~1group-22"
                     },
                     {
                       "$ref": "#/definitions/constrains~1group-56"
@@ -15850,13 +15843,32 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-58"
+                      "$ref": "#/definitions/constrains~1group-57"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-22"
+                      "$ref": "#/definitions/constrains~1group-25"
                     },
+                    {
+                      "$ref": "#/definitions/constrains~1image.tag@8"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1group-55"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.tag@5"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
                     {
                       "$ref": "#/definitions/constrains~1group-57"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1group-21"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1group-56"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tag@7"
@@ -15866,10 +15878,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-58"
+                      "$ref": "#/definitions/constrains~1group-57"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-26"
+                      "$ref": "#/definitions/constrains~1group-25"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tag@11"
@@ -15878,7 +15890,7 @@
                       "$ref": "#/definitions/constrains~1image.tag@8"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-56"
+                      "$ref": "#/definitions/constrains~1group-55"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tag@7"
@@ -15888,10 +15900,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-32"
+                      "$ref": "#/definitions/constrains~1group-31"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-22"
+                      "$ref": "#/definitions/constrains~1group-21"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tag@7"
@@ -15904,10 +15916,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-32"
+                      "$ref": "#/definitions/constrains~1group-31"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-23"
+                      "$ref": "#/definitions/constrains~1group-22"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tag@5"
@@ -15920,10 +15932,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-19"
+                      "$ref": "#/definitions/constrains~1group-18"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-18"
+                      "$ref": "#/definitions/constrains~1group-17"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@15"
@@ -15936,10 +15948,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-19"
+                      "$ref": "#/definitions/constrains~1group-18"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-18"
+                      "$ref": "#/definitions/constrains~1group-17"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image+image.repository@4"
@@ -15952,160 +15964,61 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-19"
-                    },
-                    {
                       "$ref": "#/definitions/constrains~1group-18"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-34"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.repository@28"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1group-48"
-                    },
-                    {
                       "$ref": "#/definitions/constrains~1group-17"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1group-45"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.tag@12"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.repository@8"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1group-19"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.tag@12"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.repository@7"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1group-15"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1group-36"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image+image.repository@5"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.tag@7"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1group-15"
                     },
                     {
                       "$ref": "#/definitions/constrains~1group-33"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.tag@7"
-                    },
-                    {
                       "$ref": "#/definitions/constrains~1image.repository@28"
                     }
                   ]
                 },
                 {
                   "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1group-14"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.repository@7"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.tag@5"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1group-48"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1group-17"
-                    },
                     {
                       "$ref": "#/definitions/constrains~1group-47"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.repository@8"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.tag@5"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1group-14"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1group-33"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.tag@5"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.repository@28"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1group-14"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1group-38"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.tag@5"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1image.repository@16"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1group-48"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1group-17"
                     },
                     {
                       "$ref": "#/definitions/constrains~1group-16"
                     },
                     {
+                      "$ref": "#/definitions/constrains~1group-44"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.tag@12"
+                    },
+                    {
                       "$ref": "#/definitions/constrains~1image.repository@8"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1group-18"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.tag@12"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.repository@7"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1group-14"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1group-35"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image+image.repository@5"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tag@7"
@@ -16118,7 +16031,106 @@
                       "$ref": "#/definitions/constrains~1group-14"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-36"
+                      "$ref": "#/definitions/constrains~1group-32"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.tag@7"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.repository@28"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1group-13"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.repository@7"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.tag@5"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1group-47"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1group-16"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1group-46"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.repository@8"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.tag@5"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1group-13"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1group-32"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.tag@5"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.repository@28"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1group-13"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1group-37"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.tag@5"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.repository@16"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1group-47"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1group-16"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1group-15"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.repository@8"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1image.tag@7"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1group-13"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1group-35"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image+image.repository@5"
@@ -16131,10 +16143,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-15"
+                      "$ref": "#/definitions/constrains~1group-14"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-38"
+                      "$ref": "#/definitions/constrains~1group-37"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.tag@7"
@@ -16147,7 +16159,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1group-15"
+                      "$ref": "#/definitions/constrains~1group-14"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@7"
@@ -16355,7 +16367,7 @@
                   "$ref": "#/definitions/constrains~1image.repository!=null"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1group-13"
+                  "$ref": "#/definitions/constrains~1group-12"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image.repository@6"
@@ -16533,7 +16545,7 @@
                   "$ref": "#/definitions/constrains~1image.repository@34"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1group-12"
+                  "$ref": "#/definitions/constrains~1group-11"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image.repository@6"
@@ -16546,7 +16558,7 @@
             {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1group-11"
+                  "$ref": "#/definitions/constrains~1group-10"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image.repository@5"
@@ -16561,7 +16573,13 @@
                   "$ref": "#/definitions/constrains~1image.repository@4"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1group-10"
+                  "$ref": "#/definitions/constrains~1image.repository@11"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1image.repository@12"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1image.repository@20"
                 }
               ]
             },
@@ -16580,7 +16598,13 @@
                   "$ref": "#/definitions/constrains~1image.repository@4"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1group-10"
+                  "$ref": "#/definitions/constrains~1image.repository@11"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1image.repository@12"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1image.repository@20"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image.repository@14"
@@ -17010,7 +17034,7 @@
             {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1group-11"
+                  "$ref": "#/definitions/constrains~1group-10"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image.repository@10"
@@ -17064,7 +17088,7 @@
                   "$ref": "#/definitions/constrains~1image.repository"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1group-11"
+                  "$ref": "#/definitions/constrains~1group-10"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image.repository@10"
@@ -18002,49 +18026,49 @@
                               "$ref": "#/definitions/constrains~1group-7"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-35"
+                              "$ref": "#/definitions/constrains~1group-34"
                             }
                           ]
                         },
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-48"
+                              "$ref": "#/definitions/constrains~1group-47"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-17"
+                              "$ref": "#/definitions/constrains~1group-16"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-55"
+                              "$ref": "#/definitions/constrains~1group-54"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-37"
+                              "$ref": "#/definitions/constrains~1group-36"
                             }
                           ]
                         },
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-48"
+                              "$ref": "#/definitions/constrains~1group-47"
                             },
-                            {
-                              "$ref": "#/definitions/constrains~1group-20"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1group-55"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1group-40"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
                             {
                               "$ref": "#/definitions/constrains~1group-19"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-42"
+                              "$ref": "#/definitions/constrains~1group-54"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1group-39"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1group-18"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1group-41"
                             },
                             {
                               "$ref": "#/definitions/constrains~1image.repository@16"
@@ -18054,10 +18078,10 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-19"
+                              "$ref": "#/definitions/constrains~1group-18"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-29"
+                              "$ref": "#/definitions/constrains~1group-28"
                             },
                             {
                               "$ref": "#/definitions/constrains~1image.repository@28"
@@ -18067,10 +18091,10 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-19"
+                              "$ref": "#/definitions/constrains~1group-18"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-30"
+                              "$ref": "#/definitions/constrains~1group-29"
                             }
                           ]
                         },
@@ -18083,7 +18107,7 @@
                               "$ref": "#/definitions/constrains~1group-5"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-57"
+                              "$ref": "#/definitions/constrains~1group-56"
                             },
                             {
                               "$ref": "#/definitions/constrains~1image.repository@21"
@@ -18099,10 +18123,36 @@
                               "$ref": "#/definitions/constrains~1group-4"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-56"
+                              "$ref": "#/definitions/constrains~1group-55"
                             },
                             {
                               "$ref": "#/definitions/constrains~1image.repository@21"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1group-30"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1group-5"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1image.repository!=true"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1group-20"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1group-40"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1image.repository!=true"
                             }
                           ]
                         },
@@ -18115,32 +18165,6 @@
                               "$ref": "#/definitions/constrains~1group-5"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1image.repository!=true"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1group-21"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1group-41"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1image.repository!=true"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1group-32"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1group-5"
-                            },
-                            {
                               "$ref": "#/definitions/constrains~1image.repository!=false"
                             }
                           ]
@@ -18148,10 +18172,10 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-24"
+                              "$ref": "#/definitions/constrains~1group-23"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-41"
+                              "$ref": "#/definitions/constrains~1group-40"
                             },
                             {
                               "$ref": "#/definitions/constrains~1image.repository!=false"
@@ -18164,7 +18188,7 @@
                               "$ref": "#/definitions/constrains~1group-7"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-33"
+                              "$ref": "#/definitions/constrains~1group-32"
                             },
                             {
                               "$ref": "#/definitions/constrains~1image.repository@28"
@@ -18177,7 +18201,7 @@
                               "$ref": "#/definitions/constrains~1group-7"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-38"
+                              "$ref": "#/definitions/constrains~1group-37"
                             },
                             {
                               "$ref": "#/definitions/constrains~1image.repository@16"
@@ -18190,10 +18214,10 @@
                               "$ref": "#/definitions/constrains~1group-6"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-25"
+                              "$ref": "#/definitions/constrains~1group-24"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-50"
+                              "$ref": "#/definitions/constrains~1group-49"
                             },
                             {
                               "$ref": "#/definitions/constrains~1image.repository@21"
@@ -18206,10 +18230,10 @@
                               "$ref": "#/definitions/constrains~1group-6"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-27"
+                              "$ref": "#/definitions/constrains~1group-26"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-51"
+                              "$ref": "#/definitions/constrains~1group-50"
                             },
                             {
                               "$ref": "#/definitions/constrains~1image.repository@21"
@@ -18225,7 +18249,7 @@
                               "$ref": "#/definitions/constrains~1group-4"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-56"
+                              "$ref": "#/definitions/constrains~1group-55"
                             },
                             {
                               "$ref": "#/definitions/constrains~1image.repository@23"
@@ -18241,7 +18265,7 @@
                               "$ref": "#/definitions/constrains~1group-5"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-57"
+                              "$ref": "#/definitions/constrains~1group-56"
                             },
                             {
                               "$ref": "#/definitions/constrains~1image.repository@23"
@@ -18254,7 +18278,23 @@
                               "$ref": "#/definitions/constrains~1group-3"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1group-25"
+                              "$ref": "#/definitions/constrains~1group-24"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1group-49"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1image.repository@23"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1group-3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1group-26"
                             },
                             {
                               "$ref": "#/definitions/constrains~1group-50"
@@ -18267,23 +18307,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1group-27"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1group-51"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1image.repository@23"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1group-48"
+                              "$ref": "#/definitions/constrains~1group-47"
                             },
                             {
                               "$ref": "#/definitions/constrains~1group-8"
@@ -18299,7 +18323,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-48"
+                              "$ref": "#/definitions/constrains~1group-47"
                             },
                             {
                               "$ref": "#/definitions/constrains~1image.tag:t"
@@ -18625,7 +18649,7 @@
                       "$ref": "#/definitions/constrains~1group-1"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-33"
+                      "$ref": "#/definitions/constrains~1group-32"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@28"
@@ -18638,7 +18662,7 @@
                       "$ref": "#/definitions/constrains~1group-1"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-35"
+                      "$ref": "#/definitions/constrains~1group-34"
                     }
                   ]
                 },
@@ -18740,7 +18764,7 @@
                       "$ref": "#/definitions/constrains~1group-1"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1group-38"
+                      "$ref": "#/definitions/constrains~1group-37"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@16"
@@ -21379,7 +21403,7 @@
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
         },
         {
-          "$ref": "#/definitions/constrains~1namespace:t~1object"
+          "type": "object"
         },
         {
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
@@ -21397,59 +21421,6 @@
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
         }
       ]
-    },
-    "constrains/namespace:t/object": {
-      "additionalProperties": {
-        "anyOf": [
-          {
-            "maxItems": 0,
-            "type": "array"
-          },
-          {
-            "type": "integer"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespace:t~1string"
-          },
-          {
-            "type": "number"
-          },
-          {
-            "type": "null"
-          },
-          {
-            "type": "boolean"
-          },
-          {
-            "maxProperties": 0,
-            "type": "object"
-          }
-        ]
-      },
-      "propertyNames": {
-        "$ref": "#/definitions/constrains~1namespace:t~1string"
-      },
-      "type": "object"
-    },
-    "constrains/namespace:t/string": {
-      "allOf": [
-        {
-          "not": {
-            "pattern": "[ \\t]#"
-          }
-        },
-        {
-          "not": {
-            "pattern": ":[ \\t]|:$"
-          }
-        },
-        {
-          "not": {
-            "pattern": "[\\r\\n]"
-          }
-        }
-      ],
-      "type": "string"
     },
     "constrains/namespace:t@2": {
       "properties": {
@@ -23004,15 +22975,6 @@
           "$ref": "#/definitions/constrains~1serviceAccount.name@16"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceAccount.name@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name@5"
-        },
-        {
           "$ref": "#/definitions/constrains~1group-0"
         }
       ]
@@ -23175,15 +23137,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.name@14"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name@5"
         },
         {
           "$ref": "#/definitions/constrains~1group-0"
@@ -24417,6 +24370,9 @@
     "values/anyOf/not/:t+null;name-must-be-unique+object+string;name-must-be-unique+6more": {
       "anyOf": [
         {
+          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+        },
+        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1interval:t~1not~1keywords~1pattern"
@@ -24452,19 +24408,61 @@
           "type": "string"
         },
         {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
+        },
+        {
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
+        },
+        {
           "description": "Name must be unique within a namespace. Is required when creating resources, although some resources may allow a client to request the generation of an appropriate name automatically. Name is primarily intended for creation idempotence and configuration definition. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names#names",
           "type": "null"
         },
         {
-          "$ref": "#/definitions/constrains~1group-63"
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-null-null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
         }
       ]
     },
     "values/anyOf/not/:t+null;name-of-the-referent+object+string;name-of-the-referent+6more": {
       "anyOf": [
         {
+          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+        },
+        {
           "description": "Name of the referent. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
           "type": "null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
+        },
+        {
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-null-null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
         },
         {
           "allOf": [
@@ -24500,15 +24498,15 @@
           ],
           "description": "Name of the referent. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
           "type": "string"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-63"
         }
       ]
     },
     "values/anyOf/not/:t+null;serviceaccountname-is-the-name+object+string;pattern-no-value+6more": {
       "anyOf": [
         {
+          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+        },
+        {
           "description": "ServiceAccountName is the name of the ServiceAccount to use to run this pod. More info: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
           "type": "null"
         },
@@ -24548,7 +24546,25 @@
           "type": "string"
         },
         {
-          "$ref": "#/definitions/constrains~1group-63"
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
+        },
+        {
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-r-n"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-null-null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1interval:t~1string;pattern-no-value"
         }
       ]
     },
@@ -24593,7 +24609,7 @@
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-1"
         },
         {
-          "$ref": "#/definitions/constrains~1namespace:t~1object"
+          "type": "object"
         },
         {
           "$ref": "#/definitions/constrains~1interval:t~1string;pattern-t-a-za-z0"

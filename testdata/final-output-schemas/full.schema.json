@@ -400,13 +400,13 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1replicas@11"
+                    "$ref": "#/definitions/constrains~1replicas@10"
                   },
                   {
                     "$ref": "#/definitions/constrains~1replicas@3"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1replicas@10"
+                    "$ref": "#/definitions/constrains~1replicas@9"
                   }
                 ]
               },
@@ -419,7 +419,7 @@
                     "$ref": "#/definitions/constrains~1replicas@15"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1replicas@10"
+                    "$ref": "#/definitions/constrains~1replicas@9"
                   }
                 ]
               }
@@ -774,7 +774,7 @@
     "constrains/group-2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1replicas@10"
+          "$ref": "#/definitions/constrains~1replicas@11"
         },
         {
           "$ref": "#/definitions/constrains~1replicas@12"
@@ -2136,7 +2136,7 @@
     "constrains/replicas@10": {
       "properties": {
         "replicas": {
-          "$ref": "#/definitions/constrains~1kind~1allOf~1not~1object+object@2"
+          "$ref": "#/definitions/constrains~1kind~1allOf~1not~1object+object@3"
         }
       },
       "required": [
@@ -2147,7 +2147,7 @@
     "constrains/replicas@11": {
       "properties": {
         "replicas": {
-          "$ref": "#/definitions/constrains~1kind~1allOf~1not~1object+object@3"
+          "$ref": "#/definitions/constrains~1kind~1allOf~1not~1object+object"
         }
       },
       "required": [
@@ -2158,7 +2158,7 @@
     "constrains/replicas@12": {
       "properties": {
         "replicas": {
-          "$ref": "#/definitions/constrains~1kind~1allOf~1not~1object+object"
+          "$ref": "#/definitions/constrains~1kind~1string;pattern-x20-x5b"
         }
       },
       "required": [
@@ -2169,7 +2169,7 @@
     "constrains/replicas@13": {
       "properties": {
         "replicas": {
-          "$ref": "#/definitions/constrains~1kind~1string;pattern-x20-x5b"
+          "$ref": "#/definitions/constrains~1kind~1string;pattern-x20-x25"
         }
       },
       "required": [
@@ -2180,7 +2180,7 @@
     "constrains/replicas@14": {
       "properties": {
         "replicas": {
-          "$ref": "#/definitions/constrains~1kind~1string;pattern-x20-x25"
+          "$ref": "#/definitions/constrains~1kind~1anyOf~1array@2"
         }
       },
       "required": [
@@ -2223,7 +2223,7 @@
           "$ref": "#/definitions/constrains~1replicas@9"
         },
         {
-          "$ref": "#/definitions/constrains~1replicas@11"
+          "$ref": "#/definitions/constrains~1replicas@10"
         },
         {
           "$ref": "#/definitions/constrains~1replicas@3"
@@ -2278,7 +2278,7 @@
     "constrains/replicas@7": {
       "properties": {
         "replicas": {
-          "$ref": "#/definitions/constrains~1kind~1anyOf~1array@2"
+          "$ref": "#/definitions/constrains~1kind~1anyOf~1array"
         }
       },
       "required": [
@@ -2289,7 +2289,7 @@
     "constrains/replicas@8": {
       "properties": {
         "replicas": {
-          "$ref": "#/definitions/constrains~1kind~1anyOf~1array"
+          "$ref": "#/definitions/constrains~1kind~1anyOf~1array@3"
         }
       },
       "required": [
@@ -2300,7 +2300,7 @@
     "constrains/replicas@9": {
       "properties": {
         "replicas": {
-          "$ref": "#/definitions/constrains~1kind~1anyOf~1array@3"
+          "$ref": "#/definitions/constrains~1kind~1allOf~1not~1object+object@2"
         }
       },
       "required": [
@@ -2532,7 +2532,7 @@
               "$ref": "#/definitions/values~1local~1anyOf~1array+null,boolean,number+object+string"
             },
             "propertyNames": {
-              "$ref": "#/definitions/values~1local~1string@2"
+              "$ref": "#/definitions/values~1local~1string"
             },
             "type": "object"
           }
@@ -2555,12 +2555,12 @@
                 ]
               },
               {
-                "$ref": "#/definitions/values~1local~1string@2"
+                "$ref": "#/definitions/values~1local~1string"
               }
             ]
           },
           "propertyNames": {
-            "$ref": "#/definitions/values~1local~1string@2"
+            "$ref": "#/definitions/values~1local~1string"
           },
           "type": "object"
         },
@@ -2582,14 +2582,14 @@
                 ]
               },
               {
-                "$ref": "#/definitions/values~1local~1string@2"
+                "$ref": "#/definitions/values~1local~1string"
               }
             ]
           },
           "type": "array"
         },
         {
-          "$ref": "#/definitions/values~1local~1string@2"
+          "$ref": "#/definitions/values~1local~1string"
         }
       ]
     },
@@ -2623,23 +2623,9 @@
       }
     },
     "values/local/string": {
-      "allOf": [
-        {
-          "not": {
-            "pattern": "[ \\t]#"
-          }
-        },
-        {
-          "not": {
-            "pattern": ":[ \\t]|:$"
-          }
-        },
-        {
-          "not": {
-            "pattern": "[\\r\\n]"
-          }
-        }
-      ],
+      "not": {
+        "pattern": "[^A-Za-z0-9_./+-]"
+      },
       "type": "string"
     },
     "values/local/string;pattern-t-a-za-z0": {
@@ -2652,12 +2638,6 @@
     },
     "values/local/string;pattern-t-null-null": {
       "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
-      "type": "string"
-    },
-    "values/local/string@2": {
-      "not": {
-        "pattern": "[^A-Za-z0-9_./+-]"
-      },
       "type": "string"
     },
     "values/replicas/integer:int32;number-of-desired-pods": {
@@ -2765,143 +2745,6 @@
     "local": {
       "additionalProperties": {},
       "allOf": [
-        {
-          "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1kind=ConfigMap"
-              },
-              {
-                "$ref": "#/definitions/constrains~1kind=Service"
-              }
-            ]
-          },
-          "then": {
-            "additionalProperties": {},
-            "properties": {
-              "setting": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1local~1string;pattern-t-a-za-z0-9"
-                  },
-                  {
-                    "description": "type determines how the Service is exposed. Defaults to ClusterIP. Valid options are ExternalName, ClusterIP, NodePort, and LoadBalancer. \"ClusterIP\" allocates a cluster-internal IP address for load-balancing to endpoints. Endpoints are determined by the selector or if that is not specified, by manual construction of an Endpoints object or EndpointSlice objects. If clusterIP is \"None\", no virtual IP is allocated and the endpoints are published as a set of endpoints rather than a virtual IP. \"NodePort\" builds on ClusterIP and allocates a port on every node which routes to the same endpoints as the clusterIP. \"LoadBalancer\" builds on NodePort and creates an external load-balancer (if supported in the current cloud) which routes to the same endpoints as the clusterIP. \"ExternalName\" aliases this service to the specified externalName. Several other fields do not apply to ExternalName services. More info: https://kubernetes.io/docs/concepts/services-networking/service/#publishing-services-service-types",
-                    "type": "null"
-                  },
-                  {
-                    "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
-                    "type": "string"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "^[ \\t]*([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))([ \\t]+(#.*)?)?$"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
-                        }
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "pattern": ":[ \\t]|:$"
-                            }
-                          },
-                          {
-                            "pattern": "^([^:]|:[^ \\t])*[ \\t]#"
-                          }
-                        ]
-                      },
-                      {
-                        "not": {
-                          "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "[\\r\\n]"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "^[ \\t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \\t]+(#.*)?)?$"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "^[ \\t]*(([+-]_*)?[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \\t]+(#.*)?)?$"
-                        }
-                      }
-                    ],
-                    "description": "type determines how the Service is exposed. Defaults to ClusterIP. Valid options are ExternalName, ClusterIP, NodePort, and LoadBalancer. \"ClusterIP\" allocates a cluster-internal IP address for load-balancing to endpoints. Endpoints are determined by the selector or if that is not specified, by manual construction of an Endpoints object or EndpointSlice objects. If clusterIP is \"None\", no virtual IP is allocated and the endpoints are published as a set of endpoints rather than a virtual IP. \"NodePort\" builds on ClusterIP and allocates a port on every node which routes to the same endpoints as the clusterIP. \"LoadBalancer\" builds on NodePort and creates an external load-balancer (if supported in the current cloud) which routes to the same endpoints as the clusterIP. \"ExternalName\" aliases this service to the specified externalName. Several other fields do not apply to ExternalName services. More info: https://kubernetes.io/docs/concepts/services-networking/service/#publishing-services-service-types",
-                    "type": "string"
-                  },
-                  {
-                    "additionalProperties": {
-                      "anyOf": [
-                        {
-                          "maxItems": 0,
-                          "type": "array"
-                        },
-                        {
-                          "type": "integer"
-                        },
-                        {
-                          "$ref": "#/definitions/values~1local~1string"
-                        },
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        },
-                        {
-                          "type": "boolean"
-                        },
-                        {
-                          "maxProperties": 0,
-                          "type": "object"
-                        }
-                      ]
-                    },
-                    "propertyNames": {
-                      "$ref": "#/definitions/values~1local~1string"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1local~1string;pattern-t-a-za-z0"
-                  },
-                  {
-                    "pattern": "[\\r\\n]",
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1local~1string;pattern-t-null-null"
-                  },
-                  {
-                    "pattern": "<no value>",
-                    "type": "string"
-                  }
-                ]
-              }
-            }
-          }
-        },
         {
           "if": {
             "allOf": [
@@ -3034,6 +2877,113 @@
             ]
           },
           "then": false
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1kind=ConfigMap"
+              },
+              {
+                "$ref": "#/definitions/constrains~1kind=Service"
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "setting": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1local~1string;pattern-t-a-za-z0-9"
+                  },
+                  {
+                    "description": "type determines how the Service is exposed. Defaults to ClusterIP. Valid options are ExternalName, ClusterIP, NodePort, and LoadBalancer. \"ClusterIP\" allocates a cluster-internal IP address for load-balancing to endpoints. Endpoints are determined by the selector or if that is not specified, by manual construction of an Endpoints object or EndpointSlice objects. If clusterIP is \"None\", no virtual IP is allocated and the endpoints are published as a set of endpoints rather than a virtual IP. \"NodePort\" builds on ClusterIP and allocates a port on every node which routes to the same endpoints as the clusterIP. \"LoadBalancer\" builds on NodePort and creates an external load-balancer (if supported in the current cloud) which routes to the same endpoints as the clusterIP. \"ExternalName\" aliases this service to the specified externalName. Several other fields do not apply to ExternalName services. More info: https://kubernetes.io/docs/concepts/services-networking/service/#publishing-services-service-types",
+                    "type": "null"
+                  },
+                  {
+                    "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
+                    "type": "string"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "^[ \\t]*([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))([ \\t]+(#.*)?)?$"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
+                        }
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "pattern": ":[ \\t]|:$"
+                            }
+                          },
+                          {
+                            "pattern": "^([^:]|:[^ \\t])*[ \\t]#"
+                          }
+                        ]
+                      },
+                      {
+                        "not": {
+                          "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "[\\r\\n]"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "^[ \\t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \\t]+(#.*)?)?$"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "^[ \\t]*(([+-]_*)?[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \\t]+(#.*)?)?$"
+                        }
+                      }
+                    ],
+                    "description": "type determines how the Service is exposed. Defaults to ClusterIP. Valid options are ExternalName, ClusterIP, NodePort, and LoadBalancer. \"ClusterIP\" allocates a cluster-internal IP address for load-balancing to endpoints. Endpoints are determined by the selector or if that is not specified, by manual construction of an Endpoints object or EndpointSlice objects. If clusterIP is \"None\", no virtual IP is allocated and the endpoints are published as a set of endpoints rather than a virtual IP. \"NodePort\" builds on ClusterIP and allocates a port on every node which routes to the same endpoints as the clusterIP. \"LoadBalancer\" builds on NodePort and creates an external load-balancer (if supported in the current cloud) which routes to the same endpoints as the clusterIP. \"ExternalName\" aliases this service to the specified externalName. Several other fields do not apply to ExternalName services. More info: https://kubernetes.io/docs/concepts/services-networking/service/#publishing-services-service-types",
+                    "type": "string"
+                  },
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1local~1string;pattern-t-a-za-z0"
+                  },
+                  {
+                    "pattern": "[\\r\\n]",
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1local~1string;pattern-t-null-null"
+                  },
+                  {
+                    "pattern": "<no value>",
+                    "type": "string"
+                  }
+                ]
+              }
+            }
+          }
         },
         {
           "if": {

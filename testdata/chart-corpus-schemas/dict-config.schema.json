@@ -2042,59 +2042,6 @@
         "type": "object"
       }
     },
-    "values/ingress/object": {
-      "additionalProperties": {
-        "anyOf": [
-          {
-            "maxItems": 0,
-            "type": "array"
-          },
-          {
-            "type": "integer"
-          },
-          {
-            "$ref": "#/definitions/values~1ingress~1string"
-          },
-          {
-            "type": "number"
-          },
-          {
-            "type": "null"
-          },
-          {
-            "type": "boolean"
-          },
-          {
-            "maxProperties": 0,
-            "type": "object"
-          }
-        ]
-      },
-      "propertyNames": {
-        "$ref": "#/definitions/values~1ingress~1string"
-      },
-      "type": "object"
-    },
-    "values/ingress/string": {
-      "allOf": [
-        {
-          "not": {
-            "pattern": "[ \\t]#"
-          }
-        },
-        {
-          "not": {
-            "pattern": ":[ \\t]|:$"
-          }
-        },
-        {
-          "not": {
-            "pattern": "[\\r\\n]"
-          }
-        }
-      ],
-      "type": "string"
-    },
     "values/ingress/string;pattern-t-a-za-z0": {
       "pattern": "^[ \\t]*(!|&[A-Za-z0-9_-]+([ \\t]+[^ \\t#]|[?:]))",
       "type": "string"
@@ -2119,7 +2066,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/definitions/values~1ingress~1object"
+              "type": "object"
             },
             {
               "allOf": [
@@ -2233,7 +2180,7 @@
                     "type": "string"
                   },
                   {
-                    "$ref": "#/definitions/values~1ingress~1object"
+                    "type": "object"
                   },
                   {
                     "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0"
@@ -2410,13 +2357,23 @@
       "allOf": [
         {
           "if": {
-            "$ref": "#/definitions/constrains~1enabled:t"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1minAvailable+minAvailable=false+minAvailable=null+minAvailable=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled:t"
+              }
+            ]
           },
           "then": {
             "additionalProperties": {},
             "properties": {
-              "minAvailable": {
+              "maxUnavailable": {
                 "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+null+string;pattern-t-0+string;pattern-t-a-za-z0-9+1more+1more"
+                  },
                   {
                     "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0"
                   },
@@ -2425,7 +2382,9 @@
                     "type": "string"
                   },
                   {
-                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+null+string;pattern-t-0+string;pattern-t-a-za-z0-9+1more+1more"
+                    "not": {
+                      "$ref": "#/definitions/t"
+                    }
                   },
                   {
                     "pattern": "<no value>",
@@ -2500,6 +2459,34 @@
             "properties": {
               "minAvailable": {
                 "$ref": "#/definitions/values~1ingress~1not~1array"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "$ref": "#/definitions/constrains~1enabled:t"
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "minAvailable": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+null+string;pattern-t-0+string;pattern-t-a-za-z0-9+1more+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0"
+                  },
+                  {
+                    "pattern": "[\\r\\n]",
+                    "type": "string"
+                  },
+                  {
+                    "pattern": "<no value>",
+                    "type": "string"
+                  }
+                ]
               }
             }
           }
@@ -2920,46 +2907,6 @@
             ]
           },
           "then": false
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1minAvailable+minAvailable=false+minAvailable=null+minAvailable=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled:t"
-              }
-            ]
-          },
-          "then": {
-            "additionalProperties": {},
-            "properties": {
-              "maxUnavailable": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0"
-                  },
-                  {
-                    "pattern": "[\\r\\n]",
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+null+string;pattern-t-0+string;pattern-t-a-za-z0-9+1more+1more"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/t"
-                    }
-                  },
-                  {
-                    "pattern": "<no value>",
-                    "type": "string"
-                  }
-                ]
-              }
-            }
-          }
         }
       ],
       "properties": {

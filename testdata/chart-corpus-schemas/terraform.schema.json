@@ -6,145 +6,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+50more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "syncWorkspace": {
-                "additionalProperties": {},
-                "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
-                "properties": {
-                  "terraformRC": {
-                    "additionalProperties": {},
-                    "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
-                    "properties": {
-                      "secretKey": {
-                        "not": {
-                          "type": "null"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "syncWorkspace": {
-                "additionalProperties": {},
-                "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
-                "properties": {
-                  "terraformRC": {
-                    "additionalProperties": {},
-                    "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
-                    "properties": {
-                      "secretKey": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/values~1string;pattern-t-1"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1object"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-                          },
-                          {
-                            "pattern": "[\\r\\n]",
-                            "type": "string"
-                          },
-                          {
-                            "pattern": "<no value>",
-                            "type": "string"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                              },
-                              {
-                                "not": {
-                                  "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
-                                }
-                              },
-                              {
-                                "not": {
-                                  "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                              },
-                              {
-                                "not": {
-                                  "pattern": "[\\r\\n]"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                              }
-                            ],
-                            "description": "key is the key to project.",
-                            "type": "string"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "syncWorkspace": {
-                "additionalProperties": {},
-                "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
-                "properties": {
-                  "terraformRC": {
-                    "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
-                    "required": [
-                      "secretKey"
-                    ],
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
           },
           {
@@ -6643,6 +6504,145 @@
           },
           {
             "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "syncWorkspace": {
+                "additionalProperties": {},
+                "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
+                "properties": {
+                  "terraformRC": {
+                    "additionalProperties": {},
+                    "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
+                    "properties": {
+                      "secretKey": {
+                        "not": {
+                          "type": "null"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "syncWorkspace": {
+                "additionalProperties": {},
+                "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
+                "properties": {
+                  "terraformRC": {
+                    "additionalProperties": {},
+                    "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
+                    "properties": {
+                      "secretKey": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/values~1string;pattern-t-1"
+                          },
+                          {
+                            "type": "object"
+                          },
+                          {
+                            "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+                          },
+                          {
+                            "pattern": "[\\r\\n]",
+                            "type": "string"
+                          },
+                          {
+                            "pattern": "<no value>",
+                            "type": "string"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                              },
+                              {
+                                "not": {
+                                  "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
+                                }
+                              },
+                              {
+                                "not": {
+                                  "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                              },
+                              {
+                                "not": {
+                                  "pattern": "[\\r\\n]"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                              }
+                            ],
+                            "description": "key is the key to project.",
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "syncWorkspace": {
+                "additionalProperties": {},
+                "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
+                "properties": {
+                  "terraformRC": {
+                    "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
+                    "required": [
+                      "secretKey"
+                    ],
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+50more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
           },
           {
             "properties": {
@@ -6725,6 +6725,237 @@
         "properties": {
           "nameOverride": {
             "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+45more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "syncWorkspace": {
+            "additionalProperties": {},
+            "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
+            "properties": {
+              "terraformRC": {
+                "additionalProperties": {},
+                "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
+                "properties": {
+                  "secretName": {
+                    "$ref": "#/definitions/values~1anyOf~1null;secretname-is-the-name+object+string;pattern-no-value+string;pattern-r-n+5more"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+54more"
+          },
+          {
+            "properties": {
+              "syncWorkspace": {
+                "properties": {
+                  "sensitiveVariables": {
+                    "$ref": "#/definitions/constrains~1secretName@13"
+                  }
+                },
+                "required": [
+                  "sensitiveVariables"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "syncWorkspace"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "syncWorkspace": {
+            "additionalProperties": {},
+            "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
+            "properties": {
+              "sensitiveVariables": {
+                "additionalProperties": {},
+                "description": "Name of Kubernetes secret containing keys and values of sensitive variables",
+                "properties": {
+                  "secretName": {
+                    "$ref": "#/definitions/values~1not~1array@5"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1CACerts:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "CACerts": {
+            "description": "If the TFE instance the operator talks to is using a private CA then CACerts\ncan be used to install a custom CA bundle in the operator's container that\nwill allow it to communicate with TFE.\nCACerts can be set like this:\nhelm install <other parameters> --set-file CACerts=/path/to/certs.pem",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
+          },
+          {
+            "properties": {
+              "syncWorkspace": {
+                "properties": {
+                  "terraformRC": {
+                    "properties": {
+                      "secretKey": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "secretKey"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "terraformRC"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "syncWorkspace"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+50more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "syncWorkspace": {
+            "additionalProperties": {},
+            "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
+            "properties": {
+              "terraformRC": {
+                "additionalProperties": {},
+                "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
+                "properties": {
+                  "secretKey": {
+                    "$ref": "#/definitions/values~1not~1array@5"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+54more"
+          },
+          {
+            "properties": {
+              "syncWorkspace": {
+                "properties": {
+                  "sensitiveVariables": {
+                    "$ref": "#/definitions/constrains~1secretName@14"
+                  }
+                },
+                "required": [
+                  "sensitiveVariables"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "syncWorkspace"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "syncWorkspace": {
+            "additionalProperties": {},
+            "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
+            "properties": {
+              "sensitiveVariables": {
+                "additionalProperties": {},
+                "description": "Name of Kubernetes secret containing keys and values of sensitive variables",
+                "properties": {
+                  "secretName": {
+                    "$ref": "#/definitions/values~1not~1object@6"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -7015,7 +7246,7 @@
                 "$ref": "#/definitions/values~1string;pattern-t-1"
               },
               {
-                "$ref": "#/definitions/values~1object"
+                "type": "object"
               },
               {
                 "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
@@ -7079,237 +7310,6 @@
                 "type": "string"
               }
             ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+45more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "syncWorkspace": {
-            "additionalProperties": {},
-            "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
-            "properties": {
-              "terraformRC": {
-                "additionalProperties": {},
-                "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
-                "properties": {
-                  "secretName": {
-                    "$ref": "#/definitions/values~1anyOf~1null;secretname-is-the-name+object+string;pattern-no-value+string;pattern-r-n+5more"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+54more"
-          },
-          {
-            "properties": {
-              "syncWorkspace": {
-                "properties": {
-                  "sensitiveVariables": {
-                    "$ref": "#/definitions/constrains~1secretName@13"
-                  }
-                },
-                "required": [
-                  "sensitiveVariables"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "syncWorkspace"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "syncWorkspace": {
-            "additionalProperties": {},
-            "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
-            "properties": {
-              "sensitiveVariables": {
-                "additionalProperties": {},
-                "description": "Name of Kubernetes secret containing keys and values of sensitive variables",
-                "properties": {
-                  "secretName": {
-                    "$ref": "#/definitions/values~1not~1array@5"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1CACerts:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "CACerts": {
-            "description": "If the TFE instance the operator talks to is using a private CA then CACerts\ncan be used to install a custom CA bundle in the operator's container that\nwill allow it to communicate with TFE.\nCACerts can be set like this:\nhelm install <other parameters> --set-file CACerts=/path/to/certs.pem",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "properties": {
-              "syncWorkspace": {
-                "properties": {
-                  "terraformRC": {
-                    "properties": {
-                      "secretKey": {
-                        "type": "array"
-                      }
-                    },
-                    "required": [
-                      "secretKey"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "terraformRC"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "syncWorkspace"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+50more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "syncWorkspace": {
-            "additionalProperties": {},
-            "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
-            "properties": {
-              "terraformRC": {
-                "additionalProperties": {},
-                "description": "Name and key of Kubernetes secret containing the Terraform CLI Configuration\nMust have Terraform Cloud Team API Token",
-                "properties": {
-                  "secretKey": {
-                    "$ref": "#/definitions/values~1not~1array@5"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+54more"
-          },
-          {
-            "properties": {
-              "syncWorkspace": {
-                "properties": {
-                  "sensitiveVariables": {
-                    "$ref": "#/definitions/constrains~1secretName@14"
-                  }
-                },
-                "required": [
-                  "sensitiveVariables"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "syncWorkspace"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "syncWorkspace": {
-            "additionalProperties": {},
-            "description": "syncWorkspace will run the workspace sync process to sync K8S Workspaces with\nTerraform Cloud workspaces.\nThis process will deploy a Workspace Custom Resource Definition and\nTerraform Cloud Workspace Operator to the Kubernetes cluster. It requires\na Kubernetes secret for Terraform Cloud access and sensitive variables.",
-            "properties": {
-              "sensitiveVariables": {
-                "additionalProperties": {},
-                "description": "Name of Kubernetes secret containing keys and values of sensitive variables",
-                "properties": {
-                  "secretName": {
-                    "$ref": "#/definitions/values~1not~1object@6"
-                  }
-                }
-              }
-            }
           }
         }
       }
@@ -7812,10 +7812,10 @@
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1null,boolean,number"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1object@4"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1array@4"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1array@3"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1object@5"
         }
       ]
     },
@@ -7828,10 +7828,10 @@
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1null,boolean,number"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1array@4"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1object@3"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1object@5"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1array"
         }
       ]
     },
@@ -7844,10 +7844,10 @@
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1null,boolean,number"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1object@3"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1object@4"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1array"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1array@3"
         }
       ]
     },
@@ -7959,7 +7959,7 @@
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more/array": {
       "items": {
-        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
       },
       "type": "array"
     },
@@ -7977,7 +7977,7 @@
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more/array@4": {
       "items": {
-        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
       },
       "type": "array"
     },
@@ -7990,7 +7990,7 @@
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more/object": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
       },
       "propertyNames": {
         "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1string;pattern-x09-x@2"
@@ -8008,7 +8008,7 @@
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more/object@3": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
       },
       "propertyNames": {
         "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1string;pattern-x09-x@2"
@@ -8026,7 +8026,7 @@
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more/object@5": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
       },
       "propertyNames": {
         "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1string;pattern-x09-x@2"
@@ -13511,7 +13511,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
               }
             ]
           },
@@ -13563,7 +13563,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
               }
             ]
           },
@@ -13615,7 +13615,7 @@
                 "$ref": "#/definitions/values~1string;pattern-x09-x@2"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
               }
             ]
           },
@@ -13667,7 +13667,7 @@
                 "$ref": "#/definitions/values~1string;pattern-x09-x@13"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
               }
             ]
           },
@@ -13759,7 +13759,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
               },
               {
                 "allOf": [
@@ -13876,7 +13876,7 @@
     "values/anyOf/allOf/array+not/array+allOf/not/object+object+1more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         },
         {
           "allOf": [
@@ -13912,7 +13912,7 @@
     "values/anyOf/allOf/array+not/array+allOf/not/object+object+1more@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
         },
         {
           "allOf": [
@@ -13954,7 +13954,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
         }
       ]
     },
@@ -13980,7 +13980,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
         }
       ]
     },
@@ -14019,7 +14019,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         }
       ]
     },
@@ -14045,7 +14045,7 @@
           "$ref": "#/definitions/values~1allOf~1not~1object+object@6"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
         }
       ]
     },
@@ -14084,7 +14084,7 @@
           "$ref": "#/definitions/values~1string;pattern-x09-x@2"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         }
       ]
     },
@@ -14123,7 +14123,7 @@
           "$ref": "#/definitions/values~1string;pattern-x09-x@13"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         }
       ]
     },
@@ -14149,7 +14149,7 @@
           "$ref": "#/definitions/values~1string;pattern-x09-x@13"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
         }
       ]
     },
@@ -14188,7 +14188,7 @@
           "$ref": "#/definitions/values~1string;pattern-x09-x@3"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         }
       ]
     },
@@ -15796,7 +15796,7 @@
           "$ref": "#/definitions/values~1string;pattern-t-1"
         },
         {
-          "$ref": "#/definitions/values~1object"
+          "type": "object"
         },
         {
           "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
@@ -16075,59 +16075,6 @@
         },
         "type": "object"
       }
-    },
-    "values/object": {
-      "additionalProperties": {
-        "anyOf": [
-          {
-            "maxItems": 0,
-            "type": "array"
-          },
-          {
-            "type": "integer"
-          },
-          {
-            "$ref": "#/definitions/values~1string"
-          },
-          {
-            "type": "number"
-          },
-          {
-            "type": "null"
-          },
-          {
-            "type": "boolean"
-          },
-          {
-            "maxProperties": 0,
-            "type": "object"
-          }
-        ]
-      },
-      "propertyNames": {
-        "$ref": "#/definitions/values~1string"
-      },
-      "type": "object"
-    },
-    "values/string": {
-      "allOf": [
-        {
-          "not": {
-            "pattern": "[ \\t]#"
-          }
-        },
-        {
-          "not": {
-            "pattern": ":[ \\t]|:$"
-          }
-        },
-        {
-          "not": {
-            "pattern": "[\\r\\n]"
-          }
-        }
-      ],
-      "type": "string"
     },
     "values/string;pattern-t-1": {
       "pattern": "^[ \\t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \\t]*(#.*)?$",
