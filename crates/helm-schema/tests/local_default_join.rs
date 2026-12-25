@@ -138,14 +138,14 @@ enum RootDecoding {
 const MAP_SECOND: [RootDecoding; 4] = [
     RootDecoding::NullType,
     RootDecoding::Map,
-    RootDecoding::Missing,
     RootDecoding::Null,
-];
-const MAP_LAST: [RootDecoding; 4] = [
-    RootDecoding::NullType,
     RootDecoding::Missing,
+];
+const MAP_THIRD: [RootDecoding; 4] = [
+    RootDecoding::NullType,
     RootDecoding::Null,
     RootDecoding::Map,
+    RootDecoding::Missing,
 ];
 
 /// Helm decodes the manifest root as a mapping: `path` is null, missing, or a mapping, in the
@@ -174,9 +174,9 @@ fn decodes_as_root(path: &str, order: [RootDecoding; 4]) -> Value {
 fn shared_definitions() -> serde_json::Map<String, Value> {
     let unchanged = |path: &str| {
         json!({"anyOf": [
-            member(path, &definition("helm-yaml-contained")),
+            member(path, &json!({"enum": [null]})),
             missing(path),
-            member(path, &json!({"enum": [null]}))
+            member(path, &definition("helm-yaml-contained"))
         ]})
     };
     let mut definitions = serde_json::Map::new();
@@ -185,15 +185,17 @@ fn shared_definitions() -> serde_json::Map<String, Value> {
             "t",
             json!({"anyOf": [
                 {"minProperties": 1, "type": "object"},
-                {"not": {"const": 0}, "type": "number"},
                 {"minLength": 1, "type": "string"},
                 {"minItems": 1, "type": "array"},
-                {"const": true}
+                {"const": true},
+                {"not": {"const": 0}, "type": "number"}
             ]}),
         ),
         (
             "helm-yaml-contained",
             json!({"anyOf": [
+                {"type": ["null", "boolean", "number"]},
+                {"not": {"pattern": "<no value>|[\u{7f}-\u{9f}\u{2028}\u{2029}\u{fffe}\u{ffff}]|^\\n|^ [^\\n]*\\n"}, "type": "string"},
                 {
                     "additionalProperties": definition("helm-yaml-contained"),
                     "propertyNames": {
@@ -202,8 +204,6 @@ fn shared_definitions() -> serde_json::Map<String, Value> {
                     },
                     "type": "object"
                 },
-                {"type": ["null", "boolean", "number"]},
-                {"not": {"pattern": "<no value>|[\u{7f}-\u{9f}\u{2028}\u{2029}\u{fffe}\u{ffff}]|^\\n|^ [^\\n]*\\n"}, "type": "string"},
                 {"items": definition("helm-yaml-contained"), "type": "array"}
             ]}),
         ),
@@ -254,32 +254,32 @@ fn expected_default_join_schema() -> eyre::Result<Value> {
         &[
             // `default "d"` selects the bare scalar `d`.
             json!({"allOf": [
-                {"not": definition("constrains/other:t")},
-                definition("constrains/flag:t@2")
+                definition("constrains/flag:t@2"),
+                {"not": definition("constrains/other:t")}
             ]}),
             // `other` splices in place of mapping members, so it must be a non-empty map.
             json!({"allOf": [
-                definition("constrains/other+other:helm-yaml-contained+other=null"),
                 {"not": nonempty_map("other", false)},
                 definition("constrains/flag:t@2"),
-                definition("constrains/other:t")
+                definition("constrains/other:t"),
+                definition("constrains/other+other:helm-yaml-contained+other=null")
             ]}),
             // The manifest root decodes as a mapping.
             json!({"allOf": [
-                definition("constrains/other+other:helm-yaml-contained+other=null"),
-                {"not": decodes_as_root("other", MAP_SECOND)},
                 definition("constrains/flag:t@2"),
-                definition("constrains/other:t")
+                definition("constrains/other:t"),
+                {"not": decodes_as_root("other", MAP_SECOND)},
+                definition("constrains/other+other:helm-yaml-contained+other=null")
             ]}),
             json!({"allOf": [
-                definition("constrains/flag:t"),
                 {"not": nonempty_map("item", true)},
+                definition("constrains/flag:t"),
                 definition("constrains/item+item:helm-yaml-contained+item=null")
             ]}),
             json!({"allOf": [
+                {"not": decodes_as_root("item", MAP_THIRD)},
                 definition("constrains/flag:t"),
-                definition("constrains/item+item:helm-yaml-contained+item=null"),
-                {"not": decodes_as_root("item", MAP_LAST)}
+                definition("constrains/item+item:helm-yaml-contained+item=null")
             ]}),
         ],
         shared_definitions(),
@@ -303,7 +303,7 @@ fn expected_nested_default_join_schema() -> eyre::Result<Value> {
         ),
         (
             "constrains/item+item=null",
-            json!({"not": decodes_as_root("item", MAP_LAST)}),
+            json!({"not": decodes_as_root("item", MAP_THIRD)}),
         ),
     ] {
         definitions.insert(name.to_owned(), schema);
@@ -311,45 +311,45 @@ fn expected_nested_default_join_schema() -> eyre::Result<Value> {
     abort_schema(
         &[
             json!({"allOf": [
-                {"not": definition("constrains/other:t")},
                 definition("constrains/nested:t@2"),
-                definition("constrains/flag:t@2")
+                definition("constrains/flag:t@2"),
+                {"not": definition("constrains/other:t")}
             ]}),
             json!({"allOf": [
-                definition("constrains/other+other:helm-yaml-contained+other=null"),
                 {"not": nonempty_map("other", false)},
                 definition("constrains/nested:t@2"),
                 definition("constrains/flag:t@2"),
-                definition("constrains/other:t")
+                definition("constrains/other:t"),
+                definition("constrains/other+other:helm-yaml-contained+other=null")
             ]}),
             json!({"allOf": [
-                definition("constrains/other+other:helm-yaml-contained+other=null"),
-                {"not": decodes_as_root("other", MAP_SECOND)},
                 definition("constrains/nested:t@2"),
                 definition("constrains/flag:t@2"),
-                definition("constrains/other:t")
+                definition("constrains/other:t"),
+                {"not": decodes_as_root("other", MAP_SECOND)},
+                definition("constrains/other+other:helm-yaml-contained+other=null")
             ]}),
             json!({"allOf": [
-                definition("constrains/item+item:helm-yaml-contained+item=null"),
                 definition("constrains/item+item=null"),
-                definition("constrains/flag:t")
+                definition("constrains/flag:t"),
+                definition("constrains/item+item:helm-yaml-contained+item=null")
             ]}),
             json!({"allOf": [
                 definition("constrains/item"),
-                definition("constrains/item+item:helm-yaml-contained+item=null"),
-                definition("constrains/flag:t")
+                definition("constrains/flag:t"),
+                definition("constrains/item+item:helm-yaml-contained+item=null")
             ]}),
             json!({"allOf": [
-                definition("constrains/nested:t"),
                 definition("constrains/item"),
-                definition("constrains/item+item:helm-yaml-contained+item=null"),
-                definition("constrains/flag:t@2")
+                definition("constrains/flag:t@2"),
+                definition("constrains/nested:t"),
+                definition("constrains/item+item:helm-yaml-contained+item=null")
             ]}),
             json!({"allOf": [
+                definition("constrains/flag:t@2"),
                 definition("constrains/nested:t"),
-                definition("constrains/item+item:helm-yaml-contained+item=null"),
                 definition("constrains/item+item=null"),
-                definition("constrains/flag:t@2")
+                definition("constrains/item+item:helm-yaml-contained+item=null")
             ]}),
         ],
         definitions,

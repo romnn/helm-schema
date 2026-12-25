@@ -138,16 +138,16 @@ fn foreign_guard_and_default_leave_their_successful_alternatives_open() -> eyre:
         "additionalProperties": false,
         "allOf": [
             {
+                "if": {"allOf": [&version_truthy, &enabled]},
+                "then": version_requirement(&json!({"type": "string"})),
+            },
+            {
                 "if": {"allOf": [
                     {"anyOf": [{"not": matches}, {"not": type_check}]},
                     &version_truthy,
                     &enabled,
                 ]},
                 "then": false,
-            },
-            {
-                "if": {"allOf": [&version_truthy, &enabled]},
-                "then": version_requirement(&json!({"type": "string"})),
             },
         ],
         "definitions": {
@@ -159,10 +159,10 @@ fn foreign_guard_and_default_leave_their_successful_alternatives_open() -> eyre:
             "constrains/version:t": required_version(&truthy_ref),
             "t": {"anyOf": [
                 {"minProperties": 1, "type": "object"},
-                {"not": {"const": 0}, "type": "number"},
                 {"minLength": 1, "type": "string"},
                 {"minItems": 1, "type": "array"},
                 {"const": true},
+                {"not": {"const": 0}, "type": "number"},
             ]},
         },
         "properties": { "enabled": {}, "global": {}, "version": {} },
@@ -238,25 +238,19 @@ fn assert_mandatory_pattern(
 fn expected_pattern_schema(pattern: Option<&str>, full: bool) -> Value {
     let string = json!({"type": "string"});
     let mut requirements = vec![version_requirement(&string)];
-    let mut terminal = Vec::new();
-    if let Some(pattern) = pattern {
+    let null = required_version(&json!({"enum": [null]}));
+    let missing = json!({"not": required_version(&json!({}))});
+    let no_string = json!({"not": required_version(&string)});
+    // The cheapest alternative comes first.
+    let terminal = if let Some(pattern) = pattern {
         let matches = json!({"pattern": pattern, "type": "string"});
         requirements.push(version_requirement(&matches));
-        terminal.push(json!({
-            "anyOf": [
-                {"not": required_version(&matches)},
-                {"not": required_version(&string)},
-            ],
-        }));
-    }
+        let no_match = json!({"anyOf": [{"not": required_version(&matches)}, no_string]});
+        [null, missing, no_match]
+    } else {
+        [null, no_string, missing]
+    };
     if full {
-        if pattern.is_none() {
-            terminal.push(json!({"not": required_version(&string)}));
-        }
-        terminal.extend([
-            json!({"not": required_version(&json!({}))}),
-            required_version(&json!({"enum": [null]})),
-        ]);
         requirements.push(json!({"if": {"anyOf": terminal}, "then": false}));
     }
     json!({
