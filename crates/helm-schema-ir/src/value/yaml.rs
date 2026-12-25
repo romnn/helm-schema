@@ -1223,6 +1223,9 @@ struct MarkerProvenance {
     incomplete: bool,
 }
 
+/// The steps the layouts of one rendered file may take.
+const LAYOUT_WORK: usize = 8192;
+
 #[derive(Clone, Copy)]
 struct PlacementSource<'a> {
     graph: &'a Rc<TextBuffer>,
@@ -1244,7 +1247,6 @@ impl OutputPlacement {
         input_paths: &super::input_paths::InputPaths,
         input_objects: &BTreeMap<ValuesPath, super::InputBacking>,
     ) -> Self {
-        let mut remaining = 8192;
         Self::bounded(
             PlacementSource {
                 graph,
@@ -1257,7 +1259,7 @@ impl OutputPlacement {
             syntax,
             input_paths,
             input_objects,
-            &mut remaining,
+            LAYOUT_WORK,
         )
     }
 
@@ -1280,7 +1282,7 @@ impl OutputPlacement {
         syntax: &mut SyntaxContexts,
         input_paths: &super::input_paths::InputPaths,
         input_objects: &BTreeMap<ValuesPath, super::InputBacking>,
-        remaining: &mut usize,
+        layout_work: usize,
     ) -> Self {
         let PlacementSource {
             graph,
@@ -1288,20 +1290,12 @@ impl OutputPlacement {
             decision_scope,
             chain,
         } = source;
-        let limit = (*remaining).min(8192);
-        // Superposed documents carry every optional branch of a manifest in one layout, so give
-        // each document chunk up to 4x the caller's layout limit (capped at 16,384) while each
-        // individual token is further capped in `quoted_tokens` so one complex optional expression
-        // cannot starve later sibling fields.
-        let lexical_limit = limit.min(4096).saturating_mul(4);
         let mut build = LayoutBuilder {
             layouts: Vec::new(),
             unknown: Vec::new(),
             lost: std::cell::RefCell::default(),
-            remaining: limit,
+            remaining: layout_work,
             lexical: LexicalTransfers::new(input_paths, input_objects),
-            lexical_limit,
-            lexical_spent: 0,
             root_condition: condition.clone(),
             output,
             decision_scope,
@@ -1310,13 +1304,8 @@ impl OutputPlacement {
             memo,
             syntax,
         };
-        build.lexical.remaining = lexical_limit;
         build.build_superposed(graph, condition);
         build.markers.incomplete |= !build.unknown.is_empty();
-        let cost = limit
-            .saturating_sub(build.remaining)
-            .saturating_add(build.lexical_spent.min(limit));
-        *remaining = remaining.saturating_sub(cost);
         let unknown = memo.normalize(Predicate::Or(build.unknown));
         if unknown != Predicate::False {
             let lost = build.lost.into_inner();
@@ -1896,7 +1885,6 @@ fn seal_exit_placement(
         };
     }
     let memo = &exit.state.heap.arena.predicate_memo;
-    let mut remaining = 8192;
     let mut placement = OutputPlacement::bounded(
         PlacementSource {
             graph: &Rc::new(exit.state.output.clone()),
@@ -1909,7 +1897,7 @@ fn seal_exit_placement(
         syntax,
         &exit.state.heap.arena.input_paths.borrow(),
         &exit.state.heap.arena.input_objects.borrow(),
-        &mut remaining,
+        LAYOUT_WORK,
     );
     stamp_document_validities(exit, reached, &mut placement.layouts);
     // A surviving exit can own a header even when the opposite branch aborted.
@@ -2430,8 +2418,6 @@ struct LayoutBuilder<'a> {
     lost: std::cell::RefCell<Vec<&'static crate::losses::Lost>>,
     remaining: usize,
     lexical: LexicalTransfers<'a>,
-    lexical_limit: usize,
-    lexical_spent: usize,
     root_condition: Predicate,
     output: FileOutput,
     decision_scope: u64,
@@ -2610,13 +2596,7 @@ impl LayoutBuilder<'_> {
         }
         let mut documents = Vec::new();
         for document in owned_documents {
-            // Each document chunk in a multi-document manifest gets its own lexical allowance so a
-            // large earlier document never starves later independent resources (ADR 0072 §10).
-            self.lexical.remaining = self.lexical_limit;
             let (document, invalid) = self.seal_document(document, &terms, &selections, &removed);
-            self.lexical_spent = self
-                .lexical_spent
-                .saturating_add(self.lexical_limit.saturating_sub(self.lexical.remaining));
             failures.extend(invalid);
             // Recovery proves only irreversible lexical failure, not resource placement.
             if !recovered {
@@ -3263,7 +3243,7 @@ impl<'a> LexicalTransfers<'a> {
             values: AHashMap::new(),
             transformed_values: AHashMap::new(),
             buffers: AHashMap::new(),
-            remaining: 4096,
+            remaining: TOKEN_WORK,
             input_paths,
             input_objects,
             map_depth: 0,
@@ -4744,9 +4724,11 @@ fn process_quoted_scalar(
         ScalarStyle::Plain => LexicalState::Plain,
     };
     let active = selection_guard(selections, node.span);
-    let mut states = with_token_budget(lexical, |lexical| lexical.token(owned, node, terms, memo));
+    let mut states = token_query(lexical, owned, terms, node.span.start, |lexical| {
+        lexical.token(owned, node, terms, memo)
+    });
     if collect_scalar_failures {
-        let flow = with_token_budget(lexical, |lexical| {
+        let flow = token_query(lexical, owned, terms, node.span.start, |lexical| {
             lexical.flow_tail(owned, node, terms, &states, memo)
         });
         let prefix = active_prefix(state).clone();
@@ -4838,7 +4820,7 @@ fn process_serialization_site(
         is_manifest: _,
     } = context;
     let (consumed, state) = progress;
-    if let Some(transfer) = with_token_budget(lexical, |lexical| {
+    if let Some(transfer) = token_query(lexical, owned, terms, node.span.start, |lexical| {
         serialization_transfer(owned, site, terms, context, lexical)
     }) {
         process_quoted_transfer(owned, context, transfer, consumed, state);
@@ -4865,18 +4847,32 @@ fn process_serialization_site(
     false
 }
 
-const PER_TOKEN_LEXICAL_LIMIT: usize = 2048;
+/// The work one query about one token may spend. A document has no total: what a token needs does
+/// not depend on the tokens before it, and one that runs out loses the condition of every later
+/// slot, so a total would silently end the constraints of a long file.
+const TOKEN_WORK: usize = 2048;
 
-fn with_token_budget<R>(
+/// Runs one query about the token at `start` under its own allowance. One that runs out is lost
+/// for every input from there on.
+fn token_query<R>(
     lexical: &mut LexicalTransfers<'_>,
-    f: impl FnOnce(&mut LexicalTransfers<'_>) -> R,
+    owned: &YamlOwnership,
+    terms: &[NodeRef],
+    start: usize,
+    query: impl FnOnce(&mut LexicalTransfers<'_>) -> R,
 ) -> R {
-    let total = lexical.remaining;
-    let allowance = total.min(PER_TOKEN_LEXICAL_LIMIT);
-    lexical.remaining = allowance;
-    let result = f(lexical);
-    let spent = allowance.saturating_sub(lexical.remaining);
-    lexical.remaining = total.saturating_sub(spent);
+    lexical.remaining = TOKEN_WORK;
+    let result = query(lexical);
+    if lexical.remaining == 0 {
+        crate::losses::record_with(lost!(TokenBudget, TokenWork), || {
+            let behind = Span::new(start, owned.skeleton.text.len());
+            segments_in(&owned.skeleton, behind)
+                .filter(|segment| segment.placeholder)
+                .filter_map(|segment| terms.get(segment.piece)?.node())
+                .flat_map(OutputNode::inputs)
+                .collect()
+        });
+    }
     result
 }
 
@@ -4981,7 +4977,7 @@ fn process_block_scalar_boundary(
 ) {
     let (selections, doc_bound_ranges, memo) = context;
     let (consumed, state) = progress;
-    let guard = with_token_budget(lexical, |lexical| {
+    let guard = token_query(lexical, owned, terms, node.span.start, |lexical| {
         block_scalar_boundary(owned, node, terms, memo, &mut lexical.remaining)
     });
     let active = selection_guard(selections, node.span);
@@ -7438,13 +7434,10 @@ impl super::DocumentExecution {
         &self,
         graph: &Rc<TextBuffer>,
         condition: &Predicate,
-        remaining: &mut usize,
+        layout_work: usize,
     ) -> Option<OutputPlacement> {
         let exit = self.exits.first()?;
-        if *remaining == 0 {
-            return None;
-        }
-        let placement = OutputPlacement::bounded(
+        Some(OutputPlacement::bounded(
             PlacementSource {
                 graph,
                 condition,
@@ -7456,15 +7449,8 @@ impl super::DocumentExecution {
             &mut SyntaxContexts::default(),
             &exit.state.heap.arena.input_paths.borrow(),
             &exit.state.heap.arena.input_objects.borrow(),
-            remaining,
-        );
-        if *remaining == 0 {
-            let _bound = tracing::debug_span!(
-                target: "helm_schema_ir::counters", "capture_placement_bound"
-            )
-            .entered();
-        }
-        Some(placement)
+            layout_work,
+        ))
     }
 }
 
@@ -7507,7 +7493,7 @@ impl OutputPlacement {
         graph: &Rc<TextBuffer>,
         condition: &Predicate,
         state: &super::State,
-        remaining: &mut usize,
+        layout_work: usize,
     ) -> Self {
         Self::bounded(
             PlacementSource {
@@ -7521,7 +7507,7 @@ impl OutputPlacement {
             &mut SyntaxContexts::default(),
             &state.heap.arena.input_paths.borrow(),
             &state.heap.arena.input_objects.borrow(),
-            remaining,
+            layout_work,
         )
     }
 

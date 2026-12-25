@@ -1,7 +1,7 @@
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_ast::DefineIndex;
 use helm_schema_core::ValuesPath;
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use test_util::prelude::sim_assert_eq;
 
 use super::{
@@ -147,6 +147,28 @@ fn a_placed_uncatalogued_call_reports_its_operand_path() {
         sites_at(&report, "name")
     );
     sim_assert_eq!(have: sites_at(&report, "kept"), want: Vec::<String>::new());
+}
+
+#[test]
+fn a_token_without_enough_work_names_every_path_behind_it() {
+    let defines = DefineIndex::new();
+    let template = formatdoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+          before: {{{{ .Values.before | quote }}}}
+          token: \"{holes}\"
+          after: {{{{ .Values.after | quote }}}}
+          last: {{{{ .Values.last | quote }}}}
+        ",
+        holes = "{{ len .Values.list }}".repeat(2100),
+    };
+    let (_, report) = collect(|| SymbolicIrContext::new(&defines).generate_contract_ir(&template));
+    let named = ["before", "list", "after", "last"]
+        .map(|path| sites_at(&report, path).contains(&"TokenBudget".to_owned()));
+    sim_assert_eq!(have: named, want: [false, true, true, true]);
 }
 
 #[test]

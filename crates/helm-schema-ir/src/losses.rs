@@ -90,6 +90,9 @@ pub(crate) enum LossSite {
     OutputBound,
     /// The heap widened an object past an allocation bound.
     HeapBound,
+    /// A query about one token exhausted its work allowance; the token's slot and every later slot
+    /// of its document lose their condition.
+    TokenBudget,
     /// The lexical transfer could not prove a scalar token preserved its boundaries.
     UnpreservedScalar,
     /// A placed relationship whose transform no destination demand can be pulled back through.
@@ -172,6 +175,7 @@ pub(crate) enum BoundReason {
     Alternatives,
     LayoutContexts,
     LayoutWork,
+    TokenWork,
     CallDepth,
 }
 
@@ -636,6 +640,7 @@ impl fmt::Display for LossSite {
             | Self::LayoutSelections
             | Self::OutputBound
             | Self::HeapBound
+            | Self::TokenBudget
             | Self::UnpreservedScalar => write!(formatter, "{self:?}"),
         }
     }

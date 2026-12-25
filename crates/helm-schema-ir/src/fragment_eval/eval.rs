@@ -766,7 +766,7 @@ impl<'a> Projection<'a, '_> {
         }
         let placement = self
             .execution
-            .place_capture(graph, ambient, &mut { PLACEMENT_ALLOWANCE });
+            .place_capture(graph, ambient, PLACEMENT_ALLOWANCE);
         let Some(placement) = placement else {
             return Vec::new();
         };

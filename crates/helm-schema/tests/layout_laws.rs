@@ -202,6 +202,42 @@ fn law1_range_ending_in_a_quote_keeps_later_and_earlier_fields_placed() -> eyre:
     Ok(())
 }
 
+/// The work one token may take does not depend on the tokens before it. Under a total for the whole
+/// document, the check of `replicas` ended without a trace after 137 such lines.
+#[test]
+fn a_field_keeps_its_place_however_many_tokens_come_before_it() -> eyre::Result<()> {
+    let mut images = String::new();
+    let mut defaults = json!({"replicas": 1, "name": "n", "tag": "t", "suffix": "s"});
+    for index in 0..160 {
+        writeln!(
+            images,
+            r#"    k{index}: {{{{ printf "%s/%s:%s-%s" .Values.r{index} .Values.name .Values.tag .Values.suffix | quote }}}}"#
+        )?;
+        if let Value::Object(fields) = &mut defaults {
+            fields.insert(format!("r{index}"), json!("r"));
+        }
+    }
+    let template = HEAD.replacen(
+        "  name: x\n",
+        &format!("  name: x\n  annotations:\n{images}"),
+        1,
+    );
+    let template = format!("{template}        image: nginx\n        name: manager\n");
+    let cases = [
+        ("defaults", json!({}), true),
+        ("replicas-text", json!({"replicas": "x"}), false),
+        ("replicas-number", json!({"replicas": 2}), true),
+        (
+            "replicas-text-with-another-registry",
+            json!({"replicas": "x", "r159": "other"}),
+            false,
+        ),
+    ];
+    let (have, want) = verdicts(&template, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
 #[test]
 fn law2_optional_payload_keeps_later_and_earlier_fields_placed() -> eyre::Result<()> {
     let template = formatdoc! {r"

@@ -66,8 +66,7 @@ pub(super) fn decode_yaml_capture(
     // Use only exported branch/activation links so prior-file survivals never leak into decoded
     // `Value::select` decisions (see `path.rs`).
     let ambient = state.path_predicate();
-    let mut remaining = DECODE_PLACEMENT_BUDGET;
-    let placement = OutputPlacement::for_decode(graph, &ambient, state, &mut remaining);
+    let placement = OutputPlacement::for_decode(graph, &ambient, state, DECODE_PLACEMENT_BUDGET);
     let layouts = placement.decode_layouts();
     if layouts.is_empty() || layouts.len() > MAX_DECODE_LAYOUTS {
         return fallback(state);

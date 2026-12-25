@@ -24,7 +24,7 @@ use super::{
     ChunkParseError, DocumentLayout, LayoutBuilder, LayoutContext, ManifestChunks, NodeRef,
     ParsedDocuments, SelectedCapability, SelectedSpan, SerializerSpelling, SyntaxContexts,
     flow_ancestor, indented_spelling, marker_ranges, possible_layout_guard, segments_in,
-    selection_guard, with_token_budget,
+    selection_guard, token_query,
 };
 use crate::losses::lost;
 
@@ -483,19 +483,20 @@ impl LayoutBuilder<'_> {
                 .iter()
                 .filter_map(|&index| owned.nodes.get(index))
             {
-                self.lexical.remaining = self.lexical_limit;
                 // The closed quoted sublanguage holds no `<`, so its texts never spell `<<`.
-                let ordinary = with_token_budget(&mut self.lexical, |lexical| {
-                    lexical.range(
-                        owned,
-                        key.span,
-                        &sup.context.terms,
-                        BTreeMap::from([(LexicalState::SingleSafe, Predicate::True)]),
-                        self.memo,
-                    )
-                })
-                .remove(&LexicalState::SingleSafe)
-                .unwrap_or(Predicate::False);
+                let terms = &sup.context.terms;
+                let ordinary =
+                    token_query(&mut self.lexical, owned, terms, key.span.start, |lexical| {
+                        lexical.range(
+                            owned,
+                            key.span,
+                            terms,
+                            BTreeMap::from([(LexicalState::SingleSafe, Predicate::True)]),
+                            self.memo,
+                        )
+                    })
+                    .remove(&LexicalState::SingleSafe)
+                    .unwrap_or(Predicate::False);
                 let active = if source_mapped {
                     selection_guard(
                         &sup.context.selections,
