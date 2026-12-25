@@ -55,6 +55,27 @@ fn shared_path_mapping_and_contract_export_do_not_unfold_the_dag() {
 }
 
 #[test]
+fn validity_path_mapping_does_not_unfold_shared_conditions() {
+    let mut reach = Predicate::truthy_path("leaf");
+    for level in 0..20 {
+        reach = if level % 2 == 0 {
+            Predicate::And(vec![reach.clone(), reach])
+        } else {
+            Predicate::Or(vec![reach.clone(), reach])
+        };
+    }
+    let atom = crate::ValidityAtom::new(reach.clone(), true, Some(reach), &mut |_| None);
+    let mut visits = 0;
+    let mapped = crate::Validity::new(None, vec![atom]).map_value_paths(&mut |_| {
+        visits += 1;
+        path("mapped")
+    });
+    // One visit for the paths of the node, one for the shared leaf of both conditions.
+    sim_assert_eq!(have: visits, want: 2);
+    sim_assert_eq!(have: mapped.value_paths(), want: BTreeSet::from([path("mapped")]));
+}
+
+#[test]
 fn exhausted_contract_export_cannot_activate_a_fact_unconditionally() {
     let predicate = Predicate::And(
         (0..5000)

@@ -31,10 +31,15 @@ struct ValidityNode {
     value_paths: Arc<BTreeSet<ValuesPath>>,
 }
 
-/// The chain nodes one deterministic path mapping has rewritten, each held with its original so
-/// the allocation address stays unique while the mapping runs.
+/// What one deterministic path mapping has rewritten.
 #[derive(Default)]
-pub struct ValidityMapping(ahash::AHashMap<*const ValidityNode, (Validity, Validity)>);
+pub struct ValidityMapping {
+    /// The chain nodes, each held with its original so the allocation address stays unique while
+    /// the mapping runs.
+    nodes: ahash::AHashMap<*const ValidityNode, (Validity, Validity)>,
+    /// The conditions of the atoms, whose parts are shared between atoms and within one of them.
+    conditions: crate::PredicateMapping,
+}
 
 /// One unknown effect's atom, `reach ⇒ ok`.
 #[derive(Clone)]
@@ -206,15 +211,19 @@ impl ValidityAtom {
         &self.0.lowered
     }
 
-    fn map_value_paths_changed<F>(&self, map: &mut F) -> (Self, bool)
+    fn map_value_paths_changed<F>(
+        &self,
+        map: &mut F,
+        conditions: &mut crate::PredicateMapping,
+    ) -> (Self, bool)
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
         let LoweredEffect { reach, ok } = &self.0.lowered;
-        let (mapped_reach, reach_changed) = self.0.reach.map_paths_changed(map, None);
+        let (mapped_reach, reach_changed) = self.0.reach.map_paths_changed(map, Some(conditions));
         let (mapped_ok, ok_changed) = match &self.0.ok {
             Some(predicate) => {
-                let (mapped, changed) = predicate.map_paths_changed(map, None);
+                let (mapped, changed) = predicate.map_paths_changed(map, Some(conditions));
                 (Some(mapped), changed)
             }
             None => (None, false),
@@ -725,7 +734,7 @@ impl Validity {
         let mut anchor = None;
         for ancestor in self.ancestry() {
             let key = Arc::as_ptr(&ancestor.0);
-            if let Some((_, existing)) = mapped.0.get(&key) {
+            if let Some((_, existing)) = mapped.nodes.get(&key) {
                 anchor = Some(existing.clone());
                 break;
             }
@@ -734,7 +743,9 @@ impl Validity {
                 .iter()
                 .all(|path| map(path.clone()) == *path)
             {
-                mapped.0.insert(key, (ancestor.clone(), ancestor.clone()));
+                mapped
+                    .nodes
+                    .insert(key, (ancestor.clone(), ancestor.clone()));
                 anchor = Some(ancestor.clone());
                 break;
             }
@@ -746,8 +757,13 @@ impl Validity {
                 (Some(mapped_anchor), Some(original)) => !mapped_anchor.ptr_eq(original),
                 _ => true,
             };
-            let (rewritten, _) = ancestor.map_anchored_paths_changed(anchor, anchor_changed, map);
-            mapped.0.insert(
+            let (rewritten, _) = ancestor.map_anchored_paths_changed(
+                anchor,
+                anchor_changed,
+                map,
+                &mut mapped.conditions,
+            );
+            mapped.nodes.insert(
                 Arc::as_ptr(&ancestor.0),
                 (ancestor.clone(), rewritten.clone()),
             );
@@ -767,10 +783,11 @@ impl Validity {
         anchor: Option<Self>,
         anchor_changed: bool,
         map: &mut impl FnMut(ValuesPath) -> ValuesPath,
+        conditions: &mut crate::PredicateMapping,
     ) -> (Self, bool) {
         let mut atoms: Option<Vec<ValidityAtom>> = None;
         for (index, atom) in self.atoms().iter().enumerate() {
-            let (mapped, changed) = atom.map_value_paths_changed(map);
+            let (mapped, changed) = atom.map_value_paths_changed(map, conditions);
             if changed {
                 let vec = atoms.get_or_insert_with(|| {
                     let mut prefix = Vec::with_capacity(self.atoms().len());
