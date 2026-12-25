@@ -211,10 +211,10 @@ tasks:
     desc: "test cargo workspace for all combinations of features"
     cmds:
       # The frozen witnesses are the one integration binary of the default profile.
-      - cargo nextest run -P default -p helm-schema --test family_witnesses --no-tests warn {{.CLI_ARGS}}
+      - cargo nextest run -P default -p helm-schema --test family_witnesses --no-tests warn --no-fail-fast {{.CLI_ARGS}}
       # Each combination links only what its unit tests need; `lint:fc` compiles the other targets.
       # clippy-wrapper has neither tests nor the library that `--lib` asks every package for.
-      - cargo fc --exclude-package clippy-wrapper nextest run -P default --lib --bins --no-tests warn {{.CLI_ARGS}}
+      - cargo fc --exclude-package clippy-wrapper nextest run -P default --lib --bins --no-tests warn --no-fail-fast {{.CLI_ARGS}}
 
   build:helmsweep:
     desc: "build the in-process Helm v4.2.3 lint/template driver of the landing sweep"
