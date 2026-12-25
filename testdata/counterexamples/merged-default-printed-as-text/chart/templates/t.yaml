@@ -1,0 +1,7 @@
+{{- $cfg := mergeOverwrite (deepCopy .Values.common) .Values.server }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: x
+  labels:
+    port: {{ $cfg.port | toString | quote }}

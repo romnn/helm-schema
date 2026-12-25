@@ -20,9 +20,7 @@ use crate::generation_decisions::{
     ContainmentCheck, ContainmentDecision, ContainmentShortCircuit, GenerationDecisions,
     ImplicationRef, OverlayResolution,
 };
-use crate::path_resolver::{
-    PathSchemaResolver, ResolvedPathSchema, serialization_suppresses_declaration,
-};
+use crate::path_resolver::{PathSchemaResolver, ResolvedPathSchema};
 use crate::provider_resolution::ProviderSchemaResolutions;
 use crate::provider_schema::ProviderSchemaCandidate;
 use crate::resolve_policy::{
@@ -302,15 +300,12 @@ pub(crate) fn collect_conditional_schemas(
                 values_yaml_doc,
             );
         }
-        let declared_types = if crate::path_resolver::opaque_scalar_default_is_replaced(
+        let declared_types = crate::path_resolver::declared_types_at(
             target_value_path,
             evidence,
             Some(&resolved_target.values_yaml_schema),
-        ) {
-            crate::DeclaredTypes::Annotate
-        } else {
-            declared_types
-        };
+            declared_types,
+        );
         let has_unconditional_self_presence_contract = evidence
             .conditional_overlays
             .iter()
@@ -727,7 +722,6 @@ pub(crate) fn collect_conditional_schemas(
         append_type_permission_fallback(
             &mut conditionals,
             resolved_target,
-            evidence,
             type_permissions,
             declared_types,
         );
@@ -930,7 +924,6 @@ fn schema_contains_type(schema: &Value, schema_type: &str) -> bool {
 fn append_type_permission_fallback(
     conditionals: &mut Vec<LoweredConjunct>,
     resolved: &ResolvedPathSchema,
-    evidence: &ContractPathSchemaEvidence,
     permissions: Vec<Vec<ConditionalGuard>>,
     declared_types: crate::DeclaredTypes,
 ) {
@@ -950,15 +943,10 @@ fn append_type_permission_fallback(
     }
     // Only declaration supplies the fallback; guarded runtime hints are not unconditional contracts.
     // An empty fallback still owns the base, while independent consumers remain below.
-    // Serialization already discarded the declaration's type; the fallback cannot restore it.
-    let declaration = if serialization_suppresses_declaration(evidence) {
-        crate::schema_model::empty_schema()
-    } else {
-        crate::values_yaml::declared_shape_alone(
-            declared_types,
-            resolved.values_yaml_schema.clone(),
-        )
-    };
+    let declaration = crate::values_yaml::declared_shape_alone(
+        declared_types,
+        resolved.values_yaml_schema.clone(),
+    );
     // A declaration fallback cannot make a nil entry stricter than a missing entry.
     // Any consumer that actually reads nil retains its own abort-grade requirement.
     let guards = vec![

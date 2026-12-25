@@ -1,0 +1,14 @@
+{{- $c := merge .Values.web .Values.shared }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: main
+      image: b
+      ports:
+        - containerPort: {{ $c.port | default 80 }}
+      env:
+        - name: PORT
+          value: {{ $c.port | quote }}

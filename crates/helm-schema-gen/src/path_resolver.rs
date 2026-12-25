@@ -199,7 +199,24 @@ fn unobserved_parent_in_unknown_region(
     false
 }
 
-pub(crate) fn opaque_scalar_default_is_replaced(
+/// What the type of a shipped default may demand of `path`, in every row of it alike: nothing
+/// once some use prints the value as text or replaces it.
+pub(crate) fn declared_types_at(
+    path: &ValuesPath,
+    evidence: &ContractPathSchemaEvidence,
+    declared_shape: Option<&Value>,
+    declared_types: DeclaredTypes,
+) -> DeclaredTypes {
+    if serialization_suppresses_declaration(evidence)
+        || opaque_scalar_default_is_replaced(path, evidence, declared_shape)
+    {
+        DeclaredTypes::Annotate
+    } else {
+        declared_types
+    }
+}
+
+fn opaque_scalar_default_is_replaced(
     path: &ValuesPath,
     evidence: &ContractPathSchemaEvidence,
     declared_shape: Option<&Value>,
@@ -236,16 +253,12 @@ fn resolve_path_evidence(
     let used_as_pathless_fragment = evidence.facts.used_as_pathless_fragment;
     let accepted_dependency_values_root_fragment =
         evidence.facts.accepted_dependency_values_root_fragment;
-    let declared_types = if serialization_suppresses_declaration(evidence)
-        || opaque_scalar_default_is_replaced(
-            value_path,
-            evidence,
-            values_yaml_info.map(|info| &info.schema),
-        ) {
-        DeclaredTypes::Annotate
-    } else {
-        declared_types
-    };
+    let declared_types = declared_types_at(
+        value_path,
+        evidence,
+        values_yaml_info.map(|info| &info.schema),
+        declared_types,
+    );
     let (shared, provider_schema_candidate) =
         build_shared_path_schema_values(value_path, evidence, provider_resolutions);
     let PolicyOutcomes {

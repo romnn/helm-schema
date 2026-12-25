@@ -8,7 +8,7 @@ use test_util::prelude::sim_assert_eq;
 
 use super::super::{ConditionalBaseEffect, append_type_permission_fallback};
 use crate::DeclaredTypes;
-use crate::path_resolver::PathSchemaResolver;
+use crate::path_resolver::{PathSchemaResolver, declared_types_at};
 use crate::provider_resolution::ProviderSchemaResolutions;
 
 #[derive(Debug)]
@@ -63,9 +63,13 @@ fn permission_fallback_uses_declaration_instead_of_a_runtime_type_hint() {
         append_type_permission_fallback(
             &mut conditionals,
             &resolved,
-            &evidence,
             permission.clone(),
-            policy,
+            declared_types_at(
+                &target,
+                &evidence,
+                Some(&resolved.values_yaml_schema),
+                policy,
+            ),
         );
         sim_assert_eq!(have: conditionals.len(), want: 1);
         for conditional in conditionals {
@@ -106,9 +110,13 @@ fn permission_fallback_leaves_executed_requirements_to_their_own_emission() {
     append_type_permission_fallback(
         &mut conditionals,
         &resolved,
-        &evidence,
         permission,
-        DeclaredTypes::Assert,
+        declared_types_at(
+            &target,
+            &evidence,
+            Some(&resolved.values_yaml_schema),
+            DeclaredTypes::Assert,
+        ),
     );
     assert!(conditionals.is_empty());
 }
