@@ -1,4 +1,4 @@
-//! Cache layout marker / invalidation contract tests.
+//! Cache layout marker contract tests.
 
 use std::fs;
 use std::sync::Arc;
@@ -8,7 +8,7 @@ use test_util::scratch::ScratchDir;
 use color_eyre::eyre;
 use helm_schema_k8s::{
     CACHE_LAYOUT_VERSION, Diagnostic, DiagnosticSink, K8sSchemaProvider,
-    KubernetesJsonSchemaProvider, LAYOUT_MARKER_FILENAME,
+    KubernetesJsonSchemaProvider, LAYOUT_MARKER_FILENAME, ProviderLookupResult,
 };
 
 /// Shared provider fixtures for K8s integration tests.
@@ -20,117 +20,56 @@ fn tmp_dir(label: &str) -> eyre::Result<std::path::PathBuf> {
 }
 
 #[test]
-fn legacy_cache_layout_is_invalidated_in_alpha() -> eyre::Result<()> {
-    let root = tmp_dir("legacy-k8s")?;
-    // Pre-populate the legacy layout: <root>/v1.35.0/foo.json directly,
-    // no per-source <default>/ directory and no marker.
-    fs::create_dir_all(root.join("v1.35.0")).expect("legacy version dir");
-    fs::write(root.join("v1.35.0/foo.json"), "{}").expect("seed legacy file");
+fn an_older_layout_is_neither_read_nor_deleted() -> eyre::Result<()> {
+    // The layout before per-source folders: `<root>/<version>/<file>`, no marker.
+    let root = tmp_dir("older-layout")?;
+    let older = root.join("v1.35.0/service-v1.json");
+    fs::create_dir_all(root.join("v1.35.0"))?;
+    fs::write(&older, r#"{"type":"object"}"#)?;
 
-    let mock = Arc::new(MockFetcher::new().with_default(MockResponse::NotFound));
-    let diagnostics = DiagnosticSink::new();
     let provider = KubernetesJsonSchemaProvider::new("v1.35.0")
         .with_cache_dir(root.clone())
-        .with_allow_download(true)
-        .with_fetcher(mock.clone())
-        .with_diagnostic_sink(diagnostics.clone());
-
-    // Trigger the layout check via any normal entry point.
+        .with_allow_download(false);
     let resource = helm_schema_core::ResourceRef::concrete("v1".to_string(), "Service".to_string());
-    let _ = provider.lookup(&resource, &helm_schema_core::YamlPath(Vec::new()));
+    let answer = provider.lookup(&resource, &helm_schema_core::YamlPath(Vec::new()));
 
-    // Legacy `<root>/v1.35.0/foo.json` was wiped.
     assert!(
-        !root.join("v1.35.0/foo.json").exists(),
-        "legacy file should have been wiped"
+        matches!(answer, ProviderLookupResult::NotOwned),
+        "the older layout answered: {answer:?}"
     );
-    // Current marker is present.
-    let marker = root.join(LAYOUT_MARKER_FILENAME);
-    assert!(marker.exists(), "current marker must be written");
-    let marker_value: u32 = fs::read_to_string(&marker)
-        .expect("read marker")
-        .trim()
-        .parse()
-        .expect("parse marker");
-    sim_assert_eq!(have: marker_value, want: CACHE_LAYOUT_VERSION);
-
-    // CacheLayoutInvalidated diagnostic was emitted.
-    let diagnostics = diagnostics.snapshot();
-    assert!(
-        diagnostics.iter().any(|d| matches!(
-            d,
-            Diagnostic::CacheLayoutInvalidated { cache_root, .. }
-                if cache_root == &root.display().to_string()
-        )),
-        "expected CacheLayoutInvalidated diagnostic; got {diagnostics:?}"
-    );
+    sim_assert_eq!(have: fs::read_to_string(&older)?, want: r#"{"type":"object"}"#);
     Ok(())
 }
 
 #[test]
-fn cache_layout_version_marker_written_after_repopulate() -> eyre::Result<()> {
+fn a_file_named_like_the_marker_is_left_alone() -> eyre::Result<()> {
+    let root = tmp_dir("marker-name-taken")?;
+    let taken = root.join(LAYOUT_MARKER_FILENAME);
+    fs::write(&taken, "not a version\n")?;
+
+    let provider = KubernetesJsonSchemaProvider::new("v1.35.0")
+        .with_cache_dir(root)
+        .with_allow_download(false);
+    let resource = helm_schema_core::ResourceRef::concrete("v1".to_string(), "Service".to_string());
+    let _ = provider.lookup(&resource, &helm_schema_core::YamlPath(Vec::new()));
+
+    sim_assert_eq!(have: fs::read_to_string(&taken)?, want: "not a version\n");
+    Ok(())
+}
+
+#[test]
+fn an_empty_root_gets_the_marker() -> eyre::Result<()> {
     let root = tmp_dir("empty-k8s")?;
-    let mock = Arc::new(MockFetcher::new().with_default(MockResponse::NotFound));
-    let diagnostics = DiagnosticSink::new();
     let provider = KubernetesJsonSchemaProvider::new("v1.35.0")
         .with_cache_dir(root.clone())
-        .with_allow_download(true)
-        .with_fetcher(mock.clone())
-        .with_diagnostic_sink(diagnostics.clone());
-
+        .with_allow_download(false);
     let resource = helm_schema_core::ResourceRef::concrete("v1".to_string(), "Service".to_string());
     let _ = provider.lookup(&resource, &helm_schema_core::YamlPath(Vec::new()));
 
-    let marker = root.join(LAYOUT_MARKER_FILENAME);
-    assert!(
-        marker.exists(),
-        "marker must be written even on first populate"
+    sim_assert_eq!(
+        have: fs::read_to_string(root.join(LAYOUT_MARKER_FILENAME))?,
+        want: format!("{CACHE_LAYOUT_VERSION}\n")
     );
-    let diagnostics = diagnostics.snapshot();
-    assert!(
-        !diagnostics
-            .iter()
-            .any(|d| matches!(d, Diagnostic::CacheLayoutInvalidated { .. })),
-        "first-populate must NOT emit an invalidation diagnostic"
-    );
-    Ok(())
-}
-
-#[test]
-fn cache_invalidation_emits_diagnostic() -> eyre::Result<()> {
-    // Same setup as `legacy_cache_layout_is_invalidated_in_alpha`, but
-    // asserting the exact diagnostic shape (previous_marker=None on
-    // first sweep, current_marker = compiled-in constant).
-    let root = tmp_dir("cache-inv-diag")?;
-    fs::create_dir_all(root.join("v1.35.0")).expect("legacy version dir");
-    fs::write(root.join("v1.35.0/foo.json"), "{}").expect("seed legacy file");
-
-    let mock = Arc::new(MockFetcher::new().with_default(MockResponse::NotFound));
-    let diagnostics = DiagnosticSink::new();
-    let provider = KubernetesJsonSchemaProvider::new("v1.35.0")
-        .with_cache_dir(root.clone())
-        .with_allow_download(true)
-        .with_fetcher(mock)
-        .with_diagnostic_sink(diagnostics.clone());
-
-    let resource = helm_schema_core::ResourceRef::concrete("v1".to_string(), "Service".to_string());
-    let _ = provider.lookup(&resource, &helm_schema_core::YamlPath(Vec::new()));
-
-    let snapshot = diagnostics.snapshot();
-    let inv = snapshot
-        .iter()
-        .find_map(|d| match d {
-            Diagnostic::CacheLayoutInvalidated {
-                cache_root,
-                previous_marker,
-                current_marker,
-            } => Some((cache_root.clone(), *previous_marker, *current_marker)),
-            _ => None,
-        })
-        .expect("CacheLayoutInvalidated must be present");
-    sim_assert_eq!(have: inv.0, want: root.display().to_string());
-    sim_assert_eq!(have: inv.1, want: None, "legacy layout has no prior marker");
-    sim_assert_eq!(have: inv.2, want: CACHE_LAYOUT_VERSION);
     Ok(())
 }
 
@@ -171,82 +110,6 @@ fn forward_incompat_cache_emits_diagnostic() -> eyre::Result<()> {
     sim_assert_eq!(have: payload.0, want: root.display().to_string());
     sim_assert_eq!(have: payload.1, want: CACHE_LAYOUT_VERSION + 999);
     sim_assert_eq!(have: payload.2, want: CACHE_LAYOUT_VERSION);
-    Ok(())
-}
-
-#[test]
-fn cache_invalidation_is_per_root() -> eyre::Result<()> {
-    use helm_schema_k8s::{Chain, CrdsCatalogSchemaProvider};
-
-    // K8s root: legacy layout; CRD root: current marker + valid entry.
-    let k8s_root = tmp_dir("per-root-k8s")?;
-    let crd_root = tmp_dir("per-root-crd")?;
-    fs::create_dir_all(k8s_root.join("v1.35.0")).expect("legacy K8s");
-    fs::write(k8s_root.join("v1.35.0/foo.json"), "{}").expect("seed legacy K8s");
-
-    fs::write(
-        crd_root.join(LAYOUT_MARKER_FILENAME),
-        format!("{CACHE_LAYOUT_VERSION}\n"),
-    )
-    .expect("seed CRD marker");
-    fs::create_dir_all(crd_root.join("default/monitoring.coreos.com")).expect("seed CRD group dir");
-    let crd_file = crd_root.join("default/monitoring.coreos.com/servicemonitor_v1.json");
-    fs::write(&crd_file, r#"{"type":"object"}"#).expect("seed CRD file");
-
-    let mock = Arc::new(MockFetcher::new().with_default(MockResponse::NotFound));
-    let diagnostics = DiagnosticSink::new();
-    let k8s_provider = KubernetesJsonSchemaProvider::new("v1.35.0")
-        .with_cache_dir(k8s_root.clone())
-        .with_allow_download(true)
-        .with_fetcher(mock.clone())
-        .with_diagnostic_sink(diagnostics.clone());
-    let crd_provider = CrdsCatalogSchemaProvider::new()
-        .with_cache_dir(crd_root.clone())
-        .with_allow_download(true)
-        .with_fetcher(mock)
-        .with_diagnostic_sink(diagnostics.clone());
-
-    let chain = Chain::new(vec![Box::new(crd_provider), Box::new(k8s_provider)])
-        .with_diagnostic_sink(diagnostics.clone());
-
-    // Probe a K8s resource → triggers K8s layout check (invalidation).
-    let _ = chain.schema_fragment_for_resource_path(
-        &helm_schema_core::ResourceRef::concrete("v1".to_string(), "Service".to_string()),
-        &helm_schema_core::YamlPath(Vec::new()),
-    );
-    // Probe a CRD resource → triggers CRD layout check (no-op).
-    let _ = chain.schema_fragment_for_resource_path(
-        &helm_schema_core::ResourceRef::concrete(
-            "monitoring.coreos.com/v1".to_string(),
-            "ServiceMonitor".to_string(),
-        ),
-        &helm_schema_core::YamlPath(Vec::new()),
-    );
-
-    let snapshot = diagnostics.snapshot();
-    let k8s_invalidated = snapshot.iter().any(|d| {
-        matches!(
-            d,
-            Diagnostic::CacheLayoutInvalidated { cache_root, .. }
-                if cache_root == &k8s_root.display().to_string()
-        )
-    });
-    let crd_invalidated = snapshot.iter().any(|d| {
-        matches!(
-            d,
-            Diagnostic::CacheLayoutInvalidated { cache_root, .. }
-                if cache_root == &crd_root.display().to_string()
-        )
-    });
-    assert!(
-        k8s_invalidated,
-        "K8s root must be invalidated (legacy layout)"
-    );
-    assert!(
-        !crd_invalidated,
-        "CRD root must NOT be invalidated (current marker)"
-    );
-    assert!(crd_file.exists(), "CRD content must survive untouched");
     Ok(())
 }
 
@@ -334,11 +197,11 @@ fn cache_forward_incompat_one_root_does_not_block_other() -> eyre::Result<()> {
 }
 
 #[test]
-fn override_dir_never_invalidated() -> eyre::Result<()> {
+fn override_dir_gets_no_marker() -> eyre::Result<()> {
     use helm_schema_k8s::{Chain, CrdsCatalogSchemaProvider, LocalSchemaProvider};
 
     let override_dir = tmp_dir("override-untouched")?;
-    let cache_dir = tmp_dir("cache-wiped")?;
+    let cache_dir = tmp_dir("override-cache")?;
 
     // Hand-maintained override schema.
     fs::create_dir_all(override_dir.join("g.io")).expect("override group dir");
@@ -347,14 +210,6 @@ fn override_dir_never_invalidated() -> eyre::Result<()> {
         r#"{"type":"object","properties":{"spec":{"type":"object"}}}"#,
     )
     .expect("seed override");
-
-    // Pre-populate the *cache* dir with a legacy layout (no marker).
-    fs::create_dir_all(cache_dir.join("monitoring.coreos.com")).expect("legacy crd cache");
-    fs::write(
-        cache_dir.join("monitoring.coreos.com/servicemonitor_v1.json"),
-        r#"{"type":"object"}"#,
-    )
-    .expect("seed legacy crd file");
 
     let mock = Arc::new(MockFetcher::new().with_default(MockResponse::NotFound));
     let diagnostics = DiagnosticSink::new();
@@ -379,16 +234,10 @@ fn override_dir_never_invalidated() -> eyre::Result<()> {
     // Override file is untouched.
     assert!(
         override_dir.join("g.io/foo_v1alpha1.json").exists(),
-        "override file must NOT be wiped"
+        "override file must stay"
     );
-    // Cache dir's legacy file was wiped (separate concern, included here
-    // to ensure the test exercises the actual invalidation pathway).
-    assert!(
-        !cache_dir
-            .join("monitoring.coreos.com/servicemonitor_v1.json")
-            .exists(),
-        "cache dir's legacy file should have been wiped"
-    );
+    // The cache dir was used, so the check ran.
+    assert!(cache_dir.join(LAYOUT_MARKER_FILENAME).exists());
     // No marker was written to the override dir.
     assert!(
         !override_dir.join(LAYOUT_MARKER_FILENAME).exists(),
@@ -417,13 +266,15 @@ fn cache_layout_version_newer_marker_refuses_mutation() -> eyre::Result<()> {
     let resource = helm_schema_core::ResourceRef::concrete("v1".to_string(), "Service".to_string());
     let _ = provider.lookup(&resource, &helm_schema_core::YamlPath(Vec::new()));
 
-    // Marker untouched.
-    let marker_value: u32 = fs::read_to_string(root.join(LAYOUT_MARKER_FILENAME))
-        .expect("read marker")
-        .trim()
-        .parse()
-        .expect("parse marker");
-    sim_assert_eq!(have: marker_value, want: CACHE_LAYOUT_VERSION + 999);
+    // The marker is untouched and still the only entry: no lookup left a trace.
+    let entries = fs::read_dir(&root)?
+        .map(|entry| Ok(entry?.file_name()))
+        .collect::<std::io::Result<Vec<_>>>()?;
+    sim_assert_eq!(have: entries, want: vec![std::ffi::OsString::from(LAYOUT_MARKER_FILENAME)]);
+    sim_assert_eq!(
+        have: fs::read_to_string(root.join(LAYOUT_MARKER_FILENAME))?,
+        want: format!("{}\n", CACHE_LAYOUT_VERSION + 999)
+    );
 
     let diagnostics = diagnostics.snapshot();
     assert!(

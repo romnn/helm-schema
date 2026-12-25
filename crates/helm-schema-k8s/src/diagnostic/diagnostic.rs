@@ -67,13 +67,6 @@ pub enum DiagnosticKey {
         /// Filesystem path of the unreadable override.
         override_path: String,
     },
-    /// An older cache layout was invalidated before use.
-    CacheLayoutInvalidated {
-        /// Root directory containing the cache.
-        cache_root: String,
-        /// Layout marker previously found on disk.
-        previous_marker: Option<u32>,
-    },
     /// The on-disk cache was written by a newer incompatible binary.
     CacheLayoutForwardIncompatible {
         /// Root directory containing the cache.
@@ -184,15 +177,6 @@ pub enum Diagnostic {
         override_path: String,
         /// Human-readable I/O failure.
         io_error: String,
-    },
-    /// An obsolete cache layout was discarded.
-    CacheLayoutInvalidated {
-        /// Root directory containing the cache.
-        cache_root: String,
-        /// Layout marker previously found on disk.
-        previous_marker: Option<u32>,
-        /// Layout marker required by this binary.
-        current_marker: u32,
     },
     /// A newer on-disk cache layout cannot be read safely.
     CacheLayoutForwardIncompatible {
@@ -313,14 +297,6 @@ impl Diagnostic {
                 api_version: api_version.clone(),
                 override_path: override_path.clone(),
             },
-            Diagnostic::CacheLayoutInvalidated {
-                cache_root,
-                previous_marker,
-                ..
-            } => DiagnosticKey::CacheLayoutInvalidated {
-                cache_root: cache_root.clone(),
-                previous_marker: *previous_marker,
-            },
             Diagnostic::CacheLayoutForwardIncompatible {
                 cache_root,
                 on_disk_marker,
@@ -380,7 +356,6 @@ impl Diagnostic {
             Diagnostic::ResolvedFromFallbackVersion { .. }
             | Diagnostic::InferredApiVersion { .. }
             | Diagnostic::LocalOverrideUnreadable { .. }
-            | Diagnostic::CacheLayoutInvalidated { .. }
             | Diagnostic::CacheLayoutForwardIncompatible { .. }
             | Diagnostic::CacheWriteSkipped { .. }
             | Diagnostic::InputChannelNumericRangeAmbiguity { .. }

@@ -33,13 +33,12 @@ pub struct CrdArgs {
     #[arg(long = "crd-catalog-mirror")]
     pub crd_catalog_mirror: Vec<String>,
 
-    /// Managed cache root for CRD schemas. Subject to the cache
-    /// invalidation contract.
+    /// Managed cache root for CRD schemas. Only its per-source folders
+    /// and the layout marker are used; any other file is left alone.
     #[arg(long = "crd-catalog-cache-dir")]
     pub crd_catalog_cache_dir: Option<PathBuf>,
 
-    /// Hand-maintained CRD schema overrides. Never wiped, never
-    /// subject to the cache invalidation contract.
+    /// Hand-maintained CRD schema overrides. Only ever read.
     #[arg(long = "crd-override-dir")]
     pub crd_override_dir: Option<PathBuf>,
 
@@ -75,14 +74,14 @@ impl CrdArgs {
     pub fn validate(&self) -> Result<(), String> {
         if self.crd_catalog_dir_removed.is_some() {
             return Err(
-                "--crd-catalog-dir is removed; use --crd-override-dir (hand-maintained schemas, never wiped) and/or --crd-catalog-cache-dir (managed cache root)".to_string(),
+                "--crd-catalog-dir is removed; use --crd-override-dir (hand-maintained schemas, only ever read) and/or --crd-catalog-cache-dir (managed cache root)".to_string(),
             );
         }
         if let (Some(o), Some(c)) = (&self.crd_override_dir, &self.crd_catalog_cache_dir)
             && o == c
         {
             return Err(
-                "--crd-override-dir and --crd-catalog-cache-dir must point at different paths (override is hand-maintained, cache is wipe-eligible)".to_string(),
+                "--crd-override-dir and --crd-catalog-cache-dir must point at different paths (override is hand-maintained, helm-schema writes to the cache)".to_string(),
             );
         }
         Ok(())

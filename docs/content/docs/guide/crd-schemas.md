@@ -49,7 +49,7 @@ Files are keyed by `(group, version, kind)` at `<group>/<kind>_<version>.json`. 
 
 Two things to know:
 
-- This directory is **never wiped** and is not subject to the cache invalidation contract — it is your content, not a managed cache. Do not point it at a directory you don't control.
+- This directory is only ever read — it is your content, not a managed cache. Do not point it at a directory you don't control.
 - If an override file *claims* a resource but is unreadable, the chain emits [`LocalOverrideUnreadable`]({{< relref "/docs/reference/diagnostics.md" >}}) and **does not fall through** to the catalog or upstream. Silently substituting a different schema for one you pinned would be wrong.
 
 > [!NOTE]

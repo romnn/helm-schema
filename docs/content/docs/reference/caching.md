@@ -34,7 +34,7 @@ With no flag and no environment override, each root resolves to the per-user cac
 
 The fallback chain only accepts absolute paths (relative values are ignored, per the XDG rule) and ends at the system temp directory — a working-directory-relative cache would make the location depend on where you launched the tool, so the same chart would consult different caches from different directories. The explicit overrides are taken verbatim, like their flags.
 
-`--crd-override-dir` is a **different concept** — hand-maintained content, never wiped, no marker, not subject to the policy below. Mixing the two roles in one directory is prevented at CLI parse time.
+`--crd-override-dir` is a **different concept** — hand-maintained content, only ever read, without a marker. Mixing the two roles in one directory is prevented at CLI parse time.
 
 ## Per-source layout
 
@@ -65,10 +65,10 @@ The cache layout is **not a stable compatibility surface during alpha**. Each ma
 | Marker state | Behavior | Diagnostic |
 |---|---|---|
 | Matches the binary | Used as-is | — |
-| Missing, root populated (legacy) | Managed subtree wiped and repopulated | `CacheLayoutInvalidated` |
-| Missing, root empty | First-populate; marker written | — |
-| Older than the binary | Wiped and repopulated | `CacheLayoutInvalidated` |
+| Missing | Marker written, root used | — |
 | Newer than the binary | Binary refuses to mutate the root; left untouched | `CacheLayoutForwardIncompatible` |
+
+helm-schema only uses its per-source folders and the marker. Everything else in the folder is neither read, changed nor deleted, whatever its name. Files of an older cache layout therefore stay until you remove them.
 
 On a forward-incompatible marker, upgrade `helm-schema` or point the flag at a different path.
 

@@ -1,7 +1,7 @@
 # 0030. Managed cache layout: per-source namespaces and a version marker
 
 Status: Accepted
-Date: 2026-05-18 (README and provider code introduced in cc2662e6)
+Date: 2026-05-18 (README and provider code introduced in cc2662e6); amended 2026-12-25 (a cache root is never wiped)
 
 ## Context
 
@@ -24,11 +24,14 @@ binary could return wrong or unreadable entries.
   only the currently configured source ids.
 - **Layout version.** The layout is not a stable compatibility surface during
   alpha. Each managed root carries a `CACHE_LAYOUT_VERSION` marker, checked
-  once per root per process: a matching marker is used as-is; an empty root is
-  populated and marked; a missing marker on a populated root, or an older one,
-  wipes and repopulates the managed subtree (`CacheLayoutInvalidated`); a newer
-  marker makes the root read-only (`CacheLayoutForwardIncompatible`).
+  once per root per process: a root without a marker gets one; a newer marker
+  leaves the root unused and untouched (`CacheLayoutForwardIncompatible`).
   Kubernetes and CRD roots are versioned independently.
+- **Nothing is wiped.** A root is a folder the user names, so it may hold
+  anything. Only the per-source folders and the marker are used. Files of an
+  older layout lie beside those folders, are never read, and stay. A new layout
+  must therefore keep its entries at paths no earlier layout used, and raise
+  the marker of the roots it writes to.
 
 ## Consequences
 
@@ -39,7 +42,7 @@ binary could return wrong or unreadable entries.
   404 from one source never answers for another.
 - A stale cache is recomputed rather than trusted (ADR [0028](0028-schema-cache-is-fetch-on-miss-never-an-oracle.md)); a
   forward-incompatible Kubernetes cache does not block CRD resolution.
-- `--crd-override-dir` is hand-maintained content, never wiped and without a
+- `--crd-override-dir` is hand-maintained content, only ever read and without a
   marker; mixing the two roles in one directory is rejected at CLI parse time
   (ADR [0031](0031-provider-chain-precedence-and-authoritative-overrides.md)). The committed test provider bundle carries the markers.
 
@@ -52,3 +55,6 @@ binary could return wrong or unreadable entries.
   `crds_catalog/cross_scan.rs`
 - `testdata/provider-bundle/*/CACHE_LAYOUT_VERSION`
 - Commit cc2662e6 (2026-05-18)
+- Until 2026-12-25 a populated root without a marker was wiped. The check for a
+  populated root asked only for a folder name with a dot (CRDs) or like `v1.2`
+  (Kubernetes), so a project folder with a `.git` lost every file.

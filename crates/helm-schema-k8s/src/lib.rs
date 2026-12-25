@@ -2,8 +2,7 @@
 //!
 //! Composed from these cross-cutting modules:
 //!   - [`fetch`]: HTTP boundary (`HttpFetcher` trait + `UreqFetcher`).
-//!   - [`cache`]: per-source layout, marker-based invalidation,
-//!     negative cache.
+//!   - [`cache`]: per-source layout, layout marker, negative cache.
 //!   - [`diagnostic`]: typed `Diagnostic` enum + `DiagnosticSink`.
 //!   - [`lookup`]: `K8sSchemaProvider` trait, `ProviderLookupResult`,
 //!     `ChainLookupOutcome`, `Chain`.

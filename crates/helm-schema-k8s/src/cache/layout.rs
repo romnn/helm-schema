@@ -8,9 +8,12 @@ use super::cache_entry::PortableCachePath;
 /// Filename of the per-root cache layout marker.
 pub const LAYOUT_MARKER_FILENAME: &str = "CACHE_LAYOUT_VERSION";
 
-/// The compiled-in cache layout version. Incrementing this constant in
-/// a new helm-schema build triggers per-root invalidation for any cache
-/// that records a lower (or missing) marker.
+/// The compiled-in cache layout version. A root whose marker is higher is
+/// left alone.
+///
+/// Nothing in a root is deleted, so a new layout must keep its entries at
+/// paths no earlier layout used, and must raise the marker of the roots it
+/// writes to.
 pub const CACHE_LAYOUT_VERSION: u32 = 1;
 
 /// Compute the cache path for a single K8s schema file under the
@@ -112,25 +115,6 @@ fn cache_home_for(windows: bool, get: impl Fn(&str) -> Option<PathBuf>) -> Optio
 fn env_path(var: &str) -> Option<PathBuf> {
     let value = std::env::var_os(var)?;
     (!value.is_empty()).then(|| PathBuf::from(value))
-}
-
-pub(crate) fn cache_root_has_legacy_layout(
-    root: &Path,
-    legacy_dir_name: impl Fn(&str) -> bool,
-) -> bool {
-    let Ok(entries) = fs::read_dir(root) else {
-        return false;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
-        if name == LAYOUT_MARKER_FILENAME || !entry.path().is_dir() {
-            continue;
-        }
-        if legacy_dir_name(&name) {
-            return true;
-        }
-    }
-    false
 }
 
 /// Named subdirectories of `dir`, in raw `read_dir` order. Non-UTF-8

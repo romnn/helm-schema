@@ -77,12 +77,6 @@ fn crd_loose_never_substitutes_version() -> eyre::Result<()> {
         crd_doc(),
     )
     .expect("seed v1 schema");
-    // Marker so the cache isn't wiped.
-    fs::write(
-        cache.join("CACHE_LAYOUT_VERSION"),
-        format!("{}\n", helm_schema_k8s::CACHE_LAYOUT_VERSION),
-    )
-    .expect("seed marker");
 
     let mock = Arc::new(MockFetcher::new().with_default(MockResponse::NotFound));
     let diagnostics = DiagnosticSink::new();
@@ -124,11 +118,6 @@ fn crd_loose_never_substitutes_version() -> eyre::Result<()> {
 #[test]
 fn crd_loose_available_at_other_versions_local_cache_only() -> eyre::Result<()> {
     let cache = tmp_dir("crd-cache-only-hint")?;
-    fs::write(
-        cache.join("CACHE_LAYOUT_VERSION"),
-        format!("{}\n", helm_schema_k8s::CACHE_LAYOUT_VERSION),
-    )
-    .expect("seed marker");
 
     let mock = Arc::new(MockFetcher::new().with_default(MockResponse::NotFound));
     let diagnostics = DiagnosticSink::new();
@@ -166,11 +155,6 @@ fn crd_strict_suppresses_cross_scan_keeps_mirrors() -> eyre::Result<()> {
     // Strict mode: cross-scan + CrdVersionAvailableAtOtherVersions
     // are suppressed, but mirrors are still consulted.
     let cache = tmp_dir("crd-strict-keeps-mirrors")?;
-    fs::write(
-        cache.join("CACHE_LAYOUT_VERSION"),
-        format!("{}\n", helm_schema_k8s::CACHE_LAYOUT_VERSION),
-    )
-    .expect("seed marker");
     // Pre-populate v1 in the default namespace (cross-scan would find this).
     fs::create_dir_all(cache.join("default/monitoring.coreos.com")).expect("seed group dir");
     fs::write(

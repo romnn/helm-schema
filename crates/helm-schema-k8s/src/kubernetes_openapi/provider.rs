@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use helm_schema_core::{ApiPresenceQuery, ResourceRef, YamlPath};
@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use crate::cache::{
     CacheEntry, LayoutCheckOutcome, LayoutChecker, NegativeCache, SourceDocCache,
-    cache_root_has_legacy_layout, default_cache_dir, subdirs,
+    default_cache_dir, subdirs,
 };
 use crate::diagnostic::DiagnosticSink;
 use crate::fetch::{HttpFetcher, UreqFetcher};
@@ -340,11 +340,8 @@ impl KubernetesJsonSchemaProvider {
     }
 
     fn run_layout_check(&self) -> LayoutCheckOutcome {
-        self.layout_checker.check_and_prepare(
-            &self.cache_dir,
-            self.diagnostic_sink.as_ref(),
-            k8s_root_has_legacy_layout,
-        )
+        self.layout_checker
+            .check_and_prepare(&self.cache_dir, self.diagnostic_sink.as_ref())
     }
 
     #[tracing::instrument(skip_all, fields(kind = resource.kind.as_str(), api_version = resource.api_version.as_str(), path_len = path.0.len()))]
@@ -627,27 +624,6 @@ impl K8sSchemaProvider for KubernetesJsonSchemaProvider {
         }
         self.release_catalog_omits(primary, &probe)
     }
-}
-
-/// True if the cache root contains a "legacy" K8s layout (i.e. version
-/// dirs sitting directly under the root, no `<source_id>` layer).
-fn k8s_root_has_legacy_layout(root: &Path) -> bool {
-    // A directory named like `v1.35.0` (legacy) vs a per-source dir
-    // (`default`, `<hash>`). The legacy layout puts version dirs at
-    // the top.
-    cache_root_has_legacy_layout(root, looks_like_k8s_version_dir)
-}
-
-fn looks_like_k8s_version_dir(name: &str) -> bool {
-    let s = name.trim_start_matches('v');
-    let mut parts = s.split('.');
-    let Some(major) = parts.next() else {
-        return false;
-    };
-    let Some(minor) = parts.next() else {
-        return false;
-    };
-    major.chars().all(|c| c.is_ascii_digit()) && minor.chars().all(|c| c.is_ascii_digit())
 }
 
 fn default_k8s_schema_cache_dir() -> PathBuf {

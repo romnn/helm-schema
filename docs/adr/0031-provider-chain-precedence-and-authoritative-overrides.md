@@ -30,7 +30,7 @@ through to the catalog or upstream.
 
 - Silently substituting a different schema for one the user pinned is ruled
   out.
-- The override directory is never wiped and is not a managed cache
+- The override directory is only ever read and is not a managed cache
   (ADR [0030](0030-managed-cache-layout.md)); the CLI rejects mixing the two roles in one directory.
 - The old `--crd-catalog-dir` flag was removed in favour of
   `--crd-override-dir` (hand-maintained) and `--crd-catalog-cache-dir`

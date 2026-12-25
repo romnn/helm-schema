@@ -79,7 +79,7 @@ retention contract, and precedence rules.
 | `--k8s-version-fallback <auto\|N>` | Auto-extend a single `--k8s-version` with older minors. `auto` uses the default window; `<N>` sets the window size. Conflicts with `--strict-k8s-version`. |
 | `--strict-k8s-version` | Suppress the auto-fallback chain. |
 | `--k8s-schema-mirror <URL>` | Additional upstream Kubernetes schema mirror. Repeatable. Available in strict and loose modes. |
-| `--k8s-schema-cache-dir <DIR>` | Managed cache root for Kubernetes schemas. Subject to the cache invalidation contract. |
+| `--k8s-schema-cache-dir <DIR>` | Managed cache root for Kubernetes schemas. Only its per-source folders and the layout marker are used; any other file is left alone. |
 | `--no-cache` | Bypass cache **reads** and re-check upstream directly. Successful responses and authoritative 404s still refresh the cache. |
 | `--offline` | Force offline; use only local caches. Equivalent to `HELM_SCHEMA_ALLOW_NET=0`. |
 | `--no-k8s-schemas` | Skip upstream Kubernetes schemas entirely (template analysis only). |
@@ -93,8 +93,8 @@ See [Kubernetes schemas]({{< relref "/docs/guide/kubernetes-schemas.md" >}}).
 | `--crd-version-lookup <strict\|loose>` | CRD version lookup mode. Default `strict` (only the exact `(group, kind, version)`); `loose` adds a local cross-scan and informational hints. Never substitutes a version. |
 | `--strict-crd-version` | Short alias for `--crd-version-lookup=strict`. |
 | `--crd-catalog-mirror <URL>` | Additional upstream CRD catalog mirror. Repeatable. Available in both modes. |
-| `--crd-catalog-cache-dir <DIR>` | Managed cache root for CRD schemas. Subject to the cache invalidation contract. |
-| `--crd-override-dir <DIR>` | Hand-maintained schema overrides at the top of the lookup chain. Never wiped; not a managed cache. Keyed by `(group, version, kind)`. |
+| `--crd-catalog-cache-dir <DIR>` | Managed cache root for CRD schemas. Only its per-source folders and the layout marker are used; any other file is left alone. |
+| `--crd-override-dir <DIR>` | Hand-maintained schema overrides at the top of the lookup chain. Only ever read; not a managed cache. Keyed by `(group, version, kind)`. |
 | `--crd-cache-record-source` | Write a `<schema>.json.meta` sidecar next to each CRD cache entry recording the fetch URL and timestamp. |
 
 See [CRD schemas]({{< relref "/docs/guide/crd-schemas.md" >}}).

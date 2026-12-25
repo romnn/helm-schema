@@ -55,11 +55,6 @@ fn sample_variants() -> Vec<Diagnostic> {
             override_path: "/path/to/file".to_string(),
             io_error: "permission denied".to_string(),
         },
-        Diagnostic::CacheLayoutInvalidated {
-            cache_root: "/cache".to_string(),
-            previous_marker: None,
-            current_marker: 1,
-        },
         Diagnostic::CacheLayoutForwardIncompatible {
             cache_root: "/cache".to_string(),
             on_disk_marker: 99,

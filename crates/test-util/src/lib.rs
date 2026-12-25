@@ -148,9 +148,7 @@ pub fn workspace_testdata() -> PathBuf {
 ///
 /// `role` names the provider slot (`"k8s"`, `"crd"`, `"crd-override"`).
 /// Each role gets its own directory because the managed cache roots are
-/// versioned and invalidated independently: pointing two providers at one
-/// directory lets one provider's layout check read the other's content as a
-/// legacy layout and wipe it.
+/// versioned independently.
 ///
 /// The base is a process-scoped [`scratch::ScratchDir`]: under nextest's
 /// process-per-test model each test gets its own directories, and offline

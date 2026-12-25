@@ -47,8 +47,8 @@ pub struct K8sArgs {
     #[arg(long = "k8s-schema-mirror")]
     pub k8s_schema_mirror: Vec<String>,
 
-    /// Managed cache root for K8s schemas. Subject to the cache
-    /// invalidation contract.
+    /// Managed cache root for K8s schemas. Only its per-source folders
+    /// and the layout marker are used; any other file is left alone.
     #[arg(long = "k8s-schema-cache-dir")]
     pub k8s_schema_cache_dir: Option<PathBuf>,
 

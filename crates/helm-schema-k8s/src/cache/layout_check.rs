@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::Write as _;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -9,10 +10,8 @@ use super::layout::{CACHE_LAYOUT_VERSION, layout_marker_path};
 /// Outcome of a per-root layout check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LayoutCheckOutcome {
-    /// Root was empty or had a matching marker — safe to use as-is.
+    /// Safe to read and to add entries.
     Ok,
-    /// Root was wiped (legacy layout or older marker). Repopulate.
-    Invalidated,
     /// Root carries a marker newer than this binary. Untouched; caller
     /// must skip writes and treat the cache as read-only.
     ForwardIncompatible,
@@ -34,29 +33,17 @@ impl LayoutChecker {
 
     /// Check a managed cache root against [`CACHE_LAYOUT_VERSION`].
     ///
-    /// On first call for a given `root`, applies the
-    /// [Cache compatibility policy (alpha)]:
-    ///   - missing marker AND empty/non-existent root → `Ok`, no wipe;
-    ///   - missing marker AND populated subtree → wipe, then `Invalidated`;
-    ///   - marker matches compiled → `Ok`;
-    ///   - marker < compiled → wipe + `Invalidated`;
-    ///   - marker > compiled → `ForwardIncompatible` (no mutation).
+    /// A newer marker makes the root [`LayoutCheckOutcome::ForwardIncompatible`]
+    /// and pushes [`Diagnostic::CacheLayoutForwardIncompatible`] once per root
+    /// per process. A root without a marker gets one.
     ///
-    /// Emits [`Diagnostic::CacheLayoutInvalidated`] or
-    /// [`Diagnostic::CacheLayoutForwardIncompatible`] exactly once per
-    /// root per process.
-    ///
-    /// `populated_subtree_check` is a callback the caller supplies to
-    /// determine whether the root contains anything that would qualify
-    /// as a "populated managed subtree" — the K8s provider checks for
-    /// version dirs, the CRD provider checks for source-namespace dirs
-    /// or group dirs. Returning `true` from this callback triggers a
-    /// wipe when the marker is missing.
-    pub(crate) fn check_and_prepare<F: FnOnce(&Path) -> bool>(
+    /// Nothing in a root is deleted: the user names the folder, so it may hold
+    /// anything. Entries are only looked up under `<root>/<source_id>/`, so
+    /// everything beside those folders stays unread.
+    pub(crate) fn check_and_prepare(
         &self,
         root: &Path,
         sink: Option<&DiagnosticSink>,
-        populated_subtree_check: F,
     ) -> LayoutCheckOutcome {
         if let Ok(guard) = self.seen.lock()
             && let Some(prev) = guard.get(root)
@@ -64,7 +51,7 @@ impl LayoutChecker {
             return *prev;
         }
 
-        let outcome = perform_check(root, sink, populated_subtree_check);
+        let outcome = perform_check(root, sink);
 
         if let Ok(mut guard) = self.seen.lock() {
             guard.insert(root.to_path_buf(), outcome);
@@ -73,43 +60,27 @@ impl LayoutChecker {
     }
 }
 
-fn perform_check<F: FnOnce(&Path) -> bool>(
-    root: &Path,
-    sink: Option<&DiagnosticSink>,
-    populated_subtree_check: F,
-) -> LayoutCheckOutcome {
+fn perform_check(root: &Path, sink: Option<&DiagnosticSink>) -> LayoutCheckOutcome {
     let marker_path = layout_marker_path(root);
-    let on_disk = read_marker(&marker_path);
-
-    match on_disk {
-        Some(value) if value == CACHE_LAYOUT_VERSION => LayoutCheckOutcome::Ok,
-        Some(value) if value > CACHE_LAYOUT_VERSION => {
+    match read_marker(&marker_path) {
+        Some(on_disk_marker) if on_disk_marker > CACHE_LAYOUT_VERSION => {
             if let Some(sink) = sink {
                 sink.push(Diagnostic::CacheLayoutForwardIncompatible {
                     cache_root: root.display().to_string(),
-                    on_disk_marker: value,
+                    on_disk_marker,
                     compiled_marker: CACHE_LAYOUT_VERSION,
                 });
             }
             LayoutCheckOutcome::ForwardIncompatible
         }
-        Some(value) => {
-            wipe_and_write_marker(root, &marker_path, sink, Some(value));
-            LayoutCheckOutcome::Invalidated
-        }
+        Some(_) => LayoutCheckOutcome::Ok,
         None => {
-            let exists = root.exists();
-            let populated = exists && populated_subtree_check(root);
-            if populated {
-                wipe_and_write_marker(root, &marker_path, sink, None);
-                LayoutCheckOutcome::Invalidated
-            } else {
-                // Empty or non-existent. First-populate path: ensure the
-                // directory exists and write the marker. No diagnostic.
-                let _ = fs::create_dir_all(root);
-                let _ = fs::write(&marker_path, format!("{CACHE_LAYOUT_VERSION}\n"));
-                LayoutCheckOutcome::Ok
+            let _ = fs::create_dir_all(root);
+            // Never replaces a file: one that is no marker is the user's.
+            if let Ok(mut marker) = fs::File::create_new(&marker_path) {
+                let _ = writeln!(marker, "{CACHE_LAYOUT_VERSION}");
             }
+            LayoutCheckOutcome::Ok
         }
     }
 }
@@ -118,36 +89,4 @@ fn read_marker(path: &Path) -> Option<u32> {
     let bytes = fs::read(path).ok()?;
     let text = std::str::from_utf8(&bytes).ok()?;
     text.trim().parse::<u32>().ok()
-}
-
-fn wipe_and_write_marker(
-    root: &Path,
-    marker_path: &Path,
-    sink: Option<&DiagnosticSink>,
-    previous_marker: Option<u32>,
-) {
-    // Best-effort: read the directory, remove each child individually
-    // so we never accidentally delete the root itself (preserves
-    // symlinks pointing into the root, lets parent permissions stay
-    // intact). The marker is recreated immediately afterwards.
-    if let Ok(entries) = fs::read_dir(root) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                let _ = fs::remove_dir_all(&path);
-            } else {
-                let _ = fs::remove_file(&path);
-            }
-        }
-    }
-    let _ = fs::create_dir_all(root);
-    let _ = fs::write(marker_path, format!("{CACHE_LAYOUT_VERSION}\n"));
-
-    if let Some(sink) = sink {
-        sink.push(Diagnostic::CacheLayoutInvalidated {
-            cache_root: root.display().to_string(),
-            previous_marker,
-            current_marker: CACHE_LAYOUT_VERSION,
-        });
-    }
 }

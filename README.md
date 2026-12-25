@@ -196,8 +196,8 @@ helm-schema ./path/to/chart --no-k8s-schemas --output values.schema.json
     mirror entries from masking the default catalog. **Available in both strict
     and loose modes** — mirrors are alternate exact-version sources, not heuristics.
 - `--k8s-schema-cache-dir <DIR>`
-  - Managed cache root for K8s schemas. Subject to the [cache compatibility
-    contract](#cache-compatibility-policy-alpha) below.
+  - Managed cache root for K8s schemas. See [cache
+    compatibility](#cache-compatibility-policy-alpha) below.
 - `--strict-k8s-version`
   - Disable Feature B's auto-fallback chain. Conflicts only with
     `--k8s-version-fallback`; orthogonal to `--k8s-schema-mirror`.
@@ -223,12 +223,12 @@ helm-schema ./path/to/chart --no-k8s-schemas --output values.schema.json
     mirror entries from masking the default catalog. **Available in both strict
     and loose modes**.
 - `--crd-catalog-cache-dir <DIR>`
-  - Managed cache root for CRD schemas. Subject to the [cache compatibility
-    contract](#cache-compatibility-policy-alpha) below.
+  - Managed cache root for CRD schemas. See [cache
+    compatibility](#cache-compatibility-policy-alpha) below.
 - `--crd-override-dir <DIR>`
-  - Hand-maintained local schema override layer. **Never wiped**, never subject
-    to the cache invalidation contract. Despite the historical `crd-` prefix in
-    the flag name (kept for compatibility), this layer accepts schemas for
+  - Hand-maintained local schema override layer. Only ever read. Despite the
+    historical `crd-` prefix in the flag name (kept for compatibility), this
+    layer accepts schemas for
     **any** grouped resource — CRDs you've patched locally, built-in K8s
     resources whose upstream schema you want to override, anything keyed by
     `(group, version, kind)`. It sits at the top of the lookup chain ahead of
@@ -303,7 +303,6 @@ Diagnostic variants the tool emits:
 | `CrdVersionNotFound` | The chart's exact CRD version was not found in any probed location. |
 | `CrdVersionAvailableAtOtherVersions` | Same `(group, kind)` exists at other versions in local cache; informational only — the chain never substitutes. |
 | `LocalOverrideUnreadable` | The hand-maintained override claimed a resource but its file is unreadable. Hard error: the chain does not fall through. |
-| `CacheLayoutInvalidated` | A managed cache root's layout was older than the compiled binary; the root was wiped and will be repopulated. |
 | `CacheLayoutForwardIncompatible` | A managed cache root carries a marker newer than the binary; the binary refuses to mutate the root. |
 
 ### Cache compatibility policy (alpha)
@@ -313,21 +312,21 @@ Each managed cache root (`--k8s-schema-cache-dir`, `--crd-catalog-cache-dir`)
 carries an on-disk `CACHE_LAYOUT_VERSION` marker. At startup:
 
 - Marker matches the binary's compiled-in constant → root is used as-is.
-- Marker missing and root is populated (legacy layout) → managed subtree is
-  wiped and repopulated. One `CacheLayoutInvalidated` diagnostic is emitted.
-- Marker missing and root is empty → first-populate, marker is written. No
-  diagnostic.
-- Marker older than the binary's constant → wipe and repopulate, same as above.
+- Marker missing → it is written, and the root is used.
 - Marker newer than the binary's constant → the binary refuses to mutate the
   root (forward-incompat). One `CacheLayoutForwardIncompatible` diagnostic is
   emitted; the root is left untouched. The user is expected to upgrade or point
   the flag at a different path.
 
-K8s and CRD roots are versioned and invalidated **independently**. A forward-
+helm-schema only uses its per-source folders and the marker. Everything else in
+the folder is neither read, changed nor deleted, whatever its name. Files of an
+older cache layout therefore stay until you remove them.
+
+K8s and CRD roots are versioned **independently**. A forward-
 incompat K8s cache does not block CRD resolution and vice versa.
 
 `--crd-override-dir` is a **different concept** — it is hand-maintained content,
-never wiped, no marker, not subject to this contract. Mixing the two roles in
+only ever read, without a marker. Mixing the two roles in
 a single directory is prevented at CLI parse time.
 
 ### Cache layout (per-source namespacing)

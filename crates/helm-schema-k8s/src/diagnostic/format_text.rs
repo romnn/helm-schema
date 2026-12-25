@@ -106,18 +106,6 @@ pub fn format_diagnostic_text(diagnostic: &Diagnostic) -> String {
         } => format!(
             "warning: local override for {kind} ({api_version}) at {override_path} is unreadable: {io_error}"
         ),
-        Diagnostic::CacheLayoutInvalidated {
-            cache_root,
-            previous_marker,
-            current_marker,
-        } => {
-            let prev = previous_marker
-                .map(|n| n.to_string())
-                .unwrap_or_else(|| "none".to_string());
-            format!(
-                "info: cache layout for {cache_root} invalidated (previous: {prev}, current: {current_marker})"
-            )
-        }
         Diagnostic::CacheLayoutForwardIncompatible {
             cache_root,
             on_disk_marker,

@@ -1,11 +1,10 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use helm_schema_core::{ResourceRef, YamlPath};
 
 use crate::cache::{
-    CacheEntry, LayoutCheckOutcome, LayoutChecker, NegativeCache, SourceDocCache,
-    cache_root_has_legacy_layout, default_cache_dir,
+    CacheEntry, LayoutCheckOutcome, LayoutChecker, NegativeCache, SourceDocCache, default_cache_dir,
 };
 use crate::diagnostic::{Diagnostic, DiagnosticSink};
 use crate::doc_backed_schema::{LocalSchemaLeaf, lookup_root_metadata_path};
@@ -146,11 +145,8 @@ impl CrdsCatalogSchemaProvider {
     }
 
     fn run_layout_check(&self) -> LayoutCheckOutcome {
-        self.layout_checker.check_and_prepare(
-            &self.cache_dir,
-            self.diagnostic_sink.as_ref(),
-            crd_root_has_legacy_layout,
-        )
+        self.layout_checker
+            .check_and_prepare(&self.cache_dir, self.diagnostic_sink.as_ref())
     }
 
     fn load_schema_doc(&self, resource: &ResourceRef) -> Option<LoadedCrdSchemaDoc> {
@@ -303,13 +299,6 @@ impl K8sSchemaProvider for CrdsCatalogSchemaProvider {
         }
         out
     }
-}
-
-fn crd_root_has_legacy_layout(root: &Path) -> bool {
-    // Legacy layout: group dirs (e.g. `monitoring.coreos.com`) sit
-    // directly under the root. The new layout always has a
-    // `<source_id>` directory in between.
-    cache_root_has_legacy_layout(root, |name| name.contains('.'))
 }
 
 fn default_crd_schema_cache_dir() -> PathBuf {
