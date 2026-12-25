@@ -646,11 +646,11 @@ fn a_root_declared_dependency_host_keeps_its_nil_host_abort() -> eyre::Result<()
                     "allOf": [{"if": missing_webhook_condition(), "then": false}],
                     "properties": {
                         "global": {},
+                        // No template reads `flag`, so Helm takes any value there.
                         "webhook": {
-                            "additionalProperties": {},
                             "properties": {
                                 "enableServiceLinks": {},
-                                "flag": {"type": "boolean"}
+                                "flag": {}
                             },
                             "type": "object"
                         }
@@ -674,6 +674,10 @@ fn a_root_declared_dependency_host_keeps_its_nil_host_abort() -> eyre::Result<()
         // `helm lint --with-subcharts` validates the root values as written.
         (
             serde_json::json!({"kid": {"webhook": {"flag": true}}}),
+            true,
+        ),
+        (
+            serde_json::json!({"kid": {"webhook": {"flag": "text"}}}),
             true,
         ),
         // The coalesced defaults, also what `kid: null` renders with.
