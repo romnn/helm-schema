@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: x
+secrets:
+  {{- range .Values.names }}
+  - name: {{ . }}
+  {{- end }}

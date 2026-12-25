@@ -320,29 +320,8 @@ fn common_plain_string_proof_respects_one_of_exclusivity() {
     ));
 }
 
-fn expected_mapping_preimage() -> Value {
-    serde_json::json!({
-        "type": "object",
-        "propertyNames": {"type": "string", "allOf": [
-            {"not": {"pattern": ":[ \\t]|:$"}},
-            {"not": {"pattern": "[ \\t]#"}},
-            {"not": {"pattern": "[\\r\\n]"}}
-        ]},
-        "additionalProperties": {"anyOf": [
-            {"type": "boolean"}, {"type": "integer"}, {"type": "null"}, {"type": "number"},
-            {"type": "string", "allOf": [
-                {"not": {"pattern": ":[ \\t]|:$"}},
-                {"not": {"pattern": "[ \\t]#"}},
-                {"not": {"pattern": "[\\r\\n]"}}
-            ]},
-            {"type": "array", "maxItems": 0}, {"type": "object", "maxProperties": 0}
-        ]}
-    })
-}
-
 fn expected_plain_string_preimage() -> Value {
     serde_json::json!({"anyOf": [
-        expected_mapping_preimage(),
         {"type": "string", "allOf": [
             {"not": {"pattern": r"^[ \t]*[!&*#{}\[\],|>@`%]"}},
             {"not": {"pattern": r"^[ \t]*[-?:]([ \t]|$)"}},
@@ -358,7 +337,8 @@ fn expected_plain_string_preimage() -> Value {
             {"not": {"pattern": r"^[ \t]*([+-]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))([ \t]+(#.*)?)?$"}}
         ]},
         // A block scalar header without a body is the empty string.
-        {"type": "string", "pattern": r"^[ \t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \t]*(#.*)?$"}
+        {"type": "string", "pattern": r"^[ \t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \t]*(#.*)?$"},
+        {"type": "object"}
     ]})
 }
 
@@ -395,7 +375,7 @@ fn bounded_numeric_preimage_counts_typeless_siblings_for_mapping_inputs() -> eyr
 #[test]
 fn bounded_numeric_preimage_preserves_mapping_inputs_of_string_siblings() -> eyre::Result<()> {
     let mut bounded_string = expected_plain_string_preimage();
-    bounded_string["anyOf"][1]["minimum"] = serde_json::json!(1);
+    bounded_string["anyOf"][0]["minimum"] = serde_json::json!(1);
     let policy = ProviderValueUsePolicy::new(
         ValueKind::Scalar,
         false,
@@ -416,8 +396,8 @@ fn bounded_numeric_preimage_preserves_mapping_inputs_of_string_siblings() -> eyr
         (
             serde_json::json!({"type": ["integer", "string"], "minimum": 1}),
             serde_json::json!({"anyOf": [
-                bounded_string["anyOf"][0], bounded_string["anyOf"][1],
-                {"type": "integer", "minimum": 1}, bounded_string["anyOf"][2]
+                bounded_string["anyOf"][0], {"type": "integer", "minimum": 1},
+                bounded_string["anyOf"][1], bounded_string["anyOf"][2]
             ]}),
         ),
     ] {

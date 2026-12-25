@@ -326,9 +326,14 @@ fn provider_resolution_distinguishes_stringified_scalar_uses() {
         &direct_first,
         &serde_json::json!({ "value": "plain" })
     ));
-    assert!(!schema_accepts_instance(
+    // Helm 4.2.3 prints `value: map[nested:map[value:text]]`, a string, and `value: [text]`, a list.
+    assert!(schema_accepts_instance(
         &direct_first,
         &serde_json::json!({ "value": { "nested": { "value": "text" } } })
+    ));
+    assert!(!schema_accepts_instance(
+        &direct_first,
+        &serde_json::json!({ "value": ["text"] })
     ));
 }
 

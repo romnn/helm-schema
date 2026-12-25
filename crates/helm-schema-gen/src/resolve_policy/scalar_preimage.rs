@@ -3,7 +3,7 @@ use super::{
     PLAIN_SCALAR_DECIMAL_NUMBER_TOKEN_PATTERN, PLAIN_SCALAR_INTEGER_SLOT_TOKEN_PATTERN,
     PLAIN_SCALAR_NULL_TOKEN_PATTERN, PLAIN_SCALAR_NUMBER_TOKEN_PATTERN,
     PLAIN_SCALAR_SPECIAL_FLOAT_TOKEN_PATTERN, SchemaNode, Value, is_annotation_keyword,
-    merge_schema_list, schema_type, union_schema_list,
+    merge_schema_list, schema_type, type_schema, union_schema_list,
 };
 use crate::schema_node::JsonSchemaType;
 
@@ -90,10 +90,7 @@ pub(super) fn stringified_plain_scalar_provider_preimage(schema: Value) -> Value
     let preserves_plain_string = schema_covers_strict_plain_scalar_string(&schema);
     let scalar_preimage = plain_scalar_provider_preimage(schema);
     if preserves_plain_string {
-        union_schema_list(vec![
-            scalar_preimage,
-            printf_string_formattable_mapping_schema(),
-        ])
+        union_schema_list(vec![scalar_preimage, type_schema("object")])
     } else {
         scalar_preimage
     }
@@ -285,28 +282,6 @@ pub(super) fn schema_rejects_strict_plain_scalar_string(schema: &Value) -> bool 
     }
 }
 
-pub(crate) fn printf_string_formattable_mapping_schema() -> Value {
-    let interior_safe_string = serde_json::json!({
-        "type": "string",
-        "allOf": plain_scalar_structural_exclusions(false),
-    });
-    serde_json::json!({
-        "type": "object",
-        "propertyNames": interior_safe_string.clone(),
-        "additionalProperties": {
-            "anyOf": [
-                { "type": "boolean" },
-                { "type": "integer" },
-                { "type": "null" },
-                { "type": "number" },
-                interior_safe_string,
-                { "type": "array", "maxItems": 0 },
-                { "type": "object", "maxProperties": 0 },
-            ]
-        }
-    })
-}
-
 /// Texts with quotes, white space or a comment around a scalar that may meet a string demand: the
 /// demand reads the scalar, and only listed spellings can be found inside the text.
 fn surrounded_scalar_pattern(demand: &Value) -> String {
@@ -356,13 +331,12 @@ fn scalar_plain_string_preimage(schema: Value) -> Value {
         ]);
     }
 
-    // Go formats a mapping as `map[k:v]` at a raw scalar hole. This bounded
-    // structural subset keeps every key and value free of the YAML token
-    // breakers that could turn that spelling into another node kind.
+    // Go prints a mapping as `map[k:v]`, a plain token unless a text inside breaks it. Which texts
+    // do depends on the order of the keys and on every text before, so no mapping is refused.
     union_schema_list(vec![
         merge_schema_list(vec![schema, lexical_domain]),
         empty_block_scalar,
-        printf_string_formattable_mapping_schema(),
+        type_schema("object"),
     ])
 }
 
