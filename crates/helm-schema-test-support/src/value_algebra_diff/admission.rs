@@ -13,11 +13,12 @@ use std::process::Command;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::DiffError;
 use super::compare::Class;
 use super::history::{canonical_json, canonical_sha256};
+use crate::acceptance::screen::parse_helm_ready;
 use crate::admission::{self, Cell, DeclaredTypes, HelmClass, Suite, Verdict};
 use crate::registry::PROVIDER_BUNDLE;
 use crate::source_digest::sha256_hex;
@@ -195,9 +196,9 @@ fn generate(
             String::from_utf8_lossy(&output.stderr)
         ));
     }
-    let schema: Value = std::fs::read(out)
+    let schema = std::fs::read(out)
         .map_err(|error| error.to_string())
-        .and_then(|bytes| serde_json::from_slice(&bytes).map_err(|error| error.to_string()))?;
+        .and_then(|bytes| parse_helm_ready(&bytes).map_err(|error| error.to_string()))?;
     jsonschema::validator_for(&schema).map_err(|error| format!("schema does not compile: {error}"))
 }
 

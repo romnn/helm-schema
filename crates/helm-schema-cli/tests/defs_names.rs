@@ -231,6 +231,41 @@ fn shorten_writes_short_keys_and_the_map_back() -> eyre::Result<()> {
     Ok(())
 }
 
+/// A comment longer than Helm's limit makes the shortener name the definitions
+/// of every schema, not only of the few that need it.
+#[test]
+fn every_committed_schema_comes_back_from_named_definitions() -> eyre::Result<()> {
+    let padding = "x".repeat(HELM_MAX_CHART_FILE_BYTES);
+    let mut named = 0;
+    for path in schema_fixtures()? {
+        let mut readable = read_json(&path)?;
+        readable["$comment"] = json!(padding);
+        let shortened = shorten_definition_names(&readable);
+        for (key, body) in shortened.schema["definitions"]
+            .as_object()
+            .into_iter()
+            .flatten()
+        {
+            // Draft-07 ignores an `$id` beside a `$ref`, and a boolean has no place for one.
+            let can_carry_a_name = body.is_object() && body.get("$ref").is_none();
+            sim_assert_eq!(
+                have: body.get("$id").cloned(),
+                want: can_carry_a_name.then(|| json!(format!("#{key}"))),
+                "{}: {key}",
+                path.display()
+            );
+            named += usize::from(can_carry_a_name);
+        }
+
+        let mut restored = shortened.schema;
+        rename_definitions(&mut restored, &shortened.readable_names);
+        // A schema has megabytes, so a failure names the file, not the difference.
+        assert!(restored == readable, "{} changed", path.display());
+    }
+    assert!(named > 10_000, "only {named} definitions named");
+    Ok(())
+}
+
 #[test]
 fn oversized_output_keeps_its_bytes_and_warns() -> eyre::Result<()> {
     let dir = ScratchDir::new("defs_names")?;

@@ -36,6 +36,7 @@ use serde_json::{Value, json};
 use test_util::helm_values::{ValuesError, ValuesOptions, coalesce_chart_values};
 use test_util::scratch::ScratchDir;
 
+use crate::acceptance::screen::parse_helm_ready;
 use crate::helm::adjudication::{
     KubernetesVerdict, OfflineKubernetesValidator, PinnedHelmChart, ValuesViolationKey, decode,
 };
@@ -850,7 +851,7 @@ fn generate(
         String::from_utf8_lossy(&output.stderr)
     );
     let bytes = fs::read(&out).wrap_err_with(|| format!("--bin {} wrote no schema", bin.label))?;
-    let schema: Value = serde_json::from_slice(&bytes)
+    let schema = parse_helm_ready(&bytes)
         .wrap_err_with(|| format!("--bin {}: the schema is not JSON", bin.label))?;
     let validator = jsonschema::validator_for(&schema).map_err(|error| {
         eyre::eyre!("--bin {}: the schema does not compile: {error}", bin.label)

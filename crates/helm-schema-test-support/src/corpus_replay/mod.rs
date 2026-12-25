@@ -17,6 +17,7 @@ use crate::acceptance::DeclaredTypesAnnotation;
 use crate::acceptance::adjudicate::{chart_recipe, declared_types_attribution};
 use crate::acceptance::dag_validator::FastValidator;
 use crate::acceptance::discovery::ProfileSchemas;
+use crate::acceptance::screen::parse_helm_ready;
 use crate::helm::adjudication::{KUBERNETES_RELEASE, OfflineKubernetesValidator};
 use crate::source_digest::sha256_hex;
 use crate::{generate, manifest, registry};
@@ -342,7 +343,11 @@ pub(crate) fn candidate_schema(
     entry: &manifest::ManifestEntry,
 ) -> Result<Value, ReplayError> {
     if let Some(helm_ready) = &entry.helm_ready {
-        companion_json(directory, &helm_ready.schema)
+        let bytes = dump::companion(directory, &helm_ready.schema)?;
+        parse_helm_ready(&bytes).map_err(|source| ReplayError::Json {
+            path: directory.join(&helm_ready.schema.file),
+            source,
+        })
     } else {
         parse(
             &dump::artifact(directory, entry)?,

@@ -1453,8 +1453,9 @@ fn pretty_and_compact_short_output_accept_the_same_corpus_probes() -> eyre::Resu
 
         // Reuse the acceptance battery's Helm-coalesced defaults and null-deletion probes.
         let defaults = read_coalesced_defaults(chart)?;
-        let comparison = ProfileSchemas::compile(&pretty, &compact, defaults.clone())?;
-        let probes = structural_probe_battery(chart, &defaults, &[&pretty, &compact])?;
+        let judged = lint_probes::parse_helm_ready(&compact_bytes)?;
+        let comparison = ProfileSchemas::compile(&pretty, &judged, defaults.clone())?;
+        let probes = structural_probe_battery(chart, &defaults, &[&pretty, &judged])?;
         for (name, probe) in &probes {
             let (before, after) = comparison.verdicts(probe);
             eyre::ensure!(
@@ -3183,7 +3184,7 @@ fn corpus_dump_schemas_compile_on_two_mib_threads() -> eyre::Result<()> {
                 .spawn(move || -> eyre::Result<()> {
                     let bytes = std::fs::read(&path)
                         .wrap_err_with(|| format!("read {}", path.display()))?;
-                    let schema: serde_json::Value = serde_json::from_slice(&bytes)
+                    let schema = lint_probes::parse_helm_ready(&bytes)
                         .wrap_err_with(|| format!("parse {}", path.display()))?;
                     jsonschema::validator_for(&schema)
                         .wrap_err_with(|| format!("compile {}", path.display()))?;

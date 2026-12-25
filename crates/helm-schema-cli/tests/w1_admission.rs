@@ -17,12 +17,12 @@ use std::process::Command;
 use std::sync::Mutex;
 
 use color_eyre::eyre;
+use helm_schema_test_support::acceptance::screen::parse_helm_ready;
 use helm_schema_test_support::admission::{
     self, Admission, Cell, DeclaredTypes, Suite, Verdict, classify,
 };
 use helm_schema_test_support::registry::PROVIDER_BUNDLE;
 use helm_schema_test_support::source_digest::sha256_hex;
-use serde_json::Value;
 use test_util::scratch::ScratchDir;
 
 /// The frozen roster: adding or removing a cell edits `roster.tsv` and these two constants.
@@ -170,9 +170,9 @@ fn generate_one(
             String::from_utf8_lossy(&output.stderr)
         ));
     }
-    let schema: Value = fs::read(out)
+    let schema = fs::read(out)
         .map_err(|error| error.to_string())
-        .and_then(|bytes| serde_json::from_slice(&bytes).map_err(|error| error.to_string()))?;
+        .and_then(|bytes| parse_helm_ready(&bytes).map_err(|error| error.to_string()))?;
     jsonschema::validator_for(&schema).map_err(|error| format!("schema does not compile: {error}"))
 }
 

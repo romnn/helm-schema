@@ -1,7 +1,7 @@
 //! Compiled Draft-07 `$ref` DAG validator with per-call memoization.
 //!
-//! Compacted Helm schemas are deep Draft-07 DAGs of shared `#/definitions/` or
-//! `#/d/` references combined through `allOf`, `anyOf`, `not`, and
+//! Compacted Helm schemas are deep Draft-07 DAGs of shared `#/definitions/`
+//! references combined through `allOf`, `anyOf`, `not`, and
 //! `if`/`then`/`else`. Evaluating `is_valid` without memoizing `(node, value)`
 //! subproblems scales exponentially in DAG depth.
 //!
@@ -491,14 +491,9 @@ impl Draft07DagValidator {
                 | "$dynamicAnchor"
                 | "$recursiveRef"
                 | "$recursiveAnchor" => return None,
-                // Root-only dialect declaration and `.helm-ready` shortened definitions container.
+                // Root-only dialect declaration.
                 "$schema" => {
                     if !is_root || !value.is_string() {
-                        return None;
-                    }
-                }
-                "d" => {
-                    if !is_root || !value.is_object() {
                         return None;
                     }
                 }
@@ -1574,7 +1569,6 @@ fn join_pointer(base: &str, segment: &str) -> String {
 fn is_valid_ref_sibling(key: &str, value: &Value, is_root: bool) -> bool {
     match key {
         "$schema" => is_root && value.is_string(),
-        "d" => is_root && value.is_object(),
         "$ref" | "$comment" | "title" | "description" => value.is_string(),
         "readOnly" | "writeOnly" => value.is_boolean(),
         "examples" => value.is_array(),
@@ -1630,10 +1624,8 @@ fn resolve_local_pointer<'a>(root: &'a Value, pointer: &str) -> Option<&'a Value
                     if has_scope_or_nested_dialect(object, depth == 0) {
                         return None;
                     }
-                    in_subschema_map = matches!(
-                        segment.as_ref(),
-                        "properties" | "definitions" | "$defs" | "d"
-                    );
+                    in_subschema_map =
+                        matches!(segment.as_ref(), "properties" | "definitions" | "$defs");
                 }
                 current = object.get(segment.as_ref())?;
             }

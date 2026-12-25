@@ -35,10 +35,10 @@ const MAX_JSON_DEPTH: usize = 96;
 /// Maximum nested distributive factoring levels within one junction.
 const MAX_DISTRIBUTIVE_DEPTH: usize = 6;
 
-/// Estimated serialized byte cost of a single `#/d/<short>` `$ref` arm (without comma).
+/// Estimated serialized byte cost of a single `$ref` arm with a short key (without comma).
 const SHORT_REF_BYTES: usize = 19;
 
-/// Estimated serialized byte cost of a single `#/d/<short>` `$ref` arm plus comma.
+/// Estimated serialized byte cost of a single `$ref` arm with a short key plus comma.
 const REF_ARM_COST: usize = SHORT_REF_BYTES + 1;
 
 /// Definition count above which `minimize_schema` runs Draft-07 structural compaction.
@@ -2930,7 +2930,7 @@ fn json_byte_len(value: &Value) -> usize {
     }
 }
 
-/// Allocation-free estimate of shortened compact JSON byte length (`#/d/<short>` refs),
+/// Allocation-free estimate of shortened compact JSON byte length (`$ref`s with short keys),
 /// returning `None` as soon as the running total exceeds `limit`.
 fn shortened_byte_len_bounded(value: &Value, limit: usize) -> Option<usize> {
     fn accumulate(value: &Value, total: &mut usize, limit: usize) -> bool {

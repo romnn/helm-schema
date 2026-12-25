@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use color_eyre::eyre::{self, WrapErr as _};
+use helm_schema::output::{HELM_MAX_CHART_FILE_BYTES, shorten_definition_names};
 use serde_json::{Map, Value, json};
 use test_util::prelude::sim_assert_eq;
 use test_util::scratch::ScratchDir;
@@ -267,6 +268,128 @@ fn oversized_schemas_pass_only_through_the_wrapper() -> eyre::Result<()> {
     assert!(!direct.status.success(), "{direct:?}");
     let wrapped = run(&mut case.wrapper("lint"))?;
     sim_assert_eq!(have: wrapped.status.code(), want: Some(0), "{wrapped:?}");
+    case.assert_clean()
+}
+
+/// Helm refuses a chart file of more than 5,242,880 bytes. The limit is per
+/// file and counts the final newline.
+#[test]
+fn definitions_get_names_exactly_where_helm_refuses_the_pointers() -> eyre::Result<()> {
+    let case = Case::new()?;
+    let readable = case.path("readable.json");
+    let installed = case.chart().join("values.schema.json");
+    let mut schema: Value = serde_json::from_slice(&std::fs::read(&installed)?)?;
+    schema["$comment"] = json!("");
+    for index in 0..20 {
+        schema["properties"][format!("p{index}")] =
+            json!({ "$ref": "#/definitions/values~1message" });
+    }
+    let with_pointers = shorten_definition_names(&schema).schema;
+    let unpadded = with_pointers.to_string().len() + 1;
+
+    for (size, helm_takes_pointers) in [
+        (HELM_MAX_CHART_FILE_BYTES - 1, true),
+        (HELM_MAX_CHART_FILE_BYTES, true),
+        (HELM_MAX_CHART_FILE_BYTES + 1, false),
+    ] {
+        let padding = json!("x".repeat(size - unpadded));
+        let mut pointers = with_pointers.clone();
+        pointers["$comment"] = padding.clone();
+        std::fs::write(&installed, format!("{pointers}\n"))?;
+        sim_assert_eq!(have: std::fs::metadata(&installed)?.len(), want: u64::try_from(size)?);
+        let direct = run(&mut case.helm("template"))?;
+        sim_assert_eq!(have: direct.status.success(), want: helm_takes_pointers, "{size} bytes");
+        if !helm_takes_pointers {
+            assert!(
+                text(&direct.stderr)?.contains("larger than the maximum file size 5242880"),
+                "{direct:?}"
+            );
+        }
+
+        schema["$comment"] = padding;
+        std::fs::write(&readable, serde_json::to_vec(&schema)?)?;
+        let shorten = run(Command::new(HELM_SCHEMA_BIN)
+            .args(["shorten", "--compact"])
+            .args([&readable, &installed]))?;
+        eyre::ensure!(shorten.status.success(), "{shorten:?}");
+        let written: Value = serde_json::from_slice(&std::fs::read(&installed)?)?;
+        sim_assert_eq!(
+            have: &written["properties"]["p0"]["$ref"],
+            want: if helm_takes_pointers { "#/definitions/1" } else { "#a" },
+            "{size} bytes"
+        );
+        let shortened = run(&mut case.helm("template"))?;
+        assert!(shortened.status.success(), "{size} bytes: {shortened:?}");
+    }
+    case.assert_clean()
+}
+
+/// Twenty thousand references fit Helm's limit by plain name only.
+#[test]
+fn helm_judges_named_definitions_like_pointers() -> eyre::Result<()> {
+    let case = Case::new()?;
+    case.edit_schema(|schema| {
+        let definitions = &mut schema["definitions"];
+        definitions["values/count"] = json!({ "type": "integer", "minimum": 1 });
+        definitions["values/tree"] = json!({
+            "additionalProperties": false,
+            "properties": {
+                "count": { "$ref": "#/definitions/values~1count" },
+                "tree": { "$ref": "#/definitions/values~1tree" }
+            }
+        });
+        definitions["values/alias"] = json!({ "$ref": "#/definitions/values~1count" });
+        let properties = &mut schema["properties"];
+        properties["tree"] = json!({ "$ref": "#/definitions/values~1tree" });
+        properties["alias"] = json!({ "$ref": "#/definitions/values~1alias" });
+        properties["below"] = json!({ "$ref": "#/definitions/values~1tree/properties/count" });
+        for index in 0..20_000 {
+            properties[format!("p{index}")] = json!({ "$ref": "#/definitions/values~1count" });
+        }
+        schema["$comment"] = json!("");
+        let pointers = shorten_definition_names(schema).schema.to_string().len();
+        schema["$comment"] = json!("x".repeat(HELM_MAX_CHART_FILE_BYTES + 100_000 - pointers));
+    })?;
+    let schema: Value =
+        serde_json::from_slice(&std::fs::read(case.chart().join("values.schema.json"))?)?;
+    let installed = shorten_definition_names(&schema).schema;
+    sim_assert_eq!(have: &installed["properties"]["p0"], want: &json!({ "$ref": "#a" }));
+    assert!(installed.to_string().len() < HELM_MAX_CHART_FILE_BYTES);
+
+    let good = "message=ok,p0=1,p19999=2,alias=3,below=4,tree.tree.count=5";
+    let bad = "message=5,p0=0,p19999=text,alias=0,below=text,tree.tree.tree.count=0,tree.other=1";
+    for command in ["lint", "template"] {
+        let accepted = run(case.wrapper(command).args(["--set", good]))?;
+        sim_assert_eq!(have: accepted.status.code(), want: Some(0), "{command}: {accepted:?}");
+        let refused = run(case.wrapper(command).args(["--set", bad]))?;
+        sim_assert_eq!(have: refused.status.code(), want: Some(1), "{command}: {refused:?}");
+        let output = text(&refused.stdout)? + &text(&refused.stderr)?;
+        for location in [
+            "/message",
+            "/p0",
+            "/p19999",
+            "/alias",
+            "/below",
+            "/tree/tree/tree/count",
+            "/tree",
+        ] {
+            assert!(
+                output.contains(&format!("at '{location}'")),
+                "{command} {location}: {output}"
+            );
+        }
+    }
+
+    // Helm reports a schema that does not compile by definition.
+    case.edit_schema(|schema| {
+        schema["definitions"]["values/message"]["pattern"] = json!("^(?=x)");
+    })?;
+    let wrapped = run(&mut case.wrapper("template"))?;
+    let stderr = text(&wrapped.stderr)?;
+    assert!(
+        stderr.contains("at '/definitions/values~1message/pattern'"),
+        "{stderr}"
+    );
     case.assert_clean()
 }
 

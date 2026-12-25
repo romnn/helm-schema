@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 
 use crate::acceptance::dag_validator::{Draft07DagValidator, FastValidator};
+use crate::acceptance::screen::{helm_ready, parse_helm_ready};
 use crate::helm::adjudication::ValuesViolationKey;
 
 fn assert_matches_jsonschema(
@@ -147,28 +148,43 @@ fn dag_matches_jsonschema_on_pattern_properties() -> eyre::Result<()> {
     assert_matches_jsonschema(&schema, &instances, true)
 }
 
+/// A schema above Helm's limit refers to its definitions by plain name, which
+/// neither validator here judges correctly; read back, both do.
 #[test]
-fn dag_supports_shortened_d_definitions_and_falls_back_on_cycles() -> eyre::Result<()> {
-    let helm_ready = json!({
+fn dag_judges_an_installed_schema_with_named_definitions() -> eyre::Result<()> {
+    let installed = helm_ready(&json!({
         "$schema": "http://json-schema.org/draft-07/schema#",
-        "d": {
-            "0": {"type": "string", "minLength": 1}
+        "$comment": "x".repeat(helm_schema::output::HELM_MAX_CHART_FILE_BYTES),
+        "definitions": {
+            "values/name": {"type": "string", "minLength": 1},
+            "values/count": {"type": "integer"}
         },
-        "type": "object",
         "properties": {
-            "name": {"$ref": "#/d/0"}
+            "name": {"$ref": "#/definitions/values~1name"},
+            "alias": {"$ref": "#/definitions/values~1name"},
+            "count": {"$ref": "#/definitions/values~1count"}
         }
-    });
-    assert_matches_jsonschema(
-        &helm_ready,
-        &[
-            json!({"name": "ok"}),
-            json!({"name": ""}),
-            json!({"name": 1}),
-        ],
-        true,
-    )?;
+    }))?;
+    let raw: Value = serde_json::from_slice(&installed)?;
+    sim_assert_eq!(have: &raw["properties"]["count"], want: &json!({"$ref": "#b"}));
 
+    let schema = parse_helm_ready(&installed)?;
+    sim_assert_eq!(have: &schema["properties"]["count"], want: &json!({"$ref": "#/definitions/b"}));
+    let documents = [
+        (json!({"name": "ok", "alias": "ok", "count": 1}), true),
+        (json!({"name": ""}), false),
+        (json!({"alias": 1}), false),
+        (json!({"count": "ok"}), false),
+    ];
+    let judge = FastValidator::compile_draft7(&schema, "installed")?;
+    for (document, accepted) in &documents {
+        sim_assert_eq!(have: judge.is_valid(document), want: *accepted, "{document}");
+    }
+    assert_matches_jsonschema(&schema, &documents.map(|(document, _)| document), true)
+}
+
+#[test]
+fn dag_supports_guarded_recursion_and_falls_back_on_cycles() -> eyre::Result<()> {
     let guarded_recursive = json!({
         "$schema": "http://json-schema.org/draft-07/schema#",
         "definitions": {
@@ -280,15 +296,6 @@ fn ineligible_scope_and_dialect_cases() -> Vec<IneligibleCase> {
             schema: json!({
                 "$schema": "http://json-schema.org/draft-07/schema#",
                 "properties": {"a": {"$schema": "http://json-schema.org/draft-07/schema#", "type": "string"}}
-            }),
-            force_draft7: false,
-            instance: json!({"a": "ok"}),
-        },
-        IneligibleCase {
-            label: "nested d container",
-            schema: json!({
-                "$schema": "http://json-schema.org/draft-07/schema#",
-                "properties": {"a": {"d": {}, "type": "string"}}
             }),
             force_draft7: false,
             instance: json!({"a": "ok"}),

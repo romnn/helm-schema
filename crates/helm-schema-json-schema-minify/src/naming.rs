@@ -23,8 +23,10 @@
 //! A name that is already taken receives an `@2`, `@3`, … suffix.
 //!
 //! [`shorten_definition_names`] is a bijective rename of a finished document
-//! to short keys; [`expand_short_definition_names`] translates text that
-//! mentions them back.
+//! to short keys, and [`rename_definitions`] its inverse;
+//! [`expand_short_definition_names`] translates text that mentions them back.
+//! [`restore_definition_pointers`] undoes only the plain-name references of a
+//! document that would otherwise be too large for Helm.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
@@ -128,29 +130,45 @@ pub fn name_definitions(
     rename_in_container(schema, definitions.keyword, &renames);
 }
 
-/// Leave half a MiB of headroom before using the shorter Draft-07 pointer prefix.
-const SHORT_POINTER_THRESHOLD: usize = crate::HELM_MAX_CHART_FILE_BYTES - 512 * 1024;
-
 /// Renames root definitions to short base-62 keys.
 ///
 /// The most referenced definition receives the shortest key.
-/// A Draft-07 document within half a MiB of Helm's limit or above it moves
-/// its root `definitions` map to `d` when it is the only definitions container.
-/// References become `#/d/…`, which [`rename_definitions`] inverts back to `definitions`.
+/// References stay `#/definitions/…` pointers as long as Helm accepts the size.
+/// Above it, a Draft-07 document names its definitions with `"$id": "#a"` and
+/// refers to them as `#a`, which [`rename_definitions`] and
+/// [`restore_definition_pointers`] undo.
 /// Nothing is renamed, and the map is empty, unless every reference is a plain
 /// resolvable `#/…` pointer: a non-local, unresolved or anchor reference, a
 /// dynamic or recursive reference, or a nested
 /// identifier or anchor keeps the document's names.
 #[must_use]
 pub fn shorten_definition_names(schema: &Value) -> ShortenedSchema {
-    let short_names = short_definition_names(schema);
+    let ranked = definitions_by_use(schema);
+    if ranked.is_empty() {
+        return ShortenedSchema {
+            schema: schema.clone(),
+            readable_names: BTreeMap::new(),
+            shortened: false,
+        };
+    }
+    let mut short_names = pair_with(&ranked, (1..).map(base62));
     let mut shortened = schema.clone();
     rename_definitions(&mut shortened, &short_names);
-    if !short_names.is_empty()
+    if can_carry_plain_names(schema)
         && serde_json::to_vec(&shortened)
-            .is_ok_and(|bytes| bytes.len() + 1 > SHORT_POINTER_THRESHOLD)
+            .is_ok_and(|bytes| bytes.len() + 1 > crate::HELM_MAX_CHART_FILE_BYTES)
     {
-        shorten_definitions_container(&mut shortened);
+        // Draft-07 lets a plain name start with a letter only.
+        let plain_names = pair_with(
+            &ranked,
+            (1..)
+                .map(base62)
+                .filter(|name| name.starts_with(|first: char| first.is_ascii_alphabetic())),
+        );
+        shortened.clone_from(schema);
+        rename_definitions(&mut shortened, &plain_names);
+        refer_by_plain_name(&mut shortened);
+        short_names = plain_names;
     }
     let mut readable_names = BTreeMap::new();
     let mut names_changed = false;
@@ -165,50 +183,83 @@ pub fn shorten_definition_names(schema: &Value) -> ShortenedSchema {
     }
 }
 
-/// Root container used above [`SHORT_POINTER_THRESHOLD`] in a Draft-07 document.
-///
-/// Using a one-character JSON Pointer container (`#/d/<key>`) avoids
-/// plain-name `$id` fragment anchors (which collide in `jsonschema` 0.56's
-/// location cache) while remaining a valid Draft-07 JSON Pointer and
-/// bijectively invertible via [`rename_definitions`].
-const COMPACT_DEFINITIONS_CONTAINER: &str = "d";
-const COMPACT_DEFINITIONS_PREFIX: &str = "#/d/";
+fn pair_with(readable: &[String], short: impl Iterator<Item = String>) -> BTreeMap<String, String> {
+    readable.iter().cloned().zip(short).collect()
+}
 
-fn shorten_definitions_container(schema: &mut Value) {
-    if !matches!(
+/// Whether `schema` is a Draft-07 document whose root definitions may carry
+/// plain names: no identifier exists yet, and `definitions` is the only
+/// container.
+fn can_carry_plain_names(schema: &Value) -> bool {
+    matches!(
         schema.get("$schema").and_then(Value::as_str),
         Some(
             "http://json-schema.org/draft-07/schema#" | "https://json-schema.org/draft-07/schema#"
         )
-    ) || schema.get("$id").is_some()
-        || schema.get("id").is_some()
-        || schema.get(DefinitionsKeyword::Defs.as_str()).is_some()
-        || schema.get(COMPACT_DEFINITIONS_CONTAINER).is_some()
-        || !schema
-            .get("definitions")
-            .is_some_and(serde_json::Value::is_object)
-    {
+    ) && schema.get(DefinitionsKeyword::Defs.as_str()).is_none()
+        && !uses_unmodelled_references(schema, false)
+}
+
+/// Names each root definition with `"$id": "#key"` and refers to it as `#key`.
+///
+/// Draft-07 ignores whatever stands beside a `$ref`, `$id` included, and a
+/// boolean has no place for it. Such a definition, and a pointer below any
+/// definition, keep their pointers.
+fn refer_by_plain_name(schema: &mut Value) {
+    let Some(Value::Object(definitions)) = schema.get_mut(DefinitionsKeyword::Definitions.as_str())
+    else {
         return;
+    };
+    let mut names = BTreeMap::new();
+    for (key, body) in definitions {
+        if let Value::Object(body) = body
+            && !body.contains_key("$ref")
+        {
+            let name = format!("#{key}");
+            body.insert("$id".to_owned(), Value::String(name.clone()));
+            names.insert(DefinitionsKeyword::Definitions.reference(key), name);
+        }
     }
-    // Rewrite references while definitions still live under `"definitions"` so
-    // `visit_subschemas_mut` walks every definition body as well as the root.
-    rewrite_definitions_prefix_to_compact(schema);
-    if let Some(root) = schema.as_object_mut()
-        && let Some(definitions) = root.remove("definitions")
-    {
-        root.insert(COMPACT_DEFINITIONS_CONTAINER.to_owned(), definitions);
+    replace_references(schema, &names);
+}
+
+/// Turns references by plain name back into `#/definitions/…` pointers and
+/// removes the names.
+///
+/// This undoes exactly what [`shorten_definition_names`] adds to a document
+/// above Helm's size limit; the short keys stay. A document without a root
+/// definition that names itself after its key is left as it is.
+pub fn restore_definition_pointers(schema: &mut Value) {
+    let Some(Value::Object(definitions)) = schema.get_mut(DefinitionsKeyword::Definitions.as_str())
+    else {
+        return;
+    };
+    let mut pointers = BTreeMap::new();
+    for (key, body) in definitions {
+        if let Value::Object(body) = body
+            && !body.contains_key("$ref")
+            && let Some(name) = body.get("$id").and_then(Value::as_str)
+            && name.strip_prefix('#') == Some(key.as_str())
+        {
+            let name = name.to_owned();
+            body.remove("$id");
+            pointers.insert(name, DefinitionsKeyword::Definitions.reference(key));
+        }
+    }
+    if !pointers.is_empty() {
+        replace_references(schema, &pointers);
     }
 }
 
-fn rewrite_definitions_prefix_to_compact(schema: &mut Value) {
+fn replace_references(schema: &mut Value, replacements: &BTreeMap<String, String>) {
     if let Some(Value::String(reference)) = schema.get_mut("$ref")
-        && let Some(rest) = reference.strip_prefix("#/definitions/")
+        && let Some(replacement) = replacements.get(reference)
     {
-        *reference = format!("{COMPACT_DEFINITIONS_PREFIX}{rest}");
+        reference.clone_from(replacement);
     }
     visit_subschemas_mut(schema, ReferenceSiblings::Visit, &mut |child| {
         if !is_nested_resource(child) {
-            rewrite_definitions_prefix_to_compact(child);
+            replace_references(child, replacements);
         }
     });
 }
@@ -290,59 +341,14 @@ fn definition_pointer_token(keyword: DefinitionsKeyword, name: &str) -> String {
 /// Only `$ref` values at schema positions are rewritten, never data payloads
 /// such as `default` or `examples`, and never references inside a nested
 /// resource, which resolve against that resource instead of the root.
-/// A reference keeps its pointer suffix below the renamed definition.
+/// A reference keeps its pointer suffix below the renamed definition, and a
+/// reference by plain name becomes a pointer first.
 #[tracing::instrument(skip_all, fields(renames = renames.len()))]
 pub fn rename_definitions(schema: &mut Value, renames: &BTreeMap<String, String>) {
+    restore_definition_pointers(schema);
     if let Some(keyword) = DefinitionsKeyword::existing_in(schema) {
         rename_in_container(schema, keyword, renames);
-    } else if !renames.is_empty()
-        && schema
-            .get(COMPACT_DEFINITIONS_CONTAINER)
-            .and_then(Value::as_object)
-            .is_some_and(|defs| defs.keys().any(|key| renames.contains_key(key)))
-    {
-        restore_compact_container_and_rename(schema, renames);
     }
-}
-
-fn restore_compact_container_and_rename(schema: &mut Value, renames: &BTreeMap<String, String>) {
-    if let Some(root) = schema.as_object_mut()
-        && let Some(Value::Object(definitions)) = root.remove(COMPACT_DEFINITIONS_CONTAINER)
-    {
-        let mut rekeyed = Map::new();
-        for (name, body) in definitions {
-            let name = renames.get(&name).cloned().unwrap_or(name);
-            rekeyed.insert(name, body);
-        }
-        root.insert(
-            DefinitionsKeyword::Definitions.as_str().to_owned(),
-            Value::Object(rekeyed),
-        );
-    }
-    rewrite_compact_references_to_definitions(schema, renames);
-}
-
-fn rewrite_compact_references_to_definitions(
-    schema: &mut Value,
-    renames: &BTreeMap<String, String>,
-) {
-    if let Some(Value::String(reference)) = schema.get_mut("$ref")
-        && let Some(rest) = reference.strip_prefix(COMPACT_DEFINITIONS_PREFIX)
-        && let Some(parsed) = parse_definition_reference(&format!("#/definitions/{rest}"))
-    {
-        let target_name = renames.get(&parsed.name).cloned().unwrap_or(parsed.name);
-        *reference = DefinitionReference {
-            keyword: DefinitionsKeyword::Definitions,
-            name: target_name,
-            suffix: parsed.suffix,
-        }
-        .to_reference();
-    }
-    visit_subschemas_mut(schema, ReferenceSiblings::Visit, &mut |child| {
-        if !is_nested_resource(child) {
-            rewrite_compact_references_to_definitions(child, renames);
-        }
-    });
 }
 
 fn rename_in_container(
@@ -1857,16 +1863,16 @@ impl TakenNames {
     }
 }
 
-/// Short base-62 names for every root definition, most referenced first;
-/// empty when a reference cannot be rewritten faithfully.
-fn short_definition_names(schema: &Value) -> BTreeMap<String, String> {
+/// Every root definition's name, most referenced first; empty when a reference
+/// cannot be rewritten faithfully.
+fn definitions_by_use(schema: &Value) -> Vec<String> {
     let Some(definitions) = RootDefinitions::read(schema) else {
-        return BTreeMap::new();
+        return Vec::new();
     };
     if crate::protected_reference_targets(schema).is_none()
         || uses_unmodelled_references(schema, true)
     {
-        return BTreeMap::new();
+        return Vec::new();
     }
     let mut counts: FastStrMap<&str, usize> = definitions
         .bodies
@@ -1874,7 +1880,7 @@ fn short_definition_names(schema: &Value) -> BTreeMap<String, String> {
         .map(|name| (name.as_str(), 0usize))
         .collect();
     if !count_definition_references(schema, definitions.keyword, &mut counts) {
-        return BTreeMap::new();
+        return Vec::new();
     }
     let mut ranked = counts.into_iter().collect::<Vec<_>>();
     ranked.sort_unstable_by(|(left_name, left_count), (right_name, right_count)| {
@@ -1882,11 +1888,10 @@ fn short_definition_names(schema: &Value) -> BTreeMap<String, String> {
             .cmp(left_count)
             .then_with(|| left_name.cmp(right_name))
     });
-    let mut names = BTreeMap::new();
-    for (index, (name, _)) in ranked.into_iter().enumerate() {
-        names.insert(name.to_owned(), base62(index + 1));
-    }
-    names
+    ranked
+        .into_iter()
+        .map(|(name, _)| name.to_owned())
+        .collect()
 }
 
 fn rewrite_definition_references(

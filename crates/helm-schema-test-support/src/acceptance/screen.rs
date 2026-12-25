@@ -258,11 +258,11 @@ impl LintSchemas {
         } else {
             (helm_ready(candidate)?, None)
         };
-        let baseline_value: Value = serde_json::from_slice(&baseline)?;
+        let baseline_value = parse_helm_ready(&baseline)?;
         let profiles = if baseline == candidate {
             ProfileSchemas::compile(&baseline_value, &baseline_value, json!({}))?
         } else {
-            let candidate_value: Value = serde_json::from_slice(&candidate)?;
+            let candidate_value = parse_helm_ready(&candidate)?;
             ProfileSchemas::compile(&baseline_value, &candidate_value, json!({}))?
         };
         Ok(Self {
@@ -285,6 +285,23 @@ pub fn helm_ready(schema: &Value) -> eyre::Result<Vec<u8>> {
     let mut bytes = serde_json::to_vec(&shortened.schema)?;
     bytes.push(b'\n');
     Ok(bytes)
+}
+
+/// Parses a schema as Helm reads it, for validation in Rust.
+///
+/// Near Helm's size limit such a schema refers to its definitions by plain
+/// name. Helm resolves those; `Draft07DagValidator` does not support them, and
+/// `jsonschema` 0.56 resolves some to the wrong definition
+/// (<https://github.com/Stranger6667/jsonschema/issues/1668>).
+/// They come back as pointers here; the short keys stay.
+///
+/// # Errors
+///
+/// Returns an error when `bytes` are not JSON.
+pub fn parse_helm_ready(bytes: &[u8]) -> serde_json::Result<Value> {
+    let mut schema = serde_json::from_slice(bytes)?;
+    helm_schema_json_schema_minify::restore_definition_pointers(&mut schema);
+    Ok(schema)
 }
 
 type ManifestCache = Mutex<AHashMap<(PathBuf, String), Arc<manifest::Manifest>>>;

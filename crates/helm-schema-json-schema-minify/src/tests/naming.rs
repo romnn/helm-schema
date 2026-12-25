@@ -7,7 +7,7 @@ use test_util::prelude::sim_assert_eq;
 use super::minimize;
 use crate::{
     DefinitionNames, DefinitionOrigin, expand_short_definition_names, minimize_schema,
-    name_definitions, rename_definitions, shorten_definition_names,
+    name_definitions, rename_definitions, restore_definition_pointers, shorten_definition_names,
 };
 
 /// An object schema large enough that two uses are worth extracting.
@@ -488,77 +488,256 @@ fn readable_document() -> Value {
     })
 }
 
+/// `schema` with a description that brings its short pointer form to `size` bytes.
+fn padded(mut schema: Value, size: usize) -> eyre::Result<Value> {
+    schema["description"] = json!("");
+    let short = serde_json::to_vec(&shorten_definition_names(&schema).schema)?;
+    let padding = size
+        .checked_sub(short.len())
+        .ok_or_eyre("larger than the requested size")?;
+    schema["description"] = json!("x".repeat(padding));
+    Ok(schema)
+}
+
+/// `schema` without the padding, so that a failure prints a readable difference.
+fn unpadded(mut schema: Value) -> Value {
+    if let Some(root) = schema.as_object_mut() {
+        root.remove("description");
+    }
+    schema
+}
+
 #[test]
-fn the_short_pointer_round_trips_before_helm_runs_out_of_space() -> eyre::Result<()> {
+fn definitions_get_names_only_where_pointers_exceed_helms_limit() -> eyre::Result<()> {
     let schema = json!({
         "$schema": "http://json-schema.org/draft-07/schema#",
-        "description": "x".repeat(crate::HELM_MAX_CHART_FILE_BYTES * 19 / 20),
-        "definitions": {"answer": {"const": 42}},
-        "properties": {"answer": {"$ref": "#/definitions/answer"}}
+        "definitions": { "answer": { "const": 42 } },
+        "properties": { "answer": { "$ref": "#/definitions/answer" } }
     });
-    let shortened = shorten_definition_names(&schema);
-    assert!(serde_json::to_vec(&schema)?.len() + 1 < crate::HELM_MAX_CHART_FILE_BYTES);
-    sim_assert_eq!(have: &shortened.schema["properties"]["answer"]["$ref"], want: "#/d/1");
-    let validator = jsonschema::validator_for(&shortened.schema)?;
-    assert!(validator.is_valid(&json!({"answer": 42})));
-    assert!(!validator.is_valid(&json!({"answer": 41})));
-    let mut expanded = shortened.schema;
-    rename_definitions(&mut expanded, &shortened.readable_names);
-    sim_assert_eq!(have: expanded, want: schema);
+    // The file ends with a newline, which Helm counts too.
+    let largest = padded(schema.clone(), crate::HELM_MAX_CHART_FILE_BYTES - 1)?;
+    sim_assert_eq!(
+        have: unpadded(shorten_definition_names(&largest).schema),
+        want: json!({
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "definitions": { "1": { "const": 42 } },
+            "properties": { "answer": { "$ref": "#/definitions/1" } }
+        })
+    );
+    let too_large = padded(schema, crate::HELM_MAX_CHART_FILE_BYTES)?;
+    sim_assert_eq!(
+        have: unpadded(shorten_definition_names(&too_large).schema),
+        want: json!({
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "definitions": { "a": { "$id": "#a", "const": 42 } },
+            "properties": { "answer": { "$ref": "#a" } }
+        })
+    );
+    Ok(())
+}
+
+/// Recursive, nested, unused, boolean and `$ref`-only definitions, a pointer
+/// below a definition, and names inside data and as property names.
+fn document_with_every_kind_of_definition() -> Value {
+    json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "values/pair": {
+                "properties": {
+                    "enabled": { "const": true },
+                    "next": { "$ref": "#/definitions/values~1pair" },
+                    "other": { "$ref": "#/definitions/values~1other" }
+                },
+                "required": ["enabled"]
+            },
+            "values/other": { "properties": { "pair": { "$ref": "#/definitions/values~1pair" } } },
+            "values/alias": { "$ref": "#/definitions/values~1other", "description": "Ignored." },
+            "values/nested": {
+                "definitions": { "inner": { "type": "string" } },
+                "properties": { "inner": { "$ref": "#/definitions/values~1nested/definitions/inner" } }
+            },
+            "values/never": false,
+            "values/unused": { "type": "null" }
+        },
+        "properties": {
+            "left": { "$ref": "#/definitions/values~1pair" },
+            "right": { "$ref": "#/definitions/values~1pair", "description": "Beside a reference." },
+            "enabled": { "$ref": "#/definitions/values~1pair/properties/enabled" },
+            "alias": { "$ref": "#/definitions/values~1alias" },
+            "never": { "$ref": "#/definitions/values~1never" },
+            "$ref": { "$ref": "#/definitions/values~1pair" },
+            "$id": { "type": "string" },
+            "data": {
+                "const": { "$ref": "#/definitions/values~1pair" },
+                "default": { "$id": "#a", "$ref": "#a" },
+                "enum": [{ "$ref": "#/definitions/values~1pair" }, "#a"],
+                "examples": [{ "$ref": "#/definitions/a" }],
+                "description": "#/definitions/values~1pair"
+            }
+        }
+    })
+}
+
+#[test]
+fn a_schema_above_helms_limit_names_its_definitions() -> eyre::Result<()> {
+    let readable = padded(
+        document_with_every_kind_of_definition(),
+        crate::HELM_MAX_CHART_FILE_BYTES,
+    )?;
+    let shortened = shorten_definition_names(&readable);
+
+    sim_assert_eq!(
+        have: shortened.readable_names.clone(),
+        want: [
+            ("a", "values/pair"),
+            ("b", "values/other"),
+            ("c", "values/alias"),
+            ("d", "values/nested"),
+            ("e", "values/never"),
+            ("f", "values/unused"),
+        ]
+        .map(|(short, readable)| (short.to_string(), readable.to_string()))
+        .into_iter()
+        .collect::<BTreeMap<_, _>>()
+    );
+    // Draft-07 ignores an `$id` beside a `$ref`, so `c` keeps its pointer, as
+    // do the boolean `e` and the locations below a definition.
+    sim_assert_eq!(
+        have: unpadded(shortened.schema.clone()),
+        want: json!({
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "definitions": {
+                "a": {
+                    "$id": "#a",
+                    "properties": {
+                        "enabled": { "const": true },
+                        "next": { "$ref": "#a" },
+                        "other": { "$ref": "#b" }
+                    },
+                    "required": ["enabled"]
+                },
+                "b": { "$id": "#b", "properties": { "pair": { "$ref": "#a" } } },
+                "c": { "$ref": "#b", "description": "Ignored." },
+                "d": {
+                    "$id": "#d",
+                    "definitions": { "inner": { "type": "string" } },
+                    "properties": { "inner": { "$ref": "#/definitions/d/definitions/inner" } }
+                },
+                "e": false,
+                "f": { "$id": "#f", "type": "null" }
+            },
+            "properties": {
+                "left": { "$ref": "#a" },
+                "right": { "$ref": "#a", "description": "Beside a reference." },
+                "enabled": { "$ref": "#/definitions/a/properties/enabled" },
+                "alias": { "$ref": "#/definitions/c" },
+                "never": { "$ref": "#/definitions/e" },
+                "$ref": { "$ref": "#a" },
+                "$id": { "type": "string" },
+                "data": {
+                    "const": { "$ref": "#/definitions/values~1pair" },
+                    "default": { "$id": "#a", "$ref": "#a" },
+                    "enum": [{ "$ref": "#/definitions/values~1pair" }, "#a"],
+                    "examples": [{ "$ref": "#/definitions/a" }],
+                    "description": "#/definitions/values~1pair"
+                }
+            }
+        })
+    );
     Ok(())
 }
 
 #[test]
-fn oversized_draft_seven_uses_short_definitions_container_and_inverts() -> eyre::Result<()> {
-    let description = "x".repeat(crate::HELM_MAX_CHART_FILE_BYTES);
-    let readable = json!({
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "description": description,
-        "definitions": {
-            "pair": { "properties": { "enabled": { "const": true } }, "required": ["enabled"] },
-            "other": { "properties": { "tag": { "type": "string" } } }
-        },
-        "properties": {
-            "left": { "$ref": "#/definitions/pair" },
-            "right": { "$ref": "#/definitions/pair" },
-            "meta": { "$ref": "#/definitions/other" },
-            "leaf": { "$ref": "#/definitions/pair/properties/enabled" },
-            "data": { "const": { "$ref": "#/definitions/pair" } }
-        }
-    });
+fn named_definitions_come_back_as_pointers_and_as_the_readable_document() -> eyre::Result<()> {
+    let readable = padded(
+        document_with_every_kind_of_definition(),
+        crate::HELM_MAX_CHART_FILE_BYTES,
+    )?;
     let shortened = shorten_definition_names(&readable);
-    sim_assert_eq!(have: &shortened.schema, want: &json!({
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "description": description,
-        "d": {
-            "1": { "properties": { "enabled": { "const": true } }, "required": ["enabled"] },
-            "2": { "properties": { "tag": { "type": "string" } } }
-        },
-        "properties": {
-            "left": { "$ref": "#/d/1" },
-            "right": { "$ref": "#/d/1" },
-            "meta": { "$ref": "#/d/2" },
-            "leaf": { "$ref": "#/d/1/properties/enabled" },
-            "data": { "const": { "$ref": "#/definitions/pair" } }
-        }
-    }));
-    // Multiple definitions must remain distinct under jsonschema::validator_for
-    // (plain-name `$id: "#..."` fragments collide in jsonschema 0.56's location cache).
-    let validator = jsonschema::validator_for(&shortened.schema)?;
-    assert!(validator.is_valid(&json!({
-        "left": {"enabled": true},
-        "right": {"enabled": true},
-        "meta": {"tag": "v1"},
-        "leaf": true
-    })));
-    assert!(!validator.is_valid(&json!({"left": {"enabled": false}, "meta": {"tag": "v1"}})));
-    assert!(!validator.is_valid(&json!({"left": {"enabled": true}, "meta": {"tag": 42}})));
-    assert!(!validator.is_valid(&json!({"leaf": false})));
 
-    let mut restored = shortened.schema;
-    rename_definitions(&mut restored, &shortened.readable_names);
-    sim_assert_eq!(have: restored, want: readable);
+    let mut pointers = shortened.schema.clone();
+    restore_definition_pointers(&mut pointers);
+    let mut short_keys = readable.clone();
+    rename_definitions(
+        &mut short_keys,
+        &shortened
+            .readable_names
+            .iter()
+            .map(|(short, readable)| (readable.clone(), short.clone()))
+            .collect(),
+    );
+    sim_assert_eq!(have: unpadded(pointers.clone()), want: unpadded(short_keys));
+
+    for mut restored in [shortened.schema, pointers] {
+        rename_definitions(&mut restored, &shortened.readable_names);
+        sim_assert_eq!(have: unpadded(restored), want: unpadded(readable.clone()));
+    }
     Ok(())
+}
+
+#[test]
+fn a_schema_with_identifiers_or_another_dialect_gets_no_names() -> eyre::Result<()> {
+    let references = json!({
+        "a": { "$ref": "#/definitions/leaf" },
+        "b": { "$ref": "#/definitions/leaf" }
+    });
+    let root_identifier = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "$id": "https://example.invalid/values.schema.json",
+        "definitions": { "leaf": { "type": "string" } },
+        "properties": references
+    });
+    let second_container = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "$defs": { "other": { "type": "string" } },
+        "definitions": { "leaf": { "type": "string" } },
+        "properties": references
+    });
+    let later_dialect = json!({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "definitions": { "leaf": { "type": "string" } },
+        "properties": references
+    });
+    let no_dialect = json!({
+        "definitions": { "leaf": { "type": "string" } },
+        "properties": references
+    });
+    for schema in [root_identifier, second_container, later_dialect, no_dialect] {
+        let large = padded(schema, crate::HELM_MAX_CHART_FILE_BYTES)?;
+        let shortened = shorten_definition_names(&large);
+        let mut want = large;
+        rename_definitions(
+            &mut want,
+            &BTreeMap::from([("leaf".to_string(), "1".to_string())]),
+        );
+        sim_assert_eq!(have: unpadded(shortened.schema), want: unpadded(want));
+    }
+    Ok(())
+}
+
+#[test]
+fn names_a_document_brings_along_stay() {
+    let own_names = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": { "leaf": { "$id": "#leaf", "type": "string" } },
+        "properties": { "a": { "$ref": "#leaf" } }
+    });
+    let shortened = shorten_definition_names(&own_names);
+    assert!(!shortened.shortened);
+    sim_assert_eq!(have: shortened.schema, want: own_names);
+
+    // Neither names its definition after its key.
+    let unrelated = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "a": { "$id": "#other", "type": "string" },
+            "b": { "$id": "https://example.invalid/b.json", "type": "string" }
+        },
+        "properties": { "a": { "$ref": "#other" } }
+    });
+    let mut restored = unrelated.clone();
+    restore_definition_pointers(&mut restored);
+    sim_assert_eq!(have: restored, want: unrelated);
 }
 
 #[test]

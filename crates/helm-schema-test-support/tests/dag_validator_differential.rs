@@ -7,8 +7,8 @@
 //! before loading the next so peak RSS stays well below 3 GiB even when run
 //! inside `task test:integration` alongside other tests.
 //!
-//! By default, every schema's defaults (both full and `.helm-ready` `#/d/`
-//! spellings), every lint-lane document (`.helm-ready` `#/d/` spelling,
+//! By default, every schema's defaults (both the full and the `.helm-ready`
+//! spelling), every lint-lane document (`.helm-ready` spelling,
 //! matching `LintSchemas`), every guard/composite probe, and a deterministic
 //! sample of template-lane probes per heavy chart are checked side-by-side
 //! against `jsonschema::validator_for`. Set `HELM_SCHEMA_DAG_VALIDATOR_FULL=1`
@@ -26,7 +26,7 @@ use helm_schema_test_support::acceptance::discovery::{
     HelmChartDir, ProbeInstance, read_coalesced_defaults, sparse_override_for_composed,
     structural_probe_battery_with_coverage,
 };
-use helm_schema_test_support::acceptance::screen::helm_ready;
+use helm_schema_test_support::acceptance::screen::{helm_ready, parse_helm_ready};
 use helm_schema_test_support::helm::adjudication::ValuesViolationKey;
 use helm_schema_test_support::registry::{self, ArtifactTarget};
 use jsonschema::Validator;
@@ -541,7 +541,7 @@ fn verify_corpus_schema(entry: &CorpusSchema, config: RunConfig) -> eyre::Result
     let helm_ready_bytes = helm_ready(&schema)
         .wrap_err_with(|| format!("build helm-ready schema for {schema_label}"))?;
     drop(schema);
-    let helm_ready_schema: Value = serde_json::from_slice(&helm_ready_bytes)
+    let helm_ready_schema = parse_helm_ready(&helm_ready_bytes)
         .wrap_err_with(|| format!("parse helm-ready schema for {schema_label}"))?;
     drop(helm_ready_bytes);
 

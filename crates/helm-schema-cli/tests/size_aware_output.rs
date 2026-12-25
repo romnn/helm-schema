@@ -9,6 +9,7 @@ use helm_schema::output::{HELM_MAX_CHART_FILE_BYTES, shorten_definition_names};
 use helm_schema_cli::Cli;
 use helm_schema_cli::cli::OutputLayout;
 use helm_schema_json_schema_minify::rename_definitions;
+use helm_schema_test_support::acceptance::screen::parse_helm_ready;
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 use test_util::scratch::ScratchDir;
@@ -128,8 +129,9 @@ fn auto_compacts_large_output_for_files_and_stdout_and_reports_json_diagnostics(
         values[property] = value;
         cases.push((values, false));
     }
+    let installed = parse_helm_ready(&stdout.stdout)?;
     for (layout, schema) in [
-        ("compact", &schema),
+        ("compact", &installed),
         ("pretty", &readable),
         ("restored", &restored),
     ] {

@@ -23,7 +23,7 @@ use serde_json::{Map, Value};
 
 pub use naming::{
     DefinitionNames, DefinitionOrigin, ShortenedSchema, expand_short_definition_names,
-    name_definitions, rename_definitions, shorten_definition_names,
+    name_definitions, rename_definitions, restore_definition_pointers, shorten_definition_names,
 };
 
 /// The maximum size of a chart file, including its final newline, accepted by Helm.

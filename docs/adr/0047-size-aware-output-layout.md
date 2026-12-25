@@ -20,6 +20,16 @@ A CLI output-layout option with values `auto` (default), `pretty`,
   the pretty schema would exceed the limit, with a note on stderr.
 - Forced `pretty`/`compact`, and an `auto` result still over the limit, write
   the file with a WARNING and exit 0.
+- When short handles written as `#/definitions/…` pointers still exceed the
+  limit, a Draft-07 schema names each definition with `"$id": "#a"` and refers
+  to it as `#a`. This is the last renaming of a finished schema, and
+  `restore_definition_pointers` is its exact inverse. A definition that holds a
+  `$ref`, or is a boolean, keeps its pointer: Draft-07 ignores an `$id` beside a
+  `$ref`. A schema with an identifier of its own gets no names.
+- Helm judges the named form. Our Rust validators never see it: whatever reads
+  an installed schema goes through `parse_helm_ready`, which writes the pointers
+  back. `jsonschema` 0.56 resolves some plain names to the wrong definition
+  (fixed in 0.58.2).
 - Never fail on size: users feeding their own validator are not bound by
   Helm's limit; there is no typed size error.
 

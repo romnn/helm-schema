@@ -118,7 +118,9 @@ stays pretty JSON with readable `definitions` names through that limit, includin
 the final newline. Above it, `helm-schema` automatically writes compact JSON
 with short base-62 definition keys (the most referenced definition getting
 the shortest one) and prints a one-line note on stderr with the reason and
-resulting size. If even that exceeds the limit, it writes the compact schema
+resulting size. A schema that is still too large refers to its definitions by
+name instead of by path: `"$ref": "#a"` for the entry with `"$id": "#a"`, which
+is standard Draft-07. If even that exceeds the limit, it writes the compact schema
 with a warning that Helm will refuse the chart. Size never causes an error:
 other validators may accept larger files.
 

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use color_eyre::eyre::{self, OptionExt as _};
+use helm_schema_test_support::acceptance::screen::parse_helm_ready;
 use helm_schema_test_support::admission::{self, DeclaredTypes, HelmClass};
 use helm_schema_test_support::registry::PROVIDER_BUNDLE;
 use serde_json::json;
@@ -104,7 +105,7 @@ fn build_validators(
                 "{chart} {mode:?} {label}: {}",
                 String::from_utf8_lossy(&output.stderr)
             );
-            let schema = serde_json::from_slice(&std::fs::read(path)?)?;
+            let schema = parse_helm_ready(&std::fs::read(path)?)?;
             validators.insert(
                 (chart.clone(), *mode, label),
                 jsonschema::validator_for(&schema)?,
