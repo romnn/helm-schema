@@ -107,7 +107,7 @@ fn provider_resolution_phase_resolves_each_exact_and_concrete_use_once() -> eyre
         strip_marker: false,
         resource,
         is_self_range_collection: false,
-        source_null_tolerant: false,
+        source_reach: helm_schema_core::SourceReach::Any,
         template_supplied_member_keys: BTreeSet::new(),
         split_segment: None,
         merge_layers: None,

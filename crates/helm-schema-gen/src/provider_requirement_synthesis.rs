@@ -349,7 +349,7 @@ fn provider_use_requires_source(
         || (provider_use.nil_omitting && provider_use.split_segment.is_none());
     eligible
         && !provider_use.is_self_range_collection
-        && !provider_use.source_null_tolerant
+        && provider_use.source_reach == helm_schema_core::SourceReach::Any
         && provider_use.merge_layers.is_none()
         && !provider_use.range_key
         && provider_resolutions.use_rejects_null(provider_use)

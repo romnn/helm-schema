@@ -34,7 +34,7 @@ fn hpa_merge_layer_use(
             "HorizontalPodAutoscaler".to_string(),
         ),
         is_self_range_collection: false,
-        source_null_tolerant: false,
+        source_reach: helm_schema_core::SourceReach::Any,
         template_supplied_member_keys: BTreeSet::new(),
         split_segment: None,
         merge_layers: Some(helm_schema_core::MergeProjection::Selected { member: selection }),
@@ -137,7 +137,7 @@ fn null_tolerant_provider_use_does_not_require_source() -> eyre::Result<()> {
         Vec::new(),
     );
     use_.merge_layers = None;
-    use_.source_null_tolerant = true;
+    use_.source_reach = helm_schema_core::SourceReach::NonNull;
     let evidence = BTreeMap::from([(
         ValuesPath::parse(value_path),
         ContractPathSchemaEvidence {

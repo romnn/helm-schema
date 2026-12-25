@@ -75,7 +75,7 @@ pub(super) fn lowerable_conditional_guard_set(
 pub(super) fn provider_schema_use(
     contract_use: &ContractUse,
     self_range_guarded: bool,
-    source_null_tolerant: bool,
+    source_reach: helm_schema_core::SourceReach,
 ) -> Option<ProviderSchemaUse> {
     // Sprig quotes omit nil. Only an entire plain block value turns
     // that omission into an explicit YAML null for the provider.
@@ -141,7 +141,7 @@ pub(super) fn provider_schema_use(
                 .0
                 .last()
                 .is_none_or(|segment| !segment.ends_with("[*]")),
-        source_null_tolerant,
+        source_reach,
         outer_guards: Vec::new(),
     })
 }

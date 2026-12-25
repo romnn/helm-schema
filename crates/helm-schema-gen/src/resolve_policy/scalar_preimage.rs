@@ -430,7 +430,7 @@ pub(super) fn scalar_string_preimage(
     Value::Object(schema)
 }
 
-pub(super) fn helm_falsy_schema() -> Value {
+pub(crate) fn helm_falsy_schema() -> Value {
     SchemaNode::not(SchemaNode::reference(
         helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(HELM_TRUTHY_DEFINITION_NAME),
     ))

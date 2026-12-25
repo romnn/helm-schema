@@ -45,7 +45,7 @@ fn provider_use(path: YamlPath, resource: ResourceRef) -> ProviderSchemaUse {
         merge_layers: None,
         range_key: false,
         nil_omitting: false,
-        source_null_tolerant: false,
+        source_reach: helm_schema_core::SourceReach::Any,
         omitted_members: std::collections::BTreeMap::default(),
         outer_guards: Vec::new(),
     }

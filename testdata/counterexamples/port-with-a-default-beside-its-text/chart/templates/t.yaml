@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: main
+      image: b
+      ports:
+        - containerPort: {{ .Values.target | default .Values.port }}
+      env:
+        - name: PORT
+          value: {{ .Values.target | quote }}

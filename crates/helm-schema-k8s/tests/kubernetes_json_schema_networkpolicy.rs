@@ -131,7 +131,7 @@ fn chain_infers_networkpolicy_matchlabels_schema_from_empty_api_version() {
         merge_layers: None,
         range_key: false,
         nil_omitting: false,
-        source_null_tolerant: false,
+        source_reach: helm_schema_core::SourceReach::Any,
         omitted_members: std::collections::BTreeMap::default(),
         outer_guards: Vec::new(),
     };

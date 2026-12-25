@@ -496,11 +496,18 @@ fn independent_base_contract_from_provider_outcome(
     )
 }
 
-fn provider_schemas_for_path_evidence(
+/// The schema one provider use demands of the path.
+struct ProviderDemand {
+    candidate: Arc<ProviderSchemaCandidate>,
+    /// The use reads truthy values only, and another use of the path reads more.
+    truthy_only: bool,
+}
+
+fn provider_demands_for_path_evidence(
     evidence: &ContractPathSchemaEvidence,
     provider_resolutions: &ProviderSchemaResolutions,
-) -> Vec<Arc<ProviderSchemaCandidate>> {
-    let mut provider_schemas = Vec::new();
+) -> Vec<ProviderDemand> {
+    let mut demands: Vec<ProviderDemand> = Vec::new();
 
     for provider_use in &evidence.provider_schema_uses {
         // Merge-layer uses resolve through synthesized arms instead: the
@@ -511,17 +518,46 @@ fn provider_schemas_for_path_evidence(
         if provider_use.merge_layers.is_some() || provider_use.range_key {
             continue;
         }
-        let schema = provider_resolutions.candidate_for_use(provider_use);
-        if let Some(schema) = schema
-            && !provider_schemas
-                .iter()
-                .any(|existing| Arc::ptr_eq(existing, &schema))
+        let Some(candidate) = provider_resolutions.candidate_for_use(provider_use) else {
+            continue;
+        };
+        let truthy_only = reads_truthy_among_others(evidence, provider_use);
+        if let Some(existing) = demands
+            .iter_mut()
+            .find(|existing| Arc::ptr_eq(&existing.candidate, &candidate))
         {
-            provider_schemas.push(schema);
+            existing.truthy_only &= truthy_only;
+        } else {
+            demands.push(ProviderDemand {
+                candidate,
+                truthy_only,
+            });
         }
     }
 
-    provider_schemas
+    demands
+}
+
+/// Whether `provider_use` reads truthy values only while another use of the path reads more. Where
+/// every use does, the path's falsy escape covers them all.
+fn reads_truthy_among_others(
+    evidence: &ContractPathSchemaEvidence,
+    provider_use: &helm_schema_core::ProviderSchemaUse,
+) -> bool {
+    provider_use.source_reach == helm_schema_core::SourceReach::Truthy
+        && !evidence.facts.all_render_uses_self_guarded.holds()
+}
+
+/// What a use demands of the path: its slot's schema for the values that reach it.
+fn demanded_schema(schema: Value, truthy_only: bool) -> Value {
+    if truthy_only && !is_empty_schema(&schema) {
+        crate::merge::union_schema_list(vec![
+            schema,
+            crate::resolve_policy::scalar_preimage::helm_falsy_schema(),
+        ])
+    } else {
+        schema
+    }
 }
 
 struct SharedPathSchemaValues {
@@ -537,9 +573,9 @@ fn build_shared_path_schema_values(
     evidence: &ContractPathSchemaEvidence,
     provider_resolutions: &ProviderSchemaResolutions,
 ) -> (SharedPathSchemaValues, Option<ProviderSchemaCandidate>) {
-    let provider_schemas = provider_schemas_for_path_evidence(evidence, provider_resolutions);
+    let provider_demands = provider_demands_for_path_evidence(evidence, provider_resolutions);
     let (provider, provider_schema_candidate) =
-        provider_schema_for_path(provider_schemas, metadata_schema(evidence));
+        provider_schema_for_path(&provider_demands, metadata_schema(evidence));
     (
         SharedPathSchemaValues {
             provider,
@@ -556,25 +592,32 @@ fn build_shared_path_schema_values(
 }
 
 fn provider_schema_for_path(
-    provider_schemas: Vec<Arc<ProviderSchemaCandidate>>,
+    provider_demands: &[ProviderDemand],
     metadata_schema: Value,
 ) -> (Value, Option<ProviderSchemaCandidate>) {
-    let single_provider_schema = match provider_schemas.as_slice() {
-        [schema] => Some(schema.clone()),
+    let single_provider_schema = match provider_demands {
+        [
+            ProviderDemand {
+                candidate,
+                truthy_only: false,
+            },
+        ] => Some(candidate),
         _ => None,
     };
-    let provider_schema = if let Some(provider_schema) = single_provider_schema.as_deref() {
+    let provider_schema = if let Some(provider_schema) = single_provider_schema {
         provider_schema.schema().clone()
     } else {
         intersect_schema_list(
-            provider_schemas
-                .into_iter()
-                .map(|schema| schema.schema().clone())
+            provider_demands
+                .iter()
+                .map(|demand| {
+                    demanded_schema(demand.candidate.schema().clone(), demand.truthy_only)
+                })
                 .collect(),
         )
     };
     let provider_schema_candidate = if is_empty_schema(&metadata_schema) {
-        single_provider_schema.as_deref().cloned()
+        single_provider_schema.map(|candidate| candidate.as_ref().clone())
     } else {
         None
     };
@@ -619,10 +662,11 @@ fn metadata_schema(evidence: &ContractPathSchemaEvidence) -> Value {
                     )
                     .with_plain_scalar_placement(use_.plain_scalar_placement)
                     .with_text_preimage(use_.text_preimage.clone());
-                    occurrences.push(
+                    occurrences.push(demanded_schema(
                         ResolvePolicy::provider_schema_for_value_use(&schema, &policy)
                             .unwrap_or(schema),
-                    );
+                        reads_truthy_among_others(evidence, use_),
+                    ));
                 }
                 if occurrences.is_empty() {
                     let schema = if field == MetadataFieldKind::StringMap

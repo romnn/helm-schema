@@ -1190,7 +1190,7 @@ fn provider_schema_for_container_resources_path_keeps_open_quantity_maps() {
         strip_marker: false,
         resource: ResourceRef::concrete("apps/v1".to_string(), "Deployment".to_string()),
         is_self_range_collection: false,
-        source_null_tolerant: false,
+        source_reach: helm_schema_core::SourceReach::Any,
         template_supplied_member_keys: std::collections::BTreeSet::default(),
         split_segment: None,
         merge_layers: None,

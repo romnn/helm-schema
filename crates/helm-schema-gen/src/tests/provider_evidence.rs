@@ -206,7 +206,7 @@ fn provider_key_projection_preserves_ecma_whitespace() -> eyre::Result<()> {
         text_preimage: None,
         strip_marker: false,
         is_self_range_collection: false,
-        source_null_tolerant: false,
+        source_reach: helm_schema_core::SourceReach::Any,
         template_supplied_member_keys: BTreeSet::new(),
         split_segment: None,
         merge_layers: None,

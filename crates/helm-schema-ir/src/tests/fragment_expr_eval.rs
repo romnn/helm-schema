@@ -544,7 +544,7 @@ fn direct_provider_scalar_keeps_positive_subset_of_int_cast_guard() {
             text_preimage: None,
             resource: crate::ResourceRef::concrete("v1".to_string(), "Service".to_string()),
             is_self_range_collection: false,
-            source_null_tolerant: false,
+            source_reach: helm_schema_core::SourceReach::Any,
             template_supplied_member_keys: BTreeSet::new(),
             split_segment: None,
             merge_layers: None,

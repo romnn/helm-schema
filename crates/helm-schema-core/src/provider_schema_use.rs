@@ -3,6 +3,17 @@ use crate::{
     YamlPath,
 };
 
+/// Which source values reach one render.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum SourceReach {
+    /// Only Helm-truthy values: a guard skips every other one, or a default replaces it.
+    Truthy,
+    /// Every value but null.
+    NonNull,
+    /// Every value.
+    Any,
+}
+
 /// Contract fact that needs a Kubernetes resource schema lookup.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProviderSchemaUse {
@@ -25,12 +36,11 @@ pub struct ProviderSchemaUse {
     pub resource: ResourceRef,
     /// Whether the value is the collection directly ranged by the template.
     pub is_self_range_collection: bool,
-    /// Whether this particular render skips or substitutes a null source.
+    /// The part of the source's domain that this render reads.
     ///
     /// This stays per-use because another render of the same values path may
-    /// emit null directly; aggregating the two loses which provider slot can
-    /// justify a source-presence requirement.
-    pub source_null_tolerant: bool,
+    /// read more of it: the slot's demand holds only for what reaches it.
+    pub source_reach: SourceReach,
     /// Literal member keys the template writes beside the splice in the
     /// same mapping; the slot schema's `required` must not re-demand them.
     pub template_supplied_member_keys: std::collections::BTreeSet<String>,

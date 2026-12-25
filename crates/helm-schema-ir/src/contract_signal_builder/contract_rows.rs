@@ -217,7 +217,9 @@ fn record_selected_member_use(
     contract_use: &ContractUse,
     row_guards: &mut RowGuardQueries,
 ) {
-    let Some(provider) = provider_schema_use(contract_use, false, false) else {
+    let Some(provider) =
+        provider_schema_use(contract_use, false, helm_schema_core::SourceReach::Any)
+    else {
         return;
     };
     for conjunction in contract_use.condition.disjuncts() {
@@ -363,7 +365,9 @@ pub(super) fn record_range_key_slot_use(
     if contract_use.path.0.is_empty() {
         return;
     }
-    let Some(provider_use) = provider_schema_use(contract_use, false, false) else {
+    let Some(provider_use) =
+        provider_schema_use(contract_use, false, helm_schema_core::SourceReach::Any)
+    else {
         return;
     };
     for conjunction in contract_use.condition.disjuncts() {
@@ -840,6 +844,13 @@ pub(super) fn record_contract_use_conjunction(
             || predicates
                 .iter()
                 .any(|predicate| positive_source_guard_excludes_null(predicate, &source_path));
+        let source_reach = if has_matching_self_guard {
+            helm_schema_core::SourceReach::Truthy
+        } else if source_null_tolerant {
+            helm_schema_core::SourceReach::NonNull
+        } else {
+            helm_schema_core::SourceReach::Any
+        };
         let formatted_projection = matches!(
             contract_use.kind,
             ValueKind::GoFormattedMap | ValueKind::GoFormattedSequence
@@ -848,7 +859,7 @@ pub(super) fn record_contract_use_conjunction(
             || complement_dispatched
             || structural_dispatch_arm
             || formatted_projection)
-            .then(|| provider_schema_use(contract_use, self_range_guarded, source_null_tolerant))
+            .then(|| provider_schema_use(contract_use, self_range_guarded, source_reach))
             .flatten();
         // A structural dispatch arm splits its facts: the PATH keeps only the
         // dispatch tolerance (the arm must not hard-type the whole domain its

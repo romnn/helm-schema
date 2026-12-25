@@ -59,7 +59,7 @@ pub use provider_origin::ProviderOrigin;
 pub use provider_schema_fragment::{
     ProviderSchemaFragment, ProviderSchemaSource, ProviderSourceFragment,
 };
-pub use provider_schema_use::ProviderSchemaUse;
+pub use provider_schema_use::{ProviderSchemaUse, SourceReach};
 pub use regex_replace_domain::{
     AsciiStringTransform, RegexReplaceDomain, regex_replace_constant, regex_replace_output_domain,
     transform_string_domain,

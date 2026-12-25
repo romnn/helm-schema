@@ -37,7 +37,7 @@ fn use_with_kind(kind: &str) -> ProviderSchemaUse {
         merge_layers: None,
         range_key: false,
         nil_omitting: false,
-        source_null_tolerant: false,
+        source_reach: helm_schema_core::SourceReach::Any,
         omitted_members: std::collections::BTreeMap::default(),
         outer_guards: Vec::new(),
     }
@@ -374,7 +374,7 @@ fn inference_for_builtin_kind_does_not_emit_diagnostic() -> eyre::Result<()> {
         merge_layers: None,
         range_key: false,
         nil_omitting: false,
-        source_null_tolerant: false,
+        source_reach: helm_schema_core::SourceReach::Any,
         omitted_members: std::collections::BTreeMap::default(),
         outer_guards: Vec::new(),
     };
@@ -422,7 +422,7 @@ fn inference_for_crd_kind_still_emits_diagnostic() -> eyre::Result<()> {
         merge_layers: None,
         range_key: false,
         nil_omitting: false,
-        source_null_tolerant: false,
+        source_reach: helm_schema_core::SourceReach::Any,
         omitted_members: std::collections::BTreeMap::default(),
         outer_guards: Vec::new(),
     };
