@@ -49,10 +49,8 @@ fn secretproviderclass_metadata_labels_use_objectmeta_string_map() {
         .into_schema();
 
     sim_assert_eq!(
-        have: schema
-            .pointer("/additionalProperties/type")
-            .and_then(serde_json::Value::as_str),
-        want: Some("string"),
+        have: schema.pointer("/additionalProperties/type"),
+        want: Some(&serde_json::json!(["string", "null"])),
         "metadata.labels should use the standard objectmeta string-map schema, got {schema}"
     );
 }
@@ -71,10 +69,8 @@ fn secretproviderclass_metadata_annotations_use_objectmeta_string_map() {
         .into_schema();
 
     sim_assert_eq!(
-        have: schema
-            .pointer("/additionalProperties/type")
-            .and_then(serde_json::Value::as_str),
-        want: Some("string"),
+        have: schema.pointer("/additionalProperties/type"),
+        want: Some(&serde_json::json!(["string", "null"])),
         "metadata.annotations should use the standard objectmeta string-map schema, got {schema}"
     );
 }

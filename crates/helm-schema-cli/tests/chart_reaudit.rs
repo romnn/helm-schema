@@ -3338,19 +3338,17 @@ fn flux2_prefixed_log_level_accepts_every_input_kind() -> eyre::Result<()> {
     )
 }
 
-/// Adjudication: a re-audit claimed aws-load-balancer-controller's
-/// `nameOverride: "null"` should validate, but rendering it produces
-/// `app.kubernetes.io/name: null` on every resource and the v1.35.0 strict
-/// schemas reject a null label value (`labels.additionalProperties` is
-/// `string`), so the plain-token exclusion correctly keeps rejecting it.
+/// aws-load-balancer-controller prints `nameOverride: "null"` as the label
+/// `app.kubernetes.io/name: null` on every resource. Kubernetes reads null as an empty label
+/// value: its strict schemas state `["string", "null"]` for one, and with Helm 4.2.3 all 11 resources
+/// with a schema are valid for 1.29, 1.31, 1.33 and 1.35.
 #[test]
-fn aws_lbc_null_spelling_name_override_stays_rejected() -> eyre::Result<()> {
+fn aws_lbc_takes_a_name_override_that_spells_null() -> eyre::Result<()> {
     assert_chart_cases(
         "aws-load-balancer-controller",
         vec![
-            SemanticCase::rejected(
+            SemanticCase::accepted(
                 "null-spelling name override",
-                "/nameOverride",
                 json!({ "clusterName": "test", "nameOverride": "null" }),
             ),
             SemanticCase::accepted(
