@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: c
+      image: i
+  terminationGracePeriodSeconds: {{ .Values.grace }}
+  volumes:
+    {{- include "volumes" . | nindent 4 }}

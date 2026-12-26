@@ -761,6 +761,13 @@ fn initial_state(db: &IrAnalysisDb, render_graph: bool) -> State {
         Value::nil(),
         super::Heap::with_predicate_memo(Rc::clone(db.predicate_memo())),
     );
+    if let Some(defaults) = db.chart_defaults() {
+        let _ = state
+            .heap
+            .arena
+            .chart_defaults
+            .set(std::sync::Arc::clone(defaults));
+    }
     if let Some(programs) = super::read_only_defaults::DefaultPrograms::new(db) {
         let _ = state.heap.arena.default_programs.set(programs);
     }

@@ -521,6 +521,8 @@ struct Arena {
     /// The fold scope of the requirements the executing chart instance records: each
     /// instance's failures prove a rejection on their own, so instances fold apart.
     requirement_identity: RefCell<consumption::RequirementScope>,
+    /// The chart's own values, with the ones of its dependencies.
+    chart_defaults: std::cell::OnceCell<std::sync::Arc<serde_json::Value>>,
     /// The chart defaults that are programs, once the render's templates are known.
     default_programs: std::cell::OnceCell<read_only_defaults::DefaultPrograms>,
     /// Whether any object has a layered remainder; reads skip derivation until one does.

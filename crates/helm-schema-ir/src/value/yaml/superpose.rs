@@ -271,7 +271,15 @@ impl LayoutBuilder<'_> {
                         if uncovered != Predicate::False {
                             self.unknown.push(uncovered);
                         }
-                        pending.extend(children);
+                        // The combinations that depart least from the chart's own values come
+                        // first: most installations use them, whatever room the others leave.
+                        let (shipped, others): (Vec<_>, Vec<_>) = children
+                            .into_iter()
+                            .partition(|child| !self.departs_from_defaults(child));
+                        for child in shipped.into_iter().rev() {
+                            pending.push_front(child);
+                        }
+                        pending.extend(others);
                     } else {
                         self.lose(lost!(LayoutOverflow, LayoutContexts));
                         pending.push_front(pin_state.with_empty_arm(emptied, taken));
@@ -295,6 +303,19 @@ impl LayoutBuilder<'_> {
             steps,
             "file laid out"
         );
+    }
+
+    /// Whether the chart's own values exclude the side that `state` pinned last. The condition of
+    /// the whole file does not count: a file that is off by default is mostly used with the
+    /// defaults of everything else.
+    fn departs_from_defaults(&self, state: &PinState) -> bool {
+        let Some(defaults) = self.chain.and_then(|arena| arena.chart_defaults.get()) else {
+            return false;
+        };
+        state.pinned.last().is_some_and(|(decision, taken)| {
+            let guard = possible_layout_guard(decision, *taken);
+            super::super::validity::condition_holds_on_defaults(&guard, defaults) == Some(false)
+        })
     }
 
     fn seal_certified_layout(&mut self, certified: CertifiedLayout, ambient: Predicate) -> bool {

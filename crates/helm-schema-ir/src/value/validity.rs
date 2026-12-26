@@ -3570,6 +3570,49 @@ fn guard_holds_on_defaults_inner(
     }
 }
 
+/// Whether `condition` holds on the chart's own values. `None` where that cannot be told cheaply.
+pub(super) fn condition_holds_on_defaults(
+    condition: &Predicate,
+    defaults: &serde_json::Value,
+) -> Option<bool> {
+    fn holds(
+        condition: &Predicate,
+        defaults: &serde_json::Value,
+        budget: &mut usize,
+    ) -> Option<bool> {
+        *budget = budget.checked_sub(1)?;
+        let (parts, decisive) = match condition.kind() {
+            PredicateKind::True => return Some(true),
+            PredicateKind::False => return Some(false),
+            PredicateKind::Not(inner) => {
+                return holds(inner, defaults, budget).map(|holds| !holds);
+            }
+            PredicateKind::Guard(guard) => {
+                let guard = ConditionalGuard::try_from(guard).ok()?;
+                return guard_holds_on_defaults_inner(&guard, defaults, budget);
+            }
+            PredicateKind::Approximate {
+                marker: _,
+                paths: _,
+                role: _,
+                sound_subset: _,
+            } => return None,
+            PredicateKind::And(parts) => (parts, false),
+            PredicateKind::Or(parts) => (parts, true),
+        };
+        let mut all_known = true;
+        for part in parts {
+            match holds(part, defaults, budget) {
+                Some(holds) if holds == decisive => return Some(decisive),
+                Some(_) => {}
+                None => all_known = false,
+            }
+        }
+        all_known.then_some(!decisive)
+    }
+    holds(condition, defaults, &mut 512)
+}
+
 fn guard_leaf_holds_on_defaults(
     guard: &ConditionalGuard,
     defaults: &serde_json::Value,
