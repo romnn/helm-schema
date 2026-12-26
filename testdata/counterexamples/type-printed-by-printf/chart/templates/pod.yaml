@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: demo
+  annotations:
+    {{- if eq "of []interface {}" (printf "of %T" .Values.extraVolumes) }}
+    note: {{ .Values.annotation }}
+    {{- end }}
+spec:
+  terminationGracePeriodSeconds: {{ .Values.gracePeriod }}
+  volumes:
+    - name: data
+      emptyDir: {}
+    {{- if .Values.extraVolumes }}
+    {{- if eq "string" (printf "%T" .Values.extraVolumes) }}
+{{ tpl .Values.extraVolumes . | indent 4 }}
+    {{- else }}
+{{ toYaml .Values.extraVolumes | indent 4 }}
+    {{- end }}
+    {{- end }}
+  containers:
+    - name: main
+      image: demo
+  activeDeadlineSeconds: {{ .Values.deadline }}

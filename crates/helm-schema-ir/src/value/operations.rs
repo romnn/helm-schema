@@ -4019,7 +4019,7 @@ pub(super) fn preserves_selected_text(invocation: &super::Invocation, state: &St
                             return false;
                         }
                     }
-                    PrintfPart::Substitution(PrintfVerb::Decimal) => {
+                    PrintfPart::Substitution(PrintfVerb::Decimal | PrintfVerb::Type) => {
                         let Some(operand) = arguments.next() else {
                             return false;
                         };
@@ -4195,7 +4195,7 @@ fn map_select_value(
 }
 
 fn transfer_printf(input: TransferInput<'_>, state: &State) -> Value {
-    use helm_schema_ast::parse_supported_printf_format;
+    use helm_schema_ast::{PrintfPart, PrintfVerb, parse_supported_printf_format};
 
     let TransferInput {
         function: _,
@@ -4231,6 +4231,9 @@ fn transfer_printf(input: TransferInput<'_>, state: &State) -> Value {
         return Value::influenced(influences, lost!(flat Printf));
     };
     let values = arguments.get(1..).unwrap_or(&[]);
+    if let ([PrintfPart::Substitution(PrintfVerb::Type)], [value]) = (parts.as_slice(), values) {
+        return type_name(value, state);
+    }
     // Distribute only a single flat 2-arm selector where at least one arm is a constant string
     // (such as `default .Chart.Name .Values.nameOverride`): downstream `trunc`/`trimSuffix` can
     // then keep the bounded default arm single-line without expanding nested selectors.
@@ -4308,6 +4311,14 @@ fn format_printf_values(
                     (PrintfVerb::Quoted, _) => {
                         graph.emit(state.heap.freeze(&printf_quoted(value, state, &mut 128)));
                     }
+                    (PrintfVerb::Type, _) => {
+                        let name = type_name(value, state);
+                        if let Some(text) = scalar_text(&name) {
+                            graph.bytes(&text);
+                        } else {
+                            graph.emit(state.heap.freeze(&name));
+                        }
+                    }
                     (PrintfVerb::Decimal, _) => {
                         return Value::influenced(fallback_influences.clone(), lost!(flat Printf));
                     }
@@ -4319,6 +4330,11 @@ fn format_printf_values(
         return Value::influenced(fallback_influences.clone(), lost!(flat Printf));
     }
     super::text::capture(&graph, false)
+}
+
+/// What `%T` prints. Sprig's `typeOf` is `fmt.Sprintf("%T", value)` (`reflect.go`).
+fn type_name(value: &Value, state: &State) -> Value {
+    super::kinds::descriptor(state, "typeOf", std::slice::from_ref(value))
 }
 
 /// `%q` spells a string as `quote` does (Go `fmt/print.go`, `fmtQ`). Any other operand has a
