@@ -270,12 +270,11 @@ pub fn check_merge(case: &MergeCase) -> MergeVerdict {
     verdict
 }
 
-// Helm `pkg/release/v1/util/manifest.go:37`; Go's `\s` is `[\t\n\f\r ]`, unlike Rust's ASCII class.
-static SEPARATOR: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?:^|[\t\n\x0C\r ]*\n)---[\t\n\x0C\r ]*").unwrap_or_else(|err| panic!("{err}"))
-});
+// Helm v4.3.3 `pkg/release/v1/util/manifest.go:37`.
+static SEPARATOR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^---[ \t]*").unwrap_or_else(|err| panic!("{err}")));
 
-/// Helm v4.2.3's `SplitManifests` (`pkg/release/v1/util/manifest.go:50-70`) over Go's
+/// Helm v4.3.3's `SplitManifests` (`pkg/release/v1/util/manifest.go:50-70`) over Go's
 /// `regexp.Split(s, -1)` (`regexp.go:1243-1272`).
 #[must_use]
 pub fn go_split_manifests(text: &str) -> Vec<String> {

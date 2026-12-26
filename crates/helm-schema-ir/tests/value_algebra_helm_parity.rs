@@ -14,7 +14,7 @@ fn render_with_pinned_helm(template: &str) -> eyre::Result<std::process::Output>
         .args(["version", "--template", "{{.Version}}"])
         .output()?;
     assert!(version.status.success(), "{version:?}");
-    sim_assert_eq!(have: String::from_utf8(version.stdout)?.trim(), want: "v4.2.3");
+    sim_assert_eq!(have: String::from_utf8(version.stdout)?.trim(), want: "v4.3.3");
     let chart = test_util::scratch::ScratchDir::new("ir-controls-helm-parity")?;
     std::fs::create_dir_all(chart.path().join("templates"))?;
     std::fs::write(

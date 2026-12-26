@@ -203,63 +203,23 @@ pub fn neutral_manifest_in_safe_text(
     neutral_multi_chunk_manifest(text, chunks, span, slice, repeatable)
 }
 
-/// Splits `text` using Helm 4.2.3's exact `SplitManifests` separator grammar:
-/// `(?:^|[ \t\r\n\x0c]*\n)---[ \t\r\n\x0c]*` over `text.trim_start_matches(char::is_whitespace)`.
+/// Splits `text` using Helm 4.3.3's exact `SplitManifests` separator grammar:
+/// `(?m)^---[ \t]*` over `text.trim_start_matches(is_space)`.
 #[must_use]
 pub fn split_manifest_ranges(text: &str) -> Vec<Span> {
-    let mut ranges = Vec::new();
-    let mut start = 0_usize;
-    let trimmed = text.trim_start_matches(char::is_whitespace);
-    let trim = text.len() - trimmed.len();
-    let bytes = trimmed.as_bytes();
-    let mut cursor = 0_usize;
-    if bytes.starts_with(b"---") {
-        let mut end = 3_usize;
-        while bytes
-            .get(end)
-            .is_some_and(|&byte| is_ascii_yaml_space(byte))
-        {
-            end += 1;
-        }
-        ranges.push(Span::new(start, trim));
-        start = trim + end;
-        cursor = end;
-    }
-    while cursor < bytes.len() {
-        let Some(rel) = trimmed.get(cursor..).and_then(|rest| rest.find("\n---")) else {
-            break;
-        };
-        let nl = cursor + rel;
-        let mut sep_start = nl;
-        while sep_start > cursor
-            && bytes
-                .get(sep_start - 1)
-                .is_some_and(|&byte| is_ascii_yaml_space(byte))
-        {
-            sep_start -= 1;
-        }
-        let mut sep_end = nl + 4;
-        while bytes
-            .get(sep_end)
-            .is_some_and(|&byte| is_ascii_yaml_space(byte))
-        {
-            sep_end += 1;
-        }
-        ranges.push(Span::new(start, trim + sep_start));
-        start = trim + sep_end;
-        cursor = sep_end;
-    }
-    ranges.push(Span::new(start, text.len()));
-    ranges
+    helm_schema_goyaml::stages::split_manifest_ranges(text)
+        .into_iter()
+        .map(|range| Span::new(range.start, range.end))
+        .collect()
 }
 
 #[derive(Clone, Copy)]
 enum ChunkTrailingMode {
-    /// No block scalars in chunk: trailing ASCII space/tab/newline differences do not affect YAML.
+    /// No block scalars in chunk: trailing ASCII space/newline differences do not affect YAML.
     NoBlocks,
-    /// Block scalars present, none with `Chomping::Keep`: trailing newline count does not affect YAML.
-    NonKeepBlocks,
-    /// `Chomping::Keep` block scalar or unparsed chunk: require exact byte-for-byte equality.
+    /// Only `Chomping::Strip` block scalars: trailing newline count does not affect YAML.
+    StripBlocks,
+    /// `Chomping::Keep`/`Chomping::Clip` block scalar or unparsed chunk: require exact equality.
     Exact,
 }
 
@@ -269,7 +229,7 @@ fn non_empty_chunk_slices(text: &str) -> Vec<(Span, usize, &str)> {
         .filter_map(|scope| {
             let trimmed = text
                 .get(scope.start..scope.end)?
-                .trim_start_matches(char::is_whitespace);
+                .trim_start_matches(helm_schema_goyaml::stages::is_space);
             (!trimmed.is_empty()).then_some((scope, scope.end - trimmed.len(), trimmed))
         })
         .collect()
@@ -285,11 +245,11 @@ fn chunk_trailing_mode(chunks: &[ManifestChunk<'_>], offset: usize) -> ChunkTrai
         .ownership
         .blocks
         .iter()
-        .any(|block| block.header.chomping == Chomping::Keep)
+        .any(|block| block.header.chomping != Chomping::Strip)
     {
         ChunkTrailingMode::Exact
     } else {
-        ChunkTrailingMode::NonKeepBlocks
+        ChunkTrailingMode::StripBlocks
     }
 }
 
@@ -299,12 +259,11 @@ fn chunk_slice_matches(expected: &str, actual: &str, mode: ChunkTrailingMode) ->
     }
     match mode {
         ChunkTrailingMode::Exact => false,
-        ChunkTrailingMode::NonKeepBlocks => {
+        ChunkTrailingMode::StripBlocks => {
             expected.trim_end_matches('\n') == actual.trim_end_matches('\n')
         }
         ChunkTrailingMode::NoBlocks => {
-            expected.trim_end_matches([' ', '\t', '\n'])
-                == actual.trim_end_matches([' ', '\t', '\n'])
+            expected.trim_end_matches([' ', '\n']) == actual.trim_end_matches([' ', '\n'])
         }
     }
 }
@@ -517,7 +476,7 @@ fn neutral_multi_chunk_manifest(
     // Reject non-clean `---foo` lines inside the span or `...` markers.
     for line in slice.lines() {
         if let Some(rest) = line.strip_prefix("---") {
-            if !rest.bytes().all(|byte| matches!(byte, b' ' | b'\t' | 0x0c)) {
+            if !rest.bytes().all(|byte| matches!(byte, b' ' | b'\t')) {
                 return false;
             }
         } else if line.starts_with("...") {

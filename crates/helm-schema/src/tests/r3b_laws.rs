@@ -5595,6 +5595,125 @@ fn validate_duration_helper_rejects_truthy_non_strings_and_accepts_falsy_and_val
     )
 }
 
+/// Helm 4.3.3 `mustToDuration` accepts numbers (seconds) and strings accepted by
+/// `time.ParseDuration` or finite `strconv.ParseFloat`, and aborts on nil, booleans, arrays,
+/// maps and invalid strings.
+#[test]
+fn helm_433_must_to_duration_enforces_direct_and_tostring_operands() -> eyre::Result<()> {
+    let direct = template_law_schema(
+        "duration: \"5m\"\n",
+        &["{{- $_ := mustToDuration .Values.duration }}\n", CONFIG_MAP],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &direct,
+        &[
+            ("duration string", json!({"duration": "5m"})),
+            ("whitespace-padded duration", json!({"duration": " 1h30m "})),
+            ("numeric string", json!({"duration": "2.5"})),
+            ("underscored numeric string", json!({"duration": "1_000"})),
+            ("hex float string", json!({"duration": "0x1p2"})),
+            ("zero int", json!({"duration": 0})),
+            ("positive int", json!({"duration": 30})),
+            ("float", json!({"duration": 1.5})),
+            ("negative float", json!({"duration": -0.5})),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &direct,
+        &[
+            ("missing", json!({})),
+            ("null", json!({"duration": null})),
+            ("empty string", json!({"duration": ""})),
+            ("bad string", json!({"duration": "1d"})),
+            ("NaN string", json!({"duration": "NaN"})),
+            ("Inf string", json!({"duration": "Inf"})),
+            ("true", json!({"duration": true})),
+            ("false", json!({"duration": false})),
+            ("empty list", json!({"duration": []})),
+            ("empty map", json!({"duration": {}})),
+        ],
+        false,
+    )?;
+
+    let via_tostring = template_law_schema(
+        "duration: \"5m\"\n",
+        &[
+            "{{- $_ := mustToDuration (toString .Values.duration) }}\n",
+            CONFIG_MAP,
+        ],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &via_tostring,
+        &[
+            ("duration string", json!({"duration": "5m"})),
+            ("int via toString", json!({"duration": 10})),
+            ("float via toString", json!({"duration": 1.5})),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &via_tostring,
+        &[
+            ("missing", json!({})),
+            ("null", json!({"duration": null})),
+            ("true", json!({"duration": true})),
+            ("false", json!({"duration": false})),
+            ("bad string", json!({"duration": "bad"})),
+            ("list", json!({"duration": [1]})),
+            ("map", json!({"duration": {"a": 1}})),
+        ],
+        false,
+    )
+}
+
+/// Helm 4.3.3's ten non-aborting duration helpers plus chaining their `time.Duration` output into
+/// `mustToDuration` accept every values shape (Helm returns 0 on invalid inputs).
+#[test]
+fn helm_433_non_aborting_duration_helpers_tolerate_every_value() -> eyre::Result<()> {
+    let non_aborting = template_law_schema(
+        indoc! {r#"
+            d: "5m"
+            m: "1m"
+        "#},
+        &[indoc! {r#"
+                {{- $s := durationSeconds .Values.d -}}
+                {{- $ms := durationMilliseconds .Values.d -}}
+                {{- $us := durationMicroseconds .Values.d -}}
+                {{- $ns := durationNanoseconds .Values.d -}}
+                {{- $min := durationMinutes .Values.d -}}
+                {{- $h := durationHours .Values.d -}}
+                {{- $days := durationDays .Values.d -}}
+                {{- $w := durationWeeks .Values.d -}}
+                {{- $r := durationRoundTo .Values.d .Values.m -}}
+                {{- $t := durationTruncateTo .Values.d .Values.m -}}
+                {{- $_ := mustToDuration $r -}}
+                {{- $_ := mustToDuration $t -}}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: probe
+                data:
+                  s: {{ printf "%v:%v:%v:%v:%v:%v:%v:%v" $s $ms $us $ns $min $h $days $w | quote }}
+            "#}],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &non_aborting,
+        &[
+            ("valid strings", json!({"d": "5m", "m": "1m"})),
+            ("missing", json!({})),
+            ("nulls", json!({"d": null, "m": null})),
+            ("booleans", json!({"d": true, "m": false})),
+            ("bad strings", json!({"d": "bad", "m": "bad"})),
+            ("collections", json!({"d": [1], "m": {"a": 1}})),
+        ],
+        true,
+    )
+}
+
 /// `semver (toString .)` accepts numeric versions (`0`, `1`, `1.5`) and rejects nil, booleans,
 /// arrays and objects; `urlParse (toString .)` keeps non-strings accepted. Backed by
 /// `transfer/helm-receipts/textcap-tostring-parsers/`.

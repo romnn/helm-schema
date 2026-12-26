@@ -144,7 +144,7 @@ pub fn format_diagnostic_text(diagnostic: &Diagnostic) -> String {
                 ""
             };
             format!(
-                "warning: the schema is {bytes} bytes{names}, over Helm's {limit}-byte chart-file limit, so Helm will refuse the chart"
+                "warning: the schema is {bytes} bytes{names}, over Helm before 4.3.0's {limit}-byte chart-file limit, so Helm before 4.3.0 will refuse the chart"
             )
         }
         Diagnostic::SchemaCompactedForHelm {
@@ -154,7 +154,7 @@ pub fn format_diagnostic_text(diagnostic: &Diagnostic) -> String {
         } => {
             let names = if *shortened { "short" } else { "unchanged" };
             format!(
-                "note: pretty schema exceeds Helm's {limit}-byte chart-file limit; wrote compact JSON with {names} definition names ({bytes} bytes)"
+                "note: pretty schema exceeds Helm before 4.3.0's {limit}-byte chart-file limit; wrote compact JSON with {names} definition names ({bytes} bytes)"
             )
         }
     }

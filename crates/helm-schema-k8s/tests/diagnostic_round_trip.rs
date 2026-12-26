@@ -122,7 +122,7 @@ fn compaction_note_reports_whether_definition_names_changed() {
         sim_assert_eq!(
             have: format_diagnostic_text(&diagnostic),
             want: format!(
-                "note: pretty schema exceeds Helm's 5242880-byte chart-file limit; wrote compact JSON with {names} definition names (4000000 bytes)"
+                "note: pretty schema exceeds Helm before 4.3.0's 5242880-byte chart-file limit; wrote compact JSON with {names} definition names (4000000 bytes)"
             )
         );
     }

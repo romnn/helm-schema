@@ -4,7 +4,22 @@
 //! miss an invalid input but never rejects an input the parser accepts.
 
 use super::{CollectionItemSemantics, FunctionSemantics, ParserSemantics};
-use helm_schema_core::ValuePattern;
+use helm_schema_core::{GuardValue, ValueLiteral, ValuePattern};
+
+/// Pattern matching any JSON number (scalar that is neither null nor boolean).
+#[must_use]
+pub(crate) fn number_value_pattern() -> ValuePattern {
+    ValuePattern::AllOf(vec![
+        ValuePattern::Scalar,
+        ValuePattern::Not(Box::new(ValuePattern::Null)),
+        ValuePattern::Not(Box::new(ValuePattern::Literal(ValueLiteral::Scalar(
+            GuardValue::Bool(true),
+        )))),
+        ValuePattern::Not(Box::new(ValuePattern::Literal(ValueLiteral::Scalar(
+            GuardValue::Bool(false),
+        )))),
+    ])
+}
 
 /// Returns the lexical language required by a strict string parser operand.
 ///
@@ -18,12 +33,10 @@ pub(crate) fn strict_parser_operand_pattern(
 ) -> Option<(usize, ValuePattern)> {
     match semantics.parser {
         // `semverCompare` parses its last operand and `semver` its only one.
-        ParserSemantics::Semver if matches!(argument_count, 1 | 2) => {
-            Some((
-                argument_count - 1,
-                helm_schema_ast::semver_version_pattern().clone(),
-            ))
-        }
+        ParserSemantics::Semver if matches!(argument_count, 1 | 2) => Some((
+            argument_count - 1,
+            helm_schema_ast::semver_version_pattern().clone(),
+        )),
         // `time.ParseDuration` overflow-checks each term twice: the raw
         // digit scan caps int64 (~19 significant digits) and the unit
         // scaling caps int64 NANOSECONDS, so a term whose significant
@@ -36,8 +49,22 @@ pub(crate) fn strict_parser_operand_pattern(
         ParserSemantics::Duration if argument_count == 2 => Some((
             0,
             ValuePattern::String {
-                pattern: r"^[+-]?(0|((0*[0-9]{1,19}(\.[0-9]*)?|\.[0-9]+)ns|(0*[0-9]{1,16}(\.[0-9]*)?|\.[0-9]+)(us|µs|μs)|(0*[0-9]{1,13}(\.[0-9]*)?|\.[0-9]+)ms|(0*[0-9]{1,10}(\.[0-9]*)?|\.[0-9]+)s|(0*[0-9]{1,9}(\.[0-9]*)?|\.[0-9]+)m|(0*[0-9]{1,7}(\.[0-9]*)?|\.[0-9]+)h)+)$".to_owned(),
+                pattern: DURATION_PATTERN.to_owned(),
             },
+        )),
+        // Helm 4.3.3 `mustToDuration` (`pkg/engine/funcs.go:asDuration`) accepts
+        // any Go integer/float (in seconds, within ±MaxInt64/1e9) or a string whose
+        // `strings.TrimSpace` parses via `time.ParseDuration` or finite
+        // `strconv.ParseFloat(..., 64)`. Overflow is widened so the pattern stays a
+        // conservative superset of the accepted language.
+        ParserSemantics::DurationValue if argument_count == 1 => Some((
+            0,
+            ValuePattern::AnyOf(vec![
+                number_value_pattern(),
+                ValuePattern::String {
+                    pattern: MUST_TO_DURATION_STRING_PATTERN.to_owned(),
+                },
+            ]),
         )),
         // Go `url.Parse`'s accepted language, differential-verified against
         // ~900k fuzz candidates plus a fixed battery (zero mismatches and
@@ -67,6 +94,65 @@ pub(crate) fn strict_parser_operand_pattern(
         _ => None,
     }
 }
+
+/// Shared Go `time.ParseDuration` unsigned body (without leading sign or anchors).
+macro_rules! go_duration_body {
+    () => {
+        r"(0|((0*[0-9]{1,19}(\.[0-9]*)?|\.[0-9]+)ns|(0*[0-9]{1,16}(\.[0-9]*)?|\.[0-9]+)(us|µs|μs)|(0*[0-9]{1,13}(\.[0-9]*)?|\.[0-9]+)ms|(0*[0-9]{1,10}(\.[0-9]*)?|\.[0-9]+)s|(0*[0-9]{1,9}(\.[0-9]*)?|\.[0-9]+)m|(0*[0-9]{1,7}(\.[0-9]*)?|\.[0-9]+)h)+)"
+    };
+}
+
+/// Conservative superset of strings accepted by Go `time.ParseDuration` (`mustDateModify`).
+const DURATION_PATTERN: &str = concat!("^[+-]?", go_duration_body!(), "$");
+
+/// Go `unicode.IsSpace` code points trimmed by `strings.TrimSpace`.
+macro_rules! go_space {
+    () => {
+        r"[\t\n\v\f\r \x85\xA0\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]*"
+    };
+}
+
+/// Go `strconv.ParseFloat` decimal digit run with underscore rules (`underscoreOK`).
+macro_rules! go_dec_digits {
+    () => {
+        r"[0-9](?:_?[0-9])*"
+    };
+}
+
+/// Go `strconv.ParseFloat` hexadecimal digit run with underscore rules (`underscoreOK`).
+macro_rules! go_hex_digits {
+    () => {
+        r"[0-9A-Fa-f](?:_?[0-9A-Fa-f])*"
+    };
+}
+
+/// Conservative superset of strings accepted by Helm 4.3.3's `asDuration` (`strings.TrimSpace`
+/// followed by `time.ParseDuration` or finite `strconv.ParseFloat(..., 64)`).
+const MUST_TO_DURATION_STRING_PATTERN: &str = concat!(
+    "^",
+    go_space!(),
+    "[+-]?(?:",
+    go_duration_body!(),
+    r"|(?:(?:",
+    go_dec_digits!(),
+    r"(?:\.(?:",
+    go_dec_digits!(),
+    r")?)?|\.",
+    go_dec_digits!(),
+    r")(?:[eE][+-]?",
+    go_dec_digits!(),
+    r")?|0[xX](?:_?",
+    go_hex_digits!(),
+    r"(?:\.(?:",
+    go_hex_digits!(),
+    r")?)?|\.",
+    go_hex_digits!(),
+    r")[pP][+-]?",
+    go_dec_digits!(),
+    r"))",
+    go_space!(),
+    "$",
+);
 
 macro_rules! ipv4_pattern {
     () => {

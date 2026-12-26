@@ -281,7 +281,9 @@ fn oversized_output_keeps_its_bytes_and_warns() -> eyre::Result<()> {
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
         stderr.contains("even with short definition names")
-            && stderr.contains(&format!("over Helm's {HELM_MAX_CHART_FILE_BYTES}-byte")),
+            && stderr.contains(&format!(
+                "over Helm before 4.3.0's {HELM_MAX_CHART_FILE_BYTES}-byte"
+            )),
         "unexpected stderr: {stderr}"
     );
     let shortened = shorten_definition_names(&read_json(&input)?);

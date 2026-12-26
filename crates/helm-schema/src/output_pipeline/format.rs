@@ -8,7 +8,7 @@ use crate::output_pipeline::JsonOutputFormat;
 
 pub use helm_schema_json_schema_minify::HELM_MAX_CHART_FILE_BYTES;
 
-/// A complete default CLI document, choosing its layout by Helm's chart-file limit.
+/// A complete default CLI document, choosing its layout by Helm before 4.3.0's chart-file limit.
 #[derive(Debug)]
 pub struct DefaultSchemaOutput {
     /// Serialized JSON, including the trailing newline.
@@ -21,7 +21,7 @@ pub struct DefaultSchemaOutput {
     pub readable_names: BTreeMap<String, String>,
 }
 
-/// Serializes pretty JSON when it fits Helm, otherwise compact JSON with short names when safe.
+/// Serializes pretty JSON when it fits Helm before 4.3.0, otherwise compact JSON with short names when safe.
 ///
 /// The limit includes the final newline and depends only on `schema`.
 /// The complete document is prepared before callers open their output destination.

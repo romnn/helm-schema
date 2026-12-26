@@ -88,9 +88,9 @@ pub enum DiagnosticKey {
     },
     /// Discovered chart config weakens emission relative to this invocation without it.
     DiscoveredConfigWeakensEmission,
-    /// The written schema is larger than Helm accepts for one chart file.
+    /// The written schema is larger than Helm before 4.3.0 accepts for one chart file.
     SchemaExceedsHelmFileLimit,
-    /// Default output was compacted to fit Helm's chart-file limit.
+    /// Default output was compacted to fit Helm before 4.3.0's chart-file limit.
     SchemaCompactedForHelm,
 }
 
@@ -212,21 +212,21 @@ pub enum Diagnostic {
         /// Whether the config path came from an explicit `--config` argument.
         explicit: bool,
     },
-    /// The written schema is larger than Helm accepts for one chart file,
-    /// so Helm refuses the chart until the schema's size is reduced.
+    /// The written schema is larger than Helm before 4.3.0 accepts for one chart file,
+    /// so Helm before 4.3.0 refuses the chart until the schema's size is reduced.
     SchemaExceedsHelmFileLimit {
         /// Bytes written, including the trailing newline.
         bytes: usize,
-        /// Helm's per-file limit.
+        /// Per-file limit of Helm before 4.3.0.
         limit: usize,
         /// Whether definition names were already shortened.
         shortened: bool,
     },
-    /// Pretty output exceeded Helm's limit and was written as compact JSON.
+    /// Pretty output exceeded Helm before 4.3.0's limit and was written as compact JSON.
     SchemaCompactedForHelm {
         /// Bytes written, including the trailing newline.
         bytes: usize,
-        /// Helm's per-file limit.
+        /// Per-file limit of Helm before 4.3.0.
         limit: usize,
         /// Whether definition names were shortened.
         shortened: bool,

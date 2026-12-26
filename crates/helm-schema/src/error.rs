@@ -206,6 +206,24 @@ pub enum CliError {
         limit_bytes: usize,
     },
 
+    /// A chart archive tree exceeded Helm's cumulative tar entry limit.
+    #[error("chart archive {archive} contains more than {limit} tar entries")]
+    ChartTarEntryLimitExceeded {
+        /// Archive being loaded when the limit was exceeded.
+        archive: String,
+        /// Maximum permitted tar entry count across the chart tree.
+        limit: usize,
+    },
+
+    /// Nested subcharts exceeded Helm's maximum dependency nesting depth.
+    #[error("chart dependency depth at {path} exceeds the maximum of {limit}")]
+    ChartDependencyDepthExceeded {
+        /// Subchart path that exceeded the nesting limit.
+        path: String,
+        /// Maximum permitted nesting depth (root chart is 0).
+        limit: usize,
+    },
+
     /// An archive member would escape its extraction root.
     #[error("unsafe archive entry path {entry_path} in {archive}")]
     UnsafeArchiveEntryPath {

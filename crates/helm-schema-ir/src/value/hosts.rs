@@ -574,11 +574,8 @@ fn files_transfer(invocation: &Invocation, state: &mut State) -> Value {
     if descriptor == &Method::FilesGet {
         return Value::string(text);
     }
-    if file.is_none() {
-        return string_slice(Vec::new(), state);
-    }
     if text.is_empty() {
-        return readonly_unknown(TypeCoverage::Sequence);
+        return string_slice(Vec::new(), state);
     }
     string_slice(
         text.strip_suffix('\n')

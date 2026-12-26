@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 use test_util::scratch::ScratchDir;
 
-const HELM_VERSION: &str = "v4.2.3";
+const HELM_VERSION: &str = "v4.3.3";
 const PROVIDER_VERSION: &str = "1.29.0";
 
 #[derive(Clone, Debug)]

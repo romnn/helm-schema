@@ -4220,8 +4220,8 @@ fn middle_lean_transition_has_only_preregistered_tightenings() -> eyre::Result<(
         eyre::ensure!(output.status.success(), "helm version failed");
         let version = String::from_utf8(output.stdout).wrap_err("decode Helm version")?;
         eyre::ensure!(
-            version.trim() == "v4.2.3",
-            "transition adjudication requires Helm v4.2.3, found {}",
+            version.trim() == "v4.3.3",
+            "transition adjudication requires Helm v4.3.3, found {}",
             version.trim()
         );
     }

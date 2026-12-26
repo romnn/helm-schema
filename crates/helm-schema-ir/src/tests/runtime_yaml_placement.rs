@@ -1461,37 +1461,194 @@ fn a_serialized_constant_does_not_decide_colliding_json_keys() -> eyre::Result<(
     Ok(())
 }
 
-/// Helm's preceding separator already consumed the newline before this ordinary YAML key.
+/// Under Helm 4.3.3 (`(?m)^---[ \t]*`), `------kind:` (no newline after the first `---`) splits
+/// once and leaves `---kind:` as an ordinary YAML mapping key rather than decoding `kind:`.
 #[test]
 fn a_serialized_constant_keeps_the_original_split_context() -> eyre::Result<()> {
-    let source = indoc::indoc! {"
+    let glued_line = indoc::indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: probe}
+        ---
+        ------kind:{{ default (list 1) .Values.other | toYaml | nindent 2 }}
+    "};
+    sim_assert_eq!(have: rejection(glued_line, &json!({}))?, want: false);
+    sim_assert_eq!(have: rejection(glued_line, &json!({"other": "x"}))?, want: false);
+    let with_prefix = glued_line.replace(
+        indoc::indoc! {"
+            ---
+            ---"},
+        "note: {{ .Values.prefix }}",
+    );
+    sim_assert_eq!(have: rejection(&with_prefix, &json!({"prefix": "ok\n---"}))?, want: false);
+    Ok(())
+}
+
+/// Under Helm 4.3.3 (`(?m)^---[ \t]*`), `---\n---kind:` splits on both lines so `kind:` is
+/// decoded into `SimpleHead` and rejected when non-string (`{}` exits 1, `other=x` exits 0).
+/// Deferred as a known missed rejection in `transfer/known-differences.md` (#4).
+#[test]
+fn two_separators_with_glued_kind_split_context_abort_under_helm_433() -> eyre::Result<()> {
+    let double_line = indoc::indoc! {"
         apiVersion: v1
         kind: ConfigMap
         metadata: {name: probe}
         ---
         ---kind:{{ default (list 1) .Values.other | toYaml | nindent 2 }}
     "};
-    sim_assert_eq!(have: rejection(source, &json!({}))?, want: false);
-    let with_prefix = source.replace("---\n", "note: {{ .Values.prefix }}\n");
-    sim_assert_eq!(have: rejection(&with_prefix, &json!({"prefix": "ok\n---"}))?, want: false);
+    sim_assert_eq!(have: rejection(double_line, &json!({}))?, want: true);
+    sim_assert_eq!(have: rejection(double_line, &json!({"other": "x"}))?, want: false);
+    let with_prefix_nl = double_line.replace("---\n", "note: {{ .Values.prefix }}\n");
+    sim_assert_eq!(have: rejection(&with_prefix_nl, &json!({"prefix": "ok\n---"}))?, want: true);
+    sim_assert_eq!(
+        have: rejection(&with_prefix_nl, &json!({"prefix": "ok\n---", "other": "x"}))?,
+        want: false,
+    );
     Ok(())
 }
 
-/// A missing prefix lets Helm's first separator consume the next separator's newline.
+/// The kinds of the resources that `source` prints under `values`; it must not abort there.
+fn placed_kinds(source: &str, values: &Value) -> eyre::Result<BTreeSet<String>> {
+    let mut defines = DefineIndex::new();
+    defines.add_file_source("templates/probe.yaml", source);
+    let db = IrAnalysisDb::new(&defines);
+    let execution = execute_document(source, Some("templates/probe.yaml"), &db);
+    sim_assert_eq!(have: matches(&execution.abort_predicate(), values)?, want: false, "{source}");
+    let mut kinds = BTreeSet::new();
+    for document in execution.placed_documents() {
+        for resource in crate::resource_identity::placed_resources(&document, &execution) {
+            if matches(&resource.condition, values)? {
+                kinds.insert(resource.resource.kind);
+            }
+        }
+    }
+    Ok(kinds)
+}
+
+/// Real charts trim whitespace between `---` and `{{- if ... }}` or `{{- /* comment */ -}}`,
+/// gluing `---apiVersion: v1` (including behind a block scalar). Helm 4.3.3 splits at `---` and
+/// reads each document cleanly.
+#[test]
+fn single_glued_separator_split_context_places_manifest_documents() -> eyre::Result<()> {
+    for source in [
+        indoc::indoc! {"
+            ---
+            {{- if .Values.enabled -}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: a
+            {{- end }}
+        "},
+        indoc::indoc! {"
+            ---
+            {{- if .Values.enabled }}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: a
+            {{- end }}
+        "},
+    ] {
+        sim_assert_eq!(
+            have: placed_kinds(source, &json!({"enabled": true}))?,
+            want: BTreeSet::from(["ConfigMap".to_owned()]),
+        );
+        sim_assert_eq!(
+            have: placed_kinds(source, &json!({"enabled": false}))?,
+            want: BTreeSet::new(),
+        );
+    }
+
+    for source in [
+        indoc::indoc! {"
+            ---{{- /* comment */ -}}apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: a
+        "},
+        indoc::indoc! {"
+            ---
+            {{- /* comment */ -}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: a
+        "},
+    ] {
+        sim_assert_eq!(
+            have: placed_kinds(source, &json!({}))?,
+            want: BTreeSet::from(["ConfigMap".to_owned()]),
+        );
+    }
+
+    for source in [
+        indoc::indoc! {"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: first
+            data:
+              x: |
+                hello
+            ---
+            {{- if .Values.enabled -}}
+            apiVersion: v1
+            kind: Secret
+            metadata:
+              name: second
+            {{- end }}
+        "},
+        indoc::indoc! {"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: first
+            data:
+              x: |+
+                hello
+
+            ---
+            {{- if .Values.enabled -}}
+            apiVersion: v1
+            kind: Secret
+            metadata:
+              name: second
+            {{- end }}
+        "},
+    ] {
+        sim_assert_eq!(
+            have: placed_kinds(source, &json!({"enabled": true}))?,
+            want: BTreeSet::from(["ConfigMap".to_owned(), "Secret".to_owned()]),
+        );
+        sim_assert_eq!(
+            have: placed_kinds(source, &json!({"enabled": false}))?,
+            want: BTreeSet::from(["ConfigMap".to_owned()]),
+        );
+    }
+    Ok(())
+}
+
+/// Without a newline after the first `---`, a glued `---kind:` stays an ordinary YAML key;
+/// inserting a newline lets Helm 4.3.3 split again and decode the invalid `kind`.
 #[test]
 fn refused_chunks_require_rendered_document_boundaries() -> eyre::Result<()> {
     let source = indoc::indoc! {"
-        ---
-        {{ .Values.prefix }}
-        ---kind: [1]
+        ---{{ .Values.prefix }}---kind: [1]
         metadata:
           <<: {name: probe}
     "};
     sim_assert_eq!(have: rejection(source, &json!({}))?, want: false);
 
-    // With a concrete nonempty prefix, Helm splits again and decodes the invalid kind.
-    let nonempty = source.replace("{{ .Values.prefix }}", "prefix: ok");
-    sim_assert_eq!(have: rejection(&nonempty, &json!({}))?, want: true);
+    // With a newline prefix, Helm splits again on the second `---` and decodes the invalid kind.
+    let with_newline = indoc::indoc! {"
+        ---
+        prefix: ok
+        ---kind: [1]
+        metadata:
+          <<: {name: probe}
+    "};
+    sim_assert_eq!(have: rejection(with_newline, &json!({}))?, want: true);
     Ok(())
 }
 

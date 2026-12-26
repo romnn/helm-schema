@@ -291,51 +291,10 @@ fn parse_manifest_chunks(text: &str) -> eyre::Result<Vec<(Span, usize, YamlOwner
             SplitEvent::End => raw_chunks.push(std::mem::take(&mut current)),
         }
     }
-    // Locate each chunk's exact `(scope, offset)` in `text` by scanning separator lines.
-    let mut ranges = Vec::new();
-    let trimmed_start = text.len() - text.trim_start_matches(char::is_whitespace).len();
-    let mut cursor = trimmed_start;
-    let mut scope_start = 0_usize;
-    let bytes = text.as_bytes();
-    while cursor < text.len() {
-        let at_sep = (cursor == trimmed_start || bytes.get(cursor - 1) == Some(&b'\n'))
-            && text
-                .get(cursor..)
-                .is_some_and(|rest| rest.starts_with("---"));
-        if at_sep {
-            // Back up scope_end over `[ \t\r\n\x0c]*\n` before `---`.
-            let mut sep_start = cursor;
-            if cursor > trimmed_start && bytes.get(cursor - 1) == Some(&b'\n') {
-                sep_start = cursor - 1;
-                while sep_start > scope_start
-                    && bytes
-                        .get(sep_start - 1)
-                        .is_some_and(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n' | 0x0c))
-                {
-                    sep_start -= 1;
-                }
-            }
-            ranges.push(Span::new(scope_start, sep_start));
-            let mut sep_end = cursor + 3;
-            while sep_end < text.len()
-                && bytes
-                    .get(sep_end)
-                    .is_some_and(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n' | 0x0c))
-            {
-                sep_end += 1;
-            }
-            scope_start = sep_end;
-            cursor = sep_end;
-        } else {
-            cursor += 1;
-        }
-    }
-    ranges.push(Span::new(scope_start, text.len()));
-
     let mut parsed = Vec::new();
-    for scope in ranges {
+    for scope in helm_schema_syntax::split_manifest_ranges(text) {
         let slice = text.get(scope.start..scope.end).unwrap_or_default();
-        let trimmed = slice.trim_start_matches(char::is_whitespace);
+        let trimmed = slice.trim_start_matches(helm_schema_goyaml::stages::is_space);
         if trimmed.is_empty() {
             continue;
         }
@@ -1422,13 +1381,15 @@ const ADVERSARIAL_MANIFEST_CASES: &[(&str, &str, bool, bool)] = &[
         true,
         true,
     ),
-    // Astra S1 v2 Finding 6: Helm SplitManifests greedy whitespace consumption & `---key:` lines
+    // Helm before 4.3 took the whitespace behind a separator with it, also the next line's
+    // indentation. Helm 4.3.3 takes only the blanks of the separator's own line.
     (
-        "double-sep-changes-indentation-trim-on-zero",
+        "double-sep-keeps-the-indentation-on-zero",
         concat!("a: 1\n", "[[---\n", "]]---\n", "  b:\n", "  c: 3"),
-        false,
-        false,
+        true,
+        true,
     ),
+    // Helm SplitManifests & `---key:` lines
     (
         "inline-sep-prefix-merges-docs-on-zero",
         indoc! {"
@@ -1449,8 +1410,34 @@ const ADVERSARIAL_MANIFEST_CASES: &[(&str, &str, bool, bool)] = &[
             ]]---
               b: 2
         "},
+        true,
+        true,
+    ),
+    // Helm 4.3.3 retains `\n` before `---`, so a clipped block scalar at EOF changes its decoded
+    // value between 0 and 1 trailing LFs, while a stripped block scalar (`|-`) drops all of them.
+    (
+        "clipped-block-scalar-optional-trailing-separator",
+        indoc! {"
+            apiVersion: v1
+            metadata:
+              name: demo
+            kind: |
+              ConfigMap[[
+            ---]]"},
         false,
         false,
+    ),
+    (
+        "stripped-block-scalar-optional-trailing-separator",
+        indoc! {"
+            apiVersion: v1
+            metadata:
+              name: demo
+            kind: |-
+              ConfigMap[[
+            ---]]"},
+        true,
+        true,
     ),
 ];
 

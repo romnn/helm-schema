@@ -47,17 +47,26 @@ pub(crate) fn read_to_end_capped(
     limit_bytes: usize,
     subject: impl Into<String>,
 ) -> EngineResult<Vec<u8>> {
+    read_to_end_within(reader, limit_bytes, limit_bytes, subject)
+}
+
+pub(crate) fn read_to_end_within(
+    reader: &mut impl Read,
+    cap_bytes: usize,
+    reported_limit_bytes: usize,
+    subject: impl Into<String>,
+) -> EngineResult<Vec<u8>> {
     let subject = subject.into();
-    let limit_plus_one = u64::try_from(limit_bytes)
+    let limit_plus_one = u64::try_from(cap_bytes)
         .unwrap_or(u64::MAX)
         .saturating_add(1);
     let mut limited = reader.take(limit_plus_one);
     let mut bytes = Vec::new();
     limited.read_to_end(&mut bytes)?;
-    if bytes.len() > limit_bytes {
+    if bytes.len() > cap_bytes {
         return Err(CliError::LoadBudgetExceeded {
             subject,
-            limit_bytes,
+            limit_bytes: reported_limit_bytes,
         });
     }
     Ok(bytes)

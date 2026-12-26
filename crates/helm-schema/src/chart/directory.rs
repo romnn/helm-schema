@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use vfs::{VfsFileType, VfsPath, error::VfsErrorKind};
 
-use super::files::{Entry, LoadedFile, MAX_FILE_SIZE, SourcePath};
+use super::files::{ChartLoadBudget, Entry, LoadedFile, SourcePath};
 use super::ignore::Rules;
 use crate::error::{CliError, EngineResult};
 
@@ -123,8 +123,27 @@ impl Directory {
         Ok(bytes)
     }
 
+    fn native_bytes_budgeted(
+        &self,
+        path: &Path,
+        declared_size: u64,
+        budget: &mut ChartLoadBudget,
+    ) -> EngineResult<Bytes> {
+        let existing = lock(&self.native).get(path).cloned();
+        if let Some(bytes) = existing {
+            budget.charge_bytes(bytes.len(), || path.display().to_string())?;
+            return Ok(bytes);
+        }
+        let mut file = fs::File::open(path)?;
+        let bytes = Arc::from(
+            budget.read_with_budget(&mut file, declared_size, || path.display().to_string())?,
+        );
+        lock(&self.native).insert(path.to_owned(), Arc::clone(&bytes));
+        Ok(bytes)
+    }
+
     #[tracing::instrument(skip_all)]
-    pub(super) fn entries(&self) -> EngineResult<Vec<Entry>> {
+    pub(super) fn entries(&self, budget: &mut ChartLoadBudget) -> EngineResult<Vec<Entry>> {
         let ignore = match self.lookup(".helmignore")? {
             DirectEntry::File(bytes) => Some(bytes),
             DirectEntry::Missing => None,
@@ -142,6 +161,9 @@ impl Directory {
             && !self.root.join("Chart.yaml")?.is_file()?
             && let Some(bytes) = self.direct("Chart.template.yaml")?
         {
+            budget.charge_bytes(bytes.len(), || {
+                format!("{}/Chart.template.yaml", self.path())
+            })?;
             let source = match &self.native_root {
                 Some(root) => SourcePath::Native(root.join("Chart.template.yaml")),
                 None => SourcePath::Virtual(self.root.join("Chart.template.yaml")?),
@@ -149,9 +171,9 @@ impl Directory {
             self.push(&mut entries, b"Chart.yaml".to_vec(), source, bytes);
         }
         if let Some(root) = &self.native_root {
-            self.walk_native(root, b"", &rules, &mut entries)?;
+            self.walk_native(root, b"", &rules, budget, &mut entries)?;
         } else {
-            self.walk_vfs(&self.root, &rules, &mut entries)?;
+            self.walk_vfs(&self.root, &rules, budget, &mut entries)?;
         }
         Ok(entries)
     }
@@ -161,6 +183,7 @@ impl Directory {
         dir: &Path,
         prefix: &[u8],
         rules: &Rules,
+        budget: &mut ChartLoadBudget,
         out: &mut Vec<Entry>,
     ) -> EngineResult<()> {
         let mut entries = fs::read_dir(dir)?.collect::<Result<Vec<_>, _>>()?;
@@ -175,7 +198,7 @@ impl Directory {
             }
             if metadata.is_dir() {
                 name.push(b'/');
-                self.walk_native(&entry.path(), &name, rules, out)?;
+                self.walk_native(&entry.path(), &name, rules, budget, out)?;
             } else {
                 if !metadata.is_file() {
                     return Err(CliError::CliValidation(format!(
@@ -184,15 +207,20 @@ impl Directory {
                     )));
                 }
                 let path = entry.path();
-                check_file_size(metadata.len(), || path.display().to_string())?;
-                let bytes = self.native_bytes(&path)?;
+                let bytes = self.native_bytes_budgeted(&path, metadata.len(), budget)?;
                 self.push(out, name, SourcePath::Native(path), bytes);
             }
         }
         Ok(())
     }
 
-    fn walk_vfs(&self, dir: &VfsPath, rules: &Rules, out: &mut Vec<Entry>) -> EngineResult<()> {
+    fn walk_vfs(
+        &self,
+        dir: &VfsPath,
+        rules: &Rules,
+        budget: &mut ChartLoadBudget,
+        out: &mut Vec<Entry>,
+    ) -> EngineResult<()> {
         let mut entries: Vec<_> = dir.read_dir()?.collect();
         entries.sort_by(|lhs, rhs| lhs.as_str().cmp(rhs.as_str()));
         for entry in entries {
@@ -207,17 +235,22 @@ impl Directory {
                 continue;
             }
             if directory {
-                self.walk_vfs(&entry, rules, out)?;
+                self.walk_vfs(&entry, rules, budget, out)?;
             } else {
-                check_file_size(metadata.len, || entry.as_str().to_owned())?;
                 let captured = lock(&self.direct)
                     .get(name)
                     .cloned()
                     .and_then(DirectEntry::into_file);
-                let bytes = match captured {
-                    Some(bytes) => bytes,
-                    None => vfs_bytes(&entry)?,
-                };
+                let bytes =
+                    if let Some(bytes) = captured {
+                        budget.charge_bytes(bytes.len(), || entry.as_str().to_owned())?;
+                        bytes
+                    } else {
+                        let mut file = entry.open_file()?;
+                        Arc::from(budget.read_with_budget(&mut file, metadata.len, || {
+                            entry.as_str().to_owned()
+                        })?)
+                    };
                 self.push(
                     out,
                     name.as_bytes().to_vec(),
@@ -246,16 +279,6 @@ fn vfs_bytes(path: &VfsPath) -> EngineResult<Bytes> {
     let mut bytes = Vec::new();
     path.open_file()?.read_to_end(&mut bytes)?;
     Ok(Arc::from(bytes))
-}
-
-fn check_file_size(size: u64, subject: impl FnOnce() -> String) -> EngineResult<()> {
-    if size > MAX_FILE_SIZE as u64 {
-        return Err(CliError::LoadBudgetExceeded {
-            subject: subject(),
-            limit_bytes: MAX_FILE_SIZE,
-        });
-    }
-    Ok(())
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

@@ -728,19 +728,6 @@ fn helm_falsy_value_pattern() -> ValuePattern {
     ])
 }
 
-fn number_value_pattern() -> ValuePattern {
-    ValuePattern::AllOf(vec![
-        ValuePattern::Scalar,
-        ValuePattern::Not(Box::new(ValuePattern::Null)),
-        ValuePattern::Not(Box::new(ValuePattern::Literal(
-            helm_schema_core::ValueLiteral::Scalar(GuardValue::Bool(true)),
-        ))),
-        ValuePattern::Not(Box::new(ValuePattern::Literal(
-            helm_schema_core::ValueLiteral::Scalar(GuardValue::Bool(false)),
-        ))),
-    ])
-}
-
 fn predicate_to_path_pattern(
     predicate: &Predicate,
     path: &ValuesPath,
@@ -900,7 +887,7 @@ fn schema_type_value_pattern(schema_type: &str) -> Option<ValuePattern> {
                 false,
             ))),
         ]),
-        "number" => number_value_pattern(),
+        "number" => crate::function_semantics::number_value_pattern(),
         "string" => ValuePattern::String {
             pattern: String::new(),
         },

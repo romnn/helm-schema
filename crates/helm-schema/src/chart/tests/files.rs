@@ -17,6 +17,15 @@ fn load_directory(root: &VfsPath, include_tests: bool) -> EngineResult<LoadedCha
     LoadedChart::read_directory(Arc::new(Directory::new(root.clone(), None)), include_tests)
 }
 
+fn read_archive(
+    input: impl Read,
+    source: SourcePath,
+    include_tests: bool,
+) -> EngineResult<LoadedChart> {
+    let mut budget = ChartLoadBudget::default();
+    LoadedChart::read_archive_with_budget(input, source, include_tests, &mut budget)
+}
+
 fn tarball(wrapper: &str, entries: &[(&str, impl AsRef<[u8]>)]) -> eyre::Result<Vec<u8>> {
     let mut tar = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::default()));
     for (name, contents) in entries {
@@ -45,7 +54,7 @@ fn directory_and_archive_twins_expose_the_same_ordered_entries() -> eyre::Result
         test_util::write(&root.join(name)?, contents)?;
     }
     let directory = load_directory(&root, false)?;
-    let archive = LoadedChart::read_archive(
+    let archive = read_archive(
         tarball("demo", &entries)?.as_slice(),
         SourcePath::Native(PathBuf::from("demo.tgz")),
         false,
@@ -78,7 +87,7 @@ fn archive_keeps_duplicate_members_in_input_order() -> eyre::Result<()> {
         ("values.yaml", "new: true"),
         ("templates/z.yaml", "kind: ConfigMap"),
     ];
-    let chart = LoadedChart::read_archive(
+    let chart = read_archive(
         tarball("demo", &entries)?.as_slice(),
         SourcePath::Native(PathBuf::from("demo.tgz")),
         false,
@@ -372,7 +381,7 @@ fn archive_normalizes_members_without_losing_original_spelling() -> eyre::Result
     header.set_cksum();
     tar.append(&header, manifest)?;
     let bytes = tar.into_inner()?.finish()?;
-    let chart = LoadedChart::read_archive(
+    let chart = read_archive(
         bytes.as_slice(),
         SourcePath::Native(PathBuf::from("charts/demo.tgz")),
         false,
@@ -698,13 +707,14 @@ fn selection_law_directory_filters_but_archive_does_not() -> eyre::Result<()> {
     sim_assert_eq!(have: index.get_file("root/charts/xeaf/templates/run.yaml"), want: Some("xeaf"));
     sim_assert_eq!(have: index.get_file("root/charts/leaf/templates/run.yaml"), want: None);
 
-    let archive = LoadedChart::read_archive(
+    let archive = read_archive(
         tarball("root", &entries)?.as_slice(),
         SourcePath::Native(PathBuf::from("root.tgz")),
         false,
     )?;
     let mut seen = Vec::new();
-    archive.visit_vendored_charts(|child| {
+    let mut budget = archive.remaining_budget();
+    archive.visit_vendored_charts(0, &mut budget, |child| {
         seen.push(child.path.rsplit('/').next().unwrap_or_default().to_owned());
         Ok(())
     })?;
@@ -851,7 +861,7 @@ fn archive_normalization_is_independent_of_host_paths() -> eyre::Result<()> {
 #[test]
 fn selection_law_uses_exact_mount_extension_and_never_searches_archive_roots() -> eyre::Result<()> {
     let read = |contents: &[u8]| {
-        LoadedChart::read_archive(
+        read_archive(
             contents,
             SourcePath::Native(PathBuf::from("root.tgz")),
             false,
@@ -917,7 +927,11 @@ fn native_directory_selects_symlink_targets_and_prunes_oversized_files() -> eyre
     std::fs::write(&controls, "retained")?;
     std::os::unix::fs::symlink(&target, root.join("templates/link"))?;
     std::fs::write(root.join(".helmignore"), "oversized.bin\n")?;
-    std::fs::File::create(root.join("oversized.bin"))?.set_len(MAX_FILE_SIZE as u64 + 1)?;
+    // A single 6 MiB file is accepted under Helm 4.3.3 (no 5 MiB per-file limit), while a file
+    // past the 300 MiB aggregate chart budget is still pruned by .helmignore or rejected otherwise.
+    std::fs::File::create(root.join("large-allowed.bin"))?.set_len(6 * 1024 * 1024)?;
+    std::fs::File::create(root.join("oversized.bin"))?
+        .set_len(u64::try_from(MAX_CHART_SIZE)? + 1)?;
     let load = || {
         let source = crate::chart_source::RootChartSource::open(&root, LoadBudget::default())?;
         crate::chart::discover_chart_contexts(&source, false)
@@ -928,6 +942,7 @@ fn native_directory_selects_symlink_targets_and_prunes_oversized_files() -> eyre
     assert!(index.get_file("root/oversized.bin").is_none());
     std::fs::write(controls, "changed")?;
     let chart = &charts.first().ok_or_eyre("root chart")?.files;
+    assert!(chart.file("large-allowed.bin").is_some());
     let captured = chart.load_local_file(&root.join("templates/link/control.yaml"))?;
     sim_assert_eq!(have: captured.as_deref(), want: Some(b"retained".as_slice()));
 
@@ -935,7 +950,7 @@ fn native_directory_selects_symlink_targets_and_prunes_oversized_files() -> eyre
     assert!(matches!(
         load(),
         Err(CliError::LoadBudgetExceeded {
-            limit_bytes: MAX_FILE_SIZE,
+            limit_bytes: MAX_CHART_SIZE,
             ..
         })
     ));
@@ -953,7 +968,7 @@ fn directory_and_archive_strip_bom_from_selected_payloads() -> eyre::Result<()> 
         test_util::write(&root.join(name)?, contents)?;
     }
     let directory = load_directory(&root, false)?;
-    let archive = LoadedChart::read_archive(
+    let archive = read_archive(
         tarball("wrapper", &entries)?.as_slice(),
         SourcePath::Native(PathBuf::from("root.tgz")),
         false,
@@ -1030,7 +1045,7 @@ fn review_law_validates_ignore_rule_before_removing_directory_suffix() -> eyre::
 fn review_law_reads_large_self_ignored_rules() -> eyre::Result<()> {
     let root = VfsPath::new(vfs::MemoryFS::new());
     let mut rules = b"/.helmignore\n".to_vec();
-    rules.extend(b"# short comment\n".repeat(MAX_FILE_SIZE / 8));
+    rules.extend(b"# short comment\n".repeat(5 * 1024 * 1024 / 8));
     test_util::write(&root.join(".helmignore")?, rules)?;
     test_util::write(&root.join("Chart.yaml")?, "name: root\nversion: 0.1.0")?;
     let chart = load_directory(&root, true)?;
@@ -1062,7 +1077,7 @@ fn review_law_preserves_distinct_non_utf8_archive_names() -> eyre::Result<()> {
         tar.append(&header, data)?;
     }
     let archive = tar.into_inner()?.finish()?;
-    let chart = LoadedChart::read_archive(
+    let chart = read_archive(
         archive.as_slice(),
         SourcePath::Native(PathBuf::from("root.tgz")),
         true,
@@ -1084,7 +1099,7 @@ fn review_law_archive_member_count_is_not_a_helm_limit() -> eyre::Result<()> {
         .map(|(name, bytes)| (name.as_str(), *bytes))
         .collect();
     let archive = tarball("root", &entries)?;
-    let chart = LoadedChart::read_archive(
+    let chart = read_archive(
         archive.as_slice(),
         SourcePath::Native(PathBuf::from("root.tgz")),
         true,
@@ -1126,67 +1141,110 @@ fn review_law_requirements_uses_the_overlaid_version_and_notes_use_suffix() -> e
 
 #[test]
 fn review_law_helm_archive_byte_limits_use_payload_size() -> eyre::Result<()> {
-    let mut tar = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::none()));
-    let file = vec![0; MAX_FILE_SIZE];
-    for number in 0..13 {
-        let mut header = tar::Header::new_gnu();
-        header.set_size(file.len().try_into()?);
-        header.set_mode(0o644);
-        tar.append_data(&mut header, format!("root/files/{number}"), file.as_slice())?;
-    }
+    // Helm 4.3.3 removed the 5 MiB per-file limit and enforces a shared 300 MiB chart budget,
+    // 50,000 cumulative tar entries, and dependency nesting depth <= 30 across the chart tree.
     let manifest = b"name: root\nversion: 0.1.0";
-    let mut header = tar::Header::new_gnu();
-    header.set_size(manifest.len().try_into()?);
-    header.set_mode(0o644);
-    tar.append_data(&mut header, "root/Chart.yaml", manifest.as_slice())?;
-    let archive = tar.into_inner()?.finish()?;
-    assert!(archive.len() > 64 * 1024 * 1024);
-    let chart = LoadedChart::read_archive(
-        archive.as_slice(),
-        SourcePath::Native(PathBuf::from("root.tgz")),
-        true,
-    )?;
-    sim_assert_eq!(have: chart.files_with_role(FileRole::FilesGetSource).count(), want: 13);
-
-    let mut compressed = vec![("Chart.yaml", manifest.as_slice()); 20];
-    compressed.fill(("files/data", &file));
-    let exactly_at_limit = tarball("root", &compressed)?;
-    let error = LoadedChart::read_archive(
-        exactly_at_limit.as_slice(),
-        SourcePath::Native(PathBuf::from("exact.tgz")),
-        true,
-    )
-    .expect_err("Helm rejects an archive at the expanded limit");
-    assert!(matches!(
-        error,
-        CliError::LoadBudgetExceeded {
-            limit_bytes: MAX_ARCHIVE_SIZE,
-            ..
-        }
-    ));
-
-    let mut oversized = file;
-    oversized.push(0);
-    let compressed = tarball(
+    let large_file = vec![0; 6 * 1024 * 1024];
+    let archive = tarball(
         "root",
         &[
             ("Chart.yaml", manifest.as_slice()),
-            ("files/oversized", oversized.as_slice()),
+            ("files/six-mib", large_file.as_slice()),
         ],
     )?;
-    let error = LoadedChart::read_archive(
-        compressed.as_slice(),
-        SourcePath::Native(PathBuf::from("per-file.tgz")),
+    let chart = read_archive(
+        archive.as_slice(),
+        SourcePath::Native(PathBuf::from("six-mib.tgz")),
         true,
-    )
-    .expect_err("Helm rejects a member larger than its limit");
-    assert!(matches!(
-        error,
-        CliError::LoadBudgetExceeded {
-            limit_bytes: MAX_FILE_SIZE,
-            ..
+    )?;
+    sim_assert_eq!(
+        have: chart.file("files/six-mib").map(|file| file.bytes.len()),
+        want: Some(6 * 1024 * 1024)
+    );
+
+    // Shared budget across parent and nested .tgz subchart rejects when cumulative bytes exceed it.
+    let child_archive = tarball(
+        "leaf",
+        &[
+            ("Chart.yaml", b"name: leaf\nversion: 0.1.0".as_slice()),
+            ("files/data", b"0123456789".as_slice()),
+        ],
+    )?;
+    let parent_archive = tarball(
+        "root",
+        &[
+            ("Chart.yaml", manifest.as_slice()),
+            ("charts/leaf.tgz", child_archive.as_slice()),
+        ],
+    )?;
+    let mut tight_bytes = ChartLoadBudget::new(manifest.len() + child_archive.len() + 25, 100);
+    let parent = LoadedChart::read_archive_with_budget(
+        parent_archive.as_slice(),
+        SourcePath::Native(PathBuf::from("parent.tgz")),
+        true,
+        &mut tight_bytes,
+    )?;
+    let error = parent
+        .visit_vendored_charts(0, &mut tight_bytes, |_| Ok(()))
+        .expect_err("shared byte budget rejects nested subchart overflow");
+    assert!(
+        matches!(error, CliError::LoadBudgetExceeded { .. }),
+        "{error:?}"
+    );
+
+    // Cumulative tar entry limit counts entries across parent and nested .tgz archives combined.
+    let mut tight_entries = ChartLoadBudget::new(MAX_CHART_SIZE, 3);
+    let parent = LoadedChart::read_archive_with_budget(
+        parent_archive.as_slice(),
+        SourcePath::Native(PathBuf::from("parent.tgz")),
+        true,
+        &mut tight_entries,
+    )?;
+    let error = parent
+        .visit_vendored_charts(0, &mut tight_entries, |_| Ok(()))
+        .expect_err("shared tar-entry budget rejects nested subchart overflow");
+    assert!(
+        matches!(error, CliError::ChartTarEntryLimitExceeded { limit: 3, .. }),
+        "{error:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn helm_433_chart_dependency_depth_limit() -> eyre::Result<()> {
+    use std::fmt::Write as _;
+
+    // Subchart nesting depth 30 succeeds; depth 31 is rejected.
+    let nested_root = |depth: usize| -> eyre::Result<VfsPath> {
+        let root = VfsPath::new(vfs::MemoryFS::new());
+        let mut prefix = String::new();
+        for level in 0..=depth {
+            let name = format!("c{level}");
+            test_util::write(
+                &root.join(format!("{prefix}Chart.yaml"))?,
+                formatdoc! {"
+                    name: {name}
+                    version: 0.1.0
+                "},
+            )?;
+            write!(prefix, "charts/c{}/", level + 1)?;
         }
-    ));
+        Ok(root)
+    };
+    let at_limit = discover_directory(nested_root(MAX_CHART_DEPENDENCY_DEPTH)?, false)?;
+    sim_assert_eq!(have: at_limit.len(), want: MAX_CHART_DEPENDENCY_DEPTH + 1);
+    let error = discover_directory(nested_root(MAX_CHART_DEPENDENCY_DEPTH + 1)?, false)
+        .expect_err("depth 31 exceeds Helm 4.3.3 MaxChartDependencyDepth");
+    assert!(
+        matches!(
+            error,
+            CliError::ChartDependencyDepthExceeded {
+                limit: MAX_CHART_DEPENDENCY_DEPTH,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
     Ok(())
 }
 
@@ -1232,7 +1290,7 @@ fn slice3_duplicate_manifests_overlay_in_archive_order() -> eyre::Result<()> {
             ),
         ],
     )?;
-    let chart = LoadedChart::read_archive(
+    let chart = read_archive(
         archive.as_slice(),
         SourcePath::Native(PathBuf::from("chart.tgz")),
         false,

@@ -1804,20 +1804,7 @@ fn classify_all_payload_slots(sup: &mut Superposed, owned_docs: &[DocumentLayout
         let doc_and_local = owned_docs
             .iter()
             .find(|doc| doc.offset <= pos && pos <= doc.scope.end)
-            .map(|doc| (doc, pos - doc.offset))
-            .or_else(|| {
-                // `split_manifest_ranges` absorbs trailing whitespace before `---` into the
-                // separator; a zero-width slot at the end of a document still belongs to it.
-                owned_docs
-                    .iter()
-                    .rev()
-                    .find(|doc| doc.scope.end <= pos)
-                    .filter(|doc| {
-                        text.get(doc.scope.end..pos)
-                            .is_some_and(|gap| gap.bytes().all(|b| b.is_ascii_whitespace()))
-                    })
-                    .map(|doc| (doc, doc.ownership.skeleton.text.len()))
-            });
+            .map(|doc| (doc, pos - doc.offset));
         if let Some((doc, local_pos)) = doc_and_local {
             let outer_indent = sup
                 .context

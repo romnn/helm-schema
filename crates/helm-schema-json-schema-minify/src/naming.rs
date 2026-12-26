@@ -133,7 +133,7 @@ pub fn name_definitions(
 /// Renames root definitions to short base-62 keys.
 ///
 /// The most referenced definition receives the shortest key.
-/// References stay `#/definitions/…` pointers as long as Helm accepts the size.
+/// References stay `#/definitions/…` pointers as long as Helm before 4.3.0 accepts the size.
 /// Above it, a Draft-07 document names its definitions with `"$id": "#a"` and
 /// refers to them as `#a`, which [`rename_definitions`] and
 /// [`restore_definition_pointers`] undo.

@@ -132,6 +132,7 @@ fn readonly_file_methods_keep_known_payloads_and_receiver_types() {
     "};
     let mut defines = DefineIndex::new();
     defines.add_files_get_source("config/a.txt", contents);
+    defines.add_files_get_source("config/empty.txt", "");
     defines.add_chart_file("", "binary", &[0, 255]);
     defines.add_files_get_source("plain/a", "hello");
     defines.add_chart_file("", "secret/a", &[0, 0, 0]);
@@ -146,6 +147,10 @@ fn readonly_file_methods_keep_known_payloads_and_receiver_types() {
             "[hello][world]",
         ),
         (r#"{{ typeOf (.Files.Lines "config/a.txt") }}"#, "[]string"),
+        (
+            r#"{{ typeOf (.Files.Lines "config/empty.txt") }}:{{ len (.Files.Lines "config/empty.txt") }}:{{ range .Files.Lines "config/empty.txt" }}[{{ . }}]{{ end }}"#,
+            "[]string:0:",
+        ),
         (
             r#"{{ toString (.Files.GetBytes "config/a.txt") }}"#,
             contents,

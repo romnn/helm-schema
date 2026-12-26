@@ -151,7 +151,7 @@ fn emitted_schema_patterns_compile_under_go() -> eyre::Result<()> {
         .join("bin")
         .join(format!("go{}", std::env::consts::EXE_SUFFIX));
     let build = test_util::scratch::target_dir().join("helmsweep-build");
-    for required in ["go.mod", "schema_test.go", "third_party/helm-v4.2.3/go.mod"] {
+    for required in ["go.mod", "schema_test.go", "third_party/helm-v4.3.3/go.mod"] {
         eyre::ensure!(
             build.join(required).is_file(),
             "missing {}; run task build:helmsweep before the pattern gate",

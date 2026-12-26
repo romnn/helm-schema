@@ -12,10 +12,6 @@ pub fn is_space(ch: char) -> bool {
     matches!(ch, '\u{0009}'..='\u{000d}' | '\u{0020}' | '\u{0085}' | '\u{00a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
 }
 
-fn separator_space(ch: char) -> bool {
-    matches!(ch, ' ' | '\t' | '\n' | '\r' | '\u{000c}')
-}
-
 /// Adds the initial pad and another pad after each LF, preserving bare CRs.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct Indent {
@@ -206,34 +202,37 @@ pub enum SplitEvent {
     End,
 }
 
-/// Applies Helm's separator regex while retaining only its undecidable suffix.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ScanStep {
+    SeparatorMatch,
+    SeparatorSpace,
+    Dashes(u8),
+    Char(char),
+}
+
+/// Incremental scanner for Helm 4.3.3's `SplitManifests` separator grammar
+/// (`(?m)^---[ \t]*` after `strings.TrimLeftFunc(..., unicode.IsSpace)`).
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
-pub struct Splitter {
+struct SeparatorScan {
     file_started: bool,
-    chunk_started: bool,
+    at_line_start: bool,
     after_separator: bool,
-    whitespace: String,
     dashes: u8,
 }
 
-impl Splitter {
-    /// Ports Helm `pkg/release/v1/util/manifest.go:37,57-66`.
-    #[must_use]
-    pub fn push(&mut self, ch: char) -> Vec<SplitEvent> {
-        let mut events = Vec::new();
+impl SeparatorScan {
+    fn push(&mut self, ch: char, mut on_step: impl FnMut(ScanStep)) {
         if !self.file_started {
             if is_space(ch) {
-                return events;
+                return;
             }
             self.file_started = true;
-            if ch == '-' {
-                self.dashes = 1;
-                return events;
-            }
+            self.at_line_start = true;
         }
         if self.after_separator {
-            if separator_space(ch) {
-                return events;
+            if matches!(ch, ' ' | '\t') {
+                on_step(ScanStep::SeparatorSpace);
+                return;
             }
             self.after_separator = false;
         }
@@ -242,28 +241,73 @@ impl Splitter {
                 self.dashes += 1;
                 if self.dashes == 3 {
                     self.dashes = 0;
-                    self.whitespace.clear();
                     self.after_separator = true;
-                    if self.chunk_started {
-                        events.push(SplitEvent::End);
-                    }
-                    self.chunk_started = false;
+                    self.at_line_start = false;
+                    on_step(ScanStep::SeparatorMatch);
                 }
-                return events;
+                return;
             }
-            let mut held = std::mem::take(&mut self.whitespace);
-            held.push_str(&"-".repeat(usize::from(self.dashes)));
+            let flushed = self.dashes;
             self.dashes = 0;
-            self.emit(&held, &mut events);
+            on_step(ScanStep::Dashes(flushed));
         }
-        if ch == '-' && self.whitespace.ends_with('\n') {
-            self.dashes = 1;
-        } else if separator_space(ch) {
-            self.whitespace.push(ch);
-        } else {
-            let mut held = std::mem::take(&mut self.whitespace);
-            held.push(ch);
-            self.emit(&held, &mut events);
+        if self.at_line_start {
+            self.at_line_start = false;
+            if ch == '-' {
+                self.dashes = 1;
+                return;
+            }
+        }
+        if ch == '\n' {
+            self.at_line_start = true;
+        }
+        on_step(ScanStep::Char(ch));
+    }
+
+    fn finish(&mut self) -> u8 {
+        let flushed = self.dashes;
+        self.dashes = 0;
+        flushed
+    }
+}
+
+/// Applies Helm 4.3.3's separator regex while retaining only its undecidable suffix.
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
+pub struct Splitter {
+    scan: SeparatorScan,
+    chunk_started: bool,
+}
+
+impl Splitter {
+    /// Ports Helm 4.3.3 `pkg/release/v1/util/manifest.go:37,57-66`.
+    #[must_use]
+    pub fn push(&mut self, ch: char) -> Vec<SplitEvent> {
+        let mut events = Vec::new();
+        let mut text = String::new();
+        let chunk_started = &mut self.chunk_started;
+        self.scan.push(ch, |step| match step {
+            ScanStep::SeparatorMatch => {
+                if *chunk_started {
+                    events.push(SplitEvent::End);
+                    *chunk_started = false;
+                }
+            }
+            ScanStep::SeparatorSpace => {}
+            ScanStep::Dashes(count) => {
+                *chunk_started = true;
+                for _ in 0..count {
+                    text.push('-');
+                }
+            }
+            ScanStep::Char(ch) => {
+                if *chunk_started || !is_space(ch) {
+                    *chunk_started = true;
+                    text.push(ch);
+                }
+            }
+        });
+        if !text.is_empty() {
+            events.push(SplitEvent::Text(text));
         }
         events
     }
@@ -272,28 +316,40 @@ impl Splitter {
     #[must_use]
     pub fn finish(&mut self) -> Vec<SplitEvent> {
         let mut events = Vec::new();
-        let mut held = std::mem::take(&mut self.whitespace);
-        held.push_str(&"-".repeat(usize::from(self.dashes)));
-        self.dashes = 0;
-        self.emit(&held, &mut events);
+        let dashes = self.scan.finish();
+        if dashes > 0 {
+            self.chunk_started = true;
+            events.push(SplitEvent::Text("-".repeat(usize::from(dashes))));
+        }
         if self.chunk_started {
             events.push(SplitEvent::End);
             self.chunk_started = false;
         }
         events
     }
+}
 
-    fn emit(&mut self, text: &str, events: &mut Vec<SplitEvent>) {
-        let text = if self.chunk_started {
-            text
-        } else {
-            text.trim_start_matches(is_space)
-        };
-        if !text.is_empty() {
-            self.chunk_started = true;
-            events.push(SplitEvent::Text(text.to_owned()));
-        }
+/// Returns the raw byte ranges between Helm 4.3.3 `SplitManifests` separators (`(?m)^---[ \t]*`
+/// after leading Unicode whitespace trim), driven by the same [`Splitter`] grammar.
+#[must_use]
+pub fn split_manifest_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
+    let mut scan = SeparatorScan::default();
+    let mut ranges = Vec::new();
+    let mut start = 0_usize;
+    for (offset, ch) in text.char_indices() {
+        scan.push(ch, |step| match step {
+            ScanStep::SeparatorMatch => {
+                ranges.push(start..offset.saturating_sub(2));
+                start = offset + 1;
+            }
+            ScanStep::SeparatorSpace => {
+                start = offset + ch.len_utf8();
+            }
+            ScanStep::Dashes(_) | ScanStep::Char(_) => {}
+        });
     }
+    ranges.push(start..text.len());
+    ranges
 }
 
 /// Splits and trims manifests as Helm `pkg/release/v1/util/manifest.go:37-70` does.

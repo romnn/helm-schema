@@ -26,7 +26,7 @@ fn base_request() -> InvocationRequest {
         program_sha256: "helmsweep".to_string(),
         program_version: indoc! {"
             build b
-            helm.sh/helm/v4 v4.2.3 => ./third_party/helm-v4.2.3
+            helm.sh/helm/v4 v4.3.3 => ./third_party/helm-v4.3.3
         "}
         .to_string(),
         working_directory: "/store".to_string(),
@@ -73,7 +73,7 @@ fn each_identity_field_changes_the_key() -> eyre::Result<()> {
     edit(&|request| {
         request.program_version = indoc! {"
             build c
-            helm.sh/helm/v4 v4.2.3 => ./third_party/helm-v4.2.3
+            helm.sh/helm/v4 v4.3.3 => ./third_party/helm-v4.3.3
         "}
         .to_string();
     });
@@ -668,7 +668,7 @@ fn fake_helm(directory: &Path, body: &str) -> eyre::Result<std::path::PathBuf> {
     let program = directory.join(format!("helm-{}", body.len()));
     fs::write(
         &program,
-        format!("#!/bin/sh\nif [ \"$1\" = version ]; then printf v4.2.3; exit 0; fi\n{body}\n"),
+        format!("#!/bin/sh\nif [ \"$1\" = version ]; then printf v4.3.3; exit 0; fi\n{body}\n"),
     )?;
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755))?;
     Ok(program)
@@ -1263,7 +1263,7 @@ fn fake_helmsweep(directory: &Path, name: &str, body: &str) -> eyre::Result<std:
     fs::write(
         &program,
         format!(
-            "#!/bin/sh\nif [ \"$1\" = version ]; then printf 'build x\\nhelm.sh/helm/v4 v4.2.3 => ./third_party/helm-v4.2.3\\nhelm-build v4.2.3 43e8b7feece8beb0fcba47059ec9b522fd929a64 clean go1.26.5\\n'; exit 0; fi\n{body}\n"
+            "#!/bin/sh\nif [ \"$1\" = version ]; then printf 'build x\\nhelm.sh/helm/v4 v4.3.3 => ./third_party/helm-v4.3.3\\nhelm-build v4.3.3 cd79a8946f4c14b5c153fe988f14d0b2fe32f11c clean go1.27.4\\n'; exit 0; fi\n{body}\n"
         ),
     )?;
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755))?;
@@ -1415,7 +1415,7 @@ fn templates_see_the_release_capabilities_in_both_engines() -> eyre::Result<()> 
         eyre::ensure!(
             want.success
                 && want_text
-                    .contains(r#"\"git_commit\":\"43e8b7feece8beb0fcba47059ec9b522fd929a64\""#),
+                    .contains(r#"\"git_commit\":\"cd79a8946f4c14b5c153fe988f14d0b2fe32f11c\""#),
             "the CLI reports its release build: {want_text}"
         );
         sim_assert_eq!(have: String::from_utf8(have.stdout)?, want: want_text);

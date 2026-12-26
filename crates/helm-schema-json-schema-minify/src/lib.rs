@@ -27,7 +27,7 @@ pub use naming::{
     name_definitions, rename_definitions, restore_definition_pointers, shorten_definition_names,
 };
 
-/// The maximum size of a chart file, including its final newline, accepted by Helm.
+/// The maximum size of a chart file, including its final newline, accepted by Helm before 4.3.0.
 pub const HELM_MAX_CHART_FILE_BYTES: usize = 5 * 1024 * 1024;
 
 /// Deduplicate repeated JSON Schema subtrees into root-level definitions.

@@ -19,7 +19,7 @@ use helm_schema_test_support::helm::invocation::{
 use serde_json::Value;
 use vfs::{PhysicalFS, VfsPath};
 
-const PINNED_HELM_VERSION: &str = "v4.2.3";
+const PINNED_HELM_VERSION: &str = "v4.3.3";
 
 fn bundle() -> PathBuf {
     test_util::workspace_testdata().join("provider-bundle")
@@ -41,7 +41,7 @@ pub struct Kubernetes {
     validator: OfflineKubernetesValidator,
 }
 
-/// The pinned Helm CLI (`v4.2.3`) for `--set` channel checks (ADR 0044).
+/// The pinned Helm CLI (`v4.3.3`) for `--set` channel checks (ADR 0044).
 fn pinned_helm_cli() -> eyre::Result<&'static Path> {
     static HELM_CLI: OnceLock<Result<PathBuf, String>> = OnceLock::new();
     HELM_CLI

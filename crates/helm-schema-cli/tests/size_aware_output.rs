@@ -243,7 +243,8 @@ fn every_layout_writes_oversized_output_with_a_warning_and_exits_successfully() 
         assert!(stdout.stdout.len() > HELM_MAX_CHART_FILE_BYTES);
         let stderr = String::from_utf8(stdout.stderr)?;
         assert!(
-            stderr.contains("warning:") && stderr.contains("Helm will refuse the chart"),
+            stderr.contains("warning:")
+                && stderr.contains("Helm before 4.3.0 will refuse the chart"),
             "{stderr}"
         );
         sim_assert_eq!(have: stderr.contains("note: pretty schema"), want: layout == "auto");

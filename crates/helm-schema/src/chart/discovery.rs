@@ -4,6 +4,7 @@ use serde_yaml::Value;
 use tracing::instrument;
 
 use super::LoadedChart;
+use super::files::ChartLoadBudget;
 use super::types::{ChartContext, ChartDependencyActivation};
 use crate::chart_source::RootChartSource;
 use crate::error::{CliError, EngineResult};
@@ -33,8 +34,8 @@ impl InstalledChart {
         text(self.files.metadata(), "name")
     }
 
-    fn load_children(&mut self) -> EngineResult<()> {
-        self.files.visit_vendored_charts(|child| {
+    fn load_children(&mut self, depth: usize, budget: &mut ChartLoadBudget) -> EngineResult<()> {
+        self.files.visit_vendored_charts(depth, budget, |child| {
             self.children.push(Self::read(child)?);
             Ok(())
         })?;
@@ -43,7 +44,7 @@ impl InstalledChart {
             self.files.file_path("charts"),
         )?;
         for child in &mut self.children {
-            child.load_children()?;
+            child.load_children(depth + 1, budget)?;
         }
         Ok(())
     }
@@ -55,7 +56,8 @@ pub(crate) fn discover_chart_contexts(
     include_tests: bool,
 ) -> EngineResult<Vec<ChartContext>> {
     let mut root = InstalledChart::read(source.load(include_tests)?)?;
-    root.load_children()?;
+    let mut budget = root.files.remaining_budget();
+    root.load_children(0, &mut budget)?;
     let mut out = Vec::new();
     discover_chart_contexts_inner(&root, root.name(), &[], &[], &mut out);
     Ok(out)

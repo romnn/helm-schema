@@ -9,10 +9,89 @@ use vfs::VfsPath;
 
 use super::{directory::Directory, inputs::Inputs};
 use crate::error::{CliError, EngineResult};
-use crate::load_budget::read_to_end_capped;
 
-pub(super) const MAX_FILE_SIZE: usize = 5 * 1024 * 1024;
-const MAX_ARCHIVE_SIZE: usize = 100 * 1024 * 1024;
+/// Helm 4.3.3 `pkg/chart/loader/archive/archive.go`: aggregate decompressed chart size (300 MiB).
+pub(super) const MAX_CHART_SIZE: usize = 300 * 1024 * 1024;
+/// Helm 4.3.3 `pkg/chart/loader/archive/archive.go`: cumulative tar entries across a chart tree.
+pub(super) const MAX_CHART_TAR_ENTRIES: usize = 50_000;
+/// Helm 4.3.3 `pkg/chart/loader/archive/archive.go`: maximum subchart nesting depth (root is 0).
+pub(super) const MAX_CHART_DEPENDENCY_DEPTH: usize = 30;
+
+/// Shared size and tar-entry budget threaded through one Helm 4.3.3 chart tree load
+/// (`pkg/chart/loader/archive/budget.go`).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct ChartLoadBudget {
+    max_bytes: usize,
+    remaining_bytes: usize,
+    max_tar_entries: usize,
+    remaining_tar_entries: usize,
+}
+
+impl Default for ChartLoadBudget {
+    fn default() -> Self {
+        Self::new(MAX_CHART_SIZE, MAX_CHART_TAR_ENTRIES)
+    }
+}
+
+impl ChartLoadBudget {
+    pub(super) const fn new(max_bytes: usize, max_tar_entries: usize) -> Self {
+        Self {
+            max_bytes,
+            remaining_bytes: max_bytes,
+            max_tar_entries,
+            remaining_tar_entries: max_tar_entries,
+        }
+    }
+
+    pub(super) fn count_tar_entry(&mut self, archive: &str) -> EngineResult<()> {
+        let Some(remaining) = self.remaining_tar_entries.checked_sub(1) else {
+            return Err(CliError::ChartTarEntryLimitExceeded {
+                archive: archive.to_owned(),
+                limit: self.max_tar_entries,
+            });
+        };
+        self.remaining_tar_entries = remaining;
+        Ok(())
+    }
+
+    fn budget_exceeded(&self, subject: impl FnOnce() -> String) -> CliError {
+        CliError::LoadBudgetExceeded {
+            subject: subject(),
+            limit_bytes: self.max_bytes,
+        }
+    }
+
+    pub(super) fn charge_bytes(
+        &mut self,
+        len: usize,
+        subject: impl FnOnce() -> String,
+    ) -> EngineResult<()> {
+        let Some(remaining) = self.remaining_bytes.checked_sub(len) else {
+            return Err(self.budget_exceeded(subject));
+        };
+        self.remaining_bytes = remaining;
+        Ok(())
+    }
+
+    pub(super) fn read_with_budget(
+        &mut self,
+        reader: &mut impl Read,
+        declared_size: u64,
+        subject: impl FnOnce() -> String,
+    ) -> EngineResult<Vec<u8>> {
+        if declared_size > u64::try_from(self.remaining_bytes).unwrap_or(u64::MAX) {
+            return Err(self.budget_exceeded(subject));
+        }
+        let bytes = crate::load_budget::read_to_end_within(
+            reader,
+            self.remaining_bytes,
+            self.max_bytes,
+            subject(),
+        )?;
+        self.remaining_bytes = self.remaining_bytes.saturating_sub(bytes.len());
+        Ok(bytes)
+    }
+}
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum FileRole {
@@ -37,6 +116,7 @@ pub(crate) struct LoadedChart {
 pub(crate) struct LoadedEntries {
     files: Vec<Entry>,
     mounts: BTreeMap<Vec<u8>, Vec<Entry>>,
+    remaining_budget: ChartLoadBudget,
 }
 
 #[derive(Debug, Clone)]
@@ -137,8 +217,9 @@ impl LoadedChart {
         directory: Arc<Directory>,
         include_tests: bool,
     ) -> EngineResult<Self> {
+        let mut budget = ChartLoadBudget::default();
         let path = directory.path().to_owned();
-        let entries = Arc::new(LoadedEntries::new(directory.entries()?));
+        let entries = Arc::new(LoadedEntries::new(directory.entries(&mut budget)?, budget));
         let lint = directory.lint_values();
         Self::finish(
             entries,
@@ -149,15 +230,20 @@ impl LoadedChart {
         )
     }
 
-    pub(crate) fn read_archive(
+    pub(super) fn read_archive_with_budget(
         input: impl Read,
         source: SourcePath,
         include_tests: bool,
+        budget: &mut ChartLoadBudget,
     ) -> EngineResult<Self> {
         Self::finish_archive(
-            LoadedEntries::capture_archive(input, source)?,
+            LoadedEntries::capture_archive_with_budget(input, source, budget)?,
             include_tests,
         )
+    }
+
+    pub(super) fn remaining_budget(&self) -> ChartLoadBudget {
+        self.entries.remaining_budget
     }
 
     pub(crate) fn finish_archive(
@@ -273,12 +359,21 @@ impl LoadedChart {
         }
     }
 
-    pub(crate) fn visit_vendored_charts(
+    pub(super) fn visit_vendored_charts(
         &self,
+        depth: usize,
+        budget: &mut ChartLoadBudget,
         mut visit: impl FnMut(Self) -> EngineResult<()>,
     ) -> EngineResult<()> {
+        let child_depth = depth + 1;
         for (mount, entries) in &self.entries.mounts {
             let path = self.file_path(&format!("charts/{}", String::from_utf8_lossy(mount)));
+            if child_depth > MAX_CHART_DEPENDENCY_DEPTH {
+                return Err(CliError::ChartDependencyDepthExceeded {
+                    path,
+                    limit: MAX_CHART_DEPENDENCY_DEPTH,
+                });
+            }
             if extension(mount) == b".tgz" {
                 let Some(package) = entries.first() else {
                     continue;
@@ -290,10 +385,11 @@ impl LoadedChart {
                     )
                     .into());
                 }
-                visit(Self::read_archive(
+                visit(Self::read_archive_with_budget(
                     package.file.bytes.as_ref(),
                     package.source.clone(),
                     self.include_tests,
+                    budget,
                 )?)?;
             } else {
                 let entries = entries
@@ -306,7 +402,7 @@ impl LoadedChart {
                     })
                     .collect();
                 visit(Self::finish(
-                    Arc::new(LoadedEntries::new(entries)),
+                    Arc::new(LoadedEntries::new(entries, *budget)),
                     path,
                     self.directory.clone(),
                     self.include_tests,
@@ -320,16 +416,28 @@ impl LoadedChart {
 
 impl LoadedEntries {
     pub(crate) fn capture_archive(input: impl Read, source: SourcePath) -> EngineResult<Arc<Self>> {
+        let mut budget = ChartLoadBudget::default();
+        Self::capture_archive_with_budget(input, source, &mut budget)
+    }
+
+    pub(super) fn capture_archive_with_budget(
+        input: impl Read,
+        source: SourcePath,
+        budget: &mut ChartLoadBudget,
+    ) -> EngineResult<Arc<Self>> {
         let path = source.label();
-        let entries = archive_entries(input, &path, &Arc::new(source))?;
+        let entries = archive_entries(input, &path, &Arc::new(source), budget)?;
         if !entries.iter().any(is_manifest) {
             return Err(CliError::NoChartYamlInArchive { archive: path });
         }
-        Ok(Arc::new(Self::new(entries)))
+        Ok(Arc::new(Self::new(entries, *budget)))
     }
 
-    fn new(entries: Vec<Entry>) -> Self {
-        let mut loaded = Self::default();
+    fn new(entries: Vec<Entry>, remaining_budget: ChartLoadBudget) -> Self {
+        let mut loaded = Self {
+            remaining_budget,
+            ..Self::default()
+        };
         for mut entry in entries {
             if let Some(member) = entry.file.name.strip_prefix(b"charts/")
                 && extension(member) != b".prov"
@@ -372,12 +480,15 @@ fn archive_entries(
     input: impl Read,
     path: &str,
     source: &Arc<SourcePath>,
+    budget: &mut ChartLoadBudget,
 ) -> EngineResult<Vec<Entry>> {
     let mut archive = tar::Archive::new(MultiGzDecoder::new(input));
     let mut entries = Vec::new();
-    let mut remaining = MAX_ARCHIVE_SIZE;
     for entry in archive.entries()? {
         let mut entry = entry?;
+        // Count every tar entry before skipping directories or PAX headers, matching Helm 4.3.3
+        // `pkg/chart/loader/archive/archive.go:LoadArchiveFilesWithBudget`.
+        budget.count_tar_entry(path)?;
         let kind = entry.header().entry_type();
         let original_name = entry.path_bytes();
         let old_directory =
@@ -391,18 +502,10 @@ fn archive_entries(
         }
         let original_name = original_name.into_owned().into_boxed_slice();
         let name = archive_name(path, &original_name)?;
-        if entry.size() >= remaining as u64 {
-            return Err(CliError::LoadBudgetExceeded {
-                subject: format!("expanded {path}"),
-                limit_bytes: MAX_ARCHIVE_SIZE,
-            });
-        }
-        let data = read_to_end_capped(
-            &mut entry,
-            MAX_FILE_SIZE,
-            format!("expanded {path}/{}", name.as_bstr()),
-        )?;
-        remaining -= data.len();
+        let declared_size = entry.size();
+        let data = budget.read_with_budget(&mut entry, declared_size, || {
+            format!("expanded {path}/{}", name.as_bstr())
+        })?;
         entries.push(Entry {
             file: LoadedFile::new(
                 name.clone(),

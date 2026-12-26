@@ -23,6 +23,16 @@ const KNOWN_FUNCTIONS: &[&str] = &[
     "contains",
     "deepCopy",
     "dir",
+    "durationDays",
+    "durationHours",
+    "durationMicroseconds",
+    "durationMilliseconds",
+    "durationMinutes",
+    "durationNanoseconds",
+    "durationRoundTo",
+    "durationSeconds",
+    "durationTruncateTo",
+    "durationWeeks",
     "first",
     "float64",
     "floor",
@@ -61,6 +71,7 @@ const KNOWN_FUNCTIONS: &[&str] = &[
     "mustRegexReplaceAll",
     "mustRegexReplaceAllLiteral",
     "mustSlice",
+    "mustToDuration",
     "mustUniq",
     "nindent",
     "omit",
@@ -248,5 +259,146 @@ fn regex_find_records_a_read_only_string_signature() {
         );
         sim_assert_eq!(have: semantics.success, want: SuccessType::Fixed(GoType::String));
         sim_assert_eq!(have: semantics.heap_effect, want: HeapEffect::ReadOnly);
+    }
+}
+
+#[test]
+fn helm_433_duration_functions_match_go_signatures() {
+    use crate::function_semantics::{HeapEffect, SuccessType};
+    use crate::value::kinds::GoType;
+
+    for function in [
+        "durationSeconds",
+        "durationMinutes",
+        "durationHours",
+        "durationDays",
+        "durationWeeks",
+    ] {
+        let semantics = function_semantics(function);
+        sim_assert_eq!(have: semantics.accepts_arity(1), want: Some(true), "{function}");
+        sim_assert_eq!(have: semantics.accepts_arity(2), want: Some(false), "{function}");
+        sim_assert_eq!(have: semantics.success, want: SuccessType::Fixed(GoType::Float64), "{function}");
+        sim_assert_eq!(have: semantics.nil_behavior, want: NilBehavior::Tolerates, "{function}");
+        sim_assert_eq!(have: semantics.heap_effect, want: HeapEffect::ReadOnly, "{function}");
+        sim_assert_eq!(have: semantics.is_deterministic(), want: true, "{function}");
+        sim_assert_eq!(have: strict_parser_operand_pattern(semantics, 1), want: None, "{function}");
+    }
+    for function in [
+        "durationMilliseconds",
+        "durationMicroseconds",
+        "durationNanoseconds",
+    ] {
+        let semantics = function_semantics(function);
+        sim_assert_eq!(have: semantics.accepts_arity(1), want: Some(true), "{function}");
+        sim_assert_eq!(have: semantics.success, want: SuccessType::Fixed(GoType::Int64), "{function}");
+        sim_assert_eq!(have: semantics.nil_behavior, want: NilBehavior::Tolerates, "{function}");
+        sim_assert_eq!(have: semantics.is_deterministic(), want: true, "{function}");
+    }
+    for function in ["durationRoundTo", "durationTruncateTo"] {
+        let semantics = function_semantics(function);
+        sim_assert_eq!(have: semantics.accepts_arity(2), want: Some(true), "{function}");
+        sim_assert_eq!(have: semantics.accepts_arity(1), want: Some(false), "{function}");
+        sim_assert_eq!(have: semantics.success, want: SuccessType::Selected, "{function}");
+        sim_assert_eq!(have: semantics.nil_behavior, want: NilBehavior::Tolerates, "{function}");
+        sim_assert_eq!(have: semantics.is_deterministic(), want: true, "{function}");
+    }
+
+    let must = function_semantics("mustToDuration");
+    sim_assert_eq!(have: must.accepts_arity(1), want: Some(true));
+    sim_assert_eq!(have: must.accepts_arity(0), want: Some(false));
+    sim_assert_eq!(have: must.success, want: SuccessType::Selected);
+    sim_assert_eq!(have: must.nil_behavior, want: NilBehavior::AlwaysAborts);
+    sim_assert_eq!(have: must.is_deterministic(), want: true);
+}
+
+#[test]
+fn helm_433_must_to_duration_grammar_matches_as_duration() {
+    use serde_json::json;
+
+    let must = function_semantics("mustToDuration");
+    let Some((index, pattern)) = strict_parser_operand_pattern(must, 1) else {
+        panic!("mustToDuration must declare a strict parser operand pattern");
+    };
+    sim_assert_eq!(have: index, want: 0);
+
+    // Every string pattern in the union must convert cleanly to portable ECMA-262.
+    if let helm_schema_core::ValuePattern::AnyOf(arms) = &pattern {
+        for arm in arms {
+            if let helm_schema_core::ValuePattern::String { pattern } = arm {
+                sim_assert_eq!(
+                    have: helm_schema_core::re2_to_ecma_pattern(pattern).is_some(),
+                    want: true
+                );
+            }
+        }
+    }
+
+    // Verified against Go 1.27.4 / Helm 4.3.3 `pkg/engine/funcs.go:asDuration`.
+    for accepted in [
+        json!(0),
+        json!(5),
+        json!(-2.5),
+        json!("0"),
+        json!("+0"),
+        json!("-0"),
+        json!("5"),
+        json!("5."),
+        json!(".5"),
+        json!("1.5"),
+        json!("1_000"),
+        json!("1_0.2_5"),
+        json!("1e2"),
+        json!("1e+2"),
+        json!("1e-2"),
+        json!("1e0_2"),
+        json!("0x1p2"),
+        json!("0x_1p2"),
+        json!("0x1_0p2"),
+        json!("0x1.fp2"),
+        json!("0x1.p2"),
+        json!("0x.fp2"),
+        json!("0x1p1_0"),
+        json!("0x_1.2_3p-1_0"),
+        json!("0X1P0"),
+        json!("5m"),
+        json!(" 5m "),
+        json!("\t\u{0085}\u{00a0}\u{3000}5m\u{000b}"),
+        json!("1h2m3s"),
+        json!("1.5µs"),
+        json!("1.5μs"),
+    ] {
+        sim_assert_eq!(have: pattern.matches(&accepted), want: Some(true), "accept {accepted}");
+    }
+    for rejected in [
+        json!(null),
+        json!(true),
+        json!(false),
+        json!([]),
+        json!({}),
+        json!(""),
+        json!("   "),
+        json!("bad"),
+        json!("1d"),
+        json!("1_0s"),
+        json!("1e_2"),
+        json!("1._5"),
+        json!("1_.5"),
+        json!("_1"),
+        json!("1_"),
+        json!("1__0"),
+        json!("0x._fp2"),
+        json!("0x1._fp2"),
+        json!("0x1_.fp2"),
+        json!("0x1p_2"),
+        json!("0x1p+_2"),
+        json!("0x1"),
+        json!("NaN"),
+        json!("nan"),
+        json!("Inf"),
+        json!("+Inf"),
+        json!("-Inf"),
+        json!("Infinity"),
+    ] {
+        sim_assert_eq!(have: pattern.matches(&rejected), want: Some(false), "reject {rejected}");
     }
 }

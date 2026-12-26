@@ -4649,9 +4649,7 @@ fn constant_preimage(constant: &serde_json::Value, query: &LexicalQuery) -> Lexi
     };
     LexicalPreimage {
         matched: truth(matched || printed),
-        unmatched: truth(
-            unmatched || disjoint || (query.complementary && !printed && !constant.is_string()),
-        ),
+        unmatched: truth(unmatched || disjoint || (query.complementary && !matched && !printed)),
         exact: query.complementary,
     }
 }

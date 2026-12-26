@@ -1057,19 +1057,49 @@ fn on_text(pattern: &ValuePattern) -> Option<ValuePattern> {
             items: _,
         }
         | ValuePattern::Object { keys: _, values: _ }
-        | ValuePattern::Contains(_) => ValuePattern::AnyOf(Vec::new()),
+        | ValuePattern::Contains(_)
+        | ValuePattern::Literal(
+            helm_schema_core::ValueLiteral::Scalar(
+                GuardValue::Null | GuardValue::Bool(_) | GuardValue::Int(_) | GuardValue::Float(_),
+            )
+            | helm_schema_core::ValueLiteral::Array(_)
+            | helm_schema_core::ValueLiteral::Object(_),
+        ) => ValuePattern::AnyOf(Vec::new()),
         ValuePattern::Not(pattern) => ValuePattern::Not(Box::new(on_text(pattern)?)),
         ValuePattern::AllOf(patterns) => {
-            ValuePattern::AllOf(patterns.iter().map(on_text).collect::<Option<_>>()?)
+            let parts = patterns.iter().map(on_text).collect::<Option<Vec<_>>>()?;
+            if parts
+                .iter()
+                .any(|part| matches!(part, ValuePattern::AnyOf(items) if items.is_empty()))
+            {
+                ValuePattern::AnyOf(Vec::new())
+            } else {
+                ValuePattern::AllOf(parts)
+            }
         }
         ValuePattern::AnyOf(patterns) => {
-            ValuePattern::AnyOf(patterns.iter().map(on_text).collect::<Option<_>>()?)
+            let mut parts: Vec<_> = patterns
+                .iter()
+                .map(on_text)
+                .collect::<Option<Vec<_>>>()?
+                .into_iter()
+                .filter(|part| !matches!(part, ValuePattern::AnyOf(items) if items.is_empty()))
+                .collect();
+            if parts.len() == 1
+                && let Some(single) = parts.pop()
+            {
+                single
+            } else {
+                ValuePattern::AnyOf(parts)
+            }
         }
         ValuePattern::TemplateActionFree
         | ValuePattern::Contained
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringEnum(_)
-        | ValuePattern::Literal(_) => return None,
+        | ValuePattern::Literal(helm_schema_core::ValueLiteral::Scalar(GuardValue::String(_))) => {
+            return None;
+        }
     })
 }
 

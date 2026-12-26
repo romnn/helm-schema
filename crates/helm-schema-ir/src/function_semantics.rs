@@ -57,6 +57,7 @@ enum ParserSemantics {
     None,
     Semver,
     Duration,
+    DurationValue,
     Url,
 }
 
@@ -210,6 +211,12 @@ const MAP_MERGE: FunctionSemantics = FunctionSemantics {
 const DURATION_PARSER: FunctionSemantics = FunctionSemantics {
     predicate: StringPredicate,
     parser: ParserSemantics::Duration,
+    ..KNOWN
+};
+
+const DURATION_VALUE_PARSER: FunctionSemantics = FunctionSemantics {
+    nil_behavior: AlwaysAborts,
+    parser: ParserSemantics::DurationValue,
     ..KNOWN
 };
 
@@ -370,6 +377,12 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "concat" => STRICT.variadic(&[], Unknown, Slice),
         "contains" | "hasPrefix" | "hasSuffix" | "mustRegexMatch" | "regexMatch" => STRING_MATCH,
         "default" => UNKNOWN.selected(&[Unknown], Some(Unknown)),
+        "durationDays" | "durationHours" | "durationMinutes" | "durationSeconds"
+        | "durationWeeks" => KNOWN.fixed(&[Unknown], Float64),
+        "durationMicroseconds" | "durationMilliseconds" | "durationNanoseconds" => {
+            KNOWN.fixed(&[Unknown], Int64)
+        }
+        "durationRoundTo" | "durationTruncateTo" => KNOWN.selected(&[Unknown, Unknown], None),
         "empty" | "not" => UNKNOWN.fixed(&[Unknown], Bool),
         "eq" => UNKNOWN.variadic(&[Unknown], Unknown, Bool),
         "fail" | "title" => UNKNOWN.fixed(&[Text], Text),
@@ -396,6 +409,7 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "maxf" | "minf" | "mulf" | "subf" => ARITHMETIC.variadic(&[Unknown], Unknown, Float64),
         "mustDateModify" => DURATION_PARSER.selected(&[Text, Unknown], None),
         "mustFromJson" => UNKNOWN.selected(&[Text], None),
+        "mustToDuration" => DURATION_VALUE_PARSER.selected(&[Unknown], None),
         "semver" => SEMVER_VALUE.selected(&[Text], None),
         "mustRegexFindAll" | "mustRegexSplit" | "regexFindAll" => {
             UNKNOWN.fixed(&[Text, Text, Int], Slice)
@@ -682,7 +696,9 @@ impl Method {
 }
 
 mod parser_grammar;
-pub(crate) use parser_grammar::{strict_collection_item_pattern, strict_parser_operand_pattern};
+pub(crate) use parser_grammar::{
+    number_value_pattern, strict_collection_item_pattern, strict_parser_operand_pattern,
+};
 
 #[cfg(test)]
 #[path = "tests/host_patterns.rs"]

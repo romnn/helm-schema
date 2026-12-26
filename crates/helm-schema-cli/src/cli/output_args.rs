@@ -29,7 +29,7 @@ impl From<DefsNames> for DefinitionNames {
 /// JSON whitespace and definition names used for generated schema output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
 pub enum OutputLayout {
-    /// Pretty JSON unless it exceeds Helm's file limit, then compact JSON.
+    /// Pretty JSON unless it exceeds Helm before 4.3.0's file limit, then compact JSON.
     /// Shorten names when safe.
     #[default]
     Auto,
@@ -46,7 +46,7 @@ pub struct OutputArgs {
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
-    /// Output layout; auto keeps pretty JSON until Helm's 5 MiB chart-file limit.
+    /// Output layout; auto keeps pretty JSON until Helm before 4.3.0's 5 MiB chart-file limit.
     ///
     /// Compact output shortens names only when every reference is a resolvable local pointer
     /// and no anchors, dynamic references, or nested identifiers prevent a safe rename.
@@ -84,7 +84,7 @@ pub struct OutputArgs {
     /// Interning is an output-only transform over the final JSON Schema (it
     /// does not participate in Helm template inference) and is on by default:
     /// branch-scoped arms repeat large guard fragments, so interning keeps
-    /// big charts far below Helm's 5 MiB chart-file limit and speeds up every
+    /// big charts far below Helm before 4.3.0's 5 MiB chart-file limit and speeds up every
     /// downstream validator.
     #[arg(long = "no-minimize", action = clap::ArgAction::SetFalse)]
     pub minimize: bool,

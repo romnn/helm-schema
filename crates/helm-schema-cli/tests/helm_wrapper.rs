@@ -1,7 +1,7 @@
 //! `helm-schema lint` and `helm-schema template`: the real Helm on a chart
 //! copy whose root schema has short `definitions` keys.
 //!
-//! Needs Helm 4.2.3 on `PATH` (`mise install`).
+//! Needs Helm 4.3.3 on `PATH` (`mise install`).
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -26,11 +26,11 @@ impl Case {
         let version = Command::new("helm")
             .args(["version", "--short"])
             .output()
-            .wrap_err("these tests run the real Helm: `mise install` puts Helm 4.2.3 on PATH")?;
+            .wrap_err("these tests run the real Helm: `mise install` puts Helm 4.3.3 on PATH")?;
         let version = String::from_utf8(version.stdout)?;
         eyre::ensure!(
-            version.starts_with("v4.2.3"),
-            "these tests need Helm v4.2.3 on PATH, found {version:?}"
+            version.starts_with("v4.3.3"),
+            "these tests need Helm v4.3.3 on PATH, found {version:?}"
         );
         let dir = ScratchDir::new("helm wrapper")?;
         copy_dir(&fixture("chart"), &dir.path().join("wrapped"))?;
@@ -244,8 +244,9 @@ fn schema_errors_name_readable_definitions() -> eyre::Result<()> {
     case.assert_clean()
 }
 
+/// Helm before 4.3.0 refused a chart file of more than 5 MiB; Helm 4.3.3 lints it.
 #[test]
-fn oversized_schemas_pass_only_through_the_wrapper() -> eyre::Result<()> {
+fn oversized_schemas_pass_directly_and_through_the_wrapper() -> eyre::Result<()> {
     let case = Case::new()?;
     case.edit_schema(|schema| {
         let mut definitions = Map::new();
@@ -265,13 +266,13 @@ fn oversized_schemas_pass_only_through_the_wrapper() -> eyre::Result<()> {
     assert!(size > 5 * 1024 * 1024, "{size} bytes");
 
     let direct = run(&mut case.helm("lint"))?;
-    assert!(!direct.status.success(), "{direct:?}");
+    sim_assert_eq!(have: direct.status.code(), want: Some(0), "{direct:?}");
     let wrapped = run(&mut case.wrapper("lint"))?;
     sim_assert_eq!(have: wrapped.status.code(), want: Some(0), "{wrapped:?}");
     case.assert_clean()
 }
 
-/// Helm refuses a chart file of more than 5,242,880 bytes. The limit is per
+/// Helm before 4.3.0 refuses a chart file of more than 5,242,880 bytes. The limit is per
 /// file and counts the final newline.
 #[test]
 fn definitions_get_names_exactly_where_helm_refuses_the_pointers() -> eyre::Result<()> {
@@ -287,7 +288,9 @@ fn definitions_get_names_exactly_where_helm_refuses_the_pointers() -> eyre::Resu
     let with_pointers = shorten_definition_names(&schema).schema;
     let unpadded = with_pointers.to_string().len() + 1;
 
-    for (size, helm_takes_pointers) in [
+    // `HELM_MAX_CHART_FILE_BYTES` stays at 5 MiB so shortened output still fits Helm before 4.3.0;
+    // Helm 4.3.3 itself accepts both the pointer form and the plain-name form above 5 MiB.
+    for (size, fits_pre_430_limit) in [
         (HELM_MAX_CHART_FILE_BYTES - 1, true),
         (HELM_MAX_CHART_FILE_BYTES, true),
         (HELM_MAX_CHART_FILE_BYTES + 1, false),
@@ -298,13 +301,7 @@ fn definitions_get_names_exactly_where_helm_refuses_the_pointers() -> eyre::Resu
         std::fs::write(&installed, format!("{pointers}\n"))?;
         sim_assert_eq!(have: std::fs::metadata(&installed)?.len(), want: u64::try_from(size)?);
         let direct = run(&mut case.helm("template"))?;
-        sim_assert_eq!(have: direct.status.success(), want: helm_takes_pointers, "{size} bytes");
-        if !helm_takes_pointers {
-            assert!(
-                text(&direct.stderr)?.contains("larger than the maximum file size 5242880"),
-                "{direct:?}"
-            );
-        }
+        assert!(direct.status.success(), "{size} bytes: {direct:?}");
 
         schema["$comment"] = padding;
         std::fs::write(&readable, serde_json::to_vec(&schema)?)?;
@@ -315,7 +312,7 @@ fn definitions_get_names_exactly_where_helm_refuses_the_pointers() -> eyre::Resu
         let written: Value = serde_json::from_slice(&std::fs::read(&installed)?)?;
         sim_assert_eq!(
             have: &written["properties"]["p0"]["$ref"],
-            want: if helm_takes_pointers { "#/definitions/1" } else { "#a" },
+            want: if fits_pre_430_limit { "#/definitions/1" } else { "#a" },
             "{size} bytes"
         );
         let shortened = run(&mut case.helm("template"))?;

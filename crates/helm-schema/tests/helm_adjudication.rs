@@ -1589,7 +1589,7 @@ fn a_failed_yaml_decoding_preserves_a_complete_bundle() -> eyre::Result<()> {
         &program,
         indoc! {r#"
             #!/bin/sh
-            if [ "$1" = version ]; then printf v4.2.3; exit 0; fi
+            if [ "$1" = version ]; then printf v4.3.3; exit 0; fi
             echo 'injected decoder failure' >&2
             exit 1
         "#},
