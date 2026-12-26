@@ -16,6 +16,7 @@ use helm_schema_core::{Guard, Predicate, ValuesPath};
 
 use super::merged::Bounds;
 use super::operations::MapFields;
+use super::string_contents::StringContents;
 use super::work::WorkBudget;
 use super::{
     Coverage, Datum, Field, FrozenTest, FrozenValue, Leaf, MapType, Multiplicity, ObjectData,
@@ -852,6 +853,7 @@ impl State {
                         fields: Rc::default(),
                         remainder,
                     },
+                    strings: None,
                 }))
             } else {
                 self.heap
@@ -1660,6 +1662,7 @@ impl State {
             revision: _,
             multiplicity: Multiplicity::Singleton,
             data,
+            strings: _,
         } = storage.as_ref()
         else {
             return false;
@@ -1692,6 +1695,11 @@ impl State {
             }
         }
         let path = self.heap.version.input_paths.get(target).cloned();
+        // An unknown member of the source says nothing of its strings, but the source may.
+        let strings = (source_open && source.operation_preimage().is_some())
+            .then(|| self.merged_strings(target, &source))
+            .flatten();
+        let mut undescribed = false;
         let mut writes = Vec::new();
         // Mergo walks source keys in Go's random map order; when two of them recurse into one
         // shared nested map, the result depends on that order, so it is not represented.
@@ -1703,6 +1711,7 @@ impl State {
             if matches!(member, Field::Absent) {
                 continue;
             }
+            undescribed |= matches!(member, Field::Unknown);
             let effective_destination = if guard.is_empty() {
                 destination.clone()
             } else {
@@ -1739,7 +1748,24 @@ impl State {
                 return false;
             }
         }
+        if undescribed && let Some(strings) = strings {
+            let read_at = self.heap.version.id;
+            self.heap
+                .state_strings(target, StringContents { read_at, ..strings });
+        }
         true
+    }
+
+    /// What holds of the strings of `target` once it also holds members of `source`.
+    fn merged_strings(&self, target: &ObjectId, source: &Value) -> Option<StringContents> {
+        let target = Value::leaf(Datum::Map {
+            view: MapType::Interface,
+            target: Some(target.clone()),
+        });
+        StringContents::of(&target, self)?.and(
+            &StringContents::of(source, self)?,
+            &self.heap.arena.predicate_memo,
+        )
     }
 
     fn widen_single_object(&mut self, target: &ObjectId, source: &Value) -> bool {
@@ -2644,6 +2670,7 @@ impl State {
             ),
         };
         let mut storage = storage.as_ref().clone();
+        storage.strings = None;
         storage.data = ObjectData::Map {
             fields: Rc::clone(fields),
             remainder: Remainder::Layered(Rc::new(layers)),
@@ -3044,6 +3071,28 @@ impl State {
         })
     }
 
+    /// `deepCopy` of a deep copy nothing has written to since: it reads the same source, in the
+    /// heap that still holds it.
+    pub(super) fn copy_unchanged_copy(&mut self, copy: &ObjectId, view: MapType) -> Option<Value> {
+        let mut budget = super::work::WorkBudget::new(super::work::OBJECT_WORK);
+        let source = self
+            .heap
+            .version
+            .unchanged_deep_copy_source(copy, || budget.charge(1))?
+            .clone();
+        let id = self.allocate_copy(
+            None,
+            Base::Copy {
+                source,
+                depth: CopyDepth::Deep,
+            },
+        );
+        Some(Value::leaf(Datum::Map {
+            view,
+            target: Some(id),
+        }))
+    }
+
     fn allocate_copy(&mut self, slot: Option<&ObjectId>, base: Base) -> ObjectId {
         let storage = ObjectVersion {
             revision: self.heap.arena.snapshot(),
@@ -3052,6 +3101,7 @@ impl State {
                 fields: Rc::default(),
                 remainder: Remainder::Layered(Rc::new(Layers::new(base, Vec::new()))),
             },
+            strings: None,
         };
         self.heap.arena.layered.set(true);
         let id = self
@@ -3509,8 +3559,7 @@ impl super::HeapVersion {
                     Some(ObjectVersion {
                         data: ObjectData::Map { fields, remainder: Remainder::Layered(layers) },
                         multiplicity: Multiplicity::Singleton,
-                        revision: _,
-                    }) if fields.is_empty()
+                        revision: _, strings: _ }) if fields.is_empty()
                         && layers.decoded_input().is_some()
                         && layers.merges.is_empty()
                 )
@@ -3546,6 +3595,7 @@ impl super::HeapVersion {
                 },
             multiplicity: Multiplicity::Singleton,
             revision: _,
+            strings: _,
         } = self.borrowed_object(root)?
         else {
             return None;
@@ -3606,8 +3656,7 @@ impl super::HeapVersion {
                     Some(ObjectVersion {
                         data: ObjectData::Map { fields, remainder: Remainder::Layered(layers) },
                         multiplicity: Multiplicity::Singleton,
-                        revision: _,
-                    }) if fields.is_empty()
+                        revision: _, strings: _ }) if fields.is_empty()
                         && layers.deep_source().is_some()
                         && layers.merges.is_empty()
                 )

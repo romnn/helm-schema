@@ -129,6 +129,7 @@ impl Store {
                     inputs: Rc::clone(inputs),
                     reachable: super::Reach::Top,
                 },
+                strings: None,
             })
         };
         // Discarded contents must release the frozen roots they capture.

@@ -1,0 +1,20 @@
+{{- $map := dict "a" "b" }}
+{{- $holder := dict }}
+{{- range .Values.items }}
+{{- $holder = dict "map" $map "before" $holder }}
+{{- end }}
+{{- $_ := set $map "holder" $holder }}
+{{- $_ := set $map "program" .Values.omitted.program }}
+{{- $copy := omit $map "program" }}
+{{- $_ := unset $map "holder" }}
+{{- $_ := tpl (toYaml $copy) . }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: omitted
+spec:
+  securityContext:
+    runAsUser: {{ .Values.omitted.user }}
+  containers:
+    - name: c
+      image: i

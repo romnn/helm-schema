@@ -191,27 +191,54 @@ impl LoopPass {
             && self.backedge.iter().chain(&self.other).all(covers)
     }
 
-    fn repeats_under_action_free_members(
+    /// Whether the pass repeats once every atom it stated `holds`.
+    fn repeats_where(
         &self,
         entry: &State,
         scope: super::loops::CarriedScope<'_>,
-        member: &helm_schema_core::ValuesPath,
+        holds: impl Fn(&Predicate) -> bool,
     ) -> bool {
         self.repeats(|exit| {
-            // The atoms the pass stated beyond the entry's must each be write-free exactly where
-            // the member holds no template action; under that restriction they hold already.
+            // The atoms the pass stated beyond the entry's hold already under the restriction
+            // that `holds` stands for.
             let arena = &entry.heap.arena;
             let stated = arena.validity_atoms_since(&exit.state.validity, &entry.validity);
-            if !stated.iter().all(|ok| {
-                ok.as_ref()
-                    .is_some_and(|ok| super::text_actions::is_action_free_member_input(ok, member))
-            }) {
+            if !stated.iter().all(|ok| ok.as_ref().is_some_and(&holds)) {
                 return false;
             }
             let mut covered = entry.clone();
             covered.validity = arena.join_validity(&entry.validity, &exit.state.validity);
             super::loops::covers(&covered, &exit.state, scope)
         })
+    }
+
+    /// The weakest restriction on the ranged collection under which the `tpl` programs of the
+    /// pass only read, so that it repeats for every member.
+    fn harmless_members(
+        &self,
+        entry: &State,
+        scope: super::loops::CarriedScope<'_>,
+        collection: &ValuesPath,
+        member: &ValuesPath,
+    ) -> Option<Guard> {
+        let restriction = |pattern| Guard::MatchesValue {
+            path: collection.clone(),
+            pattern,
+        };
+        if let Some(region) = entry
+            .read_only_defaults()
+            .and_then(|defaults| defaults.region(collection))
+        {
+            let restriction = restriction(region);
+            let harmless = Predicate::from(restriction.clone());
+            if self.repeats_where(entry, scope, |ok| harmless.exactly_implies(ok)) {
+                return Some(restriction);
+            }
+        }
+        self.repeats_where(entry, scope, |ok| {
+            super::text_actions::is_action_free_member_input(ok, member)
+        })
+        .then(|| restriction(helm_schema_core::ValuePattern::TemplateActionFree.into()))
     }
 
     fn always_aborts(&self, entry: &State, scope: super::loops::CarriedScope<'_>) -> bool {
@@ -330,9 +357,7 @@ fn input_member_pass(
         input_range_key(
             entry,
             &collection,
-            // An enclosing range can bind a different key of the same collection.
-            (!entry.in_loop_body())
-                .then(|| super::scalar_value::ScalarContent::RangeKey(collection.clone())),
+            first_range_key(entry, source, &collection),
         )
     } else {
         Value::unknown()
@@ -369,16 +394,10 @@ fn input_member_pass(
     let mut restrictions = Vec::new();
     if !stable {
         restrictions.push(
-            if pass.repeats_under_action_free_members(entry, scope, &member) {
-                Guard::MatchesValue {
+            pass.harmless_members(entry, scope, &collection, &member)
+                .unwrap_or_else(|| Guard::AtMostOneMember {
                     path: collection.clone(),
-                    pattern: helm_schema_core::ValuePattern::TemplateActionFree.into(),
-                }
-            } else {
-                Guard::AtMostOneMember {
-                    path: collection.clone(),
-                }
-            },
+                }),
         );
     }
     if bindings.key.is_none()
@@ -482,11 +501,7 @@ fn single_var_range_pass(
     None
 }
 
-fn input_range_key(
-    state: &State,
-    collection: &ValuesPath,
-    map_key: Option<super::scalar_value::ScalarContent>,
-) -> Value {
+fn input_range_key(state: &State, collection: &ValuesPath, map_key: Value) -> Value {
     let array = Predicate::from(Guard::TypeIs {
         path: collection.clone(),
         schema_type: "array".to_owned(),
@@ -497,7 +512,7 @@ fn input_range_key(
             .arena
             .decision(array.clone(), array.negated(), Coverage::Exact),
         Value::scalar(super::ScalarType::Int, None),
-        Value::scalar(super::ScalarType::String, map_key),
+        map_key,
     )
 }
 
@@ -561,10 +576,40 @@ fn enter_range_iteration(
 }
 
 fn summarized_range_key(state: &State, input: Option<&ValuesPath>, source: &Value) -> Value {
-    input.map_or_else(
-        || super::heap::unknown_member(&[], source.inputs(), lost!(flat Range)),
-        |path| input_range_key(state, path, None),
-    )
+    let described = |key| described_range_key(state, source, key);
+    match input {
+        None => described(super::heap::unknown_member(
+            &[],
+            source.inputs(),
+            lost!(flat Range),
+        )),
+        Some(path) => input_range_key(
+            state,
+            path,
+            described(Value::scalar(super::ScalarType::String, None)),
+        ),
+    }
+}
+
+/// The map key a pass over the input `collection` binds. An enclosing range can bind a different
+/// key of the same collection.
+fn first_range_key(entry: &State, source: &Value, collection: &ValuesPath) -> Value {
+    let key = |content| Value::scalar(super::ScalarType::String, content);
+    if entry.in_loop_body() {
+        described_range_key(entry, source, key(None))
+    } else {
+        key(Some(super::scalar_value::ScalarContent::RangeKey(
+            collection.clone(),
+        )))
+    }
+}
+
+/// A key of some entry of `collection`: it is one of the strings the collection holds.
+fn described_range_key(state: &State, collection: &Value, key: Value) -> Value {
+    match super::string_contents::StringContents::of(collection, state) {
+        Some(strings) => Rc::new(strings).describe(key, &state.heap),
+        None => key,
+    }
 }
 
 impl Executor<'_> {

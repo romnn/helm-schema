@@ -7,11 +7,12 @@
 //! persistent stores' diff only finds the objects whose storage may differ; no body text is
 //! inspected. A join only raises carried locations: it records no read and no other fact.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use helm_schema_core::{Predicate, ValuesPath};
+use helm_schema_core::ValuesPath;
 
+use super::string_contents::StringContents;
 use super::work::WorkBudget;
 use super::{
     Field, FrozenValue, ObjectData, ObjectId, ObjectVersion, Reach, State, Value, ValueNode,
@@ -89,18 +90,28 @@ impl Carried {
                         let aliases = super::heap::values_reach(&before_values).union(
                             &carried_reach(state, end, &super::heap::values_reach(&after_values)),
                         );
-                        let summary = summary_value(inputs, aliases);
+                        let strings = summarized_strings(
+                            state,
+                            &before_values,
+                            end,
+                            &after_values,
+                            None,
+                            widening,
+                        );
+                        let mut summary = summary_value(inputs, aliases);
+                        if let Some(strings) = strings {
+                            summary = strings.describe(summary, &state.heap);
+                        }
                         state.heap.write(&object, &key, Field::Present(summary));
                     }
                 }
                 Uncovered::Fields { object, keys: _ } | Uncovered::Object(object) => {
-                    widen_object(state, end, &object, top);
+                    widen_object(state, end, &object, widening);
                 }
                 Uncovered::Binding { frame, name } => {
                     let before = state.frames.get(frame).and_then(|f| f.bindings.get(&name));
                     let after = end.frames.get(frame).and_then(|f| f.bindings.get(&name));
-                    let summary =
-                        summary(state, before, end, after, top, widening == Widening::Fields);
+                    let summary = summary(state, before, end, after, widening);
                     if let Some(target) = state.frames.get_mut(frame) {
                         Rc::make_mut(target).bindings.insert(name, summary);
                     }
@@ -265,7 +276,17 @@ fn object_uncovered(start: &State, end: &State, object: ObjectId) -> Option<Unco
         (Some(_), None) => return Some(Uncovered::Object(object)),
         (Some(before), Some(after)) => (before, after),
     };
-    if Rc::ptr_eq(&before, &after) || before.data == after.data {
+    if Rc::ptr_eq(&before, &after) {
+        return None;
+    }
+    let strings_covered = before
+        .strings
+        .as_ref()
+        .is_none_or(|strings| strings.cover(&map_value(&object), end));
+    if !strings_covered {
+        return Some(Uncovered::Object(object));
+    }
+    if before.data == after.data {
         return None;
     }
     match (&before.data, &after.data) {
@@ -376,10 +397,17 @@ fn reach_covers(have: &Reach, needed: &Reach) -> bool {
     }
 }
 
+fn map_value(object: &ObjectId) -> Value {
+    Value::leaf(super::Datum::Map {
+        view: super::MapType::Interface,
+        target: Some(object.clone()),
+    })
+}
+
 /// Raises `object` in `state` to a widened map over both states' contents; `top`, or contents
 /// whose inputs exceed the allowance, add the root path, so the result covers every later
 /// storage.
-fn widen_object(state: &mut State, end: &State, object: &ObjectId, top: bool) {
+fn widen_object(state: &mut State, end: &State, object: &ObjectId, widening: Widening) {
     if !state.heap.version.has_allocated_object(object)
         && let Some(path) = end.heap.version.input_paths.get(object).cloned()
     {
@@ -403,9 +431,19 @@ fn widen_object(state: &mut State, end: &State, object: &ObjectId, top: bool) {
             &super::heap::data_reach(&after.data),
         ));
     }
-    if top {
+    let mut strings = None;
+    if widening == Widening::Top {
         inputs.insert(ValuesPath::default());
         reachable = super::Reach::Top;
+    } else if state.heap.version.unbounded_writes == end.heap.version.unbounded_writes {
+        let map = map_value(object);
+        let after = end
+            .heap
+            .version
+            .has_allocated_object(object)
+            .then_some(&map);
+        let previous = before.strings.as_deref();
+        strings = summarized_strings(state, [&map], end, after, previous, widening);
     }
     // The join abstracts the state; it is not a read of the program, so it records none.
     let revision = state.heap.arena.snapshot();
@@ -418,6 +456,7 @@ fn widen_object(state: &mut State, end: &State, object: &ObjectId, top: bool) {
                 inputs: Rc::new(inputs),
                 reachable,
             },
+            strings,
         },
     );
 }
@@ -458,9 +497,9 @@ fn summary(
     before: Option<&Value>,
     end: &State,
     after: Option<&Value>,
-    top: bool,
-    allow_action_free: bool,
+    widening: Widening,
 ) -> Value {
+    let top = widening == Widening::Top;
     let mut inputs = before.map_or_else(BTreeSet::new, |value| start.heap.freeze(value).inputs());
     inputs.extend(after.map_or_else(BTreeSet::new, |value| end.heap.freeze(value).inputs()));
     // An exhausted summary may reference anything the remaining iterations allocate.
@@ -475,150 +514,57 @@ fn summary(
         ))
     };
     let value = summary_value(inputs, aliases.clone());
-    if !top
-        && allow_action_free
-        && start.heap.version.unknown_writes == end.heap.version.unknown_writes
-        && let Reach::Bounded(reach) = &aliases
+    if let Reach::Bounded(reach) = &aliases
         && reach.objects.len() <= 8
-        && let Some((guard, yaml_escape_free, preserved_collections)) =
-            combined_loop_action_free(start, before, end, after)
+        && start.heap.version.unbounded_writes == end.heap.version.unbounded_writes
+        && let Some(strings) = summarized_strings(
+            start,
+            before,
+            end,
+            after,
+            before.and_then(summarized_contents),
+            widening,
+        )
     {
-        return value.derived(
-            FrozenValue::at(start.heap.empty_snapshot(), Value::nil()),
-            super::relationship::ValueOperation::LoopActionFree {
-                guard,
-                yaml_escape_free,
-                unknown_writes: end.heap.version.unknown_writes,
-                preserved_collections,
-            },
-        );
+        return strings.describe(value, &start.heap);
     }
     value
 }
 
-type CombinedLoopActionFree = (
-    Predicate,
-    Option<Predicate>,
-    Rc<BTreeMap<ValuesPath, Predicate>>,
-);
-
-fn combined_loop_action_free(
+/// What holds of the strings of every value a carried location holds before and after a pass.
+/// While fields still rise one at a time a later pass may add a condition; past that bound a
+/// changed one is dropped, so the passes reach a fixpoint.
+fn summarized_strings<'v>(
     start: &State,
-    before: Option<&Value>,
+    before: impl IntoIterator<Item = &'v Value>,
     end: &State,
-    after: Option<&Value>,
-) -> Option<CombinedLoopActionFree> {
-    let before_guard = match before {
-        Some(value) => super::text_actions::action_free_contents(value, start)?,
-        None => Predicate::True,
-    };
-    let after_guard = match after {
-        Some(value) => super::text_actions::action_free_contents(value, end)?,
-        None => Predicate::True,
-    };
-    let combined = start
-        .heap
-        .arena
-        .predicate_memo
-        .normalize(Predicate::all(vec![before_guard, after_guard]));
-    combined.node_work(512)?;
-    let before_yaml = match before {
-        Some(value) => super::text_actions::yaml_escape_free_contents(value, start),
-        None => Some(Predicate::True),
-    };
-    let after_yaml = match after {
-        Some(value) => super::text_actions::yaml_escape_free_contents(value, end),
-        None => Some(Predicate::True),
-    };
-    let mut yaml_escape_free = before_yaml.zip(after_yaml).and_then(|(before, after)| {
-        let combined_yaml = start
-            .heap
-            .arena
-            .predicate_memo
-            .normalize(Predicate::all(vec![before, after]));
-        (combined_yaml != Predicate::False && combined_yaml.node_work(512).is_some())
-            .then_some(combined_yaml)
-    });
-    let mut preserved = BTreeMap::new();
-    for collection in super::text_actions::template_action_free_paths(&combined)
+    after: impl IntoIterator<Item = &'v Value>,
+    previous: Option<&StringContents>,
+    widening: Widening,
+) -> Option<Rc<StringContents>> {
+    let memo = &start.heap.arena.predicate_memo;
+    let combined = before
         .into_iter()
-        .take(8)
-    {
-        let before_rest = match before {
-            Some(value) => {
-                let Some(rest) =
-                    super::text_actions::action_free_modulo_collection(value, start, &collection)
-                else {
-                    continue;
-                };
-                rest
-            }
-            None => Predicate::True,
-        };
-        let after_rest = match after {
-            Some(value) => {
-                let Some(rest) =
-                    super::text_actions::action_free_modulo_collection(value, end, &collection)
-                else {
-                    continue;
-                };
-                rest
-            }
-            None => Predicate::True,
-        };
-        let rest = start
-            .heap
-            .arena
-            .predicate_memo
-            .normalize(Predicate::all(vec![before_rest, after_rest]));
-        if rest != Predicate::False
-            && rest.node_work(512).is_some()
-            && !rest
-                .value_paths()
-                .iter()
-                .any(|path| super::text_actions::paths_overlap(path, &collection))
-        {
-            preserved.insert(collection, rest);
-        }
+        .map(|value| StringContents::of(value, start))
+        .chain(
+            after
+                .into_iter()
+                .map(|value| StringContents::of(value, end)),
+        )
+        .reduce(|held, added| held?.and(&added?, memo))
+        .flatten()?;
+    match (previous, widening) {
+        (_, Widening::Top) => None,
+        (Some(previous), Widening::Objects) => previous.settled(combined),
+        (_, Widening::Fields) | (None, Widening::Objects) => Some(combined),
     }
-    if let Some((previous, previous_yaml, _, previous_preserved)) =
-        before.and_then(loop_action_free)
-    {
-        if *previous != combined {
-            return None;
-        }
-        // Keep `yaml_escape_free` monotone across fixpoint passes by dropping it if it changes.
-        if *previous_yaml != yaml_escape_free {
-            yaml_escape_free = None;
-        }
-        // Keep only entries already stable in `previous_preserved` so the map is strictly
-        // monotone and terminates immediately on the next pass.
-        preserved.retain(|path, rest| previous_preserved.get(path) == Some(rest));
-    }
-    Some((combined, yaml_escape_free, Rc::new(preserved)))
+    .map(Rc::new)
 }
 
-type LoopActionSummary<'a> = (
-    &'a Predicate,
-    &'a Option<Predicate>,
-    u64,
-    &'a BTreeMap<ValuesPath, Predicate>,
-);
-
-fn loop_action_free(value: &Value) -> Option<LoopActionSummary<'_>> {
-    let derivation = value.operation_preimage()?;
-    match &derivation.operation {
-        super::relationship::ValueOperation::LoopActionFree {
-            guard,
-            yaml_escape_free,
-            unknown_writes,
-            preserved_collections,
-        } => Some((
-            guard,
-            yaml_escape_free,
-            *unknown_writes,
-            preserved_collections.as_ref(),
-        )),
+/// What an earlier summary at this location kept.
+fn summarized_contents(value: &Value) -> Option<&StringContents> {
+    match &value.operation_preimage()?.operation {
+        super::relationship::ValueOperation::Summarized(strings) => Some(strings),
         _ => None,
     }
 }
@@ -669,24 +615,10 @@ fn value_covers(start: &State, before: Option<&Value>, end: &State, after: Optio
                 aliases,
                 &carried_reach(start, end, &super::heap::values_reach([after])),
             );
-            let action_free_covered = match loop_action_free(before) {
-                None => true,
-                Some((guard, yaml_escape_free, unknown_writes, preserved_collections)) => {
-                    end.heap.version.unknown_writes == unknown_writes
-                        && super::text_actions::action_free_contents(after, end)
-                            .is_some_and(|after_guard| after_guard == *guard)
-                        && yaml_escape_free.as_ref().is_none_or(|yaml_guard| {
-                            super::text_actions::yaml_escape_free_contents(after, end)
-                                .is_some_and(|after_yaml| after_yaml == *yaml_guard)
-                        })
-                        && preserved_collections.iter().all(|(path, rest)| {
-                            super::text_actions::action_free_modulo_collection(after, end, path)
-                                .is_some_and(|after_rest| after_rest == *rest)
-                        })
-                }
-            };
+            let strings_covered =
+                summarized_contents(before).is_none_or(|strings| strings.cover(after, end));
             referenced
-                && action_free_covered
+                && strings_covered
                 && (have.contains(&ValuesPath::default())
                     || end.heap.freeze(after).inputs().is_subset(have))
         }),
@@ -712,7 +644,7 @@ fn summary_inputs(value: &Value) -> Option<(&BTreeSet<ValuesPath>, &Reach)> {
                     read: _,
                 },
         }) => match derivation.as_deref().map(|d| &d.operation) {
-            None | Some(super::relationship::ValueOperation::LoopActionFree { .. }) => {
+            None | Some(super::relationship::ValueOperation::Summarized(_)) => {
                 Some((influences, aliases))
             }
             Some(_) => None,

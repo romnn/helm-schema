@@ -295,12 +295,8 @@ pub(super) enum ValueOperation {
         input_path: Option<ValuesPath>,
         layers: Vec<(HeapHandle, LayersHandle)>,
     },
-    LoopActionFree {
-        guard: Predicate,
-        unknown_writes: u64,
-        preserved_collections: Rc<BTreeMap<ValuesPath, Predicate>>,
-        yaml_escape_free: Option<Predicate>,
-    },
+    /// A summary of several values, and what holds of the strings it covers.
+    Summarized(Rc<super::string_contents::StringContents>),
 }
 
 impl ValueOperation {
@@ -338,12 +334,7 @@ impl ValueOperation {
                 layers: _,
             } => lost!(flat HeapJoin),
             Self::SequenceParts(_) => lost!(flat Concat),
-            Self::LoopActionFree {
-                guard: _,
-                unknown_writes: _,
-                preserved_collections: _,
-                yaml_escape_free: _,
-            } => lost!(flat LoopSummary),
+            Self::Summarized(_) => lost!(flat LoopSummary),
         }
     }
 }
@@ -729,8 +720,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         if !matches!(heap.borrowed_object(object), Some(super::ObjectVersion {
             multiplicity: super::Multiplicity::Singleton,
             data: super::ObjectData::Map { fields, remainder: super::Remainder::Input },
-            revision: _,
-        }) if fields.is_empty())
+            revision: _, strings: _ }) if fields.is_empty())
         {
             return None;
         }
@@ -1650,6 +1640,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 revision,
                 multiplicity,
                 data,
+                strings: _,
             }) = heap.borrowed_object(&id)
             else {
                 return false;
@@ -1954,7 +1945,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 }
                 | ValueOperation::Join { separator: _ }
                 | ValueOperation::DecodedMember(_)
-                | ValueOperation::LoopActionFree { .. }
+                | ValueOperation::Summarized(_)
                 | ValueOperation::Item(_)
         ) {
             return Relationships::lost(derivation.operation.lost());
@@ -2774,6 +2765,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 revision: _,
                 multiplicity: _,
                 data,
+                strings: _,
             } = object;
             let ObjectData::Map { fields, remainder } = data else {
                 return None;
@@ -2810,6 +2802,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 revision: _,
                 multiplicity: _,
                 data,
+                strings: _,
             } = object;
             let ObjectData::Map { fields, remainder } = data else {
                 return None;
@@ -3121,6 +3114,7 @@ fn pristine_input_backing_guard(object: &super::ObjectVersion) -> Option<Predica
         revision: _,
         multiplicity: _,
         data: ObjectData::Map { fields, remainder },
+        strings: _,
     } = object
     else {
         return None;
@@ -3168,12 +3162,7 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
                     input_path: _,
                     layers: _,
                 }
-                | ValueOperation::LoopActionFree {
-                    guard: _,
-                    unknown_writes: _,
-                    preserved_collections: _,
-                    yaml_escape_free: _,
-                }
+                | ValueOperation::Summarized(_)
                 | ValueOperation::Format(TextFormat::Value | TextFormat::String)
                 | ValueOperation::Numeric(_)
                 | ValueOperation::DecodedNumber
@@ -3728,12 +3717,7 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
             input_path: _,
             layers: _,
         }
-        | ValueOperation::LoopActionFree {
-            guard: _,
-            unknown_writes: _,
-            preserved_collections: _,
-            yaml_escape_free: _,
-        } => MemberPresence::unknown(),
+        | ValueOperation::Summarized(_) => MemberPresence::unknown(),
     }
 }
 /// A value's membership in a pattern, lifted to its inputs.
@@ -4037,12 +4021,7 @@ impl<'a> RelationshipQuery<'a, '_> {
                 input_path: _,
                 layers: _,
             }
-            | ValueOperation::LoopActionFree {
-                guard: _,
-                unknown_writes: _,
-                preserved_collections: _,
-                yaml_escape_free: _,
-            } => return LexicalPreimage::undecided(),
+            | ValueOperation::Summarized(_) => return LexicalPreimage::undecided(),
         };
         // A text transform's operand is a string: no other kind reaches its output.
         self.lexical_source(

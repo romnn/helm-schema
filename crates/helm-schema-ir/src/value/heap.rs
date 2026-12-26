@@ -149,6 +149,7 @@ impl Heap {
                         inputs: Rc::new(inputs),
                         reachable,
                     },
+                    strings: None,
                 },
             );
             return id;
@@ -160,6 +161,7 @@ impl Heap {
                 revision: self.arena.snapshot(),
                 multiplicity,
                 data,
+                strings: None,
             },
         );
         id
@@ -347,6 +349,20 @@ impl Heap {
         });
     }
 
+    /// Keeps with the object what holds of every string it now keeps.
+    pub(super) fn state_strings(
+        &mut self,
+        id: &ObjectId,
+        strings: super::string_contents::StringContents,
+    ) {
+        if let Some(object) = self.version.object(id) {
+            let mut storage = object.as_ref().clone();
+            storage.revision = self.arena.snapshot();
+            storage.strings = Some(Rc::new(strings));
+            self.install(id.clone(), storage);
+        }
+    }
+
     pub(super) fn write(&mut self, id: &ObjectId, key: &str, value: Field) -> bool {
         let Some(object) = self.version.object(id) else {
             return false;
@@ -482,6 +498,7 @@ impl Heap {
                     inputs: Rc::new(inputs),
                     reachable,
                 },
+                strings: None,
             },
         );
     }
@@ -525,7 +542,7 @@ impl Value {
                     if matches!(
                         origin.derivation.as_deref().map(|d| &d.operation),
                         Some(
-                            super::relationship::ValueOperation::LoopActionFree { .. }
+                            super::relationship::ValueOperation::Summarized(_)
                                 | super::relationship::ValueOperation::SequenceParts(_)
                                 | super::relationship::ValueOperation::MergedParts { .. }
                                 | super::relationship::ValueOperation::JoinedParts { .. }
@@ -585,6 +602,7 @@ impl HeapVersion {
                 revision: _,
                 multiplicity: _,
                 data: ObjectData::Map { fields, remainder },
+                strings: _,
             }) => fields
                 .get(key)
                 .cloned()
@@ -599,6 +617,7 @@ impl HeapVersion {
                         inputs: _,
                         reachable: _,
                     },
+                strings: _,
             })
             | None => Field::Unknown,
         }

@@ -1,0 +1,4 @@
+# Helm renders volume.yaml first, and the program in `class` repairs `account` for the file after it.
+account: 5
+volume:
+  class: '{{ $_ := set .Values "account" (dict "create" false) }}'

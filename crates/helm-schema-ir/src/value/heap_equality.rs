@@ -79,13 +79,16 @@ pub(super) fn objects(
         revision,
         multiplicity,
         data,
+        strings,
     } = yes;
     let ObjectVersion {
         revision: other_revision,
         multiplicity: other_multiplicity,
         data: other_data,
+        strings: other_strings,
     } = no;
-    if revision != other_revision || multiplicity != other_multiplicity {
+    if revision != other_revision || multiplicity != other_multiplicity || strings != other_strings
+    {
         return Some(false);
     }
     let mut pending = Vec::new();

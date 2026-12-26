@@ -195,6 +195,7 @@ impl HeapVersion {
                 data,
                 multiplicity: _,
                 revision: _,
+                strings: _,
             }) = self.borrowed_object(object)
             else {
                 return;
@@ -255,6 +256,35 @@ impl HeapVersion {
         self.input_writes_overlap(path, excluded, |_, _| true)
     }
 
+    /// The input maps at or under `path` that hold a write. `None` where a write of unknown
+    /// extent may have reached any.
+    pub(super) fn written_inputs_under(&self, path: &ValuesPath) -> Option<Vec<ObjectId>> {
+        if self.store.has_unknown_write() {
+            return None;
+        }
+        let none = BTreeSet::new();
+        let mut written = Vec::new();
+        self.input_paths.visit(|object, _| {
+            let Some(storage) = self.borrowed_object(object) else {
+                return;
+            };
+            let under = |original: &ValuesPath| {
+                matches!(
+                    classify_path_overlap(original, path),
+                    PathOverlap::Same { literal_prefix: _ }
+                        | PathOverlap::Descendant {
+                            literal_prefix: _,
+                            child: _,
+                        }
+                ) && original_path_writes_members(original, path, &none, &storage.data)
+            };
+            if self.input_paths.original_paths(object).iter().any(under) {
+                written.push(object.clone());
+            }
+        });
+        Some(written)
+    }
+
     /// Like [`Self::input_members_may_be_written`], except writes on `self_object` itself for
     /// the exact literal `path` are ignored when `self_object` is still a map (because the
     /// caller is already walking `self_object`'s own fields, layers, and copy children).
@@ -301,6 +331,7 @@ impl HeapVersion {
                 data,
                 multiplicity: _,
                 revision: _,
+                strings: _,
             }) = self.borrowed_object(object)
             else {
                 return;
@@ -369,6 +400,7 @@ impl HeapVersion {
                 data,
                 multiplicity: _,
                 revision: _,
+                strings: _,
             }) = self.borrowed_object(object)
             else {
                 return;
@@ -581,6 +613,7 @@ impl HeapVersion {
                     revision: _,
                     multiplicity: _,
                     data: ObjectData::Strings(slots),
+                    strings: _,
                 }) => slots
                     .get(*index)
                     .cloned()
@@ -593,6 +626,7 @@ impl HeapVersion {
                             inputs,
                             reachable: _,
                         },
+                    strings: _,
                 }) => super::Value {
                     node: Rc::new(super::ValueNode::Leaf(super::Leaf {
                         datum: super::Datum::Scalar {
@@ -617,6 +651,7 @@ impl HeapVersion {
                             remainder: _,
                         }
                         | ObjectData::Opaque { reachable: _ },
+                    strings: _,
                 })
                 | None => super::Value::unknown(),
             },

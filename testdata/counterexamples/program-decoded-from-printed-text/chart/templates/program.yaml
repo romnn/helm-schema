@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: program
+data:
+  text: |-
+    {{- $decoded := printf "a: \"%s\"" .Values.program | fromYaml }}
+    {{- tpl (toString $decoded.a) . | nindent 4 }}

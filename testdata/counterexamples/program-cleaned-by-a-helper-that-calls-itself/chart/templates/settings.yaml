@@ -1,0 +1,7 @@
+{{- $settings := include "clean" .Values.settings | fromYaml }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: settings
+data:
+  settings: {{ tpl (toYaml $settings) . | quote }}

@@ -3058,6 +3058,7 @@ fn json_string_slice(
         data: ObjectData::Strings(slots),
         revision: _,
         multiplicity: _,
+        strings: _,
     } = storage.as_ref()
     else {
         return None;
@@ -3087,6 +3088,7 @@ fn json_map(
             },
         revision: _,
         multiplicity: _,
+        strings: _,
     } = storage.as_ref()
     else {
         return None;

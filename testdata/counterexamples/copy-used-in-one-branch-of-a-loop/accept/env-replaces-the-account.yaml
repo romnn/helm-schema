@@ -1,0 +1,5 @@
+# Helm renders workers.yaml first, and the program in `env` repairs `account` for the file after it.
+account: 5
+worker:
+  env:
+    - '{{ $_ := set .Values "account" (dict "create" false) }}'

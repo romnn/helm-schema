@@ -1,0 +1,6 @@
+# `omit` leaves the program out of the copy, but the copy holds the map again below `holder`.
+# So the program runs, and the pod's user is 5.
+items: [1]
+omitted:
+  program: '{{ $_ := set .Values.omitted "user" 5 }}'
+  user: text

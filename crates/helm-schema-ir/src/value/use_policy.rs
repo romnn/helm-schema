@@ -324,12 +324,7 @@ impl<'a> Transfer<'a> {
                 return Err(lost!(flat HeapJoin));
             }
             ValueOperation::SequenceParts(_) => return Err(lost!(pullback Concat)),
-            ValueOperation::LoopActionFree {
-                guard: _,
-                yaml_escape_free: _,
-                unknown_writes: _,
-                preserved_collections: _,
-            } => return Err(lost!(flat LoopSummary)),
+            ValueOperation::Summarized(_) => return Err(lost!(flat LoopSummary)),
         }
         Ok(())
     }
@@ -714,12 +709,7 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
                 input_path: _,
                 layers: _,
             }
-            | ValueOperation::LoopActionFree {
-                guard: _,
-                yaml_escape_free: _,
-                unknown_writes: _,
-                preserved_collections: _,
-            } => false,
+            | ValueOperation::Summarized(_) => false,
         },
         Preimage::Text(text) => match text.term() {
             TextTerm::Indent {

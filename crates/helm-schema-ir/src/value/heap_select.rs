@@ -51,6 +51,50 @@ impl<'a> MemberJoin<'a> {
         }
     }
 
+    /// What holds of the strings of `object` in both arms, where at least one arm states it.
+    pub(super) fn strings(
+        &self,
+        object: &super::ObjectId,
+        yes: &super::ObjectVersion,
+        no: &super::ObjectVersion,
+    ) -> Option<Rc<super::string_contents::StringContents>> {
+        let memo = &self.arena.predicate_memo;
+        let read = |heap: Option<&Rc<super::HeapVersion>>,
+                    version: &super::ObjectVersion,
+                    stated: &super::string_contents::StringContents| {
+            let heap = heap?;
+            let mut heap = super::Heap {
+                version: Rc::clone(heap),
+                arena: heap.arena.upgrade()?,
+            };
+            // A copy comes into being at its first use: an arm that never used it still has the
+            // contents it copied.
+            if !heap.version.has_allocated_object(object) {
+                heap.install(object.clone(), version.clone());
+            }
+            let map = Value::leaf(super::Datum::Map {
+                view: super::MapType::Interface,
+                target: Some(object.clone()),
+            });
+            super::text_actions::string_contents(
+                &super::FrozenValue::at(heap.version, map),
+                &self.arena.input_objects.borrow(),
+                memo,
+                stated
+                    .read_only
+                    .as_ref()
+                    .map(|contents| Rc::clone(&contents.defaults)),
+            )
+        };
+        let joined = match (yes.strings.as_deref(), no.strings.as_deref()) {
+            (Some(yes), Some(no)) => yes.and(no, memo),
+            (Some(stated), None) => stated.and(&read(self.no_heap, no, stated)?, memo),
+            (None, Some(stated)) => stated.and(&read(self.yes_heap, yes, stated)?, memo),
+            (None, None) => None,
+        }?;
+        Some(Rc::new(joined))
+    }
+
     pub(super) fn member(&mut self, yes: &Field, no: &Field) -> Option<Field> {
         let result = bounded_field_with(self.arena, self.decision, yes, no, &mut self.scratch);
         self.scratch.guards.clear();

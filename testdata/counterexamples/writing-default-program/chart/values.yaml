@@ -1,0 +1,9 @@
+account:
+  create: true
+backup:
+  account:
+    create: true
+programs:
+  # Both write through an alias, never through `.Values.account` itself.
+  - '{{ $values := .Values }}{{ $_ := set $values "account" .Values.backup.account }}'
+  - '{{ $values := .Values }}{{ $_ := mustMergeOverwrite $values .Values.backup }}'

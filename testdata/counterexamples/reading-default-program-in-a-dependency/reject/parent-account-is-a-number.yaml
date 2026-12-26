@@ -1,0 +1,5 @@
+# The child's program writes only its own values.
+account: 12345
+child:
+  args:
+    - '{{ $_ := set .Values "account" (dict "create" true) }}'

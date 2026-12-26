@@ -509,61 +509,165 @@ fn quoted_falsy_inputs_certify_substring_absence_without_deciding_live_payloads(
     Ok(())
 }
 
-/// Law (`review-fix-1` #6): wrapped `tpl` default recovery must encode and re-parse with the Go
-/// template parser (ADR 0006): `toYaml` single-quotes `'{{ "a" }}'` cleanly (preserving read-only
-/// actions in Helm 4.2.3), while `quote` escapes `'{{ "a" }}'` into a parse abort, and `toYaml`
-/// doubles single quotes in `"{{ 'a' }}"` into a parse abort.
+/// A copy or an encoder keeps a default program that only reads harmless: Helm 4.2.3 renders
+/// `tpl (toYaml "{{ \"a\" }}")`, and refuses to parse `tpl (quote "{{ \"a\" }}")`. An edit can
+/// build another program from it.
 #[test]
-fn wrapped_default_tpl_uses_parser_for_yaml_and_quote_escaping() -> eyre::Result<()> {
-    let mut policy = crate::SymbolicPolicy::default();
-    policy
-        .chart_default_strings
-        .insert("single".to_owned(), "{{ 'a' }}".to_owned());
-    policy
-        .chart_default_strings
-        .insert("double".to_owned(), r#"{{ "a" }}"#.to_owned());
-    policy
-        .chart_default_strings
-        .insert("plain".to_owned(), "{{ .Values.a }}".to_owned());
-    let db = IrAnalysisDb::with_policy(&DefineIndex::new(), policy);
-    let has_exact_default =
-        |template: &str, key: &str, expected_default: &str| -> eyre::Result<bool> {
-            let execution = execute_document(template, Some("templates/cm.yaml"), &db);
-            let exit = execution.exits.first().ok_or_eyre("missing exit")?;
-            let Some(validity) = exit.state.fact_validity() else {
-                return Ok(false);
-            };
-            let target = Predicate::from(Guard::Eq {
-                path: ValuesPath::parse(key),
-                value: helm_schema_core::GuardValue::String(expected_default.to_owned()),
+fn a_reading_default_stays_harmless_through_copies_and_encoders_only() {
+    let default = r#"{{ "a" }}"#;
+    let db = IrAnalysisDb::with_policy(
+        &DefineIndex::new(),
+        crate::SymbolicPolicy {
+            chart_defaults: Some(std::sync::Arc::new(serde_json::json!({
+                "text": default,
+                "list": [default],
+            }))),
+            ..crate::SymbolicPolicy::default()
+        },
+    );
+    let texts = ValuePattern::AnyOf(vec![
+        ValuePattern::TemplateActionFree,
+        ValuePattern::StringEnum(vec![default.to_owned()]),
+    ]);
+    let items = ValuePattern::AnyOf(vec![
+        ValuePattern::TemplateActionFree,
+        ValuePattern::Array {
+            prefix: Vec::new(),
+            items: Some(Box::new(texts.clone())),
+        },
+    ]);
+    for (program, path, pattern, want) in [
+        ("(toYaml .Values.text)", "text", &texts, true),
+        ("(quote .Values.text)", "text", &texts, true),
+        ("(toYaml .Values.text | nindent 2)", "text", &texts, true),
+        (r#"(printf "x: %s" .Values.text)"#, "text", &texts, true),
+        ("(toYaml .Values.list)", "list", &items, true),
+        ("(toJson .Values.list)", "list", &items, true),
+        ("(toString .Values.list)", "list", &items, true),
+        (r#"(join " " .Values.list)"#, "list", &items, true),
+        ("(toYaml (deepCopy .Values.list))", "list", &items, true),
+        (
+            "(index (toYaml (dict \"k\" .Values.list) | fromYaml) \"k\" | toYaml)",
+            "list",
+            &items,
+            true,
+        ),
+        ("(trunc 6 .Values.text)", "text", &texts, false),
+        ("(lower .Values.text)", "text", &texts, false),
+        (r#"(replace "a" "b" .Values.text)"#, "text", &texts, false),
+        ("(b64dec .Values.text)", "text", &texts, false),
+    ] {
+        let execution = execute_document(
+            &format!("{{{{ tpl {program} . }}}}"),
+            Some("templates/cm.yaml"),
+            &db,
+        );
+        let harmless = Predicate::from(Guard::MatchesValue {
+            path: ValuesPath::parse(path),
+            pattern: pattern.clone().into(),
+        });
+        let memo = helm_schema_core::PredicateMemo::default();
+        let admitted = execution
+            .exits
+            .iter()
+            .filter_map(|exit| exit.state.fact_validity())
+            .any(|validity| {
+                validity.atoms().iter().any(|atom| {
+                    atom.ok()
+                        .is_some_and(|ok| memo.exactly_implies(&harmless, ok))
+                })
             });
-            let memo = helm_schema_core::PredicateMemo::default();
-            Ok(validity.atoms().iter().any(|atom| {
-                atom.ok()
-                    .is_some_and(|ok| memo.exactly_implies(&target, ok))
-            }))
-        };
-    sim_assert_eq!(
-        have: has_exact_default("{{ tpl (toYaml .Values.single) . }}", "single", "{{ 'a' }}")?,
-        want: false,
-        "toYaml doubles single quotes and aborts tpl in Helm 4.2.3"
+        sim_assert_eq!(have: admitted, want: want, "{program}");
+    }
+}
+
+/// Whether a call in `template` stays harmless wherever no string under `regions` holds an action.
+fn harmless_without_actions(template: &str, regions: &[&str]) -> bool {
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    let execution = execute_document(template, Some("templates/cm.yaml"), &db);
+    let clean = Predicate::all(
+        regions
+            .iter()
+            .map(|path| {
+                Predicate::from(Guard::MatchesValue {
+                    path: ValuesPath::parse(path),
+                    pattern: ValuePattern::TemplateActionFree.into(),
+                })
+            })
+            .collect(),
     );
-    sim_assert_eq!(
-        have: has_exact_default("{{ tpl (toYaml .Values.double) . }}", "double", r#"{{ "a" }}"#)?,
-        want: true,
-        "toYaml single-quotes double-quoted string literal cleanly in Helm 4.2.3"
-    );
-    sim_assert_eq!(
-        have: has_exact_default("{{ tpl (quote .Values.double) . }}", "double", r#"{{ "a" }}"#)?,
-        want: false,
-        "quote backslash-escapes double quotes and aborts tpl in Helm 4.2.3"
-    );
-    sim_assert_eq!(
-        have: has_exact_default("{{ tpl (quote .Values.plain) . }}", "plain", "{{ .Values.a }}")?,
-        want: true,
-        "quote preserves plain action cleanly in Helm 4.2.3"
-    );
-    Ok(())
+    let memo = helm_schema_core::PredicateMemo::default();
+    let atoms: Vec<_> = execution
+        .exits
+        .iter()
+        .filter_map(|exit| exit.state.fact_validity())
+        .collect();
+    let mut calls = atoms
+        .iter()
+        .flat_map(helm_schema_core::Validity::atoms)
+        .peekable();
+    calls.peek().is_some()
+        && calls.all(|atom| atom.ok().is_some_and(|ok| memo.exactly_implies(&clean, ok)))
+}
+
+/// A deep copy keeps the strings its source had, whichever branch first uses it. Helm 4.2.3
+/// prints the text of `labels` or `extra` in each of these templates, and prints `other` only
+/// where the template writes it into the map it prints.
+#[test]
+fn a_copy_used_in_one_branch_keeps_its_strings_after_the_join() {
+    const COPY: &str = "{{ $c := deepCopy .Values }}";
+    const USE: &str = "{{ $_ := mustMerge $c.labels $c.extra }}";
+    const PRINT: &str = "{{ tpl (toYaml $c.labels) . }}";
+    let read = ["labels", "extra"];
+    for (template, regions, want) in [
+        (
+            format!("{COPY}{{{{ if .Values.use }}}}{USE}{{{{ end }}}}{PRINT}"),
+            &read[..],
+            true,
+        ),
+        (
+            format!("{COPY}{{{{ if .Values.use }}}}{{{{ else }}}}{USE}{{{{ end }}}}{PRINT}"),
+            &read[..],
+            true,
+        ),
+        // A write to the source after the copy does not reach the copy.
+        (
+            format!(
+                r#"{COPY}{{{{ if .Values.use }}}}{USE}{{{{ else }}}}{{{{ $_ := set .Values.labels "k" .Values.other }}}}{{{{ end }}}}{PRINT}"#
+            ),
+            &read[..],
+            true,
+        ),
+        // It does reach the source, and a copy taken after it.
+        (
+            format!(
+                r#"{COPY}{{{{ if .Values.use }}}}{USE}{{{{ else }}}}{{{{ $_ := set .Values.labels "k" .Values.other }}}}{{{{ end }}}}{{{{ tpl (toYaml .Values.labels) . }}}}"#
+            ),
+            &read[..],
+            false,
+        ),
+        (
+            format!(
+                r#"{{{{ if .Values.use }}}}{{{{ else }}}}{{{{ $_ := set .Values.labels "k" .Values.other }}}}{{{{ end }}}}{COPY}{{{{ if .Values.use }}}}{USE}{{{{ end }}}}{PRINT}"#
+            ),
+            &read[..],
+            false,
+        ),
+        // The second pass of a loop starts from the join of the first.
+        (
+            format!(
+                "{COPY}{{{{ range .Values.sets }}}}{{{{ if $.Values.use }}}}{USE}{{{{ end }}}}{{{{ tpl (toYaml $c.labels) $ }}}}{{{{ end }}}}"
+            ),
+            &read[..],
+            true,
+        ),
+    ] {
+        sim_assert_eq!(
+            have: harmless_without_actions(&template, regions),
+            want: want,
+            "{template} with {regions:?}"
+        );
+    }
 }
 
 /// Law (`review-fix-1` #8): `FilePlacement::seal` must conjoin `file_survival_predicate` into

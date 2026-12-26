@@ -839,7 +839,7 @@ impl ConditionalGuard {
             }
             // Template execution safety enters the fold through Validity.
             Self::MatchesValue { path, pattern }
-                if matches!(pattern.as_ref(), ValuePattern::TemplateActionFree)
+                if pattern.is_action_free_except_literals()
                     && member.is_some_and(|member| member.item_parent().as_ref() == Some(path)) =>
             {
                 (path, 0)

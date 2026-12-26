@@ -720,6 +720,7 @@ fn allocation_counts_do_not_mistake_an_implicit_input_view_for_installed_storage
                 fields: Rc::default(),
                 remainder: Remainder::Input,
             },
+            strings: None,
         },
     );
     sim_assert_eq!(have: state.heap.version.object_count(), want: before + 1);
@@ -767,8 +768,7 @@ fn unknown_write_queries_do_not_reconstruct_discarded_storage() -> eyre::Result<
     sim_assert_eq!(have: object.as_ref(), want: &ObjectVersion {
         revision: state.heap.version.id,
         multiplicity: Multiplicity::Singleton,
-        data: ObjectData::Widened { inputs, reachable: crate::value::Reach::Top },
-    });
+        data: ObjectData::Widened { inputs, reachable: crate::value::Reach::Top }, strings: None });
     Ok(())
 }
 

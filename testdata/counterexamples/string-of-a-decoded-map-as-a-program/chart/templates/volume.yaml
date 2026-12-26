@@ -1,0 +1,11 @@
+{{- $merged := dict }}
+{{- range $key, $value := .Values.volume }}
+{{- $_ := set $merged $key $value }}
+{{- end }}
+{{- $volume := toYaml $merged | fromYaml }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: volume
+data:
+  class: {{ tpl $volume.class $ | quote }}

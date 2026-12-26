@@ -195,6 +195,7 @@ fn persistent_store_havoc_releases_unobserved_snapshot_roots() -> eyre::Result<(
                 )])),
                 remainder: Remainder::Closed,
             },
+            strings: None,
         }),
     );
     drop(state);
@@ -227,6 +228,7 @@ fn persistent_store_keeps_sparse_members_and_promotes_only_shared_summaries() ->
                         fields: Rc::default(),
                         remainder: Remainder::Closed,
                     },
+                    strings: None,
                 },
             );
         }
@@ -358,6 +360,7 @@ fn persistent_store_summary_writes_preserve_equal_shared_sequence_graphs() -> ey
                 )])),
                 remainder: Remainder::Closed,
             },
+            strings: None,
         },
     );
     assert!(
@@ -406,6 +409,7 @@ fn persistent_store_summary_field_retention_widens_only_its_object() -> eyre::Re
                 fields: Rc::default(),
                 remainder: Remainder::Closed,
             },
+            strings: None,
         },
     );
     let mut widened = false;
@@ -544,6 +548,7 @@ fn persistent_store_explicit_and_epoch_views_match_sparse_point_lookups() -> eyr
                     fields: Rc::default(),
                     remainder: Remainder::Closed,
                 },
+                strings: None,
             }),
         );
     }
@@ -561,6 +566,7 @@ fn persistent_store_explicit_and_epoch_views_match_sparse_point_lookups() -> eyr
                 revision: SnapshotId { ordinal: 200 },
                 multiplicity: Multiplicity::Summary,
                 data: ObjectData::Strings(vec![Value::string("override")]),
+                strings: None,
             }),
         );
     }
@@ -572,6 +578,7 @@ fn persistent_store_explicit_and_epoch_views_match_sparse_point_lookups() -> eyr
                 revision: SnapshotId { ordinal: 300 },
                 multiplicity: Multiplicity::Singleton,
                 data: ObjectData::Strings(Vec::new()),
+                strings: None,
             }),
         );
     }

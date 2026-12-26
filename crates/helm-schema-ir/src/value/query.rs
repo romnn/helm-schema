@@ -2214,7 +2214,29 @@ impl State {
         (field, unknown)
     }
 
+    /// A member the map at `id` does not enumerate, under what holds of the map's strings.
     fn unknown_child_in_storage(
+        &self,
+        id: Option<&super::ObjectId>,
+        data: Option<&ObjectData>,
+        path: Option<&ValuesPath>,
+        key: &str,
+    ) -> Value {
+        let member = self.undescribed_child(id, data, path, key);
+        let strings = id
+            .and_then(|id| self.heap.version.borrowed_object(id))
+            .and_then(|object| object.strings.as_ref());
+        match strings {
+            Some(strings)
+                if member.operation_preimage().is_none() && member.identity().is_none() =>
+            {
+                strings.describe(member, &self.heap)
+            }
+            Some(_) | None => member,
+        }
+    }
+
+    fn undescribed_child(
         &self,
         id: Option<&super::ObjectId>,
         data: Option<&ObjectData>,
@@ -2507,6 +2529,7 @@ impl State {
                         fields: Rc::default(),
                         remainder,
                     },
+                    strings: None,
                 };
                 self.heap.install(id.clone(), storage);
             }

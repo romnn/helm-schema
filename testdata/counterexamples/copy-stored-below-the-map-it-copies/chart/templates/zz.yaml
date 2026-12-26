@@ -1,0 +1,8 @@
+{{- $_ := set .Values.pod.labels "x" .Values.text }}
+{{- $_ := set .Values.pod.labels "x" (deepCopy .Values.pod) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: p
+data:
+  k: {{ tpl (toYaml .Values.pod) . | quote }}

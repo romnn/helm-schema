@@ -3,13 +3,14 @@ use std::rc::Rc;
 
 use super::eval::{Executor, normal};
 use super::namespace::{Namespace, TemplateLookup, TemplateResolution};
+use super::string_contents::{AssumedCall, StringContents};
 use super::{
-    AbortReason, CallKey, CallOutcome, Execution, Exit, Flow, FrozenValue, Invocation, Leaf,
-    LoopFrame, Origin, ScalarType, State, TextBuffer, Value, ValueNode,
+    AbortReason, CallKey, CallOutcome, Execution, Exit, Flow, FrozenValue, Invocation, LoopFrame,
+    Origin, ScalarType, State, TextBuffer, Value, ValueNode,
 };
 use crate::analysis_db::{ParsedProgram, ParsedTemplateSource};
 use crate::losses::lost;
-use helm_schema_core::{Guard, GuardValue, Predicate, Segment, ValuesPath};
+use helm_schema_core::{GuardValue, ValuesPath};
 
 pub(super) struct HelperBranch {
     pub(super) state: State,
@@ -252,473 +253,190 @@ impl Executor<'_> {
                 }
                 self.parsed_body(&program, state)
             }
-            HelperTarget::Program(_) | HelperTarget::Unknown => {
-                let influences = super::operations::inputs(arguments, &state);
-                state.mark_invocation_incomplete();
-                let read_only_inputs = match &target {
-                    HelperTarget::Program(program) => program.syntax().is_some_and(|syntax| {
-                        let targets = super::write_footprint::local_targets(
-                            program.source(),
-                            syntax,
-                            &state.namespace,
-                        );
-                        super::stage0_diagnostics::certificate(
-                            program.source(),
-                            &state.namespace,
-                            targets.as_ref(),
-                        );
-                        targets.is_some()
-                    }),
-                    HelperTarget::Abort(_) | HelperTarget::Unknown => false,
+            target @ (HelperTarget::Program(_) | HelperTarget::Unknown) => {
+                let branch = HelperBranch {
+                    state,
+                    target,
+                    tpl_source,
                 };
-                let program = matches!(target, HelperTarget::Unknown)
-                    .then_some(tpl_source.as_ref())
-                    .flatten();
-                let lost = match &target {
-                    HelperTarget::Unknown if program.is_some() => {
-                        lost!(OpaqueTpl, Opaque)
-                    }
-                    HelperTarget::Unknown => lost!(HelperTarget, Opaque),
-                    HelperTarget::Program(_) if recursive => {
-                        lost!(HelperRecursion, CallDepth)
-                    }
-                    HelperTarget::Program(_) | HelperTarget::Abort(_) => {
-                        lost!(HelperTarget)
-                    }
-                };
-                // An unknown `tpl` program keeps the heap untouched and records its reach in the
-                // validity chain of the scopes its context can write (ADR 0072 §2, §5). Where no
-                // satisfiable atom can be stated, fall back to widening the subchart's `.Values`
-                // or `argument`'s full reach.
-                let named = program
-                    .map(|program| self.default_program_reads(program, argument, &state, executed))
-                    .unwrap_or_default();
-                let write = program
-                    .map_or(super::state::OpaqueTplWrite::WidenArgument, |program| {
-                        state.write_opaque_tpl(program, argument, self.db)
-                    });
-                let states = if read_only_inputs {
-                    vec![state]
-                } else {
-                    match write {
-                        super::state::OpaqueTplWrite::Retained => vec![state],
-                        super::state::OpaqueTplWrite::WidenInstanceValues => {
-                            super::operations::widen_instance_values(
-                                argument, arguments, state, lost,
-                            )
-                        }
-                        super::state::OpaqueTplWrite::WidenArgument => {
-                            super::operations::opaque_call(argument, arguments, state, lost)
-                        }
-                    }
-                };
-                states
-                    .into_iter()
-                    .flat_map(|mut state| {
-                        state.reads = state.reads.union(&named);
-                        let value = unknown_helper_text(influences.clone(), lost);
-                        state.output.emit(state.heap.freeze(&value));
-                        normal(state, value)
-                    })
-                    .collect()
+                self.opaque_branch(function, branch, (argument, arguments), recursive, executed)
             }
         }
     }
-}
 
-fn safe_ranged_collection_pattern(
-    readonly_defaults: Vec<String>,
-) -> helm_schema_core::ValuePattern {
-    let safe_member = helm_schema_core::ValuePattern::AnyOf(vec![
-        helm_schema_core::ValuePattern::TemplateActionFree,
-        helm_schema_core::ValuePattern::StringEnum(readonly_defaults),
-    ]);
-    helm_schema_core::ValuePattern::AnyOf(vec![
-        helm_schema_core::ValuePattern::TemplateActionFree,
-        helm_schema_core::ValuePattern::Object {
-            keys: Box::new(helm_schema_core::ValuePattern::Any),
-            values: Box::new(safe_member.clone()),
-        },
-        helm_schema_core::ValuePattern::Array {
-            prefix: Vec::new(),
-            items: Some(Box::new(safe_member)),
-        },
-    ])
-}
-
-/// Extends `action_free` for a direct `range`/`tpl` loop over a composite sequence (`prepend`,
-/// `append`, `without`, `concat`, or a preserving loop summary) containing an unchanged input
-/// collection whose chart-authored default programs are proved read-only and `define`-free.
-pub(super) fn composite_ranged_default_readonly_tpl_ok(
-    program: &Value,
-    action_free: &Predicate,
-    state: &State,
-    db: &crate::analysis_db::IrAnalysisDb,
-) -> Option<Predicate> {
-    if *action_free == Predicate::False {
-        return None;
-    }
-    let mut budget = 32_usize;
-    let source = composite_ranged_tpl_source(program, &mut budget)?;
-    if source.identity().is_some() {
-        return None;
-    }
-    let mut disjuncts = Vec::new();
-    for collection in super::text_actions::template_action_free_paths(action_free)
-        .into_iter()
-        .take(16)
-    {
-        let member_programs = db.chart_default_member_programs(&collection);
-        if member_programs.is_empty() {
-            continue;
-        }
-        let mut readonly_defaults = std::collections::BTreeSet::new();
-        for default_source in member_programs {
-            let parsed = db.parsed_source(default_source, None, "gotpl");
-            if parsed_tpl_is_read_only(&parsed, &state.namespace) {
-                readonly_defaults.insert(default_source.to_owned());
+    /// A call whose body does not run here: one nested too deep, or one no source is known of.
+    fn opaque_branch(
+        &self,
+        function: &str,
+        branch: HelperBranch,
+        (argument, arguments): (&Value, &[Value]),
+        recursive: bool,
+        executed: &[Rc<ParsedProgram>],
+    ) -> Vec<Exit> {
+        let HelperBranch {
+            mut state,
+            target,
+            tpl_source,
+        } = branch;
+        let influences = super::operations::inputs(arguments, &state);
+        state.mark_invocation_incomplete();
+        let read_only_inputs = match &target {
+            HelperTarget::Program(program) => program.syntax().is_some_and(|syntax| {
+                let targets = super::write_footprint::local_targets(
+                    program.source(),
+                    syntax,
+                    &state.namespace,
+                );
+                super::stage0_diagnostics::certificate(
+                    program.source(),
+                    &state.namespace,
+                    targets.as_ref(),
+                );
+                targets.is_some()
+            }),
+            HelperTarget::Abort(_) | HelperTarget::Unknown => false,
+        };
+        let printed = match &target {
+            HelperTarget::Program(program)
+                if recursive && read_only_inputs && function == "include" =>
+            {
+                self.printed_by_recursion(program, argument, &state)
             }
-        }
-        if readonly_defaults.is_empty() {
-            continue;
-        }
-        let mut wildcard = collection.clone();
-        wildcard.push_each_member();
-        if state
-            .heap
-            .version
-            .member_input_may_be_written(&wildcard, super::heap_snapshot::MemberRead::Contents)
-            || source
-                .heap
-                .member_input_may_be_written(&wildcard, super::heap_snapshot::MemberRead::Contents)
-        {
-            continue;
-        }
-        let unchanged = {
-            let inputs = state.heap.arena.input_objects.borrow();
-            let mut query = super::relationship::RelationshipQuery::new(
-                &inputs,
-                &state.heap.arena.predicate_memo,
-                128,
-            );
-            query.original_unchanged(&collection, &state.heap.version)
-                && query.original_unchanged(&collection, &source.heap)
+            HelperTarget::Program(_) | HelperTarget::Abort(_) | HelperTarget::Unknown => None,
         };
-        if !unchanged {
-            continue;
-        }
-        let Some(rest_clean) =
-            super::text_actions::action_free_modulo_collection(&source.value, state, &collection)
-        else {
-            continue;
+        let program = matches!(target, HelperTarget::Unknown)
+            .then_some(tpl_source.as_ref())
+            .flatten();
+        let lost = match &target {
+            HelperTarget::Unknown if program.is_some() => {
+                lost!(OpaqueTpl, Opaque)
+            }
+            HelperTarget::Unknown => lost!(HelperTarget, Opaque),
+            HelperTarget::Program(_) if recursive => {
+                lost!(HelperRecursion, CallDepth)
+            }
+            HelperTarget::Program(_) | HelperTarget::Abort(_) => {
+                lost!(HelperTarget)
+            }
         };
-        let safe = Predicate::from(Guard::MatchesValue {
-            path: collection,
-            pattern: safe_ranged_collection_pattern(readonly_defaults.into_iter().collect()).into(),
+        // An unknown `tpl` program keeps the heap untouched and records its reach in the
+        // validity chain of the scopes its context can write (ADR 0072 §2, §5). Where no
+        // satisfiable atom can be stated, fall back to widening the subchart's `.Values`
+        // or `argument`'s full reach.
+        let named = program
+            .map(|program| self.default_program_reads(program, argument, &state, executed))
+            .unwrap_or_default();
+        let write = program.map_or(super::state::OpaqueTplWrite::WidenArgument, |program| {
+            state.write_opaque_tpl(program, argument, self.db)
         });
-        disjuncts.push(Predicate::all(vec![rest_clean, safe]));
-    }
-    if disjuncts.is_empty() {
-        return None;
-    }
-    let mut all = Vec::with_capacity(disjuncts.len() + 1);
-    all.push(action_free.clone());
-    all.extend(disjuncts);
-    Some(
-        state
-            .heap
-            .arena
-            .predicate_memo
-            .normalize(Predicate::Or(all)),
-    )
-}
-
-fn composite_ranged_tpl_source<'a>(
-    program: &'a Value,
-    budget: &mut usize,
-) -> Option<&'a super::FrozenValue> {
-    let next = budget.checked_sub(1)?;
-    *budget = next;
-    let ValueNode::Leaf(Leaf { datum, origin }) = program.node.as_ref() else {
-        return None;
-    };
-    if let Some(derivation) = &origin.derivation {
-        match &derivation.operation {
-            super::relationship::ValueOperation::Item(_) => {
-                return Some(&derivation.source);
-            }
-            super::relationship::ValueOperation::Format(
-                super::relationship::TextFormat::String | super::relationship::TextFormat::Value,
-            )
-            | super::relationship::ValueOperation::Copy => {
-                return composite_ranged_tpl_source(&derivation.source.value, budget);
-            }
-            _ => {}
-        }
-    }
-    if let super::Datum::Text(text) = datum {
-        return composite_ranged_tpl_text_source(text.term(), budget);
-    }
-    None
-}
-
-fn composite_ranged_tpl_text_source<'a>(
-    term: &'a super::text::TextTerm,
-    budget: &mut usize,
-) -> Option<&'a super::FrozenValue> {
-    let next = budget.checked_sub(1)?;
-    *budget = next;
-    match term {
-        super::text::TextTerm::Resolved { term, literal: _ } => {
-            composite_ranged_tpl_text_source(term, budget)
-        }
-        super::text::TextTerm::Capture {
-            graph,
-            strip_marker: false,
-        } => {
-            let mut inner = None;
-            for part in &graph.parts {
-                match part.content() {
-                    super::TextPart::Frozen(value) if inner.is_none() => inner = Some(&value.value),
-                    super::TextPart::Bytes(bytes) if bytes.is_empty() => {}
-                    _ => return None,
+        let states = if read_only_inputs {
+            vec![state]
+        } else {
+            match write {
+                super::state::OpaqueTplWrite::Retained => vec![state],
+                super::state::OpaqueTplWrite::WidenInstanceValues => {
+                    super::operations::widen_instance_values(argument, arguments, state, lost)
+                }
+                super::state::OpaqueTplWrite::WidenArgument => {
+                    super::operations::opaque_call(argument, arguments, state, lost)
                 }
             }
-            composite_ranged_tpl_source(inner?, budget)
+        };
+        states
+            .into_iter()
+            .flat_map(|mut state| {
+                state.reads = state.reads.union(&named);
+                let value = printed
+                    .as_ref()
+                    .and_then(|(encoder, strings)| {
+                        super::operations::encoded_strings(
+                            encoder,
+                            strings,
+                            influences.clone(),
+                            lost,
+                            &mut state,
+                        )
+                    })
+                    .unwrap_or_else(|| unknown_helper_text(influences.clone(), lost));
+                state.output.emit(state.heap.freeze(&value));
+                normal(state, value)
+            })
+            .collect()
+    }
+}
+
+impl Executor<'_> {
+    /// The encoder whose text is all a call of `program` with `argument` prints, and what holds
+    /// of the strings of the value it encodes; `program` calls itself and writes nothing outside.
+    fn printed_by_recursion(
+        &self,
+        program: &ParsedProgram,
+        argument: &Value,
+        state: &State,
+    ) -> Option<(&'static str, Rc<StringContents>)> {
+        if let Some(assumed) = state.assumed_call(program.id()) {
+            return assumed
+                .strings
+                .cover(argument, state)
+                .then(|| (assumed.encoder, Rc::clone(&assumed.strings)));
         }
-        _ => None,
-    }
-}
-
-/// Extends `action_free` for an unknown `tpl` call over a concrete input path (directly or
-/// through `toYaml` / `quote`) whose chart-authored default string is proved read-only and
-/// `define`-free.
-pub(super) fn scalar_default_readonly_tpl_ok(
-    program: &Value,
-    action_free: &Predicate,
-    state: &State,
-    db: &crate::analysis_db::IrAnalysisDb,
-) -> Option<Predicate> {
-    let mut budget = 32_usize;
-    let mut wrappers = Vec::new();
-    let path = scalar_tpl_input_within(program, &mut wrappers, &mut budget)?;
-    if path.segments().any(Segment::is_each_member) {
-        return None;
-    }
-    if state
-        .heap
-        .version
-        .member_input_may_be_written(&path, super::heap_snapshot::MemberRead::Contents)
-    {
-        return None;
-    }
-    let (default_source, parsed) = db.chart_default_tpl_source(&path)?;
-    if !parsed_tpl_is_read_only(&parsed, &state.namespace) {
-        return None;
-    }
-    if !wrappers.is_empty()
-        && !wrapped_default_source_is_read_only(default_source, &wrappers, &state.namespace, db)
-    {
-        return None;
-    }
-    let exact_default = Predicate::from(Guard::Eq {
-        path,
-        value: GuardValue::String(default_source.to_owned()),
-    });
-    if *action_free == Predicate::False {
-        return Some(exact_default);
-    }
-    Some(
-        state
-            .heap
-            .arena
-            .predicate_memo
-            .normalize(Predicate::Or(vec![action_free.clone(), exact_default])),
-    )
-}
-
-#[derive(Clone, Copy)]
-enum ScalarTplWrapper {
-    Yaml,
-    Quote,
-}
-
-fn parsed_tpl_is_read_only(
-    parsed: &ParsedTemplateSource,
-    namespace: &super::namespace::Namespace,
-) -> bool {
-    parsed.declarations.is_empty()
-        && parsed.error.is_none()
-        && parsed.inventory == crate::analysis_db::DefinitionInventory::Complete
-        && parsed
-            .root
-            .syntax()
-            .is_some_and(|syntax| !syntax.tree.root_node().has_error())
-        && super::write_footprint::program_is_read_only(&parsed.root, namespace)
-}
-
-fn encode_yaml_scalar_candidates(source: &str) -> Option<Vec<String>> {
-    if !source.is_ascii() {
-        return None;
-    }
-    let has_control = source
-        .bytes()
-        .any(|byte| byte.is_ascii_control() && byte != b'\n');
-    let mut candidates = Vec::new();
-    if has_control {
-        // Go `yaml.Marshal` switches to double-quoted escapes for control characters (`\t`, `\r`, ...).
-        candidates.push(super::text::go_quote(source)?);
-    } else if source.contains('\n') {
-        let mut block = String::from("|-\n");
-        for line in source.split('\n') {
-            block.push_str("  ");
-            block.push_str(line);
-            block.push('\n');
-        }
-        block.pop();
-        candidates.push(block);
-        if source.starts_with('\n')
-            || source.ends_with('\n')
-            || source
-                .split('\n')
-                .any(|line| line.ends_with(' ') || line.starts_with(' '))
-        {
-            candidates.push(super::text::go_quote(source)?);
-        }
-    } else {
-        // Go `sigs.k8s.io/yaml` (`gopkg.in/yaml.v2` / `v3`) encodes single-line template strings
-        // as single-quoted YAML scalars, doubling `'` -> `''` (so `{{ 'a' }}` becomes invalid Go
-        // template syntax `'{{ ''a'' }}'`).
-        candidates.push(format!("'{}'", source.replace('\'', "''")));
-    }
-    candidates.sort();
-    candidates.dedup();
-    Some(candidates)
-}
-
-fn wrapped_default_source_is_read_only(
-    default_source: &str,
-    wrappers: &[ScalarTplWrapper],
-    namespace: &super::namespace::Namespace,
-    db: &crate::analysis_db::IrAnalysisDb,
-) -> bool {
-    let mut texts = vec![default_source.to_owned()];
-    for &wrapper in wrappers {
-        let mut next = Vec::new();
-        for text in &texts {
-            match wrapper {
-                ScalarTplWrapper::Yaml => {
-                    let Some(encoded) = encode_yaml_scalar_candidates(text) else {
-                        return false;
-                    };
-                    next.extend(encoded);
-                }
-                ScalarTplWrapper::Quote => {
-                    let Some(encoded) = super::text::go_quote(text) else {
-                        return false;
-                    };
-                    next.push(encoded);
-                }
+        let mut encoder = "toYaml";
+        let mut strings = Rc::new(StringContents::of(argument, state)?);
+        // A round that fails names another encoder or drops one of the two facts beside the first.
+        for _ in 0..4 {
+            let (printed_by, kept) = self.print_under(encoder, program, &strings, state)?;
+            if printed_by == encoder && kept.states_as_much_as(&strings) {
+                return Some((encoder, strings));
             }
-            if next.len() > 8 {
-                return false;
+            encoder = printed_by;
+            strings = Rc::new(kept);
+        }
+        None
+    }
+
+    /// Runs the body with an argument of which only `strings` are known, under the
+    /// [`AssumedCall`] that its calls print what `encoder` makes of such a value. The encoder
+    /// whose text is all that every return prints, and which of `strings` hold of what it encodes.
+    fn print_under(
+        &self,
+        encoder: &'static str,
+        program: &ParsedProgram,
+        strings: &Rc<StringContents>,
+        state: &State,
+    ) -> Option<(&'static str, StringContents)> {
+        let mut state = state.clone();
+        let argument = super::operations::known_by_its_strings(
+            strings,
+            BTreeSet::new(),
+            lost!(HelperRecursion, CallDepth),
+            &state,
+        );
+        state.enter_call(&argument, None);
+        state.assume_call(AssumedCall {
+            program: program.id(),
+            strings: Rc::clone(strings),
+            encoder,
+        });
+        state.output = TextBuffer::default();
+        let mut printed_by = None;
+        let mut kept = strings.as_ref().clone();
+        for exit in &self.parsed_body(program, state) {
+            let Exit { state, flow } = exit;
+            match flow {
+                Flow::Abort(_) => {}
+                Flow::Normal(_) => {
+                    for (encoder, value) in super::text::sole_serializations(&state.output)? {
+                        if *printed_by.get_or_insert(encoder) != encoder {
+                            return None;
+                        }
+                        let found = StringContents::of_frozen(value, state)?;
+                        kept = kept.also_in(&found, &state.heap.arena.predicate_memo)?;
+                    }
+                }
+                Flow::Break(_) | Flow::Continue(_) => return None,
             }
         }
-        next.sort();
-        next.dedup();
-        texts = next;
-    }
-    texts.iter().all(|encoded| {
-        let reparsed = db.parsed_source(encoded, None, "gotpl");
-        parsed_tpl_is_read_only(&reparsed, namespace)
-    })
-}
-
-fn scalar_tpl_input_within(
-    program: &Value,
-    wrappers: &mut Vec<ScalarTplWrapper>,
-    budget: &mut usize,
-) -> Option<ValuesPath> {
-    let next = budget.checked_sub(1)?;
-    *budget = next;
-    let ValueNode::Leaf(Leaf { datum, origin }) = program.node.as_ref() else {
-        return None;
-    };
-    if origin.derivation.is_none()
-        && let Some(path) = &origin.identity
-    {
-        return Some(path.clone());
-    }
-    if let Some(derivation) = &origin.derivation
-        && matches!(
-            derivation.operation,
-            super::relationship::ValueOperation::Format(
-                super::relationship::TextFormat::String | super::relationship::TextFormat::Value
-            ) | super::relationship::ValueOperation::Copy
-        )
-    {
-        return scalar_tpl_input_within(&derivation.source.value, wrappers, budget);
-    }
-    if let super::Datum::Text(text) = datum {
-        return scalar_tpl_text_input(text.term(), wrappers, budget);
-    }
-    None
-}
-
-fn scalar_tpl_text_input(
-    term: &super::text::TextTerm,
-    wrappers: &mut Vec<ScalarTplWrapper>,
-    budget: &mut usize,
-) -> Option<ValuesPath> {
-    let next = budget.checked_sub(1)?;
-    *budget = next;
-    match term {
-        super::text::TextTerm::Resolved { term, literal: _ } => {
-            scalar_tpl_text_input(term, wrappers, budget)
-        }
-        super::text::TextTerm::Yaml { value, pretty: _ } => {
-            let path = scalar_tpl_input_within(&value.value, wrappers, budget)?;
-            wrappers.push(ScalarTplWrapper::Yaml);
-            Some(path)
-        }
-        super::text::TextTerm::Quote { value } => {
-            let path = scalar_tpl_input_within(&value.value, wrappers, budget)?;
-            wrappers.push(ScalarTplWrapper::Quote);
-            Some(path)
-        }
-        super::text::TextTerm::Capture {
-            graph,
-            strip_marker: _,
-        } => {
-            let mut inner = None;
-            for part in &graph.parts {
-                match part.content() {
-                    super::TextPart::Frozen(value) if inner.is_none() => inner = Some(&value.value),
-                    super::TextPart::Bytes(bytes) if bytes.is_empty() => {}
-                    _ => return None,
-                }
-            }
-            scalar_tpl_input_within(inner?, wrappers, budget)
-        }
-        super::text::TextTerm::Encoded {
-            value: _,
-            alphabet: _,
-        }
-        | super::text::TextTerm::Json {
-            value: _,
-            pretty: _,
-            escape_html: _,
-            literal: _,
-        }
-        | super::text::TextTerm::Tpl {
-            source: _,
-            result: _,
-        }
-        | super::text::TextTerm::Indent {
-            value: _,
-            width: _,
-            newline: _,
-        } => None,
+        Some((printed_by?, kept))
     }
 }
 

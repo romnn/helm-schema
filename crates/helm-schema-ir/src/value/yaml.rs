@@ -3345,12 +3345,7 @@ impl<'a> LexicalTransfers<'a> {
                 input_path: _,
                 layers: _,
             }
-            | super::relationship::ValueOperation::LoopActionFree {
-                guard: _,
-                unknown_writes: _,
-                preserved_collections: _,
-                yaml_escape_free: _,
-            } => States::new(),
+            | super::relationship::ValueOperation::Summarized(_) => States::new(),
         }
     }
 
@@ -3700,12 +3695,7 @@ impl<'a> LexicalTransfers<'a> {
                 input_path: _,
                 layers: _,
             }
-            | super::relationship::ValueOperation::LoopActionFree {
-                guard: _,
-                unknown_writes: _,
-                preserved_collections: _,
-                yaml_escape_free: _,
-            } => States::new(),
+            | super::relationship::ValueOperation::Summarized(_) => States::new(),
         }
     }
 
@@ -3724,6 +3714,7 @@ impl<'a> LexicalTransfers<'a> {
             revision: _,
             multiplicity,
             data,
+            strings: _,
         }) = storage.as_deref()
         else {
             return States::new();

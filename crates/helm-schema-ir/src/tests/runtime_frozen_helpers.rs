@@ -104,6 +104,7 @@ impl FrozenValue {
                     data: ObjectData::Strings(slots),
                     revision: _,
                     multiplicity: _,
+                    strings: _,
                 } = storage.as_ref()
                 else {
                     return None;

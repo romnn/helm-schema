@@ -1,0 +1,10 @@
+{{- range $name, $route := .Values.routes }}
+{{- if $route.enabled }}
+{{- $version := include "version" $ }}
+{{- $class := "" }}
+{{- $class = $.Values.class }}
+{{- $chosen := dict }}
+{{- $chosen = dict "class" $class }}
+{{- $annotations := merge $chosen (default $route.annotations dict) }}
+{{- end }}
+{{- end }}

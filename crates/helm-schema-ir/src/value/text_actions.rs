@@ -5,8 +5,10 @@ use std::rc::Rc;
 
 use helm_schema_core::{Guard, Predicate, PredicateMemo, ValuePattern};
 
+use super::read_only_defaults::ReadOnlyDefaults;
 use super::relationship::{TextFormat, TextTransform, ValueOperation};
 use super::scalar_value::{ScalarContent, TruthCondition};
+use super::string_contents::{ReadOnlyContents, StringContents};
 use super::text::TextTerm;
 use super::text_prefix::Prefix;
 use super::{Coverage, Datum, FrozenValue, Leaf, State, TextBuffer, TextPart, Value, ValueNode};
@@ -16,6 +18,7 @@ const MAX_MEMO_DEPTH: usize = 64;
 
 #[derive(Clone)]
 struct TextShape {
+    /// The text holds an action opener outside the defaults its [`Query`] admits.
     opener: TruthCondition,
     brace: TruthCondition,
     starts: TruthCondition,
@@ -44,6 +47,14 @@ impl TextShape {
             ends: TruthCondition::Unknown,
             empty: TruthCondition::Unknown,
             prefix: None,
+        }
+    }
+
+    /// Text of which only the opener condition is known.
+    fn opening(opener: TruthCondition) -> Self {
+        Self {
+            opener,
+            ..Self::unknown()
         }
     }
 }
@@ -120,107 +131,57 @@ pub(super) fn string_emptiness(value: &Value, state: &State) -> TruthCondition {
     query.string(&frozen, 0).empty
 }
 
-/// A sufficient input predicate proving that no string serialized from `value` in `state` can
-/// contain a Go template opener `{{`, or `None` when none can be proved within budget.
-pub(super) fn action_free_contents(value: &Value, state: &State) -> Option<Predicate> {
-    let inputs = state.heap.arena.input_objects.borrow();
-    let mut query = Query::new(&inputs, &state.heap.arena.predicate_memo, 2048, false);
-    let frozen = FrozenValue::at(Rc::clone(&state.heap.version), value.clone());
-    let clean = state.heap.arena.predicate_memo.normalize(
-        query
-            .json_with_mode(&frozen, 0, &mut BTreeSet::new(), true)
-            .when_false_with_memo(&state.heap.arena.predicate_memo),
-    );
-    (clean != Predicate::False && clean.node_work(512).is_some()).then_some(clean)
-}
-
-/// A sufficient input predicate proving that no string serialized from `value` in `state` can
-/// contain a YAML escape or tag trigger (`\` or `!`), or `None` when none can be proved within
-/// budget.
-pub(super) fn yaml_escape_free_contents(value: &Value, state: &State) -> Option<Predicate> {
-    let inputs = state.heap.arena.input_objects.borrow();
-    let mut query = Query::new(&inputs, &state.heap.arena.predicate_memo, 2048, false);
-    let frozen = FrozenValue::at(Rc::clone(&state.heap.version), value.clone());
-    let clean = state.heap.arena.predicate_memo.normalize(
-        query
-            .yaml_escape_contents_with_mode(&frozen, 0, &mut BTreeSet::new(), true)
-            .when_false_with_memo(&state.heap.arena.predicate_memo),
-    );
-    (clean != Predicate::False && clean.node_work(512).is_some()).then_some(clean)
-}
-
-/// Concrete (wildcard-free) paths guarded by `ValuePattern::TemplateActionFree` inside `predicate`.
-pub(super) fn template_action_free_paths(
-    predicate: &Predicate,
-) -> BTreeSet<helm_schema_core::ValuesPath> {
-    fn collect(predicate: &Predicate, paths: &mut BTreeSet<helm_schema_core::ValuesPath>) {
-        match predicate.kind() {
-            helm_schema_core::PredicateKind::Guard(Guard::MatchesValue { path, pattern })
-                if **pattern == ValuePattern::TemplateActionFree
-                    && !path
-                        .segments()
-                        .any(helm_schema_core::Segment::is_each_member) =>
-            {
-                paths.insert(path.clone());
-            }
-            helm_schema_core::PredicateKind::Not(inner) => collect(inner, paths),
-            helm_schema_core::PredicateKind::And(items)
-            | helm_schema_core::PredicateKind::Or(items) => {
-                for item in items {
-                    collect(item, paths);
-                }
-            }
-            helm_schema_core::PredicateKind::Approximate {
-                marker: _,
-                paths: _,
-                role: _,
-                sound_subset,
-            } => {
-                if let Some(subset) = sound_subset {
-                    collect(subset, paths);
-                }
-            }
-            helm_schema_core::PredicateKind::True
-            | helm_schema_core::PredicateKind::False
-            | helm_schema_core::PredicateKind::Guard(_) => {}
-        }
-    }
-    let mut paths = BTreeSet::new();
-    collect(predicate, &mut paths);
-    paths
-}
-
-pub(super) fn paths_overlap(
-    left: &helm_schema_core::ValuesPath,
-    right: &helm_schema_core::ValuesPath,
-) -> bool {
-    left == right || left.is_descendant_of(right) || right.is_descendant_of(left)
-}
-
-/// A sufficient input predicate proving that every element of `value` in `state` is either an
-/// unmodified element of `collection` or template-action-free, without assuming `collection`
-/// itself is template-action-free.
-pub(super) fn action_free_modulo_collection(
-    value: &Value,
-    state: &State,
-    collection: &helm_schema_core::ValuesPath,
-) -> Option<Predicate> {
-    let inputs = state.heap.arena.input_objects.borrow();
-    let mut query = Query::new(&inputs, &state.heap.arena.predicate_memo, 2048, false);
-    let mut seen = ahash::AHashMap::new();
-    let target = ModuloTarget {
-        heap: &state.heap.version,
-        collection,
+/// The conditions on the chart's inputs that tell what the strings `value` serializes hold.
+pub(super) fn string_contents(
+    value: &FrozenValue,
+    inputs: &std::collections::BTreeMap<helm_schema_core::ValuesPath, super::InputBacking>,
+    memo: &PredicateMemo,
+    defaults: Option<Rc<ReadOnlyDefaults>>,
+) -> Option<StringContents> {
+    let stated = |contents: TruthCondition| {
+        let clean = memo.normalize(contents.when_false_with_memo(memo));
+        (clean != Predicate::False && clean.node_work(512).is_some()).then_some(clean)
     };
-    let clean = query.modulo_collection(value, target, 0, &mut seen)?;
-    let normalized = state.heap.arena.predicate_memo.normalize(clean);
-    (normalized != Predicate::False
-        && normalized.node_work(512).is_some()
-        && !normalized
-            .value_paths()
-            .iter()
-            .any(|path| paths_overlap(path, collection)))
-    .then_some(normalized)
+    let yaml_escape = ContentsMode::YamlEscape {
+        strict_flow_stable: false,
+        bytes_as_text: true,
+    };
+    let contents = |mode, defaults| {
+        let mut query = Query::new(inputs, memo, 2048, false).admitting(defaults);
+        stated(query.contents_with_mode(value, mode, 0, &mut BTreeSet::new()))
+    };
+    Some(StringContents {
+        action_free: contents(ContentsMode::ACTION, None)?,
+        read_only: defaults.and_then(|defaults| {
+            let condition = contents(ContentsMode::ACTION, Some(Rc::clone(&defaults)))?;
+            Some(ReadOnlyContents {
+                defaults,
+                condition,
+            })
+        }),
+        yaml_escape_free: contents(yaml_escape, None),
+        unbounded_writes: value.heap.unbounded_writes,
+        read_at: value.heap.id,
+    })
+}
+
+/// The maps a summary may be or hold; a string, such as a range key, references none.
+fn summary_references(datum: &Datum) -> Option<super::Reach> {
+    match datum {
+        Datum::Unknown(super::UnknownValue { types: _, aliases }) => Some(aliases.clone()),
+        Datum::Scalar {
+            go_type: _,
+            content: _,
+        } => Some(super::Reach::empty()),
+        Datum::Map { view: _, target: _ }
+        | Datum::Text(_)
+        | Datum::Sequence(_)
+        | Datum::Strings(_)
+        | Datum::Slot {
+            backing: _,
+            index: _,
+        } => None,
+    }
 }
 
 fn condition_test(condition: &TruthCondition, state: &State) -> Rc<super::FrozenTest> {
@@ -248,6 +209,22 @@ pub(super) fn action_free(
     let mut query = Query::new(inputs, memo, (*remaining).min(16_384), false);
     let initial = query.remaining;
     let condition = query.string(value, 0).opener;
+    *remaining = remaining.saturating_sub(initial - query.remaining);
+    condition.when_false_with_memo(memo)
+}
+
+/// A sufficient input predicate proving that `program`, run by `tpl`, only reads: every string
+/// it was copied from holds no action, or is a chart default in `read_only`.
+pub(super) fn read_only_program(
+    program: &FrozenValue,
+    read_only: Option<Rc<ReadOnlyDefaults>>,
+    inputs: &std::collections::BTreeMap<helm_schema_core::ValuesPath, super::InputBacking>,
+    memo: &helm_schema_core::PredicateMemo,
+    remaining: &mut usize,
+) -> Predicate {
+    let mut query = Query::new(inputs, memo, (*remaining).min(16_384), false).admitting(read_only);
+    let initial = query.remaining;
+    let condition = query.string(program, 0).opener;
     *remaining = remaining.saturating_sub(initial - query.remaining);
     condition.when_false_with_memo(memo)
 }
@@ -336,17 +313,6 @@ type StringShapeMemo = ahash::AHashMap<
     (Rc<ValueNode>, Rc<super::HeapVersion>, TextShape),
 >;
 
-type ModuloMemo = ahash::AHashMap<
-    (*const ValueNode, *const super::HeapVersion),
-    (Rc<ValueNode>, Rc<super::HeapVersion>, Option<Predicate>),
->;
-
-#[derive(Clone, Copy)]
-struct ModuloTarget<'a> {
-    heap: &'a Rc<super::HeapVersion>,
-    collection: &'a helm_schema_core::ValuesPath,
-}
-
 type YamlEscapeMemo = ahash::AHashMap<
     (*const ValueNode, *const super::HeapVersion),
     (Rc<ValueNode>, Rc<super::HeapVersion>, TruthCondition),
@@ -409,6 +375,7 @@ impl ScalarTextCheck {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum ContentsMode {
+    /// Strings and keys that hold a template action outside the defaults the query admits.
     Action {
         bytes_as_text: bool,
     },
@@ -418,6 +385,13 @@ enum ContentsMode {
     },
     Marker,
     Contained,
+}
+
+impl ContentsMode {
+    /// Actions in every string, byte slices that print as text included.
+    const ACTION: Self = Self::Action {
+        bytes_as_text: true,
+    };
 }
 
 type ContentObjectMemo = ahash::AHashMap<
@@ -482,9 +456,30 @@ type ContentValueMemo = ahash::AHashMap<
     CoveredContentEntry,
 >;
 
+/// The content walks in progress.
+#[derive(Default)]
+struct Walks {
+    /// The heap each one reads as the live one, outermost first.
+    live_heaps: Vec<Rc<super::HeapVersion>>,
+    /// How many of them leave out keys of a map, as `omit` or a copy that overwrites them does.
+    partial: usize,
+}
+
+impl Walks {
+    /// Whether every map a walk is reading is read as `heap` holds it, with all its keys: only
+    /// then does meeting it again add nothing.
+    fn read_whole_maps_of(&self, heap: &Rc<super::HeapVersion>) -> bool {
+        self.partial == 0 && self.live_heaps.iter().all(|live| Rc::ptr_eq(live, heap))
+    }
+}
+
 struct Query<'a> {
     inputs: &'a std::collections::BTreeMap<helm_schema_core::ValuesPath, super::InputBacking>,
     memo: &'a helm_schema_core::PredicateMemo,
+    /// The defaults that count as holding no action, wherever a value keeps them whole.
+    admitted: Option<Rc<ReadOnlyDefaults>>,
+    /// The same query, admitting no default.
+    strict: Option<Box<Query<'a>>>,
     remaining: usize,
     prefix_only: bool,
     /// Per-object content-walk memo keyed by `(read heap, live heap, mode, object)` with owned
@@ -520,6 +515,7 @@ struct Query<'a> {
     /// Cycle hits encountered during `json_query` walks; gates `remember_value` when `active` is
     /// non-empty.
     cycle_hits: usize,
+    walks: Walks,
 }
 
 impl<'a> Query<'a> {
@@ -532,6 +528,8 @@ impl<'a> Query<'a> {
         Self {
             inputs,
             memo,
+            admitted: None,
+            strict: None,
             remaining,
             prefix_only,
             content_objects: ahash::AHashMap::new(),
@@ -548,8 +546,35 @@ impl<'a> Query<'a> {
             content_values: ahash::AHashMap::new(),
             scalar_buffers: ahash::AHashMap::new(),
             cycle_hits: 0,
+            walks: Walks::default(),
         }
     }
+
+    fn admitting(mut self, admitted: Option<Rc<ReadOnlyDefaults>>) -> Self {
+        self.admitted = admitted;
+        self
+    }
+
+    /// Asks `question` admitting no default: an edit, or a decoder reading pieces of a text, can
+    /// cut or respell an action.
+    fn strictly<T>(&mut self, question: impl FnOnce(&mut Self) -> T) -> T {
+        if self.admitted.is_none() {
+            return question(self);
+        }
+        let mut strict = self
+            .strict
+            .take()
+            .unwrap_or_else(|| Box::new(Self::new(self.inputs, self.memo, 0, self.prefix_only)));
+        strict.remaining = self.remaining;
+        std::mem::swap(&mut strict.walks, &mut self.walks);
+        let answer = question(&mut strict);
+        std::mem::swap(&mut strict.walks, &mut self.walks);
+        self.remaining = strict.remaining;
+        self.cycle_hits += std::mem::take(&mut strict.cycle_hits);
+        self.strict = Some(strict);
+        answer
+    }
+
     fn literal(&self, text: &str) -> TextShape {
         let mut shape = TextShape::literal(text);
         if self.prefix_only {
@@ -765,12 +790,9 @@ impl<'a> Query<'a> {
             empty: right_empty,
             prefix: right_prefix,
         } = right;
+        let joined = self.all([left_ends.clone(), right_starts.clone()]);
         TextShape {
-            opener: self.any([
-                left_opener,
-                right_opener,
-                self.all([left_ends.clone(), right_starts.clone()]),
-            ]),
+            opener: self.any([left_opener, right_opener, joined]),
             brace: self.any([left_brace, right_brace]),
             starts: self.any([left_starts, self.all([left_empty.clone(), right_starts])]),
             ends: self.any([right_ends, self.all([right_empty.clone(), left_ends])]),
@@ -792,18 +814,8 @@ impl<'a> Query<'a> {
             if !self.charge(depth) {
                 return TextShape::unknown();
             }
-            let shape = if let Some(contents) = self.selected_member_contents(
-                frozen,
-                ContentsMode::Action {
-                    bytes_as_text: true,
-                },
-                depth,
-                &mut BTreeSet::new(),
-            ) {
-                TextShape {
-                    opener: contents,
-                    ..TextShape::unknown()
-                }
+            let shape = if let Some(shape) = self.selected_member_shape(frozen, depth) {
+                shape
             } else {
                 self.string_node(frozen, depth)
             };
@@ -822,20 +834,26 @@ impl<'a> Query<'a> {
         if !self.charge(depth) {
             return TextShape::unknown();
         }
-        if let Some(contents) = self.selected_member_contents(
-            frozen,
-            ContentsMode::Action {
-                bytes_as_text: true,
-            },
-            depth,
-            &mut BTreeSet::new(),
-        ) {
-            return TextShape {
-                opener: contents,
-                ..TextShape::unknown()
-            };
+        if let Some(shape) = self.selected_member_shape(frozen, depth) {
+            return shape;
         }
         self.string_node(frozen, depth)
+    }
+
+    /// The shape of the strings `toJson` or `toYaml` writes for `value`.
+    fn serialized_shape(
+        &mut self,
+        value: &FrozenValue,
+        bytes_as_text: bool,
+        depth: usize,
+    ) -> TextShape {
+        let mode = ContentsMode::Action { bytes_as_text };
+        TextShape::opening(self.contents_with_mode(value, mode, depth, &mut BTreeSet::new()))
+    }
+
+    fn selected_member_shape(&mut self, value: &FrozenValue, depth: usize) -> Option<TextShape> {
+        self.selected_member_contents(value, ContentsMode::ACTION, depth, &mut BTreeSet::new())
+            .map(TextShape::opening)
     }
 
     fn string_node(&mut self, frozen: &FrozenValue, depth: usize) -> TextShape {
@@ -863,7 +881,7 @@ impl<'a> Query<'a> {
                 refine_with_leaf_domain(value, shape)
             };
         }
-        if let Some(shape) = self.loop_action_free_shape(datum, origin, heap, depth) {
+        if let Some(shape) = self.summarized_shape(datum, origin, heap, depth) {
             return shape;
         }
         if self.prefix_only && !matches!(datum, Datum::Text(_)) {
@@ -881,10 +899,7 @@ impl<'a> Query<'a> {
                     quantifier: helm_schema_core::CollectionQuantifier::Any,
                     pattern: ACTION_OPENER_PATTERN.to_owned(),
                 });
-                TextShape {
-                    opener: self.only_false(&TruthCondition::Exact(any_opener)),
-                    ..TextShape::unknown()
-                }
+                TextShape::opening(self.only_false(&TruthCondition::Exact(any_opener)))
             }
             Datum::Scalar {
                 go_type: _,
@@ -930,24 +945,17 @@ impl<'a> Query<'a> {
             frozen
                 .value
                 .identity()
-                .map_or_else(TextShape::unknown, input_shape)
+                .map_or_else(TextShape::unknown, |path| self.input_shape(path))
         } else {
             TextShape::unknown()
         };
         if !self.prefix_only
-            && let Some(contents) = self.selected_member_contents(
-                frozen,
-                ContentsMode::Action {
-                    bytes_as_text: true,
-                },
-                depth,
-                &mut BTreeSet::new(),
-            )
+            && let Some(member) = self
+                .selected_member_shape(frozen, depth)
+                .or_else(|| self.member_shape(frozen, depth))
         {
-            let clean = contents.when_false_with_memo(self.memo);
-            if clean != Predicate::False {
-                shape.opener = add_false_subset(shape.opener, clean, self.memo);
-            }
+            let clean = member.opener.when_false_with_memo(self.memo);
+            shape.opener = add_false_subset(shape.opener, clean, self.memo);
         }
         shape
     }
@@ -961,16 +969,22 @@ impl<'a> Query<'a> {
     ) -> Option<TextShape> {
         match &derivation.operation {
             ValueOperation::Text(transform) => {
-                let source = self.string_input(&derivation.source, depth + 1);
-                let mut result = self.transform(source, transform);
-                if !self.prefix_only
-                    && let TextTransform::Truncate(length) = *transform
-                    && length.unsigned_abs() >= 2
-                {
-                    result.opener =
-                        self.truncated_opener(&derivation.source, length, result.opener, depth + 1);
-                }
-                return Some(result);
+                return Some(self.strictly(|query| {
+                    let source = query.string_input(&derivation.source, depth + 1);
+                    let mut result = query.transform(source, transform);
+                    if !query.prefix_only
+                        && let TextTransform::Truncate(length) = *transform
+                        && length.unsigned_abs() >= 2
+                    {
+                        result.opener = query.truncated_opener(
+                            &derivation.source,
+                            length,
+                            result.opener,
+                            depth + 1,
+                        );
+                    }
+                    result
+                }));
             }
             ValueOperation::Trim => {
                 let mut source = self.string_input(&derivation.source, depth + 1);
@@ -999,12 +1013,9 @@ impl<'a> Query<'a> {
                 if self.prefix_only || separator.contains('{') || separator.is_empty() {
                     return Some(TextShape::unknown());
                 }
-                let contents =
-                    self.json_with_mode(&derivation.source, depth + 1, &mut BTreeSet::new(), true);
-                return Some(TextShape {
-                    opener: self.only_false(&contents),
-                    ..TextShape::unknown()
-                });
+                let mut shape = self.serialized_shape(&derivation.source, true, depth + 1);
+                shape.opener = self.only_false(&shape.opener);
+                return Some(shape);
             }
             ValueOperation::DecodedMember(decoder) => {
                 return Some(self.decoded_member_string(
@@ -1041,12 +1052,7 @@ impl<'a> Query<'a> {
                 input_path: _,
                 layers: _,
             }
-            | ValueOperation::LoopActionFree {
-                guard: _,
-                yaml_escape_free: _,
-                unknown_writes: _,
-                preserved_collections: _,
-            } => {}
+            | ValueOperation::Summarized(_) => {}
         }
         None
     }
@@ -1071,19 +1077,13 @@ impl<'a> Query<'a> {
         if self.prefix_only {
             return TextShape::unknown();
         }
-        let opener = self.decoded_member(
-            ContentsMode::Action {
-                bytes_as_text: true,
-            },
+        TextShape::opening(self.decoded_member(
+            ContentsMode::ACTION,
             (decoder, source),
             (datum, live_heap),
             depth + 1,
             &mut BTreeSet::new(),
-        );
-        TextShape {
-            opener,
-            ..TextShape::unknown()
-        }
+        ))
     }
 
     fn empty_key_member_shape(&mut self, source: &FrozenValue) -> TextShape {
@@ -1215,7 +1215,8 @@ impl<'a> Query<'a> {
                 })
             )
         {
-            shape.opener = self.json_with_mode(source, depth, &mut BTreeSet::new(), true);
+            let contents = self.serialized_shape(source, true, depth);
+            shape.opener = contents.opener;
         }
         match source.go_type() {
             super::kinds::GoType::Slice if !is_known_non_byte_slice(&source.value) => {}
@@ -1266,9 +1267,86 @@ impl<'a> Query<'a> {
             if !self.charge(depth) {
                 return TextShape::unknown();
             }
-            return input_shape(path);
+            return self.input_shape(path);
         }
         self.string(frozen, depth)
+    }
+
+    /// The shape of the string at the input `path`.
+    fn input_shape(&self, path: &helm_schema_core::ValuesPath) -> TextShape {
+        let mut shape = input_shape(path);
+        if let Some((region, pattern)) = self.read_only_region(path) {
+            let clean = Predicate::Or(vec![
+                shape.opener.when_false_with_memo(self.memo),
+                Predicate::from(Guard::MatchesValue {
+                    path: region,
+                    pattern,
+                }),
+            ]);
+            shape.opener =
+                TruthCondition::from_subsets_with_memo(Predicate::False, clean, false, self.memo);
+        }
+        shape
+    }
+
+    /// The collection-free region around `path` and the values there that only read, when a
+    /// default of the region is a program.
+    fn read_only_region(
+        &self,
+        path: &helm_schema_core::ValuesPath,
+    ) -> Option<(helm_schema_core::ValuesPath, std::sync::Arc<ValuePattern>)> {
+        let region = super::heap::literal_prefix(path);
+        if region.segments().next().is_none() && region != *path {
+            return None;
+        }
+        let pattern = self.admitted.as_ref()?.region(&region)?;
+        Some((region, pattern))
+    }
+
+    /// Whether the input at `path` holds an action `mode` asks for. Exact where no default is
+    /// admitted: an action outside the admitted defaults may still only read.
+    fn input_condition(
+        &self,
+        path: &helm_schema_core::ValuesPath,
+        mode: ContentsMode,
+    ) -> TruthCondition {
+        let clean = self.clean_input(path, mode);
+        if self.admitted.is_none() && matches!(mode, ContentsMode::Action { bytes_as_text: _ }) {
+            TruthCondition::Exact(clean.negated())
+        } else {
+            TruthCondition::from_subsets_with_memo(Predicate::False, clean, false, self.memo)
+        }
+    }
+
+    /// The input values at `path` whose strings and keys all pass `mode`.
+    fn clean_input(&self, path: &helm_schema_core::ValuesPath, mode: ContentsMode) -> Predicate {
+        let matching = |path: &helm_schema_core::ValuesPath, pattern| {
+            [
+                Predicate::from(Guard::Absent { path: path.clone() }),
+                Predicate::from(Guard::MatchesValue {
+                    path: path.clone(),
+                    pattern,
+                }),
+            ]
+        };
+        let pattern = match mode {
+            ContentsMode::Action { bytes_as_text: _ } => {
+                if let Some((region, pattern)) = self.read_only_region(path) {
+                    let mut arms = Vec::from(matching(&region, pattern));
+                    if region != *path {
+                        arms.extend(matching(path, ValuePattern::TemplateActionFree.into()));
+                    }
+                    return Predicate::Or(arms);
+                }
+                ValuePattern::TemplateActionFree
+            }
+            ContentsMode::YamlEscape {
+                strict_flow_stable: _,
+                bytes_as_text: _,
+            } => ValuePattern::YamlFlowStable,
+            ContentsMode::Marker | ContentsMode::Contained => ValuePattern::Contained,
+        };
+        Predicate::Or(Vec::from(matching(path, pattern.into())))
     }
 
     fn only_false(&self, condition: &TruthCondition) -> TruthCondition {
@@ -1476,7 +1554,7 @@ impl<'a> Query<'a> {
                 || shape.starts.predicate().is_none()
                 || shape.ends.predicate().is_none())
         {
-            let source_shape = self.string(source, depth + 1);
+            let source_shape = self.strictly(|query| query.string(source, depth + 1));
             if shape.empty.predicate().is_none() {
                 // An empty program renders empty text in every context.
                 let source_empty = source_shape.empty.when_true();
@@ -1524,7 +1602,8 @@ impl<'a> Query<'a> {
         if self.original_input(value) {
             // Go's scalar/collection formatting inserts separators between nested strings.
             // Quoting preserves braces; a nil interface is the only operand quote omits.
-            shape.opener = self.json(value, depth + 1, &mut BTreeSet::new());
+            let contents = self.serialized_shape(value, false, depth + 1);
+            shape.opener = contents.opener;
         }
         shape
     }
@@ -1536,17 +1615,53 @@ impl<'a> Query<'a> {
         depth: usize,
         active: &mut BTreeSet<super::ObjectId>,
     ) -> TruthCondition {
-        super::json_query::value(
-            &frozen.value,
-            &super::json_query::HeapRef::Shared(&frozen.heap),
-            depth,
-            active,
-            &mut ContentsFact {
-                query: self,
-                live_heap: &frozen.heap,
-                mode,
-            },
-        )
+        self.walking(&frozen.heap, mode, |fact| {
+            super::json_query::value(
+                &frozen.value,
+                &super::json_query::HeapRef::Shared(&frozen.heap),
+                depth,
+                active,
+                fact,
+            )
+        })
+    }
+
+    /// What `mode` asks about the strings the map `object` holds in `heap`.
+    fn object_contents(
+        &mut self,
+        object: &super::ObjectId,
+        heap: &Rc<super::HeapVersion>,
+        mode: ContentsMode,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> TruthCondition {
+        self.walking(heap, mode, |fact| {
+            super::json_query::object(
+                object,
+                &super::json_query::HeapRef::Shared(heap),
+                depth,
+                active,
+                &BTreeSet::new(),
+                fact,
+            )
+        })
+    }
+
+    /// Runs `walk` with `heap` as the live one, among the walks in progress.
+    fn walking(
+        &mut self,
+        heap: &Rc<super::HeapVersion>,
+        mode: ContentsMode,
+        walk: impl FnOnce(&mut ContentsFact<'_, 'a, '_>) -> TruthCondition,
+    ) -> TruthCondition {
+        self.walks.live_heaps.push(Rc::clone(heap));
+        let contents = walk(&mut ContentsFact {
+            query: self,
+            live_heap: heap,
+            mode,
+        });
+        self.walks.live_heaps.pop();
+        contents
     }
 
     fn selected_member_contents(
@@ -1578,23 +1693,9 @@ impl<'a> Query<'a> {
                                 super::heap_snapshot::MemberRead::Contents,
                             )
                         {
-                            let pattern = match mode {
-                                ContentsMode::Action { .. } => ValuePattern::TemplateActionFree,
-                                ContentsMode::YamlEscape { .. } => ValuePattern::YamlFlowStable,
-                                ContentsMode::Marker | ContentsMode::Contained => {
-                                    ValuePattern::Contained
-                                }
-                            };
-                            let clean = Predicate::Or(vec![
-                                Predicate::from(Guard::Absent { path: path.clone() }),
-                                Predicate::from(Guard::MatchesValue {
-                                    path: path.clone(),
-                                    pattern: pattern.into(),
-                                }),
-                            ]);
                             return Some(TruthCondition::from_subsets_with_memo(
                                 Predicate::False,
-                                clean,
+                                self.clean_input(path, mode),
                                 false,
                                 self.memo,
                             ));
@@ -1798,7 +1899,8 @@ impl<'a> Query<'a> {
                 .member_input_may_be_written(&member, super::heap_snapshot::MemberRead::Contents)
     }
 
-    fn loop_action_free_shape(
+    /// The shape of a summary, from what is known of every string it stands for.
+    fn summarized_shape(
         &mut self,
         datum: &Datum,
         origin: &super::Origin,
@@ -1809,354 +1911,189 @@ impl<'a> Query<'a> {
             return None;
         }
         let derivation = origin.derivation.as_ref()?;
-        let ValueOperation::LoopActionFree {
-            guard,
-            yaml_escape_free: _,
-            unknown_writes,
-            preserved_collections: _,
-        } = &derivation.operation
+        let ValueOperation::Summarized(strings) = &derivation.operation else {
+            return None;
+        };
+        let reachable = summary_references(datum)?;
+        let mode = ContentsMode::ACTION;
+        self.summarized_contents(strings, &reachable, heap, mode, depth, &mut BTreeSet::new())
+            .map(TextShape::opening)
+    }
+
+    /// The shape of a string read out of a map, from what is known of every string of that map.
+    fn member_shape(&mut self, frozen: &FrozenValue, depth: usize) -> Option<TextShape> {
+        let derivation = frozen.value.operation_preimage()?;
+        let (ValueOperation::Member(_), ValueNode::Leaf(Leaf { datum, origin: _ })) =
+            (&derivation.operation, frozen.value.node.as_ref())
         else {
             return None;
         };
-        if heap.unknown_writes != *unknown_writes {
-            return None;
-        }
-        let clean = self.loop_contents_free_guard(
-            guard,
-            datum,
-            heap,
-            ContentsMode::Action {
-                bytes_as_text: true,
-            },
-            depth,
-            &mut BTreeSet::new(),
-        )?;
-        Some(TextShape {
-            opener: TruthCondition::from_subsets_with_memo(
-                Predicate::False,
-                clean,
-                false,
-                self.memo,
-            ),
-            ..TextShape::unknown()
-        })
+        let read = (&derivation.source, &summary_references(datum)?);
+        let mode = ContentsMode::ACTION;
+        self.member_container_contents(read, &frozen.heap, mode, depth, &mut BTreeSet::new())
+            .map(TextShape::opening)
     }
 
-    fn loop_contents_free_guard(
+    /// Whether a string of a summary may hold what `mode` asks about: its own strings, and those
+    /// of the maps its members may be.
+    fn summarized_contents(
+        &mut self,
+        strings: &StringContents,
+        reachable: &super::Reach,
+        heap: &Rc<super::HeapVersion>,
+        mode: ContentsMode,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> Option<TruthCondition> {
+        let super::string_contents::StringContents {
+            action_free,
+            read_only,
+            yaml_escape_free,
+            unbounded_writes,
+            read_at,
+        } = strings;
+        if heap.unbounded_writes != *unbounded_writes {
+            return None;
+        }
+        let guard = match mode {
+            ContentsMode::Action { bytes_as_text: _ } => match (read_only, &self.admitted) {
+                (Some(contents), Some(admitted)) if Rc::ptr_eq(&contents.defaults, admitted) => {
+                    &contents.condition
+                }
+                _ => action_free,
+            },
+            ContentsMode::YamlEscape {
+                strict_flow_stable: _,
+                bytes_as_text: _,
+            } => yaml_escape_free.as_ref()?,
+            ContentsMode::Marker | ContentsMode::Contained => return None,
+        };
+        let clean =
+            self.summarized_guard(guard, (reachable, *read_at), heap, mode, depth, active)?;
+        Some(TruthCondition::from_subsets_with_memo(
+            Predicate::False,
+            clean,
+            false,
+            self.memo,
+        ))
+    }
+
+    fn summarized_guard(
         &mut self,
         guard: &Predicate,
-        datum: &Datum,
+        referenced: (&super::Reach, super::SnapshotId),
         heap: &Rc<super::HeapVersion>,
         mode: ContentsMode,
         depth: usize,
         active: &mut BTreeSet<super::ObjectId>,
     ) -> Option<Predicate> {
-        let Datum::Unknown(super::UnknownValue { types: _, aliases }) = datum else {
+        let (super::Reach::Bounded(reach), read_at) = referenced else {
             return None;
         };
-        let super::Reach::Bounded(reach) = aliases else {
-            return None;
-        };
-        if reach.objects.len() > 8 {
-            return None;
-        }
-        let paths = guard.value_paths();
-        for path in reach.inputs.iter().chain(paths.iter()) {
-            if !self.original_path_or_member_unchanged(path, heap) {
-                return None;
-            }
-        }
+        let changed = self.changed_since(reach, read_at, heap, guard.value_paths())?;
         let mut guards = vec![guard.clone()];
-        for object in &reach.objects {
-            if active.contains(object) {
-                self.cycle_hits += 1;
-                continue;
-            }
-            let storage = heap.object(object)?;
-            let live = match &storage.data {
-                super::ObjectData::Map {
-                    fields: _,
-                    remainder: _,
-                } => Value::leaf(Datum::Map {
-                    view: super::MapType::Interface,
-                    target: Some(object.clone()),
-                }),
-                super::ObjectData::Strings(slots) => Value::sequence(slots.clone()),
-                super::ObjectData::Widened {
-                    inputs: _,
-                    reachable: _,
-                }
-                | super::ObjectData::Opaque { reachable: _ } => {
-                    return None;
-                }
-            };
-            let frozen = FrozenValue::at(Rc::clone(heap), live);
-            let clean = self
-                .contents_with_mode(&frozen, mode, depth + 1, active)
-                .when_false_with_memo(self.memo);
-            if clean == Predicate::False {
-                return None;
-            }
-            guards.push(clean);
+        for object in &changed {
+            guards.push(self.map_guard(object, heap, mode, depth, active)?);
         }
         let combined = self.memo.normalize(Predicate::all(guards));
         (combined != Predicate::False && combined.node_work(512).is_some()).then_some(combined)
     }
 
-    fn modulo_collection(
+    /// What rules out in the current strings of `object` what `mode` asks about; nothing where a
+    /// walk in progress already reads it.
+    fn map_guard(
         &mut self,
-        value: &Value,
-        target: ModuloTarget<'_>,
+        object: &super::ObjectId,
+        heap: &Rc<super::HeapVersion>,
+        mode: ContentsMode,
         depth: usize,
-        seen: &mut ModuloMemo,
+        active: &mut BTreeSet<super::ObjectId>,
     ) -> Option<Predicate> {
-        let key = (Rc::as_ptr(&value.node), Rc::as_ptr(target.heap));
-        if let Some((_, _, cached)) = seen.get(&key) {
-            return cached.clone();
-        }
-        let result = self.modulo_collection_uncached(value, target, depth, seen);
-        if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
-            seen.insert(
-                key,
-                (
-                    Rc::clone(&value.node),
-                    Rc::clone(target.heap),
-                    result.clone(),
-                ),
-            );
-        }
-        result
-    }
-
-    fn modulo_collection_select(
-        &mut self,
-        decision: &super::FrozenTest,
-        yes: &Value,
-        no: &Value,
-        target: ModuloTarget<'_>,
-        depth: usize,
-        seen: &mut ModuloMemo,
-    ) -> Option<Predicate> {
-        let yes_clean = self
-            .modulo_collection(yes, target, depth + 1, seen)
-            .unwrap_or(Predicate::False);
-        let no_clean = self
-            .modulo_collection(no, target, depth + 1, seen)
-            .unwrap_or(Predicate::False);
-        if yes_clean == Predicate::False && no_clean == Predicate::False {
-            return None;
-        }
-        let mut disjuncts = Vec::new();
-        if yes_clean != Predicate::False && no_clean != Predicate::False {
-            disjuncts.push(Predicate::all(vec![yes_clean.clone(), no_clean.clone()]));
-        }
-        if let Some([when_true, when_false]) = decision.certified_guards() {
-            if yes_clean != Predicate::False
-                && *when_true != Predicate::False
-                && !when_true
-                    .value_paths()
-                    .iter()
-                    .any(|path| paths_overlap(path, target.collection))
-            {
-                disjuncts.push(Predicate::all(vec![when_true.clone(), yes_clean]));
+        if active.contains(object) {
+            self.cycle_hits += 1;
+            if self.walks.read_whole_maps_of(heap) {
+                return Some(Predicate::True);
             }
-            if no_clean != Predicate::False
-                && *when_false != Predicate::False
-                && !when_false
-                    .value_paths()
-                    .iter()
-                    .any(|path| paths_overlap(path, target.collection))
-            {
-                disjuncts.push(Predicate::all(vec![when_false.clone(), no_clean]));
+            // No walk in progress reads this version of the map, or not all its keys.
+            let walks = std::mem::take(&mut self.walks);
+            let guard = self.map_guard(object, heap, mode, depth + 1, &mut BTreeSet::new());
+            self.walks = walks;
+            return guard;
+        }
+        let live = match &heap.object(object)?.data {
+            super::ObjectData::Map {
+                fields: _,
+                remainder: _,
             }
-        }
-        if disjuncts.is_empty() {
-            return None;
-        }
-        let normalized = self.memo.normalize(Predicate::Or(disjuncts));
-        (normalized != Predicate::False && normalized.node_work(512).is_some())
-            .then_some(normalized)
-    }
-
-    fn modulo_collection_slice(
-        &mut self,
-        items: &[Value],
-        target: ModuloTarget<'_>,
-        depth: usize,
-        seen: &mut ModuloMemo,
-    ) -> Option<Predicate> {
-        let mut parts = Vec::with_capacity(items.len());
-        for item in items {
-            parts.push(self.modulo_collection(item, target, depth + 1, seen)?);
-        }
-        let combined = self.memo.normalize(Predicate::all(parts));
-        (combined != Predicate::False && combined.node_work(512).is_some()).then_some(combined)
-    }
-
-    fn modulo_collection_clean_json(
-        &mut self,
-        value: &Value,
-        target: ModuloTarget<'_>,
-        depth: usize,
-    ) -> Option<Predicate> {
-        let frozen = FrozenValue::at(Rc::clone(target.heap), value.clone());
+            | super::ObjectData::Widened {
+                inputs: _,
+                reachable: _,
+            } => Value::leaf(Datum::Map {
+                view: super::MapType::Interface,
+                target: Some(object.clone()),
+            }),
+            super::ObjectData::Strings(slots) => Value::sequence(slots.clone()),
+            super::ObjectData::Opaque { reachable: _ } => return None,
+        };
+        let frozen = FrozenValue::at(Rc::clone(heap), live);
         let clean = self
-            .json_with_mode(&frozen, depth + 1, &mut BTreeSet::new(), true)
+            .contents_with_mode(&frozen, mode, depth + 1, active)
             .when_false_with_memo(self.memo);
-        let normalized = self.memo.normalize(clean);
-        (normalized != Predicate::False
-            && normalized.node_work(512).is_some()
-            && !normalized
-                .value_paths()
-                .iter()
-                .any(|path| paths_overlap(path, target.collection)))
-        .then_some(normalized)
+        (clean != Predicate::False).then_some(clean)
     }
 
-    fn modulo_collection_derivation(
+    /// The maps under `reach` and under the input regions `inputs` that `heap` holds in another
+    /// version than the heap `read_at`, whose strings a summary read there does not cover.
+    /// `None` past the bound, or after a write of unknown extent.
+    fn changed_since(
         &mut self,
-        derivation: &super::relationship::Derivation,
-        datum: &Datum,
-        target: ModuloTarget<'_>,
-        depth: usize,
-        seen: &mut ModuloMemo,
-    ) -> std::ops::ControlFlow<Option<Predicate>> {
-        let ModuloTarget { heap, collection } = target;
-        match &derivation.operation {
-            ValueOperation::SequenceParts(_) => std::ops::ControlFlow::Break(
-                self.modulo_collection(&derivation.source.value, target, depth + 1, seen),
-            ),
-            ValueOperation::Copy => {
-                let mut copy_budget = 64_usize;
-                let value = Value::leaf(datum.clone());
-                if !copy_value_unchanged(&value, &derivation.source.heap, heap, &mut copy_budget) {
-                    return std::ops::ControlFlow::Continue(());
+        reach: &super::ReachSet,
+        read_at: super::SnapshotId,
+        heap: &Rc<super::HeapVersion>,
+        inputs: BTreeSet<helm_schema_core::ValuesPath>,
+    ) -> Option<BTreeSet<super::ObjectId>> {
+        let mut regions = Vec::from_iter(inputs);
+        regions.extend(reach.inputs.iter().cloned());
+        let mut changed = BTreeSet::new();
+        let mut seen = BTreeSet::new();
+        let mut seen_regions = BTreeSet::new();
+        let mut pending = Vec::from_iter(reach.objects.iter().cloned());
+        loop {
+            while let Some(object) = pending.pop() {
+                if !seen.insert(object.clone()) {
+                    continue;
                 }
-                std::ops::ControlFlow::Break(self.modulo_collection(
-                    &derivation.source.value,
-                    ModuloTarget {
-                        heap: &derivation.source.heap,
-                        collection,
-                    },
-                    depth + 1,
-                    seen,
-                ))
-            }
-            ValueOperation::LoopActionFree {
-                guard: _,
-                yaml_escape_free: _,
-                unknown_writes,
-                preserved_collections,
-            } if heap.unknown_writes == *unknown_writes
-                && let Some(rest) = preserved_collections.get(collection) =>
-            {
-                let combined = self
-                    .loop_contents_free_guard(
-                        rest,
-                        datum,
-                        heap,
-                        ContentsMode::Action {
-                            bytes_as_text: true,
-                        },
-                        depth,
-                        &mut BTreeSet::new(),
-                    )
-                    .filter(|predicate| {
-                        !predicate
-                            .value_paths()
-                            .iter()
-                            .any(|path| paths_overlap(path, collection))
-                    });
-                std::ops::ControlFlow::Break(combined)
-            }
-            _ => std::ops::ControlFlow::Continue(()),
-        }
-    }
-
-    fn modulo_collection_uncached(
-        &mut self,
-        value: &Value,
-        target: ModuloTarget<'_>,
-        depth: usize,
-        seen: &mut ModuloMemo,
-    ) -> Option<Predicate> {
-        if !self.charge(depth) {
-            return None;
-        }
-        let ModuloTarget { heap, collection } = target;
-        match value.node.as_ref() {
-            ValueNode::Select { decision, yes, no } => {
-                self.modulo_collection_select(decision, yes, no, target, depth, seen)
-            }
-            ValueNode::Leaf(Leaf { datum, origin }) => {
-                if origin.derivation.is_none()
-                    && let Some(path) = &origin.identity
-                {
-                    if path == collection {
-                        let mut wildcard = collection.clone();
-                        wildcard.push_each_member();
-                        let unchanged = self.original_path_unchanged(collection, heap)
-                            && !heap.member_input_may_be_written(
-                                &wildcard,
-                                super::heap_snapshot::MemberRead::Contents,
-                            );
-                        return unchanged.then_some(Predicate::True);
-                    }
-                    if paths_overlap(path, collection) {
-                        return None;
-                    }
-                    return self.modulo_collection_clean_json(value, target, depth);
-                }
-                if let Datum::Sequence(sequence) = datum {
-                    let Some(storage) = &sequence.storage else {
-                        return Some(Predicate::True);
-                    };
-                    return match storage.as_ref() {
-                        super::SequenceStorage::Bytes {
-                            content: _,
-                            values: _,
-                        } => sequence
-                            .byte_slice()
-                            .is_some_and(|bytes| !bytes.windows(2).any(|window| window == b"{{"))
-                            .then_some(Predicate::True),
-                        super::SequenceStorage::Interfaces { values: items } => {
-                            let end = sequence
-                                .start
-                                .saturating_add(sequence.length)
-                                .min(items.len());
-                            let slice = items.get(sequence.start..end).unwrap_or_default();
-                            self.modulo_collection_slice(slice, target, depth, seen)
-                        }
-                    };
-                }
-                if let Datum::Strings(slice) = datum {
-                    if slice.length == 0 {
-                        return Some(Predicate::True);
-                    }
-                    let storage = heap.object(&slice.backing)?;
-                    if let super::ObjectData::Strings(items) = &storage.data {
-                        let end = slice.start.saturating_add(slice.length).min(items.len());
-                        let sub = items.get(slice.start..end).unwrap_or_default();
-                        return self.modulo_collection_slice(sub, target, depth, seen);
-                    }
-                }
-                if let Some(derivation) = &origin.derivation
-                    && let std::ops::ControlFlow::Break(result) =
-                        self.modulo_collection_derivation(derivation, datum, target, depth, seen)
-                {
-                    return result;
-                }
-                let frozen = FrozenValue::at(Rc::clone(heap), value.clone());
-                let mut input_budget = super::work::WorkBudget::new(4096);
-                let inputs = frozen.collect_inputs_with_budget(true, &mut input_budget);
-                if input_budget.is_exhausted()
-                    || inputs.iter().any(|path| paths_overlap(path, collection))
-                {
+                if seen.len() > 256 || self.remaining == 0 {
                     return None;
                 }
-                self.modulo_collection_clean_json(value, target, depth)
+                self.remaining -= 1;
+                let storage = heap.object(&object)?;
+                let covered = storage.revision.ordinal <= read_at.ordinal;
+                match super::heap::data_reach(&storage.data) {
+                    super::Reach::Bounded(inner) if covered => {
+                        pending.extend(inner.objects.iter().cloned());
+                        regions.extend(inner.inputs.iter().cloned());
+                        let arena = heap.arena.upgrade()?;
+                        let children = arena.copy_children.borrow();
+                        pending.extend(
+                            super::layers::copy_child_entries(&children, &object)
+                                .filter(|(_, child)| heap.has_allocated_object(child))
+                                .map(|(_, child)| child.clone()),
+                        );
+                    }
+                    super::Reach::Bounded(_) | super::Reach::Top => {
+                        changed.insert(object);
+                    }
+                }
+            }
+            let Some(region) = regions.pop() else {
+                break;
+            };
+            if seen_regions.insert(region.clone()) {
+                pending.extend(heap.written_inputs_under(&region)?);
             }
         }
+        (changed.len() <= 8).then_some(changed)
     }
 
     fn original_input(&mut self, frozen: &FrozenValue) -> bool {
@@ -2170,7 +2107,7 @@ impl<'a> Query<'a> {
         if self.prefix_only {
             return TextShape::unknown();
         }
-        let mut opener = self.json(value, depth + 1, &mut BTreeSet::new());
+        let mut shape = self.serialized_shape(value, false, depth + 1);
         let inputs = self.inputs;
         let mut encoding =
             super::relationship::RelationshipQuery::new(inputs, self.memo, self.remaining);
@@ -2178,11 +2115,11 @@ impl<'a> Query<'a> {
         self.remaining = self.remaining.saturating_sub(encoding.work());
         // The pretty encoder writes invalid UTF-8 as binary, which can hide an opener.
         if !encodable || pretty {
-            opener = self.only_false(&opener);
+            shape.opener = self.only_false(&shape.opener);
         }
         // `toYaml` returns an empty text only where its encoding fails, which a contained value's
         // never does; every other value, nil and empty collections included, has a spelling.
-        let empty = if pretty {
+        shape.empty = if pretty {
             TruthCondition::Unknown
         } else {
             let contained = self.contents_with_mode(
@@ -2193,11 +2130,7 @@ impl<'a> Query<'a> {
             );
             self.only_false(&contained)
         };
-        TextShape {
-            opener,
-            empty,
-            ..TextShape::unknown()
-        }
+        shape
     }
 
     fn json_text(&mut self, value: &FrozenValue, depth: usize) -> TextShape {
@@ -2205,7 +2138,8 @@ impl<'a> Query<'a> {
             return TextShape::unknown();
         }
         let mut shape = TextShape::literal("json");
-        shape.opener = self.json(value, depth + 1, &mut BTreeSet::new());
+        let contents = self.serialized_shape(value, false, depth + 1);
+        shape.opener = contents.opener;
         let inputs = self.inputs;
         let mut encoding =
             super::relationship::RelationshipQuery::new(inputs, self.memo, self.remaining);
@@ -2363,13 +2297,17 @@ impl<'a> Query<'a> {
                 self.all([body_ends.clone(), any_starts.clone()])
             }
         };
-        let mut openers: Vec<TruthCondition> = body_shapes
-            .iter()
-            .chain(break_shapes.iter())
-            .map(|s| s.opener.clone())
-            .collect();
-        openers.push(boundary);
-        let may_open = self.any(openers);
+        let any_part = |part: fn(&TextShape) -> &TruthCondition| {
+            self.any(
+                body_shapes
+                    .iter()
+                    .chain(&break_shapes)
+                    .map(part)
+                    .chain([&boundary])
+                    .cloned(),
+            )
+        };
+        let may_open = any_part(|shape| &shape.opener);
         let may_brace = self.any(
             body_shapes
                 .iter()
@@ -2515,7 +2453,7 @@ impl<'a> Query<'a> {
                 pretty: _,
                 escape_html: _,
                 literal: _,
-            } => self.json(value, depth + 1, &mut BTreeSet::new()),
+            } => self.json_with_mode(value, depth + 1, &mut BTreeSet::new(), false),
             TextTerm::Tpl { source, result } => {
                 let result_unsafe = self.json_decode_unsafe(result, depth + 1, strict_string);
                 let source_unsafe = self.json_decode_unsafe(source, depth + 1, true);
@@ -2530,7 +2468,7 @@ impl<'a> Query<'a> {
                 graph,
                 strip_marker: false,
             } => {
-                let opener = self.buffer(graph, depth + 1, false).opener;
+                let opener = self.strictly(|query| query.buffer(graph, depth + 1, false).opener);
                 let escape = self.yaml_escape_buffer(graph, depth + 1);
                 self.only_false(&self.any([opener, escape]))
             }
@@ -2690,7 +2628,7 @@ impl<'a> Query<'a> {
             }
             TextTerm::Tpl { source, result } => {
                 let from_result = self.payload_contained(mode, result, depth + 1);
-                let source_opener = self.string(source, depth + 1).opener;
+                let source_opener = self.strictly(|query| query.string(source, depth + 1).opener);
                 let source_clean = match mode {
                     PayloadContainment::Serialized { .. } => {
                         let source_payload = self.payload_contained(
@@ -2940,7 +2878,7 @@ impl<'a> Query<'a> {
                 if check == ScalarTextCheck::Contained && strict_string == Some(true) =>
             {
                 self.member_container_contents(
-                    &derivation.source,
+                    (&derivation.source, &super::Reach::empty()),
                     heap,
                     ContentsMode::Contained,
                     depth,
@@ -3327,7 +3265,7 @@ impl<'a> Query<'a> {
             },
             TextTerm::Tpl { source, result } => {
                 let result_cond = self.scalar_check(check, result, depth + 1, strict_string);
-                let source_opener = self.string(source, depth + 1).opener;
+                let source_opener = self.strictly(|query| query.string(source, depth + 1).opener);
                 let source_cond = self.scalar_check(check, source, depth + 1, true);
                 let source_clean = self
                     .any([source_opener, source_cond])
@@ -3956,7 +3894,7 @@ impl<'a> Query<'a> {
             } => self.yaml_escape_buffer_rc(graph, depth + 1),
             TextTerm::Tpl { source, result } => {
                 let result_esc = self.yaml_escape(result, depth + 1);
-                let source_opener = self.string(source, depth + 1).opener;
+                let source_opener = self.strictly(|query| query.string(source, depth + 1).opener);
                 let source_marker =
                     self.scalar_check(ScalarTextCheck::Marker, source, depth + 1, true);
                 let source_esc = self.yaml_escape(source, depth + 1);
@@ -4056,21 +3994,13 @@ impl<'a> Query<'a> {
         depth: usize,
     ) -> Option<TruthCondition> {
         let derivation = origin.derivation.as_ref()?;
-        let ValueOperation::LoopActionFree {
-            guard: _,
-            yaml_escape_free: Some(yaml_guard),
-            unknown_writes,
-            preserved_collections: _,
-        } = &derivation.operation
-        else {
+        let ValueOperation::Summarized(strings) = &derivation.operation else {
             return None;
         };
-        if heap.unknown_writes != *unknown_writes {
-            return None;
-        }
-        let clean = self.loop_contents_free_guard(
-            yaml_guard,
-            datum,
+        let reachable = summary_references(datum)?;
+        self.summarized_contents(
+            strings,
+            &reachable,
             heap,
             ContentsMode::YamlEscape {
                 strict_flow_stable: false,
@@ -4078,13 +4008,7 @@ impl<'a> Query<'a> {
             },
             depth,
             &mut BTreeSet::new(),
-        )?;
-        Some(TruthCondition::from_subsets_with_memo(
-            Predicate::False,
-            clean,
-            false,
-            self.memo,
-        ))
+        )
     }
 
     fn yaml_escape_contents_with_mode(
@@ -4122,15 +4046,6 @@ impl<'a> Query<'a> {
         )
     }
 
-    fn json(
-        &mut self,
-        frozen: &FrozenValue,
-        depth: usize,
-        active: &mut BTreeSet<super::ObjectId>,
-    ) -> TruthCondition {
-        self.json_with_mode(frozen, depth, active, false)
-    }
-
     fn json_with_mode(
         &mut self,
         frozen: &FrozenValue,
@@ -4154,7 +4069,7 @@ impl<'a> Query<'a> {
         depth: usize,
     ) -> TruthCondition {
         let normalized_mode = match mode {
-            ContentsMode::Action { .. } => ContentsMode::Action {
+            ContentsMode::Action { bytes_as_text: _ } => ContentsMode::Action {
                 bytes_as_text: false,
             },
             ContentsMode::Contained => ContentsMode::Contained,
@@ -4171,16 +4086,20 @@ impl<'a> Query<'a> {
         if let Some((_, _, cached)) = self.decoded_contents.get(&key) {
             return cached.clone();
         }
+        let round_trip = matches!(normalized_mode, ContentsMode::Action { .. })
+            .then(|| self.round_trip(normalized_mode, decoder, source, depth + 1))
+            .flatten();
         let unsafe_cond = match normalized_mode {
+            ContentsMode::Action { .. } if let Some(contents) = round_trip => contents,
             ContentsMode::Action { .. } => match decoder {
                 super::relationship::Decoder::JsonMap
                 | super::relationship::Decoder::JsonSequence
                 | super::relationship::Decoder::JsonValue => {
-                    self.json_decode_unsafe(source, depth, true)
+                    self.strictly(|query| query.json_decode_unsafe(source, depth, true))
                 }
                 super::relationship::Decoder::YamlMap
                 | super::relationship::Decoder::YamlSequence => {
-                    let opener = self.formatted(source, depth).opener;
+                    let opener = self.strictly(|query| query.formatted(source, depth).opener);
                     let escape = self.yaml_escape(source, depth);
                     self.any([opener, escape])
                 }
@@ -4202,6 +4121,162 @@ impl<'a> Query<'a> {
             );
         }
         cond
+    }
+
+    /// The contents `decoder` reads from `source` when that text is one serialization and
+    /// nothing else: decoding returns the operand's own strings. `None` for any other text,
+    /// whose scalars may be pieces of the strings it was printed from.
+    fn round_trip(
+        &mut self,
+        mode: ContentsMode,
+        decoder: super::relationship::Decoder,
+        source: &FrozenValue,
+        depth: usize,
+    ) -> Option<TruthCondition> {
+        if !self.charge(depth) {
+            return None;
+        }
+        match source.value.node.as_ref() {
+            ValueNode::Select { decision, yes, no } => {
+                let mut arm = |arm: &Value| {
+                    let arm = FrozenValue::at(Rc::clone(&source.heap), arm.clone());
+                    self.round_trip(mode, decoder, &arm, depth + 1)
+                };
+                let (yes, no) = (arm(yes)?, arm(no)?);
+                Some(self.choose(decision, yes, no))
+            }
+            ValueNode::Leaf(Leaf { datum, origin }) => match (&origin.derivation, datum) {
+                (Some(derivation), _)
+                    if matches!(
+                        derivation.operation,
+                        ValueOperation::Format(TextFormat::String | TextFormat::Value)
+                    ) =>
+                {
+                    self.round_trip(mode, decoder, &derivation.source, depth + 1)
+                }
+                (None, Datum::Text(text)) => {
+                    self.round_trip_term(mode, decoder, text.term(), depth + 1)
+                }
+                _ => None,
+            },
+        }
+    }
+
+    fn round_trip_term(
+        &mut self,
+        mode: ContentsMode,
+        decoder: super::relationship::Decoder,
+        term: &TextTerm,
+        depth: usize,
+    ) -> Option<TruthCondition> {
+        use super::relationship::Decoder;
+        match term {
+            TextTerm::Resolved { term, literal: _ } => {
+                self.round_trip_term(mode, decoder, term, depth)
+            }
+            // YAML reads JSON; JSON does not read YAML.
+            TextTerm::Yaml {
+                value,
+                pretty: false,
+            } if matches!(decoder, Decoder::YamlMap | Decoder::YamlSequence) => {
+                Some(self.contents_with_mode(value, mode, depth + 1, &mut BTreeSet::new()))
+            }
+            TextTerm::Json {
+                value,
+                pretty: _,
+                escape_html: _,
+                literal: _,
+            } => Some(self.contents_with_mode(value, mode, depth + 1, &mut BTreeSet::new())),
+            TextTerm::Capture {
+                graph,
+                strip_marker: false,
+            } => self.round_trip_buffer(mode, decoder, graph, depth + 1),
+            TextTerm::Yaml {
+                value: _,
+                pretty: _,
+            }
+            | TextTerm::Capture {
+                graph: _,
+                strip_marker: true,
+            }
+            | TextTerm::Encoded {
+                value: _,
+                alphabet: _,
+            }
+            | TextTerm::Quote { value: _ }
+            | TextTerm::Indent {
+                value: _,
+                width: _,
+                newline: _,
+            }
+            | TextTerm::Tpl {
+                source: _,
+                result: _,
+            } => None,
+        }
+    }
+
+    fn prints_nothing(&mut self, part: &TextPart, depth: usize) -> bool {
+        if !self.charge(depth) {
+            return false;
+        }
+        let mut empty = |buffer: &TextBuffer| {
+            buffer
+                .parts
+                .iter()
+                .all(|part| self.prints_nothing(part.content(), depth + 1))
+        };
+        match part {
+            TextPart::Bytes(text) => text.is_empty(),
+            TextPart::Select {
+                decision: _,
+                yes,
+                no,
+            } => empty(yes) && empty(no),
+            TextPart::Repeat(repeat) => {
+                repeat.bodies.iter().all(&mut empty) && repeat.breaks.iter().all(empty)
+            }
+            TextPart::Frozen(_) | TextPart::Unknown(_) => false,
+        }
+    }
+
+    /// [`Self::round_trip`] of a rendered buffer: one serialization that starts a line, with
+    /// only blank text around it.
+    fn round_trip_buffer(
+        &mut self,
+        mode: ContentsMode,
+        decoder: super::relationship::Decoder,
+        graph: &TextBuffer,
+        depth: usize,
+    ) -> Option<TruthCondition> {
+        if !self.charge(depth) {
+            return None;
+        }
+        let mut starts_line = true;
+        let mut contents = None;
+        for part in &graph.parts {
+            let payload = match part.content() {
+                TextPart::Bytes(text) => {
+                    if !text.bytes().all(|byte| matches!(byte, b' ' | b'\n')) {
+                        return None;
+                    }
+                    starts_line = text.is_empty() && starts_line || text.ends_with('\n');
+                    continue;
+                }
+                part if self.prints_nothing(part, depth + 1) => continue,
+                TextPart::Select { decision, yes, no } => {
+                    let yes = self.round_trip_buffer(mode, decoder, yes, depth + 1)?;
+                    let no = self.round_trip_buffer(mode, decoder, no, depth + 1)?;
+                    self.choose(decision, yes, no)
+                }
+                TextPart::Frozen(value) => self.round_trip(mode, decoder, value, depth + 1)?,
+                TextPart::Repeat(_) | TextPart::Unknown(_) => return None,
+            };
+            if !starts_line || contents.replace(payload).is_some() {
+                return None;
+            }
+        }
+        Some(contents.unwrap_or_else(|| truth(false)))
     }
 
     fn decoded_member(
@@ -4267,19 +4342,7 @@ impl<'a> Query<'a> {
                         self.cycle_hits += 1;
                         continue;
                     }
-                    let empty = BTreeSet::new();
-                    results.push(super::json_query::object(
-                        owner,
-                        &super::json_query::HeapRef::Shared(live_heap),
-                        depth + 1,
-                        active,
-                        &empty,
-                        &mut ContentsFact {
-                            query: self,
-                            live_heap,
-                            mode,
-                        },
-                    ));
+                    results.push(self.object_contents(owner, live_heap, mode, depth + 1, active));
                 }
             }
         }
@@ -4287,9 +4350,12 @@ impl<'a> Query<'a> {
         self.only_false(&combined)
     }
 
+    /// Whether a string of a member read out of `source` may hold what `mode` asks about: the
+    /// strings `source` held at that read, and those of the maps the member may reference that
+    /// changed since.
     fn member_container_contents(
         &mut self,
-        source: &FrozenValue,
+        (source, member): (&FrozenValue, &super::Reach),
         live_heap: &Rc<super::HeapVersion>,
         mode: ContentsMode,
         depth: usize,
@@ -4308,14 +4374,29 @@ impl<'a> Query<'a> {
                 break;
             }
         }
-        if !self.frozen_subtree_unchanged(current, live_heap) {
+        let unchanged = self.frozen_subtree_unchanged(current, live_heap);
+        let mut clean = self
+            .contents_with_mode(current, mode, walk_depth + 1, active)
+            .when_false_with_memo(self.memo);
+        if clean == Predicate::False {
             return None;
         }
-        let contents = self.contents_with_mode(current, mode, walk_depth + 1, active);
-        let clean = contents.when_false_with_memo(self.memo);
-        (clean != Predicate::False).then(|| {
-            TruthCondition::from_subsets_with_memo(Predicate::False, clean, false, self.memo)
-        })
+        if !unchanged {
+            clean = self.summarized_guard(
+                &clean,
+                (member, current.heap.id),
+                live_heap,
+                mode,
+                walk_depth + 1,
+                active,
+            )?;
+        }
+        Some(TruthCondition::from_subsets_with_memo(
+            Predicate::False,
+            clean,
+            false,
+            self.memo,
+        ))
     }
 
     /// Containment check for a scalar leaf decoded from YAML/JSON (`ValueOperation::DecodedMember`
@@ -4362,7 +4443,7 @@ impl<'a> Query<'a> {
         target: Option<&super::ObjectId>,
         excluded: &BTreeSet<String>,
         own_fields: &BTreeSet<String>,
-        pattern: ValuePattern,
+        mode: ContentsMode,
     ) -> TruthCondition {
         let (heap, live_heap) = heaps;
         if !decoded {
@@ -4377,17 +4458,12 @@ impl<'a> Query<'a> {
                 return TruthCondition::Unknown;
             }
         }
-        let contents = TruthCondition::Exact(
-            Predicate::Or(vec![
-                Predicate::from(Guard::Absent { path: path.clone() }),
-                Predicate::from(Guard::MatchesValue {
-                    path: path.clone(),
-                    pattern: pattern.into(),
-                }),
-            ])
-            .negated(),
-        );
-        self.only_false(&contents)
+        TruthCondition::from_subsets_with_memo(
+            Predicate::False,
+            self.clean_input(path, mode),
+            false,
+            self.memo,
+        )
     }
 
     fn sequence_parts_contents(
@@ -4467,19 +4543,7 @@ impl<'a> Query<'a> {
                             self.cycle_hits += 1;
                             continue;
                         }
-                        let empty = BTreeSet::new();
-                        results.push(super::json_query::object(
-                            owner,
-                            &super::json_query::HeapRef::Shared(heap),
-                            depth + 1,
-                            active,
-                            &empty,
-                            &mut ContentsFact {
-                                query: self,
-                                live_heap: heap,
-                                mode,
-                            },
-                        ));
+                        results.push(self.object_contents(owner, heap, mode, depth + 1, active));
                     }
                     super::ObjectData::Opaque { reachable: _ }
                     | super::ObjectData::Widened {
@@ -4496,7 +4560,7 @@ impl<'a> Query<'a> {
         self.only_false(&combined)
     }
 
-    fn structural_json(&mut self, frozen: &FrozenValue) -> TruthCondition {
+    fn structural_json(&mut self, frozen: &FrozenValue, mode: ContentsMode) -> TruthCondition {
         let inputs = self.inputs;
         let mut query =
             super::relationship::RelationshipQuery::new(inputs, self.memo, self.remaining);
@@ -4516,18 +4580,7 @@ impl<'a> Query<'a> {
         {
             return TruthCondition::Unknown;
         }
-        TruthCondition::Exact(
-            Predicate::Or(vec![
-                Predicate::from(Guard::Absent {
-                    path: payload.source.as_ref().clone(),
-                }),
-                Predicate::from(Guard::MatchesValue {
-                    path: payload.source.as_ref().clone(),
-                    pattern: ValuePattern::TemplateActionFree.into(),
-                }),
-            ])
-            .negated(),
-        )
+        self.input_condition(&payload.source, mode)
     }
 }
 
@@ -4542,6 +4595,24 @@ struct ContentsFact<'query, 'inputs, 'heap> {
 
 impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
     type Output = TruthCondition;
+
+    fn stated(
+        &mut self,
+        object: &super::ObjectVersion,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> Option<TruthCondition> {
+        let strings = object.strings.as_ref()?;
+        let reachable = super::heap::data_reach(&object.data);
+        self.query.summarized_contents(
+            strings,
+            &reachable,
+            self.live_heap,
+            self.mode,
+            depth,
+            active,
+        )
+    }
 
     fn covered(
         &mut self,
@@ -4563,6 +4634,7 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
             return cached.clone();
         }
         let start_cycles = self.query.cycle_hits;
+        self.query.walks.partial += usize::from(!excluded.is_empty());
         let contents = if shallow {
             super::json_query::value_excluding(
                 &source.value,
@@ -4573,19 +4645,18 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
                 self,
             )
         } else {
-            super::json_query::value_excluding(
-                &source.value,
-                &super::json_query::HeapRef::Shared(&source.heap),
-                depth + 1,
-                active,
-                excluded,
-                &mut ContentsFact {
-                    query: self.query,
-                    live_heap: &source.heap,
-                    mode: self.mode,
-                },
-            )
+            self.query.walking(&source.heap, self.mode, |fact| {
+                super::json_query::value_excluding(
+                    &source.value,
+                    &super::json_query::HeapRef::Shared(&source.heap),
+                    depth + 1,
+                    active,
+                    excluded,
+                    fact,
+                )
+            })
         };
+        self.query.walks.partial -= usize::from(!excluded.is_empty());
         let result = self.query.only_false(&contents);
         if self.query.remaining > 0
             && depth < MAX_MEMO_DEPTH
@@ -4701,11 +4772,6 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
         excluded: &BTreeSet<String>,
         own_fields: &BTreeSet<String>,
     ) -> TruthCondition {
-        let pattern = match self.mode {
-            ContentsMode::Action { .. } => ValuePattern::TemplateActionFree,
-            ContentsMode::YamlEscape { .. } => ValuePattern::YamlFlowStable,
-            ContentsMode::Marker | ContentsMode::Contained => ValuePattern::Contained,
-        };
         self.query.covered_input_contents(
             path,
             decoded,
@@ -4713,7 +4779,7 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
             target,
             excluded,
             own_fields,
-            pattern,
+            self.mode,
         )
     }
 
@@ -4898,7 +4964,7 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
             }
         }
         let frozen = FrozenValue::at(Rc::clone(heap), value.clone());
-        if let Some(cond) = self.examine_identity(&frozen, excluded) {
+        if let Some(cond) = self.examine_identity(&frozen, excluded, depth, active) {
             return Some(cond);
         }
         if let ContentsMode::YamlEscape {
@@ -4918,7 +4984,9 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
                 types: super::TypeCoverage::Scalar(_),
                 aliases: _,
             }) => Some(match self.mode {
-                ContentsMode::Action { .. } => self.query.string(&frozen, depth + 1).opener,
+                ContentsMode::Action { bytes_as_text: _ } => {
+                    self.query.string(&frozen, depth + 1).opener
+                }
                 ContentsMode::YamlEscape { .. } => self.query.yaml_escape(&frozen, depth + 1),
                 ContentsMode::Marker => {
                     self.query
@@ -5049,6 +5117,8 @@ impl ContentsFact<'_, '_, '_> {
         &mut self,
         frozen: &FrozenValue,
         excluded: &BTreeSet<String>,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
     ) -> Option<TruthCondition> {
         let path = frozen.value.identity()?;
         let written = self.live_heap.input_members_may_be_written(path, excluded);
@@ -5062,24 +5132,29 @@ impl ContentsFact<'_, '_, '_> {
                         .query
                         .original_path_or_member_unchanged(path, self.live_heap)));
         if !unchanged {
-            return self.examine_written_contained_identity(frozen, path, excluded);
+            return match self.mode {
+                ContentsMode::Action { .. }
+                | ContentsMode::YamlEscape {
+                    strict_flow_stable: false,
+                    bytes_as_text: _,
+                } => self.examine_written_identity(frozen, path, depth, active),
+                ContentsMode::YamlEscape {
+                    strict_flow_stable: true,
+                    bytes_as_text: _,
+                }
+                | ContentsMode::Marker
+                | ContentsMode::Contained => {
+                    self.examine_written_contained_identity(frozen, path, excluded)
+                }
+            };
         }
         match self.mode {
             ContentsMode::Action { .. } => {
-                let exact = TruthCondition::Exact(
-                    Predicate::Or(vec![
-                        Predicate::from(Guard::Absent { path: path.clone() }),
-                        Predicate::from(Guard::MatchesValue {
-                            path: path.clone(),
-                            pattern: ValuePattern::TemplateActionFree.into(),
-                        }),
-                    ])
-                    .negated(),
-                );
+                let condition = self.query.input_condition(path, self.mode);
                 Some(if excluded.is_empty() {
-                    exact
+                    condition
                 } else {
-                    self.query.only_false(&exact)
+                    self.query.only_false(&condition)
                 })
             }
             ContentsMode::Marker => {
@@ -5139,6 +5214,43 @@ impl ContentsFact<'_, '_, '_> {
                 ))
             }
         }
+    }
+
+    /// The strings of an input tree whose maps may hold writes: those the input gave, and those
+    /// the written maps hold now.
+    fn examine_written_identity(
+        &mut self,
+        frozen: &FrozenValue,
+        path: &helm_schema_core::ValuesPath,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> Option<TruthCondition> {
+        const MAX_WRITTEN: usize = 8;
+        let mut heaps = vec![Rc::clone(self.live_heap)];
+        if !Rc::ptr_eq(&frozen.heap, self.live_heap) {
+            heaps.push(Rc::clone(&frozen.heap));
+        }
+        let mut guards = Vec::new();
+        for heap in &heaps {
+            let written = heap.written_inputs_under(path)?;
+            if written.len() > MAX_WRITTEN {
+                return None;
+            }
+            for object in &written {
+                guards.push(
+                    self.query
+                        .map_guard(object, heap, self.mode, depth, active)?,
+                );
+            }
+        }
+        if guards.is_empty() {
+            return Some(self.query.input_condition(path, self.mode));
+        }
+        guards.push(self.query.clean_input(path, self.mode));
+        let clean = self.query.memo.normalize(Predicate::all(guards));
+        (clean != Predicate::False).then(|| {
+            TruthCondition::from_subsets_with_memo(Predicate::False, clean, false, self.query.memo)
+        })
     }
 
     /// Map-member writes (such as `merge` mutating a map in place) can never mutate a non-object
@@ -5403,7 +5515,7 @@ impl ContentsFact<'_, '_, '_> {
         if matches!(self.mode, ContentsMode::Action { .. })
             && std::ptr::eq(frozen.heap.as_ref(), self.live_heap.as_ref())
         {
-            let structural = self.query.structural_json(frozen);
+            let structural = self.query.structural_json(frozen, self.mode);
             if structural != TruthCondition::Unknown {
                 return structural;
             }
@@ -5433,6 +5545,18 @@ impl ContentsFact<'_, '_, '_> {
             }
         }
         TruthCondition::Unknown
+    }
+
+    fn summarized_strings(
+        &mut self,
+        strings: &StringContents,
+        reachable: &super::Reach,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> TruthCondition {
+        self.query
+            .summarized_contents(strings, reachable, self.live_heap, self.mode, depth, active)
+            .unwrap_or(TruthCondition::Unknown)
     }
 
     fn examine_unknown_derivation(
@@ -5478,7 +5602,7 @@ impl ContentsFact<'_, '_, '_> {
                 ContentsMode::YamlEscape { .. } | ContentsMode::Marker => TruthCondition::Unknown,
             }),
             ValueOperation::Member(_) => self.query.member_container_contents(
-                &derivation.source,
+                (&derivation.source, &summary_references(datum)?),
                 self.live_heap,
                 self.mode,
                 depth,
@@ -5486,11 +5610,9 @@ impl ContentsFact<'_, '_, '_> {
             ),
             ValueOperation::SplitLiteral { separator: _ } => {
                 let inner = match self.mode {
-                    ContentsMode::Action { .. } => {
-                        self.query
-                            .string_input(&derivation.source, depth + 1)
-                            .opener
-                    }
+                    ContentsMode::Action { .. } => self
+                        .query
+                        .strictly(|query| query.string_input(&derivation.source, depth + 1).opener),
                     ContentsMode::YamlEscape { .. } => self
                         .query
                         .yaml_escape_string_input(&derivation.source, depth + 1),
@@ -5498,36 +5620,11 @@ impl ContentsFact<'_, '_, '_> {
                 };
                 Some(self.query.only_false(&inner))
             }
-            ValueOperation::LoopActionFree {
-                guard,
-                yaml_escape_free,
-                unknown_writes,
-                preserved_collections: _,
-            } => {
-                let selected_guard = match self.mode {
-                    ContentsMode::Action { .. } => Some(guard),
-                    ContentsMode::YamlEscape { .. } => yaml_escape_free.as_ref(),
-                    ContentsMode::Marker | ContentsMode::Contained => None,
+            ValueOperation::Summarized(strings) => {
+                let Datum::Unknown(super::UnknownValue { types: _, aliases }) = datum else {
+                    return Some(TruthCondition::Unknown);
                 };
-                if self.live_heap.unknown_writes == *unknown_writes
-                    && let Some(loop_guard) = selected_guard
-                    && let Some(clean) = self.query.loop_contents_free_guard(
-                        loop_guard,
-                        datum,
-                        self.live_heap,
-                        self.mode,
-                        depth,
-                        active,
-                    )
-                {
-                    return Some(TruthCondition::from_subsets_with_memo(
-                        Predicate::False,
-                        clean,
-                        false,
-                        self.query.memo,
-                    ));
-                }
-                Some(TruthCondition::Unknown)
+                Some(self.summarized_strings(strings, aliases, depth, active))
             }
             _ => None,
         }
@@ -6023,8 +6120,7 @@ pub(super) fn copy_value_unchanged(
                         Some(super::ObjectVersion {
                             data: super::ObjectData::Opaque { reachable },
                             multiplicity: super::Multiplicity::Singleton,
-                            revision: _,
-                        }) if *reachable == super::Reach::empty()
+                            revision: _, strings: _ }) if *reachable == super::Reach::empty()
                     )
             }
             Datum::Sequence(sequence) => match &sequence.storage {

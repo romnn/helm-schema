@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: program
+data:
+  text: |-
+    {{- $decoded := .Values.encoded | b64dec | fromYaml }}
+    {{- tpl (toString $decoded.annotation) . | nindent 4 }}

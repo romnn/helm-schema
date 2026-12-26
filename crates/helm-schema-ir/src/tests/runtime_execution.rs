@@ -515,6 +515,7 @@ fn joining_widened_objects_shares_the_union_of_branch_inputs() -> eyre::Result<(
                     inputs: Rc::clone(&yes_inputs),
                     reachable: crate::value::Reach::empty(),
                 },
+                strings: None,
             },
         );
         no.install(
@@ -526,6 +527,7 @@ fn joining_widened_objects_shares_the_union_of_branch_inputs() -> eyre::Result<(
                     inputs: Rc::clone(&no_inputs),
                     reachable: crate::value::Reach::empty(),
                 },
+                strings: None,
             },
         );
     }
@@ -1248,6 +1250,7 @@ fn widened_heap_join_keeps_both_sides_transitive_input_dependencies() -> eyre::R
                 )])),
                 reachable: crate::value::Reach::empty(),
             },
+            strings: None,
         },
     );
     let joined = State::join_branches(
@@ -2675,6 +2678,7 @@ mod conditional_input_backing_laws {
                     inputs: Rc::new(input.inputs()),
                     reachable: crate::value::Reach::empty(),
                 },
+                strings: None,
             },
         );
         let unknown = joined.field_presence(&input, "v");

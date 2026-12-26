@@ -39,6 +39,7 @@ fn exhausted_join_of_widened_operands_keeps_unknown_provenance_local() -> eyre::
                 inputs: Rc::new(BTreeSet::from([ValuesPath::parse(path)])),
                 reachable: crate::value::Reach::empty(),
             },
+            strings: None,
         }))
     };
     let paths = state.heap.arena.input_paths.borrow();
@@ -91,6 +92,7 @@ fn widened_join_reuses_union_when_original_path_is_already_present() -> eyre::Re
                 inputs,
                 reachable: crate::value::Reach::empty(),
             },
+            strings: None,
         }))
     };
     let paths = state.heap.arena.input_paths.borrow();

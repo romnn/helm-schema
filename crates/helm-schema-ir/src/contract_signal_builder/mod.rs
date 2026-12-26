@@ -248,7 +248,7 @@ fn under_approx_wildcard_ok_or(items: &[Predicate]) -> Option<(Predicate, bool)>
                 pattern,
             }) = other.kind()
                 && other_path == path
-                && is_coalesce_preserved_free_pattern(pattern)
+                && is_hereditary_free_pattern(pattern)
             {
                 Some((idx, pattern))
             } else {
@@ -331,13 +331,20 @@ fn dependency_global_path_sources(path: &ValuesPath) -> Option<Vec<ValuesPath>> 
     )
 }
 
-fn is_coalesce_preserved_free_pattern(pattern: &helm_schema_core::ValuePattern) -> bool {
+/// Whether a value satisfying `pattern` satisfies it at every member and item too.
+fn is_hereditary_free_pattern(pattern: &helm_schema_core::ValuePattern) -> bool {
     matches!(
         pattern,
         helm_schema_core::ValuePattern::TemplateActionFree
             | helm_schema_core::ValuePattern::Contained
             | helm_schema_core::ValuePattern::YamlFlowStable
     )
+}
+
+/// Whether a coalesced value satisfies `pattern` once each of its sources does: every string and
+/// key comes from one source, at the nesting it has there.
+fn is_coalesce_preserved_free_pattern(pattern: &helm_schema_core::ValuePattern) -> bool {
+    is_hereditary_free_pattern(pattern) || pattern.is_action_free_except_literals()
 }
 
 /// Carries a condition on a dependency's `global` over to the ancestors that Helm merges it from:

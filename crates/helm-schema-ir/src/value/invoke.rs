@@ -992,30 +992,9 @@ fn summarize_opaque_operand(value: &Value, state: &State) -> Value {
         origin: _,
     }) = summary.node.as_ref()
         && reach.objects.len() <= 8
-        && let Some(guard) = super::text_actions::action_free_contents(value, state)
+        && let Some(strings) = super::string_contents::StringContents::of(value, state)
     {
-        let mut preserved = std::collections::BTreeMap::new();
-        for collection in super::text_actions::template_action_free_paths(&guard)
-            .into_iter()
-            .take(8)
-        {
-            if let Some(rest) =
-                super::text_actions::action_free_modulo_collection(value, state, &collection)
-            {
-                preserved.insert(collection, rest);
-            }
-        }
-        let yaml_escape_free = super::text_actions::yaml_escape_free_contents(value, state)
-            .filter(|guard| *guard != Predicate::False && guard.node_work(512).is_some());
-        return summary.derived(
-            super::FrozenValue::at(state.heap.empty_snapshot(), Value::nil()),
-            super::relationship::ValueOperation::LoopActionFree {
-                guard,
-                yaml_escape_free,
-                unknown_writes: state.heap.version.unknown_writes,
-                preserved_collections: Rc::new(preserved),
-            },
-        );
+        return Rc::new(strings).describe(summary, &state.heap);
     }
     summary
 }

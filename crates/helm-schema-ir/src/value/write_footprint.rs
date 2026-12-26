@@ -163,6 +163,10 @@ fn program_is_read_only_inner(
                                 read_only = false;
                                 return;
                             };
+                            // An encoder can respell any other name into a different one.
+                            read_only &= name.bytes().all(|byte| {
+                                byte.is_ascii_graphic() && !b"'\"\\<>&".contains(&byte)
+                            });
                             callees.push(name.clone());
                         }
                         _ => {

@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::rc::Rc;
 
@@ -515,6 +515,111 @@ pub(super) fn serializes_decoded_capture(term: &TextTerm) -> bool {
     }
     use super::relationship::ValueOperation;
     term_has_capture(term, &mut 64)
+}
+
+/// The values of which `buffer` prints one on every path, and nothing else beside white space,
+/// each with its encoder.
+pub(super) fn sole_serializations(
+    buffer: &TextBuffer,
+) -> Option<Vec<(&'static str, &FrozenValue)>> {
+    let mut found = Serializations::default();
+    found.in_buffer(buffer)?.then_some(found.values)
+}
+
+#[derive(Default)]
+struct Serializations<'a> {
+    values: Vec<(&'static str, &'a FrozenValue)>,
+    /// The shared nodes already walked, and whether each prints a value.
+    walked: BTreeMap<*const (), bool>,
+}
+
+impl<'a> Serializations<'a> {
+    /// Whether `buffer` prints one value on every path (`true`) or none on any; `None` where the
+    /// paths differ or something else is printed.
+    fn in_buffer(&mut self, buffer: &'a TextBuffer) -> Option<bool> {
+        let mut printed = false;
+        for part in &buffer.parts {
+            let prints = match part.content() {
+                super::TextPart::Bytes(bytes) if bytes.trim().is_empty() => false,
+                super::TextPart::Frozen(value) => self.in_text(&value.value)?,
+                super::TextPart::Select {
+                    decision: _,
+                    yes,
+                    no,
+                } => {
+                    let yes = self.once(Rc::as_ptr(yes).cast(), |walk| walk.in_buffer(yes))?;
+                    let no = self.once(Rc::as_ptr(no).cast(), |walk| walk.in_buffer(no))?;
+                    (yes == no).then_some(yes)?
+                }
+                super::TextPart::Repeat(repeated) => {
+                    let super::RepeatedOutput {
+                        bodies,
+                        breaks,
+                        inputs: _,
+                    } = repeated.as_ref();
+                    for pass in bodies.iter().chain(breaks) {
+                        // A pass that prints a value may print another one next time.
+                        if self.in_buffer(pass)? {
+                            return None;
+                        }
+                    }
+                    false
+                }
+                super::TextPart::Bytes(_) | super::TextPart::Unknown(_) => return None,
+            };
+            if printed && prints {
+                return None;
+            }
+            printed |= prints;
+        }
+        Some(printed)
+    }
+
+    fn in_text(&mut self, text: &'a Value) -> Option<bool> {
+        self.once(Rc::as_ptr(&text.node).cast(), |walk| {
+            let leaf = match text.node.as_ref() {
+                ValueNode::Select {
+                    decision: _,
+                    yes,
+                    no,
+                } => {
+                    let yes = walk.in_text(yes)?;
+                    return (yes == walk.in_text(no)?).then_some(yes);
+                }
+                ValueNode::Leaf(leaf) => leaf,
+            };
+            let Datum::Text(text) = &leaf.datum else {
+                return None;
+            };
+            walk.values.push(match text.term() {
+                TextTerm::Yaml {
+                    value,
+                    pretty: false,
+                } => ("toYaml", value),
+                TextTerm::Json {
+                    value,
+                    pretty: false,
+                    escape_html: true,
+                    literal: _,
+                } => ("toJson", value),
+                _ => return None,
+            });
+            Some(true)
+        })
+    }
+
+    fn once(
+        &mut self,
+        node: *const (),
+        walk: impl FnOnce(&mut Self) -> Option<bool>,
+    ) -> Option<bool> {
+        if let Some(prints) = self.walked.get(&node) {
+            return Some(*prints);
+        }
+        let prints = walk(self)?;
+        self.walked.insert(node, prints);
+        Some(prints)
+    }
 }
 
 fn serialized_value(value: &Value, outcome: &Outcome<'_>, remaining: &mut usize) -> bool {
@@ -1326,12 +1431,7 @@ fn derivation_text(
             input_path: _,
             layers: _,
         }
-        | ValueOperation::LoopActionFree {
-            guard: _,
-            unknown_writes: _,
-            preserved_collections: _,
-            yaml_escape_free: _,
-        } => Err(Unresolved::Unknown),
+        | ValueOperation::Summarized(_) => Err(Unresolved::Unknown),
     }
 }
 

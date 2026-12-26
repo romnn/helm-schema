@@ -36,6 +36,7 @@ impl Store {
                 if let Some(previous) = store.object(object) {
                     let mut storage = previous.as_ref().clone();
                     storage.revision = id;
+                    storage.strings = None;
                     if let ObjectData::Strings(slots) = &mut storage.data
                         && let Some(slot) = slots.get_mut(*index)
                     {
@@ -64,6 +65,7 @@ impl Store {
                             inputs: Rc::clone(inputs),
                             reachable: reachable.clone(),
                         },
+                        strings: None,
                     })
                 };
                 let singleton = storage(Multiplicity::Singleton);
@@ -117,6 +119,10 @@ fn write_field(
     if let Some(previous) = store.object(object) {
         let mut storage = previous.as_ref().clone();
         storage.revision = id;
+        // Removing a key adds no string.
+        if *field != super::Field::Absent {
+            storage.strings = None;
+        }
         match &mut storage.data {
             ObjectData::Map {
                 fields,
@@ -232,6 +238,7 @@ fn join_object(
                     fields: Rc::default(),
                     remainder,
                 },
+                strings: None,
             }))
         } else {
             arena.derived.borrow().get(object).cloned()
@@ -282,10 +289,12 @@ fn join_object(
                 tracing::debug_span!(target: "helm_schema_ir::counters::heap_store", "object_widened", reason = if budget.is_exhausted() { "object_work" } else { "join_shape" }).in_scope(|| {});
             }
             record_joined_flags(arena, paths, object, &data);
+            let strings = members.strings(object, &yes_object, &no_object);
             let storage = Rc::new(ObjectVersion {
                 revision: id,
                 multiplicity: yes_object.multiplicity.join(no_object.multiplicity),
                 data,
+                strings,
             });
             if let Some(pair) = pair
                 && widened.len() < 1024

@@ -176,11 +176,10 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
                 return Ok(state.get_field(&input.first, key));
             }
             let receiver = &input.first;
-            Ok(state
-                .at_symbolic_key(receiver, &input.last, |state, key| {
-                    state.get_field(receiver, key)
-                })
-                .unwrap_or_else(|lost| Value::influenced(input.influences, lost)))
+            let entry = state.at_symbolic_key(receiver, &input.last, |state, key| {
+                state.get_field(receiver, key)
+            });
+            Ok(entry.unwrap_or_else(|lost| unknown_entry(&input, lost, state)))
         }
         "dig" => return transfer_dig(input, state),
         "toStrings" | "sortAlpha" => return string_slice(input.function, &input.first, state),
@@ -991,6 +990,7 @@ fn transfer_dictionary(input: TransferInput<'_>, state: &mut State) -> Value {
                             inputs,
                             reachable: super::heap::values_reach(arguments),
                         },
+                        strings: None,
                     },
                 );
                 return value;
@@ -1049,7 +1049,12 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
         })
     else {
         if let Some(target) = state.map_target(&first) {
-            widen_map(&target, &influences, arguments.get(2), state);
+            widen_map(
+                &target,
+                &influences,
+                arguments.get(1..).unwrap_or_default(),
+                state,
+            );
             let returned = Value::leaf(Datum::Map {
                 view: MapType::Interface,
                 target: Some(target),
@@ -1058,12 +1063,12 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
         }
         // `set` and `unset` write only their receiver: an unresolved one widens what it reaches.
         let lost = lost!(flat SetUnset);
-        widen_targets(std::slice::from_ref(&first), arguments, state, lost);
+        move_strings(std::slice::from_ref(&first), arguments, state, lost);
         return Ok(Value::influenced(influences, lost));
     };
     let Some(id) = state.map_target(&first) else {
         let lost = lost!(flat SetUnset);
-        widen_targets(std::slice::from_ref(&first), arguments, state, lost);
+        move_strings(std::slice::from_ref(&first), arguments, state, lost);
         return Ok(Value::influenced(influences, lost));
     };
     let field = if function == "unset" {
@@ -1071,7 +1076,23 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
     } else {
         Field::Present(arguments.get(2).cloned().unwrap_or_else(Value::unknown))
     };
+    let stated = state
+        .heap
+        .version
+        .object(&id)
+        .and_then(|object| object.strings.clone())
+        .filter(|_| function == "set")
+        .and_then(|strings| {
+            entry_strings(
+                Some(strings.as_ref().clone()),
+                arguments.get(1..).unwrap_or_default(),
+                state,
+            )
+        });
     state.heap.write(&id, key, field);
+    if let Some(strings) = stated {
+        state.heap.state_strings(&id, strings);
+    }
     let returned_inputs = state.heap.freeze(&first).inputs();
     let mut returned = Value::leaf(Datum::Map {
         view: MapType::Interface,
@@ -1516,7 +1537,7 @@ fn can_track_sequence_parts(value: &Value, seq_depth: usize, budget: &mut usize)
                                 budget,
                             );
                     }
-                    super::relationship::ValueOperation::LoopActionFree { .. } => return true,
+                    super::relationship::ValueOperation::Summarized(_) => return true,
                     _ => {}
                 }
             }
@@ -2798,6 +2819,55 @@ fn deserialize_buffer(
     }
 }
 
+fn deserialize_encoded_snapshot(
+    decoder: Decoder,
+    function: &str,
+    operand: &super::FrozenValue,
+    frozen_outer: &super::FrozenValue,
+    influences: &BTreeSet<ValuesPath>,
+    state: &mut State,
+    indented: bool,
+) -> Option<Value> {
+    let result = decoded_encoded_snapshot(
+        decoder,
+        function,
+        operand,
+        frozen_outer,
+        influences,
+        state,
+        indented,
+    )?;
+    // Decoding what an encoder printed returns the strings of its operand.
+    let stated = map_leaves(&operand.value).iter().any(|map| {
+        operand
+            .heap
+            .borrowed_object(map)
+            .is_some_and(|object| object.strings.is_some())
+    });
+    let strings = stated
+        .then(|| {
+            super::text_actions::string_contents(
+                operand,
+                &state.heap.arena.input_objects.borrow(),
+                &state.heap.arena.predicate_memo,
+                state.read_only_defaults(),
+            )
+        })
+        .flatten();
+    if let Some(strings) = strings {
+        for map in map_leaves(&result) {
+            // The decoded maps are new, whatever was written since the text was printed.
+            let strings = super::string_contents::StringContents {
+                unbounded_writes: state.heap.version.unbounded_writes,
+                read_at: state.heap.version.id,
+                ..strings.clone()
+            };
+            state.heap.state_strings(&map, strings);
+        }
+    }
+    Some(result)
+}
+
 /// The maps a value may be, over its choices.
 pub(super) fn map_leaves(value: &Value) -> Vec<super::ObjectId> {
     let mut maps = Vec::new();
@@ -2827,7 +2897,7 @@ pub(super) fn map_leaves(value: &Value) -> Vec<super::ObjectId> {
     maps
 }
 
-fn deserialize_encoded_snapshot(
+fn decoded_encoded_snapshot(
     decoder: Decoder,
     function: &str,
     operand: &super::FrozenValue,
@@ -4863,12 +4933,7 @@ fn derivation_max_bytes(
             input_path: _,
             layers: _,
         }
-        | super::relationship::ValueOperation::LoopActionFree {
-            guard: _,
-            yaml_escape_free: _,
-            unknown_writes: _,
-            preserved_collections: _,
-        } => None,
+        | super::relationship::ValueOperation::Summarized(_) => None,
     }
 }
 
@@ -5386,10 +5451,24 @@ pub(super) fn inputs(arguments: &[Value], state: &State) -> BTreeSet<helm_schema
         .collect()
 }
 
+/// What holds of the strings of a map that held `kept` once the key and value `entry` join it.
+fn entry_strings(
+    kept: Option<super::string_contents::StringContents>,
+    entry: &[Value],
+    state: &State,
+) -> Option<super::string_contents::StringContents> {
+    entry.iter().fold(kept, |kept, added| {
+        kept?.and(
+            &super::string_contents::StringContents::of(added, state)?,
+            &state.heap.arena.predicate_memo,
+        )
+    })
+}
+
 fn widen_map(
     target: &super::ObjectId,
     influences: &BTreeSet<helm_schema_core::ValuesPath>,
-    stored: Option<&Value>,
+    entry: &[Value],
     state: &mut State,
 ) {
     let input_path = state.heap.arena.input_paths.borrow().get(target).cloned();
@@ -5419,6 +5498,8 @@ fn widen_map(
     };
     let multiplicity = object.multiplicity;
     let inputs = Rc::new(inputs);
+    let strings = super::string_contents::StringContents::of(&value, state);
+    let strings = entry_strings(strings, entry, state).map(Rc::new);
     crate::losses::record_region(&inputs, lost!(flat SetUnset));
     state.heap.install(
         target.clone(),
@@ -5428,8 +5509,9 @@ fn widen_map(
             data: ObjectData::Widened {
                 inputs,
                 reachable: super::heap::data_reach(&object.data)
-                    .union(&super::heap::values_reach(stored)),
+                    .union(&super::heap::values_reach(entry)),
             },
+            strings,
         },
     );
 }
@@ -5777,7 +5859,7 @@ fn any_object_live_in_caller_frames(objects: &[super::ObjectId], state: &mut Sta
 
 /// The values path of the chart instance whose file is executing.
 pub(super) fn executing_values_path(state: &State) -> Option<helm_schema_core::ValuesPath> {
-    instance_values_path(state.frames.first()?.bindings.get("$")?, state)
+    instance_values_path(state.executing_root()?, state)
 }
 
 /// The chart-instance validity scopes an assumed action-free `tpl` call against `argument` may
@@ -6234,10 +6316,15 @@ fn copy(
             if !seen.insert(id.clone()) {
                 return isolated_copy(super::TypeCoverage::Map(*view), influences, state);
             }
+            if let Some(copied) = state.copy_unchanged_copy(id, *view) {
+                return Value::with_influences(copied, influences, lost!(flat DeepCopy))
+                    .derived(frozen, super::relationship::ValueOperation::Copy);
+            }
             let Some(ObjectVersion {
                 data: ObjectData::Map { fields, remainder },
                 revision: _,
                 multiplicity: _,
+                strings: _,
             }) = state.heap.version.object(id).as_deref().cloned()
             else {
                 return isolated_copy(super::TypeCoverage::Map(*view), influences, state);
@@ -6614,7 +6701,12 @@ fn widen_string_slice_targets(
             && state.heap.version.object(id).is_some_and(|object| {
                 matches!(
                     object.data,
-                    ObjectData::Strings(_) | ObjectData::Opaque { .. } | ObjectData::Widened { .. }
+                    ObjectData::Strings(_)
+                        | ObjectData::Opaque { .. }
+                        | ObjectData::Widened {
+                            inputs: _,
+                            reachable: _,
+                        }
                 )
             })
     };
@@ -6656,6 +6748,7 @@ fn sort_strings_in_place(
         data: ObjectData::Strings(slots),
         revision: _,
         multiplicity: _,
+        strings: _,
     }) = storage.as_deref()
     else {
         return Ok(());
@@ -6683,6 +6776,7 @@ fn sort_strings_in_place(
                     // String slots reference no object.
                     reachable: super::Reach::empty(),
                 },
+                strings: None,
             },
         );
         return Ok(());
@@ -7720,6 +7814,7 @@ fn widen_merge_target(
         ReachMode::ForWrite,
     );
     let owners = Vec::from_iter(executing_values_path(state));
+    let moved = MovedStrings::of(&reached, all_arguments, state);
     write_reached_with_extra(
         reached,
         all_arguments,
@@ -7728,6 +7823,7 @@ fn widen_merge_target(
         state,
         lost,
     );
+    moved.state(state);
     member_aliases(destination, state).union(&source_aliases)
 }
 
@@ -7770,6 +7866,7 @@ pub(super) fn widen_key_aliases(
         super::Reach::Top
     };
     let owners = Vec::from_iter(executing_values_path(state));
+    let moved = MovedStrings::of(&reached, std::slice::from_ref(source), state);
     write_reached_with_extra(
         reached,
         std::slice::from_ref(source),
@@ -7778,7 +7875,72 @@ pub(super) fn widen_key_aliases(
         state,
         lost,
     );
+    moved.state(state);
     true
+}
+
+/// `set` or `unset` on a receiver only its reach is known of.
+fn move_strings(
+    targets: &[Value],
+    sources: &[Value],
+    state: &mut State,
+    lost: &'static crate::losses::Lost,
+) {
+    let reached = reached_objects(targets, state, ReachMode::ForWrite);
+    let owners = Vec::from_iter(executing_values_path(state));
+    let moved = MovedStrings::of(&reached, sources, state);
+    write_reached(reached, sources, &owners, state, lost);
+    moved.state(state);
+}
+
+/// What holds of the strings in the maps a write reaches where the writer only moves strings of
+/// its operands, as `set` and the merges do.
+struct MovedStrings {
+    maps: Vec<super::ObjectId>,
+    strings: Option<super::string_contents::StringContents>,
+}
+
+impl MovedStrings {
+    fn of(reached: &Reached, sources: &[Value], state: &State) -> Self {
+        let read_only = state.heap.arena.read_only_objects.borrow();
+        let maps: Vec<_> = reached
+            .objects
+            .iter()
+            .filter(|map| !read_only.contains(map))
+            .cloned()
+            .collect();
+        let strings = (reached.bounded && maps.len() <= 8)
+            .then(|| {
+                maps.iter()
+                    .map(|map| {
+                        Value::leaf(Datum::Map {
+                            view: MapType::Interface,
+                            target: Some(map.clone()),
+                        })
+                    })
+                    .chain(sources.iter().cloned())
+                    .map(|held| super::string_contents::StringContents::of(&held, state))
+                    .reduce(|held, added| held?.and(&added?, &state.heap.arena.predicate_memo))
+                    .flatten()
+            })
+            .flatten();
+        Self { maps, strings }
+    }
+
+    /// States it of the maps the write left unknown.
+    fn state(self, state: &mut State) {
+        let Self { maps, strings } = self;
+        let Some(strings) = strings else {
+            return;
+        };
+        for map in maps {
+            let strings = super::string_contents::StringContents {
+                read_at: state.heap.version.id,
+                ..strings.clone()
+            };
+            state.heap.state_strings(&map, strings);
+        }
+    }
 }
 
 /// Widens the objects reachable from `targets`; their unknown contents depend on every input
@@ -7818,6 +7980,61 @@ pub(super) fn widen_objects(
             coverage: super::ReadCoverage::UnknownRegion,
         });
     }
+}
+
+/// `get` of a key only the inputs decide: any member of the map, or the empty string.
+fn unknown_entry(
+    input: &TransferInput<'_>,
+    lost: &'static crate::losses::Lost,
+    state: &State,
+) -> Value {
+    let member = Value::influenced(input.influences.clone(), lost);
+    match super::string_contents::StringContents::of(&input.first, state) {
+        Some(strings) => Rc::new(strings).describe(member, &state.heap),
+        None => member,
+    }
+}
+
+/// A value of which only what holds of its strings is known, and that it references nothing.
+pub(super) fn known_by_its_strings(
+    strings: &Rc<super::string_contents::StringContents>,
+    influences: BTreeSet<ValuesPath>,
+    lost: &'static crate::losses::Lost,
+    state: &State,
+) -> Value {
+    strings.describe(
+        Value::with_influences(
+            Value::leaf(Datum::Unknown(super::UnknownValue {
+                types: super::TypeCoverage::Unresolved,
+                aliases: super::Reach::empty(),
+            })),
+            influences,
+            lost,
+        ),
+        &state.heap,
+    )
+}
+
+/// The text `encoder` prints of a value of which only what holds of its strings is known.
+pub(super) fn encoded_strings(
+    encoder: &str,
+    strings: &Rc<super::string_contents::StringContents>,
+    influences: BTreeSet<ValuesPath>,
+    lost: &'static crate::losses::Lost,
+    state: &mut State,
+) -> Option<Value> {
+    let printed = known_by_its_strings(strings, influences.clone(), lost, state);
+    transfer_serialize(
+        TransferInput {
+            function: encoder,
+            arguments: std::slice::from_ref(&printed),
+            influences,
+            first: printed.clone(),
+            last: printed.clone(),
+        },
+        state,
+    )
+    .ok()
 }
 
 /// The objects and input subtrees a member of `collection` may reference on the current path.
@@ -8644,6 +8861,7 @@ fn copy_string_slice(
         data: ObjectData::Strings(slots),
         revision: _,
         multiplicity: _,
+        strings: _,
     }) = storage.as_deref()
     else {
         let lost = lost!(flat DeepCopy);

@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: program
+data:
+  text: |-
+    {{- tpl (toYaml .Values.pod) . | nindent 4 }}
+    {{- tpl (toString .Values.pod) . | nindent 4 }}
+    {{- tpl (join "," (list .Values.text "x")) . | nindent 4 }}

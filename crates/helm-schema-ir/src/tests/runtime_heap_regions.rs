@@ -120,6 +120,7 @@ fn region_observations_keep_earlier_roots_and_replace_current_contributions() ->
                 fields: Rc::default(),
                 remainder: Remainder::Closed,
             },
+            strings: None,
         },
     );
     let current = Rc::clone(&state.heap.version);
@@ -265,6 +266,7 @@ fn region_projection_matches_full_scan_with_overrides_and_unallocated_inputs() -
                 fields: Rc::default(),
                 remainder: Remainder::Closed,
             },
+            strings: None,
         },
     );
     let mixed = Rc::clone(&state.heap.version);
@@ -279,6 +281,7 @@ fn region_projection_matches_full_scan_with_overrides_and_unallocated_inputs() -
                     inputs: Rc::new(BTreeSet::from([ValuesPath::parse("explicit")])),
                 },
             },
+            strings: None,
         },
     );
     let overridden = Rc::clone(&state.heap.version);
@@ -291,6 +294,7 @@ fn region_projection_matches_full_scan_with_overrides_and_unallocated_inputs() -
                 fields: Rc::default(),
                 remainder: Remainder::Open,
             },
+            strings: None,
         },
     );
     let allocated = Rc::clone(&state.heap.version);
@@ -385,6 +389,7 @@ fn cached_region_union_matches_full_scans_over_randomized_histories() -> eyre::R
                                         Remainder::Unknown { inputs: known }
                                     },
                                 },
+                                strings: None,
                             },
                         );
                     }
@@ -454,6 +459,7 @@ fn cached_epoch_support_counts_explicit_equal_sets_and_last_removal() -> eyre::R
                     fields: Rc::default(),
                     remainder: Remainder::Closed,
                 },
+                strings: None,
             },
         );
         sim_assert_eq!(have: state.heap.version.store.region_projection().epoch_objects, want: 1 - index);
@@ -472,6 +478,7 @@ fn cached_epoch_support_counts_explicit_equal_sets_and_last_removal() -> eyre::R
                         inputs: Rc::new(epoch.clone()),
                     },
                 },
+                strings: None,
             },
         );
     }
@@ -509,6 +516,7 @@ fn cached_regions_share_large_cold_groups_across_unrelated_writes() -> eyre::Res
                     fields: Rc::default(),
                     remainder: Remainder::Closed,
                 },
+                strings: None,
             },
         );
         state
@@ -525,6 +533,7 @@ fn cached_regions_share_large_cold_groups_across_unrelated_writes() -> eyre::Res
                 fields: Rc::default(),
                 remainder: Remainder::Closed,
             },
+            strings: None,
         },
     );
     state
@@ -539,6 +548,7 @@ fn cached_regions_share_large_cold_groups_across_unrelated_writes() -> eyre::Res
                 fields: Rc::default(),
                 remainder: Remainder::Closed,
             },
+            strings: None,
         },
     );
     let projection = state.heap.version.store.region_projection().clone();

@@ -77,6 +77,15 @@ pub(super) trait Fact {
     ) -> Self::Output {
         self.unknown()
     }
+    /// The fact over the strings of a stored map, where its version states what holds of them.
+    fn stated(
+        &mut self,
+        _object: &super::ObjectVersion,
+        _depth: usize,
+        _active: &mut BTreeSet<ObjectId>,
+    ) -> Option<Self::Output> {
+        None
+    }
     /// Additional contents or widening acquired by a shallowly-aliased `target` in the live heap
     /// after `heap` was frozen (`None` when `heap` is already the live heap or `target` is
     /// unchanged).
@@ -247,13 +256,15 @@ pub(super) fn object<F: Fact>(
     let Some(source_object) = heap.object(target) else {
         return fact.unknown();
     };
-    let ObjectData::Map { fields, remainder } = &source_object.data else {
-        return fact.unknown();
-    };
     if !active.insert(target.clone()) {
         fact.note_cycle();
         return fact.unknown();
     }
+    let stated = fact.stated(&source_object, depth, active);
+    let ObjectData::Map { fields, remainder } = &source_object.data else {
+        active.remove(target);
+        return stated.unwrap_or_else(|| fact.unknown());
+    };
     let start_cycles = fact.cycles();
     let own_fields: BTreeSet<String> = fields.keys().cloned().collect();
     let mut results = Vec::new();
@@ -265,6 +276,11 @@ pub(super) fn object<F: Fact>(
             return live_delta;
         }
         results.push(live_delta);
+    }
+    if let Some(stated) = stated {
+        active.remove(target);
+        results.push(stated);
+        return fact.join(results);
     }
     let unwritten = match remainder {
         Remainder::Closed => None,

@@ -1,0 +1,4 @@
+# z-early.yaml has already read `early` when the program runs.
+early: 12345
+labels:
+  a: '{{ $_ := set .Values "early" (dict "create" true) }}{{ $_ := set .Values "late" (dict "create" true) }}'

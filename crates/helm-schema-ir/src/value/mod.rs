@@ -47,6 +47,7 @@ mod site_index;
 mod stage0_census;
 mod stage0_diagnostics;
 mod state;
+mod string_contents;
 mod text;
 mod text_actions;
 mod text_dag;
@@ -607,6 +608,9 @@ struct ObjectVersion {
     revision: SnapshotId,
     multiplicity: Multiplicity,
     data: ObjectData,
+    /// What holds of every string the object keeps, its keys included, where that says more or
+    /// says it shorter than `data` does.
+    strings: Option<Rc<string_contents::StringContents>>,
 }
 
 type ObjectFields = imbl::GenericOrdMap<String, Field, imbl::shared_ptr::RcK>;
@@ -806,6 +810,8 @@ struct Frame {
     /// The inputs whose member at hand has the name `input.*` here: an enclosing loop, of this
     /// call or of a call around it, gave it.
     members: Vec<ValuesPath>,
+    /// What calls of the running helper are assumed to print while that is being checked.
+    assumed: Option<Rc<string_contents::AssumedCall>>,
     boundary: FrameBoundary,
 }
 

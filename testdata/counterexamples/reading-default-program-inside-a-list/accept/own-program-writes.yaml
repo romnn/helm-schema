@@ -1,0 +1,4 @@
+# The caller's program replaces the invalid `account` before account.yaml reads it.
+account: 12345
+args:
+  - '{{ $_ := set .Values "account" (dict "create" true) }}'

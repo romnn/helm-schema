@@ -257,6 +257,7 @@ impl State {
             dot_validity,
             target_validity: None,
             members: self.named_members().to_vec(),
+            assumed: None,
             boundary: FrameBoundary::Lexical,
         }));
     }
@@ -321,6 +322,26 @@ impl State {
             self.named_members().to_vec(),
             &self.heap.arena,
         ));
+    }
+
+    /// Assumes `call` within the call just entered.
+    pub(super) fn assume_call(&mut self, call: super::string_contents::AssumedCall) {
+        if let Some(frame) = self.frames.last_mut() {
+            Rc::make_mut(frame).assumed = Some(Rc::new(call));
+        }
+    }
+
+    /// What calls of `program` are assumed to print here.
+    pub(super) fn assumed_call(
+        &self,
+        program: crate::analysis_db::ParsedProgramId,
+    ) -> Option<Rc<super::string_contents::AssumedCall>> {
+        self.frames
+            .iter()
+            .rev()
+            .filter_map(|frame| frame.assumed.as_ref())
+            .find(|assumed| assumed.program == program)
+            .cloned()
     }
 
     pub(super) fn enter_file_call(
@@ -397,14 +418,26 @@ impl State {
             .map(|frame| frame.id)
     }
 
-    fn opaque_tpl_action_free(
+    /// The chart defaults that only read as `tpl` programs in the current template namespace.
+    pub(super) fn read_only_defaults(
+        &self,
+    ) -> Option<Rc<super::read_only_defaults::ReadOnlyDefaults>> {
+        self.heap
+            .arena
+            .default_programs
+            .get()?
+            .read_only(&self.namespace)
+    }
+
+    /// The condition under which `program` only reads, or `None` when it always does here.
+    fn opaque_tpl_read_only(
         &self,
         program: &super::FrozenValue,
-        db: &crate::analysis_db::IrAnalysisDb,
     ) -> Option<helm_schema_core::Predicate> {
         let mut remaining = 16_384;
-        let mut action_free = super::text_actions::action_free(
+        let read_only = super::text_actions::read_only_program(
             program,
+            self.read_only_defaults(),
             &self.heap.arena.input_objects.borrow(),
             &self.heap.arena.predicate_memo,
             &mut remaining,
@@ -414,28 +447,9 @@ impl State {
                 tracing::debug_span!(target: "helm_schema_ir::counters", "action_free_bound")
                     .entered();
         }
-        if action_free == helm_schema_core::Predicate::True
-            || self.path_implies_action_free(&action_free)
-        {
-            return None;
-        }
-        if let Some(extended) = super::helpers::composite_ranged_default_readonly_tpl_ok(
-            &program.value,
-            &action_free,
-            self,
-            db,
-        )
-        .or_else(|| {
-            super::helpers::scalar_default_readonly_tpl_ok(&program.value, &action_free, self, db)
-        }) {
-            action_free = extended;
-            if action_free == helm_schema_core::Predicate::True
-                || self.path_implies_action_free(&action_free)
-            {
-                return None;
-            }
-        }
-        Some(action_free)
+        (read_only != helm_schema_core::Predicate::True
+            && !self.path_implies_action_free(&read_only))
+        .then_some(read_only)
     }
 
     fn opaque_write_scope(
@@ -497,7 +511,7 @@ impl State {
         argument: &Value,
         db: &crate::analysis_db::IrAnalysisDb,
     ) -> OpaqueTplWrite {
-        let Some(action_free) = self.opaque_tpl_action_free(program, db) else {
+        let Some(action_free) = self.opaque_tpl_read_only(program) else {
             return OpaqueTplWrite::Retained;
         };
         let ok = (action_free != helm_schema_core::Predicate::False
@@ -722,6 +736,7 @@ impl Frame {
             dot_validity,
             target_validity,
             members,
+            assumed: None,
             boundary,
         })
     }
@@ -966,6 +981,7 @@ fn join_frames(
                 dot_validity: yes_dot_validity,
                 target_validity: yes_target_validity,
                 members,
+                assumed,
                 boundary,
             } = yes.as_ref();
             let Frame {
@@ -976,6 +992,7 @@ fn join_frames(
                 dot_validity: no_dot_validity,
                 target_validity: no_target_validity,
                 members: _,
+                assumed: _,
                 boundary: _,
             } = no.as_ref();
             let mut binding_validity = BTreeMap::new();
@@ -1033,6 +1050,8 @@ fn join_frames(
                     no_target_validity.as_ref(),
                 ),
                 members: members.clone(),
+                // Both arms run the same call.
+                assumed: assumed.clone(),
                 boundary: *boundary,
             }))
         })
@@ -1094,6 +1113,7 @@ fn prepare_merged_input_baselines(yes: &State, no: &State) -> (Option<State>, Op
                     fields: Rc::default(),
                     remainder,
                 },
+                strings: None,
             };
             prepared.heap.install(id, storage);
         }

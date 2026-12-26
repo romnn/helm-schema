@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: program
+data:
+  text: |-
+    {{- tpl (toYaml .Values.reads) . | nindent 4 }}
+    {{- tpl (toYaml .Values.writes) . | nindent 4 }}

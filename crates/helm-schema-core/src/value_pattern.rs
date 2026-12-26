@@ -174,6 +174,31 @@ impl ValuePattern {
             && Self::is_contained_string(key)
     }
 
+    /// Whether this is [`Self::TemplateActionFree`], or that domain widened by literal strings
+    /// and keys at some nesting: the values whose template actions are all known.
+    #[must_use]
+    pub fn is_action_free_except_literals(&self) -> bool {
+        match self {
+            Self::TemplateActionFree => true,
+            Self::AnyOf(arms) => {
+                arms.first() == Some(&Self::TemplateActionFree)
+                    && arms.iter().all(|arm| match arm {
+                        Self::TemplateActionFree | Self::StringEnum(_) => true,
+                        Self::Array {
+                            prefix,
+                            items: Some(items),
+                        } => prefix.is_empty() && items.is_action_free_except_literals(),
+                        Self::Object { keys, values } => {
+                            keys.is_action_free_except_literals()
+                                && values.is_action_free_except_literals()
+                        }
+                        _ => false,
+                    })
+            }
+            _ => false,
+        }
+    }
+
     /// Tests JSON membership, returning `None` when an invalid pattern prevents a verdict.
     #[must_use]
     pub fn matches(&self, value: &Value) -> Option<bool> {

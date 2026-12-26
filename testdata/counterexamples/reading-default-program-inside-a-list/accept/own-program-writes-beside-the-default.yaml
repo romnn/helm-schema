@@ -1,0 +1,5 @@
+# Keeping the default program beside the writing one does not make the list harmless.
+account: 12345
+args:
+  - exec {{ .Release.Name }}
+  - '{{ $_ := set .Values "account" (dict "create" true) }}'

@@ -1,0 +1,15 @@
+account:
+  create: true
+pod:
+  annotations:
+    port: "{{ .Values.port }}"
+  containers:
+    - name: a
+      command:
+        - sh
+        - |
+          # It's "quoted" text
+          exec {{ .Release.Name }} {{ if .Values.port }}--port={{ .Values.port }}{{ end }}
+port: 80
+text: |
+  a: {{ .Release.Name }}
